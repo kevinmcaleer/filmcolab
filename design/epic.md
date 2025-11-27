@@ -18,7 +18,11 @@ Cards should have a reading and writing mode, where in the writing mode the mark
 
 A web-based storyboarding tool that can output a final cut pro file with placeholder scenes
 
+# Markdown
+
 Markdown based
+
+Similar to how the md2script and noodleplanner projects work, a code editor should be used to write the markdown that makes up the script and storyboard, with front matter for project specific information. This will make it easy to read and write the script, and also easy to parse and convert into a storyboard, and easy to share with others.
 
 Storyboards can be moved around, inserted between existing cards, grouped into scenes, shots etc
 Additional information such as cast, objects used, places filmed can produce automatic shot lists, role calls and props list
@@ -36,3 +40,7 @@ Invited users can access a storyboard without needing a paid account, but they c
 We need to be able to add different levels of features to different account types in the future, such as advanced collaboration tools, version history, export options etc.
 
 API Endpoints should have a decorator with the plan type required to access that endpoint, so we can easily manage feature access based on account type.
+
+# Deployment
+
+The code should run in an docker container for easy deployment, with the codebase mounted as a volume for easy updates without rebuilding the container every time.

@@ -24,3 +24,5 @@
 - Use Bootstrap for UI layout over custom CSS frameworks
 - Separate HTML, CSS, and JS files over inline code in Python files
 - Use Jinja2 for templating over manual string formatting
+use uv to install manage virtual environments over other tools
+- when testing, if any tests are skipped, add these as an github issue over leaving them untracked

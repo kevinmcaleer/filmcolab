@@ -33,7 +33,11 @@ class User(Base):
     # Relationships
     account = relationship("Account", back_populates="user", uselist=False)
     storyboards = relationship("Storyboard", back_populates="owner")
-    collaborations = relationship("StoryboardCollaborator", back_populates="user")
+    collaborations = relationship(
+        "StoryboardCollaborator", 
+        back_populates="user",
+        foreign_keys="StoryboardCollaborator.user_id"
+    )
     characters = relationship("Character", back_populates="user")
     actors = relationship("Actor", back_populates="user")
     locations = relationship("Location", back_populates="user")

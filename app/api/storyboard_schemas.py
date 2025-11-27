@@ -1,0 +1,70 @@
+"""
+Storyboard schemas for API validation.
+"""
+from datetime import datetime
+from typing import Optional, List
+from pydantic import BaseModel, Field
+
+
+class StoryboardBase(BaseModel):
+    """Base storyboard schema."""
+    title: str = Field(..., min_length=1, max_length=255)
+    description: Optional[str] = None
+    is_public: bool = False
+
+
+class StoryboardCreate(StoryboardBase):
+    """Storyboard creation schema."""
+    pass
+
+
+class StoryboardUpdate(BaseModel):
+    """Storyboard update schema."""
+    title: Optional[str] = Field(None, min_length=1, max_length=255)
+    description: Optional[str] = None
+    is_public: Optional[bool] = None
+
+
+class StoryboardResponse(StoryboardBase):
+    """Storyboard response schema."""
+    id: int
+    user_id: int
+    created_at: datetime
+    updated_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+
+class StoryboardListResponse(BaseModel):
+    """Storyboard list response."""
+    storyboards: List[StoryboardResponse]
+    total: int
+    page: int
+    page_size: int
+
+
+# Collaborator schemas
+class CollaboratorBase(BaseModel):
+    """Base collaborator schema."""
+    user_id: int
+    role: str = Field(..., pattern="^(owner|editor|viewer)$")
+
+
+class CollaboratorCreate(BaseModel):
+    """Collaborator creation schema."""
+    username: str
+    role: str = Field(default="viewer", pattern="^(owner|editor|viewer)$")
+
+
+class CollaboratorResponse(BaseModel):
+    """Collaborator response schema."""
+    id: int
+    storyboard_id: int
+    user_id: int
+    role: str
+    invited_at: datetime
+    accepted_at: Optional[datetime] = None
+    
+    class Config:
+        from_attributes = True
