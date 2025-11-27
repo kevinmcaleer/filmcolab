@@ -31,7 +31,7 @@ class UserResponse(UserBase):
     is_active: bool
     is_verified: bool
     created_at: datetime
-    
+
     class Config:
         from_attributes = True
 
@@ -65,6 +65,11 @@ class AccountResponse(BaseModel):
     subscription_start_date: Optional[datetime] = None
     subscription_end_date: Optional[datetime] = None
     created_at: datetime
-    
+
     class Config:
         from_attributes = True
+
+
+class UserWithAccountResponse(UserResponse):
+    """User response with account information."""
+    account: Optional[AccountResponse] = None

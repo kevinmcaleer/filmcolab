@@ -15,6 +15,7 @@ from app.api.card_schemas import (
     CardReorder, CardInsert, CardImageCreate, CardImageResponse
 )
 from app.api.dependencies import get_current_user
+from app.services.websocket_manager import manager as ws_manager
 from config.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -104,22 +105,31 @@ async def create_card(
     """
     storyboard = await get_storyboard_with_access(storyboard_id, current_user, db)
     await check_card_limit(storyboard, current_user, db)
-    
+
     # Determine position
     if card_data.position is not None:
         position = card_data.position
+
+        # Shift existing cards at or after this position
+        cards_to_shift = db.query(Card).filter(
+            Card.storyboard_id == storyboard_id,
+            Card.position >= position
+        ).order_by(Card.position.desc()).all()
+
+        for card_obj in cards_to_shift:
+            card_obj.position = card_obj.position + 1
+        db.commit()
     else:
         # Add to end
         max_position = db.query(func.max(Card.position)).filter(
             Card.storyboard_id == storyboard_id
         ).scalar()
-        position = (max_position or -1) + 1
-    
+        position = (max_position or 0) + 1
+
     # Create card
     card = Card(
         storyboard_id=storyboard_id,
         title=card_data.title,
-        description=card_data.description,
         markdown_content=card_data.markdown_content,
         card_type=CardType(card_data.card_type),
         parent_card_id=card_data.parent_card_id,
@@ -131,8 +141,24 @@ async def create_card(
     db.add(card)
     db.commit()
     db.refresh(card)
-    
+
     logger.info(f"Card created: {card.id} in storyboard {storyboard_id}")
+
+    # Broadcast to connected clients
+    await ws_manager.broadcast_card_created(
+        storyboard_id,
+        {
+            "id": card.id,
+            "title": card.title,
+            "markdown_content": card.markdown_content,
+            "card_type": card.card_type.value,
+            "position": card.position,
+            "duration": card.duration,
+            "camera_direction": card.camera_direction
+        },
+        current_user.id
+    )
+
     return card
 
 
@@ -186,7 +212,6 @@ async def insert_card(
     card = Card(
         storyboard_id=storyboard_id,
         title=card_data.title,
-        description=card_data.description,
         markdown_content=card_data.markdown_content,
         card_type=CardType(card_data.card_type),
         parent_card_id=card_data.parent_card_id,
@@ -198,8 +223,24 @@ async def insert_card(
     db.add(card)
     db.commit()
     db.refresh(card)
-    
+
     logger.info(f"Card inserted: {card.id} after card {after_card.id}")
+
+    # Broadcast to connected clients
+    await ws_manager.broadcast_card_created(
+        storyboard_id,
+        {
+            "id": card.id,
+            "title": card.title,
+            "markdown_content": card.markdown_content,
+            "card_type": card.card_type.value,
+            "position": card.position,
+            "duration": card.duration,
+            "camera_direction": card.camera_direction
+        },
+        current_user.id
+    )
+
     return card
 
 
@@ -304,8 +345,6 @@ async def update_card(
     # Update fields
     if card_update.title is not None:
         card.title = card_update.title
-    if card_update.description is not None:
-        card.description = card_update.description
     if card_update.markdown_content is not None:
         card.markdown_content = card_update.markdown_content
     if card_update.card_type is not None:
@@ -321,8 +360,24 @@ async def update_card(
     
     db.commit()
     db.refresh(card)
-    
+
     logger.info(f"Card updated: {card_id}")
+
+    # Broadcast to connected clients
+    await ws_manager.broadcast_card_updated(
+        storyboard_id,
+        {
+            "id": card.id,
+            "title": card.title,
+            "markdown_content": card.markdown_content,
+            "card_type": card.card_type.value,
+            "position": card.position,
+            "duration": card.duration,
+            "camera_direction": card.camera_direction
+        },
+        current_user.id
+    )
+
     return card
 
 
@@ -396,8 +451,17 @@ async def reorder_card(
     
     # Ensure positions are consecutive
     await reorder_cards(storyboard_id, db)
-    
+
     logger.info(f"Card reordered: {card_id} from position {old_position} to {new_position}")
+
+    # Broadcast to connected clients
+    await ws_manager.broadcast_card_reordered(
+        storyboard_id,
+        card_id,
+        new_position,
+        current_user.id
+    )
+
     return card
 
 
@@ -432,11 +496,14 @@ async def delete_card(
     
     db.delete(card)
     db.commit()
-    
+
     # Reorder remaining cards
     await reorder_cards(storyboard_id, db)
-    
+
     logger.info(f"Card deleted: {card_id}")
+
+    # Broadcast to connected clients
+    await ws_manager.broadcast_card_deleted(storyboard_id, card_id, current_user.id)
 
 
 @router.post("/{card_id}/images", response_model=CardImageResponse, status_code=status.HTTP_201_CREATED)

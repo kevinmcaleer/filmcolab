@@ -1,0 +1,368 @@
+"""
+FCPXML Generator Service - Generates Final Cut Pro XML files from storyboards.
+
+Creates FCPXML 1.11 compatible files with:
+- Each card as a separate clip
+- Placeholder images for visuals
+- Text overlays with script/dialogue content
+- Duration matching card duration settings
+"""
+import xml.etree.ElementTree as ET
+from xml.dom import minidom
+from typing import List, Optional, Dict
+from dataclasses import dataclass
+from datetime import datetime
+import os
+
+
+@dataclass
+class FCPXMLCard:
+    """Card data for FCPXML export."""
+    id: int
+    title: str
+    card_type: str
+    duration: int  # seconds
+    markdown_content: Optional[str] = None
+    camera_direction: Optional[str] = None
+    position: int = 0
+    placeholder_filename: Optional[str] = None  # Filename of placeholder image
+
+
+class FCPXMLGenerator:
+    """Generates FCPXML files from storyboard data."""
+
+    # Frame rate settings (25fps for simplicity)
+    FRAME_RATE = 25
+    FRAME_DURATION = "100/2500s"  # 1/25 second
+
+    # Video format
+    WIDTH = 1920
+    HEIGHT = 1080
+
+    def __init__(self, storyboard_title: str, storyboard_description: Optional[str] = None,
+                 media_folder: str = "Media"):
+        self.storyboard_title = storyboard_title
+        self.storyboard_description = storyboard_description or ""
+        self.resource_counter = 1
+        self.media_folder = media_folder  # Relative path to media folder
+
+    def _next_resource_id(self) -> str:
+        """Generate next resource ID."""
+        rid = f"r{self.resource_counter}"
+        self.resource_counter += 1
+        return rid
+
+    def _seconds_to_fcptime(self, seconds: int) -> str:
+        """Convert seconds to FCPXML time format."""
+        # Use frame-based timing: seconds * 2500 / 100 = frames at 25fps
+        frames = seconds * self.FRAME_RATE
+        return f"{frames * 100}/2500s"
+
+    def _clean_text_for_xml(self, text: str) -> str:
+        """Clean text for safe XML inclusion.
+
+        Note: ElementTree handles XML escaping automatically, so we just need
+        to clean up the text without manual escaping.
+        """
+        if not text:
+            return ""
+        # Remove control characters that can break XML
+        # Keep printable characters, newlines, and tabs
+        cleaned = ''.join(c for c in text if c.isprintable() or c in '\n\t')
+        return cleaned
+
+    def _extract_dialogue(self, markdown_content: Optional[str]) -> str:
+        """Extract dialogue and action text from markdown content."""
+        if not markdown_content:
+            return ""
+
+        lines = []
+        for line in markdown_content.split('\n'):
+            line = line.strip()
+            # Skip comments and empty lines
+            if not line or line.startswith('//') or line.startswith('>'):
+                continue
+            # Skip scene headers and transitions
+            if line.startswith('###') or line.startswith('>>'):
+                continue
+            # Include dialogue (lines after @CHARACTER) and action
+            lines.append(line)
+
+        return '\n'.join(lines)
+
+    def generate(self, cards: List[FCPXMLCard]) -> str:
+        """Generate FCPXML document from cards."""
+        # Create root element
+        fcpxml = ET.Element('fcpxml', version="1.11")
+
+        # Create resources section
+        resources = ET.SubElement(fcpxml, 'resources')
+
+        # Add format resource
+        format_id = self._next_resource_id()
+        ET.SubElement(resources, 'format',
+            id=format_id,
+            name="FFVideoFormat1080p25",
+            frameDuration=self.FRAME_DURATION,
+            width=str(self.WIDTH),
+            height=str(self.HEIGHT),
+            colorSpace="1-1-1 (Rec. 709)"
+        )
+
+        # Add effect resource for Basic Title
+        title_effect_id = self._next_resource_id()
+        ET.SubElement(resources, 'effect',
+            id=title_effect_id,
+            name="Basic Title",
+            uid=".../Titles.localized/Bumper:Opener.localized/Basic Title.localized/Basic Title.moti"
+        )
+
+        # Note: Placeholder images are included in the ZIP but not embedded in the FCPXML
+        # They can be imported manually into FCP and placed on the timeline
+
+        # Create library structure
+        library = ET.SubElement(fcpxml, 'library',
+            location=f"file:///Users/Shared/FilmColab/{self._safe_filename(self.storyboard_title)}.fcpbundle/"
+        )
+
+        # Create event
+        event = ET.SubElement(library, 'event',
+            name=self.storyboard_title,
+            uid=self._generate_uid()
+        )
+
+        # Create project
+        project = ET.SubElement(event, 'project',
+            name=self.storyboard_title,
+            uid=self._generate_uid(),
+            modDate=datetime.now().strftime("%Y-%m-%d %H:%M:%S -0000")
+        )
+
+        # Calculate total duration
+        total_duration = sum(card.duration for card in cards) if cards else 10
+
+        # Create sequence
+        sequence = ET.SubElement(project, 'sequence',
+            format=format_id,
+            duration=self._seconds_to_fcptime(total_duration),
+            tcStart="0s",
+            tcFormat="NDF",
+            audioLayout="stereo",
+            audioRate="48k"
+        )
+
+        # Create spine (main timeline)
+        spine = ET.SubElement(sequence, 'spine')
+
+        # Track current offset
+        current_offset = 0
+
+        # Add each card as a clip with text overlay
+        for i, card in enumerate(cards):
+            card_duration = card.duration or 5  # Default 5 seconds
+
+            # Use gap as the base - simpler and more compatible
+            # The placeholder images are included in the ZIP for manual import
+            gap = ET.SubElement(spine, 'gap',
+                name=f"{i+1}. {card.title}",
+                offset=self._seconds_to_fcptime(current_offset),
+                duration=self._seconds_to_fcptime(card_duration),
+                start="0s"
+            )
+
+            # DTD Order for gap: note?, then media elements, then markers
+
+            # 1. Add card info as text annotation (note must come first)
+            note = ET.SubElement(gap, 'note')
+            note_text = f"Card #{i+1}: {card.title}"
+            if card.camera_direction:
+                note_text += f"\nCamera: {card.camera_direction}"
+            if card.markdown_content:
+                note_text += f"\nScript: {card.markdown_content[:100]}..."
+            if card.placeholder_filename:
+                note_text += f"\nPlaceholder: Media/{card.placeholder_filename}"
+            note.text = note_text
+
+            # Extract script content for overlay
+            script_text = self._extract_dialogue(card.markdown_content)
+            if not script_text:
+                script_text = card.title
+
+            # Create title overlay with script text (on lane 1, above video)
+            title = ET.SubElement(gap, 'title',
+                name=f"Script - {card.title}",
+                lane="1",
+                offset="0s",
+                ref=title_effect_id,
+                duration=self._seconds_to_fcptime(card_duration),
+                start="0s"
+            )
+
+            # DTD order for title: param*, text*, text-style-def*, markers...
+            # All params must come before text elements
+
+            # Position at bottom of screen for subtitle-style
+            ET.SubElement(title, 'param',
+                name="Position",
+                key="9999/999166631/999166633/1/100/101",
+                value="0 -400"
+            )
+
+            # Flatten parameter
+            ET.SubElement(title, 'param',
+                name="Flatten",
+                key="9999/999166631/999166633/2/351",
+                value="1"
+            )
+
+            # Alignment - center
+            ET.SubElement(title, 'param',
+                name="Alignment",
+                key="9999/999166631/999166633/2/354/999169573/401",
+                value="1 (Center)"
+            )
+
+            # Text content - must come after all params
+            text_elem = ET.SubElement(title, 'text')
+            text_style_id = f"ts{i+1}"
+            text_style = ET.SubElement(text_elem, 'text-style', ref=text_style_id)
+            text_style.text = self._clean_text_for_xml(script_text)
+
+            # Text style definition with face enabled via baseline attribute
+            text_style_def = ET.SubElement(title, 'text-style-def', id=text_style_id)
+            ET.SubElement(text_style_def, 'text-style',
+                font="Helvetica Neue",
+                fontSize="48",
+                fontFace="Medium",
+                fontColor="1 1 1 1",
+                backgroundColor="0 0 0 0.5",
+                bold="1"
+            )
+
+            # Add scene/shot header title at top
+            header_title = ET.SubElement(gap, 'title',
+                name=f"Header - {card.title}",
+                lane="2",
+                offset="0s",
+                ref=title_effect_id,
+                duration=self._seconds_to_fcptime(card_duration),
+                start="0s"
+            )
+
+            # Position at top of screen - params must come before text
+            ET.SubElement(header_title, 'param',
+                name="Position",
+                key="9999/999166631/999166633/1/100/101",
+                value="0 450"
+            )
+
+            ET.SubElement(header_title, 'param',
+                name="Flatten",
+                key="9999/999166631/999166633/2/351",
+                value="1"
+            )
+
+            ET.SubElement(header_title, 'param',
+                name="Alignment",
+                key="9999/999166631/999166633/2/354/999169573/401",
+                value="1 (Center)"
+            )
+
+            # Header text - after params
+            header_text_elem = ET.SubElement(header_title, 'text')
+            header_style_id = f"ths{i+1}"
+            header_style = ET.SubElement(header_text_elem, 'text-style', ref=header_style_id)
+
+            # Build header: card number + type + title + camera
+            header_parts = [f"#{i+1}"]
+            if card.card_type:
+                header_parts.append(f"[{card.card_type.upper()}]")
+            header_parts.append(card.title)
+            if card.camera_direction:
+                header_parts.append(f"- {card.camera_direction}")
+            header_style.text = self._clean_text_for_xml(" ".join(header_parts))
+
+            # Header style definition (smaller, yellow, at top)
+            header_style_def = ET.SubElement(header_title, 'text-style-def', id=header_style_id)
+            ET.SubElement(header_style_def, 'text-style',
+                font="Helvetica Neue",
+                fontSize="36",
+                fontFace="Medium",
+                fontColor="1 1 0 1",
+                backgroundColor="0 0 0 0.5",
+                bold="1"
+            )
+
+            # 3. Add markers (must come after all media elements)
+            ET.SubElement(gap, 'marker',
+                start="0s",
+                duration="100/2500s",
+                value=card.title
+            )
+
+            current_offset += card_duration
+
+        # Convert to string with pretty printing
+        return self._prettify(fcpxml)
+
+    def _prettify(self, elem: ET.Element) -> str:
+        """Return a pretty-printed XML string."""
+        rough_string = ET.tostring(elem, encoding='unicode')
+        # Add XML declaration and DOCTYPE
+        xml_declaration = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n\n'
+
+        try:
+            reparsed = minidom.parseString(rough_string)
+            pretty = reparsed.toprettyxml(indent="  ")
+            # Remove the default XML declaration from minidom
+            lines = pretty.split('\n')
+            if lines[0].startswith('<?xml'):
+                lines = lines[1:]
+            pretty = '\n'.join(lines)
+            return xml_declaration + pretty
+        except Exception:
+            return xml_declaration + rough_string
+
+    def _safe_filename(self, name: str) -> str:
+        """Convert name to safe filename."""
+        # Remove or replace unsafe characters
+        safe = name.replace(' ', '_')
+        safe = ''.join(c for c in safe if c.isalnum() or c in '_-')
+        return safe[:50]  # Limit length
+
+    def _generate_uid(self) -> str:
+        """Generate a unique ID for FCPXML elements."""
+        import uuid
+        return str(uuid.uuid4()).upper()
+
+
+def generate_fcpxml_from_storyboard(storyboard, cards) -> str:
+    """
+    Generate FCPXML from a storyboard and its cards.
+
+    Args:
+        storyboard: Storyboard model instance
+        cards: List of Card model instances
+
+    Returns:
+        FCPXML string
+    """
+    generator = FCPXMLGenerator(
+        storyboard_title=storyboard.title,
+        storyboard_description=storyboard.description
+    )
+
+    fcpxml_cards = [
+        FCPXMLCard(
+            id=card.id,
+            title=card.title,
+            card_type=card.card_type.value if hasattr(card.card_type, 'value') else str(card.card_type),
+            duration=card.duration or 5,
+            markdown_content=card.markdown_content,
+            camera_direction=card.camera_direction,
+            position=card.position
+        )
+        for card in cards
+    ]
+
+    return generator.generate(fcpxml_cards)

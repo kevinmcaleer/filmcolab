@@ -7,56 +7,244 @@
 {% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex justify-content-between align-items-center mb-3">
     <div>
         <a href="/storyboards" class="text-decoration-none text-muted">
             <i class="bi bi-arrow-left"></i> Back to Storyboards
         </a>
-        <h1 class="mt-2" id="storyboard-title">Loading...</h1>
-        <p class="text-muted" id="storyboard-description"></p>
+        <h1 class="mt-2 h3" id="storyboard-title">Loading...</h1>
     </div>
-    <div class="btn-group">
-        <button class="btn btn-outline-primary" onclick="addCard()">
-            <i class="bi bi-plus-circle"></i> Add Card
+    <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-outline-secondary active" onclick="toggleEditorPane()" id="editor-toggle-btn">
+            <i class="bi bi-code-slash"></i> Editor
         </button>
-        <button class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
-            <i class="bi bi-gear"></i>
+        <button class="btn btn-sm btn-outline-secondary" onclick="toggleCharactersPane()" id="characters-toggle-btn">
+            <i class="bi bi-people"></i> Characters
         </button>
-        <ul class="dropdown-menu dropdown-menu-end">
-            <li><a class="dropdown-item" href="#" onclick="editStoryboard()"><i class="bi bi-pencil"></i> Edit Details</a></li>
-            <li><a class="dropdown-item" href="#" onclick="shareStoryboard()"><i class="bi bi-share"></i> Share</a></li>
-            <li><hr class="dropdown-divider"></li>
-            <li><a class="dropdown-item" href="#" onclick="exportStoryboard()"><i class="bi bi-download"></i> Export</a></li>
-            <li><hr class="dropdown-divider"></li>
-            <li><a class="dropdown-item text-danger" href="#" onclick="deleteStoryboard()"><i class="bi bi-trash"></i> Delete</a></li>
-        </ul>
+        <button class="btn btn-sm btn-outline-secondary" onclick="toggleScriptPane()" id="script-toggle-btn">
+            <i class="bi bi-file-pdf"></i> Script
+        </button>
+        <button class="btn btn-sm btn-outline-secondary" onclick="toggleListsPane()" id="lists-toggle-btn">
+            <i class="bi bi-list-check"></i> Lists
+        </button>
+        <button class="btn btn-sm btn-outline-secondary" onclick="toggleCommentsPane()" id="comments-toggle-btn">
+            <i class="bi bi-chat-dots"></i> Comments
+        </button>
+        <div class="btn-group">
+            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
+                <i class="bi bi-gear"></i> Options
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" href="#" onclick="editStoryboard()"><i class="bi bi-pencil"></i> Edit Details</a></li>
+                <li><a class="dropdown-item" href="#" onclick="shareStoryboard()"><i class="bi bi-share"></i> Share</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Export to Final Cut Pro</a></li>
+                <li><a class="dropdown-item" href="#" onclick="exportJSON()"><i class="bi bi-filetype-json"></i> Export to JSON</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item text-danger" href="#" onclick="deleteStoryboard()"><i class="bi bi-trash"></i> Delete</a></li>
+            </ul>
+        </div>
     </div>
 </div>
 
-<div id="cards-loading" class="text-center my-5">
-    <div class="spinner-border text-primary" role="status">
-        <span class="visually-hidden">Loading cards...</span>
+<!-- Split Pane Layout -->
+<div class="split-pane-container">
+    <!-- Left Pane: Markdown Editor -->
+    <div class="editor-pane">
+        <div class="editor-header">
+            <h6 class="mb-0"><i class="bi bi-code-slash"></i> Markdown Editor</h6>
+        </div>
+        <div class="editor-content">
+            <textarea id="markdown-editor" class="form-control font-monospace" placeholder="# Scene 1&#10;&#10;Description of the scene...&#10;&#10;---&#10;&#10;# Scene 2&#10;&#10;Another scene..."></textarea>
+        </div>
+        <div class="editor-footer">
+            <small class="text-muted">
+                Use <code>---</code> to separate scenes. Use <code># Title</code> for scene headings.
+            </small>
+        </div>
+    </div>
+
+    <!-- Resizable Divider -->
+    <div class="pane-divider" id="pane-divider"></div>
+
+    <!-- Right Pane: Visual Cards -->
+    <div class="cards-pane">
+        <div class="editor-header">
+            <h6 class="mb-0"><i class="bi bi-grid-3x3"></i> Storyboard Cards</h6>
+            <button class="btn btn-sm btn-outline-primary" onclick="addCardFromButton()">
+                <i class="bi bi-plus-circle"></i> Add Card
+            </button>
+        </div>
+
+        <div id="cards-loading" class="text-center my-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading cards...</span>
+            </div>
+        </div>
+
+        <div id="cards-container" class="cards-grid" style="display: none;">
+            <!-- Cards will be loaded here via JavaScript -->
+        </div>
+
+        <div id="cards-empty" class="text-center my-5" style="display: none;">
+            <i class="bi bi-grid" style="font-size: 3rem; color: #ccc;"></i>
+            <p class="text-muted mt-3">No cards yet. Add your first scene!</p>
+            <button class="btn btn-primary btn-sm" onclick="addCardFromButton()">
+                <i class="bi bi-plus-circle"></i> Add Card
+            </button>
+        </div>
+    </div>
+
+    <!-- Characters Pane (Collapsible) -->
+    <div class="characters-pane hidden" id="characters-pane">
+        <div class="editor-header">
+            <h6 class="mb-0"><i class="bi bi-people"></i> Characters</h6>
+            <div class="d-flex gap-1">
+                <button class="btn btn-sm btn-outline-secondary" onclick="harvestCharacters()" title="Find @mentions in markdown">
+                    <i class="bi bi-search"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-primary" onclick="showAddCharacterForm()">
+                    <i class="bi bi-plus-circle"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Add Character Form (hidden by default) -->
+        <div id="add-character-form" class="p-3 border-bottom" style="display: none;">
+            <form onsubmit="createCharacter(event)">
+                <div class="mb-2">
+                    <input type="text" class="form-control form-control-sm" id="new-character-name" placeholder="Character name" required>
+                </div>
+                <div class="mb-2">
+                    <textarea class="form-control form-control-sm" id="new-character-description" rows="2" placeholder="Description (optional)"></textarea>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="hideAddCharacterForm()">Cancel</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Characters List -->
+        <div id="characters-list" class="characters-list">
+            <!-- Characters will be loaded here via JavaScript -->
+        </div>
+
+        <div id="characters-empty" class="text-center my-4 px-3" style="display: none;">
+            <i class="bi bi-person-plus" style="font-size: 2rem; color: #ccc;"></i>
+            <p class="text-muted mt-2 mb-0 small">No characters yet</p>
+        </div>
+    </div>
+
+    <!-- Script PDF Pane (Collapsible) -->
+    <div class="script-pane hidden" id="script-pane">
+        <div class="editor-header">
+            <h6 class="mb-0"><i class="bi bi-file-pdf"></i> Script PDF</h6>
+            <div class="d-flex gap-1">
+                <button class="btn btn-sm btn-outline-primary" onclick="renderScript()" id="render-script-btn">
+                    <i class="bi bi-arrow-clockwise"></i> Render
+                </button>
+                <button class="btn btn-sm btn-outline-secondary" onclick="downloadScript()" id="download-script-btn" disabled>
+                    <i class="bi bi-download"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-secondary" onclick="toggleScriptExpand()" id="script-expand-btn" title="Expand">
+                    <i class="bi bi-arrows-fullscreen"></i>
+                </button>
+            </div>
+        </div>
+
+        <div id="script-loading" class="text-center my-5" style="display: none;">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Rendering script...</span>
+            </div>
+            <p class="text-muted mt-2 small">Rendering PDF...</p>
+        </div>
+
+        <div id="script-container" class="script-container">
+            <div id="script-empty" class="text-center my-4 px-3">
+                <i class="bi bi-file-earmark-pdf" style="font-size: 2rem; color: #ccc;"></i>
+                <p class="text-muted mt-2 mb-0 small">Click "Render" to generate PDF</p>
+            </div>
+            <iframe id="script-pdf-frame" class="script-pdf-frame" style="display: none;"></iframe>
+        </div>
+    </div>
+
+    <!-- Lists Pane (Collapsible) -->
+    <div class="lists-pane hidden" id="lists-pane">
+        <div class="editor-header">
+            <h6 class="mb-0"><i class="bi bi-list-check"></i> Production Lists</h6>
+            <div class="d-flex gap-1">
+                <button class="btn btn-sm btn-outline-secondary" onclick="downloadCurrentList()" id="download-list-btn" disabled>
+                    <i class="bi bi-download"></i> CSV
+                </button>
+            </div>
+        </div>
+
+        <!-- List Type Selector -->
+        <div class="p-2 border-bottom">
+            <select class="form-select form-select-sm" id="list-type-select" onchange="loadSelectedList()">
+                <option value="">Select a list...</option>
+                <option value="shots">Shot List</option>
+                <option value="callsheet">Call Sheet</option>
+                <option value="props">Props List</option>
+                <option value="locations">Locations</option>
+            </select>
+        </div>
+
+        <div id="lists-loading" class="text-center my-5" style="display: none;">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+
+        <div id="lists-content" class="lists-content">
+            <div id="lists-empty" class="text-center my-4 px-3">
+                <i class="bi bi-list-ul" style="font-size: 2rem; color: #ccc;"></i>
+                <p class="text-muted mt-2 mb-0 small">Select a list type above</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Comments Pane (Collapsible) -->
+    <div class="comments-pane hidden" id="comments-pane">
+        <div class="editor-header">
+            <h6 class="mb-0"><i class="bi bi-chat-dots"></i> Comments</h6>
+            <button class="btn btn-sm btn-outline-primary" onclick="showAddCommentForm()">
+                <i class="bi bi-plus-circle"></i>
+            </button>
+        </div>
+
+        <!-- Add Comment Form (hidden by default) -->
+        <div id="add-comment-form" class="p-3 border-bottom" style="display: none;">
+            <form onsubmit="createComment(event)">
+                <div class="mb-2">
+                    <textarea class="form-control form-control-sm" id="new-comment-content" rows="3" placeholder="Write a comment..." required></textarea>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-sm btn-primary">Post</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="hideAddCommentForm()">Cancel</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Comments List -->
+        <div id="comments-list" class="comments-list">
+            <!-- Comments will be loaded here via JavaScript -->
+        </div>
+
+        <div id="comments-empty" class="text-center my-4 px-3" style="display: none;">
+            <i class="bi bi-chat" style="font-size: 2rem; color: #ccc;"></i>
+            <p class="text-muted mt-2 mb-0 small">No comments yet</p>
+        </div>
     </div>
 </div>
 
-<div id="cards-container" class="cards-grid" style="display: none;">
-    <!-- Cards will be loaded here via JavaScript -->
-</div>
-
-<div id="cards-empty" class="text-center my-5" style="display: none;">
-    <i class="bi bi-grid" style="font-size: 4rem; color: #ccc;"></i>
-    <p class="text-muted mt-3">No cards yet. Add your first scene!</p>
-    <button class="btn btn-primary" onclick="addCard()">
-        <i class="bi bi-plus-circle"></i> Add Card
-    </button>
-</div>
-
-<!-- Card Editor Modal -->
+<!-- Card Quick Edit Modal -->
 <div class="modal fade" id="cardEditorModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Edit Card</h5>
+                <h5 class="modal-title">Edit Card Details</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form id="card-editor-form">
@@ -77,14 +265,6 @@
                         </select>
                     </div>
                     
-                    <div class="mb-3">
-                        <label for="card-content" class="form-label">Content (Markdown)</label>
-                        <textarea class="form-control font-monospace" id="card-content" name="markdown_content" rows="10"></textarea>
-                        <div class="form-text">
-                            Supports <a href="https://www.markdownguide.org/basic-syntax/" target="_blank">Markdown</a>
-                        </div>
-                    </div>
-                    
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label for="card-duration" class="form-label">Duration (seconds)</label>
@@ -97,13 +277,50 @@
                     </div>
                     
                     <div class="mb-3">
-                        <label for="card-description" class="form-label">Description</label>
-                        <textarea class="form-control" id="card-description" name="description" rows="2"></textarea>
+                        <label for="card-content" class="form-label">Script (Markdown)</label>
+                        <textarea class="form-control font-monospace" id="card-content" name="markdown_content" rows="6" placeholder="Scene content, dialogue, action descriptions..."></textarea>
+                        <div class="form-text">Use markdown formatting. @character for character mentions.</div>
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                     <button type="button" class="btn btn-danger" id="delete-card-btn" onclick="deleteCard()" style="display: none;">Delete</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<!-- Character Edit Modal -->
+<div class="modal fade" id="characterEditorModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Character</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="character-editor-form" onsubmit="updateCharacter(event)">
+                <div class="modal-body">
+                    <input type="hidden" id="edit-character-id">
+
+                    <div class="mb-3">
+                        <label for="edit-character-name" class="form-label">Name</label>
+                        <input type="text" class="form-control" id="edit-character-name" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="edit-character-description" class="form-label">Description</label>
+                        <textarea class="form-control" id="edit-character-description" rows="3" placeholder="Physical appearance, personality, role in story..."></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="edit-character-notes" class="form-label">Notes</label>
+                        <textarea class="form-control" id="edit-character-notes" rows="2" placeholder="Additional notes..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" onclick="deleteCharacter()">Delete</button>
                     <button type="submit" class="btn btn-primary">Save</button>
                 </div>
             </form>

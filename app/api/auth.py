@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.models import get_db, User, Account, AccountType
 from app.api.schemas import (
-    UserCreate, UserLogin, UserResponse, UserUpdate, 
-    Token, AccountResponse
+    UserCreate, UserLogin, UserResponse, UserUpdate,
+    Token, AccountResponse, UserWithAccountResponse
 )
 from app.api.dependencies import get_current_user, get_current_active_user
 from app.services.auth import (
@@ -122,20 +122,34 @@ async def login(credentials: UserLogin, db: Session = Depends(get_db)):
     return {"access_token": access_token, "token_type": "bearer"}
 
 
-@router.get("/me", response_model=UserResponse)
+@router.get("/me", response_model=UserWithAccountResponse)
 async def get_current_user_info(
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db)
 ):
     """
-    Get current user information.
-    
+    Get current user information with account details.
+
     Args:
         current_user: Current authenticated user
-        
+        db: Database session
+
     Returns:
-        User information
+        User information with account
     """
-    return current_user
+    # Ensure account is loaded
+    account = db.query(Account).filter(Account.user_id == current_user.id).first()
+
+    return {
+        "id": current_user.id,
+        "email": current_user.email,
+        "username": current_user.username,
+        "full_name": current_user.full_name,
+        "is_active": current_user.is_active,
+        "is_verified": current_user.is_verified,
+        "created_at": current_user.created_at,
+        "account": account
+    }
 
 
 @router.put("/me", response_model=UserResponse)

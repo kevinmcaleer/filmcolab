@@ -61,6 +61,15 @@ alembic history
   - card_comments (Pro feature)
   - export_history
 
+### 64d35d1c648b - Remove Card Description Column
+- **Date**: 2025-11-27
+- **Revision ID**: 64d35d1c648b
+- **Description**: Removed the `description` column from the `cards` table. The `markdown_content` field (renamed to "Script" in the UI) now serves as the primary content field for cards.
+- **Changes**:
+  - Dropped `description` column from `cards` table
+  - Updated CardBase and CardUpdate schemas to remove description field
+  - Renamed "Content" to "Script" in card editor UI
+
 ## Notes
 
 - All migrations are documented in this directory

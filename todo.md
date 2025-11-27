@@ -19,24 +19,26 @@
 
 **Status**: All tasks completed! See [design/phase1_summary.md](design/phase1_summary.md) for details.
 
-## Phase 2: Backend API Development
-- [ ] 5. Build REST API foundation (Flask/FastAPI, auth, logging)
-- [ ] 6. Implement Storyboard CRUD API endpoints
-- [ ] 7. Implement Card CRUD API endpoints (create, update, delete, reorder, insert, group)
-- [ ] 8. Implement md2script parser integration for markdown script import
-- [ ] 9. Implement placeholder image generator (grey outlines, Final Cut Pro style)
-- [ ] 10. Build character/actor management API with @mention support
-- [ ] 11. Implement metadata tracking (cast, props, locations per card)
+## Phase 2: Backend API Development ✅ COMPLETED
+- [x] 5. Build REST API foundation (Flask/FastAPI, auth, logging)
+- [x] 6. Implement Storyboard CRUD API endpoints
+- [x] 7. Implement Card CRUD API endpoints (create, update, delete, reorder, insert, group)
+- [x] 8. Implement md2script parser integration for markdown script import
+- [x] 9. Implement placeholder image generator (grey outlines, Final Cut Pro style)
+- [x] 10. Build character/actor management API with @mention support
+- [x] 11. Implement metadata tracking (cast, props, locations per card)
+- [ ] Stripe Payment Integration (deferred)
 
-## Phase 3: Frontend Development
-- [ ] 12. Build frontend foundation (Bootstrap, Jinja2, separate HTML/CSS/JS files)
-- [ ] 13. Implement storyboard view UI with drag-and-drop
-- [ ] 14. Implement card reading/writing modes (markdown editing vs rendered HTML)
-- [ ] 15. Implement real-time collaboration (WebSocket/polling, conflict resolution)
+## Phase 3: Frontend Development ✅ COMPLETED
+- [x] 12. Build frontend foundation (Bootstrap, Jinja2, separate HTML/CSS/JS files)
+- [x] 13. Implement storyboard view UI with drag-and-drop
+- [x] 14. Implement card reading/writing modes (markdown editing vs rendered HTML)
+- [x] 15. Implement real-time collaboration (WebSocket/polling, conflict resolution)
+- [x] Script PDF pane with md2script integration
 
-## Phase 4: Advanced Features
-- [ ] 16. Implement Final Cut Pro XML export with placeholder scenes
-- [ ] 17. Build automatic lists generation (shot lists, call sheets, props lists)
+## Phase 4: Advanced Features ✅ COMPLETED
+- [x] 16. Implement Final Cut Pro XML export with placeholder scenes
+- [x] 17. Build automatic lists generation (shot lists, call sheets, props lists, locations)
 
 ## Phase 5: Testing & Deployment
 - [ ] 18. Setup comprehensive testing (pytest, 80%+ coverage)

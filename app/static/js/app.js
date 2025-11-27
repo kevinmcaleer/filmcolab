@@ -67,26 +67,36 @@ async function apiRequest(endpoint, options = {}) {
         ...(token && { 'Authorization': `Bearer ${token}` }),
         ...options.headers
     };
-    
+
     try {
         const response = await fetch(API_BASE_URL + endpoint, {
             ...options,
             headers
         });
-        
+
         if (response.status === 401) {
             // Unauthorized - redirect to login
             removeAuthToken();
             window.location.href = '/login';
             return null;
         }
-        
-        const data = await response.json();
-        
-        if (!response.ok) {
-            throw new Error(data.detail || 'Request failed');
+
+        // Handle empty responses (e.g., 204 No Content, or DELETE with empty body)
+        const contentLength = response.headers.get('content-length');
+        const contentType = response.headers.get('content-type');
+
+        let data = null;
+        if (response.status !== 204 && contentLength !== '0' && contentType?.includes('application/json')) {
+            const text = await response.text();
+            if (text) {
+                data = JSON.parse(text);
+            }
         }
-        
+
+        if (!response.ok) {
+            throw new Error(data?.detail || 'Request failed');
+        }
+
         return data;
     } catch (error) {
         console.error('API request failed:', error);
@@ -129,3 +139,38 @@ function redirectIfAuthenticated() {
     }
     return false;
 }
+
+// Update navbar based on authentication state
+function updateNavbar() {
+    const isLoggedIn = isAuthenticated();
+    const user = getCurrentUser();
+
+    // Elements
+    const navUserMenu = document.getElementById('nav-user-menu');
+    const navUsername = document.getElementById('nav-username');
+    const navLogin = document.getElementById('nav-login');
+    const navRegister = document.getElementById('nav-register');
+    const navStoryboards = document.getElementById('nav-storyboards');
+
+    if (isLoggedIn) {
+        // Show logged-in menu
+        if (navUserMenu) navUserMenu.style.display = 'block';
+        if (navUsername && user) navUsername.textContent = user.username;
+        if (navStoryboards) navStoryboards.style.display = 'block';
+
+        // Hide guest menu
+        if (navLogin) navLogin.style.display = 'none';
+        if (navRegister) navRegister.style.display = 'none';
+    } else {
+        // Hide logged-in menu
+        if (navUserMenu) navUserMenu.style.display = 'none';
+        if (navStoryboards) navStoryboards.style.display = 'none';
+
+        // Show guest menu
+        if (navLogin) navLogin.style.display = 'block';
+        if (navRegister) navRegister.style.display = 'block';
+    }
+}
+
+// Run navbar update on page load
+document.addEventListener('DOMContentLoaded', updateNavbar);

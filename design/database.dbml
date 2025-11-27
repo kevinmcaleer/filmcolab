@@ -102,7 +102,6 @@ Table cards {
   parent_card_id integer [ref: > cards.id]
   position integer [not null]
   title varchar(255) [not null]
-  description text
   markdown_content text
   duration integer [note: 'Duration in seconds']
   camera_direction text
@@ -309,6 +308,22 @@ Table card_comments {
     card_id
     user_id
     parent_comment_id
+  }
+}
+
+// Storyboard Comments
+Table comments {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null]
+  user_id integer [ref: > users.id, not null]
+  content text [not null]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+
+  Indexes {
+    storyboard_id
+    user_id
+    created_at
   }
 }
 

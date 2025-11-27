@@ -9,7 +9,6 @@ from pydantic import BaseModel, Field
 class CardBase(BaseModel):
     """Base card schema."""
     title: str = Field(..., min_length=1, max_length=255)
-    description: Optional[str] = None
     markdown_content: Optional[str] = None
     card_type: str = Field(default="scene", pattern="^(scene|shot|note)$")
     parent_card_id: Optional[int] = None
@@ -26,7 +25,6 @@ class CardCreate(CardBase):
 class CardUpdate(BaseModel):
     """Card update schema."""
     title: Optional[str] = Field(None, min_length=1, max_length=255)
-    description: Optional[str] = None
     markdown_content: Optional[str] = None
     card_type: Optional[str] = Field(None, pattern="^(scene|shot|note)$")
     parent_card_id: Optional[int] = None

@@ -43,3 +43,15 @@ async def new_storyboard(request: Request):
 async def storyboard_detail(request: Request, storyboard_id: int):
     """Storyboard detail page with cards."""
     return templates.TemplateResponse("storyboard_detail.html", {"request": request, "user": None})
+
+
+@router.get("/profile", response_class=HTMLResponse)
+async def profile(request: Request):
+    """User profile page."""
+    return templates.TemplateResponse("profile.html", {"request": request, "user": None})
+
+
+@router.get("/billing", response_class=HTMLResponse)
+async def billing(request: Request):
+    """Billing and subscription page."""
+    return templates.TemplateResponse("billing.html", {"request": request, "user": None})

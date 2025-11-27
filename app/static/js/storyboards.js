@@ -17,23 +17,59 @@ async function loadStoryboards() {
     const loadingEl = document.getElementById('storyboards-loading');
     const containerEl = document.getElementById('storyboards-container');
     const emptyEl = document.getElementById('storyboards-empty');
-    
+
     try {
         const response = await apiRequest('/api/storyboards');
         storyboards = response.storyboards || [];
-        
+
         loadingEl.style.display = 'none';
-        
+
         if (storyboards.length === 0) {
             emptyEl.style.display = 'block';
         } else {
             containerEl.style.display = 'grid';
             renderStoryboards();
         }
+
+        // Update plan info
+        if (response.plan) {
+            updatePlanInfo(response.plan);
+        }
     } catch (error) {
         console.error('Failed to load storyboards:', error);
         showFlashMessage('Failed to load storyboards', 'danger');
         loadingEl.style.display = 'none';
+    }
+}
+
+// Update plan info display
+function updatePlanInfo(plan) {
+    const planInfoEl = document.getElementById('plan-info');
+    const planCountEl = document.getElementById('plan-count');
+    const newBtn = document.getElementById('new-storyboard-btn');
+    const limitMsgEl = document.getElementById('plan-limit-message');
+
+    if (!planInfoEl || !planCountEl) return;
+
+    // Show storyboard count
+    planInfoEl.style.display = 'block';
+    if (plan.storyboard_limit === -1) {
+        planCountEl.textContent = `${plan.storyboard_count} storyboard(s) (unlimited)`;
+    } else {
+        planCountEl.textContent = `${plan.storyboard_count} of ${plan.storyboard_limit} storyboard(s)`;
+    }
+
+    // Handle create button state
+    if (!plan.can_create && newBtn) {
+        newBtn.classList.remove('btn-primary');
+        newBtn.classList.add('btn-secondary', 'disabled');
+        newBtn.removeAttribute('href');
+        newBtn.style.pointerEvents = 'none';
+
+        if (limitMsgEl && plan.upgrade_message) {
+            limitMsgEl.style.display = 'block';
+            limitMsgEl.innerHTML = `<i class="bi bi-exclamation-triangle"></i> ${plan.upgrade_message}`;
+        }
     }
 }
 

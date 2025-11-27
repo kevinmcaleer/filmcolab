@@ -36,12 +36,22 @@ class StoryboardResponse(StoryboardBase):
         from_attributes = True
 
 
+class PlanLimits(BaseModel):
+    """Plan limits info."""
+    account_type: str
+    storyboard_limit: int  # -1 means unlimited
+    storyboard_count: int
+    can_create: bool
+    upgrade_message: Optional[str] = None
+
+
 class StoryboardListResponse(BaseModel):
     """Storyboard list response."""
     storyboards: List[StoryboardResponse]
     total: int
     page: int
     page_size: int
+    plan: PlanLimits
 
 
 # Collaborator schemas

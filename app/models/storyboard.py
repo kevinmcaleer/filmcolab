@@ -35,6 +35,7 @@ class Storyboard(Base):
     scenes = relationship("Scene", back_populates="storyboard")
     characters = relationship("Character", back_populates="storyboard")
     exports = relationship("ExportHistory", back_populates="storyboard")
+    comments = relationship("Comment", back_populates="storyboard")
 
 
 class StoryboardCollaborator(Base):

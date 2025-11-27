@@ -27,32 +27,30 @@
             </button>
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav me-auto">
-                    {% if user %}
-                    <li class="nav-item">
+                    <li class="nav-item" id="nav-storyboards" style="display: none;">
                         <a class="nav-link" href="/storyboards">My Storyboards</a>
                     </li>
-                    {% endif %}
                 </ul>
                 <ul class="navbar-nav">
-                    {% if user %}
-                    <li class="nav-item dropdown">
+                    <!-- Logged-in user menu (hidden by default, shown via JS) -->
+                    <li class="nav-item dropdown" id="nav-user-menu" style="display: none;">
                         <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
-                            <i class="bi bi-person-circle"></i> {{ user.username }}
+                            <i class="bi bi-person-circle"></i> <span id="nav-username">Account</span>
                         </a>
                         <ul class="dropdown-menu dropdown-menu-end">
-                            <li><a class="dropdown-item" href="/account">Account Settings</a></li>
+                            <li><a class="dropdown-item" href="/profile"><i class="bi bi-person"></i> Profile</a></li>
+                            <li><a class="dropdown-item" href="/billing"><i class="bi bi-credit-card"></i> Billing</a></li>
                             <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="#" onclick="logout()">Logout</a></li>
+                            <li><a class="dropdown-item" href="#" onclick="logout()"><i class="bi bi-box-arrow-right"></i> Logout</a></li>
                         </ul>
                     </li>
-                    {% else %}
-                    <li class="nav-item">
+                    <!-- Guest menu (shown by default, hidden via JS when logged in) -->
+                    <li class="nav-item" id="nav-login">
                         <a class="nav-link" href="/login">Login</a>
                     </li>
-                    <li class="nav-item">
+                    <li class="nav-item" id="nav-register">
                         <a class="nav-link" href="/register">Register</a>
                     </li>
-                    {% endif %}
                 </ul>
             </div>
         </div>

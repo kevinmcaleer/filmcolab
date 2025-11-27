@@ -26,7 +26,6 @@ class Card(Base):
     parent_card_id = Column(Integer, ForeignKey("cards.id"))
     position = Column(Integer, nullable=False)
     title = Column(String(255), nullable=False)
-    description = Column(Text)
     markdown_content = Column(Text)
     duration = Column(Integer)  # Duration in seconds
     camera_direction = Column(Text)

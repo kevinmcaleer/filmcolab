@@ -3,6 +3,10 @@ __pycache__/
 *.py[cod]
 *$py.class
 
+test_storyboard.md
+UGREEN_NAS_storyboard.md
+
+
 # Virtual environment
 venv/
 env/

@@ -11,7 +11,15 @@ from config.settings import settings
 from app.api.auth import router as auth_router
 from app.api.storyboards import router as storyboards_router
 from app.api.cards import router as cards_router
+from app.api.characters import router as characters_router
+from app.api.metadata import router as metadata_router
+from app.api.script import router as script_router
+from app.api.placeholders import router as placeholders_router
+from app.api.websocket import router as websocket_router
 from app.api.web import router as web_router
+from app.api.export import router as export_router
+from app.api.lists import router as lists_router
+from app.api.comments import router as comments_router
 
 # Configure logging
 logging.basicConfig(
@@ -44,6 +52,16 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 app.include_router(auth_router, prefix="/api")
 app.include_router(storyboards_router, prefix="/api")
 app.include_router(cards_router, prefix="/api")
+app.include_router(characters_router, prefix="/api")
+app.include_router(metadata_router, prefix="/api")
+app.include_router(script_router, prefix="/api")
+app.include_router(placeholders_router, prefix="/api")
+app.include_router(export_router, prefix="/api")
+app.include_router(lists_router, prefix="/api")
+app.include_router(comments_router, prefix="/api")
+
+# Include WebSocket router (no prefix - uses /ws/...)
+app.include_router(websocket_router)
 
 # Include web page routes (must be last to avoid conflicts)
 app.include_router(web_router)

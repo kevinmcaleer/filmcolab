@@ -13,7 +13,8 @@ from app.models import (
 )
 from app.api.storyboard_schemas import (
     StoryboardCreate, StoryboardUpdate, StoryboardResponse,
-    StoryboardListResponse, CollaboratorCreate, CollaboratorResponse
+    StoryboardListResponse, CollaboratorCreate, CollaboratorResponse,
+    PlanLimits
 )
 from app.api.dependencies import get_current_user
 from config.settings import settings
@@ -160,41 +161,70 @@ async def list_storyboards(
 ):
     """
     List user's storyboards and those they collaborate on.
-    
+
     Args:
         page: Page number
         page_size: Items per page
         current_user: Current authenticated user
         db: Database session
-        
+
     Returns:
         List of storyboards
     """
     # Get storyboards owned by user
     owned_query = db.query(Storyboard).filter(Storyboard.user_id == current_user.id)
-    
+
     # Get storyboards user collaborates on
     collab_ids = db.query(StoryboardCollaborator.storyboard_id).filter(
         StoryboardCollaborator.user_id == current_user.id
     ).subquery()
-    
+
     collab_query = db.query(Storyboard).filter(Storyboard.id.in_(collab_ids))
-    
+
     # Combine queries
     all_storyboards = owned_query.union(collab_query)
-    
+
     # Get total count
     total = all_storyboards.count()
-    
+
     # Paginate
     offset = (page - 1) * page_size
     storyboards = all_storyboards.offset(offset).limit(page_size).all()
-    
+
+    # Get plan limits
+    account = db.query(Account).filter(Account.user_id == current_user.id).first()
+    owned_count = db.query(func.count(Storyboard.id)).filter(
+        Storyboard.user_id == current_user.id
+    ).scalar()
+
+    # Determine limits based on account type
+    if account and account.account_type == AccountType.FREE:
+        limit = settings.FREE_STORYBOARD_LIMIT
+        can_create = owned_count < limit
+        upgrade_message = "Upgrade to Premium for more storyboards" if not can_create else None
+    elif account and account.account_type == AccountType.PREMIUM:
+        limit = settings.PREMIUM_STORYBOARD_LIMIT if settings.PREMIUM_STORYBOARD_LIMIT > 0 else -1
+        can_create = limit == -1 or owned_count < limit
+        upgrade_message = "Upgrade to Pro for unlimited storyboards" if not can_create else None
+    else:  # PRO or no account
+        limit = -1  # Unlimited
+        can_create = True
+        upgrade_message = None
+
+    plan_info = PlanLimits(
+        account_type=account.account_type.value if account else "free",
+        storyboard_limit=limit,
+        storyboard_count=owned_count,
+        can_create=can_create,
+        upgrade_message=upgrade_message
+    )
+
     return {
         "storyboards": storyboards,
         "total": total,
         "page": page,
-        "page_size": page_size
+        "page_size": page_size,
+        "plan": plan_info
     }
 
 

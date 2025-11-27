@@ -34,7 +34,7 @@ class User(Base):
     account = relationship("Account", back_populates="user", uselist=False)
     storyboards = relationship("Storyboard", back_populates="owner")
     collaborations = relationship(
-        "StoryboardCollaborator", 
+        "StoryboardCollaborator",
         back_populates="user",
         foreign_keys="StoryboardCollaborator.user_id"
     )
@@ -42,6 +42,7 @@ class User(Base):
     actors = relationship("Actor", back_populates="user")
     locations = relationship("Location", back_populates="user")
     props = relationship("Prop", back_populates="user")
+    comments = relationship("Comment", back_populates="user")
 
 
 class Account(Base):

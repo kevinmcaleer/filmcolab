@@ -9,6 +9,7 @@ from app.models.character import Character, Actor, CharacterActor, CardCast
 from app.models.production import Location, CardLocation, Prop, CardProp
 from app.models.scene import Scene, SceneCard
 from app.models.export import ExportHistory
+from app.models.comment import Comment
 
 __all__ = [
     # Database
@@ -45,4 +46,6 @@ __all__ = [
     "SceneCard",
     # Export
     "ExportHistory",
+    # Comment
+    "Comment",
 ]
