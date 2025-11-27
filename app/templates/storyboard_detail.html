@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}Storyboard - FilmColab{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='/css/storyboard.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <a href="/storyboards" class="text-decoration-none text-muted">
+            <i class="bi bi-arrow-left"></i> Back to Storyboards
+        </a>
+        <h1 class="mt-2" id="storyboard-title">Loading...</h1>
+        <p class="text-muted" id="storyboard-description"></p>
+    </div>
+    <div class="btn-group">
+        <button class="btn btn-outline-primary" onclick="addCard()">
+            <i class="bi bi-plus-circle"></i> Add Card
+        </button>
+        <button class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
+            <i class="bi bi-gear"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="#" onclick="editStoryboard()"><i class="bi bi-pencil"></i> Edit Details</a></li>
+            <li><a class="dropdown-item" href="#" onclick="shareStoryboard()"><i class="bi bi-share"></i> Share</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="#" onclick="exportStoryboard()"><i class="bi bi-download"></i> Export</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item text-danger" href="#" onclick="deleteStoryboard()"><i class="bi bi-trash"></i> Delete</a></li>
+        </ul>
+    </div>
+</div>
+
+<div id="cards-loading" class="text-center my-5">
+    <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Loading cards...</span>
+    </div>
+</div>
+
+<div id="cards-container" class="cards-grid" style="display: none;">
+    <!-- Cards will be loaded here via JavaScript -->
+</div>
+
+<div id="cards-empty" class="text-center my-5" style="display: none;">
+    <i class="bi bi-grid" style="font-size: 4rem; color: #ccc;"></i>
+    <p class="text-muted mt-3">No cards yet. Add your first scene!</p>
+    <button class="btn btn-primary" onclick="addCard()">
+        <i class="bi bi-plus-circle"></i> Add Card
+    </button>
+</div>
+
+<!-- Card Editor Modal -->
+<div class="modal fade" id="cardEditorModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Card</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="card-editor-form">
+                <div class="modal-body">
+                    <input type="hidden" id="card-id" name="card_id">
+                    
+                    <div class="mb-3">
+                        <label for="card-title" class="form-label">Title</label>
+                        <input type="text" class="form-control" id="card-title" name="title" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="card-type" class="form-label">Type</label>
+                        <select class="form-select" id="card-type" name="card_type">
+                            <option value="scene">Scene</option>
+                            <option value="shot">Shot</option>
+                            <option value="note">Note</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="card-content" class="form-label">Content (Markdown)</label>
+                        <textarea class="form-control font-monospace" id="card-content" name="markdown_content" rows="10"></textarea>
+                        <div class="form-text">
+                            Supports <a href="https://www.markdownguide.org/basic-syntax/" target="_blank">Markdown</a>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="card-duration" class="form-label">Duration (seconds)</label>
+                            <input type="number" class="form-control" id="card-duration" name="duration" min="0">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="card-camera" class="form-label">Camera Direction</label>
+                            <input type="text" class="form-control" id="card-camera" name="camera_direction" placeholder="e.g., Wide shot, Close-up">
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="card-description" class="form-label">Description</label>
+                        <textarea class="form-control" id="card-description" name="description" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" id="delete-card-btn" onclick="deleteCard()" style="display: none;">Delete</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Marked.js for Markdown rendering -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<!-- Sortable.js for drag-and-drop -->
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+
+<script src="{{ url_for('static', path='/js/storyboard_detail.js') }}"></script>
+{% endblock %}

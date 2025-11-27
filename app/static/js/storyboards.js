@@ -1,0 +1,150 @@
+// Storyboards list page
+
+// Check authentication
+if (!requireAuth()) {
+    throw new Error('Not authenticated');
+}
+
+let storyboards = [];
+
+// Load storyboards on page load
+document.addEventListener('DOMContentLoaded', async () => {
+    await loadStoryboards();
+});
+
+// Load storyboards from API
+async function loadStoryboards() {
+    const loadingEl = document.getElementById('storyboards-loading');
+    const containerEl = document.getElementById('storyboards-container');
+    const emptyEl = document.getElementById('storyboards-empty');
+    
+    try {
+        const response = await apiRequest('/api/storyboards');
+        storyboards = response.storyboards || [];
+        
+        loadingEl.style.display = 'none';
+        
+        if (storyboards.length === 0) {
+            emptyEl.style.display = 'block';
+        } else {
+            containerEl.style.display = 'grid';
+            renderStoryboards();
+        }
+    } catch (error) {
+        console.error('Failed to load storyboards:', error);
+        showFlashMessage('Failed to load storyboards', 'danger');
+        loadingEl.style.display = 'none';
+    }
+}
+
+// Render storyboards grid
+function renderStoryboards() {
+    const container = document.getElementById('storyboards-container');
+    container.innerHTML = '';
+    
+    storyboards.forEach(sb => {
+        const card = document.createElement('div');
+        card.className = 'col';
+        card.innerHTML = `
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <a href="/storyboards/${sb.id}" class="text-decoration-none">${escapeHtml(sb.title)}</a>
+                    </h5>
+                    ${sb.description ? `<p class="card-text text-muted">${escapeHtml(sb.description)}</p>` : ''}
+                    <div class="mt-3">
+                        <small class="text-muted">
+                            <i class="bi bi-calendar"></i> ${formatDate(sb.created_at)}
+                        </small>
+                    </div>
+                </div>
+                <div class="card-footer bg-transparent">
+                    <div class="d-flex justify-content-between">
+                        <a href="/storyboards/${sb.id}" class="btn btn-sm btn-primary">
+                            <i class="bi bi-eye"></i> View
+                        </a>
+                        <div class="btn-group">
+                            <button class="btn btn-sm btn-outline-secondary" onclick="editStoryboardModal(${sb.id})">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteStoryboardConfirm(${sb.id})">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        container.appendChild(card);
+    });
+}
+
+// Create storyboard form handler
+document.getElementById('create-storyboard-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const formData = new FormData(e.target);
+    const data = {
+        title: formData.get('title'),
+        description: formData.get('description') || null
+    };
+    
+    try {
+        const newStoryboard = await apiRequest('/api/storyboards', {
+            method: 'POST',
+            body: JSON.stringify(data)
+        });
+        
+        showFlashMessage('Storyboard created successfully!', 'success');
+        
+        // Close modal
+        const modal = bootstrap.Modal.getInstance(document.getElementById('createStoryboardModal'));
+        modal.hide();
+        
+        // Redirect to new storyboard
+        setTimeout(() => {
+            window.location.href = `/storyboards/${newStoryboard.id}`;
+        }, 500);
+        
+    } catch (error) {
+        console.error('Failed to create storyboard:', error);
+        showFlashMessage('Failed to create storyboard', 'danger');
+    }
+});
+
+// Handle /storyboards/new route
+if (window.location.pathname === '/storyboards/new') {
+    const modal = new bootstrap.Modal(document.getElementById('createStoryboardModal'));
+    modal.show();
+    
+    // Redirect to /storyboards when modal is closed
+    document.getElementById('createStoryboardModal').addEventListener('hidden.bs.modal', () => {
+        window.location.href = '/storyboards';
+    });
+}
+
+// Delete storyboard
+async function deleteStoryboardConfirm(id) {
+    if (!confirm('Are you sure you want to delete this storyboard? This cannot be undone.')) {
+        return;
+    }
+    
+    try {
+        await apiRequest(`/api/storyboards/${id}`, {
+            method: 'DELETE'
+        });
+        
+        showFlashMessage('Storyboard deleted successfully', 'success');
+        await loadStoryboards();
+    } catch (error) {
+        console.error('Failed to delete storyboard:', error);
+        showFlashMessage('Failed to delete storyboard', 'danger');
+    }
+}
+
+// Escape HTML to prevent XSS
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}

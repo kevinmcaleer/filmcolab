@@ -11,6 +11,7 @@ from config.settings import settings
 from app.api.auth import router as auth_router
 from app.api.storyboards import router as storyboards_router
 from app.api.cards import router as cards_router
+from app.api.web import router as web_router
 
 # Configure logging
 logging.basicConfig(
@@ -39,27 +40,30 @@ app.add_middleware(
 # Mount static files
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
-# Include API routers
-app.include_router(auth_router)
-app.include_router(storyboards_router)
-app.include_router(cards_router)
+# Include API routers under /api prefix
+app.include_router(auth_router, prefix="/api")
+app.include_router(storyboards_router, prefix="/api")
+app.include_router(cards_router, prefix="/api")
+
+# Include web page routes (must be last to avoid conflicts)
+app.include_router(web_router)
 
 
-@app.get("/")
-async def root():
-    """Root endpoint."""
+@app.get("/api/health")
+async def health_check():
+    """Health check endpoint."""
+    return {"status": "healthy"}
+
+
+@app.get("/api")
+async def api_root():
+    """API root endpoint."""
     return {
         "name": settings.APP_NAME,
         "version": settings.APP_VERSION,
         "status": "running",
         "docs": "/docs"
     }
-
-
-@app.get("/health")
-async def health_check():
-    """Health check endpoint."""
-    return {"status": "healthy"}
 
 
 if __name__ == "__main__":

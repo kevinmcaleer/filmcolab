@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}FilmColab - Collaborative Filmmaking{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8 mx-auto text-center">
+        <h1 class="display-4 mb-4">
+            <i class="bi bi-film"></i> FilmColab
+        </h1>
+        <p class="lead mb-4">
+            Collaborative storyboarding for filmmakers. Create, share, and bring your vision to life.
+        </p>
+        
+        {% if not user %}
+        <div class="d-grid gap-2 d-sm-flex justify-content-sm-center">
+            <a href="/register" class="btn btn-primary btn-lg px-4 gap-3">Get Started</a>
+            <a href="/login" class="btn btn-outline-secondary btn-lg px-4">Login</a>
+        </div>
+        {% else %}
+        <div class="d-grid gap-2 d-sm-flex justify-content-sm-center">
+            <a href="/storyboards" class="btn btn-primary btn-lg px-4 gap-3">My Storyboards</a>
+            <a href="/storyboards/new" class="btn btn-outline-primary btn-lg px-4">Create New</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row mt-5">
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-grid-3x3 text-primary" style="font-size: 3rem;"></i>
+                <h5 class="card-title mt-3">Visual Storyboarding</h5>
+                <p class="card-text">Create and organize your scenes with an intuitive card-based interface.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-people text-primary" style="font-size: 3rem;"></i>
+                <h5 class="card-title mt-3">Real-time Collaboration</h5>
+                <p class="card-text">Work together with your team in real-time, no matter where they are.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-download text-primary" style="font-size: 3rem;"></i>
+                <h5 class="card-title mt-3">Export to FCP</h5>
+                <p class="card-text">Export your storyboard to Final Cut Pro XML format for seamless editing.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

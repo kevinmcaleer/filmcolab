@@ -1,0 +1,45 @@
+"""
+Web page routes for serving HTML templates.
+"""
+from fastapi import APIRouter, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+
+router = APIRouter()
+templates = Jinja2Templates(directory="app/templates")
+
+
+@router.get("/", response_class=HTMLResponse)
+async def index(request: Request):
+    """Home page."""
+    return templates.TemplateResponse("index.html", {"request": request, "user": None})
+
+
+@router.get("/login", response_class=HTMLResponse)
+async def login(request: Request):
+    """Login page."""
+    return templates.TemplateResponse("login.html", {"request": request, "user": None})
+
+
+@router.get("/register", response_class=HTMLResponse)
+async def register(request: Request):
+    """Registration page."""
+    return templates.TemplateResponse("register.html", {"request": request, "user": None})
+
+
+@router.get("/storyboards", response_class=HTMLResponse)
+async def storyboards(request: Request):
+    """Storyboards list page."""
+    return templates.TemplateResponse("storyboards.html", {"request": request, "user": None})
+
+
+@router.get("/storyboards/new", response_class=HTMLResponse)
+async def new_storyboard(request: Request):
+    """New storyboard page (shows modal on storyboards page)."""
+    return templates.TemplateResponse("storyboards.html", {"request": request, "user": None})
+
+
+@router.get("/storyboards/{storyboard_id}", response_class=HTMLResponse)
+async def storyboard_detail(request: Request, storyboard_id: int):
+    """Storyboard detail page with cards."""
+    return templates.TemplateResponse("storyboard_detail.html", {"request": request, "user": None})
