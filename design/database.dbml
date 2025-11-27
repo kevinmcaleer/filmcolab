@@ -1,0 +1,329 @@
+// FilmColab Database Schema
+// Database: PostgreSQL 15+
+// Location: 192.168.2.1:5433
+
+Project FilmColab {
+  database_type: 'PostgreSQL'
+  Note: 'Collaborative filmmaking storyboard application'
+}
+
+// Enums
+Enum account_type {
+  free
+  premium
+  pro
+}
+
+Enum card_type {
+  scene
+  shot
+  note
+}
+
+Enum collaboration_role {
+  owner
+  editor
+  viewer
+}
+
+// Users and Accounts
+Table users {
+  id integer [primary key, increment]
+  email varchar(255) [unique, not null]
+  username varchar(100) [unique, not null]
+  hashed_password varchar(255) [not null]
+  full_name varchar(255)
+  is_active boolean [default: true]
+  is_verified boolean [default: false]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  Indexes {
+    email [unique]
+    username [unique]
+  }
+}
+
+Table accounts {
+  id integer [primary key, increment]
+  user_id integer [ref: > users.id, not null]
+  account_type account_type [not null, default: 'free']
+  stripe_customer_id varchar(255) [unique]
+  stripe_subscription_id varchar(255)
+  subscription_status varchar(50)
+  subscription_start_date timestamp
+  subscription_end_date timestamp
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  Indexes {
+    user_id
+    stripe_customer_id [unique]
+  }
+}
+
+// Storyboards
+Table storyboards {
+  id integer [primary key, increment]
+  user_id integer [ref: > users.id, not null]
+  title varchar(255) [not null]
+  description text
+  is_public boolean [default: false]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  Indexes {
+    user_id
+    (user_id, created_at)
+  }
+}
+
+// Storyboard Collaborators
+Table storyboard_collaborators {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null]
+  user_id integer [ref: > users.id, not null]
+  role collaboration_role [not null, default: 'viewer']
+  invited_by integer [ref: > users.id]
+  invited_at timestamp [default: `now()`]
+  accepted_at timestamp
+  
+  Indexes {
+    (storyboard_id, user_id) [unique]
+    user_id
+  }
+}
+
+// Cards (Scenes/Shots)
+Table cards {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null]
+  card_type card_type [not null, default: 'scene']
+  parent_card_id integer [ref: > cards.id]
+  position integer [not null]
+  title varchar(255) [not null]
+  description text
+  markdown_content text
+  duration integer [note: 'Duration in seconds']
+  camera_direction text
+  dialogue text
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  Indexes {
+    storyboard_id
+    (storyboard_id, position)
+    parent_card_id
+  }
+}
+
+// Card Images
+Table card_images {
+  id integer [primary key, increment]
+  card_id integer [ref: > cards.id, not null]
+  image_url varchar(500) [not null]
+  is_placeholder boolean [default: true]
+  position integer [default: 0]
+  created_at timestamp [default: `now()`]
+  
+  Indexes {
+    card_id
+    (card_id, position)
+  }
+}
+
+// Characters
+Table characters {
+  id integer [primary key, increment]
+  user_id integer [ref: > users.id, not null]
+  storyboard_id integer [ref: > storyboards.id]
+  name varchar(255) [not null]
+  description text
+  character_notes text
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  Indexes {
+    user_id
+    storyboard_id
+    (user_id, name)
+  }
+}
+
+// Actors
+Table actors {
+  id integer [primary key, increment]
+  user_id integer [ref: > users.id, not null]
+  name varchar(255) [not null]
+  contact_info text
+  notes text
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  Indexes {
+    user_id
+    (user_id, name)
+  }
+}
+
+// Character-Actor Mapping
+Table character_actors {
+  id integer [primary key, increment]
+  character_id integer [ref: > characters.id, not null]
+  actor_id integer [ref: > actors.id, not null]
+  storyboard_id integer [ref: > storyboards.id, not null]
+  
+  Indexes {
+    (character_id, actor_id, storyboard_id) [unique]
+    storyboard_id
+  }
+}
+
+// Card Cast (Characters in specific cards)
+Table card_cast {
+  id integer [primary key, increment]
+  card_id integer [ref: > cards.id, not null]
+  character_id integer [ref: > characters.id, not null]
+  
+  Indexes {
+    (card_id, character_id) [unique]
+    character_id
+  }
+}
+
+// Locations
+Table locations {
+  id integer [primary key, increment]
+  user_id integer [ref: > users.id, not null]
+  name varchar(255) [not null]
+  address text
+  description text
+  notes text
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  Indexes {
+    user_id
+    (user_id, name)
+  }
+}
+
+// Card Locations
+Table card_locations {
+  id integer [primary key, increment]
+  card_id integer [ref: > cards.id, not null]
+  location_id integer [ref: > locations.id, not null]
+  
+  Indexes {
+    (card_id, location_id) [unique]
+    location_id
+  }
+}
+
+// Props
+Table props {
+  id integer [primary key, increment]
+  user_id integer [ref: > users.id, not null]
+  name varchar(255) [not null]
+  description text
+  notes text
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  Indexes {
+    user_id
+    (user_id, name)
+  }
+}
+
+// Card Props
+Table card_props {
+  id integer [primary key, increment]
+  card_id integer [ref: > cards.id, not null]
+  prop_id integer [ref: > props.id, not null]
+  quantity integer [default: 1]
+  
+  Indexes {
+    (card_id, prop_id) [unique]
+    prop_id
+  }
+}
+
+// Scenes (Grouping of cards)
+Table scenes {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null]
+  title varchar(255) [not null]
+  description text
+  position integer [not null]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  Indexes {
+    storyboard_id
+    (storyboard_id, position)
+  }
+}
+
+// Scene Cards (Cards within scenes)
+Table scene_cards {
+  id integer [primary key, increment]
+  scene_id integer [ref: > scenes.id, not null]
+  card_id integer [ref: > cards.id, not null]
+  position integer [not null]
+  
+  Indexes {
+    (scene_id, card_id) [unique]
+    (scene_id, position)
+  }
+}
+
+// Card Versions (for version history - Premium/Pro feature)
+Table card_versions {
+  id integer [primary key, increment]
+  card_id integer [ref: > cards.id, not null]
+  version_number integer [not null]
+  title varchar(255)
+  description text
+  markdown_content text
+  created_by integer [ref: > users.id, not null]
+  created_at timestamp [default: `now()`]
+  
+  Indexes {
+    card_id
+    (card_id, version_number)
+  }
+}
+
+// Card Comments (Pro feature)
+Table card_comments {
+  id integer [primary key, increment]
+  card_id integer [ref: > cards.id, not null]
+  user_id integer [ref: > users.id, not null]
+  comment_text text [not null]
+  parent_comment_id integer [ref: > card_comments.id]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  Indexes {
+    card_id
+    user_id
+    parent_comment_id
+  }
+}
+
+// Export History
+Table export_history {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null]
+  user_id integer [ref: > users.id, not null]
+  export_type varchar(50) [not null, note: 'fcpxml, pdf, json']
+  file_path varchar(500)
+  created_at timestamp [default: `now()`]
+  
+  Indexes {
+    storyboard_id
+    user_id
+    created_at
+  }
+}

@@ -1,0 +1,54 @@
+"""
+Storyboard and collaboration models.
+"""
+from sqlalchemy import Boolean, Column, Integer, String, DateTime, Text, Enum, ForeignKey
+from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
+import enum
+
+from app.models.database import Base
+
+
+class CollaborationRole(str, enum.Enum):
+    """Collaboration role enumeration."""
+    OWNER = "owner"
+    EDITOR = "editor"
+    VIEWER = "viewer"
+
+
+class Storyboard(Base):
+    """Storyboard model."""
+    __tablename__ = "storyboards"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    title = Column(String(255), nullable=False)
+    description = Column(Text)
+    is_public = Column(Boolean, default=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    # Relationships
+    owner = relationship("User", back_populates="storyboards")
+    collaborators = relationship("StoryboardCollaborator", back_populates="storyboard")
+    cards = relationship("Card", back_populates="storyboard")
+    scenes = relationship("Scene", back_populates="storyboard")
+    characters = relationship("Character", back_populates="storyboard")
+    exports = relationship("ExportHistory", back_populates="storyboard")
+
+
+class StoryboardCollaborator(Base):
+    """Storyboard collaborator model."""
+    __tablename__ = "storyboard_collaborators"
+
+    id = Column(Integer, primary_key=True, index=True)
+    storyboard_id = Column(Integer, ForeignKey("storyboards.id"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    role = Column(Enum(CollaborationRole), nullable=False, default=CollaborationRole.VIEWER)
+    invited_by = Column(Integer, ForeignKey("users.id"))
+    invited_at = Column(DateTime(timezone=True), server_default=func.now())
+    accepted_at = Column(DateTime(timezone=True))
+
+    # Relationships
+    storyboard = relationship("Storyboard", back_populates="collaborators")
+    user = relationship("User", back_populates="collaborations", foreign_keys=[user_id])

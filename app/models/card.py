@@ -1,0 +1,94 @@
+"""
+Card models.
+"""
+from sqlalchemy import Column, Integer, String, DateTime, Text, Enum, ForeignKey, Boolean
+from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
+import enum
+
+from app.models.database import Base
+
+
+class CardType(str, enum.Enum):
+    """Card type enumeration."""
+    SCENE = "scene"
+    SHOT = "shot"
+    NOTE = "note"
+
+
+class Card(Base):
+    """Card model representing scenes or shots."""
+    __tablename__ = "cards"
+
+    id = Column(Integer, primary_key=True, index=True)
+    storyboard_id = Column(Integer, ForeignKey("storyboards.id"), nullable=False)
+    card_type = Column(Enum(CardType), nullable=False, default=CardType.SCENE)
+    parent_card_id = Column(Integer, ForeignKey("cards.id"))
+    position = Column(Integer, nullable=False)
+    title = Column(String(255), nullable=False)
+    description = Column(Text)
+    markdown_content = Column(Text)
+    duration = Column(Integer)  # Duration in seconds
+    camera_direction = Column(Text)
+    dialogue = Column(Text)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    # Relationships
+    storyboard = relationship("Storyboard", back_populates="cards")
+    parent_card = relationship("Card", remote_side=[id], backref="child_cards")
+    images = relationship("CardImage", back_populates="card")
+    cast = relationship("CardCast", back_populates="card")
+    locations = relationship("CardLocation", back_populates="card")
+    props = relationship("CardProp", back_populates="card")
+    versions = relationship("CardVersion", back_populates="card")
+    comments = relationship("CardComment", back_populates="card")
+
+
+class CardImage(Base):
+    """Card image model."""
+    __tablename__ = "card_images"
+
+    id = Column(Integer, primary_key=True, index=True)
+    card_id = Column(Integer, ForeignKey("cards.id"), nullable=False)
+    image_url = Column(String(500), nullable=False)
+    is_placeholder = Column(Boolean, default=True)
+    position = Column(Integer, default=0)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    # Relationships
+    card = relationship("Card", back_populates="images")
+
+
+class CardVersion(Base):
+    """Card version history (Premium/Pro feature)."""
+    __tablename__ = "card_versions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    card_id = Column(Integer, ForeignKey("cards.id"), nullable=False)
+    version_number = Column(Integer, nullable=False)
+    title = Column(String(255))
+    description = Column(Text)
+    markdown_content = Column(Text)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    # Relationships
+    card = relationship("Card", back_populates="versions")
+
+
+class CardComment(Base):
+    """Card comment model (Pro feature)."""
+    __tablename__ = "card_comments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    card_id = Column(Integer, ForeignKey("cards.id"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    comment_text = Column(Text, nullable=False)
+    parent_comment_id = Column(Integer, ForeignKey("card_comments.id"))
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    # Relationships
+    card = relationship("Card", back_populates="comments")
+    parent_comment = relationship("CardComment", remote_side=[id], backref="replies")
