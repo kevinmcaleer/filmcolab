@@ -39,11 +39,31 @@
 ## Phase 4: Advanced Features ✅ COMPLETED
 - [x] 16. Implement Final Cut Pro XML export with placeholder scenes
 - [x] 17. Build automatic lists generation (shot lists, call sheets, props lists, locations)
+- [x] 18. FCPXML native caption track export (2025-11-28)
+- [x] 19. Caption 2-line splitting for FCP compliance (2025-11-28)
 
 ## Phase 5: Testing & Deployment
-- [ ] 18. Setup comprehensive testing (pytest, 80%+ coverage)
-- [ ] 19. Create deployment documentation (design/deployment_tasks)
-- [ ] 20. Polish and final integration
+- [ ] 20. Setup comprehensive testing (pytest, 80%+ coverage)
+- [ ] 21. Create deployment documentation (design/deployment_tasks)
+- [ ] 22. Polish and final integration
+
+---
+
+## Open Issues (Backlog)
+- [ ] #16 - Remove the manual duration (bug)
+- [ ] #14 - Add billing auditing (feature)
+- [ ] #13 - Plan Enhancements - Free Trial (feature)
+- [ ] #12 - Comments (review/completion)
+
+## Next Priority Tasks
+1. **Testing** - Increase test coverage to 80%+ (currently ~46%)
+   - Add tests for FCPXML generator service
+   - Add tests for export API endpoints
+   - Add tests for placeholder generator
+2. **Bug Fix** - Issue #16: Remove manual duration
+3. **Deployment** - Create Docker deployment documentation
+
+---
 
 ## Notes
 - All SQL stored in .sql files

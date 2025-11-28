@@ -3,8 +3,8 @@ FCPXML Generator Service - Generates Final Cut Pro XML files from storyboards.
 
 Creates FCPXML 1.11 compatible files with:
 - Each card as a separate clip
-- Placeholder images for visuals
-- Text overlays with script/dialogue content
+- Native caption track with script/dialogue content
+- Header text overlays with card metadata
 - Duration matching card duration settings
 """
 import xml.etree.ElementTree as ET
@@ -89,6 +89,31 @@ class FCPXMLGenerator:
             lines.append(line)
 
         return '\n'.join(lines)
+
+    def _split_into_caption_chunks(self, text: str, max_lines: int = 2) -> List[str]:
+        """Split text into chunks of max_lines for FCP caption compatibility.
+
+        Final Cut Pro captions cannot exceed 2 lines of text.
+        This method splits longer text into multiple caption segments.
+        """
+        if not text:
+            return [""]
+
+        lines = [line for line in text.split('\n') if line.strip()]
+
+        if len(lines) <= max_lines:
+            return ['\n'.join(lines)]
+
+        chunks = []
+        for i in range(0, len(lines), max_lines):
+            chunk = '\n'.join(lines[i:i + max_lines])
+            chunks.append(chunk)
+
+        return chunks if chunks else [""]
+
+    def _frames_to_fcptime(self, frames: int) -> str:
+        """Convert frame count to FCPXML time format."""
+        return f"{frames * 100}/2500s"
 
     def generate(self, cards: List[FCPXMLCard]) -> str:
         """Generate FCPXML document from cards."""
@@ -183,66 +208,56 @@ class FCPXMLGenerator:
                 note_text += f"\nPlaceholder: Media/{card.placeholder_filename}"
             note.text = note_text
 
-            # Extract script content for overlay
+            # Extract script content for captions
             script_text = self._extract_dialogue(card.markdown_content)
             if not script_text:
                 script_text = card.title
 
-            # Create title overlay with script text (on lane 1, above video)
-            title = ET.SubElement(gap, 'title',
-                name=f"Script - {card.title}",
-                lane="1",
-                offset="0s",
-                ref=title_effect_id,
-                duration=self._seconds_to_fcptime(card_duration),
-                start="0s"
-            )
+            # Split text into 2-line chunks (FCP caption limit)
+            caption_chunks = self._split_into_caption_chunks(script_text, max_lines=2)
+            num_chunks = len(caption_chunks)
 
-            # DTD order for title: param*, text*, text-style-def*, markers...
-            # All params must come before text elements
+            # Calculate duration per caption in frames for precise timing
+            total_frames = card_duration * self.FRAME_RATE
+            frames_per_caption = total_frames // num_chunks
+            remaining_frames = total_frames % num_chunks
 
-            # Position at bottom of screen for subtitle-style
-            ET.SubElement(title, 'param',
-                name="Position",
-                key="9999/999166631/999166633/1/100/101",
-                value="0 -400"
-            )
+            # Create a caption for each chunk
+            caption_offset_frames = 0
+            for chunk_idx, chunk_text in enumerate(caption_chunks):
+                # Add remaining frames to the last caption
+                chunk_frames = frames_per_caption
+                if chunk_idx == num_chunks - 1:
+                    chunk_frames += remaining_frames
 
-            # Flatten parameter
-            ET.SubElement(title, 'param',
-                name="Flatten",
-                key="9999/999166631/999166633/2/351",
-                value="1"
-            )
+                caption = ET.SubElement(gap, 'caption',
+                    lane="-1",
+                    offset=self._frames_to_fcptime(caption_offset_frames),
+                    duration=self._frames_to_fcptime(chunk_frames),
+                    role="iTT?captionFormat=ITT.en"
+                )
 
-            # Alignment - center
-            ET.SubElement(title, 'param',
-                name="Alignment",
-                key="9999/999166631/999166633/2/354/999169573/401",
-                value="1 (Center)"
-            )
+                # Caption text content
+                caption_text_elem = ET.SubElement(caption, 'text')
+                caption_style_id = f"cs{i+1}_{chunk_idx}"
+                caption_style = ET.SubElement(caption_text_elem, 'text-style', ref=caption_style_id)
+                caption_style.text = self._clean_text_for_xml(chunk_text)
 
-            # Text content - must come after all params
-            text_elem = ET.SubElement(title, 'text')
-            text_style_id = f"ts{i+1}"
-            text_style = ET.SubElement(text_elem, 'text-style', ref=text_style_id)
-            text_style.text = self._clean_text_for_xml(script_text)
+                # Caption text style definition
+                caption_style_def = ET.SubElement(caption, 'text-style-def', id=caption_style_id)
+                ET.SubElement(caption_style_def, 'text-style',
+                    font="Helvetica Neue",
+                    fontSize="48",
+                    fontFace="Medium",
+                    fontColor="1 1 1 1"
+                )
 
-            # Text style definition with face enabled via baseline attribute
-            text_style_def = ET.SubElement(title, 'text-style-def', id=text_style_id)
-            ET.SubElement(text_style_def, 'text-style',
-                font="Helvetica Neue",
-                fontSize="48",
-                fontFace="Medium",
-                fontColor="1 1 1 1",
-                backgroundColor="0 0 0 0.5",
-                bold="1"
-            )
+                caption_offset_frames += chunk_frames
 
             # Add scene/shot header title at top
             header_title = ET.SubElement(gap, 'title',
                 name=f"Header - {card.title}",
-                lane="2",
+                lane="1",
                 offset="0s",
                 ref=title_effect_id,
                 duration=self._seconds_to_fcptime(card_duration),

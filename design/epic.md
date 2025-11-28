@@ -211,7 +211,7 @@ FilmColab can export storyboards to FCPXML (Final Cut Pro XML) format version 1.
 ### Export Structure
 Each card becomes a separate clip in the timeline with:
 - **Placeholder visual**: Grey background generator as the base clip
-- **Script overlay**: Text at bottom of screen showing dialogue/action from markdown content
+- **Caption track**: Native FCP captions containing dialogue/action from markdown content (toggleable in FCP)
 - **Header overlay**: Yellow text at top showing card number, type, title, and camera direction
 - **Markers**: Each clip boundary is marked for easy navigation
 - **Duration**: Clip length matches the card's duration setting
@@ -222,9 +222,10 @@ Each card becomes a separate clip in the timeline with:
 ### FCPXML Features
 - Format: 1920x1080 @ 25fps
 - Stereo audio layout @ 48kHz
-- Helvetica Bold font for text overlays
-- Black stroke on white text for readability
-- Position-aware text (header at top, script at bottom)
+- Native caption track for script text (ITT format, English)
+- Long text automatically split into 2-line caption segments (FCP limit)
+- Header overlay with Helvetica font (yellow text on semi-transparent background)
+- Captions can be toggled on/off in Final Cut Pro View menu
 
 ### Usage in Final Cut Pro
 1. Export the FCPXML from FilmColab (downloads as ZIP)
@@ -313,3 +314,19 @@ FilmColab includes a comments system for storyboard discussions and collaboratio
 3. Type your comment and click "Post"
 4. Hover over your own comments to see edit/delete buttons
 5. Comments update in real-time across all connected users
+
+---
+
+# Changelog
+
+## 2025-11-28
+### FCPXML Export Enhancement
+- **Native Caption Track**: Replaced title text overlays with native Final Cut Pro captions
+  - Script/dialogue content now exports to the caption track instead of title overlays
+  - Captions can be toggled on/off in FCP via View menu
+  - Uses iTT (iTunes Timed Text) format for compatibility
+- **2-Line Caption Splitting**: Long script text is automatically split into multiple caption segments
+  - FCP captions have a 2-line maximum limit
+  - Duration is divided evenly among caption segments
+  - Ensures compliance with FCP caption requirements
+- Header overlay (card metadata) remains as title overlay at top of screen
