@@ -26,6 +26,8 @@ class FCPXMLCard:
     camera_direction: Optional[str] = None
     position: int = 0
     placeholder_filename: Optional[str] = None  # Filename of placeholder image
+    parent_card_id: Optional[int] = None  # Parent scene ID for shots
+    scene_number: int = 0  # Scene number for grouping
 
 
 class FCPXMLGenerator:
@@ -179,11 +181,17 @@ class FCPXMLGenerator:
         # Create spine (main timeline)
         spine = ET.SubElement(sequence, 'spine')
 
-        # Track current offset
+        # Track current offset and scene info
         current_offset = 0
+        current_scene_number = 0
+        scene_start_offsets = {}  # Track scene start times for chapter markers
 
         # Add each card as a clip with text overlay
         for i, card in enumerate(cards):
+            # Check if this is a new scene - add chapter marker
+            if card.card_type.lower() == 'scene':
+                current_scene_number += 1
+                scene_start_offsets[current_scene_number] = current_offset
             card_duration = card.duration or 5  # Default 5 seconds
 
             # Use gap as the base - simpler and more compatible
@@ -309,11 +317,22 @@ class FCPXMLGenerator:
             )
 
             # 3. Add markers (must come after all media elements)
-            ET.SubElement(gap, 'marker',
-                start="0s",
-                duration="100/2500s",
-                value=card.title
-            )
+            if card.card_type.lower() == 'scene':
+                # Add chapter marker for scene (blue color for visibility)
+                ET.SubElement(gap, 'marker',
+                    start="0s",
+                    duration="100/2500s",
+                    value=f"Scene {current_scene_number}: {card.title}",
+                    completed="0",
+                    note=f"SCENE: {card.title}"
+                )
+            else:
+                # Regular marker for shots
+                ET.SubElement(gap, 'marker',
+                    start="0s",
+                    duration="100/2500s",
+                    value=card.title
+                )
 
             current_offset += card_duration
 
@@ -355,9 +374,11 @@ def generate_fcpxml_from_storyboard(storyboard, cards) -> str:
     """
     Generate FCPXML from a storyboard and its cards.
 
+    Cards are expected in hierarchical order (scenes followed by their shots).
+
     Args:
         storyboard: Storyboard model instance
-        cards: List of Card model instances
+        cards: List of Card model instances (scenes and shots in order)
 
     Returns:
         FCPXML string
@@ -367,17 +388,25 @@ def generate_fcpxml_from_storyboard(storyboard, cards) -> str:
         storyboard_description=storyboard.description
     )
 
-    fcpxml_cards = [
-        FCPXMLCard(
+    # Track scene numbers
+    scene_number = 0
+
+    fcpxml_cards = []
+    for card in cards:
+        card_type = card.card_type.value if hasattr(card.card_type, 'value') else str(card.card_type)
+        if card_type.lower() == 'scene':
+            scene_number += 1
+
+        fcpxml_cards.append(FCPXMLCard(
             id=card.id,
             title=card.title,
-            card_type=card.card_type.value if hasattr(card.card_type, 'value') else str(card.card_type),
+            card_type=card_type,
             duration=card.duration or 5,
             markdown_content=card.markdown_content,
             camera_direction=card.camera_direction,
-            position=card.position
-        )
-        for card in cards
-    ]
+            position=card.position,
+            parent_card_id=getattr(card, 'parent_card_id', None),
+            scene_number=scene_number
+        ))
 
     return generator.generate(fcpxml_cards)

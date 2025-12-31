@@ -187,9 +187,11 @@ async def list_storyboards(
     # Get total count
     total = all_storyboards.count()
 
-    # Paginate
+    # Paginate and sort by last_accessed_at (most recent first)
     offset = (page - 1) * page_size
-    storyboards = all_storyboards.offset(offset).limit(page_size).all()
+    storyboards = all_storyboards.order_by(
+        Storyboard.last_accessed_at.desc().nullslast()
+    ).offset(offset).limit(page_size).all()
 
     # Get plan limits
     account = db.query(Account).filter(Account.user_id == current_user.id).first()
@@ -236,16 +238,22 @@ async def get_storyboard(
 ):
     """
     Get a specific storyboard.
-    
+
     Args:
         storyboard_id: Storyboard ID
         current_user: Current authenticated user
         db: Database session
-        
+
     Returns:
         Storyboard
     """
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+
+    # Update last_accessed_at timestamp
+    storyboard.last_accessed_at = func.now()
+    db.commit()
+    db.refresh(storyboard)
+
     return storyboard
 
 

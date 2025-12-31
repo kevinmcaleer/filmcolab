@@ -48,6 +48,20 @@ main {
     box-shadow: 0 4px 8px rgba(0,0,0,0.1);
 }
 
+/* Clickable Storyboard Cards */
+.storyboard-card {
+    cursor: pointer;
+}
+
+.storyboard-card:hover {
+    border-color: var(--primary-color);
+}
+
+.storyboard-card .storyboard-actions {
+    position: relative;
+    z-index: 10;
+}
+
 /* Loading States */
 .spinner-border {
     width: 3rem;

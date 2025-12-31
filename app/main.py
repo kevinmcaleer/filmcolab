@@ -10,7 +10,7 @@ from config.settings import settings
 # Import API routers
 from app.api.auth import router as auth_router
 from app.api.storyboards import router as storyboards_router
-from app.api.cards import router as cards_router
+from app.api.cards import router as cards_router, scenes_router
 from app.api.characters import router as characters_router
 from app.api.metadata import router as metadata_router
 from app.api.script import router as script_router
@@ -52,6 +52,7 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 app.include_router(auth_router, prefix="/api")
 app.include_router(storyboards_router, prefix="/api")
 app.include_router(cards_router, prefix="/api")
+app.include_router(scenes_router, prefix="/api")
 app.include_router(characters_router, prefix="/api")
 app.include_router(metadata_router, prefix="/api")
 app.include_router(script_router, prefix="/api")

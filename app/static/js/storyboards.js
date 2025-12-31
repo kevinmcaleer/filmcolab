@@ -27,7 +27,7 @@ async function loadStoryboards() {
         if (storyboards.length === 0) {
             emptyEl.style.display = 'block';
         } else {
-            containerEl.style.display = 'grid';
+            containerEl.style.display = 'flex';
             renderStoryboards();
         }
 
@@ -77,33 +77,26 @@ function updatePlanInfo(plan) {
 function renderStoryboards() {
     const container = document.getElementById('storyboards-container');
     container.innerHTML = '';
-    
+
     storyboards.forEach(sb => {
         const card = document.createElement('div');
-        card.className = 'col';
+        card.className = 'col-sm-6 col-lg-4 col-xl-3';
         card.innerHTML = `
-            <div class="card h-100">
+            <div class="card h-100 storyboard-card" role="button" data-storyboard-id="${sb.id}">
                 <div class="card-body">
-                    <h5 class="card-title">
-                        <a href="/storyboards/${sb.id}" class="text-decoration-none">${escapeHtml(sb.title)}</a>
-                    </h5>
-                    ${sb.description ? `<p class="card-text text-muted">${escapeHtml(sb.description)}</p>` : ''}
-                    <div class="mt-3">
+                    <h5 class="card-title">${escapeHtml(sb.title)}</h5>
+                    ${sb.description ? `<p class="card-text text-muted small">${escapeHtml(sb.description)}</p>` : ''}
+                </div>
+                <div class="card-footer bg-transparent">
+                    <div class="d-flex justify-content-between align-items-center">
                         <small class="text-muted">
                             <i class="bi bi-calendar"></i> ${formatDate(sb.created_at)}
                         </small>
-                    </div>
-                </div>
-                <div class="card-footer bg-transparent">
-                    <div class="d-flex justify-content-between">
-                        <a href="/storyboards/${sb.id}" class="btn btn-sm btn-primary">
-                            <i class="bi bi-eye"></i> View
-                        </a>
-                        <div class="btn-group">
-                            <button class="btn btn-sm btn-outline-secondary" onclick="editStoryboardModal(${sb.id})">
+                        <div class="btn-group storyboard-actions">
+                            <button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); editStoryboardModal(${sb.id})" title="Edit">
                                 <i class="bi bi-pencil"></i>
                             </button>
-                            <button class="btn btn-sm btn-outline-danger" onclick="deleteStoryboardConfirm(${sb.id})">
+                            <button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation(); deleteStoryboardConfirm(${sb.id})" title="Delete">
                                 <i class="bi bi-trash"></i>
                             </button>
                         </div>
@@ -111,6 +104,12 @@ function renderStoryboards() {
                 </div>
             </div>
         `;
+
+        // Make the whole card clickable
+        card.querySelector('.storyboard-card').addEventListener('click', () => {
+            window.location.href = `/storyboards/${sb.id}`;
+        });
+
         container.appendChild(card);
     });
 }

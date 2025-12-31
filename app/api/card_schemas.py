@@ -61,6 +61,50 @@ class CardListResponse(BaseModel):
     total: int
 
 
+class SceneWithShots(BaseModel):
+    """Scene with its child shots for hierarchical response."""
+    id: int
+    storyboard_id: int
+    card_type: str
+    title: str
+    position: int
+    markdown_content: Optional[str] = None
+    duration: Optional[int] = None
+    camera_direction: Optional[str] = None
+    dialogue: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+    shots: List[CardResponse] = []
+    is_collapsed: bool = False
+
+    class Config:
+        from_attributes = True
+
+
+class HierarchicalCardsResponse(BaseModel):
+    """Hierarchical cards response with scenes containing shots."""
+    scenes: List[SceneWithShots]
+    total_scenes: int
+    total_shots: int
+
+
+class CardMoveRequest(BaseModel):
+    """Request to move a shot to a different scene."""
+    new_parent_card_id: int = Field(..., description="ID of the scene to move the shot to")
+    new_position: Optional[int] = Field(None, description="Position within the new scene")
+
+
+class ScenesReorderRequest(BaseModel):
+    """Request to reorder scenes."""
+    scene_order: List[int] = Field(..., description="Ordered list of scene IDs")
+
+
+class CardReorderWithParent(BaseModel):
+    """Card reorder schema with optional parent change."""
+    new_position: int = Field(..., ge=0)
+    new_parent_card_id: Optional[int] = Field(None, description="New parent scene ID for cross-scene moves")
+
+
 # Card Image schemas
 class CardImageCreate(BaseModel):
     """Card image creation schema."""

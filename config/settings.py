@@ -22,7 +22,7 @@ class Settings:
     # Database
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL",
-        "postgresql://filmcolab_user:password@192.168.2.1:5433/filmcolab"
+        "postgresql://filmcolab_user:password@192.168.2.3:5433/filmcolab"
     )
     
     # CORS
@@ -60,6 +60,22 @@ class Settings:
     # Logging
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
     LOG_FILE: str = os.getenv("LOG_FILE", "logs/filmcolab.log")
+
+    # Email
+    MAIL_USERNAME: str = os.getenv("MAIL_USERNAME", "")
+    MAIL_PASSWORD: str = os.getenv("MAIL_PASSWORD", "")
+    MAIL_FROM: str = os.getenv("MAIL_FROM", "no-reply@filmcolab.kevs.wtf")
+    MAIL_PORT: int = int(os.getenv("MAIL_PORT", "587"))
+    MAIL_SERVER: str = os.getenv("MAIL_SERVER", "smtp.office365.com")
+    MAIL_FROM_NAME: str = os.getenv("MAIL_FROM_NAME", "FilmColab")
+    MAIL_STARTTLS: bool = os.getenv("MAIL_STARTTLS", "True").lower() == "true"
+    MAIL_SSL_TLS: bool = os.getenv("MAIL_SSL_TLS", "False").lower() == "true"
+
+    # Email Verification
+    EMAIL_VERIFICATION_EXPIRE_DAYS: int = int(
+        os.getenv("EMAIL_VERIFICATION_EXPIRE_DAYS", "30")
+    )
+    APP_BASE_URL: str = os.getenv("APP_BASE_URL", "http://localhost:8000")
 
 
 settings = Settings()

@@ -12,10 +12,18 @@ from app.models import (
 )
 from app.api.card_schemas import (
     CardCreate, CardUpdate, CardResponse, CardListResponse,
-    CardReorder, CardInsert, CardImageCreate, CardImageResponse
+    CardReorder, CardInsert, CardImageCreate, CardImageResponse,
+    HierarchicalCardsResponse, CardMoveRequest, ScenesReorderRequest
 )
 from app.api.dependencies import get_current_user
 from app.services.websocket_manager import manager as ws_manager
+from app.services.scene_migration import (
+    get_hierarchical_cards,
+    validate_parent_card,
+    get_or_create_default_scene,
+    move_shot_to_scene,
+    reorder_scenes
+)
 from config.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -93,46 +101,92 @@ async def create_card(
 ):
     """
     Create a new card in a storyboard.
-    
+
+    Card hierarchy rules:
+    - SCENE cards: parent_card_id must be None
+    - SHOT cards: parent_card_id must reference a SCENE card (auto-creates if missing)
+    - NOTE cards: parent_card_id is optional
+
     Args:
         storyboard_id: Storyboard ID
         card_data: Card creation data
         current_user: Current authenticated user
         db: Database session
-        
+
     Returns:
         Created card
     """
     storyboard = await get_storyboard_with_access(storyboard_id, current_user, db)
     await check_card_limit(storyboard, current_user, db)
 
-    # Determine position
-    if card_data.position is not None:
-        position = card_data.position
+    card_type = CardType(card_data.card_type)
+    parent_card_id = card_data.parent_card_id
 
-        # Shift existing cards at or after this position
-        cards_to_shift = db.query(Card).filter(
-            Card.storyboard_id == storyboard_id,
-            Card.position >= position
-        ).order_by(Card.position.desc()).all()
+    # Validate parent card based on card type
+    try:
+        validate_parent_card(db, storyboard_id, card_type, parent_card_id)
+    except ValueError as e:
+        # For shots without parent, auto-create/get default scene
+        if card_type == CardType.SHOT and parent_card_id is None:
+            default_scene = get_or_create_default_scene(db, storyboard_id)
+            parent_card_id = default_scene.id
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(e)
+            )
 
-        for card_obj in cards_to_shift:
-            card_obj.position = card_obj.position + 1
-        db.commit()
+    # Determine position based on card type
+    if card_type == CardType.SCENE:
+        # Scene position is among scenes only
+        if card_data.position is not None:
+            position = card_data.position
+            # Shift existing scenes at or after this position
+            cards_to_shift = db.query(Card).filter(
+                Card.storyboard_id == storyboard_id,
+                Card.card_type == CardType.SCENE,
+                Card.position >= position
+            ).order_by(Card.position.desc()).all()
+
+            for card_obj in cards_to_shift:
+                card_obj.position = card_obj.position + 1
+            db.commit()
+        else:
+            # Add to end of scenes
+            max_position = db.query(func.max(Card.position)).filter(
+                Card.storyboard_id == storyboard_id,
+                Card.card_type == CardType.SCENE
+            ).scalar()
+            position = (max_position or 0) + 1
     else:
-        # Add to end
-        max_position = db.query(func.max(Card.position)).filter(
-            Card.storyboard_id == storyboard_id
-        ).scalar()
-        position = (max_position or 0) + 1
+        # Shot/note position is within parent scene
+        if card_data.position is not None:
+            position = card_data.position
+            # Shift existing shots within same parent
+            cards_to_shift = db.query(Card).filter(
+                Card.storyboard_id == storyboard_id,
+                Card.parent_card_id == parent_card_id,
+                Card.position >= position
+            ).order_by(Card.position.desc()).all()
+
+            for card_obj in cards_to_shift:
+                card_obj.position = card_obj.position + 1
+            db.commit()
+        else:
+            # Add to end of parent's children
+            max_position = db.query(func.max(Card.position)).filter(
+                Card.storyboard_id == storyboard_id,
+                Card.parent_card_id == parent_card_id
+            ).scalar()
+            position = (max_position or 0) + 1
 
     # Create card
     card = Card(
         storyboard_id=storyboard_id,
         title=card_data.title,
         markdown_content=card_data.markdown_content,
-        card_type=CardType(card_data.card_type),
-        parent_card_id=card_data.parent_card_id,
+        card_type=card_type,
+        parent_card_id=parent_card_id,
         position=position,
         duration=card_data.duration,
         camera_direction=card_data.camera_direction,
@@ -251,26 +305,52 @@ async def list_cards(
     db: Session = Depends(get_db)
 ):
     """
-    List all cards in a storyboard.
-    
+    List all cards in a storyboard (flat list).
+
+    For hierarchical view, use GET /storyboards/{id}/cards/hierarchy
+
     Args:
         storyboard_id: Storyboard ID
         current_user: Current authenticated user
         db: Database session
-        
+
     Returns:
         List of cards
     """
     await get_storyboard_with_access(storyboard_id, current_user, db)
-    
+
     cards = db.query(Card).filter(
         Card.storyboard_id == storyboard_id
     ).order_by(Card.position).all()
-    
+
     return {
         "cards": cards,
         "total": len(cards)
     }
+
+
+@router.get("/hierarchy", response_model=HierarchicalCardsResponse)
+async def list_cards_hierarchical(
+    storyboard_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    List cards in hierarchical structure (scenes containing shots).
+
+    Performs lazy migration if needed to convert flat cards to hierarchy.
+
+    Args:
+        storyboard_id: Storyboard ID
+        current_user: Current authenticated user
+        db: Database session
+
+    Returns:
+        Hierarchical structure with scenes and their shots
+    """
+    await get_storyboard_with_access(storyboard_id, current_user, db)
+
+    return get_hierarchical_cards(db, storyboard_id)
 
 
 @router.get("/{card_id}", response_model=CardResponse)
@@ -565,20 +645,126 @@ async def list_card_images(
 ):
     """
     List images for a card.
-    
+
     Args:
         storyboard_id: Storyboard ID
         card_id: Card ID
         current_user: Current authenticated user
         db: Database session
-        
+
     Returns:
         List of card images
     """
     await get_storyboard_with_access(storyboard_id, current_user, db)
-    
+
     images = db.query(CardImage).filter(
         CardImage.card_id == card_id
     ).order_by(CardImage.position).all()
-    
+
     return images
+
+
+@router.post("/{card_id}/move", response_model=CardResponse)
+async def move_card_to_scene(
+    storyboard_id: int,
+    card_id: int,
+    move_data: CardMoveRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Move a shot to a different scene.
+
+    Args:
+        storyboard_id: Storyboard ID
+        card_id: Shot card ID to move
+        move_data: Target scene and position
+        current_user: Current authenticated user
+        db: Database session
+
+    Returns:
+        Updated card
+    """
+    await get_storyboard_with_access(storyboard_id, current_user, db)
+
+    try:
+        card = move_shot_to_scene(
+            db,
+            storyboard_id,
+            card_id,
+            move_data.new_parent_card_id,
+            move_data.new_position
+        )
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+
+    logger.info(f"Card {card_id} moved to scene {move_data.new_parent_card_id}")
+
+    # Broadcast to connected clients
+    await ws_manager.broadcast_card_updated(
+        storyboard_id,
+        {
+            "id": card.id,
+            "title": card.title,
+            "markdown_content": card.markdown_content,
+            "card_type": card.card_type.value,
+            "position": card.position,
+            "parent_card_id": card.parent_card_id,
+            "duration": card.duration,
+            "camera_direction": card.camera_direction
+        },
+        current_user.id
+    )
+
+    return card
+
+
+# Create a separate router for scene-level operations
+scenes_router = APIRouter(prefix="/storyboards/{storyboard_id}/scenes", tags=["scenes"])
+
+
+@scenes_router.put("/reorder")
+async def reorder_storyboard_scenes(
+    storyboard_id: int,
+    reorder_data: ScenesReorderRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Reorder scenes in a storyboard.
+
+    Args:
+        storyboard_id: Storyboard ID
+        reorder_data: New order of scene IDs
+        current_user: Current authenticated user
+        db: Database session
+
+    Returns:
+        Success message
+    """
+    await get_storyboard_with_access(storyboard_id, current_user, db)
+
+    try:
+        reorder_scenes(db, storyboard_id, reorder_data.scene_order)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+
+    logger.info(f"Scenes reordered in storyboard {storyboard_id}")
+
+    # Broadcast scene reorder to connected clients
+    await ws_manager.broadcast(
+        storyboard_id,
+        {
+            "type": "scenes_reordered",
+            "scene_order": reorder_data.scene_order,
+            "user_id": current_user.id
+        }
+    )
+
+    return {"message": "Scenes reordered successfully"}

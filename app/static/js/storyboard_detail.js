@@ -9,13 +9,22 @@ if (!requireAuth()) {
 const storyboardId = parseInt(window.location.pathname.split('/')[2]);
 let storyboard = null;
 let cards = [];
+let scenes = [];  // Hierarchical structure: scenes with shots
 let sortable = null;
+let sceneSortable = null;
+let shotSortables = [];  // Array of Sortable instances for each scene's shots
 let websocket = null;
 let wsReconnectAttempts = 0;
 const MAX_RECONNECT_ATTEMPTS = 5;
 
 // Load data on page load
 document.addEventListener('DOMContentLoaded', async () => {
+    // Set teleprompter link
+    const teleprompterLink = document.getElementById('teleprompter-link');
+    if (teleprompterLink) {
+        teleprompterLink.href = `/storyboards/${storyboardId}/teleprompter`;
+    }
+
     await loadStoryboard();
     await loadCharacters(false); // Load characters first (for Resources section)
     await loadLocations(); // Load locations (for Locations section)
@@ -23,6 +32,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     initializeSortable();
     initializeMarkdownEditor();
     initializeWebSocket();
+
+    // Initialize comments form event listener
+    initializeCommentsForm();
 });
 
 // Load storyboard details
@@ -36,31 +48,59 @@ async function loadStoryboard() {
     }
 }
 
-// Load cards
+// Load cards (hierarchical structure)
 async function loadCards(forceUpdateMarkdown = false) {
     const loadingEl = document.getElementById('cards-loading');
-    const containerEl = document.getElementById('cards-container');
+    const containerEl = document.getElementById('scenes-container');
     const emptyEl = document.getElementById('cards-empty');
 
     try {
-        const response = await apiRequest(`/api/storyboards/${storyboardId}/cards`);
-        cards = response.cards || [];
+        // Load hierarchical structure (scenes with shots)
+        const response = await apiRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
+        scenes = response.scenes || [];
+
+        // Also keep flat cards for backwards compatibility
+        cards = [];
+        scenes.forEach(scene => {
+            cards.push({
+                id: scene.id,
+                title: scene.title,
+                card_type: 'scene',
+                markdown_content: scene.markdown_content,
+                position: scene.position,
+                duration: scene.duration,
+                camera_direction: scene.camera_direction,
+                created_at: scene.created_at,
+                updated_at: scene.updated_at
+            });
+            (scene.shots || []).forEach(shot => {
+                cards.push({
+                    ...shot,
+                    parent_card_id: scene.id
+                });
+            });
+        });
 
         loadingEl.style.display = 'none';
 
-        if (cards.length === 0) {
+        if (scenes.length === 0) {
             emptyEl.style.display = 'block';
             containerEl.style.display = 'none';
         } else {
             emptyEl.style.display = 'none';
-            containerEl.style.display = 'grid';
-            renderCards();
+            containerEl.style.display = 'flex';
+            renderSwimlanes();
         }
 
         // Only sync markdown editor if user isn't editing it
         const editor = document.getElementById('markdown-editor');
         if (forceUpdateMarkdown || !editor || document.activeElement !== editor) {
             updateMarkdownFromCards();
+        }
+
+        // Update timeline if visible
+        if (timelineVisible) {
+            updateTimeline();
         }
     } catch (error) {
         console.error('Failed to load cards:', error);
@@ -109,6 +149,304 @@ function renderCards() {
         insertCardAtPosition(cards.length + 1); // Add at the end
     });
     container.appendChild(addWrapper);
+}
+
+// Render swimlanes (hierarchical view with scenes containing shots)
+function renderSwimlanes() {
+    const container = document.getElementById('scenes-container');
+    container.innerHTML = '';
+
+    // Destroy existing Sortable instances
+    shotSortables.forEach(s => s && s.destroy());
+    shotSortables = [];
+
+    scenes.forEach((scene, sceneIndex) => {
+        const swimlane = createSwimlanElement(scene, sceneIndex + 1);
+        container.appendChild(swimlane);
+    });
+
+    // Add "Add Scene" button at the end
+    const addSceneEl = document.createElement('div');
+    addSceneEl.className = 'add-scene-swimlane';
+    addSceneEl.innerHTML = `<i class="bi bi-plus-circle"></i> <span>Add Scene</span>`;
+    addSceneEl.addEventListener('click', () => addSceneFromButton());
+    container.appendChild(addSceneEl);
+
+    // Initialize Sortable for scenes and shots
+    initializeSwimlanesSortable();
+}
+
+// Create a swimlane element for a scene
+function createSwimlanElement(scene, number) {
+    const div = document.createElement('div');
+    div.className = 'scene-swimlane';
+    div.dataset.sceneId = scene.id;
+
+    const shotCount = (scene.shots || []).length;
+    const totalDuration = (scene.shots || []).reduce((sum, shot) => sum + (shot.duration || 0), 0);
+
+    div.innerHTML = `
+        <div class="swimlane-header">
+            <i class="bi bi-grip-vertical swimlane-drag-handle"></i>
+            <button class="swimlane-collapse-btn" onclick="toggleSceneCollapse(${scene.id})">
+                <i class="bi bi-chevron-down"></i>
+            </button>
+            <span class="scene-type-badge">Scene ${number}</span>
+            <h4 class="swimlane-title" onclick="editSceneTitle(${scene.id})">${escapeHtml(scene.title)}</h4>
+            <div class="swimlane-meta">
+                <span><i class="bi bi-film"></i> ${shotCount} shot${shotCount !== 1 ? 's' : ''}</span>
+                ${totalDuration > 0 ? `<span><i class="bi bi-clock"></i> ${formatDuration(totalDuration)}</span>` : ''}
+            </div>
+            <div class="swimlane-actions">
+                <button class="btn btn-sm btn-outline-primary" onclick="event.stopPropagation(); editCard(${scene.id})" title="Edit scene">
+                    <i class="bi bi-pencil"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation(); deleteScene(${scene.id})" title="Delete scene">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </div>
+        </div>
+        <div class="swimlane-shots" data-scene-id="${scene.id}">
+            ${(scene.shots || []).map((shot, shotIndex) => createShotCardHTML(shot, shotIndex + 1)).join('')}
+            <div class="add-shot-btn" onclick="addShotToScene(${scene.id})">
+                <i class="bi bi-plus-circle"></i>
+                <span>Add Shot</span>
+            </div>
+        </div>
+    `;
+
+    return div;
+}
+
+// Create shot card HTML
+function createShotCardHTML(shot, number) {
+    const placeholderUrl = `/api/placeholders/image${shot.camera_direction ? `?camera_direction=${encodeURIComponent(shot.camera_direction)}` : ''}`;
+    const contentPreview = shot.markdown_content ? marked.parse(shot.markdown_content) : '';
+
+    return `
+        <div class="shot-card" data-card-id="${shot.id}">
+            <div class="shot-card-header">
+                <span class="shot-card-number">#${number}</span>
+                <span class="shot-type-badge">${shot.card_type}</span>
+                <div class="shot-card-actions">
+                    <button class="btn btn-sm btn-outline-primary" onclick="event.stopPropagation(); editCard(${shot.id})" title="Edit">
+                        <i class="bi bi-pencil"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation(); deleteCardDirect(${shot.id})" title="Delete">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="shot-card-image">
+                <img src="${placeholderUrl}" alt="Shot ${number}" loading="lazy">
+            </div>
+            <div class="shot-card-title">${escapeHtml(shot.title)}</div>
+            ${contentPreview ? `<div class="shot-card-content">${contentPreview}</div>` : ''}
+            ${shot.duration || shot.camera_direction ? `
+                <div class="shot-card-meta">
+                    ${shot.duration ? `<span><i class="bi bi-clock"></i> ${formatDuration(shot.duration)}</span>` : ''}
+                    ${shot.camera_direction ? `<span><i class="bi bi-camera-video"></i> ${escapeHtml(shot.camera_direction)}</span>` : ''}
+                </div>
+            ` : ''}
+        </div>
+    `;
+}
+
+// Toggle scene collapse/expand
+function toggleSceneCollapse(sceneId) {
+    const swimlane = document.querySelector(`.scene-swimlane[data-scene-id="${sceneId}"]`);
+    if (swimlane) {
+        swimlane.classList.toggle('collapsed');
+    }
+}
+
+// Edit scene title inline
+function editSceneTitle(sceneId) {
+    const scene = scenes.find(s => s.id === sceneId);
+    if (!scene) return;
+
+    const newTitle = prompt('Scene title:', scene.title);
+    if (newTitle === null || newTitle.trim() === '' || newTitle === scene.title) return;
+
+    updateCardTitle(sceneId, newTitle.trim());
+}
+
+// Update card title via API
+async function updateCardTitle(cardId, newTitle) {
+    try {
+        await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}`, {
+            method: 'PUT',
+            body: JSON.stringify({ title: newTitle })
+        });
+        await loadCards(true);
+    } catch (error) {
+        console.error('Failed to update title:', error);
+        showFlashMessage('Failed to update title', 'danger');
+    }
+}
+
+// Add new scene from button
+async function addSceneFromButton() {
+    const title = prompt('Scene title:', 'INT. NEW SCENE - DAY');
+    if (title === null || title.trim() === '') return;
+
+    try {
+        await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
+            method: 'POST',
+            body: JSON.stringify({
+                title: title.trim(),
+                card_type: 'scene'
+            })
+        });
+        await loadCards(true);
+        showFlashMessage('Scene created', 'success');
+    } catch (error) {
+        console.error('Failed to create scene:', error);
+        showFlashMessage('Failed to create scene', 'danger');
+    }
+}
+
+// Add shot to a specific scene
+async function addShotToScene(sceneId) {
+    const title = prompt('Shot title:', 'WIDE SHOT');
+    if (title === null || title.trim() === '') return;
+
+    try {
+        await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
+            method: 'POST',
+            body: JSON.stringify({
+                title: title.trim(),
+                card_type: 'shot',
+                parent_card_id: sceneId
+            })
+        });
+        await loadCards(true);
+        showFlashMessage('Shot created', 'success');
+    } catch (error) {
+        console.error('Failed to create shot:', error);
+        showFlashMessage('Failed to create shot', 'danger');
+    }
+}
+
+// Delete scene and all its shots
+async function deleteScene(sceneId) {
+    const scene = scenes.find(s => s.id === sceneId);
+    if (!scene) return;
+
+    const shotCount = (scene.shots || []).length;
+    const message = shotCount > 0
+        ? `Delete scene "${scene.title}" and its ${shotCount} shot(s)? This cannot be undone.`
+        : `Delete scene "${scene.title}"? This cannot be undone.`;
+
+    if (!confirm(message)) return;
+
+    try {
+        // Delete all shots first
+        for (const shot of (scene.shots || [])) {
+            await apiRequest(`/api/storyboards/${storyboardId}/cards/${shot.id}`, {
+                method: 'DELETE'
+            });
+        }
+        // Then delete the scene
+        await apiRequest(`/api/storyboards/${storyboardId}/cards/${sceneId}`, {
+            method: 'DELETE'
+        });
+
+        await loadCards(true);
+        showFlashMessage('Scene deleted', 'success');
+    } catch (error) {
+        console.error('Failed to delete scene:', error);
+        showFlashMessage('Failed to delete scene', 'danger');
+    }
+}
+
+// Initialize Sortable for swimlanes (scenes and shots)
+function initializeSwimlanesSortable() {
+    const container = document.getElementById('scenes-container');
+    if (!container) return;
+
+    // Scene-level sortable (drag by header)
+    if (sceneSortable) sceneSortable.destroy();
+    sceneSortable = new Sortable(container, {
+        animation: 150,
+        handle: '.swimlane-header',
+        draggable: '.scene-swimlane',
+        filter: '.add-scene-swimlane',
+        ghostClass: 'sortable-ghost',
+        onEnd: handleSceneReorder
+    });
+
+    // Shot-level sortable (within and across scenes)
+    document.querySelectorAll('.swimlane-shots').forEach((shotsEl) => {
+        const sceneId = parseInt(shotsEl.dataset.sceneId);
+        const shotSortable = new Sortable(shotsEl, {
+            animation: 150,
+            group: 'shots',  // Enables cross-scene dragging
+            draggable: '.shot-card',
+            filter: '.add-shot-btn',
+            ghostClass: 'sortable-ghost',
+            onEnd: (evt) => handleShotReorder(evt, sceneId)
+        });
+        shotSortables.push(shotSortable);
+    });
+}
+
+// Handle scene reorder
+async function handleSceneReorder(evt) {
+    const sceneEls = document.querySelectorAll('.scene-swimlane');
+    const sceneOrder = Array.from(sceneEls).map(el => parseInt(el.dataset.sceneId));
+
+    try {
+        await apiRequest(`/api/storyboards/${storyboardId}/scenes/reorder`, {
+            method: 'PUT',
+            body: JSON.stringify({ scene_order: sceneOrder })
+        });
+        await loadCards();
+    } catch (error) {
+        console.error('Failed to reorder scenes:', error);
+        showFlashMessage('Failed to reorder scenes', 'danger');
+        await loadCards();
+    }
+}
+
+// Handle shot reorder (including cross-scene moves)
+async function handleShotReorder(evt, originalSceneId) {
+    const shotEl = evt.item;
+    const cardId = parseInt(shotEl.dataset.cardId);
+    const newSceneId = parseInt(evt.to.dataset.sceneId);
+    const newPosition = evt.newIndex + 1;
+
+    // Check if it's a cross-scene move
+    if (newSceneId !== originalSceneId) {
+        // Move shot to different scene
+        try {
+            await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}/move`, {
+                method: 'POST',
+                body: JSON.stringify({
+                    new_parent_card_id: newSceneId,
+                    new_position: newPosition
+                })
+            });
+            await loadCards();
+        } catch (error) {
+            console.error('Failed to move shot:', error);
+            showFlashMessage('Failed to move shot', 'danger');
+            await loadCards();
+        }
+    } else {
+        // Reorder within same scene
+        try {
+            await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}/reorder`, {
+                method: 'PUT',
+                body: JSON.stringify({ new_position: newPosition })
+            });
+            await loadCards();
+        } catch (error) {
+            console.error('Failed to reorder shot:', error);
+            showFlashMessage('Failed to reorder shot', 'danger');
+            await loadCards();
+        }
+    }
 }
 
 // Insert a new card at a specific position
@@ -225,20 +563,9 @@ async function deleteCardDirect(cardId) {
             method: 'DELETE'
         });
 
-        // Remove from local array and re-render
-        cards = cards.filter(c => c.id !== cardId);
-        renderCards();
-
-        // Update empty state if needed
-        const containerEl = document.getElementById('cards-container');
-        const emptyEl = document.getElementById('cards-empty');
-        if (cards.length === 0) {
-            containerEl.style.display = 'none';
-            emptyEl.style.display = 'block';
-        }
-
-        // Update markdown editor
-        updateMarkdownFromCards();
+        // Reload full hierarchical structure and update markdown
+        await loadCards(true);
+        showFlashMessage('Card deleted', 'success');
     } catch (error) {
         console.error('Failed to delete card:', error);
         showFlashMessage('Failed to delete card', 'danger');
@@ -542,6 +869,7 @@ function initializeMarkdownEditor() {
 
         editor.addEventListener('input', () => {
             isEditingMarkdown = true;
+            lastMarkdownEditTime = Date.now();
             clearTimeout(debounceTimer);
             debounceTimer = setTimeout(async () => {
                 // Sync characters from Resources section first
@@ -550,8 +878,13 @@ function initializeMarkdownEditor() {
                 await syncLocationsFromMarkdown();
                 // Then sync cards
                 await syncMarkdownToCardsRealtime();
-                // Clear editing flag after sync completes
-                isEditingMarkdown = false;
+                // Keep editing flag true for a while to prevent regeneration from server updates
+                setTimeout(() => {
+                    // Only clear if no new edits happened
+                    if (Date.now() - lastMarkdownEditTime > 3000) {
+                        isEditingMarkdown = false;
+                    }
+                }, 3000);
             }, 1000); // Wait 1 second after user stops typing
         });
     }
@@ -563,84 +896,193 @@ async function syncMarkdownToCardsRealtime() {
     if (!editor) return;
 
     const markdown = editor.value;
-    const scenes = parseMarkdownToScenes(markdown);
+    const parsedCards = parseMarkdownToScenes(markdown);
 
-    if (scenes.length === 0) {
-        return; // Don't sync if no valid scenes
+    if (parsedCards.length === 0) {
+        return; // Don't sync if no valid content
     }
 
     try {
-        // Compare scenes with existing cards and sync
-        const existingCards = [...cards];
-        const updates = [];
-        const previousCardCount = existingCards.length;
+        // Build hierarchical structure from parsed cards
+        // Group shots under their preceding scene
+        const hierarchicalParsed = [];
+        let currentSceneIndex = -1;
 
-        for (let i = 0; i < scenes.length; i++) {
-            const scene = scenes[i];
-            const existingCard = existingCards[i];
-
-            if (existingCard) {
-                // Update existing card if changed (trim for comparison)
-                const titleChanged = (existingCard.title || '').trim() !== (scene.title || '').trim();
-                const contentChanged = (existingCard.markdown_content || '').trim() !== (scene.content || '').trim();
-                const cameraChanged = (existingCard.camera_direction || '') !== (scene.cameraDirection || '');
-                const durationChanged = existingCard.duration !== scene.duration;
-
-                if (titleChanged || contentChanged || cameraChanged || durationChanged) {
-                    updates.push(apiRequest(`/api/storyboards/${storyboardId}/cards/${existingCard.id}`, {
-                        method: 'PUT',
-                        body: JSON.stringify({
-                            title: scene.title,
-                            markdown_content: scene.content || null,
-                            camera_direction: scene.cameraDirection || null,
-                            duration: scene.duration || null
-                        })
-                    }));
+        for (const card of parsedCards) {
+            if (card.type === 'scene') {
+                hierarchicalParsed.push({ ...card, shots: [] });
+                currentSceneIndex = hierarchicalParsed.length - 1;
+            } else if (card.type === 'shot') {
+                if (currentSceneIndex >= 0) {
+                    hierarchicalParsed[currentSceneIndex].shots.push(card);
+                } else {
+                    // Orphan shot - create implicit scene
+                    hierarchicalParsed.push({
+                        title: 'Untitled Scene',
+                        type: 'scene',
+                        content: '',
+                        shots: [card]
+                    });
+                    currentSceneIndex = hierarchicalParsed.length - 1;
                 }
-            } else {
-                // Create new card
-                console.log('Creating new card:', scene.title, '(type:', scene.type || 'scene', ')');
-                updates.push(apiRequest(`/api/storyboards/${storyboardId}/cards`, {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        title: scene.title,
-                        card_type: scene.type || 'scene',
-                        markdown_content: scene.content || null,
-                        camera_direction: scene.cameraDirection || null,
-                        duration: scene.duration || null
-                    })
-                }));
             }
         }
 
-        // Delete extra cards if markdown has fewer scenes
-        for (let i = scenes.length; i < existingCards.length; i++) {
-            updates.push(apiRequest(`/api/storyboards/${storyboardId}/cards/${existingCards[i].id}`, {
+        // Now compare with existing scenes structure
+        const updates = [];
+        const createdSceneIds = [];  // Track scene IDs for shot parent assignment
+        const previousCardCount = cards.length;
+
+        // Process scenes first
+        for (let i = 0; i < hierarchicalParsed.length; i++) {
+            const parsedScene = hierarchicalParsed[i];
+            const existingScene = scenes[i];
+
+            if (existingScene) {
+                // Update existing scene if changed
+                const titleChanged = (existingScene.title || '').trim() !== (parsedScene.title || '').trim();
+                const contentChanged = (existingScene.markdown_content || '').trim() !== (parsedScene.content || '').trim();
+
+                if (titleChanged || contentChanged) {
+                    await apiRequest(`/api/storyboards/${storyboardId}/cards/${existingScene.id}`, {
+                        method: 'PUT',
+                        body: JSON.stringify({
+                            title: parsedScene.title,
+                            markdown_content: parsedScene.content || null
+                        })
+                    });
+                }
+                createdSceneIds.push(existingScene.id);
+
+                // Update shots within this scene
+                const existingShots = existingScene.shots || [];
+                for (let j = 0; j < parsedScene.shots.length; j++) {
+                    const parsedShot = parsedScene.shots[j];
+                    const existingShot = existingShots[j];
+
+                    if (existingShot) {
+                        // Update existing shot
+                        const shotTitleChanged = (existingShot.title || '').trim() !== (parsedShot.title || '').trim();
+                        const shotContentChanged = (existingShot.markdown_content || '').trim() !== (parsedShot.content || '').trim();
+                        const shotCameraChanged = (existingShot.camera_direction || '') !== (parsedShot.cameraDirection || '');
+                        const shotDurationChanged = existingShot.duration !== parsedShot.duration;
+
+                        if (shotTitleChanged || shotContentChanged || shotCameraChanged || shotDurationChanged) {
+                            updates.push(apiRequest(`/api/storyboards/${storyboardId}/cards/${existingShot.id}`, {
+                                method: 'PUT',
+                                body: JSON.stringify({
+                                    title: parsedShot.title,
+                                    markdown_content: parsedShot.content || null,
+                                    camera_direction: parsedShot.cameraDirection || null,
+                                    duration: parsedShot.duration || null
+                                })
+                            }));
+                        }
+                    } else {
+                        // Create new shot under this scene
+                        updates.push(apiRequest(`/api/storyboards/${storyboardId}/cards`, {
+                            method: 'POST',
+                            body: JSON.stringify({
+                                title: parsedShot.title,
+                                card_type: 'shot',
+                                parent_card_id: existingScene.id,
+                                markdown_content: parsedShot.content || null,
+                                camera_direction: parsedShot.cameraDirection || null,
+                                duration: parsedShot.duration || null
+                            })
+                        }));
+                    }
+                }
+
+                // Delete extra shots in this scene
+                for (let j = parsedScene.shots.length; j < existingShots.length; j++) {
+                    updates.push(apiRequest(`/api/storyboards/${storyboardId}/cards/${existingShots[j].id}`, {
+                        method: 'DELETE'
+                    }));
+                }
+            } else {
+                // Create new scene and its shots
+                const newScene = await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        title: parsedScene.title,
+                        card_type: 'scene',
+                        markdown_content: parsedScene.content || null
+                    })
+                });
+                createdSceneIds.push(newScene.id);
+
+                // Create shots under this new scene
+                for (const parsedShot of parsedScene.shots) {
+                    updates.push(apiRequest(`/api/storyboards/${storyboardId}/cards`, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            title: parsedShot.title,
+                            card_type: 'shot',
+                            parent_card_id: newScene.id,
+                            markdown_content: parsedShot.content || null,
+                            camera_direction: parsedShot.cameraDirection || null,
+                            duration: parsedShot.duration || null
+                        })
+                    }));
+                }
+            }
+        }
+
+        // Delete extra scenes (and their shots will cascade or be orphaned)
+        for (let i = hierarchicalParsed.length; i < scenes.length; i++) {
+            // Delete shots first
+            for (const shot of (scenes[i].shots || [])) {
+                updates.push(apiRequest(`/api/storyboards/${storyboardId}/cards/${shot.id}`, {
+                    method: 'DELETE'
+                }));
+            }
+            // Then delete scene
+            updates.push(apiRequest(`/api/storyboards/${storyboardId}/cards/${scenes[i].id}`, {
                 method: 'DELETE'
             }));
         }
 
+        // Wait for all updates and reload
         if (updates.length > 0) {
             await Promise.all(updates);
-            // Reload cards but don't update markdown (to avoid cursor jump)
-            const response = await apiRequest(`/api/storyboards/${storyboardId}/cards`);
-            cards = response.cards || [];
+        }
 
-            const containerEl = document.getElementById('cards-container');
-            const emptyEl = document.getElementById('cards-empty');
+        // Reload cards in hierarchical format but don't update markdown (to avoid cursor jump)
+        const response = await apiRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
+        scenes = response.scenes || [];
 
-            if (cards.length === 0) {
-                emptyEl.style.display = 'block';
-                containerEl.style.display = 'none';
-            } else {
-                emptyEl.style.display = 'none';
-                containerEl.style.display = 'grid';
-                renderCards();
+        // Also keep flat cards for backwards compatibility
+        cards = [];
+        scenes.forEach(scene => {
+            cards.push({
+                id: scene.id,
+                title: scene.title,
+                card_type: 'scene',
+                markdown_content: scene.markdown_content,
+                position: scene.position,
+                duration: scene.duration,
+                camera_direction: scene.camera_direction
+            });
+            (scene.shots || []).forEach(shot => {
+                cards.push({ ...shot, parent_card_id: scene.id });
+            });
+        });
 
-                // Highlight new cards briefly
-                if (cards.length > previousCardCount) {
-                    highlightNewCards(previousCardCount);
-                }
+        const containerEl = document.getElementById('scenes-container');
+        const emptyEl = document.getElementById('cards-empty');
+
+        if (scenes.length === 0) {
+            emptyEl.style.display = 'block';
+            containerEl.style.display = 'none';
+        } else {
+            emptyEl.style.display = 'none';
+            containerEl.style.display = 'flex';
+            renderSwimlanes();
+
+            // Highlight new cards briefly
+            if (cards.length > previousCardCount) {
+                highlightNewCards(previousCardCount);
             }
         }
     } catch (error) {
@@ -650,12 +1092,13 @@ async function syncMarkdownToCardsRealtime() {
 
 // Highlight newly created cards
 function highlightNewCards(startIndex) {
-    const container = document.getElementById('cards-container');
+    const container = document.getElementById('scenes-container');
     if (!container) return;
 
-    const cardElements = container.querySelectorAll('.storyboard-card');
-    for (let i = startIndex; i < cardElements.length; i++) {
-        const card = cardElements[i];
+    // Highlight both scene swimlanes and shot cards
+    const allCards = container.querySelectorAll('.scene-swimlane, .shot-card');
+    for (let i = startIndex; i < allCards.length; i++) {
+        const card = allCards[i];
         card.style.transition = 'box-shadow 0.3s, transform 0.3s';
         card.style.boxShadow = '0 0 15px rgba(13, 110, 253, 0.5)';
         card.style.transform = 'scale(1.02)';
@@ -710,8 +1153,17 @@ function cardsToMarkdown() {
         }
 
         if (isShot) {
-            // Shot card - use ! marker
-            markdown += `! ${card.title}\n\n`;
+            // Shot card - camera direction uses ! marker, title uses ##
+            if (card.camera_direction) {
+                markdown += `! ${card.camera_direction.toUpperCase()}\n\n`;
+                // Only add ## title if it's different from camera direction
+                if (card.title && card.title.toUpperCase() !== card.camera_direction.toUpperCase()) {
+                    markdown += `## ${card.title}\n\n`;
+                }
+            } else if (card.title) {
+                // No camera direction, use title as the shot marker
+                markdown += `! ${card.title.toUpperCase()}\n\n`;
+            }
         } else {
             // Scene card - use ### header
             markdown += `### ${card.title.toUpperCase()}\n\n`;
@@ -737,9 +1189,9 @@ function updateMarkdownFromCards() {
     const editor = document.getElementById('markdown-editor');
     if (!editor) return;
 
-    // Don't overwrite if user is actively editing
-    if (isEditingMarkdown) {
-        console.log('Skipping markdown update - user is editing');
+    // Don't overwrite if user is actively editing or recently edited
+    if (isEditingMarkdown || (Date.now() - lastMarkdownEditTime < 5000)) {
+        console.log('Skipping markdown update - user is editing or recently edited');
         return;
     }
 
@@ -862,14 +1314,23 @@ function parseMarkdownToScenes(markdown) {
         // Shot marker (! format) - starts a new shot card
         if (trimmedLine.startsWith('!') && trimmedLine.length > 1) {
             saveCurrentCard();
-            const shotTitle = trimmedLine.replace(/^!\s*/, '').trim();
+            const cameraDir = trimmedLine.replace(/^!\s*/, '').trim();
             currentCard = {
-                title: shotTitle || 'Shot',
+                title: cameraDir || 'Shot',
                 type: 'shot',
-                cameraDirection: shotTitle, // Shot title is also the camera direction
+                cameraDirection: cameraDir,
                 content: '',
                 duration: null
             };
+            continue;
+        }
+
+        // Shot title (## format) - sets title for current shot card
+        if (trimmedLine.startsWith('##') && !trimmedLine.startsWith('###')) {
+            const shotTitle = trimmedLine.replace(/^##\s*/, '').trim();
+            if (currentCard && currentCard.type === 'shot' && shotTitle) {
+                currentCard.title = shotTitle;
+            }
             continue;
         }
 
@@ -1024,58 +1485,19 @@ function handleWebSocketMessage(message) {
     }
 }
 
-function handleCardCreated(cardData, userId) {
-    // Add the new card to our local array
-    cards.push(cardData);
-    cards.sort((a, b) => a.position - b.position);
-
-    // Re-render cards
-    renderCards();
-
-    // Only update markdown if user isn't editing it
-    const editor = document.getElementById('markdown-editor');
-    if (!editor || document.activeElement !== editor) {
-        updateMarkdownFromCards();
-    }
+async function handleCardCreated(cardData, userId) {
+    // Reload full hierarchical structure from server
+    await loadCards();
 }
 
-function handleCardUpdated(cardData, userId) {
-    // Find and update the card in our local array
-    const index = cards.findIndex(c => c.id === cardData.id);
-    if (index !== -1) {
-        cards[index] = { ...cards[index], ...cardData };
-    }
-
-    // Re-render cards
-    renderCards();
-
-    // Only update markdown if user isn't editing it
-    const editor = document.getElementById('markdown-editor');
-    if (!editor || document.activeElement !== editor) {
-        updateMarkdownFromCards();
-    }
+async function handleCardUpdated(cardData, userId) {
+    // Reload full hierarchical structure from server
+    await loadCards();
 }
 
-function handleCardDeleted(cardId, userId) {
-    // Remove the card from our local array
-    cards = cards.filter(c => c.id !== cardId);
-
-    // Re-render cards
-    renderCards();
-
-    // Only update markdown if user isn't editing it
-    const editor = document.getElementById('markdown-editor');
-    if (!editor || document.activeElement !== editor) {
-        updateMarkdownFromCards();
-    }
-
-    // Update empty state if needed
-    const containerEl = document.getElementById('cards-container');
-    const emptyEl = document.getElementById('cards-empty');
-    if (cards.length === 0) {
-        containerEl.style.display = 'none';
-        emptyEl.style.display = 'block';
-    }
+async function handleCardDeleted(cardId, userId) {
+    // Reload full hierarchical structure from server
+    await loadCards();
 }
 
 function handleCardReordered(cardId, newPosition, userId) {
@@ -1164,12 +1586,130 @@ function toggleEditorPane() {
 }
 
 // ============================================
+// Mini Timeline
+// ============================================
+
+let timelineVisible = false;
+
+// Toggle timeline visibility
+function toggleTimeline() {
+    const timeline = document.getElementById('mini-timeline');
+    const btn = document.getElementById('timeline-toggle-btn');
+
+    timelineVisible = !timelineVisible;
+
+    if (timelineVisible) {
+        timeline.style.display = 'flex';
+        btn.classList.add('active');
+        updateTimeline();
+    } else {
+        timeline.style.display = 'none';
+        btn.classList.remove('active');
+    }
+}
+
+// Interpolate between two hex colors
+function interpolateColor(color1, color2, factor) {
+    const r1 = parseInt(color1.slice(1, 3), 16);
+    const g1 = parseInt(color1.slice(3, 5), 16);
+    const b1 = parseInt(color1.slice(5, 7), 16);
+    const r2 = parseInt(color2.slice(1, 3), 16);
+    const g2 = parseInt(color2.slice(3, 5), 16);
+    const b2 = parseInt(color2.slice(5, 7), 16);
+
+    const r = Math.round(r1 + (r2 - r1) * factor);
+    const g = Math.round(g1 + (g2 - g1) * factor);
+    const b = Math.round(b1 + (b2 - b1) * factor);
+
+    return `rgb(${r}, ${g}, ${b})`;
+}
+
+// Update timeline with current cards (scenes only)
+function updateTimeline() {
+    const track = document.getElementById('timeline-track');
+    const durationEl = document.getElementById('timeline-total-duration');
+
+    if (!track || !scenes || scenes.length === 0) {
+        if (track) track.innerHTML = '<div class="text-muted small p-2">No scenes yet</div>';
+        if (durationEl) durationEl.textContent = '0:00';
+        return;
+    }
+
+    // Calculate total duration (scenes only)
+    const totalSeconds = scenes.reduce((sum, scene) => sum + (scene.duration || 5), 0);
+    const totalMinutes = Math.floor(totalSeconds / 60);
+    const remainingSeconds = totalSeconds % 60;
+    if (durationEl) {
+        durationEl.textContent = `${totalMinutes}:${remainingSeconds.toString().padStart(2, '0')} total`;
+    }
+
+    // Gradient colors
+    const startColor = '#5A97F1';
+    const endColor = '#6FD2CE';
+
+    // Build timeline segments (scenes only, with dots for shots)
+    let html = '';
+    const sceneCount = scenes.length;
+
+    scenes.forEach((scene, index) => {
+        const duration = scene.duration || 5;
+        const title = scene.title || 'Untitled';
+        const shotCount = (scene.shots || []).length;
+
+        // Width based on duration (min 160px, proportional to duration)
+        const width = Math.max(160, duration * 16);
+
+        // Calculate color based on position in timeline
+        const startFactor = sceneCount > 1 ? index / (sceneCount - 1) : 0;
+        const endFactor = sceneCount > 1 ? (index + 1) / (sceneCount - 1) : 1;
+        const colorStart = interpolateColor(startColor, endColor, startFactor);
+        const colorEnd = interpolateColor(startColor, endColor, Math.min(1, endFactor));
+
+        // Create dots for each shot
+        const dots = shotCount > 0 ? '•'.repeat(shotCount) : '';
+
+        html += `
+            <div class="timeline-segment"
+                 style="width: ${width}px; background: linear-gradient(90deg, ${colorStart}, ${colorEnd});"
+                 title="${escapeHtml(title)} (${shotCount} shot${shotCount !== 1 ? 's' : ''})"
+                 onclick="scrollToCard(${scene.id})">
+                <div class="timeline-segment-title">${escapeHtml(title)}</div>
+                <div class="timeline-segment-shots">${dots}</div>
+            </div>
+        `;
+    });
+
+    track.innerHTML = html;
+}
+
+// Scroll to a card in the storyboard view
+function scrollToCard(cardId) {
+    // First check for scene swimlane
+    const swimlane = document.querySelector(`.scene-swimlane[data-card-id="${cardId}"]`);
+    if (swimlane) {
+        swimlane.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        swimlane.classList.add('highlight');
+        setTimeout(() => swimlane.classList.remove('highlight'), 1500);
+        return;
+    }
+
+    // Then check for shot card
+    const shotCard = document.querySelector(`.shot-card[data-card-id="${cardId}"]`);
+    if (shotCard) {
+        shotCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        shotCard.classList.add('highlight');
+        setTimeout(() => shotCard.classList.remove('highlight'), 1500);
+    }
+}
+
+// ============================================
 // Character Management
 // ============================================
 
 let characters = [];
 let charactersPaneVisible = false;
 let isEditingMarkdown = false; // Flag to prevent overwriting user edits
+let lastMarkdownEditTime = 0; // Timestamp of last markdown edit
 
 // Toggle characters pane visibility
 function toggleCharactersPane() {
@@ -1508,6 +2048,7 @@ function parseResourcesFromMarkdown() {
 
     const markdown = editor.value;
     const resources = [];
+    const seenNames = new Set();
 
     // Find Resources section - look for "// Resources:" line
     const lines = markdown.split('\n');
@@ -1537,11 +2078,16 @@ function parseResourcesFromMarkdown() {
             // Parse character line: // @name, description, "notes"
             const match = trimmed.match(/^\/\/\s*@([a-zA-Z][a-zA-Z0-9_-]*)\s*(?:,\s*([^,"]*))?(?:,\s*"([^"]*)")?/);
             if (match) {
-                resources.push({
-                    name: match[1].toUpperCase(),
-                    description: match[2]?.trim() || null,
-                    notes: match[3] || null
-                });
+                const name = match[1].toUpperCase();
+                // Only add if we haven't seen this name before (prevents duplicates)
+                if (!seenNames.has(name)) {
+                    seenNames.add(name);
+                    resources.push({
+                        name: name,
+                        description: match[2]?.trim() || null,
+                        notes: match[3] || null
+                    });
+                }
             }
         }
     }
@@ -1631,7 +2177,12 @@ async function syncResourcesFromMarkdown() {
                 hasChanges = true;
                 console.log(`Created character: ${resource.name}`);
             } catch (error) {
-                console.error(`Failed to create character ${resource.name}:`, error);
+                // If 409 conflict (duplicate), character already exists - skip silently
+                if (error.message?.includes('already exists') || error.message?.includes('409')) {
+                    console.log(`Character ${resource.name} already exists, skipping`);
+                } else {
+                    console.error(`Failed to create character ${resource.name}:`, error);
+                }
             }
         }
 
@@ -1683,8 +2234,17 @@ function generateResourcesSection() {
     }
 
     let resources = '// Resources:\n';
+    const seenNames = new Set();
+
     for (const char of characters) {
-        const name = `@${char.name.toUpperCase()}`;
+        const upperName = char.name.toUpperCase();
+        // Only include each character name once (prevents duplicates)
+        if (seenNames.has(upperName)) {
+            continue;
+        }
+        seenNames.add(upperName);
+
+        const name = `@${upperName}`;
         const desc = char.description || '';
         const notes = char.character_notes ? `"${char.character_notes}"` : '';
 
@@ -1885,6 +2445,10 @@ async function harvestCharacters() {
     const editor = document.getElementById('markdown-editor');
     if (!editor) return;
 
+    // First, reload characters from server and remove duplicates
+    await loadCharacters(false);
+    const duplicatesRemoved = await removeDuplicateCharacters();
+
     const markdown = editor.value;
 
     // Find all @mentions - match @word patterns
@@ -1899,7 +2463,11 @@ async function harvestCharacters() {
     }
 
     if (mentions.size === 0) {
-        showFlashMessage('No @mentions found in markdown', 'info');
+        if (duplicatesRemoved > 0) {
+            showFlashMessage(`Removed ${duplicatesRemoved} duplicate character(s). No new @mentions found.`, 'success');
+        } else {
+            showFlashMessage('No @mentions found in markdown', 'info');
+        }
         return;
     }
 
@@ -1910,7 +2478,11 @@ async function harvestCharacters() {
     const newCharacters = [...mentions].filter(name => !existingNames.has(name.toUpperCase()));
 
     if (newCharacters.length === 0) {
-        showFlashMessage(`Found ${mentions.size} @mention(s), all already exist`, 'info');
+        if (duplicatesRemoved > 0) {
+            showFlashMessage(`Removed ${duplicatesRemoved} duplicate(s). Found ${mentions.size} @mention(s), all already exist.`, 'success');
+        } else {
+            showFlashMessage(`Found ${mentions.size} @mention(s), all already exist`, 'info');
+        }
         return;
     }
 
@@ -1927,16 +2499,60 @@ async function harvestCharacters() {
             });
             created++;
         } catch (error) {
-            console.error(`Failed to create character ${name}:`, error);
+            // Skip 409 conflicts (duplicate)
+            if (!error.message?.includes('already exists') && !error.message?.includes('409')) {
+                console.error(`Failed to create character ${name}:`, error);
+            }
         }
     }
 
-    if (created > 0) {
-        showFlashMessage(`Created ${created} new character(s) from @mentions`, 'success');
+    if (created > 0 || duplicatesRemoved > 0) {
+        let message = [];
+        if (duplicatesRemoved > 0) message.push(`removed ${duplicatesRemoved} duplicate(s)`);
+        if (created > 0) message.push(`created ${created} new character(s)`);
+        showFlashMessage(message.join(', ').charAt(0).toUpperCase() + message.join(', ').slice(1), 'success');
         await loadCharacters();
     } else {
         showFlashMessage('Failed to create characters', 'danger');
     }
+}
+
+// Remove duplicate characters from the database (keeps the first occurrence)
+async function removeDuplicateCharacters() {
+    const seenNames = new Set();
+    const duplicatesToRemove = [];
+
+    // Find duplicates (keep the first occurrence of each name)
+    for (const char of characters) {
+        const upperName = char.name.toUpperCase();
+        if (seenNames.has(upperName)) {
+            duplicatesToRemove.push(char);
+        } else {
+            seenNames.add(upperName);
+        }
+    }
+
+    // Delete duplicates from server
+    let removed = 0;
+    for (const char of duplicatesToRemove) {
+        try {
+            await apiRequest(`/api/storyboards/${storyboardId}/characters/${char.id}`, {
+                method: 'DELETE'
+            });
+            // Remove from local array
+            characters = characters.filter(c => c.id !== char.id);
+            removed++;
+            console.log(`Removed duplicate character: ${char.name} (id: ${char.id})`);
+        } catch (error) {
+            console.error(`Failed to remove duplicate character ${char.name}:`, error);
+        }
+    }
+
+    if (removed > 0) {
+        renderCharacters();
+    }
+
+    return removed;
 }
 
 // ============================================
@@ -2088,11 +2704,18 @@ function toggleCommentsPane() {
 async function loadComments() {
     try {
         const response = await apiRequest(`/api/storyboards/${storyboardId}/comments`);
-        comments = response.comments || [];
+        if (response && response.comments) {
+            comments = response.comments;
+        } else {
+            comments = [];
+            console.warn('Comments API returned empty response');
+        }
         renderComments();
     } catch (error) {
         console.error('Failed to load comments:', error);
         showFlashMessage('Failed to load comments', 'danger');
+        comments = [];
+        renderComments();
     }
 }
 
@@ -2109,6 +2732,8 @@ function renderComments() {
 
     emptyEl.style.display = 'none';
     listEl.innerHTML = comments.map(comment => createCommentItemHTML(comment)).join('');
+    // Scroll to bottom to show latest comments
+    setTimeout(scrollCommentsToBottom, 0);
 }
 
 // Create comment item HTML
@@ -2160,18 +2785,12 @@ function formatRelativeTime(dateString) {
     }
 }
 
-// Show add comment form
-function showAddCommentForm() {
-    const form = document.getElementById('add-comment-form');
-    form.style.display = 'block';
-    document.getElementById('new-comment-content').focus();
-}
-
-// Hide add comment form
-function hideAddCommentForm() {
-    const form = document.getElementById('add-comment-form');
-    form.style.display = 'none';
-    document.getElementById('new-comment-content').value = '';
+// Scroll comments to bottom
+function scrollCommentsToBottom() {
+    const commentsBody = document.querySelector('.comments-body');
+    if (commentsBody) {
+        commentsBody.scrollTop = commentsBody.scrollHeight;
+    }
 }
 
 // Create new comment
@@ -2191,16 +2810,75 @@ async function createComment(event) {
             body: JSON.stringify({ content: content })
         });
 
-        // Add to local array and re-render
-        if (newComment) {
+        // Check if the API call was successful
+        if (newComment && newComment.id) {
             comments.push(newComment);
             renderComments();
+            hideAddCommentForm();
+            showFlashMessage('Comment posted!', 'success');
+        } else {
+            console.error('Comment creation returned empty response:', newComment);
+            showFlashMessage('Failed to post comment - no response from server', 'danger');
         }
-
-        hideAddCommentForm();
     } catch (error) {
         console.error('Failed to create comment:', error);
-        showFlashMessage('Failed to post comment', 'danger');
+        showFlashMessage('Failed to post comment: ' + (error.message || 'Unknown error'), 'danger');
+    }
+}
+
+// Initialize comments form with explicit event listener
+function initializeCommentsForm() {
+    const form = document.getElementById('comment-form');
+    const textarea = document.getElementById('new-comment-content');
+
+    if (form && textarea) {
+        // Auto-resize textarea as user types
+        textarea.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = Math.min(this.scrollHeight, 100) + 'px';
+        });
+
+        // Submit on Enter (Shift+Enter for new line)
+        textarea.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                form.dispatchEvent(new Event('submit', { cancelable: true }));
+            }
+        });
+
+        form.addEventListener('submit', async function(event) {
+            event.preventDefault();
+            event.stopPropagation();
+
+            const content = textarea.value.trim();
+            if (!content) {
+                return false;
+            }
+
+            try {
+                const newComment = await apiRequest(`/api/storyboards/${storyboardId}/comments`, {
+                    method: 'POST',
+                    body: JSON.stringify({ content: content })
+                });
+
+                if (newComment && newComment.id) {
+                    comments.push(newComment);
+                    renderComments();
+                    // Clear input and reset height
+                    textarea.value = '';
+                    textarea.style.height = 'auto';
+                    // Scroll to bottom to show new comment
+                    scrollCommentsToBottom();
+                } else {
+                    console.error('Comment creation returned empty response:', newComment);
+                    showFlashMessage('Failed to post comment', 'danger');
+                }
+            } catch (error) {
+                console.error('Failed to create comment:', error);
+                showFlashMessage('Failed to post comment: ' + (error.message || 'Unknown error'), 'danger');
+            }
+            return false;
+        });
     }
 }
 

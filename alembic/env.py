@@ -27,7 +27,9 @@ from app.models.export import ExportHistory
 config = context.config
 
 # Set the SQLAlchemy URL from settings
-config.set_main_option('sqlalchemy.url', settings.DATABASE_URL)
+# Escape % characters for configparser (% -> %%)
+db_url = settings.DATABASE_URL.replace('%', '%%')
+config.set_main_option('sqlalchemy.url', db_url)
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.

@@ -1,6 +1,6 @@
 // FilmColab Database Schema
 // Database: PostgreSQL 15+
-// Location: 192.168.2.1:5433
+// Location: 192.168.2.3:5433
 
 Project FilmColab {
   database_type: 'PostgreSQL'
@@ -55,10 +55,26 @@ Table accounts {
   subscription_end_date timestamp
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
-  
+
   Indexes {
     user_id
     stripe_customer_id [unique]
+  }
+}
+
+// Email Verification Tokens
+Table email_verification_tokens {
+  id integer [primary key, increment]
+  user_id integer [ref: > users.id, not null]
+  token varchar(64) [unique, not null, note: 'Secure random token for email verification']
+  created_at timestamp [default: `now()`]
+  expires_at timestamp [not null, note: 'Token expires after 30 days by default']
+  used_at timestamp [note: 'When the token was used for verification']
+
+  Indexes {
+    token [unique]
+    user_id
+    expires_at
   }
 }
 
@@ -71,10 +87,12 @@ Table storyboards {
   is_public boolean [default: false]
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
-  
+  last_accessed_at timestamp [default: `now()`, note: 'Updated when storyboard is viewed, used for sorting dashboard']
+
   Indexes {
     user_id
     (user_id, created_at)
+    last_accessed_at
   }
 }
 

@@ -4,7 +4,7 @@ User authentication and account management API endpoints.
 import logging
 from datetime import timedelta
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.models import get_db, User, Account, AccountType
@@ -16,6 +16,13 @@ from app.api.dependencies import get_current_user, get_current_active_user
 from app.services.auth import (
     verify_password, get_password_hash, create_access_token
 )
+from app.services.email import (
+    create_verification_token,
+    send_verification_email,
+    verify_email_token,
+    resend_verification_email as resend_email,
+    is_email_configured,
+)
 from config.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -24,17 +31,23 @@ router = APIRouter(prefix="/auth", tags=["authentication"])
 
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
-async def register(user_data: UserCreate, db: Session = Depends(get_db)):
+async def register(
+    user_data: UserCreate,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db)
+):
     """
     Register a new user with a free account.
-    
+    Sends verification email if email is configured.
+
     Args:
         user_data: User registration data
+        background_tasks: Background task runner
         db: Database session
-        
+
     Returns:
         Created user
-        
+
     Raises:
         HTTPException: If email or username already exists
     """
@@ -45,7 +58,7 @@ async def register(user_data: UserCreate, db: Session = Depends(get_db)):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Email already registered"
         )
-    
+
     # Check if username exists
     existing_username = db.query(User).filter(User.username == user_data.username).first()
     if existing_username:
@@ -53,7 +66,7 @@ async def register(user_data: UserCreate, db: Session = Depends(get_db)):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Username already taken"
         )
-    
+
     # Create user
     hashed_password = get_password_hash(user_data.password)
     user = User(
@@ -67,7 +80,7 @@ async def register(user_data: UserCreate, db: Session = Depends(get_db)):
     db.add(user)
     db.commit()
     db.refresh(user)
-    
+
     # Create free account
     account = Account(
         user_id=user.id,
@@ -75,7 +88,13 @@ async def register(user_data: UserCreate, db: Session = Depends(get_db)):
     )
     db.add(account)
     db.commit()
-    
+
+    # Send verification email in background
+    if is_email_configured():
+        token = create_verification_token(db, user)
+        background_tasks.add_task(send_verification_email, user, token)
+        logger.info(f"Verification email queued for user {user.id}")
+
     logger.info(f"New user registered: {user.username} (ID: {user.id})")
     return user
 
@@ -202,11 +221,11 @@ async def get_account_info(
 ):
     """
     Get current user's account information.
-    
+
     Args:
         current_user: Current authenticated user
         db: Database session
-        
+
     Returns:
         Account information
     """
@@ -216,5 +235,70 @@ async def get_account_info(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Account not found"
         )
-    
+
     return account
+
+
+@router.get("/verify-email")
+async def verify_email(token: str, db: Session = Depends(get_db)):
+    """
+    Verify user email with token.
+
+    Args:
+        token: Verification token from email link
+        db: Database session
+
+    Returns:
+        Success message
+
+    Raises:
+        HTTPException: If token is invalid, expired, or already used
+    """
+    success, message, user = verify_email_token(db, token)
+
+    if not success:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=message
+        )
+
+    return {"message": message, "email": user.email}
+
+
+@router.post("/resend-verification")
+async def resend_verification(
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Resend verification email to current user.
+
+    Args:
+        background_tasks: Background task runner
+        current_user: Current authenticated user
+        db: Database session
+
+    Returns:
+        Success message
+
+    Raises:
+        HTTPException: If email already verified or email not configured
+    """
+    if current_user.is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email is already verified"
+        )
+
+    if not is_email_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Email service is not configured"
+        )
+
+    token = create_verification_token(db, current_user)
+    background_tasks.add_task(send_verification_email, current_user, token)
+
+    logger.info(f"Resent verification email to user {current_user.id}")
+    return {"message": "Verification email sent"}

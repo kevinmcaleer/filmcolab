@@ -27,6 +27,7 @@ class Storyboard(Base):
     is_public = Column(Boolean, default=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    last_accessed_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
     owner = relationship("User", back_populates="storyboards")

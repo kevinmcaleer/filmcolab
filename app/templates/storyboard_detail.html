@@ -15,6 +15,9 @@
         <h1 class="mt-2 h3" id="storyboard-title">Loading...</h1>
     </div>
     <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-outline-secondary" onclick="toggleTimeline()" id="timeline-toggle-btn" title="Toggle Timeline">
+            <i class="bi bi-segmented-nav"></i> Timeline
+        </button>
         <button class="btn btn-sm btn-outline-secondary active" onclick="toggleEditorPane()" id="editor-toggle-btn">
             <i class="bi bi-code-slash"></i> Editor
         </button>
@@ -30,6 +33,9 @@
         <button class="btn btn-sm btn-outline-secondary" onclick="toggleCommentsPane()" id="comments-toggle-btn">
             <i class="bi bi-chat-dots"></i> Comments
         </button>
+        <a href="" id="teleprompter-link" class="btn btn-sm btn-outline-secondary" target="_blank">
+            <i class="bi bi-tv"></i> Teleprompter
+        </a>
         <div class="btn-group">
             <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
                 <i class="bi bi-gear"></i> Options
@@ -44,6 +50,18 @@
                 <li><a class="dropdown-item text-danger" href="#" onclick="deleteStoryboard()"><i class="bi bi-trash"></i> Delete</a></li>
             </ul>
         </div>
+    </div>
+</div>
+
+<!-- Mini Timeline -->
+<div id="mini-timeline" class="mini-timeline" style="display: none;">
+    <div class="timeline-container">
+        <div class="timeline-track" id="timeline-track">
+            <!-- Timeline segments will be populated via JavaScript -->
+        </div>
+    </div>
+    <div class="timeline-info">
+        <span id="timeline-total-duration" class="text-muted small">0:00</span>
     </div>
 </div>
 
@@ -67,30 +85,32 @@
     <!-- Resizable Divider -->
     <div class="pane-divider" id="pane-divider"></div>
 
-    <!-- Right Pane: Visual Cards -->
+    <!-- Right Pane: Visual Cards (Swimlane View) -->
     <div class="cards-pane">
         <div class="editor-header">
-            <h6 class="mb-0"><i class="bi bi-grid-3x3"></i> Storyboard Cards</h6>
-            <button class="btn btn-sm btn-outline-primary" onclick="addCardFromButton()">
-                <i class="bi bi-plus-circle"></i> Add Card
-            </button>
+            <h6 class="mb-0"><i class="bi bi-grid-3x3"></i> Storyboard</h6>
+            <div class="d-flex gap-2">
+                <button class="btn btn-sm btn-outline-primary" onclick="addSceneFromButton()">
+                    <i class="bi bi-plus-circle"></i> Add Scene
+                </button>
+            </div>
         </div>
 
         <div id="cards-loading" class="text-center my-5">
             <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Loading cards...</span>
+                <span class="visually-hidden">Loading storyboard...</span>
             </div>
         </div>
 
-        <div id="cards-container" class="cards-grid" style="display: none;">
-            <!-- Cards will be loaded here via JavaScript -->
+        <div id="scenes-container" class="swimlanes-container" style="display: none;">
+            <!-- Scenes with shots will be loaded here via JavaScript -->
         </div>
 
         <div id="cards-empty" class="text-center my-5" style="display: none;">
             <i class="bi bi-grid" style="font-size: 3rem; color: #ccc;"></i>
-            <p class="text-muted mt-3">No cards yet. Add your first scene!</p>
-            <button class="btn btn-primary btn-sm" onclick="addCardFromButton()">
-                <i class="bi bi-plus-circle"></i> Add Card
+            <p class="text-muted mt-3">No scenes yet. Add your first scene!</p>
+            <button class="btn btn-primary btn-sm" onclick="addSceneFromButton()">
+                <i class="bi bi-plus-circle"></i> Add Scene
             </button>
         </div>
     </div>
@@ -209,32 +229,28 @@
     <div class="comments-pane hidden" id="comments-pane">
         <div class="editor-header">
             <h6 class="mb-0"><i class="bi bi-chat-dots"></i> Comments</h6>
-            <button class="btn btn-sm btn-outline-primary" onclick="showAddCommentForm()">
-                <i class="bi bi-plus-circle"></i>
-            </button>
         </div>
 
-        <!-- Add Comment Form (hidden by default) -->
-        <div id="add-comment-form" class="p-3 border-bottom" style="display: none;">
-            <form onsubmit="createComment(event)">
-                <div class="mb-2">
-                    <textarea class="form-control form-control-sm" id="new-comment-content" rows="3" placeholder="Write a comment..." required></textarea>
-                </div>
-                <div class="d-flex gap-2">
-                    <button type="submit" class="btn btn-sm btn-primary">Post</button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="hideAddCommentForm()">Cancel</button>
-                </div>
+        <!-- Comments List (scrollable) -->
+        <div class="comments-body">
+            <div id="comments-list" class="comments-list">
+                <!-- Comments will be loaded here via JavaScript -->
+            </div>
+
+            <div id="comments-empty" class="text-center my-4 px-3" style="display: none;">
+                <i class="bi bi-chat" style="font-size: 2rem; color: #ccc;"></i>
+                <p class="text-muted mt-2 mb-0 small">No comments yet</p>
+            </div>
+        </div>
+
+        <!-- Comment Input (fixed at bottom) -->
+        <div class="comments-input">
+            <form id="comment-form" class="d-flex gap-2 align-items-end">
+                <textarea class="form-control form-control-sm" id="new-comment-content" rows="1" placeholder="Write a comment..." required></textarea>
+                <button type="submit" class="btn btn-sm btn-primary">
+                    <i class="bi bi-send-fill"></i>
+                </button>
             </form>
-        </div>
-
-        <!-- Comments List -->
-        <div id="comments-list" class="comments-list">
-            <!-- Comments will be loaded here via JavaScript -->
-        </div>
-
-        <div id="comments-empty" class="text-center my-4 px-3" style="display: none;">
-            <i class="bi bi-chat" style="font-size: 2rem; color: #ccc;"></i>
-            <p class="text-muted mt-2 mb-0 small">No comments yet</p>
         </div>
     </div>
 </div>

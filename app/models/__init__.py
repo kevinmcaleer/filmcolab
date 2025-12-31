@@ -2,7 +2,7 @@
 Models package - SQLAlchemy ORM models.
 """
 from app.models.database import Base, get_db, engine, SessionLocal
-from app.models.user import User, Account, AccountType
+from app.models.user import User, Account, AccountType, EmailVerificationToken
 from app.models.storyboard import Storyboard, StoryboardCollaborator, CollaborationRole
 from app.models.card import Card, CardImage, CardVersion, CardComment, CardType
 from app.models.character import Character, Actor, CharacterActor, CardCast
@@ -21,6 +21,7 @@ __all__ = [
     "User",
     "Account",
     "AccountType",
+    "EmailVerificationToken",
     # Storyboard
     "Storyboard",
     "StoryboardCollaborator",

@@ -315,9 +315,249 @@ FilmColab includes a comments system for storyboard discussions and collaboratio
 4. Hover over your own comments to see edit/delete buttons
 5. Comments update in real-time across all connected users
 
+# Email Verification
+
+FilmColab requires users to verify their email addresses to complete account setup and access all features.
+
+## How It Works
+1. When a user registers, a verification email is sent automatically (if email is configured)
+2. The email contains a unique verification link valid for 30 days
+3. Clicking the link marks the user's email as verified
+4. Users can request a new verification email if needed
+
+## API Endpoints
+
+### Verify Email
+`GET /api/auth/verify-email?token={token}` - Verify email using token from email link
+
+**Response:**
+- `200 OK` - Email verified successfully
+- `400 Bad Request` - Invalid, expired, or already used token
+
+### Resend Verification Email
+`POST /api/auth/resend-verification` - Resend verification email (requires authentication)
+
+**Response:**
+- `200 OK` - Verification email sent
+- `400 Bad Request` - Email already verified
+- `503 Service Unavailable` - Email service not configured
+
+## Web Interface
+- `/verify-email?token={token}` - Verification page that processes the token
+- Shows loading, success, or error states
+- Provides option to request a new verification link
+
+## Configuration
+The following environment variables configure email:
+- `MAIL_USERNAME` - SMTP username
+- `MAIL_PASSWORD` - SMTP password
+- `MAIL_FROM` - Sender email address (default: no-reply@filmcolab.kevs.wtf)
+- `MAIL_PORT` - SMTP port (default: 587)
+- `MAIL_SERVER` - SMTP server (default: smtp.office365.com)
+- `MAIL_FROM_NAME` - Sender display name (default: FilmColab)
+- `MAIL_STARTTLS` - Use STARTTLS (default: true)
+- `MAIL_SSL_TLS` - Use SSL/TLS (default: false)
+- `EMAIL_VERIFICATION_EXPIRE_DAYS` - Token expiration in days (default: 30)
+- `APP_BASE_URL` - Application URL for verification links
+
+## Database
+A new `email_verification_tokens` table stores tokens:
+- `id` - Primary key
+- `user_id` - Foreign key to users table
+- `token` - Unique secure random token (64 chars)
+- `created_at` - When token was created
+- `expires_at` - When token expires
+- `used_at` - When token was used (null if unused)
+
+# Hierarchical Scene/Shot Model
+
+FilmColab uses a hierarchical data model where **scenes contain shots**, providing a clear structure for storyboards.
+
+## Data Model
+- **Scene cards**: Top-level cards with `card_type=scene` and `parent_card_id=NULL`
+- **Shot cards**: Child cards with `card_type=shot` and `parent_card_id` pointing to their parent scene
+- **Note cards**: Can be at scene or shot level
+
+## Swimlane UI
+The storyboard view presents scenes as horizontal swimlanes:
+- Each scene displays as a collapsible lane with its shots flowing horizontally within
+- Scenes can be reordered by dragging the scene header
+- Shots can be reordered within a scene or moved between scenes via drag-and-drop
+- Add scene/shot buttons for quick creation
+
+## Lazy Migration
+When loading a storyboard for the first time after the hierarchy feature is enabled:
+1. Existing cards with `###` in the title or content are detected as scenes
+2. Cards with `INT.`/`EXT.` prefixes in content are also detected as scenes
+3. Shots following scenes are automatically assigned as children
+4. Orphan shots (shots without a scene) get an "Untitled Scene" created for them
+
+## API Endpoints
+
+### Get Hierarchical Cards
+`GET /api/storyboards/{id}/cards/hierarchy` - Returns cards in hierarchical structure
+
+**Response:**
+```json
+{
+  "scenes": [
+    {
+      "id": 1,
+      "title": "INT. LIVING ROOM - DAY",
+      "card_type": "scene",
+      "shots": [
+        {"id": 2, "title": "WIDE SHOT", "card_type": "shot"},
+        {"id": 3, "title": "CLOSE UP", "card_type": "shot"}
+      ]
+    }
+  ],
+  "total_scenes": 1,
+  "total_shots": 2
+}
+```
+
+### Move Shot Between Scenes
+`POST /api/storyboards/{id}/cards/{shot_id}/move` - Move a shot to a different scene
+
+**Request:**
+```json
+{
+  "new_parent_card_id": 5,
+  "new_position": 2
+}
+```
+
+### Reorder Scenes
+`PUT /api/storyboards/{id}/scenes/reorder` - Reorder scenes in the storyboard
+
+**Request:**
+```json
+{
+  "scene_order": [3, 1, 2]
+}
+```
+
+## Card Creation Rules
+- When creating a **scene**: `parent_card_id` must be null
+- When creating a **shot**: `parent_card_id` must reference a valid scene (or auto-creates "Untitled Scene")
+- When creating a **note**: `parent_card_id` is optional
+
+## FCPXML Export
+The FCPXML export groups clips by scene and adds scene markers:
+- Scene cards get chapter markers with the scene title
+- Shot cards get regular markers
+- All clips maintain their hierarchical relationship
+
 ---
 
 # Changelog
+
+# Teleprompter Mode
+
+FilmColab includes a teleprompter mode for reading dialogue during filming.
+
+## Features
+- **White text on black background** - High contrast for easy reading
+- **Times New Roman font** - Classic serif font for readability
+- **Shot selection dropdown** - Select individual shots or view all shots
+- **Prev/Next shot navigation** - Quick buttons to navigate between shots
+- **Remote control sync** - Control from multiple devices (e.g., phone as remote)
+- **Connection indicator** - Shows number of connected devices
+- **Mirror mode** - Flip text horizontally for use with teleprompter mirrors
+- **Adjustable scroll speed** - Control reading pace (10-200 pixels/second)
+- **Adjustable font size** - Scale text from 24px to 120px
+- **User preference persistence** - Speed, font size, and selected shot saved per storyboard
+- **Auto-hide controls** - Controls fade when playing for distraction-free reading
+- **Reading guide line** - Visual marker showing current reading position
+- **Fullscreen support** - Immersive reading experience
+
+## Keyboard Shortcuts
+- `Space` - Play/Pause scrolling
+- `←/→` - Previous/next shot
+- `A` - Show all shots
+- `M` - Toggle mirror mode
+- `F` - Toggle fullscreen
+- `R` - Restart from beginning
+- `↑/↓` - Increase/decrease scroll speed
+- `+/-` - Increase/decrease font size
+- `Esc` - Exit teleprompter
+
+## Accessing the Teleprompter
+1. Open a storyboard
+2. Click the "Teleprompter" button in the toolbar
+3. The teleprompter opens in a new tab with dialogue from all shots
+4. Use the dropdown to select specific shots, or navigate with arrow keys
+
+## URL
+`/storyboards/{id}/teleprompter` - Opens teleprompter view for storyboard
+
+## Dialogue Extraction
+The teleprompter extracts dialogue from markdown using these patterns:
+- `@CHARACTER` - Character name cue (displayed in yellow)
+- `(parenthetical)` - Acting directions (displayed in italic gray)
+- Following lines - Dialogue text (displayed in white)
+- `### Scene Heading` - Scene markers (displayed in light blue)
+
+---
+
+## 2025-12-08
+### Teleprompter Remote Control (Issue #21)
+- **Remote Control**: Multiple devices can control the same teleprompter
+  - WebSocket connection for real-time sync between devices
+  - Any connected device can control speed, font size, shot, play/pause
+  - Connection indicator shows number of connected devices
+  - Automatic reconnection on connection loss
+- **Use Case**: Control teleprompter from phone while filming
+
+### Teleprompter Shot Selection (Issue #20)
+- **Shot Selection**: Added dropdown to select individual shots
+  - Filter dialogue to show only selected shot
+  - Prev/next buttons for quick navigation between shots
+  - Keyboard shortcuts: ←/→ for prev/next, A for all shots
+- **User Preferences**: Persist settings per storyboard
+  - Scroll speed saved and restored
+  - Font size saved and restored
+  - Selected shot saved and restored
+
+### Teleprompter Mode (Issue #17)
+- **New Feature**: Added teleprompter view for reading dialogue during filming
+  - Black background with white Times New Roman text
+  - Mirror mode for teleprompter mirrors
+  - Adjustable scroll speed and font size
+  - Play/pause with keyboard shortcuts
+  - Auto-hiding controls during playback
+  - Reading guide line for tracking position
+
+### Hierarchical Scene/Shot Model
+- **Swimlane UI**: Replaced flat card grid with hierarchical swimlane view
+  - Scenes display as horizontal lanes with shots inside
+  - Drag-and-drop reordering for both scenes and shots
+  - Cross-scene shot movement support
+  - Collapsible scenes for focused viewing
+- **Data Model**: Enhanced card hierarchy using `parent_card_id`
+  - Scene cards have null parent
+  - Shot cards require a parent scene
+  - Auto-create "Untitled Scene" for orphan shots
+- **Lazy Migration**: Automatic detection of scenes from ### headings and INT./EXT. prefixes
+- **New API Endpoints**:
+  - `GET /api/storyboards/{id}/cards/hierarchy` for hierarchical data
+  - `POST /api/storyboards/{id}/cards/{id}/move` to move shots between scenes
+  - `PUT /api/storyboards/{id}/scenes/reorder` to reorder scenes
+- **WebSocket Updates**: New broadcast types for scene operations
+- **FCPXML Export**: Enhanced with scene chapter markers
+- **Database Migration**: Added composite indexes for efficient queries
+
+## 2025-12-07
+### Email Verification Feature
+- **Email Verification System**: Added email verification for new user accounts
+  - Verification emails sent automatically on registration (when email is configured)
+  - Secure random tokens with 30-day expiration
+  - API endpoints for verification and resending emails
+  - Web page for verification flow with loading/success/error states
+- **New Database Table**: `email_verification_tokens` stores verification tokens
+- **Email Templates**: HTML email template with responsive design
+- **Configuration**: Environment variables for SMTP settings
+- **Tests**: Comprehensive test suite for email verification functionality
 
 ## 2025-11-28
 ### FCPXML Export Enhancement

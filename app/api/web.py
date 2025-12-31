@@ -55,3 +55,21 @@ async def profile(request: Request):
 async def billing(request: Request):
     """Billing and subscription page."""
     return templates.TemplateResponse("billing.html", {"request": request, "user": None})
+
+
+@router.get("/verify-email", response_class=HTMLResponse)
+async def verify_email_page(request: Request, token: str = None):
+    """Email verification page."""
+    return templates.TemplateResponse(
+        "verify_email.html",
+        {"request": request, "user": None, "token": token}
+    )
+
+
+@router.get("/storyboards/{storyboard_id}/teleprompter", response_class=HTMLResponse)
+async def teleprompter(request: Request, storyboard_id: int):
+    """Teleprompter view for storyboard dialogue."""
+    return templates.TemplateResponse(
+        "teleprompter.html",
+        {"request": request, "user": None, "storyboard_id": storyboard_id}
+    )

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import SessionLocal, User, Storyboard
 from app.services.auth import decode_access_token
-from app.services.websocket_manager import manager
+from app.services.websocket_manager import manager, teleprompter_manager
 
 logger = logging.getLogger(__name__)
 
@@ -127,3 +127,73 @@ async def websocket_endpoint(
     except Exception as e:
         logger.error(f"WebSocket error: {e}")
         manager.disconnect(websocket, storyboard_id, user_id)
+
+
+@router.websocket("/ws/teleprompter/{storyboard_id}")
+async def teleprompter_websocket(
+    websocket: WebSocket,
+    storyboard_id: int,
+    token: str = Query(...)
+):
+    """
+    WebSocket endpoint for teleprompter remote control sync.
+
+    Connect with: ws://host/ws/teleprompter/{id}?token={jwt_token}
+
+    Message types sent by client:
+    - control: {type: "control", control: "speed|fontSize|shot|play", value: any}
+    - ping: {type: "ping"}
+
+    Message types received:
+    - connection_count: Number of connected teleprompter clients
+    - teleprompter_control: Control change from another client
+    - pong: Response to ping
+    """
+    logger.info(f"Teleprompter WebSocket connection attempt for storyboard {storyboard_id}")
+
+    db = SessionLocal()
+    try:
+        user = get_user_from_token(token, db)
+        if not user:
+            await websocket.close(code=4001, reason="Authentication failed")
+            return
+
+        storyboard = db.query(Storyboard).filter(Storyboard.id == storyboard_id).first()
+        if not storyboard:
+            await websocket.close(code=4004, reason="Storyboard not found")
+            return
+
+        if storyboard.user_id != user.id:
+            await websocket.close(code=4003, reason="Access denied")
+            return
+
+        user_id = user.id
+    finally:
+        db.close()
+
+    # Connect to the teleprompter room
+    await teleprompter_manager.connect(websocket, storyboard_id, user_id)
+
+    try:
+        while True:
+            data = await websocket.receive_json()
+
+            if data.get("type") == "ping":
+                await websocket.send_json({"type": "pong"})
+
+            elif data.get("type") == "control":
+                # Broadcast control change to all other clients
+                await teleprompter_manager.broadcast_control(
+                    storyboard_id,
+                    data.get("control"),
+                    data.get("value"),
+                    user_id,
+                    exclude=websocket
+                )
+
+    except WebSocketDisconnect:
+        teleprompter_manager.disconnect(websocket, storyboard_id, user_id)
+        await teleprompter_manager.broadcast_connection_count(storyboard_id)
+    except Exception as e:
+        logger.error(f"Teleprompter WebSocket error: {e}")
+        teleprompter_manager.disconnect(websocket, storyboard_id, user_id)

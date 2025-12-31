@@ -47,6 +47,17 @@ async def create_character(
     """
     await get_storyboard_with_access(storyboard_id, current_user, db)
 
+    # Check for duplicate character name (case-insensitive) within the storyboard
+    existing = db.query(Character).filter(
+        Character.storyboard_id == storyboard_id,
+        Character.name.ilike(character_data.name)
+    ).first()
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Character '{character_data.name}' already exists in this storyboard"
+        )
+
     character = Character(
         storyboard_id=storyboard_id,
         user_id=current_user.id,

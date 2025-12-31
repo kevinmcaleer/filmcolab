@@ -1,12 +1,18 @@
 """
-User and Account models.
+User, Account, and Email Verification Token models.
 """
+import secrets
 from sqlalchemy import Boolean, Column, Integer, String, DateTime, Enum, ForeignKey
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
 
 from app.models.database import Base
+
+
+def generate_verification_token():
+    """Generate a secure random verification token."""
+    return secrets.token_urlsafe(32)
 
 
 class AccountType(str, enum.Enum):
@@ -62,3 +68,18 @@ class Account(Base):
 
     # Relationships
     user = relationship("User", back_populates="account")
+
+
+class EmailVerificationToken(Base):
+    """Email verification token model."""
+    __tablename__ = "email_verification_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    token = Column(String(64), unique=True, nullable=False, default=generate_verification_token, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used_at = Column(DateTime(timezone=True), nullable=True)
+
+    # Relationships
+    user = relationship("User", backref="verification_tokens")

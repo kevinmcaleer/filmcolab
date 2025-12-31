@@ -119,6 +119,54 @@ class ConnectionManager:
             "user_id": user_id
         })
 
+    async def broadcast_scene_created(self, storyboard_id: int, scene: dict, user_id: int):
+        """Broadcast that a new scene was created."""
+        await self.broadcast(storyboard_id, {
+            "type": "scene_created",
+            "scene": scene,
+            "user_id": user_id
+        })
+
+    async def broadcast_scene_deleted(self, storyboard_id: int, scene_id: int, user_id: int):
+        """Broadcast that a scene was deleted (including all its shots)."""
+        await self.broadcast(storyboard_id, {
+            "type": "scene_deleted",
+            "scene_id": scene_id,
+            "user_id": user_id
+        })
+
+    async def broadcast_scenes_reordered(
+        self,
+        storyboard_id: int,
+        scene_order: list,
+        user_id: int
+    ):
+        """Broadcast that scenes were reordered."""
+        await self.broadcast(storyboard_id, {
+            "type": "scenes_reordered",
+            "scene_order": scene_order,
+            "user_id": user_id
+        })
+
+    async def broadcast_shot_moved(
+        self,
+        storyboard_id: int,
+        shot_id: int,
+        from_scene_id: int,
+        to_scene_id: int,
+        new_position: int,
+        user_id: int
+    ):
+        """Broadcast that a shot was moved to a different scene."""
+        await self.broadcast(storyboard_id, {
+            "type": "shot_moved",
+            "shot_id": shot_id,
+            "from_scene_id": from_scene_id,
+            "to_scene_id": to_scene_id,
+            "new_position": new_position,
+            "user_id": user_id
+        })
+
     def get_active_user_count(self, storyboard_id: int) -> int:
         """Get the number of active users in a storyboard room."""
         if storyboard_id in self.active_connections:
@@ -126,5 +174,92 @@ class ConnectionManager:
         return 0
 
 
+class TeleprompterManager:
+    """Manages WebSocket connections for teleprompter remote control."""
+
+    def __init__(self):
+        # Maps storyboard_id -> set of active teleprompter WebSocket connections
+        self.active_connections: Dict[int, Set[WebSocket]] = {}
+
+    async def connect(self, websocket: WebSocket, storyboard_id: int, user_id: int):
+        """Accept a teleprompter WebSocket connection."""
+        await websocket.accept()
+
+        if storyboard_id not in self.active_connections:
+            self.active_connections[storyboard_id] = set()
+
+        self.active_connections[storyboard_id].add(websocket)
+        logger.info(f"Teleprompter: User {user_id} connected to storyboard {storyboard_id}")
+
+        # Notify all clients of the new connection count
+        await self.broadcast_connection_count(storyboard_id)
+
+    def disconnect(self, websocket: WebSocket, storyboard_id: int, user_id: int):
+        """Remove a teleprompter WebSocket connection."""
+        if storyboard_id in self.active_connections:
+            self.active_connections[storyboard_id].discard(websocket)
+
+            if not self.active_connections[storyboard_id]:
+                del self.active_connections[storyboard_id]
+
+        logger.info(f"Teleprompter: User {user_id} disconnected from storyboard {storyboard_id}")
+
+    async def broadcast(
+        self,
+        storyboard_id: int,
+        message: dict,
+        exclude: WebSocket = None
+    ):
+        """Broadcast a message to all teleprompter connections."""
+        if storyboard_id not in self.active_connections:
+            return
+
+        disconnected = set()
+        message_json = json.dumps(message)
+
+        for connection in self.active_connections[storyboard_id]:
+            if connection == exclude:
+                continue
+            try:
+                await connection.send_text(message_json)
+            except Exception as e:
+                logger.warning(f"Teleprompter broadcast failed: {e}")
+                disconnected.add(connection)
+
+        for conn in disconnected:
+            self.active_connections[storyboard_id].discard(conn)
+
+    async def broadcast_connection_count(self, storyboard_id: int):
+        """Broadcast the current connection count to all clients."""
+        count = self.get_connection_count(storyboard_id)
+        await self.broadcast(storyboard_id, {
+            "type": "connection_count",
+            "count": count
+        })
+
+    async def broadcast_control(
+        self,
+        storyboard_id: int,
+        control_type: str,
+        value: any,
+        user_id: int,
+        exclude: WebSocket = None
+    ):
+        """Broadcast a teleprompter control change."""
+        await self.broadcast(storyboard_id, {
+            "type": "teleprompter_control",
+            "control": control_type,
+            "value": value,
+            "user_id": user_id
+        }, exclude=exclude)
+
+    def get_connection_count(self, storyboard_id: int) -> int:
+        """Get the number of connected teleprompter clients."""
+        if storyboard_id in self.active_connections:
+            return len(self.active_connections[storyboard_id])
+        return 0
+
+
 # Global connection manager instance
 manager = ConnectionManager()
+teleprompter_manager = TeleprompterManager()

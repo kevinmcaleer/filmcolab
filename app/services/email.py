@@ -1,0 +1,202 @@
+"""
+Email service for sending verification and notification emails.
+"""
+import logging
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Optional
+
+from fastapi_mail import FastMail, MessageSchema, ConnectionConfig, MessageType
+from jinja2 import Environment, FileSystemLoader
+from sqlalchemy.orm import Session
+
+from config.settings import settings
+from app.models import User, EmailVerificationToken
+
+logger = logging.getLogger(__name__)
+
+# Email configuration
+email_conf = ConnectionConfig(
+    MAIL_USERNAME=settings.MAIL_USERNAME,
+    MAIL_PASSWORD=settings.MAIL_PASSWORD,
+    MAIL_FROM=settings.MAIL_FROM,
+    MAIL_PORT=settings.MAIL_PORT,
+    MAIL_SERVER=settings.MAIL_SERVER,
+    MAIL_FROM_NAME=settings.MAIL_FROM_NAME,
+    MAIL_STARTTLS=settings.MAIL_STARTTLS,
+    MAIL_SSL_TLS=settings.MAIL_SSL_TLS,
+    USE_CREDENTIALS=True,
+    VALIDATE_CERTS=True,
+    TEMPLATE_FOLDER=Path(__file__).parent.parent / "templates" / "email"
+)
+
+
+def is_email_configured() -> bool:
+    """Check if email is properly configured."""
+    return bool(settings.MAIL_USERNAME and settings.MAIL_PASSWORD)
+
+
+def create_verification_token(db: Session, user: User) -> EmailVerificationToken:
+    """
+    Create a new email verification token for a user.
+
+    Args:
+        db: Database session
+        user: User to create token for
+
+    Returns:
+        Created verification token
+    """
+    expires_at = datetime.utcnow() + timedelta(days=settings.EMAIL_VERIFICATION_EXPIRE_DAYS)
+
+    token = EmailVerificationToken(
+        user_id=user.id,
+        expires_at=expires_at
+    )
+    db.add(token)
+    db.commit()
+    db.refresh(token)
+
+    logger.info(f"Created verification token for user {user.id}")
+    return token
+
+
+def get_verification_token(db: Session, token: str) -> Optional[EmailVerificationToken]:
+    """
+    Get a verification token by its value.
+
+    Args:
+        db: Database session
+        token: Token string to look up
+
+    Returns:
+        EmailVerificationToken if found, None otherwise
+    """
+    return db.query(EmailVerificationToken).filter(
+        EmailVerificationToken.token == token
+    ).first()
+
+
+def verify_email_token(db: Session, token: str) -> tuple[bool, str, Optional[User]]:
+    """
+    Verify an email verification token and mark the user as verified.
+
+    Args:
+        db: Database session
+        token: Token string to verify
+
+    Returns:
+        Tuple of (success, message, user)
+    """
+    verification_token = get_verification_token(db, token)
+
+    if not verification_token:
+        return False, "Invalid verification token", None
+
+    if verification_token.used_at:
+        return False, "Token has already been used", None
+
+    if verification_token.expires_at < datetime.utcnow():
+        return False, "Token has expired", None
+
+    user = db.query(User).filter(User.id == verification_token.user_id).first()
+    if not user:
+        return False, "User not found", None
+
+    if user.is_verified:
+        return False, "Email is already verified", user
+
+    # Mark token as used
+    verification_token.used_at = datetime.utcnow()
+
+    # Mark user as verified
+    user.is_verified = True
+
+    db.commit()
+    db.refresh(user)
+
+    logger.info(f"Email verified for user {user.id}")
+    return True, "Email verified successfully", user
+
+
+def get_verification_url(token: str) -> str:
+    """Generate the full verification URL."""
+    return f"{settings.APP_BASE_URL}/verify-email?token={token}"
+
+
+async def send_verification_email(user: User, token: EmailVerificationToken) -> bool:
+    """
+    Send a verification email to a user.
+
+    Args:
+        user: User to send email to
+        token: Verification token
+
+    Returns:
+        True if email sent successfully, False otherwise
+    """
+    if not is_email_configured():
+        logger.warning("Email not configured, skipping verification email")
+        return False
+
+    verification_url = get_verification_url(token.token)
+
+    # Load and render email template
+    template_dir = Path(__file__).parent.parent / "templates" / "email"
+    env = Environment(loader=FileSystemLoader(template_dir))
+
+    try:
+        template = env.get_template("verification.html")
+        html_content = template.render(
+            username=user.username,
+            verification_url=verification_url,
+            app_name=settings.APP_NAME,
+            expire_days=settings.EMAIL_VERIFICATION_EXPIRE_DAYS
+        )
+    except Exception as e:
+        logger.error(f"Failed to render email template: {e}")
+        return False
+
+    message = MessageSchema(
+        subject=f"Verify your {settings.APP_NAME} email",
+        recipients=[user.email],
+        body=html_content,
+        subtype=MessageType.html
+    )
+
+    fm = FastMail(email_conf)
+
+    try:
+        await fm.send_message(message)
+        logger.info(f"Verification email sent to {user.email}")
+        return True
+    except Exception as e:
+        logger.error(f"Failed to send verification email to {user.email}: {e}")
+        return False
+
+
+async def resend_verification_email(db: Session, user: User) -> tuple[bool, str]:
+    """
+    Resend verification email to a user.
+    Creates a new token and sends email.
+
+    Args:
+        db: Database session
+        user: User to resend email to
+
+    Returns:
+        Tuple of (success, message)
+    """
+    if user.is_verified:
+        return False, "Email is already verified"
+
+    if not is_email_configured():
+        return False, "Email service is not configured"
+
+    token = create_verification_token(db, user)
+    success = await send_verification_email(user, token)
+
+    if success:
+        return True, "Verification email sent"
+    else:
+        return False, "Failed to send verification email"
