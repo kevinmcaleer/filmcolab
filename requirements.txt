@@ -2,12 +2,12 @@
 fastapi==0.104.1
 uvicorn[standard]==0.24.0
 python-multipart==0.0.6
-pydantic[email]==2.5.0
+pydantic[email]>=2.12.2
 
 # Database
 sqlalchemy==2.0.23
 alembic==1.12.1
-psycopg2-binary==2.9.9
+psycopg2-binary>=2.9.9
 
 # Authentication & Security
 python-jose[cryptography]==3.3.0
@@ -22,15 +22,15 @@ aiosmtplib==4.0.2
 stripe==7.4.0
 
 # Templates & Static Files
-jinja2==3.1.2
+jinja2>=3.1.6
 aiofiles==23.2.1
 
 # Markdown Processing
 markdown==3.5.1
-python-markdown2==2.4.10
+markdown2==2.4.10
 
 # Image Generation
-Pillow==10.1.0
+Pillow>=10.1.0
 
 # WebSockets for Real-time Collaboration
 websockets==12.0
