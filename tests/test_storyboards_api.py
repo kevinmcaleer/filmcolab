@@ -13,7 +13,7 @@ class TestStoryboardCreate:
     def test_create_storyboard(self, client, auth_headers):
         """Test creating a storyboard."""
         response = client.post(
-            "/storyboards",
+            "/api/storyboards",
             headers=auth_headers,
             json={
                 "title": "My Test Storyboard",
@@ -33,7 +33,7 @@ class TestStoryboardCreate:
     def test_create_storyboard_minimal(self, client, auth_headers):
         """Test creating storyboard with minimal data."""
         response = client.post(
-            "/storyboards",
+            "/api/storyboards",
             headers=auth_headers,
             json={"title": "Minimal Storyboard"}
         )
@@ -46,7 +46,7 @@ class TestStoryboardCreate:
     def test_create_storyboard_no_auth(self, client):
         """Test creating storyboard without authentication."""
         response = client.post(
-            "/storyboards",
+            "/api/storyboards",
             json={"title": "Test"}
         )
         
@@ -56,7 +56,7 @@ class TestStoryboardCreate:
         """Test that free user can only create 1 storyboard."""
         # Create first storyboard
         response1 = client.post(
-            "/storyboards",
+            "/api/storyboards",
             headers=auth_headers,
             json={"title": "First Storyboard"}
         )
@@ -64,7 +64,7 @@ class TestStoryboardCreate:
         
         # Try to create second storyboard (should fail)
         response2 = client.post(
-            "/storyboards",
+            "/api/storyboards",
             headers=auth_headers,
             json={"title": "Second Storyboard"}
         )
@@ -75,7 +75,7 @@ class TestStoryboardCreate:
         """Test that premium user can create multiple storyboards."""
         # Create first storyboard
         response1 = client.post(
-            "/storyboards",
+            "/api/storyboards",
             headers=premium_auth_headers,
             json={"title": "First Storyboard"}
         )
@@ -83,7 +83,7 @@ class TestStoryboardCreate:
         
         # Create second storyboard (should succeed)
         response2 = client.post(
-            "/storyboards",
+            "/api/storyboards",
             headers=premium_auth_headers,
             json={"title": "Second Storyboard"}
         )
@@ -95,7 +95,7 @@ class TestStoryboardList:
     
     def test_list_empty_storyboards(self, client, auth_headers):
         """Test listing when user has no storyboards."""
-        response = client.get("/storyboards", headers=auth_headers)
+        response = client.get("/api/storyboards", headers=auth_headers)
         
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -111,7 +111,7 @@ class TestStoryboardList:
         db.add_all([sb1, sb2])
         db.commit()
         
-        response = client.get("/storyboards", headers=auth_headers)
+        response = client.get("/api/storyboards", headers=auth_headers)
         
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -128,7 +128,7 @@ class TestStoryboardList:
         
         # Get first page (2 items)
         response = client.get(
-            "/storyboards?page=1&page_size=2",
+            "/api/storyboards?page=1&page_size=2",
             headers=auth_headers
         )
         
@@ -157,7 +157,7 @@ class TestStoryboardList:
         db.add(collab)
         db.commit()
         
-        response = client.get("/storyboards", headers=auth_headers)
+        response = client.get("/api/storyboards", headers=auth_headers)
         
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -176,7 +176,7 @@ class TestStoryboardGet:
         db.commit()
         db.refresh(sb)
         
-        response = client.get(f"/storyboards/{sb.id}", headers=auth_headers)
+        response = client.get(f"/api/storyboards/{sb.id}", headers=auth_headers)
         
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -185,7 +185,7 @@ class TestStoryboardGet:
     
     def test_get_nonexistent_storyboard(self, client, auth_headers):
         """Test getting nonexistent storyboard."""
-        response = client.get("/storyboards/99999", headers=auth_headers)
+        response = client.get("/api/storyboards/99999", headers=auth_headers)
         
         assert response.status_code == status.HTTP_404_NOT_FOUND
     
@@ -196,7 +196,7 @@ class TestStoryboardGet:
         db.commit()
         db.refresh(sb)
         
-        response = client.get(f"/storyboards/{sb.id}", headers=auth_headers)
+        response = client.get(f"/api/storyboards/{sb.id}", headers=auth_headers)
         
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
@@ -212,7 +212,7 @@ class TestStoryboardUpdate:
         db.refresh(sb)
         
         response = client.put(
-            f"/storyboards/{sb.id}",
+            f"/api/storyboards/{sb.id}",
             headers=auth_headers,
             json={
                 "title": "Updated Title",
@@ -237,7 +237,7 @@ class TestStoryboardUpdate:
         db.refresh(sb)
         
         response = client.put(
-            f"/storyboards/{sb.id}",
+            f"/api/storyboards/{sb.id}",
             headers=auth_headers,
             json={"title": "New Title"}
         )
@@ -264,7 +264,7 @@ class TestStoryboardUpdate:
         db.commit()
         
         response = client.put(
-            f"/storyboards/{sb.id}",
+            f"/api/storyboards/{sb.id}",
             headers=auth_headers,
             json={"title": "Updated"}
         )
@@ -282,7 +282,7 @@ class TestStoryboardDelete:
         db.commit()
         db.refresh(sb)
         
-        response = client.delete(f"/storyboards/{sb.id}", headers=auth_headers)
+        response = client.delete(f"/api/storyboards/{sb.id}", headers=auth_headers)
         
         assert response.status_code == status.HTTP_204_NO_CONTENT
         
@@ -306,7 +306,7 @@ class TestStoryboardDelete:
         db.add(collab)
         db.commit()
         
-        response = client.delete(f"/storyboards/{sb.id}", headers=auth_headers)
+        response = client.delete(f"/api/storyboards/{sb.id}", headers=auth_headers)
         
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
@@ -322,7 +322,7 @@ class TestCollaborators:
         db.refresh(sb)
         
         response = client.post(
-            f"/storyboards/{sb.id}/collaborators",
+            f"/api/storyboards/{sb.id}/collaborators",
             headers=auth_headers,
             json={
                 "username": "premiumuser",
@@ -343,7 +343,7 @@ class TestCollaborators:
         db.refresh(sb)
         
         response = client.post(
-            f"/storyboards/{sb.id}/collaborators",
+            f"/api/storyboards/{sb.id}/collaborators",
             headers=auth_headers,
             json={
                 "username": "nonexistent",
@@ -362,14 +362,14 @@ class TestCollaborators:
         
         # Add first time
         client.post(
-            f"/storyboards/{sb.id}/collaborators",
+            f"/api/storyboards/{sb.id}/collaborators",
             headers=auth_headers,
             json={"username": "premiumuser", "role": "editor"}
         )
         
         # Try to add again
         response = client.post(
-            f"/storyboards/{sb.id}/collaborators",
+            f"/api/storyboards/{sb.id}/collaborators",
             headers=auth_headers,
             json={"username": "premiumuser", "role": "viewer"}
         )
@@ -394,7 +394,7 @@ class TestCollaborators:
         db.commit()
         
         response = client.get(
-            f"/storyboards/{sb.id}/collaborators",
+            f"/api/storyboards/{sb.id}/collaborators",
             headers=auth_headers
         )
         
@@ -421,7 +421,7 @@ class TestCollaborators:
         
         # Try to add another collaborator
         response = client.post(
-            f"/storyboards/{sb.id}/collaborators",
+            f"/api/storyboards/{sb.id}/collaborators",
             headers=auth_headers,
             json={"username": "prouser", "role": "viewer"}
         )

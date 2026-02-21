@@ -144,7 +144,7 @@ def pro_user(db) -> User:
 def auth_headers(client, test_user) -> dict:
     """Get authentication headers for test user."""
     response = client.post(
-        "/auth/login",
+        "/api/auth/login",
         json={"username": "testuser", "password": "testpassword123"}
     )
     token = response.json()["access_token"]
@@ -155,7 +155,7 @@ def auth_headers(client, test_user) -> dict:
 def premium_auth_headers(client, premium_user) -> dict:
     """Get authentication headers for premium user."""
     response = client.post(
-        "/auth/login",
+        "/api/auth/login",
         json={"username": "premiumuser", "password": "premium123"}
     )
     token = response.json()["access_token"]
@@ -166,7 +166,7 @@ def premium_auth_headers(client, premium_user) -> dict:
 def pro_auth_headers(client, pro_user) -> dict:
     """Get authentication headers for pro user."""
     response = client.post(
-        "/auth/login",
+        "/api/auth/login",
         json={"username": "prouser", "password": "pro123"}
     )
     token = response.json()["access_token"]

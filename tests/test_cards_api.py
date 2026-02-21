@@ -18,7 +18,7 @@ class TestCardCreate:
         db.refresh(sb)
         
         response = client.post(
-            f"/storyboards/{sb.id}/cards",
+            f"/api/storyboards/{sb.id}/cards",
             headers=auth_headers,
             json={
                 "title": "Coffee Shop Scene",
@@ -48,7 +48,7 @@ class TestCardCreate:
         
         # Create second card without position
         response = client.post(
-            f"/storyboards/{sb.id}/cards",
+            f"/api/storyboards/{sb.id}/cards",
             headers=auth_headers,
             json={"title": "Card 2", "markdown_content": "Content 2"}
         )
@@ -72,7 +72,7 @@ class TestCardCreate:
         
         # Try to create 101st card (should fail)
         response = client.post(
-            f"/storyboards/{sb.id}/cards",
+            f"/api/storyboards/{sb.id}/cards",
             headers=auth_headers,
             json={"title": "Card 101"}
         )
@@ -95,7 +95,7 @@ class TestCardCreate:
         
         # Try to create 1001st card (should fail)
         response = client.post(
-            f"/storyboards/{sb.id}/cards",
+            f"/api/storyboards/{sb.id}/cards",
             headers=premium_auth_headers,
             json={"title": "Card 1001"}
         )
@@ -118,7 +118,7 @@ class TestCardCreate:
         
         # Create another card (should succeed)
         response = client.post(
-            f"/storyboards/{sb.id}/cards",
+            f"/api/storyboards/{sb.id}/cards",
             headers=pro_auth_headers,
             json={"title": "Card 1002"}
         )
@@ -133,7 +133,7 @@ class TestCardCreate:
         db.refresh(sb)
         
         response = client.post(
-            f"/storyboards/{sb.id}/cards",
+            f"/api/storyboards/{sb.id}/cards",
             headers=auth_headers,
             json={"title": "Card"}
         )
@@ -163,7 +163,7 @@ class TestCardInsert:
         
         # Insert new card after first card
         response = client.post(
-            f"/storyboards/{sb.id}/cards/insert",
+            f"/api/storyboards/{sb.id}/cards/insert",
             headers=auth_headers,
             json={
                 "title": "Inserted Card",
@@ -206,7 +206,7 @@ class TestCardInsert:
         
         # Insert after first card
         response = client.post(
-            f"/storyboards/{sb.id}/cards/insert",
+            f"/api/storyboards/{sb.id}/cards/insert",
             headers=auth_headers,
             json={"title": "After First", "insert_after_card_id": card1.id}
         )
@@ -237,7 +237,7 @@ class TestCardInsert:
         
         # Insert after last card
         response = client.post(
-            f"/storyboards/{sb.id}/cards/insert",
+            f"/api/storyboards/{sb.id}/cards/insert",
             headers=auth_headers,
             json={"title": "Last Card", "insert_after_card_id": cards[2].id}
         )
@@ -257,7 +257,7 @@ class TestCardList:
         db.commit()
         db.refresh(sb)
         
-        response = client.get(f"/storyboards/{sb.id}/cards", headers=auth_headers)
+        response = client.get(f"/api/storyboards/{sb.id}/cards", headers=auth_headers)
         
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -278,7 +278,7 @@ class TestCardList:
         db.add_all([card3, card1, card2])
         db.commit()
         
-        response = client.get(f"/storyboards/{sb.id}/cards", headers=auth_headers)
+        response = client.get(f"/api/storyboards/{sb.id}/cards", headers=auth_headers)
         
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -303,7 +303,7 @@ class TestCardList:
         
         # Get page 2 with 3 items per page
         response = client.get(
-            f"/storyboards/{sb.id}/cards?page=2&page_size=3",
+            f"/api/storyboards/{sb.id}/cards?page=2&page_size=3",
             headers=auth_headers
         )
         
@@ -330,7 +330,7 @@ class TestCardGet:
         db.commit()
         db.refresh(card)
         
-        response = client.get(f"/storyboards/{sb.id}/cards/{card.id}", headers=auth_headers)
+        response = client.get(f"/api/storyboards/{sb.id}/cards/{card.id}", headers=auth_headers)
         
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -339,7 +339,7 @@ class TestCardGet:
     
     def test_get_nonexistent_card(self, client, auth_headers):
         """Test getting nonexistent card."""
-        response = client.get("/cards/99999", headers=auth_headers)
+        response = client.get("/api/cards/99999", headers=auth_headers)
         
         assert response.status_code == status.HTTP_404_NOT_FOUND
     
@@ -355,7 +355,7 @@ class TestCardGet:
         db.commit()
         db.refresh(card)
         
-        response = client.get(f"/storyboards/{sb.id}/cards/{card.id}", headers=auth_headers)
+        response = client.get(f"/api/storyboards/{sb.id}/cards/{card.id}", headers=auth_headers)
         
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
@@ -376,7 +376,7 @@ class TestCardUpdate:
         db.refresh(card)
         
         response = client.put(
-            f"/storyboards/{sb.id}/cards/{card.id}",
+            f"/api/storyboards/{sb.id}/cards/{card.id}",
             headers=auth_headers,
             json={"title": "Updated Content"}
         )
@@ -398,7 +398,7 @@ class TestCardUpdate:
         db.refresh(card)
         
         response = client.put(
-            f"/storyboards/{sb.id}/cards/{card.id}",
+            f"/api/storyboards/{sb.id}/cards/{card.id}",
             headers=auth_headers,
             json={"title": "Updated"}
         )
@@ -431,7 +431,7 @@ class TestCardUpdate:
         db.refresh(card)
         
         response = client.put(
-            f"/storyboards/{sb.id}/cards/{card.id}",
+            f"/api/storyboards/{sb.id}/cards/{card.id}",
             headers=auth_headers,
             json={"title": "Updated"}
         )
@@ -461,7 +461,7 @@ class TestCardReorder:
         
         # Move card3 to position 1 (should become [3, 1, 2])
         response = client.put(
-            f"/storyboards/{sb.id}/cards/{card3.id}/reorder",
+            f"/api/storyboards/{sb.id}/cards/{card3.id}/reorder",
             headers=auth_headers,
             json={"new_position": 1}
         )
@@ -489,7 +489,7 @@ class TestCardReorder:
         
         # Try to move to position 10 (too high)
         response = client.put(
-            f"/storyboards/{sb.id}/cards/{card1.id}/reorder",
+            f"/api/storyboards/{sb.id}/cards/{card1.id}/reorder",
             headers=auth_headers,
             json={"new_position": 10}
         )
@@ -512,7 +512,7 @@ class TestCardDelete:
         db.commit()
         db.refresh(card)
         
-        response = client.delete(f"/storyboards/{sb.id}/cards/{card.id}", headers=auth_headers)
+        response = client.delete(f"/api/storyboards/{sb.id}/cards/{card.id}", headers=auth_headers)
         
         assert response.status_code == status.HTTP_204_NO_CONTENT
         
@@ -536,7 +536,7 @@ class TestCardDelete:
         db.refresh(card2)
         
         # Delete middle card
-        client.delete(f"/storyboards/{sb.id}/cards/{card2.id}", headers=auth_headers)
+        client.delete(f"/api/storyboards/{sb.id}/cards/{card2.id}", headers=auth_headers)
         
         # Check positions adjusted
         cards = db.query(Card).filter(Card.storyboard_id == sb.id).order_by(Card.position).all()
@@ -568,7 +568,7 @@ class TestCardDelete:
         db.commit()
         db.refresh(card)
         
-        response = client.delete(f"/storyboards/{sb.id}/cards/{card.id}", headers=auth_headers)
+        response = client.delete(f"/api/storyboards/{sb.id}/cards/{card.id}", headers=auth_headers)
         
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
@@ -589,7 +589,7 @@ class TestCardImages:
         db.refresh(card)
         
         response = client.post(
-            f"/storyboards/{sb.id}/cards/{card.id}/images",
+            f"/api/storyboards/{sb.id}/cards/{card.id}/images",
             headers=auth_headers,
             json={
                 "image_url": "https://example.com/image.jpg",
@@ -615,7 +615,7 @@ class TestCardImages:
         db.refresh(card)
         
         response = client.post(
-            f"/storyboards/{sb.id}/cards/{card.id}/images",
+            f"/api/storyboards/{sb.id}/cards/{card.id}/images",
             headers=auth_headers,
             json={
                 "image_url": "https://placeholder.com/placeholder.jpg",
@@ -645,7 +645,7 @@ class TestCardImages:
         db.add_all([img1, img2])
         db.commit()
         
-        response = client.get(f"/storyboards/{sb.id}/cards/{card.id}/images", headers=auth_headers)
+        response = client.get(f"/api/storyboards/{sb.id}/cards/{card.id}/images", headers=auth_headers)
         
         assert response.status_code == status.HTTP_200_OK
         data = response.json()

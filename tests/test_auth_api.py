@@ -11,7 +11,7 @@ class TestUserRegistration:
     def test_register_new_user(self, client, db):
         """Test successful user registration."""
         response = client.post(
-            "/auth/register",
+            "/api/auth/register",
             json={
                 "email": "newuser@example.com",
                 "username": "newuser",
@@ -32,7 +32,7 @@ class TestUserRegistration:
     def test_register_duplicate_email(self, client, test_user):
         """Test registration with duplicate email."""
         response = client.post(
-            "/auth/register",
+            "/api/auth/register",
             json={
                 "email": "test@example.com",
                 "username": "different",
@@ -46,7 +46,7 @@ class TestUserRegistration:
     def test_register_duplicate_username(self, client, test_user):
         """Test registration with duplicate username."""
         response = client.post(
-            "/auth/register",
+            "/api/auth/register",
             json={
                 "email": "different@example.com",
                 "username": "testuser",
@@ -60,7 +60,7 @@ class TestUserRegistration:
     def test_register_short_password(self, client):
         """Test registration with short password."""
         response = client.post(
-            "/auth/register",
+            "/api/auth/register",
             json={
                 "email": "test@example.com",
                 "username": "testuser",
@@ -73,7 +73,7 @@ class TestUserRegistration:
     def test_register_invalid_email(self, client):
         """Test registration with invalid email."""
         response = client.post(
-            "/auth/register",
+            "/api/auth/register",
             json={
                 "email": "notanemail",
                 "username": "testuser",
@@ -90,7 +90,7 @@ class TestUserLogin:
     def test_login_success(self, client, test_user):
         """Test successful login."""
         response = client.post(
-            "/auth/login",
+            "/api/auth/login",
             json={
                 "username": "testuser",
                 "password": "testpassword123"
@@ -106,7 +106,7 @@ class TestUserLogin:
     def test_login_wrong_password(self, client, test_user):
         """Test login with wrong password."""
         response = client.post(
-            "/auth/login",
+            "/api/auth/login",
             json={
                 "username": "testuser",
                 "password": "wrongpassword"
@@ -119,7 +119,7 @@ class TestUserLogin:
     def test_login_nonexistent_user(self, client):
         """Test login with nonexistent user."""
         response = client.post(
-            "/auth/login",
+            "/api/auth/login",
             json={
                 "username": "nonexistent",
                 "password": "password123"
@@ -135,7 +135,7 @@ class TestUserLogin:
         db.commit()
         
         response = client.post(
-            "/auth/login",
+            "/api/auth/login",
             json={
                 "username": "testuser",
                 "password": "testpassword123"
@@ -151,7 +151,7 @@ class TestCurrentUser:
     
     def test_get_current_user(self, client, auth_headers):
         """Test getting current user info."""
-        response = client.get("/auth/me", headers=auth_headers)
+        response = client.get("/api/auth/me", headers=auth_headers)
         
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -161,14 +161,14 @@ class TestCurrentUser:
     
     def test_get_current_user_no_token(self, client):
         """Test getting current user without token."""
-        response = client.get("/auth/me")
+        response = client.get("/api/auth/me")
         
         assert response.status_code == status.HTTP_403_FORBIDDEN
     
     def test_get_current_user_invalid_token(self, client):
         """Test getting current user with invalid token."""
         response = client.get(
-            "/auth/me",
+            "/api/auth/me",
             headers={"Authorization": "Bearer invalid.token.here"}
         )
         
@@ -177,7 +177,7 @@ class TestCurrentUser:
     def test_update_current_user(self, client, auth_headers):
         """Test updating current user."""
         response = client.put(
-            "/auth/me",
+            "/api/auth/me",
             headers=auth_headers,
             json={
                 "full_name": "Updated Name",
@@ -206,7 +206,7 @@ class TestCurrentUser:
         db.commit()
         
         response = client.put(
-            "/auth/me",
+            "/api/auth/me",
             headers=auth_headers,
             json={"email": "other@example.com"}
         )
@@ -217,7 +217,7 @@ class TestCurrentUser:
     def test_update_user_password(self, client, auth_headers):
         """Test updating user password."""
         response = client.put(
-            "/auth/me",
+            "/api/auth/me",
             headers=auth_headers,
             json={"password": "newpassword123"}
         )
@@ -226,7 +226,7 @@ class TestCurrentUser:
         
         # Try logging in with new password
         login_response = client.post(
-            "/auth/login",
+            "/api/auth/login",
             json={
                 "username": "testuser",
                 "password": "newpassword123"
@@ -241,7 +241,7 @@ class TestAccountInfo:
     
     def test_get_account_info(self, client, auth_headers):
         """Test getting account information."""
-        response = client.get("/auth/account", headers=auth_headers)
+        response = client.get("/api/auth/account", headers=auth_headers)
         
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -251,6 +251,6 @@ class TestAccountInfo:
     
     def test_get_account_info_no_auth(self, client):
         """Test getting account info without authentication."""
-        response = client.get("/auth/account")
+        response = client.get("/api/auth/account")
         
         assert response.status_code == status.HTTP_403_FORBIDDEN
