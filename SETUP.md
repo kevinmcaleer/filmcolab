@@ -39,7 +39,7 @@ Edit `.env` and update the following:
 
 ```env
 # Database - Update with your PostgreSQL credentials
-DATABASE_URL=postgresql://username:password@192.168.2.1:5433/filmcolab
+DATABASE_URL=postgresql://username:password@192.168.2.1:5433/markdownfilm
 
 # Security - Generate new secret keys for production
 SECRET_KEY=your-secret-key-here
@@ -56,9 +56,9 @@ STRIPE_WEBHOOK_SECRET=whsec_your_webhook_secret
 Create the database on PostgreSQL:
 
 ```sql
-CREATE DATABASE filmcolab;
-CREATE USER filmcolab_user WITH PASSWORD 'your_password';
-GRANT ALL PRIVILEGES ON DATABASE filmcolab TO filmcolab_user;
+CREATE DATABASE markdownfilm;
+CREATE USER markdownfilm_user WITH PASSWORD 'your_password';
+GRANT ALL PRIVILEGES ON DATABASE markdownfilm TO markdownfilm_user;
 ```
 
 ### 6. Run Database Migrations
@@ -149,7 +149,7 @@ After setup is complete:
 
 - Verify PostgreSQL is running on 192.168.2.1:5433
 - Check database credentials in `.env`
-- Ensure database `filmcolab` exists
+- Ensure database `markdownfilm` exists
 
 ### Import Errors
 

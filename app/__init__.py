@@ -1,2 +1,2 @@
-"""FilmColab Application."""
+"""MarkdownFilm Application."""
 __version__ = "0.1.0"

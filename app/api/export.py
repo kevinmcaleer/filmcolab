@@ -204,7 +204,7 @@ async def export_json(
             for card in cards
         ],
         "export_info": {
-            "format": "filmcolab_json",
+            "format": "markdownfilm_json",
             "version": "1.0",
             "exported_by": current_user.username,
         }

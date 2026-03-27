@@ -149,7 +149,7 @@ class FCPXMLGenerator:
 
         # Create library structure
         library = ET.SubElement(fcpxml, 'library',
-            location=f"file:///Users/Shared/FilmColab/{self._safe_filename(self.storyboard_title)}.fcpbundle/"
+            location=f"file:///Users/Shared/MarkdownFilm/{self._safe_filename(self.storyboard_title)}.fcpbundle/"
         )
 
         # Create event

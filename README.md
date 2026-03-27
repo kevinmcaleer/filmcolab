@@ -1,4 +1,4 @@
-# FilmColab
+# MarkdownFilm
 
 A collaborative web-based storyboarding tool for filmmakers.
 

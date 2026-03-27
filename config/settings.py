@@ -14,7 +14,7 @@ class Settings:
     """Application settings loaded from environment variables."""
     
     # Application
-    APP_NAME: str = os.getenv("APP_NAME", "FilmColab")
+    APP_NAME: str = os.getenv("APP_NAME", "MarkdownFilm")
     APP_VERSION: str = os.getenv("APP_VERSION", "0.1.0")
     DEBUG: bool = os.getenv("DEBUG", "False").lower() == "true"
     SECRET_KEY: str = os.getenv("SECRET_KEY", "")
@@ -22,7 +22,7 @@ class Settings:
     # Database
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL",
-        "postgresql://filmcolab_user:password@192.168.2.3:5433/filmcolab"
+        "postgresql://markdownfilm_user:password@192.168.2.3:5433/markdownfilm"
     )
     
     # CORS
@@ -59,15 +59,15 @@ class Settings:
     
     # Logging
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
-    LOG_FILE: str = os.getenv("LOG_FILE", "logs/filmcolab.log")
+    LOG_FILE: str = os.getenv("LOG_FILE", "logs/markdownfilm.log")
 
     # Email
     MAIL_USERNAME: str = os.getenv("MAIL_USERNAME", "")
     MAIL_PASSWORD: str = os.getenv("MAIL_PASSWORD", "")
-    MAIL_FROM: str = os.getenv("MAIL_FROM", "no-reply@filmcolab.kevs.wtf")
+    MAIL_FROM: str = os.getenv("MAIL_FROM", "no-reply@markdownfilm.kevs.wtf")
     MAIL_PORT: int = int(os.getenv("MAIL_PORT", "587"))
     MAIL_SERVER: str = os.getenv("MAIL_SERVER", "smtp.office365.com")
-    MAIL_FROM_NAME: str = os.getenv("MAIL_FROM_NAME", "FilmColab")
+    MAIL_FROM_NAME: str = os.getenv("MAIL_FROM_NAME", "MarkdownFilm")
     MAIL_STARTTLS: bool = os.getenv("MAIL_STARTTLS", "True").lower() == "true"
     MAIL_SSL_TLS: bool = os.getenv("MAIL_SSL_TLS", "False").lower() == "true"
 

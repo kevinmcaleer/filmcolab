@@ -1,18 +1,18 @@
-# FilmColab Epics
+# MarkdownFilm Epics
 
-FilmColab is an online tool for collaborative filmmaking. it helps layout ideas, scripts, storyboards, shot lists, call sheets and production schedules.
+MarkdownFilm is an online tool for collaborative filmmaking. it helps layout ideas, scripts, storyboards, shot lists, call sheets and production schedules.
 
-The Storyboard is the main focus of FilmColab, and where all the work takes place.
+The Storyboard is the main focus of MarkdownFilm, and where all the work takes place.
 
 Storyboards are made up of cards that represent scenes or shots in a film.
 
 Each card can contain a script (markdown content), images, dialogue, camera directions, duration, and other relevant information.
 
-Filmcolab can take a markdown script written with md2script and convert it into a storyboard with cards for each scene and shot.
+MarkdownFilm can take a markdown script written with md2script and convert it into a storyboard with cards for each scene and shot.
 
 To make the storyboard more visual, placeholder images can be added to each card, made from simple grey outlines (simliar to how the final cut pro placeholder generator works).
 
-FilmColab is designed to be collaborative, so multiple users can work on the same storyboard at the same time, adding and editing cards as needed (this is achievd through rest api calls and javascript front end). The backend API holds the truth and state of the storyboard.
+MarkdownFilm is designed to be collaborative, so multiple users can work on the same storyboard at the same time, adding and editing cards as needed (this is achievd through rest api calls and javascript front end). The backend API holds the truth and state of the storyboard.
 
 Cards should have a reading and writing mode, where in the writing mode the markdown is unrendered for easy editing, and in reading mode the markdown is rendered to html for easy viewing - characters such as @kev are convered into their Character names and links to their profiles and the actors playing each role.
 
@@ -132,7 +132,7 @@ Colon added automatically if missing
 
 # Metadata APIs
 
-FilmColab includes metadata APIs for managing cast, props, and locations associated with storyboard cards.
+MarkdownFilm includes metadata APIs for managing cast, props, and locations associated with storyboard cards.
 
 ## Locations API
 - `GET/POST /api/locations` - List/create locations for the user
@@ -151,7 +151,7 @@ These APIs enable automatic generation of shot lists, call sheets, and props lis
 
 # Script Rendering
 
-FilmColab integrates with md2script service to render markdown scripts to PDF format.
+MarkdownFilm integrates with md2script service to render markdown scripts to PDF format.
 
 ## Script API Endpoints
 - `POST /api/script/render` - Render markdown directly to PDF
@@ -206,7 +206,7 @@ Each location can have an optional address. Locations are synced with the user's
 
 ## Final Cut Pro XML Export
 
-FilmColab can export storyboards to FCPXML (Final Cut Pro XML) format version 1.11 for import into Final Cut Pro.
+MarkdownFilm can export storyboards to FCPXML (Final Cut Pro XML) format version 1.11 for import into Final Cut Pro.
 
 ### Export Structure
 Each card becomes a separate clip in the timeline with:
@@ -228,7 +228,7 @@ Each card becomes a separate clip in the timeline with:
 - Captions can be toggled on/off in Final Cut Pro View menu
 
 ### Usage in Final Cut Pro
-1. Export the FCPXML from FilmColab (downloads as ZIP)
+1. Export the FCPXML from MarkdownFilm (downloads as ZIP)
 2. Extract the ZIP file (contains `.fcpxml` and `Media/` folder)
 3. In Final Cut Pro, choose File > Import > XML
 4. Select the extracted `.fcpxml` file
@@ -237,7 +237,7 @@ Each card becomes a separate clip in the timeline with:
 
 ## JSON Export
 
-FilmColab also supports JSON export for backup or integration with other tools.
+MarkdownFilm also supports JSON export for backup or integration with other tools.
 
 `GET /api/export/storyboards/{id}/json` - Download JSON file
 
@@ -248,7 +248,7 @@ The JSON export includes:
 
 # Automatic Lists Generation
 
-FilmColab automatically generates production documents based on card metadata (cast, props, locations assignments).
+MarkdownFilm automatically generates production documents based on card metadata (cast, props, locations assignments).
 
 ## Shot List
 A comprehensive list of all shots/scenes with:
@@ -293,7 +293,7 @@ Access production lists from the storyboard detail view:
 
 # Comments
 
-FilmColab includes a comments system for storyboard discussions and collaboration.
+MarkdownFilm includes a comments system for storyboard discussions and collaboration.
 
 ## Comments API
 - `GET /api/storyboards/{id}/comments` - List all comments on a storyboard (chronological order)
@@ -317,7 +317,7 @@ FilmColab includes a comments system for storyboard discussions and collaboratio
 
 # Email Verification
 
-FilmColab requires users to verify their email addresses to complete account setup and access all features.
+MarkdownFilm requires users to verify their email addresses to complete account setup and access all features.
 
 ## How It Works
 1. When a user registers, a verification email is sent automatically (if email is configured)
@@ -351,10 +351,10 @@ FilmColab requires users to verify their email addresses to complete account set
 The following environment variables configure email:
 - `MAIL_USERNAME` - SMTP username
 - `MAIL_PASSWORD` - SMTP password
-- `MAIL_FROM` - Sender email address (default: no-reply@filmcolab.kevs.wtf)
+- `MAIL_FROM` - Sender email address (default: no-reply@markdownfilm.kevs.wtf)
 - `MAIL_PORT` - SMTP port (default: 587)
 - `MAIL_SERVER` - SMTP server (default: smtp.office365.com)
-- `MAIL_FROM_NAME` - Sender display name (default: FilmColab)
+- `MAIL_FROM_NAME` - Sender display name (default: MarkdownFilm)
 - `MAIL_STARTTLS` - Use STARTTLS (default: true)
 - `MAIL_SSL_TLS` - Use SSL/TLS (default: false)
 - `EMAIL_VERIFICATION_EXPIRE_DAYS` - Token expiration in days (default: 30)
@@ -371,7 +371,7 @@ A new `email_verification_tokens` table stores tokens:
 
 # Hierarchical Scene/Shot Model
 
-FilmColab uses a hierarchical data model where **scenes contain shots**, providing a clear structure for storyboards.
+MarkdownFilm uses a hierarchical data model where **scenes contain shots**, providing a clear structure for storyboards.
 
 ## Data Model
 - **Scene cards**: Top-level cards with `card_type=scene` and `parent_card_id=NULL`
@@ -454,7 +454,7 @@ The FCPXML export groups clips by scene and adds scene markers:
 
 # Teleprompter Mode
 
-FilmColab includes a teleprompter mode for reading dialogue during filming.
+MarkdownFilm includes a teleprompter mode for reading dialogue during filming.
 
 ## Features
 - **White text on black background** - High contrast for easy reading
