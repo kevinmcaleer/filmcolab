@@ -1,0 +1,53 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      APP_NAME: ${APP_NAME:-FilmColab}
+      APP_VERSION: ${APP_VERSION:-0.1.0}
+      DEBUG: ${DEBUG:-False}
+      SECRET_KEY: ${SECRET_KEY}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://markdownfilm.com}
+      APP_BASE_URL: ${APP_BASE_URL:-https://markdownfilm.com}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      FREE_STORYBOARD_LIMIT: ${FREE_STORYBOARD_LIMIT:-1}
+      FREE_CARD_LIMIT: ${FREE_CARD_LIMIT:-100}
+      PREMIUM_STORYBOARD_LIMIT: ${PREMIUM_STORYBOARD_LIMIT:-0}
+      PREMIUM_CARD_LIMIT: ${PREMIUM_CARD_LIMIT:-1000}
+      PRO_STORYBOARD_LIMIT: ${PRO_STORYBOARD_LIMIT:--1}
+      PRO_CARD_LIMIT: ${PRO_CARD_LIMIT:--1}
+      MAX_UPLOAD_SIZE: ${MAX_UPLOAD_SIZE:-10485760}
+      UPLOAD_DIR: /app/uploads
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FILE: /app/logs/filmcolab.log
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@markdownfilm.com}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-FilmColab}
+      MAIL_SERVER: ${MAIL_SERVER:-smtp.office365.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-True}
+      MAIL_SSL_TLS: ${MAIL_SSL_TLS:-False}
+      EMAIL_VERIFICATION_EXPIRE_DAYS: ${EMAIL_VERIFICATION_EXPIRE_DAYS:-30}
+    volumes:
+      - uploads_data:/app/uploads
+      - logs_data:/app/logs
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    depends_on:
+      - app
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+
+volumes:
+  uploads_data:
+  logs_data:
