@@ -15,7 +15,7 @@
         <h1 class="mt-2 h3" id="storyboard-title">Loading...</h1>
     </div>
     <div class="d-flex gap-2">
-        <button class="btn btn-sm btn-outline-secondary" onclick="toggleTimeline()" id="timeline-toggle-btn" title="Toggle Timeline">
+        <button class="btn btn-sm btn-outline-secondary active" onclick="toggleTimeline()" id="timeline-toggle-btn" title="Toggle Timeline">
             <i class="bi bi-segmented-nav"></i> Timeline
         </button>
         <button class="btn btn-sm btn-outline-secondary active" onclick="toggleEditorPane()" id="editor-toggle-btn">
@@ -29,6 +29,9 @@
         </button>
         <button class="btn btn-sm btn-outline-secondary" onclick="toggleListsPane()" id="lists-toggle-btn">
             <i class="bi bi-list-check"></i> Lists
+        </button>
+        <button class="btn btn-sm btn-outline-secondary" onclick="toggleNotesPane()" id="notes-toggle-btn">
+            <i class="bi bi-journal-text"></i> Notes
         </button>
         <button class="btn btn-sm btn-outline-secondary" onclick="toggleCommentsPane()" id="comments-toggle-btn">
             <i class="bi bi-chat-dots"></i> Comments
@@ -53,15 +56,22 @@
     </div>
 </div>
 
-<!-- Mini Timeline -->
-<div id="mini-timeline" class="mini-timeline" style="display: none;">
-    <div class="timeline-container">
+<!-- Timeline -->
+<div id="mini-timeline" class="mini-timeline" style="display: flex;">
+    <div class="timeline-container" id="timeline-container">
+        <div class="timeline-ruler" id="timeline-ruler">
+            <!-- Time markers populated via JS -->
+        </div>
         <div class="timeline-track" id="timeline-track">
-            <!-- Timeline segments will be populated via JavaScript -->
+            <!-- Timeline segments populated via JS -->
         </div>
     </div>
-    <div class="timeline-info">
+    <div class="timeline-controls">
         <span id="timeline-total-duration" class="text-muted small">0:00</span>
+        <button class="btn btn-sm btn-outline-secondary" onclick="timelineZoom(-1)" title="Zoom out"><i class="bi bi-dash"></i></button>
+        <button class="btn btn-sm btn-outline-secondary" onclick="timelineZoom('fit')" title="Fit all to width"><i class="bi bi-arrows-angle-expand"></i></button>
+        <button class="btn btn-sm btn-outline-secondary" onclick="timelineZoom('reset')" title="Readable zoom"><i class="bi bi-arrow-counterclockwise"></i></button>
+        <button class="btn btn-sm btn-outline-secondary" onclick="timelineZoom(1)" title="Zoom in"><i class="bi bi-plus"></i></button>
     </div>
 </div>
 
@@ -73,7 +83,10 @@
             <h6 class="mb-0"><i class="bi bi-code-slash"></i> Markdown Editor</h6>
         </div>
         <div class="editor-content">
-            <textarea id="markdown-editor" class="form-control font-monospace" placeholder="# Scene 1&#10;&#10;Description of the scene...&#10;&#10;---&#10;&#10;# Scene 2&#10;&#10;Another scene..."></textarea>
+            <div class="editor-highlight-wrapper">
+                <div id="markdown-highlight" class="editor-highlight font-monospace" aria-hidden="true"></div>
+                <textarea id="markdown-editor" class="form-control font-monospace" placeholder="# Scene 1&#10;&#10;Description of the scene...&#10;&#10;---&#10;&#10;# Scene 2&#10;&#10;Another scene..." spellcheck="false"></textarea>
+            </div>
         </div>
         <div class="editor-footer">
             <small class="text-muted">
@@ -225,6 +238,21 @@
         </div>
     </div>
 
+    <!-- Notes Pane (Collapsible) -->
+    <div class="notes-pane hidden" id="notes-pane">
+        <div class="editor-header">
+            <h6 class="mb-0"><i class="bi bi-journal-text"></i> Notes</h6>
+        </div>
+        <div class="notes-body">
+            <textarea class="form-control font-monospace" id="notes-textarea" rows="10" placeholder="Add notes here...&#10;&#10;Notes are stored as // Note: lines in your markdown and persist with your script."></textarea>
+        </div>
+        <div class="notes-footer">
+            <small class="text-muted">
+                Notes are saved as <code>// Note:</code> lines in the markdown editor.
+            </small>
+        </div>
+    </div>
+
     <!-- Comments Pane (Collapsible) -->
     <div class="comments-pane hidden" id="comments-pane">
         <div class="editor-header">
@@ -255,6 +283,11 @@
     </div>
 </div>
 
+<!-- Status Bar -->
+<div id="status-bar" class="status-bar">
+    <span id="status-bar-text" class="status-bar-text"></span>
+</div>
+
 <!-- Card Quick Edit Modal -->
 <div class="modal fade" id="cardEditorModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
@@ -266,32 +299,52 @@
             <form id="card-editor-form">
                 <div class="modal-body">
                     <input type="hidden" id="card-id" name="card_id">
-                    
-                    <div class="mb-3">
-                        <label for="card-title" class="form-label">Title</label>
-                        <input type="text" class="form-control" id="card-title" name="title" required>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label for="card-type" class="form-label">Type</label>
-                        <select class="form-select" id="card-type" name="card_type">
-                            <option value="scene">Scene</option>
-                            <option value="shot">Shot</option>
-                            <option value="note">Note</option>
-                        </select>
-                    </div>
-                    
+
                     <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label for="card-duration" class="form-label">Duration (seconds)</label>
-                            <input type="number" class="form-control" id="card-duration" name="duration" min="0">
+                        <!-- Left column: fields -->
+                        <div class="col-md-8">
+                            <div class="mb-3">
+                                <label for="card-title" class="form-label">Title</label>
+                                <input type="text" class="form-control" id="card-title" name="title" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="card-type" class="form-label">Type</label>
+                                <select class="form-select" id="card-type" name="card_type">
+                                    <option value="scene">Scene</option>
+                                    <option value="shot">Shot</option>
+                                    <option value="note">Note</option>
+                                </select>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="card-shot-type" class="form-label">Shot Type</label>
+                                    <select class="form-select" id="card-shot-type">
+                                        <option value="">-- Select --</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="card-camera" class="form-label">Camera Direction</label>
+                                    <input type="text" class="form-control" id="card-camera" name="camera_direction" placeholder="e.g., WIDE SHOT, CU, OTS">
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="card-duration" class="form-label">Duration (seconds)</label>
+                                <input type="number" class="form-control" id="card-duration" name="duration" min="0">
+                            </div>
                         </div>
-                        <div class="col-md-6 mb-3">
-                            <label for="card-camera" class="form-label">Camera Direction</label>
-                            <input type="text" class="form-control" id="card-camera" name="camera_direction" placeholder="e.g., Wide shot, Close-up">
+
+                        <!-- Right column: thumbnail preview -->
+                        <div class="col-md-4">
+                            <label class="form-label">Thumbnail Preview</label>
+                            <div class="card-thumbnail-preview">
+                                <img id="card-thumbnail-preview" src="/api/placeholders/image" alt="Shot preview">
+                            </div>
                         </div>
                     </div>
-                    
+
                     <div class="mb-3">
                         <label for="card-content" class="form-label">Script (Markdown)</label>
                         <textarea class="form-control font-monospace" id="card-content" name="markdown_content" rows="6" placeholder="Scene content, dialogue, action descriptions..."></textarea>

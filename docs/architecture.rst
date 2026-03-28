@@ -1,0 +1,110 @@
+Architecture
+============
+
+MarkdownFilm follows a layered architecture built on FastAPI with clear
+separation of concerns.
+
+Project Structure
+-----------------
+
+::
+
+    filmcolab/
+    +-- app/
+    |   +-- api/            # FastAPI route handlers (endpoints)
+    |   |   +-- auth.py          # Authentication endpoints
+    |   |   +-- cards.py         # Card CRUD and hierarchy
+    |   |   +-- characters.py    # Character management
+    |   |   +-- comments.py      # Storyboard comments
+    |   |   +-- export.py        # FCPXML and JSON export
+    |   |   +-- lists.py         # Production list generation
+    |   |   +-- metadata.py      # Locations, props, cast metadata
+    |   |   +-- placeholders.py  # Placeholder image generation
+    |   |   +-- script.py        # Script rendering to PDF
+    |   |   +-- storyboards.py   # Storyboard CRUD
+    |   |   +-- web.py           # HTML page routes (Jinja2)
+    |   |   +-- websocket.py     # WebSocket for real-time collaboration
+    |   |   +-- schemas.py       # Shared Pydantic schemas
+    |   +-- models/         # SQLAlchemy ORM models
+    |   |   +-- user.py          # User and Account models
+    |   |   +-- storyboard.py    # Storyboard model
+    |   |   +-- card.py          # Card model (scenes, shots, notes)
+    |   |   +-- character.py     # Character and Actor models
+    |   |   +-- comment.py       # Comment model
+    |   |   +-- production.py    # Location and Prop models
+    |   |   +-- scene.py         # Scene grouping model
+    |   |   +-- export.py        # Export history model
+    |   |   +-- database.py      # Database session and engine
+    |   +-- services/       # Business logic layer
+    |   |   +-- auth.py               # Auth and JWT logic
+    |   |   +-- email.py              # Email verification service
+    |   |   +-- fcpxml_generator.py   # Final Cut Pro XML export
+    |   |   +-- list_generators.py    # Shot list, call sheet generation
+    |   |   +-- placeholder_generator.py  # Placeholder image creation
+    |   |   +-- scene_migration.py    # Lazy scene hierarchy migration
+    |   |   +-- websocket_manager.py  # WebSocket connection manager
+    |   +-- static/         # CSS, JS, and image assets
+    |   +-- templates/      # Jinja2 HTML templates
+    +-- alembic/            # Database migration scripts
+    +-- config/             # Application configuration
+    +-- design/             # Design documents (DBML, epics)
+    +-- tests/              # Test suite
+
+Technology Stack
+----------------
+
+- **Web Framework**: FastAPI with Uvicorn ASGI server
+- **Database**: PostgreSQL 15+ via SQLAlchemy 2.0 ORM
+- **Migrations**: Alembic for schema versioning
+- **Authentication**: JWT tokens via python-jose, bcrypt password hashing
+- **Templates**: Jinja2 for server-side HTML rendering
+- **UI Framework**: Bootstrap for responsive layout
+- **Real-time**: WebSockets for live collaboration
+- **Email**: FastAPI-Mail with SMTP (Office 365)
+- **Payments**: Stripe for subscription management
+- **Markdown**: markdown2 for script content rendering
+- **Image Generation**: Pillow for placeholder images
+- **Export**: FCPXML 1.11 for Final Cut Pro integration
+
+Key Design Patterns
+-------------------
+
+Layered Architecture
+~~~~~~~~~~~~~~~~~~~~
+
+1. **API Layer** (``app/api/``): Route handlers validate input, call services,
+   return responses. Uses Pydantic schemas for request/response validation.
+
+2. **Service Layer** (``app/services/``): Contains business logic, independent
+   of HTTP concerns. Handles complex operations like FCPXML generation and
+   scene migration.
+
+3. **Model Layer** (``app/models/``): SQLAlchemy ORM models define the database
+   schema. The ``database.py`` module manages sessions and engine configuration.
+
+Real-time Collaboration
+~~~~~~~~~~~~~~~~~~~~~~~
+
+WebSocket connections enable multiple users to edit the same storyboard
+simultaneously. The ``WebSocketManager`` service tracks active connections per
+storyboard and broadcasts changes (card updates, reorders, comments) to all
+connected clients.
+
+Hierarchical Card Model
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Cards use a parent-child relationship for scene/shot hierarchy:
+
+- **Scene cards** have ``parent_card_id = NULL`` and act as containers
+- **Shot cards** reference a parent scene via ``parent_card_id``
+- **Note cards** can exist at either level
+
+A lazy migration service automatically converts flat card lists into the
+hierarchical structure when a storyboard is first loaded.
+
+Subscription-based Feature Access
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+API endpoints use decorators to enforce account-level access (Free, Premium,
+Pro), allowing feature gating based on the user's subscription tier managed
+through Stripe.

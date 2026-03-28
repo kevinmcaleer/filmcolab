@@ -11,10 +11,10 @@
 /* Split Pane Layout */
 .split-pane-container {
     display: flex;
-    height: calc(100vh - 200px);
+    height: calc(100vh - 310px);
     gap: 0;
     border: 1px solid var(--card-border);
-    border-radius: 8px;
+    border-radius: 8px 8px 0 0;
     overflow: hidden;
     position: relative;
 }
@@ -55,8 +55,17 @@
     overflow: hidden;
 }
 
-#markdown-editor {
+.editor-highlight-wrapper {
     flex: 1;
+    position: relative;
+    overflow: hidden;
+}
+
+#markdown-editor {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     border: none;
     border-radius: 0;
     resize: none;
@@ -64,6 +73,48 @@
     font-size: 14px;
     line-height: 1.6;
     padding: 1rem;
+    background: transparent;
+    color: transparent;
+    caret-color: #333;
+    z-index: 1;
+}
+
+.editor-highlight {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 1rem;
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    color: #333;
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* Syntax highlight colours */
+.hl-scene { color: #0d6efd; font-weight: 600; }
+.hl-shot { color: #d63384; font-weight: 600; }
+.hl-shot-title { color: #6f42c1; font-weight: 500; }
+.hl-separator { color: #adb5bd; }
+.hl-comment { color: #6c757d; font-style: italic; }
+.hl-character { color: #e67700; font-weight: 500; }
+.hl-content { color: #333; }
+.hl-error { color: #dc3545; text-decoration: wavy underline #dc3545; text-underline-offset: 3px; }
+
+/* Editor line flash highlight for card-to-markdown scroll */
+.editor-line-flash {
+    background-color: rgba(255, 213, 79, 0.5);
+    animation: editorLineFlash 1.5s ease-out forwards;
+    border-radius: 2px;
+}
+
+@keyframes editorLineFlash {
+    0% { background-color: rgba(255, 213, 79, 0.5); }
+    100% { background-color: transparent; }
 }
 
 #markdown-editor:focus {
@@ -101,143 +152,168 @@
     align-items: stretch;
 }
 
-/* Swimlanes Container (Hierarchical View) */
+/* Swimlanes Container (Continuous Flow) */
 .swimlanes-container {
     display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    padding: 1rem;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.75rem;
     overflow-y: auto;
 }
 
-/* Scene Swimlane */
-.scene-swimlane {
-    border: 1px solid var(--card-border);
-    border-radius: 8px;
-    background: var(--card-bg);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-}
-
-.scene-swimlane.sortable-ghost {
-    opacity: 0.4;
-}
-
-.scene-swimlane.sortable-drag {
-    cursor: grabbing;
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
-}
-
-/* Swimlane Header (Scene Header) */
-.swimlane-header {
+/* Scene group (marker + shots kept together) */
+.scene-group {
     display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    min-width: 200px;
+}
+
+/* Scene Marker (FCP-style chapter marker) */
+.scene-marker {
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.75rem 1rem;
-    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-    border-bottom: 1px solid var(--card-border);
-    border-radius: 8px 8px 0 0;
-    cursor: grab;
+    align-self: stretch;
+    width: 28px;
+    min-width: 28px;
+    position: relative;
+    cursor: default;
 }
 
-.swimlane-header:active {
-    cursor: grabbing;
-}
-
-.swimlane-drag-handle {
-    color: var(--secondary-color);
-    font-size: 1rem;
-}
-
-.swimlane-collapse-btn {
-    padding: 0.25rem 0.5rem;
-    font-size: 0.8rem;
-    color: var(--secondary-color);
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    transition: transform 0.2s;
-}
-
-.scene-swimlane.collapsed .swimlane-collapse-btn {
-    transform: rotate(-90deg);
-}
-
-.swimlane-title {
-    flex: 1;
+.scene-marker-label {
+    font-size: 0.65rem;
     font-weight: 600;
-    font-size: 1rem;
-    margin: 0;
+    color: var(--secondary-color);
     white-space: nowrap;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    transform: rotate(180deg);
+    padding: 0.25rem 0;
+    cursor: pointer;
+    max-height: 120px;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.swimlane-title input {
-    border: none;
-    background: transparent;
-    font-weight: 600;
-    font-size: 1rem;
-    width: 100%;
-    padding: 0;
+.scene-marker-label:hover {
+    color: var(--primary-color);
 }
 
-.swimlane-title input:focus {
-    outline: none;
-    background: white;
-    border-radius: 4px;
-    padding: 0.25rem;
-    margin: -0.25rem;
+.scene-marker-line {
+    flex: 1;
+    width: 2px;
+    background: var(--card-border);
+    border-radius: 1px;
+    min-height: 20px;
 }
 
-.swimlane-meta {
+.scene-marker:first-child .scene-marker-line {
+    background: var(--primary-color);
+    opacity: 0.5;
+}
+
+/* Scene marker actions (overlay on marker) */
+.scene-marker-actions {
+    position: absolute;
+    inset: 0;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 0.5rem;
-    font-size: 0.8rem;
-    color: var(--secondary-color);
-}
-
-.swimlane-actions {
-    display: flex;
-    gap: 0.25rem;
+    justify-content: center;
+    gap: 4px;
     opacity: 0;
     transition: opacity 0.15s;
+    z-index: 10;
+    background: rgba(255, 255, 255, 0.9);
+    border-radius: 4px;
 }
 
-.swimlane-header:hover .swimlane-actions {
+.scene-marker:hover .scene-marker-actions {
     opacity: 1;
 }
 
-/* Swimlane Shots Container */
-.swimlane-shots {
+.scene-marker-actions .btn {
+    padding: 0.15rem 0.3rem;
+    font-size: 0.65rem;
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border-radius: 50%;
+}
+
+/* Add Scene marker */
+.scene-marker-add {
+    cursor: pointer;
+    opacity: 0.4;
+    transition: opacity 0.15s;
+}
+
+.scene-marker-add:hover {
+    opacity: 1;
+}
+
+.scene-marker-add .scene-marker-label {
+    color: var(--primary-color);
+}
+
+.scene-marker-add .scene-marker-line {
+    border: 1px dashed var(--card-border);
+    background: transparent;
+    width: 0;
+}
+
+/* Scene Shots Group (wraps inline with scene markers) */
+.scene-shots-group {
     display: flex;
     flex-wrap: wrap;
-    gap: 1rem;
-    padding: 1rem;
-    min-height: 100px;
-    background: #fafbfc;
-    border-radius: 0 0 8px 8px;
-    transition: max-height 0.3s ease, padding 0.3s ease, opacity 0.3s ease;
+    gap: 0.5rem;
+    min-height: 40px;
+    min-width: 0;
 }
 
-.scene-swimlane.collapsed .swimlane-shots {
-    display: none;
+.scene-shots-group.sortable-drag-over {
+    background: rgba(13, 110, 253, 0.03);
+    border-radius: 4px;
 }
 
-.swimlane-shots.sortable-drag-over {
+/* Add shot card (dashed placeholder inside each scene group) */
+.add-shot-card {
+    width: 28px;
+    min-width: 28px;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px dashed var(--card-border);
+    border-radius: 6px;
+    cursor: pointer;
+    color: var(--secondary-color);
+    font-size: 0.85rem;
+    transition: all 0.15s;
+}
+
+.add-shot-card:hover {
+    border-color: var(--primary-color);
+    color: var(--primary-color);
     background: rgba(13, 110, 253, 0.05);
 }
 
-/* Shot Card (within swimlane) */
+/* Shot Card */
 .shot-card {
-    width: 220px;
-    min-width: 220px;
+    width: 170px;
+    min-width: 170px;
     background: var(--card-bg);
     border: 1px solid var(--card-border);
-    border-radius: 8px;
-    padding: 0.75rem;
+    border-radius: 6px;
+    padding: 0.5rem;
+    padding-top: 0;
     cursor: grab;
-    transition: all 0.2s;
+    transition: all 0.15s;
     position: relative;
 }
 
@@ -255,38 +331,14 @@
     z-index: 1000;
 }
 
-.shot-card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 0.5rem;
-    padding-bottom: 0.5rem;
-    border-bottom: 1px solid var(--card-border);
-}
-
-.shot-card-number {
-    font-weight: 600;
-    font-size: 0.75rem;
-    color: var(--secondary-color);
-}
-
-.shot-card-actions {
-    display: flex;
-    gap: 0.25rem;
-    opacity: 0;
-    transition: opacity 0.15s;
-}
-
-.shot-card:hover .shot-card-actions {
-    opacity: 1;
-}
-
-/* Shot placeholder image */
+/* Shot thumbnail with hover overlay */
 .shot-card-image {
-    margin: 0 -0.75rem 0.5rem -0.75rem;
+    margin: 0 -0.5rem 0.5rem -0.5rem;
     background: #2d2d2d;
     overflow: hidden;
     aspect-ratio: 16 / 9;
+    position: relative;
+    border-radius: 6px 6px 0 0;
 }
 
 .shot-card-image img {
@@ -294,6 +346,81 @@
     height: 100%;
     object-fit: cover;
     display: block;
+}
+
+.shot-card-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    background: rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.shot-card:hover .shot-card-overlay {
+    opacity: 1;
+}
+
+.shot-card-overlay .btn {
+    padding: 0.2rem 0.4rem;
+    font-size: 0.75rem;
+}
+
+.shot-card-overlay .shot-warning-badge {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    color: #ffc107;
+    font-size: 0.8rem;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5));
+}
+
+/* Insert shot buttons (left/right edges) */
+.shot-card-insert {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 5;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.shot-card:hover .shot-card-insert {
+    opacity: 1;
+}
+
+.shot-card-insert-left {
+    left: -12px;
+}
+
+.shot-card-insert-right {
+    right: -12px;
+}
+
+.shot-card-insert i {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--primary-color);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    transition: transform 0.1s;
+}
+
+.shot-card-insert:hover i {
+    transform: scale(1.2);
 }
 
 .shot-card-title {
@@ -309,6 +436,7 @@
     font-size: 0.8rem;
     color: var(--secondary-color);
     line-height: 1.4;
+    min-height: 2.8em;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -325,72 +453,11 @@
     color: var(--secondary-color);
 }
 
-/* Add Shot Button (within swimlane) */
-.add-shot-btn {
-    width: 220px;
-    min-width: 220px;
-    min-height: 100px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    border: 2px dashed var(--card-border);
-    border-radius: 8px;
-    background: transparent;
-    cursor: pointer;
-    color: var(--secondary-color);
-    transition: all 0.2s;
-}
-
-.add-shot-btn:hover {
-    border-color: var(--primary-color);
-    color: var(--primary-color);
-    background: rgba(13, 110, 253, 0.05);
-}
-
-.add-shot-btn i {
-    font-size: 1.5rem;
-}
-
-.add-shot-btn span {
-    font-size: 0.85rem;
-}
-
-/* Empty Scene Placeholder */
-.swimlane-empty {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--secondary-color);
-    font-size: 0.9rem;
-    font-style: italic;
-    padding: 2rem;
-}
-
-/* Add Scene Button (at end of swimlanes) */
-.add-scene-swimlane {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 80px;
-    border: 2px dashed var(--card-border);
-    border-radius: 8px;
-    cursor: pointer;
-    color: var(--secondary-color);
-    transition: all 0.2s;
-    gap: 0.5rem;
-}
-
-.add-scene-swimlane:hover {
-    border-color: var(--primary-color);
-    color: var(--primary-color);
-    background: rgba(13, 110, 253, 0.05);
-}
-
-.add-scene-swimlane i {
-    font-size: 1.25rem;
+.shot-card-meta span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
 }
 
 /* Scene Type Badge */
@@ -814,6 +881,7 @@
 #editor-toggle-btn.active,
 #script-toggle-btn.active,
 #lists-toggle-btn.active,
+#notes-toggle-btn.active,
 #comments-toggle-btn.active {
     background-color: var(--primary-color);
     border-color: var(--primary-color);
@@ -890,6 +958,51 @@
     opacity: 0;
     pointer-events: none;
     border-left: none;
+}
+
+/* Notes Pane */
+.notes-pane {
+    width: 350px;
+    min-width: 350px;
+    max-width: 350px;
+    display: flex;
+    flex-direction: column;
+    background: var(--card-bg);
+    border-left: 1px solid var(--card-border);
+    transition: width 0.3s ease, min-width 0.3s ease, max-width 0.3s ease, opacity 0.3s ease;
+    overflow: hidden;
+}
+
+.notes-pane.hidden {
+    width: 0;
+    min-width: 0;
+    max-width: 0;
+    opacity: 0;
+    pointer-events: none;
+    border-left: none;
+}
+
+.notes-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 0.75rem;
+    overflow: hidden;
+}
+
+.notes-body textarea {
+    flex: 1;
+    resize: none;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    border-radius: 6px;
+    padding: 0.75rem;
+}
+
+.notes-footer {
+    padding: 0.5rem 0.75rem;
+    border-top: 1px solid var(--card-border);
+    background: #f8f9fa;
 }
 
 /* Comments Pane */
@@ -1012,9 +1125,12 @@
 
 /* Editor pane hidden state */
 .editor-pane.hidden {
-    flex: 0;
-    min-width: 0;
-    opacity: 0;
+    flex: 0 0 0px !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    overflow: hidden;
+    padding: 0;
+    border: none;
     pointer-events: none;
 }
 
@@ -1073,6 +1189,15 @@
         min-height: 400px;
     }
 
+    .notes-pane {
+        width: 100%;
+        min-width: 100%;
+        max-width: 100%;
+        border-left: none;
+        border-top: 1px solid var(--card-border);
+        min-height: 400px;
+    }
+
     .comments-pane {
         width: 100%;
         min-width: 100%;
@@ -1089,16 +1214,17 @@
     }
 }
 
-/* Mini Timeline */
+/* Timeline */
 .mini-timeline {
     display: flex;
-    align-items: center;
-    gap: 1rem;
-    padding: 0.75rem 1rem;
-    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    background: #f8f9fa;
     border: 1px solid var(--card-border);
     border-radius: 8px;
-    margin-bottom: 1rem;
+    margin-bottom: 0.5rem;
+    overflow: hidden;
 }
 
 .timeline-container {
@@ -1106,6 +1232,8 @@
     min-width: 0;
     overflow-x: auto;
     scrollbar-width: thin;
+    padding: 0.25rem 0.5rem 0.5rem;
+    position: relative;
 }
 
 .timeline-container::-webkit-scrollbar {
@@ -1126,37 +1254,61 @@
     background: #6c757d;
 }
 
+/* Ruler (time markers) */
+.timeline-ruler {
+    position: relative;
+    height: 18px;
+    border-bottom: 1px solid var(--card-border);
+    margin-bottom: 2px;
+}
+
+.timeline-tick {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    border-left: 1px solid #ccc;
+}
+
+.timeline-tick-label {
+    position: absolute;
+    top: 1px;
+    left: 3px;
+    font-size: 0.6rem;
+    color: var(--secondary-color);
+    white-space: nowrap;
+    line-height: 1;
+}
+
+/* Track (scene segments) */
 .timeline-track {
     display: flex;
     align-items: stretch;
-    gap: 2px;
-    min-height: 40px;
-    padding: 4px 0;
+    gap: 1px;
+    min-height: 32px;
 }
 
 .timeline-segment {
     display: flex;
     flex-direction: column;
     justify-content: center;
-    min-width: 160px;
-    padding: 6px 10px;
-    border-radius: 4px;
+    min-width: 0;
+    padding: 4px 8px;
+    border-radius: 3px;
     border: none;
     outline: none;
     cursor: pointer;
-    transition: all 0.2s;
-    position: relative;
+    transition: opacity 0.15s;
     overflow: hidden;
     color: white;
 }
 
 .timeline-segment:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(90, 151, 241, 0.3);
+    opacity: 0.85;
 }
 
 .timeline-segment-title {
-    font-size: 0.8rem;
+    font-size: 0.7rem;
     font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
@@ -1164,22 +1316,32 @@
     line-height: 1.2;
 }
 
-.timeline-segment-shots {
-    font-size: 0.9rem;
-    letter-spacing: 2px;
-    opacity: 0.85;
-    margin-top: 4px;
+.timeline-segment-meta {
+    font-size: 0.6rem;
+    opacity: 0.8;
+    white-space: nowrap;
 }
 
-.timeline-info {
+/* Timeline controls (right side) */
+.timeline-controls {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 0.5rem;
-    flex-shrink: 0;
+    justify-content: center;
+    gap: 2px;
+    padding: 0.25rem;
+    border-left: 1px solid var(--card-border);
+    background: #f0f1f3;
 }
 
-.timeline-info .badge {
-    font-size: 0.75rem;
+.timeline-controls .btn {
+    padding: 0.1rem 0.3rem;
+    font-size: 0.7rem;
+}
+
+.timeline-controls .small {
+    font-size: 0.65rem;
+    white-space: nowrap;
 }
 
 /* Timeline toggle button active state */
@@ -1189,25 +1351,21 @@
     color: white;
 }
 
-/* Timeline segment tooltip */
-.timeline-segment[title] {
-    position: relative;
-}
-
 /* Responsive timeline */
 @media (max-width: 768px) {
     .mini-timeline {
         flex-direction: column;
-        align-items: stretch;
     }
 
-    .timeline-info {
-        justify-content: flex-end;
+    .timeline-controls {
+        flex-direction: row;
+        border-left: none;
+        border-top: 1px solid var(--card-border);
     }
 }
 
 /* Highlight animation for scrolling to cards */
-.scene-swimlane.highlight,
+.scene-marker.highlight,
 .shot-card.highlight {
     animation: highlightPulse 1.5s ease-out;
 }
@@ -1222,4 +1380,70 @@
     100% {
         box-shadow: 0 0 0 0 rgba(13, 110, 253, 0);
     }
+}
+
+/* Shot card warning (missing camera direction) */
+.shot-card-warning {
+    border-color: #ffc107;
+}
+
+.shot-warning-badge {
+    color: #ffc107;
+    font-size: 0.7rem;
+}
+
+/* Card Editor Thumbnail Preview */
+.card-thumbnail-preview {
+    background: #2d2d2d;
+    border-radius: 6px;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--card-border);
+}
+
+.card-thumbnail-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* Status Bar */
+.status-bar {
+    display: flex;
+    align-items: center;
+    padding: 0.25rem 0.75rem;
+    background: #f8f9fa;
+    border: 1px solid var(--card-border);
+    border-radius: 0 0 8px 8px;
+    border-top: none;
+    min-height: 28px;
+    font-size: 0.75rem;
+    color: var(--secondary-color);
+}
+
+.status-bar:empty,
+.status-bar:not(.has-messages) {
+    min-height: 28px;
+}
+
+.status-bar.has-warnings {
+    color: #856404;
+    background: #fff8e1;
+}
+
+.status-bar.has-errors {
+    color: #721c24;
+    background: #fce4ec;
+}
+
+.status-bar-text {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.status-bar-text i {
+    margin-right: 0.25rem;
 }

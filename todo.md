@@ -55,6 +55,9 @@
 - [ ] #13 - Plan Enhancements - Free Trial (feature)
 - [ ] #12 - Comments (review/completion)
 
+## In Progress
+- [x] **Storyboard UI** - Redesign scene layout from vertical swimlanes to horizontal flow (compact scenes as bordered groups, shots flow left-to-right)
+
 ## Next Priority Tasks
 1. **Testing** - Increase test coverage to 80%+ (currently ~46%)
    - Add tests for FCPXML generator service

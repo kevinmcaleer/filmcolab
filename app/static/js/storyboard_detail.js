@@ -32,6 +32,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initializeSortable();
     initializeMarkdownEditor();
     initializeWebSocket();
+    initShotTypeSync();
 
     // Initialize comments form event listener
     initializeCommentsForm();
@@ -92,6 +93,9 @@ async function loadCards(forceUpdateMarkdown = false) {
             renderSwimlanes();
         }
 
+        // Update status bar with counts
+        updateStatusBar();
+
         // Only sync markdown editor if user isn't editing it
         const editor = document.getElementById('markdown-editor');
         if (forceUpdateMarkdown || !editor || document.activeElement !== editor) {
@@ -151,7 +155,20 @@ function renderCards() {
     container.appendChild(addWrapper);
 }
 
-// Render swimlanes (hierarchical view with scenes containing shots)
+// Scene colour palette — evenly spaced hues, pastel for backgrounds, bolder for timeline
+const SCENE_HUES = [210, 150, 30, 330, 270, 60, 180, 0, 120, 300, 90, 240];
+
+function getSceneColor(sceneIndex, alpha) {
+    const hue = SCENE_HUES[sceneIndex % SCENE_HUES.length];
+    return `hsla(${hue}, 55%, 75%, ${alpha})`;
+}
+
+function getSceneBoldColor(sceneIndex) {
+    const hue = SCENE_HUES[sceneIndex % SCENE_HUES.length];
+    return `hsl(${hue}, 55%, 55%)`;
+}
+
+// Render swimlanes (continuous flow: shots wrap freely, scene markers inline)
 function renderSwimlanes() {
     const container = document.getElementById('scenes-container');
     container.innerHTML = '';
@@ -161,104 +178,95 @@ function renderSwimlanes() {
     shotSortables = [];
 
     scenes.forEach((scene, sceneIndex) => {
-        const swimlane = createSwimlanElement(scene, sceneIndex + 1);
-        container.appendChild(swimlane);
+        // Wrap marker + shots together so the marker never orphans at end of row
+        const sceneGroup = document.createElement('div');
+        sceneGroup.className = 'scene-group';
+
+        // Scene marker (narrow vertical divider)
+        const marker = createSceneMarkerElement(scene, sceneIndex + 1);
+        marker.querySelector('.scene-marker-line').style.background = getSceneBoldColor(sceneIndex);
+        sceneGroup.appendChild(marker);
+
+        // Shot cards
+        const shots = scene.shots || [];
+        const shotsWrapper = document.createElement('div');
+        shotsWrapper.className = 'scene-shots-group';
+        shotsWrapper.dataset.sceneId = scene.id;
+        shotsWrapper.style.background = getSceneColor(sceneIndex, 0.15);
+        shotsWrapper.style.borderRadius = '6px';
+        shotsWrapper.style.padding = '0.4rem';
+        shotsWrapper.innerHTML = shots.map((shot, i) => createShotCardHTML(shot, i + 1)).join('')
+            + `<div class="add-shot-card" onclick="addShotToScene(${scene.id})" title="Add shot"><i class="bi bi-plus-lg"></i></div>`;
+        sceneGroup.appendChild(shotsWrapper);
+
+        container.appendChild(sceneGroup);
     });
 
-    // Add "Add Scene" button at the end
-    const addSceneEl = document.createElement('div');
-    addSceneEl.className = 'add-scene-swimlane';
-    addSceneEl.innerHTML = `<i class="bi bi-plus-circle"></i> <span>Add Scene</span>`;
-    addSceneEl.addEventListener('click', () => addSceneFromButton());
-    container.appendChild(addSceneEl);
+    // Add Scene marker at the end
+    const addEl = document.createElement('div');
+    addEl.className = 'scene-marker scene-marker-add';
+    addEl.innerHTML = `<span class="scene-marker-label"><i class="bi bi-plus"></i></span><div class="scene-marker-line"></div>`;
+    addEl.addEventListener('click', () => addSceneFromButton());
+    container.appendChild(addEl);
 
-    // Initialize Sortable for scenes and shots
+    // Initialize Sortable for shots within each scene group
     initializeSwimlanesSortable();
 }
 
-// Create a swimlane element for a scene
-function createSwimlanElement(scene, number) {
-    const div = document.createElement('div');
-    div.className = 'scene-swimlane';
-    div.dataset.sceneId = scene.id;
+// Create a scene marker element (vertical line with title above)
+function createSceneMarkerElement(scene, number) {
+    const marker = document.createElement('div');
+    marker.className = 'scene-marker';
+    marker.dataset.sceneId = scene.id;
 
-    const shotCount = (scene.shots || []).length;
-    const totalDuration = (scene.shots || []).reduce((sum, shot) => sum + (shot.duration || 0), 0);
-
-    div.innerHTML = `
-        <div class="swimlane-header">
-            <i class="bi bi-grip-vertical swimlane-drag-handle"></i>
-            <button class="swimlane-collapse-btn" onclick="toggleSceneCollapse(${scene.id})">
-                <i class="bi bi-chevron-down"></i>
-            </button>
-            <span class="scene-type-badge">Scene ${number}</span>
-            <h4 class="swimlane-title" onclick="editSceneTitle(${scene.id})">${escapeHtml(scene.title)}</h4>
-            <div class="swimlane-meta">
-                <span><i class="bi bi-film"></i> ${shotCount} shot${shotCount !== 1 ? 's' : ''}</span>
-                ${totalDuration > 0 ? `<span><i class="bi bi-clock"></i> ${formatDuration(totalDuration)}</span>` : ''}
-            </div>
-            <div class="swimlane-actions">
-                <button class="btn btn-sm btn-outline-primary" onclick="event.stopPropagation(); editCard(${scene.id})" title="Edit scene">
-                    <i class="bi bi-pencil"></i>
-                </button>
-                <button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation(); deleteScene(${scene.id})" title="Delete scene">
-                    <i class="bi bi-trash"></i>
-                </button>
-            </div>
-        </div>
-        <div class="swimlane-shots" data-scene-id="${scene.id}">
-            ${(scene.shots || []).map((shot, shotIndex) => createShotCardHTML(shot, shotIndex + 1)).join('')}
-            <div class="add-shot-btn" onclick="addShotToScene(${scene.id})">
-                <i class="bi bi-plus-circle"></i>
-                <span>Add Shot</span>
-            </div>
+    marker.innerHTML = `
+        <span class="scene-marker-label" title="${escapeHtml(scene.title)}" onclick="editSceneTitle(${scene.id})">
+            ${number}. ${escapeHtml(scene.title)}
+        </span>
+        <div class="scene-marker-line" onclick="scrollMarkdownToScene(${scene.id})" style="cursor:pointer" title="Scroll to scene in editor"></div>
+        <div class="scene-marker-actions">
+            <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); editCard(${scene.id})" title="Edit scene"><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); deleteScene(${scene.id})" title="Delete scene"><i class="bi bi-trash"></i></button>
         </div>
     `;
 
-    return div;
+    return marker;
 }
 
 // Create shot card HTML
 function createShotCardHTML(shot, number) {
     const placeholderUrl = `/api/placeholders/image${shot.camera_direction ? `?camera_direction=${encodeURIComponent(shot.camera_direction)}` : ''}`;
     const contentPreview = shot.markdown_content ? marked.parse(shot.markdown_content) : '';
+    const missingCameraDir = shot.card_type === 'shot' && !shot.camera_direction;
+    const sceneId = shot.parent_card_id || (scenes.find(s => (s.shots || []).some(sh => sh.id === shot.id)) || {}).id;
 
     return `
-        <div class="shot-card" data-card-id="${shot.id}">
-            <div class="shot-card-header">
-                <span class="shot-card-number">#${number}</span>
-                <span class="shot-type-badge">${shot.card_type}</span>
-                <div class="shot-card-actions">
-                    <button class="btn btn-sm btn-outline-primary" onclick="event.stopPropagation(); editCard(${shot.id})" title="Edit">
-                        <i class="bi bi-pencil"></i>
-                    </button>
-                    <button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation(); deleteCardDirect(${shot.id})" title="Delete">
-                        <i class="bi bi-trash"></i>
-                    </button>
-                </div>
+        <div class="shot-card${missingCameraDir ? ' shot-card-warning' : ''}" data-card-id="${shot.id}" data-scene-id="${sceneId || ''}" onclick="handleShotCardClick(event, ${shot.id})">
+            <div class="shot-card-insert shot-card-insert-left" onclick="event.stopPropagation(); addShotToScene(${sceneId})" title="Insert shot before">
+                <i class="bi bi-plus"></i>
             </div>
             <div class="shot-card-image">
                 <img src="${placeholderUrl}" alt="Shot ${number}" loading="lazy">
+                <div class="shot-card-overlay">
+                    ${missingCameraDir ? '<span class="shot-warning-badge" title="Missing ! marker"><i class="bi bi-exclamation-triangle"></i></span>' : ''}
+                    <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); editCard(${shot.id})" title="Edit"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); deleteCardDirect(${shot.id})" title="Delete"><i class="bi bi-trash"></i></button>
+                </div>
             </div>
             <div class="shot-card-title">${escapeHtml(shot.title)}</div>
-            ${contentPreview ? `<div class="shot-card-content">${contentPreview}</div>` : ''}
-            ${shot.duration || shot.camera_direction ? `
-                <div class="shot-card-meta">
-                    ${shot.duration ? `<span><i class="bi bi-clock"></i> ${formatDuration(shot.duration)}</span>` : ''}
-                    ${shot.camera_direction ? `<span><i class="bi bi-camera-video"></i> ${escapeHtml(shot.camera_direction)}</span>` : ''}
-                </div>
-            ` : ''}
+            <div class="shot-card-content">${contentPreview || '&nbsp;'}</div>
+            <div class="shot-card-meta">
+                <span><i class="bi bi-camera-video"></i> ${shot.camera_direction ? escapeHtml(shot.camera_direction) : '—'}</span>
+                ${shot.duration ? `<span><i class="bi bi-clock"></i> ${formatDuration(shot.duration)}</span>` : ''}
+            </div>
+            <div class="shot-card-insert shot-card-insert-right" onclick="event.stopPropagation(); addShotToScene(${sceneId})" title="Insert shot after">
+                <i class="bi bi-plus"></i>
+            </div>
         </div>
     `;
 }
 
-// Toggle scene collapse/expand
-function toggleSceneCollapse(sceneId) {
-    const swimlane = document.querySelector(`.scene-swimlane[data-scene-id="${sceneId}"]`);
-    if (swimlane) {
-        swimlane.classList.toggle('collapsed');
-    }
-}
+
 
 // Edit scene title inline
 function editSceneTitle(sceneId) {
@@ -365,25 +373,13 @@ function initializeSwimlanesSortable() {
     const container = document.getElementById('scenes-container');
     if (!container) return;
 
-    // Scene-level sortable (drag by header)
-    if (sceneSortable) sceneSortable.destroy();
-    sceneSortable = new Sortable(container, {
-        animation: 150,
-        handle: '.swimlane-header',
-        draggable: '.scene-swimlane',
-        filter: '.add-scene-swimlane',
-        ghostClass: 'sortable-ghost',
-        onEnd: handleSceneReorder
-    });
-
     // Shot-level sortable (within and across scenes)
-    document.querySelectorAll('.swimlane-shots').forEach((shotsEl) => {
+    document.querySelectorAll('.scene-shots-group').forEach((shotsEl) => {
         const sceneId = parseInt(shotsEl.dataset.sceneId);
         const shotSortable = new Sortable(shotsEl, {
             animation: 150,
-            group: 'shots',  // Enables cross-scene dragging
+            group: 'shots',
             draggable: '.shot-card',
-            filter: '.add-shot-btn',
             ghostClass: 'sortable-ghost',
             onEnd: (evt) => handleShotReorder(evt, sceneId)
         });
@@ -393,7 +389,7 @@ function initializeSwimlanesSortable() {
 
 // Handle scene reorder
 async function handleSceneReorder(evt) {
-    const sceneEls = document.querySelectorAll('.scene-swimlane');
+    const sceneEls = document.querySelectorAll('#scenes-container .scene-marker');
     const sceneOrder = Array.from(sceneEls).map(el => parseInt(el.dataset.sceneId));
 
     try {
@@ -617,11 +613,96 @@ async function addCard() {
     modal.show();
 }
 
+// Shot types cache
+let shotTypesCache = null;
+
+async function loadShotTypes() {
+    if (shotTypesCache) return shotTypesCache;
+    try {
+        const data = await apiRequest('/api/placeholders/types');
+        shotTypesCache = data.shot_types || [];
+        return shotTypesCache;
+    } catch (error) {
+        console.error('Failed to load shot types:', error);
+        return [];
+    }
+}
+
+async function populateShotTypeDropdown(currentCameraDirection) {
+    const select = document.getElementById('card-shot-type');
+    if (!select) return;
+
+    const types = await loadShotTypes();
+
+    // Keep the default option, replace the rest
+    select.innerHTML = '<option value="">-- Select --</option>';
+    types.forEach(t => {
+        const option = document.createElement('option');
+        option.value = t.example_directions[0] || t.id;
+        option.textContent = t.description;
+        select.appendChild(option);
+    });
+
+    // Match current camera direction to a shot type
+    if (currentCameraDirection) {
+        const normalised = currentCameraDirection.trim().toUpperCase();
+        for (const t of types) {
+            const match = t.example_directions.some(d => d.toUpperCase() === normalised);
+            if (match) {
+                select.value = t.example_directions[0];
+                break;
+            }
+        }
+    }
+}
+
+function updateThumbnailPreview() {
+    const cameraDir = document.getElementById('card-camera').value;
+    const img = document.getElementById('card-thumbnail-preview');
+    if (img) {
+        img.src = `/api/placeholders/image${cameraDir ? `?camera_direction=${encodeURIComponent(cameraDir)}` : ''}`;
+    }
+}
+
+// Wire up shot type dropdown <-> camera direction sync
+function initShotTypeSync() {
+    const select = document.getElementById('card-shot-type');
+    const cameraInput = document.getElementById('card-camera');
+
+    if (select) {
+        select.addEventListener('change', () => {
+            if (select.value) {
+                cameraInput.value = select.value;
+                updateThumbnailPreview();
+            }
+        });
+    }
+
+    if (cameraInput) {
+        cameraInput.addEventListener('input', () => {
+            updateThumbnailPreview();
+            // Try to match typed value to dropdown
+            if (select && shotTypesCache) {
+                const val = cameraInput.value.trim().toUpperCase();
+                let matched = false;
+                for (const t of shotTypesCache) {
+                    if (t.example_directions.some(d => d.toUpperCase() === val)) {
+                        select.value = t.example_directions[0];
+                        matched = true;
+                        break;
+                    }
+                }
+                if (!matched) select.value = '';
+            }
+        });
+    }
+}
+
 // Edit card
 async function editCard(cardId) {
     const card = cards.find(c => c.id === cardId);
     if (!card) return;
-    
+
     document.getElementById('card-id').value = card.id;
     document.getElementById('card-title').value = card.title;
     document.getElementById('card-type').value = card.card_type;
@@ -629,7 +710,10 @@ async function editCard(cardId) {
     document.getElementById('card-duration').value = card.duration || '';
     document.getElementById('card-camera').value = card.camera_direction || '';
     document.getElementById('delete-card-btn').style.display = 'block';
-    
+
+    await populateShotTypeDropdown(card.camera_direction);
+    updateThumbnailPreview();
+
     const modal = new bootstrap.Modal(document.getElementById('cardEditorModal'));
     modal.show();
 }
@@ -840,6 +924,28 @@ async function deleteStoryboard() {
 }
 
 // Escape HTML
+// Status bar
+function updateStatusBar(warnings, errors) {
+    const bar = document.getElementById('status-bar');
+    const text = document.getElementById('status-bar-text');
+    if (!bar || !text) return;
+
+    bar.classList.remove('has-warnings', 'has-errors', 'has-messages');
+
+    if (errors && errors.length > 0) {
+        bar.classList.add('has-errors', 'has-messages');
+        text.innerHTML = `<i class="bi bi-x-circle"></i> ${escapeHtml(errors[0])}${errors.length > 1 ? ` (+${errors.length - 1} more)` : ''}`;
+    } else if (warnings && warnings.length > 0) {
+        bar.classList.add('has-warnings', 'has-messages');
+        text.innerHTML = `<i class="bi bi-exclamation-triangle"></i> ${escapeHtml(warnings[0])}${warnings.length > 1 ? ` (+${warnings.length - 1} more)` : ''}`;
+    } else {
+        // Show scene/shot counts as default info
+        const sceneCount = scenes ? scenes.length : 0;
+        const shotCount = scenes ? scenes.reduce((sum, s) => sum + (s.shots || []).length, 0) : 0;
+        text.innerHTML = `${sceneCount} scene${sceneCount !== 1 ? 's' : ''}, ${shotCount} shot${shotCount !== 1 ? 's' : ''}`;
+    }
+}
+
 function escapeHtml(text) {
     const div = document.createElement('div');
     div.textContent = text;
@@ -847,8 +953,79 @@ function escapeHtml(text) {
 }
 
 // Initialize markdown editor
+// Syntax highlight the markdown content
+function highlightMarkdown(text) {
+    // Escape HTML first
+    const escaped = text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+    // Process line by line with state tracking
+    let needsShotMarker = false; // true after a ### scene heading, until a ! shot marker
+
+    const html = escaped.split('\n').map(line => {
+        const trimmed = line.trim();
+
+        // Scene headings (###)
+        if (trimmed.startsWith('###')) {
+            needsShotMarker = true;
+            return `<span class="hl-scene">${line}</span>`;
+        }
+
+        // Shot markers (!)
+        if (trimmed.startsWith('!') && trimmed.length > 1) {
+            needsShotMarker = false;
+            return `<span class="hl-shot">${line}</span>`;
+        }
+
+        // Shot titles (##)
+        if (trimmed.startsWith('##') && !trimmed.startsWith('###'))
+            return `<span class="hl-shot-title">${line}</span>`;
+
+        // Separators (---)
+        if (trimmed === '---') {
+            needsShotMarker = false;
+            return `<span class="hl-separator">${line}</span>`;
+        }
+
+        // Comments (//)
+        if (trimmed.startsWith('//'))
+            return `<span class="hl-comment">${line}</span>`;
+
+        // Content after a scene heading without a shot marker
+        if (needsShotMarker && trimmed.length > 0)
+            return `<span class="hl-error">${line}</span>`;
+
+        // Highlight @mentions inline
+        if (line.includes('@'))
+            return line.replace(/@(\w+)/g, '<span class="hl-character">@$1</span>');
+
+        return line;
+    }).join('\n');
+
+    // Trailing newline to keep highlight div height matched
+    return html + '\n';
+}
+
+function updateHighlight() {
+    const editor = document.getElementById('markdown-editor');
+    const highlight = document.getElementById('markdown-highlight');
+    if (!editor || !highlight) return;
+    highlight.innerHTML = highlightMarkdown(editor.value);
+}
+
+function syncHighlightScroll() {
+    const editor = document.getElementById('markdown-editor');
+    const highlight = document.getElementById('markdown-highlight');
+    if (!editor || !highlight) return;
+    highlight.scrollTop = editor.scrollTop;
+    highlight.scrollLeft = editor.scrollLeft;
+}
+
 function initializeMarkdownEditor() {
     updateMarkdownFromCards();
+    updateHighlight();
 
     // Add real-time sync from markdown to cards (debounced)
     const editor = document.getElementById('markdown-editor');
@@ -870,6 +1047,7 @@ function initializeMarkdownEditor() {
         editor.addEventListener('input', () => {
             isEditingMarkdown = true;
             lastMarkdownEditTime = Date.now();
+            updateHighlight();
             clearTimeout(debounceTimer);
             debounceTimer = setTimeout(async () => {
                 // Sync characters from Resources section first
@@ -887,6 +1065,9 @@ function initializeMarkdownEditor() {
                 }, 3000);
             }, 1000); // Wait 1 second after user stops typing
         });
+
+        // Sync scroll between editor and highlight backdrop
+        editor.addEventListener('scroll', syncHighlightScroll);
     }
 }
 
@@ -896,7 +1077,11 @@ async function syncMarkdownToCardsRealtime() {
     if (!editor) return;
 
     const markdown = editor.value;
-    const parsedCards = parseMarkdownToScenes(markdown);
+    const parsed = parseMarkdownToScenes(markdown);
+    const parsedCards = parsed.cards;
+
+    // Show warnings in status bar
+    updateStatusBar(parsed.warnings);
 
     if (parsedCards.length === 0) {
         return; // Don't sync if no valid content
@@ -948,7 +1133,7 @@ async function syncMarkdownToCardsRealtime() {
                         method: 'PUT',
                         body: JSON.stringify({
                             title: parsedScene.title,
-                            markdown_content: parsedScene.content || null
+                            markdown_content: parsedScene.content || ''
                         })
                     });
                 }
@@ -972,7 +1157,7 @@ async function syncMarkdownToCardsRealtime() {
                                 method: 'PUT',
                                 body: JSON.stringify({
                                     title: parsedShot.title,
-                                    markdown_content: parsedShot.content || null,
+                                    markdown_content: parsedShot.content || '',
                                     camera_direction: parsedShot.cameraDirection || null,
                                     duration: parsedShot.duration || null
                                 })
@@ -986,7 +1171,7 @@ async function syncMarkdownToCardsRealtime() {
                                 title: parsedShot.title,
                                 card_type: 'shot',
                                 parent_card_id: existingScene.id,
-                                markdown_content: parsedShot.content || null,
+                                markdown_content: parsedShot.content || '',
                                 camera_direction: parsedShot.cameraDirection || null,
                                 duration: parsedShot.duration || null
                             })
@@ -1007,7 +1192,7 @@ async function syncMarkdownToCardsRealtime() {
                     body: JSON.stringify({
                         title: parsedScene.title,
                         card_type: 'scene',
-                        markdown_content: parsedScene.content || null
+                        markdown_content: parsedScene.content || ''
                     })
                 });
                 createdSceneIds.push(newScene.id);
@@ -1020,7 +1205,7 @@ async function syncMarkdownToCardsRealtime() {
                             title: parsedShot.title,
                             card_type: 'shot',
                             parent_card_id: newScene.id,
-                            markdown_content: parsedShot.content || null,
+                            markdown_content: parsedShot.content || '',
                             camera_direction: parsedShot.cameraDirection || null,
                             duration: parsedShot.duration || null
                         })
@@ -1096,7 +1281,7 @@ function highlightNewCards(startIndex) {
     if (!container) return;
 
     // Highlight both scene swimlanes and shot cards
-    const allCards = container.querySelectorAll('.scene-swimlane, .shot-card');
+    const allCards = container.querySelectorAll('.scene-marker, .shot-card');
     for (let i = startIndex; i < allCards.length; i++) {
         const card = allCards[i];
         card.style.transition = 'box-shadow 0.3s, transform 0.3s';
@@ -1130,6 +1315,13 @@ function cardsToMarkdown() {
     if (storyboard.description) {
         markdown += `// Description: ${storyboard.description}\n`;
     }
+    // Preserve existing note lines from the current editor content
+    const existingNotes = extractNotesFromMarkdown();
+    if (existingNotes.length > 0) {
+        existingNotes.forEach(note => {
+            markdown += `// Note: ${note}\n`;
+        });
+    }
     // Include Resources section if characters exist
     if (characters && characters.length > 0) {
         markdown += generateResourcesSection();
@@ -1154,15 +1346,11 @@ function cardsToMarkdown() {
 
         if (isShot) {
             // Shot card - camera direction uses ! marker, title uses ##
-            if (card.camera_direction) {
-                markdown += `! ${card.camera_direction.toUpperCase()}\n\n`;
-                // Only add ## title if it's different from camera direction
-                if (card.title && card.title.toUpperCase() !== card.camera_direction.toUpperCase()) {
-                    markdown += `## ${card.title}\n\n`;
-                }
-            } else if (card.title) {
-                // No camera direction, use title as the shot marker
-                markdown += `! ${card.title.toUpperCase()}\n\n`;
+            const camDir = card.camera_direction || 'SHOT';
+            markdown += `! ${camDir.toUpperCase()}\n\n`;
+            // Add ## title if it's different from camera direction
+            if (card.title && card.title.toUpperCase() !== camDir.toUpperCase()) {
+                markdown += `## ${card.title}\n\n`;
             }
         } else {
             // Scene card - use ### header
@@ -1196,6 +1384,7 @@ function updateMarkdownFromCards() {
     }
 
     editor.value = cardsToMarkdown();
+    updateHighlight();
 }
 
 // Parse markdown and create/update cards
@@ -1206,13 +1395,17 @@ async function syncMarkdownToCards() {
     const markdown = editor.value;
     
     // Parse the markdown into scenes
-    const scenes = parseMarkdownToScenes(markdown);
-    
+    const parsed = parseMarkdownToScenes(markdown);
+    const scenes = parsed.cards;
+
+    // Show warnings in status bar
+    updateStatusBar(parsed.warnings);
+
     if (scenes.length === 0) {
         showFlashMessage('No scenes found in markdown', 'warning');
         return;
     }
-    
+
     try {
         // Delete all existing cards
         for (const card of cards) {
@@ -1248,17 +1441,18 @@ async function syncMarkdownToCards() {
 // Parse markdown into scene and shot objects
 function parseMarkdownToScenes(markdown) {
     const cards = [];
+    const warnings = [];
     const lines = markdown.split('\n');
 
     let currentCard = null;
     let contentLines = [];
     let currentDuration = null;
+    let lastSceneTitle = null;
 
     // Helper to save current card
     function saveCurrentCard() {
         if (currentCard) {
             currentCard.content = contentLines.join('\n').trim();
-            // Use explicit duration if set, otherwise auto-calculate from content
             if (currentDuration !== null) {
                 currentCard.duration = currentDuration;
             } else {
@@ -1272,6 +1466,25 @@ function parseMarkdownToScenes(markdown) {
         currentDuration = null;
     }
 
+    // Helper to create an implicit shot from orphaned content
+    function flushOrphanedContent() {
+        if (contentLines.length > 0 && contentLines.join('').trim()) {
+            const content = contentLines.join('\n').trim();
+            const firstLine = content.split('\n')[0].replace(/^#+\s*/, '').substring(0, 40) || 'Untitled Shot';
+            cards.push({
+                title: firstLine,
+                type: 'shot',
+                cameraDirection: 'SHOT',
+                content: content,
+                duration: calculateDuration(content),
+                missingMarker: true
+            });
+            const sceneCtx = lastSceneTitle ? ` in "${lastSceneTitle}"` : '';
+            warnings.push(`Missing ! marker${sceneCtx} — add a shot type (e.g. ! WIDE SHOT) before "${firstLine}"`);
+            contentLines = [];
+        }
+    }
+
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
         const trimmedLine = line.trim();
@@ -1283,7 +1496,6 @@ function parseMarkdownToScenes(markdown) {
 
         // Front matter comments
         if (trimmedLine.startsWith('//')) {
-            // Extract duration if present
             const durationMatch = trimmedLine.match(/Duration:\s*(\d+)/i);
             if (durationMatch) {
                 currentDuration = parseInt(durationMatch[1]);
@@ -1301,8 +1513,11 @@ function parseMarkdownToScenes(markdown) {
         // Scene title (### format) - starts a new scene card
         if (trimmedLine.startsWith('###')) {
             saveCurrentCard();
+            // Flush any orphaned content before starting new scene
+            flushOrphanedContent();
+            lastSceneTitle = trimmedLine.replace(/^###\s*/, '').trim();
             currentCard = {
-                title: trimmedLine.replace(/^###\s*/, '').trim(),
+                title: lastSceneTitle,
                 type: 'scene',
                 cameraDirection: null,
                 content: '',
@@ -1336,22 +1551,37 @@ function parseMarkdownToScenes(markdown) {
 
         // Regular content line
         if (currentCard) {
+            // If current card is a scene and we hit non-empty content,
+            // save the scene and start collecting orphaned content
+            if (currentCard.type === 'scene' && trimmedLine) {
+                saveCurrentCard();
+                currentCard = null;
+                contentLines.push(line);
+            } else {
+                contentLines.push(line);
+            }
+        } else if (trimmedLine) {
+            // Content with no parent card — collect as orphaned
             contentLines.push(line);
         }
     }
 
-    // Save the last card
+    // Save the last card and any trailing orphaned content
     saveCurrentCard();
+    flushOrphanedContent();
 
-    return cards;
+    return { cards, warnings };
 }
 
 // Add card from button
-function addCardFromButton() {
+async function addCardFromButton() {
     document.getElementById('card-id').value = '';
     document.getElementById('card-editor-form').reset();
     document.getElementById('card-title').value = 'New Scene';
     document.getElementById('delete-card-btn').style.display = 'none';
+
+    await populateShotTypeDropdown(null);
+    updateThumbnailPreview();
 
     const modal = new bootstrap.Modal(document.getElementById('cardEditorModal'));
     modal.show();
@@ -1576,6 +1806,8 @@ function toggleEditorPane() {
 
     if (editorPaneVisible) {
         pane.classList.remove('hidden');
+        pane.style.flex = '';
+        pane.style.width = '';
         divider.classList.remove('hidden');
         btn.classList.add('active');
     } else {
@@ -1586,10 +1818,53 @@ function toggleEditorPane() {
 }
 
 // ============================================
+// Pane Divider Resize
+// ============================================
+
+(function initPaneDividerResize() {
+    const divider = document.getElementById('pane-divider');
+    if (!divider) return;
+
+    let isDragging = false;
+
+    divider.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        isDragging = true;
+        document.body.style.cursor = 'col-resize';
+        document.body.style.userSelect = 'none';
+    });
+
+    document.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const container = divider.parentElement;
+        const editorPane = container.querySelector('.editor-pane');
+        const cardsPane = container.querySelector('.cards-pane');
+        const containerRect = container.getBoundingClientRect();
+        const offset = e.clientX - containerRect.left;
+        const totalWidth = containerRect.width;
+        const minPaneWidth = 200;
+
+        if (offset < minPaneWidth || offset > totalWidth - minPaneWidth) return;
+
+        editorPane.style.flex = 'none';
+        editorPane.style.width = offset + 'px';
+        cardsPane.style.flex = '1';
+    });
+
+    document.addEventListener('mouseup', () => {
+        if (!isDragging) return;
+        isDragging = false;
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+    });
+})();
+
+// ============================================
 // Mini Timeline
 // ============================================
 
-let timelineVisible = false;
+let timelineVisible = true;
+let timelineZoomLevel = 'reset'; // 'reset' = readable default, 0 = fit to width
 
 // Toggle timeline visibility
 function toggleTimeline() {
@@ -1608,88 +1883,147 @@ function toggleTimeline() {
     }
 }
 
-// Interpolate between two hex colors
-function interpolateColor(color1, color2, factor) {
-    const r1 = parseInt(color1.slice(1, 3), 16);
-    const g1 = parseInt(color1.slice(3, 5), 16);
-    const b1 = parseInt(color1.slice(5, 7), 16);
-    const r2 = parseInt(color2.slice(1, 3), 16);
-    const g2 = parseInt(color2.slice(3, 5), 16);
-    const b2 = parseInt(color2.slice(5, 7), 16);
+// Timeline zoom control
+// direction: -1 = zoom out, 1 = zoom in, 'fit' = fit all, 'reset' = readable default
+function timelineZoom(direction) {
+    if (direction === 'fit') {
+        timelineZoomLevel = 0;
+    } else if (direction === 'reset') {
+        timelineZoomLevel = 'reset';
+    } else {
+        // If coming from a named mode, convert to a numeric level first
+        if (typeof timelineZoomLevel !== 'number') {
+            const container = document.getElementById('timeline-container');
+            const totalSeconds = scenes.reduce((sum, scene) => {
+                const sceneDur = scene.duration || 5;
+                const shotsDur = (scene.shots || []).reduce((s, shot) => s + (shot.duration || 3), 0);
+                return sum + Math.max(sceneDur, shotsDur);
+            }, 0);
+            const containerWidth = container.clientWidth - 16;
+            const basePPS = containerWidth / totalSeconds;
+            const currentPPS = timelineZoomLevel === 'reset' ? 10 : basePPS;
+            timelineZoomLevel = Math.round(Math.log(currentPPS / basePPS) / Math.log(1.5));
+        }
+        timelineZoomLevel = Math.max(-3, Math.min(8, timelineZoomLevel + direction));
+    }
+    updateTimeline();
+}
 
-    const r = Math.round(r1 + (r2 - r1) * factor);
-    const g = Math.round(g1 + (g2 - g1) * factor);
-    const b = Math.round(b1 + (b2 - b1) * factor);
+// Choose smart time marker intervals based on total duration
+function getTimeInterval(totalSeconds) {
+    if (totalSeconds <= 30) return 5;
+    if (totalSeconds <= 60) return 10;
+    if (totalSeconds <= 180) return 15;
+    if (totalSeconds <= 300) return 30;
+    if (totalSeconds <= 600) return 60;
+    if (totalSeconds <= 1800) return 120;
+    if (totalSeconds <= 3600) return 300;
+    return 600;
+}
 
-    return `rgb(${r}, ${g}, ${b})`;
+function formatTimecode(seconds) {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
 // Update timeline with current cards (scenes only)
 function updateTimeline() {
     const track = document.getElementById('timeline-track');
+    const ruler = document.getElementById('timeline-ruler');
+    const container = document.getElementById('timeline-container');
     const durationEl = document.getElementById('timeline-total-duration');
 
     if (!track || !scenes || scenes.length === 0) {
         if (track) track.innerHTML = '<div class="text-muted small p-2">No scenes yet</div>';
+        if (ruler) ruler.innerHTML = '';
         if (durationEl) durationEl.textContent = '0:00';
         return;
     }
 
-    // Calculate total duration (scenes only)
-    const totalSeconds = scenes.reduce((sum, scene) => sum + (scene.duration || 5), 0);
-    const totalMinutes = Math.floor(totalSeconds / 60);
-    const remainingSeconds = totalSeconds % 60;
+    // Calculate total duration
+    const totalSeconds = scenes.reduce((sum, scene) => {
+        const sceneDur = scene.duration || 5;
+        const shotsDur = (scene.shots || []).reduce((s, shot) => s + (shot.duration || 3), 0);
+        return sum + Math.max(sceneDur, shotsDur);
+    }, 0);
+
     if (durationEl) {
-        durationEl.textContent = `${totalMinutes}:${remainingSeconds.toString().padStart(2, '0')} total`;
+        durationEl.textContent = formatTimecode(totalSeconds) + ' total';
     }
 
-    // Gradient colors
-    const startColor = '#5A97F1';
-    const endColor = '#6FD2CE';
+    // Calculate pixel width
+    const containerWidth = container.clientWidth - 16;
+    const fitToWidth = timelineZoomLevel === 0;
+    let trackWidth;
 
-    // Build timeline segments (scenes only, with dots for shots)
-    let html = '';
-    const sceneCount = scenes.length;
+    if (fitToWidth) {
+        // Fit mode — use 100% of container
+        trackWidth = containerWidth;
+    } else if (timelineZoomLevel === 'reset') {
+        // Reset mode — readable scale (~10px per second, minimum 120px per scene)
+        const minReadable = scenes.length * 120;
+        trackWidth = Math.max(minReadable, totalSeconds * 10);
+    } else {
+        // Numeric zoom from fit baseline
+        const basePPS = containerWidth / totalSeconds;
+        const pixelsPerSecond = basePPS * Math.pow(1.5, timelineZoomLevel);
+        trackWidth = Math.ceil(totalSeconds * pixelsPerSecond);
+    }
 
+    // Build ruler (time markers)
+    const interval = getTimeInterval(totalSeconds);
+    let rulerHtml = '';
+    for (let t = 0; t <= totalSeconds; t += interval) {
+        const left = (t / totalSeconds) * 100;
+        rulerHtml += `<div class="timeline-tick" style="left: ${left}%;">
+            <span class="timeline-tick-label">${formatTimecode(t)}</span>
+        </div>`;
+    }
+    // Always show end marker if not already on an interval
+    if (totalSeconds % interval !== 0) {
+        rulerHtml += `<div class="timeline-tick" style="left: 100%;">
+            <span class="timeline-tick-label">${formatTimecode(totalSeconds)}</span>
+        </div>`;
+    }
+
+    ruler.style.width = trackWidth + 'px';
+    ruler.innerHTML = rulerHtml;
+
+    // Build segments proportional to duration
+    let segmentsHtml = '';
     scenes.forEach((scene, index) => {
-        const duration = scene.duration || 5;
+        const sceneDur = scene.duration || 5;
+        const shotsDur = (scene.shots || []).reduce((s, shot) => s + (shot.duration || 3), 0);
+        const duration = Math.max(sceneDur, shotsDur);
+        const widthPct = (duration / totalSeconds) * 100;
         const title = scene.title || 'Untitled';
         const shotCount = (scene.shots || []).length;
+        const bgColor = getSceneBoldColor(index);
 
-        // Width based on duration (min 160px, proportional to duration)
-        const width = Math.max(160, duration * 16);
-
-        // Calculate color based on position in timeline
-        const startFactor = sceneCount > 1 ? index / (sceneCount - 1) : 0;
-        const endFactor = sceneCount > 1 ? (index + 1) / (sceneCount - 1) : 1;
-        const colorStart = interpolateColor(startColor, endColor, startFactor);
-        const colorEnd = interpolateColor(startColor, endColor, Math.min(1, endFactor));
-
-        // Create dots for each shot
-        const dots = shotCount > 0 ? '•'.repeat(shotCount) : '';
-
-        html += `
+        segmentsHtml += `
             <div class="timeline-segment"
-                 style="width: ${width}px; background: linear-gradient(90deg, ${colorStart}, ${colorEnd});"
-                 title="${escapeHtml(title)} (${shotCount} shot${shotCount !== 1 ? 's' : ''})"
+                 style="width: ${widthPct}%; background: ${bgColor};"
+                 title="${escapeHtml(title)} (${formatTimecode(duration)}, ${shotCount} shot${shotCount !== 1 ? 's' : ''})"
                  onclick="scrollToCard(${scene.id})">
                 <div class="timeline-segment-title">${escapeHtml(title)}</div>
-                <div class="timeline-segment-shots">${dots}</div>
+                <div class="timeline-segment-meta">${formatTimecode(duration)}</div>
             </div>
         `;
     });
 
-    track.innerHTML = html;
+    track.style.width = trackWidth + 'px';
+    track.innerHTML = segmentsHtml;
 }
 
 // Scroll to a card in the storyboard view
 function scrollToCard(cardId) {
-    // First check for scene swimlane
-    const swimlane = document.querySelector(`.scene-swimlane[data-card-id="${cardId}"]`);
-    if (swimlane) {
-        swimlane.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        swimlane.classList.add('highlight');
-        setTimeout(() => swimlane.classList.remove('highlight'), 1500);
+    // First check for scene header
+    const sceneHeader = document.querySelector(`.scene-marker[data-scene-id="${cardId}"]`);
+    if (sceneHeader) {
+        sceneHeader.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        sceneHeader.classList.add('highlight');
+        setTimeout(() => sceneHeader.classList.remove('highlight'), 1500);
         return;
     }
 
@@ -1700,6 +2034,172 @@ function scrollToCard(cardId) {
         shotCard.classList.add('highlight');
         setTimeout(() => shotCard.classList.remove('highlight'), 1500);
     }
+}
+
+// ============================================
+// Card-to-Markdown Scroll
+// ============================================
+
+function handleShotCardClick(event, cardId) {
+    if (event.target.closest('.shot-card-overlay') || event.target.closest('.shot-card-insert')) return;
+    scrollMarkdownToCard(cardId);
+}
+
+function scrollMarkdownToCard(cardId) {
+    const card = cards.find(c => c.id === cardId);
+    if (!card) return;
+
+    ensureEditorPaneVisible();
+
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return;
+
+    const lineIndex = findCardLineInMarkdown(card);
+    if (lineIndex === -1) return;
+
+    scrollEditorToLine(editor, lineIndex);
+}
+
+function scrollMarkdownToScene(sceneId) {
+    const scene = scenes.find(s => s.id === sceneId);
+    if (!scene) return;
+
+    ensureEditorPaneVisible();
+
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return;
+
+    const lines = editor.value.split('\n');
+    const searchTitle = scene.title.toUpperCase().trim();
+
+    const lineIndex = lines.findIndex(line => {
+        const trimmed = line.trim();
+        return trimmed.startsWith('### ') && trimmed.substring(4).trim().toUpperCase() === searchTitle;
+    });
+
+    if (lineIndex === -1) return;
+    scrollEditorToLine(editor, lineIndex);
+}
+
+function findCardLineInMarkdown(card) {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return -1;
+
+    const lines = editor.value.split('\n');
+
+    if (card.card_type === 'scene') {
+        const searchTitle = card.title.toUpperCase().trim();
+        return lines.findIndex(line => {
+            const trimmed = line.trim();
+            return trimmed.startsWith('### ') && trimmed.substring(4).trim().toUpperCase() === searchTitle;
+        });
+    }
+
+    if (card.camera_direction) {
+        const searchDirection = card.camera_direction.toUpperCase().trim();
+        return lines.findIndex(line => {
+            const trimmed = line.trim();
+            return trimmed.startsWith('! ') && trimmed.substring(2).trim().toUpperCase() === searchDirection;
+        });
+    }
+
+    if (card.title) {
+        const searchTitle = card.title.toUpperCase().trim();
+        return lines.findIndex(line => {
+            const trimmed = line.trim();
+            return trimmed.startsWith('! ') && trimmed.substring(2).trim().toUpperCase() === searchTitle;
+        });
+    }
+
+    return -1;
+}
+
+function scrollEditorToLine(editor, lineIndex) {
+    const lines = editor.value.split('\n');
+    const charOffset = lines.slice(0, lineIndex).reduce((sum, line) => sum + line.length + 1, 0);
+    const lineEnd = charOffset + lines[lineIndex].length;
+
+    // Measure the true pixel offset using a mirror div
+    const pixelTop = measureEditorLineTop(editor, charOffset);
+    const lineHeight = parseFloat(getComputedStyle(editor).lineHeight) || 22.4;
+    const editorHeight = editor.clientHeight;
+
+    editor.scrollTop = Math.max(0, pixelTop - (editorHeight / 3));
+
+    editor.focus();
+    editor.setSelectionRange(charOffset, lineEnd);
+
+    // Sync highlight backdrop scroll
+    syncHighlightScroll();
+
+    flashEditorLine(editor, pixelTop - editor.scrollTop, lineHeight);
+}
+
+// Measure the pixel Y offset of a character position in the textarea,
+// accounting for word wrap at the current width.
+function measureEditorLineTop(editor, charOffset) {
+    // Create or reuse a mirror div that matches the textarea layout
+    let mirror = document.getElementById('editor-measure-mirror');
+    if (!mirror) {
+        mirror = document.createElement('div');
+        mirror.id = 'editor-measure-mirror';
+        mirror.style.position = 'absolute';
+        mirror.style.visibility = 'hidden';
+        mirror.style.pointerEvents = 'none';
+        mirror.style.whiteSpace = 'pre-wrap';
+        mirror.style.wordWrap = 'break-word';
+        mirror.style.overflow = 'hidden';
+        document.body.appendChild(mirror);
+    }
+
+    // Copy textarea styles that affect layout
+    const cs = getComputedStyle(editor);
+    mirror.style.font = cs.font;
+    mirror.style.lineHeight = cs.lineHeight;
+    mirror.style.padding = cs.padding;
+    mirror.style.border = cs.border;
+    mirror.style.boxSizing = cs.boxSizing;
+    mirror.style.width = editor.clientWidth + 'px';
+
+    // Insert text up to the target position, plus a marker span
+    const textBefore = editor.value.substring(0, charOffset);
+    const marker = document.createElement('span');
+    marker.textContent = '\u200b'; // zero-width space
+
+    mirror.textContent = '';
+    mirror.appendChild(document.createTextNode(textBefore));
+    mirror.appendChild(marker);
+
+    const top = marker.offsetTop;
+
+    return top;
+}
+
+function ensureEditorPaneVisible() {
+    if (!editorPaneVisible) {
+        toggleEditorPane();
+    }
+}
+
+function flashEditorLine(editor, topOffset, lineHeight) {
+    const existingFlash = document.querySelector('.editor-line-flash');
+    if (existingFlash) existingFlash.remove();
+
+    const wrapper = editor.closest('.editor-highlight-wrapper');
+    if (!wrapper) return;
+
+    const flash = document.createElement('div');
+    flash.className = 'editor-line-flash';
+    flash.style.position = 'absolute';
+    flash.style.top = topOffset + 'px';
+    flash.style.left = '0';
+    flash.style.width = '100%';
+    flash.style.height = lineHeight + 'px';
+    flash.style.pointerEvents = 'none';
+    flash.style.zIndex = '2';
+
+    wrapper.appendChild(flash);
+    setTimeout(() => flash.remove(), 1500);
 }
 
 // ============================================
@@ -2684,6 +3184,118 @@ let comments = [];
 let commentsPaneVisible = false;
 
 // Toggle comments pane visibility
+// ============================================
+// Notes Pane
+// ============================================
+
+let notesPaneVisible = false;
+let isUpdatingNotes = false;
+
+function toggleNotesPane() {
+    const pane = document.getElementById('notes-pane');
+    const btn = document.getElementById('notes-toggle-btn');
+
+    notesPaneVisible = !notesPaneVisible;
+
+    if (notesPaneVisible) {
+        pane.classList.remove('hidden');
+        btn.classList.add('active');
+        loadNotesFromMarkdown();
+        initializeNotesSync();
+    } else {
+        pane.classList.add('hidden');
+        btn.classList.remove('active');
+    }
+}
+
+function extractNotesFromMarkdown() {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return [];
+
+    const lines = editor.value.split('\n');
+    const notes = [];
+
+    for (const line of lines) {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('// Note:')) {
+            notes.push(trimmed.substring('// Note:'.length).trim());
+        }
+    }
+
+    return notes;
+}
+
+function loadNotesFromMarkdown() {
+    const textarea = document.getElementById('notes-textarea');
+    if (!textarea) return;
+
+    isUpdatingNotes = true;
+    textarea.value = extractNotesFromMarkdown().join('\n');
+    isUpdatingNotes = false;
+}
+
+function saveNotesToMarkdown() {
+    const editor = document.getElementById('markdown-editor');
+    const textarea = document.getElementById('notes-textarea');
+    if (!editor || !textarea) return;
+
+    const newNotes = textarea.value.split('\n').filter(line => line.trim() !== '');
+    const lines = editor.value.split('\n');
+
+    // Remove existing // Note: lines
+    const filteredLines = lines.filter(line => !line.trim().startsWith('// Note:'));
+
+    // Find insertion point: after Title/Description metadata
+    let insertIndex = 0;
+    for (let i = 0; i < filteredLines.length; i++) {
+        const trimmed = filteredLines[i].trim();
+        if (trimmed.startsWith('// Title:') || trimmed.startsWith('// Description:')) {
+            insertIndex = i + 1;
+        } else if (trimmed.startsWith('//')) {
+            continue;
+        } else if (trimmed !== '') {
+            break;
+        }
+    }
+
+    // Insert note lines
+    filteredLines.splice(insertIndex, 0, ...newNotes.map(note => `// Note: ${note}`));
+
+    editor.value = filteredLines.join('\n');
+    editor.dispatchEvent(new Event('input'));
+}
+
+function initializeNotesSync() {
+    const textarea = document.getElementById('notes-textarea');
+    const editor = document.getElementById('markdown-editor');
+    if (!textarea || !editor) return;
+
+    // Replace element to clear old listeners
+    const newTextarea = textarea.cloneNode(true);
+    textarea.parentNode.replaceChild(newTextarea, textarea);
+
+    let notesDebounceTimer;
+    newTextarea.addEventListener('input', () => {
+        clearTimeout(notesDebounceTimer);
+        notesDebounceTimer = setTimeout(() => {
+            if (!isUpdatingNotes) saveNotesToMarkdown();
+        }, 500);
+    });
+
+    const existingHandler = editor._notesInputHandler;
+    if (existingHandler) editor.removeEventListener('input', existingHandler);
+
+    const notesInputHandler = () => {
+        if (notesPaneVisible && !isUpdatingNotes) loadNotesFromMarkdown();
+    };
+    editor._notesInputHandler = notesInputHandler;
+    editor.addEventListener('input', notesInputHandler);
+}
+
+// ============================================
+// Comments
+// ============================================
+
 function toggleCommentsPane() {
     const pane = document.getElementById('comments-pane');
     const btn = document.getElementById('comments-toggle-btn');

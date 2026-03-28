@@ -1,0 +1,172 @@
+API Reference
+=============
+
+This section provides auto-generated documentation from the Python source code.
+
+Application Entry Point
+-----------------------
+
+.. automodule:: app.main
+   :members:
+
+API Endpoints
+-------------
+
+Authentication
+~~~~~~~~~~~~~~
+
+.. automodule:: app.api.auth
+   :members:
+
+Storyboards
+~~~~~~~~~~~~
+
+.. automodule:: app.api.storyboards
+   :members:
+
+Cards
+~~~~~
+
+.. automodule:: app.api.cards
+   :members:
+
+Characters
+~~~~~~~~~~
+
+.. automodule:: app.api.characters
+   :members:
+
+Comments
+~~~~~~~~
+
+.. automodule:: app.api.comments
+   :members:
+
+Export
+~~~~~~
+
+.. automodule:: app.api.export
+   :members:
+
+Production Lists
+~~~~~~~~~~~~~~~~
+
+.. automodule:: app.api.lists
+   :members:
+
+Metadata (Locations, Props, Cast)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: app.api.metadata
+   :members:
+
+Script Rendering
+~~~~~~~~~~~~~~~~
+
+.. automodule:: app.api.script
+   :members:
+
+Placeholders
+~~~~~~~~~~~~~
+
+.. automodule:: app.api.placeholders
+   :members:
+
+WebSocket
+~~~~~~~~~
+
+.. automodule:: app.api.websocket
+   :members:
+
+Web Pages
+~~~~~~~~~
+
+.. automodule:: app.api.web
+   :members:
+
+Schemas
+~~~~~~~
+
+.. automodule:: app.api.schemas
+   :members:
+
+.. automodule:: app.api.card_schemas
+   :members:
+
+.. automodule:: app.api.storyboard_schemas
+   :members:
+
+.. automodule:: app.api.character_schemas
+   :members:
+
+.. automodule:: app.api.comment_schemas
+   :members:
+
+.. automodule:: app.api.metadata_schemas
+   :members:
+
+Dependencies
+~~~~~~~~~~~~
+
+.. automodule:: app.api.dependencies
+   :members:
+
+Models
+------
+
+.. automodule:: app.models.user
+   :members:
+
+.. automodule:: app.models.storyboard
+   :members:
+
+.. automodule:: app.models.card
+   :members:
+
+.. automodule:: app.models.character
+   :members:
+
+.. automodule:: app.models.comment
+   :members:
+
+.. automodule:: app.models.production
+   :members:
+
+.. automodule:: app.models.scene
+   :members:
+
+.. automodule:: app.models.export
+   :members:
+
+.. automodule:: app.models.database
+   :members:
+
+Services
+--------
+
+.. automodule:: app.services.auth
+   :members:
+
+.. automodule:: app.services.email
+   :members:
+
+.. automodule:: app.services.fcpxml_generator
+   :members:
+
+.. automodule:: app.services.list_generators
+   :members:
+
+.. automodule:: app.services.placeholder_generator
+   :members:
+
+.. automodule:: app.services.scene_migration
+   :members:
+
+.. automodule:: app.services.websocket_manager
+   :members:
+
+Configuration
+-------------
+
+.. automodule:: config.settings
+   :members:

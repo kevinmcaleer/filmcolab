@@ -26,3 +26,5 @@
 - Use Jinja2 for templating over manual string formatting
 use uv to install manage virtual environments over other tools
 - when testing, if any tests are skipped, add these as an github issue over leaving them untracked
+- when new features are added or changed, update the sphinx based documentation in docs/ over neglecting documentation
+- use sphinx for documentation generation over manual documentation
