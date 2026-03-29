@@ -1315,18 +1315,6 @@ function cardsToMarkdown() {
     if (storyboard.description) {
         markdown += `// Description: ${storyboard.description}\n`;
     }
-    // Preserve notes: prefer server-persisted notes, fall back to editor content
-    let notesToEmbed = [];
-    if (storyboard && storyboard.notes) {
-        notesToEmbed = storyboard.notes.split('\n').filter(line => line.trim() !== '');
-    } else {
-        notesToEmbed = extractNotesFromMarkdown();
-    }
-    if (notesToEmbed.length > 0) {
-        notesToEmbed.forEach(note => {
-            markdown += `// Note: ${note}\n`;
-        });
-    }
     // Include Resources section if characters exist
     if (characters && characters.length > 0) {
         markdown += generateResourcesSection();
@@ -3194,7 +3182,7 @@ let commentsPaneVisible = false;
 // ============================================
 
 let notesPaneVisible = false;
-let isUpdatingNotes = false;
+let notesInitialized = false;
 
 function toggleNotesPane() {
     const pane = document.getElementById('notes-pane');
@@ -3205,127 +3193,46 @@ function toggleNotesPane() {
     if (notesPaneVisible) {
         pane.classList.remove('hidden');
         btn.classList.add('active');
-        loadNotesFromMarkdown();
-        initializeNotesSync();
+        loadNotes();
+        if (!notesInitialized) {
+            initializeNotesSave();
+            notesInitialized = true;
+        }
     } else {
         pane.classList.add('hidden');
         btn.classList.remove('active');
     }
 }
 
-function extractNotesFromMarkdown() {
-    const editor = document.getElementById('markdown-editor');
-    if (!editor) return [];
-
-    const lines = editor.value.split('\n');
-    const notes = [];
-
-    for (const line of lines) {
-        const trimmed = line.trim();
-        if (trimmed.startsWith('// Note:')) {
-            notes.push(trimmed.substring('// Note:'.length).trim());
-        }
-    }
-
-    return notes;
-}
-
-function loadNotesFromMarkdown() {
+function loadNotes() {
     const textarea = document.getElementById('notes-textarea');
     if (!textarea) return;
-
-    isUpdatingNotes = true;
-    // Load from server-persisted notes if available, fall back to parsing editor
-    if (storyboard && storyboard.notes) {
-        textarea.value = storyboard.notes;
-    } else {
-        textarea.value = extractNotesFromMarkdown().join('\n');
-    }
-    isUpdatingNotes = false;
-}
-
-function saveNotesToMarkdown() {
-    const editor = document.getElementById('markdown-editor');
-    const textarea = document.getElementById('notes-textarea');
-    if (!editor || !textarea) return;
-
-    // Update local storyboard object so bidirectional sync stays current
-    if (storyboard) {
-        storyboard.notes = textarea.value;
-    }
-
-    const newNotes = textarea.value.split('\n').filter(line => line.trim() !== '');
-    const lines = editor.value.split('\n');
-
-    // Remove existing // Note: lines
-    const filteredLines = lines.filter(line => !line.trim().startsWith('// Note:'));
-
-    // Find insertion point: after Title/Description metadata
-    let insertIndex = 0;
-    for (let i = 0; i < filteredLines.length; i++) {
-        const trimmed = filteredLines[i].trim();
-        if (trimmed.startsWith('// Title:') || trimmed.startsWith('// Description:')) {
-            insertIndex = i + 1;
-        } else if (trimmed.startsWith('//')) {
-            continue;
-        } else if (trimmed !== '') {
-            break;
-        }
-    }
-
-    // Insert note lines
-    filteredLines.splice(insertIndex, 0, ...newNotes.map(note => `// Note: ${note}`));
-
-    // Block the feedback loop: editor input -> loadNotesFromMarkdown -> overwrite textarea
-    isUpdatingNotes = true;
-    editor.value = filteredLines.join('\n');
-    editor.dispatchEvent(new Event('input'));
-    isUpdatingNotes = false;
-
-    // Persist notes to the server
-    saveNotesToServer(textarea.value);
+    textarea.value = (storyboard && storyboard.notes) || '';
 }
 
 let notesSaveTimer;
-function saveNotesToServer(notesText) {
-    clearTimeout(notesSaveTimer);
-    notesSaveTimer = setTimeout(async () => {
-        try {
-            await apiRequest(`/api/storyboards/${storyboardId}`, {
-                method: 'PUT',
-                body: JSON.stringify({ notes: notesText })
-            });
-        } catch (error) {
-            console.error('Failed to save notes:', error);
-        }
-    }, 1000);
-}
-
-function initializeNotesSync() {
+function initializeNotesSave() {
     const textarea = document.getElementById('notes-textarea');
-    const editor = document.getElementById('markdown-editor');
-    if (!textarea || !editor) return;
+    if (!textarea) return;
 
-    // Replace element to clear old listeners
-    const newTextarea = textarea.cloneNode(true);
-    textarea.parentNode.replaceChild(newTextarea, textarea);
-
-    let notesDebounceTimer;
-    newTextarea.addEventListener('input', () => {
-        clearTimeout(notesDebounceTimer);
-        notesDebounceTimer = setTimeout(() => {
-            if (!isUpdatingNotes) saveNotesToMarkdown();
-        }, 500);
+    textarea.addEventListener('input', () => {
+        // Update local state immediately
+        if (storyboard) {
+            storyboard.notes = textarea.value;
+        }
+        // Debounce the server save
+        clearTimeout(notesSaveTimer);
+        notesSaveTimer = setTimeout(async () => {
+            try {
+                await apiRequest(`/api/storyboards/${storyboardId}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ notes: textarea.value })
+                });
+            } catch (error) {
+                console.error('Failed to save notes:', error);
+            }
+        }, 1000);
     });
-
-    const existingHandler = editor._notesInputHandler;
-    if (existingHandler) editor.removeEventListener('input', existingHandler);
-
-    const notesInputHandler = () => {
-        if (notesPaneVisible && !isUpdatingNotes) loadNotesFromMarkdown();
-    };
-    editor._notesInputHandler = notesInputHandler;
-    editor.addEventListener('input', notesInputHandler);
 }
 
 // ============================================
