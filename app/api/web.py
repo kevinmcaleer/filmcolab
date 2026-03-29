@@ -5,8 +5,11 @@ from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
+from config.settings import settings
+
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
+templates.env.globals["app_version"] = settings.APP_VERSION
 
 
 @router.get("/", response_class=HTMLResponse)

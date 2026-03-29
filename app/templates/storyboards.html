@@ -64,5 +64,5 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{{ url_for('static', path='/js/storyboards.js') }}"></script>
+<script src="{{ url_for('static', path='/js/storyboards.js') }}?v={{ app_version }}"></script>
 {% endblock %}

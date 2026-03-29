@@ -3,7 +3,7 @@
 {% block title %}Storyboard - MarkdownFilm{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{{ url_for('static', path='/css/storyboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/storyboard.css') }}?v={{ app_version }}">
 {% endblock %}
 
 {% block content %}
@@ -404,5 +404,5 @@
 <!-- Sortable.js for drag-and-drop -->
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
 
-<script src="{{ url_for('static', path='/js/storyboard_detail.js') }}"></script>
+<script src="{{ url_for('static', path='/js/storyboard_detail.js') }}?v={{ app_version }}"></script>
 {% endblock %}
