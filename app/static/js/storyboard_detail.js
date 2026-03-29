@@ -3274,6 +3274,11 @@ function saveNotesToMarkdown() {
     editor.value = filteredLines.join('\n');
     editor.dispatchEvent(new Event('input'));
 
+    // Update local storyboard object so bidirectional sync stays current
+    if (storyboard) {
+        storyboard.notes = textarea.value;
+    }
+
     // Persist notes to the server
     saveNotesToServer(textarea.value);
 }

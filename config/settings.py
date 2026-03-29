@@ -15,7 +15,7 @@ class Settings:
     
     # Application
     APP_NAME: str = os.getenv("APP_NAME", "MarkdownFilm")
-    APP_VERSION: str = os.getenv("APP_VERSION", "0.2.0")
+    APP_VERSION: str = os.getenv("APP_VERSION", "0.2.1")
     DEBUG: bool = os.getenv("DEBUG", "False").lower() == "true"
     SECRET_KEY: str = os.getenv("SECRET_KEY", "")
     
