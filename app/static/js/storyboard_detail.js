@@ -3249,6 +3249,11 @@ function saveNotesToMarkdown() {
     const textarea = document.getElementById('notes-textarea');
     if (!editor || !textarea) return;
 
+    // Update local storyboard object so bidirectional sync stays current
+    if (storyboard) {
+        storyboard.notes = textarea.value;
+    }
+
     const newNotes = textarea.value.split('\n').filter(line => line.trim() !== '');
     const lines = editor.value.split('\n');
 
@@ -3271,13 +3276,11 @@ function saveNotesToMarkdown() {
     // Insert note lines
     filteredLines.splice(insertIndex, 0, ...newNotes.map(note => `// Note: ${note}`));
 
+    // Block the feedback loop: editor input -> loadNotesFromMarkdown -> overwrite textarea
+    isUpdatingNotes = true;
     editor.value = filteredLines.join('\n');
     editor.dispatchEvent(new Event('input'));
-
-    // Update local storyboard object so bidirectional sync stays current
-    if (storyboard) {
-        storyboard.notes = textarea.value;
-    }
+    isUpdatingNotes = false;
 
     // Persist notes to the server
     saveNotesToServer(textarea.value);
