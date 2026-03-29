@@ -247,6 +247,29 @@ class TestStoryboardUpdate:
         assert data["title"] == "New Title"
         assert data["description"] == "Original desc"
     
+    def test_update_notes(self, client, auth_headers, db, test_user):
+        """Test saving and retrieving storyboard notes."""
+        sb = Storyboard(user_id=test_user.id, title="Notes Test")
+        db.add(sb)
+        db.commit()
+        db.refresh(sb)
+
+        # Save notes
+        response = client.put(
+            f"/api/storyboards/{sb.id}",
+            headers=auth_headers,
+            json={"notes": "Remember to add lighting cues\nCheck actor availability"}
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        data = response.json()
+        assert data["notes"] == "Remember to add lighting cues\nCheck actor availability"
+
+        # Verify notes persist on GET
+        response = client.get(f"/api/storyboards/{sb.id}", headers=auth_headers)
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["notes"] == "Remember to add lighting cues\nCheck actor availability"
+
     def test_collaborator_cannot_update(self, client, auth_headers, db, test_user, premium_user):
         """Test that collaborator (non-owner) cannot update."""
         sb = Storyboard(user_id=premium_user.id, title="Shared")

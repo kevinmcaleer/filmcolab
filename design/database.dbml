@@ -84,6 +84,7 @@ Table storyboards {
   user_id integer [ref: > users.id, not null]
   title varchar(255) [not null]
   description text
+  notes text
   is_public boolean [default: false]
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]

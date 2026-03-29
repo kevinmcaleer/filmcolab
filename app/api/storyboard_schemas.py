@@ -10,6 +10,7 @@ class StoryboardBase(BaseModel):
     """Base storyboard schema."""
     title: str = Field(..., min_length=1, max_length=255)
     description: Optional[str] = None
+    notes: Optional[str] = None
     is_public: bool = False
 
 
@@ -22,6 +23,7 @@ class StoryboardUpdate(BaseModel):
     """Storyboard update schema."""
     title: Optional[str] = Field(None, min_length=1, max_length=255)
     description: Optional[str] = None
+    notes: Optional[str] = None
     is_public: Optional[bool] = None
 
 

@@ -142,6 +142,7 @@ async def create_storyboard(
         user_id=current_user.id,
         title=storyboard_data.title,
         description=storyboard_data.description,
+        notes=storyboard_data.notes,
         is_public=storyboard_data.is_public
     )
     db.add(storyboard)
@@ -282,6 +283,8 @@ async def update_storyboard(
         storyboard.title = storyboard_update.title
     if storyboard_update.description is not None:
         storyboard.description = storyboard_update.description
+    if storyboard_update.notes is not None:
+        storyboard.notes = storyboard_update.notes
     if storyboard_update.is_public is not None:
         storyboard.is_public = storyboard_update.is_public
     

@@ -1315,10 +1315,15 @@ function cardsToMarkdown() {
     if (storyboard.description) {
         markdown += `// Description: ${storyboard.description}\n`;
     }
-    // Preserve existing note lines from the current editor content
-    const existingNotes = extractNotesFromMarkdown();
-    if (existingNotes.length > 0) {
-        existingNotes.forEach(note => {
+    // Preserve notes: prefer server-persisted notes, fall back to editor content
+    let notesToEmbed = [];
+    if (storyboard && storyboard.notes) {
+        notesToEmbed = storyboard.notes.split('\n').filter(line => line.trim() !== '');
+    } else {
+        notesToEmbed = extractNotesFromMarkdown();
+    }
+    if (notesToEmbed.length > 0) {
+        notesToEmbed.forEach(note => {
             markdown += `// Note: ${note}\n`;
         });
     }
@@ -3230,7 +3235,12 @@ function loadNotesFromMarkdown() {
     if (!textarea) return;
 
     isUpdatingNotes = true;
-    textarea.value = extractNotesFromMarkdown().join('\n');
+    // Load from server-persisted notes if available, fall back to parsing editor
+    if (storyboard && storyboard.notes) {
+        textarea.value = storyboard.notes;
+    } else {
+        textarea.value = extractNotesFromMarkdown().join('\n');
+    }
     isUpdatingNotes = false;
 }
 
@@ -3263,6 +3273,24 @@ function saveNotesToMarkdown() {
 
     editor.value = filteredLines.join('\n');
     editor.dispatchEvent(new Event('input'));
+
+    // Persist notes to the server
+    saveNotesToServer(textarea.value);
+}
+
+let notesSaveTimer;
+function saveNotesToServer(notesText) {
+    clearTimeout(notesSaveTimer);
+    notesSaveTimer = setTimeout(async () => {
+        try {
+            await apiRequest(`/api/storyboards/${storyboardId}`, {
+                method: 'PUT',
+                body: JSON.stringify({ notes: notesText })
+            });
+        } catch (error) {
+            console.error('Failed to save notes:', error);
+        }
+    }, 1000);
 }
 
 function initializeNotesSync() {
