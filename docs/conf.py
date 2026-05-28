@@ -8,6 +8,7 @@ import sys
 
 # Add project root to path for autodoc
 sys.path.insert(0, os.path.abspath('..'))
+sys.path.insert(0, os.path.abspath('../..'))
 
 # -- Project information -----------------------------------------------------
 
@@ -24,6 +25,7 @@ extensions = [
     'sphinx.ext.viewcode',
     'sphinx.ext.intersphinx',
     'sphinx.ext.todo',
+    'sphinxcontrib.httpdomain',
 ]
 
 templates_path = ['_templates']

@@ -1,0 +1,112 @@
+Database Schema
+===============
+
+MarkdownFilm uses PostgreSQL 15+ hosted at ``192.168.2.3:5433``. The schema is
+documented in ``design/database.dbml`` and managed through Alembic migrations.
+
+Overview
+--------
+
+The database consists of the following table groups:
+
+Users and Accounts
+~~~~~~~~~~~~~~~~~~
+
+- **users**: User accounts with email, username, and password hash
+- **accounts**: Subscription tier (free/premium/pro) and Stripe billing info
+- **email_verification_tokens**: Secure tokens for email verification flow
+
+Storyboards
+~~~~~~~~~~~~
+
+- **storyboards**: Core storyboard entity with title, description, and ownership
+- **storyboard_collaborators**: Role-based access (owner/editor/viewer) for shared storyboards
+
+Cards
+~~~~~
+
+- **cards**: Scenes, shots, and notes with markdown content, duration, and camera direction. Uses ``parent_card_id`` for scene/shot hierarchy.
+- **card_images**: Images attached to cards (placeholder or uploaded)
+- **card_versions**: Version history for premium/pro users
+
+Characters and Cast
+~~~~~~~~~~~~~~~~~~~
+
+- **characters**: Named characters with descriptions, scoped to user or storyboard
+- **actors**: Real actors with contact information
+- **character_actors**: Maps actors to characters per storyboard
+- **card_cast**: Assigns characters to specific cards
+
+Metadata
+~~~~~~~~
+
+- **locations**: Filming locations with addresses
+- **card_locations**: Assigns locations to cards
+- **props**: Production props with descriptions
+- **card_props**: Assigns props to cards with quantities
+
+Scenes
+~~~~~~
+
+- **scenes**: Named scene groups within a storyboard
+- **scene_cards**: Assigns cards to scenes with ordering
+
+Comments
+~~~~~~~~
+
+- **card_comments**: Per-card comments (threaded, pro feature)
+- **comments**: Storyboard-level discussion comments
+
+Export
+~~~~~~
+
+- **export_history**: Tracks exports (FCPXML, PDF, JSON) per storyboard
+
+Entity Relationship Summary
+---------------------------
+
+::
+
+    users 1--* accounts
+    users 1--* storyboards
+    users 1--* email_verification_tokens
+    storyboards 1--* storyboard_collaborators
+    storyboards 1--* cards
+    storyboards 1--* scenes
+    storyboards 1--* comments
+    storyboards 1--* export_history
+    cards 1--* card_images
+    cards 1--* card_versions
+    cards 1--* card_cast
+    cards 1--* card_locations
+    cards 1--* card_props
+    cards 1--* card_comments
+    cards *--1 cards (parent_card_id)
+    characters 1--* character_actors
+    characters 1--* card_cast
+    actors 1--* character_actors
+    locations 1--* card_locations
+    props 1--* card_props
+    scenes 1--* scene_cards
+
+Migrations
+----------
+
+Database schema changes are managed with Alembic. Migration files are stored in
+the ``alembic/`` directory at the project root.
+
+To create a new migration::
+
+    alembic revision --autogenerate -m "description of change"
+
+To apply all pending migrations::
+
+    alembic upgrade head
+
+To downgrade one revision::
+
+    alembic downgrade -1
+
+Migration documentation is maintained in ``design/migrations/``.
+
+The full schema definition in DBML format is kept in ``design/database.dbml``.

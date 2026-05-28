@@ -17,6 +17,11 @@ collaboration through WebSockets and exports to Final Cut Pro XML format.
    api_reference
    database
    deployment
+   overview
+   setup
+   modules/models
+   modules/api
+   modules/services
 
 
 Indices and tables

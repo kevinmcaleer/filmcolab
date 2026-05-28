@@ -1,0 +1,155 @@
+Features
+========
+
+Storyboards
+-----------
+
+Storyboards are the central workspace in MarkdownFilm. Each storyboard contains
+cards organized into scenes and shots, providing a visual layout for planning
+film productions.
+
+- Create, edit, and delete storyboards
+- Invite collaborators with role-based access (owner, editor, viewer)
+- Real-time collaborative editing via WebSockets
+
+Hierarchical Scene/Shot Model
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Storyboards use a swimlane UI where scenes display as horizontal lanes
+containing their shots. Features include:
+
+- Drag-and-drop reordering of scenes and shots
+- Move shots between scenes
+- Collapsible scenes for focused viewing
+- Automatic lazy migration from flat card lists to hierarchical structure
+
+Markdown Script Editor
+----------------------
+
+MarkdownFilm uses a markdown-based script format with syntax for:
+
+- ``### INT. LOCATION - DAY`` -- Scene headings
+- ``@CHARACTER`` -- Character cues with dialogue
+- ``(parenthetical)`` -- Acting directions
+- ``>> CUT TO:`` -- Transitions
+- ``! CLOSE ON`` -- Camera/shot directions
+- ``// Comment`` -- Comments (ignored in output)
+- Front matter for metadata (title, resources, locations)
+
+The editor supports syntax highlighting and real-time sync between the markdown
+source and the visual card view.
+
+Script Rendering
+~~~~~~~~~~~~~~~~
+
+Scripts can be rendered to PDF via integration with the md2script service:
+
+- Configurable font size and output modes
+- Inline PDF preview
+- Download capability
+
+Export
+------
+
+Final Cut Pro XML
+~~~~~~~~~~~~~~~~~
+
+Export storyboards to FCPXML 1.11 format:
+
+- 1920x1080 @ 25fps format
+- Grey placeholder generators as base clips
+- Native FCP caption track (ITT format) with dialogue/action text
+- Header overlays showing card metadata
+- Scene chapter markers for navigation
+- Automatic 2-line caption splitting for FCP compliance
+- Downloads as ZIP containing ``.fcpxml`` and ``Media/`` folder
+
+JSON Export
+~~~~~~~~~~~
+
+Full storyboard backup in JSON format including all metadata and cards.
+
+Production Lists
+----------------
+
+Automatic generation of production documents from card metadata:
+
+- **Shot List**: All shots with duration, cast, locations, and props
+- **Call Sheet**: Characters with actors, contact info, and scenes
+- **Props List**: All props with quantities and scene appearances
+- **Locations List**: Filming locations with scenes and shooting time
+
+Available in JSON, HTML, and CSV formats.
+
+Comments
+--------
+
+Storyboard-level discussion system:
+
+- Chronological comment threads
+- Edit and delete own comments
+- Relative timestamps
+- Real-time updates across connected users
+
+Teleprompter
+-------------
+
+Full-featured teleprompter mode for reading dialogue during filming:
+
+- White text on black background with Times New Roman font
+- Mirror mode for teleprompter hardware
+- Adjustable scroll speed (10-200 px/sec) and font size (24-120px)
+- Shot selection and navigation
+- Remote control sync via WebSocket for multi-device control
+- Keyboard shortcuts for hands-free operation
+- Fullscreen support with auto-hiding controls
+- Per-storyboard preference persistence
+
+Characters and Cast
+-------------------
+
+- Create and manage characters with descriptions and notes
+- Assign actors to characters per storyboard
+- Assign characters to specific cards for shot list generation
+- Character references (``@NAME``) in scripts link to profiles
+
+Metadata Management
+-------------------
+
+Locations
+~~~~~~~~~
+
+- Create and manage filming locations with addresses
+- Assign locations to cards
+- Automatic location list generation
+
+Props
+~~~~~
+
+- Create and manage props with descriptions
+- Assign props to cards with quantities
+- Automatic props list generation
+
+Email Verification
+------------------
+
+- Automatic verification email on registration
+- Secure random tokens with 30-day expiration
+- Resend verification capability
+- HTML email templates
+
+Account Tiers
+--------------
+
+Three subscription levels managed through Stripe:
+
+- **Free**: Single storyboard, up to 100 cards
+- **Premium**: Multiple storyboards, up to 1000 cards
+- **Pro**: Unlimited storyboards and cards, advanced features
+
+Placeholder Images
+------------------
+
+Generate grey outline placeholder images for storyboard cards, similar to the
+Final Cut Pro placeholder generator. Provides visual reference for shot
+composition before actual footage is available.

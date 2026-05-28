@@ -1,0 +1,299 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Features &mdash; MarkdownFilm Documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=01f34227"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="API Reference" href="api_reference.html" />
+    <link rel="prev" title="Architecture" href="architecture.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            MarkdownFilm
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="getting_started.html">Getting Started</a></li>
+<li class="toctree-l1"><a class="reference internal" href="architecture.html">Architecture</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Features</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#storyboards">Storyboards</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#hierarchical-scene-shot-model">Hierarchical Scene/Shot Model</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#markdown-script-editor">Markdown Script Editor</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#script-rendering">Script Rendering</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#export">Export</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#final-cut-pro-xml">Final Cut Pro XML</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#json-export">JSON Export</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#production-lists">Production Lists</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#comments">Comments</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#teleprompter">Teleprompter</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#characters-and-cast">Characters and Cast</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#metadata-management">Metadata Management</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#locations">Locations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#props">Props</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#email-verification">Email Verification</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#account-tiers">Account Tiers</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#placeholder-images">Placeholder Images</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="api_reference.html">API Reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="database.html">Database Schema</a></li>
+<li class="toctree-l1"><a class="reference internal" href="deployment.html">Deployment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="overview.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="setup.html">Setup Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="modules/models.html">Models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="modules/api.html">API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="modules/services.html">Services</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">MarkdownFilm</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Features</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/features.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="features">
+<h1>Features<a class="headerlink" href="#features" title="Link to this heading"></a></h1>
+<section id="storyboards">
+<h2>Storyboards<a class="headerlink" href="#storyboards" title="Link to this heading"></a></h2>
+<p>Storyboards are the central workspace in MarkdownFilm. Each storyboard contains
+cards organized into scenes and shots, providing a visual layout for planning
+film productions.</p>
+<ul class="simple">
+<li><p>Create, edit, and delete storyboards</p></li>
+<li><p>Invite collaborators with role-based access (owner, editor, viewer)</p></li>
+<li><p>Real-time collaborative editing via WebSockets</p></li>
+</ul>
+<section id="hierarchical-scene-shot-model">
+<h3>Hierarchical Scene/Shot Model<a class="headerlink" href="#hierarchical-scene-shot-model" title="Link to this heading"></a></h3>
+<p>Storyboards use a swimlane UI where scenes display as horizontal lanes
+containing their shots. Features include:</p>
+<ul class="simple">
+<li><p>Drag-and-drop reordering of scenes and shots</p></li>
+<li><p>Move shots between scenes</p></li>
+<li><p>Collapsible scenes for focused viewing</p></li>
+<li><p>Automatic lazy migration from flat card lists to hierarchical structure</p></li>
+</ul>
+</section>
+</section>
+<section id="markdown-script-editor">
+<h2>Markdown Script Editor<a class="headerlink" href="#markdown-script-editor" title="Link to this heading"></a></h2>
+<p>MarkdownFilm uses a markdown-based script format with syntax for:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">###</span> <span class="pre">INT.</span> <span class="pre">LOCATION</span> <span class="pre">-</span> <span class="pre">DAY</span></code> – Scene headings</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&#64;CHARACTER</span></code> – Character cues with dialogue</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">(parenthetical)</span></code> – Acting directions</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&gt;&gt;</span> <span class="pre">CUT</span> <span class="pre">TO:</span></code> – Transitions</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">!</span> <span class="pre">CLOSE</span> <span class="pre">ON</span></code> – Camera/shot directions</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">//</span> <span class="pre">Comment</span></code> – Comments (ignored in output)</p></li>
+<li><p>Front matter for metadata (title, resources, locations)</p></li>
+</ul>
+<p>The editor supports syntax highlighting and real-time sync between the markdown
+source and the visual card view.</p>
+<section id="script-rendering">
+<h3>Script Rendering<a class="headerlink" href="#script-rendering" title="Link to this heading"></a></h3>
+<p>Scripts can be rendered to PDF via integration with the md2script service:</p>
+<ul class="simple">
+<li><p>Configurable font size and output modes</p></li>
+<li><p>Inline PDF preview</p></li>
+<li><p>Download capability</p></li>
+</ul>
+</section>
+</section>
+<section id="export">
+<h2>Export<a class="headerlink" href="#export" title="Link to this heading"></a></h2>
+<section id="final-cut-pro-xml">
+<h3>Final Cut Pro XML<a class="headerlink" href="#final-cut-pro-xml" title="Link to this heading"></a></h3>
+<p>Export storyboards to FCPXML 1.11 format:</p>
+<ul class="simple">
+<li><p>1920x1080 &#64; 25fps format</p></li>
+<li><p>Grey placeholder generators as base clips</p></li>
+<li><p>Native FCP caption track (ITT format) with dialogue/action text</p></li>
+<li><p>Header overlays showing card metadata</p></li>
+<li><p>Scene chapter markers for navigation</p></li>
+<li><p>Automatic 2-line caption splitting for FCP compliance</p></li>
+<li><p>Downloads as ZIP containing <code class="docutils literal notranslate"><span class="pre">.fcpxml</span></code> and <code class="docutils literal notranslate"><span class="pre">Media/</span></code> folder</p></li>
+</ul>
+</section>
+<section id="json-export">
+<h3>JSON Export<a class="headerlink" href="#json-export" title="Link to this heading"></a></h3>
+<p>Full storyboard backup in JSON format including all metadata and cards.</p>
+</section>
+</section>
+<section id="production-lists">
+<h2>Production Lists<a class="headerlink" href="#production-lists" title="Link to this heading"></a></h2>
+<p>Automatic generation of production documents from card metadata:</p>
+<ul class="simple">
+<li><p><strong>Shot List</strong>: All shots with duration, cast, locations, and props</p></li>
+<li><p><strong>Call Sheet</strong>: Characters with actors, contact info, and scenes</p></li>
+<li><p><strong>Props List</strong>: All props with quantities and scene appearances</p></li>
+<li><p><strong>Locations List</strong>: Filming locations with scenes and shooting time</p></li>
+</ul>
+<p>Available in JSON, HTML, and CSV formats.</p>
+</section>
+<section id="comments">
+<h2>Comments<a class="headerlink" href="#comments" title="Link to this heading"></a></h2>
+<p>Storyboard-level discussion system:</p>
+<ul class="simple">
+<li><p>Chronological comment threads</p></li>
+<li><p>Edit and delete own comments</p></li>
+<li><p>Relative timestamps</p></li>
+<li><p>Real-time updates across connected users</p></li>
+</ul>
+</section>
+<section id="teleprompter">
+<h2>Teleprompter<a class="headerlink" href="#teleprompter" title="Link to this heading"></a></h2>
+<p>Full-featured teleprompter mode for reading dialogue during filming:</p>
+<ul class="simple">
+<li><p>White text on black background with Times New Roman font</p></li>
+<li><p>Mirror mode for teleprompter hardware</p></li>
+<li><p>Adjustable scroll speed (10-200 px/sec) and font size (24-120px)</p></li>
+<li><p>Shot selection and navigation</p></li>
+<li><p>Remote control sync via WebSocket for multi-device control</p></li>
+<li><p>Keyboard shortcuts for hands-free operation</p></li>
+<li><p>Fullscreen support with auto-hiding controls</p></li>
+<li><p>Per-storyboard preference persistence</p></li>
+</ul>
+</section>
+<section id="characters-and-cast">
+<h2>Characters and Cast<a class="headerlink" href="#characters-and-cast" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p>Create and manage characters with descriptions and notes</p></li>
+<li><p>Assign actors to characters per storyboard</p></li>
+<li><p>Assign characters to specific cards for shot list generation</p></li>
+<li><p>Character references (<code class="docutils literal notranslate"><span class="pre">&#64;NAME</span></code>) in scripts link to profiles</p></li>
+</ul>
+</section>
+<section id="metadata-management">
+<h2>Metadata Management<a class="headerlink" href="#metadata-management" title="Link to this heading"></a></h2>
+<section id="locations">
+<h3>Locations<a class="headerlink" href="#locations" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Create and manage filming locations with addresses</p></li>
+<li><p>Assign locations to cards</p></li>
+<li><p>Automatic location list generation</p></li>
+</ul>
+</section>
+<section id="props">
+<h3>Props<a class="headerlink" href="#props" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Create and manage props with descriptions</p></li>
+<li><p>Assign props to cards with quantities</p></li>
+<li><p>Automatic props list generation</p></li>
+</ul>
+</section>
+</section>
+<section id="email-verification">
+<h2>Email Verification<a class="headerlink" href="#email-verification" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p>Automatic verification email on registration</p></li>
+<li><p>Secure random tokens with 30-day expiration</p></li>
+<li><p>Resend verification capability</p></li>
+<li><p>HTML email templates</p></li>
+</ul>
+</section>
+<section id="account-tiers">
+<h2>Account Tiers<a class="headerlink" href="#account-tiers" title="Link to this heading"></a></h2>
+<p>Three subscription levels managed through Stripe:</p>
+<ul class="simple">
+<li><p><strong>Free</strong>: Single storyboard, up to 100 cards</p></li>
+<li><p><strong>Premium</strong>: Multiple storyboards, up to 1000 cards</p></li>
+<li><p><strong>Pro</strong>: Unlimited storyboards and cards, advanced features</p></li>
+</ul>
+</section>
+<section id="placeholder-images">
+<h2>Placeholder Images<a class="headerlink" href="#placeholder-images" title="Link to this heading"></a></h2>
+<p>Generate grey outline placeholder images for storyboard cards, similar to the
+Final Cut Pro placeholder generator. Provides visual reference for shot
+composition before actual footage is available.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="architecture.html" class="btn btn-neutral float-left" title="Architecture" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="api_reference.html" class="btn btn-neutral float-right" title="API Reference" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Kevin McAleer.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
