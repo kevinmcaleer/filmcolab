@@ -32,12 +32,12 @@ class Storyboard(Base):
 
     # Relationships
     owner = relationship("User", back_populates="storyboards")
-    collaborators = relationship("StoryboardCollaborator", back_populates="storyboard")
-    cards = relationship("Card", back_populates="storyboard")
-    scenes = relationship("Scene", back_populates="storyboard")
-    characters = relationship("Character", back_populates="storyboard")
-    exports = relationship("ExportHistory", back_populates="storyboard")
-    comments = relationship("Comment", back_populates="storyboard")
+    collaborators = relationship("StoryboardCollaborator", back_populates="storyboard", cascade="all, delete-orphan")
+    cards = relationship("Card", back_populates="storyboard", cascade="all, delete-orphan")
+    scenes = relationship("Scene", back_populates="storyboard", cascade="all, delete-orphan")
+    characters = relationship("Character", back_populates="storyboard", cascade="all, delete-orphan")
+    exports = relationship("ExportHistory", back_populates="storyboard", cascade="all, delete-orphan")
+    comments = relationship("Comment", back_populates="storyboard", cascade="all, delete-orphan")
 
 
 class StoryboardCollaborator(Base):

@@ -19,11 +19,12 @@ router = APIRouter(prefix="/storyboards/{storyboard_id}/characters", tags=["char
 async def get_storyboard_with_access(
     storyboard_id: int,
     user: User,
-    db: Session
+    db: Session,
+    require_editor: bool = False
 ) -> Storyboard:
-    """Get storyboard if user has access."""
+    """Get storyboard if user has access (edit access if require_editor)."""
     from app.api.storyboards import get_user_storyboard
-    return await get_user_storyboard(storyboard_id, user, db)
+    return await get_user_storyboard(storyboard_id, user, db, require_editor=require_editor)
 
 
 @router.post("", response_model=CharacterResponse, status_code=status.HTTP_201_CREATED)
@@ -45,7 +46,7 @@ async def create_character(
     Returns:
         Created character
     """
-    await get_storyboard_with_access(storyboard_id, current_user, db)
+    await get_storyboard_with_access(storyboard_id, current_user, db, require_editor=True)
 
     # Check for duplicate character name (case-insensitive) within the storyboard
     existing = db.query(Character).filter(
@@ -158,7 +159,7 @@ async def update_character(
     Returns:
         Updated character
     """
-    await get_storyboard_with_access(storyboard_id, current_user, db)
+    await get_storyboard_with_access(storyboard_id, current_user, db, require_editor=True)
 
     character = db.query(Character).filter(
         Character.id == character_id,
@@ -201,7 +202,7 @@ async def delete_character(
         current_user: Current authenticated user
         db: Database session
     """
-    await get_storyboard_with_access(storyboard_id, current_user, db)
+    await get_storyboard_with_access(storyboard_id, current_user, db, require_editor=True)
 
     character = db.query(Character).filter(
         Character.id == character_id,

@@ -28,6 +28,9 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Refuse to start with insecure configuration
+settings.validate()
+
 # Create FastAPI application
 app = FastAPI(
     title=settings.APP_NAME,

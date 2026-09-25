@@ -77,5 +77,18 @@ class Settings:
     )
     APP_BASE_URL: str = os.getenv("APP_BASE_URL", "http://localhost:8000")
 
+    def validate(self) -> None:
+        """
+        Fail fast on configuration that would make the app insecure.
+
+        An empty JWT_SECRET_KEY means tokens are signed with an empty key,
+        so anyone could forge a login token for any user.
+        """
+        if not self.JWT_SECRET_KEY:
+            raise RuntimeError(
+                "JWT_SECRET_KEY is not set. Set it to a long random value, e.g. "
+                "`python -c \"import secrets; print(secrets.token_urlsafe(48))\"`."
+            )
+
 
 settings = Settings()

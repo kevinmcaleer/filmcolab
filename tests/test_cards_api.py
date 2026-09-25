@@ -406,7 +406,6 @@ class TestCardUpdate:
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
     
-    @pytest.mark.skip(reason="RBAC not implemented")
     def test_viewer_cannot_update(self, client, auth_headers, db, test_user, premium_user):
         """Test that viewer role cannot update cards."""
         from app.models import StoryboardCollaborator, CollaborationRole
@@ -544,7 +543,6 @@ class TestCardDelete:
         assert cards[0].position == 1
         assert cards[1].position == 2
     
-    @pytest.mark.skip(reason="RBAC not implemented")
     def test_viewer_cannot_delete(self, client, auth_headers, db, test_user, premium_user):
         """Test that viewer cannot delete cards."""
         from app.models import StoryboardCollaborator, CollaborationRole

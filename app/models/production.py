@@ -23,7 +23,7 @@ class Location(Base):
 
     # Relationships
     user = relationship("User", back_populates="locations")
-    card_locations = relationship("CardLocation", back_populates="location")
+    card_locations = relationship("CardLocation", back_populates="location", cascade="all, delete-orphan")
 
 
 class CardLocation(Base):
@@ -53,7 +53,7 @@ class Prop(Base):
 
     # Relationships
     user = relationship("User", back_populates="props")
-    card_props = relationship("CardProp", back_populates="prop")
+    card_props = relationship("CardProp", back_populates="prop", cascade="all, delete-orphan")
 
 
 class CardProp(Base):

@@ -236,7 +236,7 @@ function createSceneMarkerElement(scene, number) {
 // Create shot card HTML
 function createShotCardHTML(shot, number) {
     const placeholderUrl = `/api/placeholders/image${shot.camera_direction ? `?camera_direction=${encodeURIComponent(shot.camera_direction)}` : ''}`;
-    const contentPreview = shot.markdown_content ? marked.parse(shot.markdown_content) : '';
+    const contentPreview = shot.markdown_content ? renderMarkdown(shot.markdown_content) : '';
     const missingCameraDir = shot.card_type === 'shot' && !shot.camera_direction;
     const sceneId = shot.parent_card_id || (scenes.find(s => (s.shots || []).some(sh => sh.id === shot.id)) || {}).id;
 
@@ -491,7 +491,7 @@ function createCardElement(card, number) {
     div.dataset.cardId = card.id;
 
     const typeClass = `card-type-${card.card_type}`;
-    const scriptContent = card.markdown_content ? marked.parse(card.markdown_content) : '';
+    const scriptContent = card.markdown_content ? renderMarkdown(card.markdown_content) : '';
 
     // Generate placeholder image URL based on camera direction
     const placeholderUrl = `/api/placeholders/image${card.camera_direction ? `?camera_direction=${encodeURIComponent(card.camera_direction)}` : ''}`;
@@ -947,9 +947,15 @@ function updateStatusBar(warnings, errors) {
 }
 
 function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+    // Escape quotes too: results are also interpolated into attribute values
+    return String(text ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
+// Render user-supplied markdown to sanitized HTML (marked does not sanitize)
+function renderMarkdown(markdown) {
+    return DOMPurify.sanitize(marked.parse(markdown));
 }
 
 // Initialize markdown editor
@@ -1214,15 +1220,8 @@ async function syncMarkdownToCardsRealtime() {
             }
         }
 
-        // Delete extra scenes (and their shots will cascade or be orphaned)
+        // Delete extra scenes (the server deletes their shots with them)
         for (let i = hierarchicalParsed.length; i < scenes.length; i++) {
-            // Delete shots first
-            for (const shot of (scenes[i].shots || [])) {
-                updates.push(apiRequest(`/api/storyboards/${storyboardId}/cards/${shot.id}`, {
-                    method: 'DELETE'
-                }));
-            }
-            // Then delete scene
             updates.push(apiRequest(`/api/storyboards/${storyboardId}/cards/${scenes[i].id}`, {
                 method: 'DELETE'
             }));
