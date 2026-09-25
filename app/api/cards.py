@@ -74,11 +74,12 @@ async def check_card_limit(storyboard: Storyboard, user: User, db: Session) -> N
 async def get_storyboard_with_access(
     storyboard_id: int,
     user: User,
-    db: Session
+    db: Session,
+    require_editor: bool = False
 ) -> Storyboard:
-    """Get storyboard if user has access."""
+    """Get storyboard if user has access (edit access if require_editor)."""
     from app.api.storyboards import get_user_storyboard
-    return await get_user_storyboard(storyboard_id, user, db)
+    return await get_user_storyboard(storyboard_id, user, db, require_editor=require_editor)
 
 
 async def reorder_cards(storyboard_id: int, db: Session) -> None:
@@ -116,7 +117,7 @@ async def create_card(
     Returns:
         Created card
     """
-    storyboard = await get_storyboard_with_access(storyboard_id, current_user, db)
+    storyboard = await get_storyboard_with_access(storyboard_id, current_user, db, require_editor=True)
     await check_card_limit(storyboard, current_user, db)
 
     card_type = CardType(card_data.card_type)
@@ -235,7 +236,7 @@ async def insert_card(
     Returns:
         Created card
     """
-    storyboard = await get_storyboard_with_access(storyboard_id, current_user, db)
+    storyboard = await get_storyboard_with_access(storyboard_id, current_user, db, require_editor=True)
     await check_card_limit(storyboard, current_user, db)
     
     # Find the card to insert after
@@ -409,7 +410,7 @@ async def update_card(
     Returns:
         Updated card
     """
-    await get_storyboard_with_access(storyboard_id, current_user, db)
+    await get_storyboard_with_access(storyboard_id, current_user, db, require_editor=True)
     
     card = db.query(Card).filter(
         Card.id == card_id,
@@ -482,7 +483,7 @@ async def reorder_card(
     Returns:
         Reordered card
     """
-    await get_storyboard_with_access(storyboard_id, current_user, db)
+    await get_storyboard_with_access(storyboard_id, current_user, db, require_editor=True)
     
     card = db.query(Card).filter(
         Card.id == card_id,
@@ -561,7 +562,7 @@ async def delete_card(
         current_user: Current authenticated user
         db: Database session
     """
-    await get_storyboard_with_access(storyboard_id, current_user, db)
+    await get_storyboard_with_access(storyboard_id, current_user, db, require_editor=True)
     
     card = db.query(Card).filter(
         Card.id == card_id,
@@ -607,7 +608,7 @@ async def add_card_image(
     Returns:
         Created card image
     """
-    await get_storyboard_with_access(storyboard_id, current_user, db)
+    await get_storyboard_with_access(storyboard_id, current_user, db, require_editor=True)
     
     # Verify card exists
     card = db.query(Card).filter(
@@ -685,7 +686,7 @@ async def move_card_to_scene(
     Returns:
         Updated card
     """
-    await get_storyboard_with_access(storyboard_id, current_user, db)
+    await get_storyboard_with_access(storyboard_id, current_user, db, require_editor=True)
 
     try:
         card = move_shot_to_scene(
@@ -745,7 +746,7 @@ async def reorder_storyboard_scenes(
     Returns:
         Success message
     """
-    await get_storyboard_with_access(storyboard_id, current_user, db)
+    await get_storyboard_with_access(storyboard_id, current_user, db, require_editor=True)
 
     try:
         reorder_scenes(db, storyboard_id, reorder_data.scene_order)

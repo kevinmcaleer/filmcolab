@@ -22,7 +22,7 @@ class Scene(Base):
 
     # Relationships
     storyboard = relationship("Storyboard", back_populates="scenes")
-    scene_cards = relationship("SceneCard", back_populates="scene")
+    scene_cards = relationship("SceneCard", back_populates="scene", cascade="all, delete-orphan")
 
 
 class SceneCard(Base):

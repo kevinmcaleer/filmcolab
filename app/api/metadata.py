@@ -28,15 +28,19 @@ router = APIRouter(tags=["metadata"])
 # Helper Functions
 # ============================================
 
-async def get_storyboard_with_access(storyboard_id: int, user: User, db: Session) -> Storyboard:
+async def get_storyboard_with_access(
+    storyboard_id: int, user: User, db: Session, require_editor: bool = False
+) -> Storyboard:
     """Get storyboard if user has access."""
     from app.api.storyboards import get_user_storyboard
-    return await get_user_storyboard(storyboard_id, user, db)
+    return await get_user_storyboard(storyboard_id, user, db, require_editor=require_editor)
 
 
-async def get_card_with_access(storyboard_id: int, card_id: int, user: User, db: Session) -> Card:
-    """Get card if user has access to its storyboard."""
-    await get_storyboard_with_access(storyboard_id, user, db)
+async def get_card_with_access(
+    storyboard_id: int, card_id: int, user: User, db: Session, require_editor: bool = False
+) -> Card:
+    """Get card if user has access to its storyboard (edit access if require_editor)."""
+    await get_storyboard_with_access(storyboard_id, user, db, require_editor=require_editor)
     card = db.query(Card).filter(
         Card.id == card_id,
         Card.storyboard_id == storyboard_id
@@ -264,7 +268,7 @@ async def assign_location_to_card(
     db: Session = Depends(get_db)
 ):
     """Assign a location to a card."""
-    await get_card_with_access(storyboard_id, card_id, current_user, db)
+    await get_card_with_access(storyboard_id, card_id, current_user, db, require_editor=True)
 
     # Verify location exists and belongs to user
     location = db.query(Location).filter(
@@ -318,7 +322,7 @@ async def remove_location_from_card(
     db: Session = Depends(get_db)
 ):
     """Remove a location from a card."""
-    await get_card_with_access(storyboard_id, card_id, current_user, db)
+    await get_card_with_access(storyboard_id, card_id, current_user, db, require_editor=True)
 
     card_location = db.query(CardLocation).filter(
         CardLocation.card_id == card_id,
@@ -349,7 +353,7 @@ async def assign_prop_to_card(
     db: Session = Depends(get_db)
 ):
     """Assign a prop to a card."""
-    await get_card_with_access(storyboard_id, card_id, current_user, db)
+    await get_card_with_access(storyboard_id, card_id, current_user, db, require_editor=True)
 
     # Verify prop exists and belongs to user
     prop = db.query(Prop).filter(
@@ -403,7 +407,7 @@ async def remove_prop_from_card(
     db: Session = Depends(get_db)
 ):
     """Remove a prop from a card."""
-    await get_card_with_access(storyboard_id, card_id, current_user, db)
+    await get_card_with_access(storyboard_id, card_id, current_user, db, require_editor=True)
 
     card_prop = db.query(CardProp).filter(
         CardProp.card_id == card_id,
@@ -434,7 +438,7 @@ async def assign_character_to_card(
     db: Session = Depends(get_db)
 ):
     """Assign a character to a card's cast."""
-    await get_card_with_access(storyboard_id, card_id, current_user, db)
+    await get_card_with_access(storyboard_id, card_id, current_user, db, require_editor=True)
 
     # Verify character exists and belongs to storyboard
     character = db.query(Character).filter(
@@ -488,7 +492,7 @@ async def remove_character_from_card(
     db: Session = Depends(get_db)
 ):
     """Remove a character from a card's cast."""
-    await get_card_with_access(storyboard_id, card_id, current_user, db)
+    await get_card_with_access(storyboard_id, card_id, current_user, db, require_editor=True)
 
     card_cast = db.query(CardCast).filter(
         CardCast.card_id == card_id,

@@ -2,7 +2,7 @@
 Tests for email verification functionality.
 """
 import pytest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch, AsyncMock
 from fastapi import status
 
@@ -169,6 +169,28 @@ class TestEmailVerification:
 
         assert success is False
         assert "already verified" in message.lower()
+
+    @pytest.mark.parametrize("days, expected_success", [(1, True), (-1, False)])
+    def test_verify_token_with_timezone_aware_expiry(self, db, days, expected_success):
+        """Postgres returns aware datetimes for timezone=True columns; comparing must not raise."""
+        user = User(
+            email="verify@example.com",
+            username="verifyuser",
+            hashed_password=get_password_hash("password123"),
+            is_active=True,
+            is_verified=False
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+        token = create_verification_token(db, user)
+        # Simulate what the Postgres driver returns (SQLite drops the tzinfo)
+        token.expires_at = datetime.now(timezone.utc) + timedelta(days=days)
+        with patch("app.services.email.get_verification_token", return_value=token):
+            success, message, _ = verify_email_token(db, token.token)
+
+        assert success is expected_success
 
 
 class TestVerificationUrl:

@@ -2,7 +2,7 @@
 Email service for sending verification and notification emails.
 """
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -96,7 +96,12 @@ def verify_email_token(db: Session, token: str) -> tuple[bool, str, Optional[Use
     if verification_token.used_at:
         return False, "Token has already been used", None
 
-    if verification_token.expires_at < datetime.utcnow():
+    # Postgres returns timezone-aware values for DateTime(timezone=True) columns,
+    # SQLite returns naive ones (stored as UTC); compare both as aware UTC.
+    expires_at = verification_token.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at < datetime.now(timezone.utc):
         return False, "Token has expired", None
 
     user = db.query(User).filter(User.id == verification_token.user_id).first()

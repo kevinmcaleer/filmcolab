@@ -8,6 +8,7 @@ import csv
 import io
 import logging
 import re
+from html import escape
 from typing import List, Dict, Any, Optional, Set
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -201,16 +202,16 @@ class ShotListGenerator:
 
         rows = []
         for i, shot in enumerate(shot_list):
-            cast_str = ", ".join(shot.cast) if shot.cast else "-"
-            locations_str = ", ".join(shot.locations) if shot.locations else "-"
-            props_str = ", ".join(f"{p['name']} (x{p['quantity']})" for p in shot.props) if shot.props else "-"
+            cast_str = escape(", ".join(shot.cast)) if shot.cast else "-"
+            locations_str = escape(", ".join(shot.locations)) if shot.locations else "-"
+            props_str = escape(", ".join(f"{p['name']} (x{p['quantity']})" for p in shot.props)) if shot.props else "-"
 
             rows.append(f"""
             <tr>
                 <td>{i + 1}</td>
                 <td><span class="badge bg-secondary">{shot.card_type.upper()}</span></td>
-                <td>{shot.title}</td>
-                <td>{shot.camera_direction or '-'}</td>
+                <td>{escape(shot.title or '')}</td>
+                <td>{escape(shot.camera_direction or '-')}</td>
                 <td>{shot.duration or 0}s</td>
                 <td>{cast_str}</td>
                 <td>{locations_str}</td>
@@ -221,7 +222,7 @@ class ShotListGenerator:
         return f"""
         <div class="shot-list">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h4>Shot List: {storyboard_title}</h4>
+                <h4>Shot List: {escape(storyboard_title)}</h4>
                 <span class="badge bg-primary">{len(shot_list)} shots | {total_duration}s total</span>
             </div>
             <table class="table table-striped table-hover">
@@ -432,13 +433,13 @@ class CallSheetGenerator:
                 continue
 
             # Character header row
-            actor_info = f" ({entry.actor_name})" if entry.actor_name else ""
-            contact_info = f" - {entry.actor_contact}" if entry.actor_contact else ""
+            actor_info = f" ({escape(entry.actor_name)})" if entry.actor_name else ""
+            contact_info = f" - {escape(entry.actor_contact)}" if entry.actor_contact else ""
 
             rows.append(f"""
             <tr class="table-primary">
                 <td colspan="5">
-                    <strong>{entry.character_name}</strong>{actor_info}
+                    <strong>{escape(entry.character_name or '')}</strong>{actor_info}
                     <small class="text-muted">{contact_info}</small>
                     <span class="badge bg-secondary float-end">{len(entry.scenes)} shots | {entry.total_duration}s</span>
                 </td>
@@ -451,8 +452,8 @@ class CallSheetGenerator:
                 <tr>
                     <td class="ps-4">#{scene['position']}</td>
                     <td><span class="badge bg-secondary">{scene['card_type'].upper()}</span></td>
-                    <td>{scene['title']}</td>
-                    <td>{scene['camera_direction'] or '-'}</td>
+                    <td>{escape(scene['title'] or '')}</td>
+                    <td>{escape(scene['camera_direction'] or '-')}</td>
                     <td>{scene['duration']}s</td>
                 </tr>
                 """)
@@ -462,7 +463,7 @@ class CallSheetGenerator:
         return f"""
         <div class="call-sheet">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h4>Call Sheet: {storyboard_title}</h4>
+                <h4>Call Sheet: {escape(storyboard_title)}</h4>
                 <span class="badge bg-primary">{len(entries)} cast | {total_duration}s total</span>
             </div>
             <table class="table table-striped table-hover">
@@ -590,8 +591,8 @@ class PropsListGenerator:
 
             rows.append(f"""
             <tr>
-                <td><strong>{item.prop_name}</strong></td>
-                <td>{item.prop_description or '-'}</td>
+                <td><strong>{escape(item.prop_name or '')}</strong></td>
+                <td>{escape(item.prop_description or '-')}</td>
                 <td class="text-center">{item.total_quantity}</td>
                 <td>{len(item.scenes)}</td>
                 <td><small>{scenes_str}</small></td>
@@ -601,7 +602,7 @@ class PropsListGenerator:
         return f"""
         <div class="props-list">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h4>Props List: {storyboard_title}</h4>
+                <h4>Props List: {escape(storyboard_title)}</h4>
                 <span class="badge bg-primary">{len(items)} props | {total_quantity} total items</span>
             </div>
             <table class="table table-striped table-hover">
@@ -779,8 +780,8 @@ class LocationsListGenerator:
 
             rows.append(f"""
             <tr>
-                <td><strong>{item["name"]}</strong></td>
-                <td>{item["address"] or '-'}</td>
+                <td><strong>{escape(item["name"] or "")}</strong></td>
+                <td>{escape(item["address"] or '-')}</td>
                 <td class="text-center">{len(item["scenes"])}</td>
                 <td class="text-center">{item["total_duration"]}s</td>
                 <td><small>{scenes_str}</small></td>
@@ -790,7 +791,7 @@ class LocationsListGenerator:
         return f"""
         <div class="locations-list">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h4>Locations: {storyboard_title}</h4>
+                <h4>Locations: {escape(storyboard_title)}</h4>
                 <span class="badge bg-success">{len(items)} locations | {total_duration}s total</span>
             </div>
             <table class="table table-striped table-hover">

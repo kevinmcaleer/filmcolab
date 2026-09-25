@@ -67,7 +67,8 @@ async def get_user_storyboard(
     storyboard_id: int,
     user: User,
     db: Session,
-    require_owner: bool = False
+    require_owner: bool = False,
+    require_editor: bool = False
 ) -> Storyboard:
     """
     Get a storyboard that the user owns or has access to.
@@ -77,6 +78,7 @@ async def get_user_storyboard(
         user: Current user
         db: Database session
         require_owner: If True, user must be the owner
+        require_editor: If True, collaborators with the VIEWER role are rejected
         
     Returns:
         Storyboard
@@ -112,6 +114,12 @@ async def get_user_storyboard(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access denied"
+        )
+
+    if require_editor and collaborator.role == CollaborationRole.VIEWER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Viewers cannot modify this storyboard"
         )
     
     return storyboard

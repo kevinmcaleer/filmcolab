@@ -2,7 +2,7 @@
 Card models.
 """
 from sqlalchemy import Column, Integer, String, DateTime, Text, Enum, ForeignKey, Boolean
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import relationship, backref
 from sqlalchemy.sql import func
 import enum
 
@@ -35,13 +35,14 @@ class Card(Base):
 
     # Relationships
     storyboard = relationship("Storyboard", back_populates="cards")
-    parent_card = relationship("Card", remote_side=[id], backref="child_cards")
-    images = relationship("CardImage", back_populates="card")
-    cast = relationship("CardCast", back_populates="card")
-    locations = relationship("CardLocation", back_populates="card")
-    props = relationship("CardProp", back_populates="card")
-    versions = relationship("CardVersion", back_populates="card")
-    comments = relationship("CardComment", back_populates="card")
+    # Deleting a scene deletes its shots (no delete-orphan: shots are re-parented by column)
+    parent_card = relationship("Card", remote_side=[id], backref=backref("child_cards", cascade="all"))
+    images = relationship("CardImage", back_populates="card", cascade="all, delete-orphan")
+    cast = relationship("CardCast", back_populates="card", cascade="all, delete-orphan")
+    locations = relationship("CardLocation", back_populates="card", cascade="all, delete-orphan")
+    props = relationship("CardProp", back_populates="card", cascade="all, delete-orphan")
+    versions = relationship("CardVersion", back_populates="card", cascade="all, delete-orphan")
+    comments = relationship("CardComment", back_populates="card", cascade="all, delete-orphan")
 
 
 class CardImage(Base):

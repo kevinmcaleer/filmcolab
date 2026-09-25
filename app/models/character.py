@@ -24,8 +24,8 @@ class Character(Base):
     # Relationships
     user = relationship("User", back_populates="characters")
     storyboard = relationship("Storyboard", back_populates="characters")
-    character_actors = relationship("CharacterActor", back_populates="character")
-    card_cast = relationship("CardCast", back_populates="character")
+    character_actors = relationship("CharacterActor", back_populates="character", cascade="all, delete-orphan")
+    card_cast = relationship("CardCast", back_populates="character", cascade="all, delete-orphan")
 
 
 class Actor(Base):
@@ -42,7 +42,7 @@ class Actor(Base):
 
     # Relationships
     user = relationship("User", back_populates="actors")
-    character_actors = relationship("CharacterActor", back_populates="actor")
+    character_actors = relationship("CharacterActor", back_populates="actor", cascade="all, delete-orphan")
 
 
 class CharacterActor(Base):
