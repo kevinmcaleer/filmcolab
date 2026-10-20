@@ -63,6 +63,27 @@ async def check_storyboard_limit(user: User, db: Session) -> None:
     # Pro account has unlimited storyboards
 
 
+def get_storyboard_role(
+    storyboard: Storyboard,
+    user: User,
+    db: Session
+) -> Optional[CollaborationRole]:
+    """
+    Return the user's role on a storyboard: OWNER, EDITOR, VIEWER, or None for no access.
+
+    Synchronous and exception-free so both REST dependencies and WebSocket
+    handlers can share the same access rule.
+    """
+    if storyboard.user_id == user.id:
+        return CollaborationRole.OWNER
+
+    collaborator = db.query(StoryboardCollaborator).filter(
+        StoryboardCollaborator.storyboard_id == storyboard.id,
+        StoryboardCollaborator.user_id == user.id
+    ).first()
+    return collaborator.role if collaborator else None
+
+
 async def get_user_storyboard(
     storyboard_id: int,
     user: User,
@@ -94,8 +115,8 @@ async def get_user_storyboard(
             detail="Storyboard not found"
         )
     
-    # Check if user is owner
-    if storyboard.user_id == user.id:
+    role = get_storyboard_role(storyboard, user, db)
+    if role == CollaborationRole.OWNER:
         return storyboard
     
     if require_owner:
@@ -104,19 +125,13 @@ async def get_user_storyboard(
             detail="Only the owner can perform this action"
         )
     
-    # Check if user is a collaborator
-    collaborator = db.query(StoryboardCollaborator).filter(
-        StoryboardCollaborator.storyboard_id == storyboard_id,
-        StoryboardCollaborator.user_id == user.id
-    ).first()
-    
-    if not collaborator:
+    if role is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access denied"
         )
 
-    if require_editor and collaborator.role == CollaborationRole.VIEWER:
+    if require_editor and role == CollaborationRole.VIEWER:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Viewers cannot modify this storyboard"
