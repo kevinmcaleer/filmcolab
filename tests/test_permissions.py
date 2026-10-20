@@ -136,3 +136,91 @@ class TestEditorCanWrite:
         response = client.post(f"/api/storyboards/{sb.id}/cards/{shot.id}/cast",
                                headers=auth_headers, json={"character_id": character.id})
         assert response.status_code == status.HTTP_201_CREATED
+
+
+def _token(client, username, password):
+    response = client.post("/api/auth/login", json={"username": username, "password": password})
+    return response.json()["access_token"]
+
+
+@pytest.fixture
+def socket_db(monkeypatch):
+    """WebSocket handlers open their own sessions; point them at the test database."""
+    from app.api import websocket as websocket_module
+    from tests.conftest import TestingSessionLocal
+    monkeypatch.setattr(websocket_module, "SessionLocal", TestingSessionLocal)
+
+
+SOCKET_PATHS = ["/ws/storyboard/{id}", "/ws/teleprompter/{id}"]
+
+
+def _assert_joined(ws, path):
+    """Prove the socket was admitted to the room."""
+    if path.startswith("/ws/teleprompter"):
+        assert ws.receive_json()["type"] == "connection_count"
+    ws.send_json({"type": "ping"})
+    assert ws.receive_json()["type"] == "pong"
+
+
+def _close_code(client, url):
+    """Connect and return the close code the server refuses with."""
+    from starlette.websockets import WebSocketDisconnect
+    with pytest.raises(WebSocketDisconnect) as refused:
+        with client.websocket_connect(url) as ws:
+            ws.receive_json()
+    return refused.value.code
+
+
+@pytest.mark.usefixtures("socket_db")
+class TestWebSocketAccess:
+    """Owners and collaborators of every role may join the live sockets; nobody else may."""
+
+    @pytest.mark.parametrize("path", SOCKET_PATHS)
+    @pytest.mark.parametrize("role", [CollaborationRole.EDITOR, CollaborationRole.VIEWER])
+    def test_collaborator_can_connect(self, client, db, premium_user, test_user, path, role):
+        sb, *_ = _shared_storyboard(db, premium_user, test_user, role)
+        token = _token(client, "testuser", "testpassword123")
+        with client.websocket_connect(f"{path.format(id=sb.id)}?token={token}") as ws:
+            _assert_joined(ws, path)
+
+    @pytest.mark.parametrize("path", SOCKET_PATHS)
+    def test_owner_can_connect(self, client, viewer_board, path):
+        sb, *_ = viewer_board
+        token = _token(client, "premiumuser", "premium123")
+        with client.websocket_connect(f"{path.format(id=sb.id)}?token={token}") as ws:
+            _assert_joined(ws, path)
+
+    @pytest.mark.parametrize("path", SOCKET_PATHS)
+    def test_non_collaborator_is_refused(self, client, viewer_board, pro_user, path):
+        sb, *_ = viewer_board
+        token = _token(client, "prouser", "pro123")
+        assert _close_code(client, f"{path.format(id=sb.id)}?token={token}") == 4003
+
+    @pytest.mark.parametrize("path", SOCKET_PATHS)
+    def test_unknown_storyboard_is_refused(self, client, test_user, path):
+        token = _token(client, "testuser", "testpassword123")
+        assert _close_code(client, f"{path.format(id=99999)}?token={token}") == 4004
+
+    @pytest.mark.parametrize("path", SOCKET_PATHS)
+    def test_bad_token_is_refused(self, client, viewer_board, path):
+        sb, *_ = viewer_board
+        assert _close_code(client, f"{path.format(id=sb.id)}?token=not-a-jwt") == 4001
+
+    def test_teleprompter_controls_relay_between_owner_and_viewer(self, client, viewer_board):
+        sb, *_ = viewer_board
+        owner_token = _token(client, "premiumuser", "premium123")
+        viewer_token = _token(client, "testuser", "testpassword123")
+        url = f"/ws/teleprompter/{sb.id}?token="
+        with client.websocket_connect(url + owner_token) as owner:
+            assert owner.receive_json() == {"type": "connection_count", "count": 1}
+            with client.websocket_connect(url + viewer_token) as phone:
+                assert phone.receive_json() == {"type": "connection_count", "count": 2}
+                assert owner.receive_json() == {"type": "connection_count", "count": 2}
+
+                phone.send_json({"type": "control", "control": "play", "value": True})
+                relayed = owner.receive_json()
+                assert (relayed["type"], relayed["control"], relayed["value"]) == ("teleprompter_control", "play", True)
+
+                owner.send_json({"type": "control", "control": "speed", "value": 80})
+                relayed = phone.receive_json()
+                assert (relayed["control"], relayed["value"]) == ("speed", 80)

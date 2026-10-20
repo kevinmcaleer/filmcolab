@@ -14,10 +14,11 @@ function readStaticScript(name) {
     return fs.readFileSync(path.join(ROOT, 'app', 'static', 'js', name), 'utf8');
 }
 
-// Builds a window from the template, applies `stubs` as globals, then runs each script
+// Builds a window from the template, applies `stubs` as globals and calls `setup(window)`,
+// then runs each script
 // as a classic <script> so top-level let/const stay reachable through window.eval.
 // Scripts run after DOMContentLoaded, so page bootstrap listeners do not fire.
-function loadPage({ template, context = {}, scripts, stubs = {}, url = 'http://localhost/' }) {
+function loadPage({ template, context = {}, scripts, stubs = {}, setup = () => {}, url = 'http://localhost/' }) {
     const dom = new JSDOM(renderTemplate(template, context), {
         url,
         runScripts: 'dangerously',
@@ -26,6 +27,7 @@ function loadPage({ template, context = {}, scripts, stubs = {}, url = 'http://l
     });
     const { window } = dom;
     Object.assign(window, stubs);
+    setup(window);
     const errors = [];
     window.addEventListener('error', (event) => errors.push(event.error));
     for (const script of scripts) {
