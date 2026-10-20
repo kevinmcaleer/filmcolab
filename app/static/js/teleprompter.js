@@ -8,7 +8,12 @@ let isPlaying = false;
 let isMirrored = false;
 let scrollSpeed = 50; // pixels per second
 let fontSize = 48;
-let scrollPosition = 0;
+// Every device lays the script out in a column of this many virtual px and scales
+// it to its screen, so line breaks and positions match between laptop and phone.
+const VIRTUAL_WIDTH = 900;
+// The reading guide sits this far down the screen (matches .reading-guide in CSS)
+const READING_GUIDE_RATIO = 0.4;
+let scrollPosition = 0; // virtual px of script that have passed the reading guide
 let animationId = null;
 let lastTimestamp = null;
 let mouseTimeout = null;
@@ -27,6 +32,7 @@ let isRemoteUpdate = false; // Flag to prevent broadcast loops
 
 // Initialize on load
 document.addEventListener('DOMContentLoaded', async () => {
+    layoutStage();
     loadUserPreferences();
     await loadDialogue();
     setupKeyboardShortcuts();
@@ -174,8 +180,7 @@ async function renderContent(scenes = null) {
     document.getElementById('teleprompter-content').innerHTML = html;
 
     // Reset scroll position when changing shots
-    scrollPosition = 0;
-    document.getElementById('teleprompter-container').scrollTop = 0;
+    setScrollPosition(0);
 }
 
 // Select a specific shot
@@ -326,13 +331,10 @@ function scrollStep(timestamp) {
     const delta = (timestamp - lastTimestamp) / 1000; // seconds
     lastTimestamp = timestamp;
 
-    scrollPosition += scrollSpeed * delta;
-
-    const container = document.getElementById('teleprompter-container');
-    container.scrollTop = scrollPosition;
+    setScrollPosition(scrollPosition + scrollSpeed * delta);
 
     // Check if we've reached the end
-    if (scrollPosition >= container.scrollHeight - container.clientHeight) {
+    if (scrollPosition >= maxScrollPosition()) {
         togglePlay(); // Stop at end
         return;
     }
@@ -340,10 +342,41 @@ function scrollStep(timestamp) {
     animationId = requestAnimationFrame(scrollStep);
 }
 
+// Furthest position: the last line has passed the reading guide
+function maxScrollPosition() {
+    return document.getElementById('teleprompter-content').offsetHeight;
+}
+
+// Move the script to a virtual position (clamped to the script) and redraw
+function setScrollPosition(position) {
+    scrollPosition = Math.min(Math.max(position, 0), maxScrollPosition());
+    layoutStage();
+}
+
+// CSS transform that shrinks the virtual column to fit narrow screens (wider
+// screens show it at its natural size, centred) and puts the line at
+// `position` under the reading guide. Mirroring flips it in place.
+function stageTransform(viewportWidth, viewportHeight, position, mirrored) {
+    const scale = Math.min(1, viewportWidth / VIRTUAL_WIDTH);
+    const guideY = viewportHeight * READING_GUIDE_RATIO;
+    const scaleX = mirrored ? -scale : scale;
+    return `translateY(${guideY}px) scale(${scaleX}, ${scale}) translateY(${-position}px)`;
+}
+
+// Apply the current scale, position and mirroring to the script column
+function layoutStage() {
+    const container = document.getElementById('teleprompter-container');
+    const content = document.getElementById('teleprompter-content');
+    content.style.transform = stageTransform(
+        container.clientWidth, container.clientHeight, scrollPosition, isMirrored
+    );
+}
+
+window.addEventListener('resize', layoutStage);
+
 // Restart from beginning
 function restart() {
-    scrollPosition = 0;
-    document.getElementById('teleprompter-container').scrollTop = 0;
+    setScrollPosition(0);
     broadcastControl('restart', true);
     if (!isPlaying) {
         togglePlay();
@@ -423,6 +456,7 @@ function toggleMirror() {
         content.classList.remove('mirrored');
         btn.classList.remove('active');
     }
+    layoutStage();
     broadcastControl('mirror', isMirrored);
 }
 
@@ -626,8 +660,7 @@ function applyRemoteControl(control, value) {
             }
             break;
         case 'restart':
-            scrollPosition = 0;
-            document.getElementById('teleprompter-container').scrollTop = 0;
+            setScrollPosition(0);
             break;
         case 'mirror':
             if (value !== isMirrored) {
