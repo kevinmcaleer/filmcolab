@@ -1476,7 +1476,11 @@ function initializeWebSocket() {
 
         websocket.onclose = (event) => {
             console.log('WebSocket disconnected:', event.code, event.reason);
-            updateConnectionStatus(false);
+            const refusal = wsRefusalReason(event.code);
+            updateConnectionStatus(false, refusal);
+            if (refusal) {
+                return;
+            }
 
             // Attempt to reconnect
             if (wsReconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
@@ -1565,7 +1569,7 @@ function handleCardReordered(cardId, newPosition, userId) {
     loadCards();
 }
 
-function updateConnectionStatus(connected) {
+function updateConnectionStatus(connected, refusal = null) {
     // Update UI to show connection status
     let statusEl = document.getElementById('ws-status');
     if (!statusEl) {
@@ -1587,6 +1591,10 @@ function updateConnectionStatus(connected) {
         if (connected) {
             statusEl.className = 'badge bg-success ms-2';
             statusEl.innerHTML = '<i class="bi bi-wifi"></i> Live';
+        } else if (refusal) {
+            statusEl.className = 'badge bg-danger ms-2';
+            statusEl.innerHTML = '<i class="bi bi-wifi-off"></i> ';
+            statusEl.append(refusal);
         } else {
             statusEl.className = 'badge bg-secondary ms-2';
             statusEl.innerHTML = '<i class="bi bi-wifi-off"></i> Offline';

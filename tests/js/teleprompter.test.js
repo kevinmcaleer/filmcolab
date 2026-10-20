@@ -1,18 +1,36 @@
 const { test, describe, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { loadPage } = require('./helpers');
 
-async function loadTeleprompter(stubs = {}) {
+class FakeWebSocket {
+    static OPEN = 1;
+    constructor(url) {
+        this.url = url;
+        this.readyState = FakeWebSocket.OPEN;
+        this.sent = [];
+        FakeWebSocket.last = this;
+    }
+    send(message) { this.sent.push(JSON.parse(message)); }
+    close() {}
+}
+
+async function loadTeleprompter({ signedIn = true, stubs = {} } = {}) {
     return loadPage({
         template: 'teleprompter.html',
         context: { storyboard_id: 42, app_version: 'test' },
-        scripts: ['teleprompter.js'],
+        scripts: ['app.js', 'teleprompter.js'],
         stubs: {
-            requireAuth: () => true,
-            apiRequest: async () => ({ scenes: [] }),
             requestAnimationFrame: () => 1,
             cancelAnimationFrame: () => {},
+            WebSocket: FakeWebSocket,
             ...stubs,
+        },
+        setup: (window) => {
+            if (signedIn) {
+                window.localStorage.setItem('auth_token', 'test-token');
+            }
         },
     });
 }
@@ -31,7 +49,7 @@ describe('page bootstrap', () => {
     });
 
     test('stops when the user is not authenticated', async () => {
-        await assert.rejects(loadTeleprompter({ requireAuth: () => false }), /Not authenticated/);
+        await assert.rejects(loadTeleprompter({ signedIn: false }), /Not authenticated/);
     });
 });
 
@@ -168,14 +186,124 @@ describe('applyRemoteControl', () => {
     });
 
     test('remote updates are not broadcast back', () => {
-        const sent = [];
-        window.eval('ws = { readyState: WebSocket.OPEN, send: (m) => sentMessages.push(m) }');
-        window.sentMessages = sent;
+        window.connectWebSocket();
+        const socket = FakeWebSocket.last;
         window.handleWebSocketMessage({ type: 'teleprompter_control', control: 'speed', value: 80 });
         assert.equal(window.eval('scrollSpeed'), 80);
-        assert.equal(sent.length, 0);
+        assert.equal(socket.sent.length, 0);
         window.updateSpeed(90);
-        assert.equal(sent.length, 1);
-        assert.deepEqual(JSON.parse(sent[0]), { type: 'control', control: 'speed', value: 90 });
+        assert.deepEqual(socket.sent, [{ type: 'control', control: 'speed', value: 90 }]);
+    });
+});
+
+describe('connection', () => {
+    let window;
+    beforeEach(async () => { window = await loadTeleprompter(); });
+
+    test('connects to the storyboard teleprompter room with the auth token', () => {
+        window.connectWebSocket();
+        assert.equal(FakeWebSocket.last.url, 'ws://localhost/ws/teleprompter/42?token=test-token');
+    });
+
+    for (const [code, reason] of [[4001, 'Not signed in'], [4003, 'Access denied'], [4004, 'Storyboard not found']]) {
+        test(`stops reconnecting and shows "${reason}" after close code ${code}`, () => {
+            window.connectWebSocket();
+            FakeWebSocket.last.onclose({ code, reason: '' });
+            const indicator = window.document.getElementById('connection-indicator');
+            assert.ok(indicator.classList.contains('refused'));
+            assert.equal(window.document.getElementById('connection-count').textContent, reason);
+            assert.equal(window.eval('wsReconnectTimeout'), null);
+        });
+    }
+
+    test('reconnects after an ordinary disconnect', () => {
+        window.connectWebSocket();
+        FakeWebSocket.last.onclose({ code: 1006, reason: '' });
+        assert.notEqual(window.eval('wsReconnectTimeout'), null);
+        window.clearTimeout(window.eval('wsReconnectTimeout'));
+    });
+});
+
+describe('shared virtual layout', () => {
+    let window;
+    let container;
+    let content;
+    beforeEach(async () => {
+        window = await loadTeleprompter();
+        container = window.document.getElementById('teleprompter-container');
+        content = window.document.getElementById('teleprompter-content');
+    });
+
+    function setViewport(width, height) {
+        Object.defineProperty(container, 'clientWidth', { value: width, configurable: true });
+        Object.defineProperty(container, 'clientHeight', { value: height, configurable: true });
+    }
+
+    function setScriptHeight(height) {
+        Object.defineProperty(content, 'offsetHeight', { value: height, configurable: true });
+    }
+
+    test('the virtual column matches the CSS column width', () => {
+        const css = fs.readFileSync(path.join(__dirname, '..', '..', 'app/static/css/teleprompter.css'), 'utf8');
+        const rule = css.match(/\.teleprompter-content \{([^}]*)\}/)[1];
+        const width = Number(rule.match(/\bwidth:\s*(\d+)px/)[1]);
+        assert.equal(window.eval('VIRTUAL_WIDTH'), width);
+    });
+
+    test('narrow screens shrink the column to fit their width', () => {
+        assert.equal(
+            window.stageTransform(450, 1000, 0, false),
+            'translateY(400px) scale(0.5, 0.5) translateY(0px)'
+        );
+    });
+
+    test('wide screens show the column at its natural size', () => {
+        assert.equal(
+            window.stageTransform(1440, 900, 0, false),
+            'translateY(360px) scale(1, 1) translateY(0px)'
+        );
+    });
+
+    test('the same position puts the same line under the reading guide on any screen', () => {
+        // Screen y of virtual y=1000 when position=1000 must equal the guide line
+        for (const [width, height] of [[1440, 900], [390, 844], [844, 390]]) {
+            const scale = Math.min(1, width / 900);
+            const transform = window.stageTransform(width, height, 1000, false);
+            const [guideY, , , shift] = transform.match(/-?[\d.]+/g).map(Number);
+            assert.equal(guideY + scale * (1000 + shift), height * 0.4);
+        }
+    });
+
+    test('mirroring flips horizontally without losing the scale', () => {
+        assert.equal(
+            window.stageTransform(450, 1000, 120, true),
+            'translateY(400px) scale(-0.5, 0.5) translateY(-120px)'
+        );
+    });
+
+    test('toggling mirror re-applies the composed transform', () => {
+        setViewport(450, 1000);
+        window.toggleMirror();
+        assert.equal(content.style.transform, 'translateY(400px) scale(-0.5, 0.5) translateY(0px)');
+        assert.ok(content.classList.contains('mirrored'));
+    });
+
+    test('scroll position is clamped to the script and applied to the column', () => {
+        setViewport(450, 1000);
+        setScriptHeight(2000);
+        window.setScrollPosition(500);
+        assert.equal(window.eval('scrollPosition'), 500);
+        assert.equal(content.style.transform, 'translateY(400px) scale(0.5, 0.5) translateY(-500px)');
+        window.setScrollPosition(-50);
+        assert.equal(window.eval('scrollPosition'), 0);
+        window.setScrollPosition(5000);
+        assert.equal(window.eval('scrollPosition'), 2000);
+    });
+
+    test('changing font size keeps the virtual position', () => {
+        setScriptHeight(2000);
+        window.setScrollPosition(700);
+        window.applyRemoteControl('fontSize', 64);
+        assert.equal(window.eval('scrollPosition'), 700);
     });
 });

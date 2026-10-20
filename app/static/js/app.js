@@ -124,6 +124,18 @@ function formatDuration(seconds) {
     return `${mins}m ${secs}s`;
 }
 
+// Close codes the server uses to refuse a WebSocket; reconnecting cannot succeed
+const WS_REFUSAL_REASONS = {
+    4001: 'Not signed in',
+    4003: 'Access denied',
+    4004: 'Storyboard not found'
+};
+
+// Human-readable reason for a refused WebSocket, or null if reconnecting may help
+function wsRefusalReason(closeCode) {
+    return WS_REFUSAL_REASONS[closeCode] || null;
+}
+
 // Check authentication on protected pages
 function requireAuth() {
     if (!isAuthenticated()) {
