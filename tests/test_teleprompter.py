@@ -84,6 +84,9 @@ class TestTeleprompterMarkup:
         "btn-fullscreen",
         "connection-indicator",
         "connection-count",
+        "btn-display",
+        "display-overlay",
+        "btn-show-controls",
     ])
     def test_has_element(self, page_html, element_id):
         assert f'id="{element_id}"' in page_html

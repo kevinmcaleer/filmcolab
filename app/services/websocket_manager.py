@@ -4,7 +4,8 @@ Manages connections per storyboard room and broadcasts updates.
 """
 import json
 import logging
-from typing import Dict, Set
+from datetime import datetime, timezone
+from typing import Any, Dict, Set
 from fastapi import WebSocket
 
 logger = logging.getLogger(__name__)
@@ -174,12 +175,18 @@ class ConnectionManager:
         return 0
 
 
+# Controls whose latest value makes up a teleprompter room's state
+TELEPROMPTER_STATE_CONTROLS = {"speed", "fontSize", "shot", "play", "mirror", "position"}
+
+
 class TeleprompterManager:
     """Manages WebSocket connections for teleprompter remote control."""
 
     def __init__(self):
         # Maps storyboard_id -> set of active teleprompter WebSocket connections
         self.active_connections: Dict[int, Set[WebSocket]] = {}
+        # Maps storyboard_id -> latest value of each control, sent to devices that join
+        self.room_state: Dict[int, Dict[str, Any]] = {}
 
     async def connect(self, websocket: WebSocket, storyboard_id: int, user_id: int):
         """Add an already accepted teleprompter WebSocket to the storyboard's room."""
@@ -189,6 +196,12 @@ class TeleprompterManager:
         self.active_connections[storyboard_id].add(websocket)
         logger.info(f"Teleprompter: User {user_id} connected to storyboard {storyboard_id}")
 
+        # Bring the new device up to date; an empty state asks it to seed the room
+        await websocket.send_json({
+            "type": "teleprompter_state",
+            "state": self.room_state.get(storyboard_id, {})
+        })
+
         # Notify all clients of the new connection count
         await self.broadcast_connection_count(storyboard_id)
 
@@ -196,11 +209,25 @@ class TeleprompterManager:
         """Remove a teleprompter WebSocket connection."""
         if storyboard_id in self.active_connections:
             self.active_connections[storyboard_id].discard(websocket)
-
-            if not self.active_connections[storyboard_id]:
-                del self.active_connections[storyboard_id]
+            self._forget_room_if_empty(storyboard_id)
 
         logger.info(f"Teleprompter: User {user_id} disconnected from storyboard {storyboard_id}")
+
+    def _forget_room_if_empty(self, storyboard_id: int):
+        """Drop a room and its state once its last device has gone."""
+        if not self.active_connections.get(storyboard_id):
+            self.active_connections.pop(storyboard_id, None)
+            self.room_state.pop(storyboard_id, None)
+
+    def record_control(self, storyboard_id: int, control_type: str, value: Any):
+        """Remember a control's latest value for devices that join later."""
+        state = self.room_state.setdefault(storyboard_id, {})
+        if control_type in TELEPROMPTER_STATE_CONTROLS:
+            state[control_type] = value
+        # A new shot or a restart starts reading from the top
+        if control_type in ("shot", "restart"):
+            state["position"] = 0
+        state["updated_at"] = datetime.now(timezone.utc).isoformat()
 
     async def broadcast(
         self,
@@ -226,6 +253,8 @@ class TeleprompterManager:
 
         for conn in disconnected:
             self.active_connections[storyboard_id].discard(conn)
+        if disconnected:
+            self._forget_room_if_empty(storyboard_id)
 
     async def broadcast_connection_count(self, storyboard_id: int):
         """Broadcast the current connection count to all clients."""
@@ -243,7 +272,8 @@ class TeleprompterManager:
         user_id: int,
         exclude: WebSocket = None
     ):
-        """Broadcast a teleprompter control change."""
+        """Record a teleprompter control change and broadcast it."""
+        self.record_control(storyboard_id, control_type, value)
         await self.broadcast(storyboard_id, {
             "type": "teleprompter_control",
             "control": control_type,

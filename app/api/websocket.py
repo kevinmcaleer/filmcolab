@@ -153,6 +153,10 @@ async def teleprompter_websocket(
     - ping: {type: "ping"}
 
     Message types received:
+    - teleprompter_state: Sent once on connect: {type, state: {speed, fontSize,
+      shot, play, mirror, position, updated_at}} with the latest value of each
+      control in the room. An empty state means the room is new and the client
+      should seed it with its own preferences.
     - connection_count: Number of connected teleprompter clients
     - teleprompter_control: Control change from another client
     - pong: Response to ping

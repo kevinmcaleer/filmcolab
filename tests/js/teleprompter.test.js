@@ -16,8 +16,9 @@ class FakeWebSocket {
     close() {}
 }
 
-async function loadTeleprompter({ signedIn = true, stubs = {} } = {}) {
+async function loadTeleprompter({ signedIn = true, stubs = {}, url } = {}) {
     return loadPage({
+        url,
         template: 'teleprompter.html',
         context: { storyboard_id: 42, app_version: 'test' },
         scripts: ['app.js', 'teleprompter.js'],
@@ -474,5 +475,134 @@ describe('rewind and position sync', () => {
         assert.equal(window.eval('isDriver'), false);
         wheel(-10);
         assert.equal(window.eval('isDriver'), true);
+    });
+});
+
+describe('joining a room', () => {
+    let window;
+    let socket;
+    beforeEach(async () => {
+        window = await loadTeleprompter();
+        const content = window.document.getElementById('teleprompter-content');
+        Object.defineProperty(content, 'offsetHeight', { value: 5000, configurable: true });
+        window.eval(`allShots = [1, 2, 3, 4].map(n => ({ id: n, title: 'Shot ' + n, sceneTitle: 'S', markdown_content: '' }));
+            populateShotSelector();`);
+        window.apiRequest = async () => ({ scenes: [] });
+        window.connectWebSocket();
+        socket = FakeWebSocket.last;
+    });
+
+    test('a late joiner takes the room state: shot, font, speed, position and playback', async () => {
+        await window.applyTeleprompterState({ shot: '2', fontSize: 72, speed: 90, mirror: true, position: 1200, play: true });
+        assert.equal(window.eval('selectedShotIndex'), 2);
+        assert.equal(window.eval('fontSize'), 72);
+        assert.equal(window.eval('scrollSpeed'), 90);
+        assert.equal(window.eval('isMirrored'), true);
+        assert.equal(window.eval('scrollPosition'), 1200, 'position survives the shot re-render');
+        assert.equal(window.eval('isPlaying'), true);
+        assert.equal(window.eval('isDriver'), false);
+        assert.deepEqual(socket.sent, [], 'nothing is echoed back');
+    });
+
+    test('the room state replaces this device\'s saved preferences', async () => {
+        window.localStorage.setItem('teleprompter_prefs_42', JSON.stringify({ scrollSpeed: 30, fontSize: 40, selectedShotIndex: 0 }));
+        await window.applyTeleprompterState({ speed: 90, fontSize: 72, shot: 'all' });
+        const saved = JSON.parse(window.localStorage.getItem('teleprompter_prefs_42'));
+        assert.deepEqual(saved, { scrollSpeed: 90, fontSize: 72, selectedShotIndex: -1 });
+    });
+
+    test('the first device seeds an empty room with its own preferences', async () => {
+        window.eval('scrollSpeed = 70; fontSize = 64; selectedShotIndex = 1;');
+        await window.applyTeleprompterState({});
+        assert.deepEqual(socket.sent.map(m => [m.control, m.value]), [
+            ['speed', 70], ['fontSize', 64], ['mirror', false], ['shot', 1],
+        ]);
+        assert.equal(window.eval('isDriver'), true);
+    });
+
+    test('the snapshot message is handled', async () => {
+        window.handleWebSocketMessage({ type: 'teleprompter_state', state: { speed: 110 } });
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(window.eval('scrollSpeed'), 110);
+    });
+});
+
+describe('display mode', () => {
+    async function loadDisplay(stubs = {}) {
+        const window = await loadTeleprompter({
+            url: 'http://localhost/storyboards/42/teleprompter?mode=display',
+            stubs,
+        });
+        window.setupDisplayMode();
+        window.setupKeyboardShortcuts();
+        window.connectWebSocket();
+        return window;
+    }
+
+    test('?mode=display hides the controls and shows only the script', async () => {
+        const window = await loadDisplay();
+        assert.equal(window.eval('isDisplayMode'), true);
+        assert.ok(window.document.body.classList.contains('display-mode'));
+        assert.ok(!window.document.body.classList.contains('show-cursor'));
+    });
+
+    test('the controller page is not in display mode', async () => {
+        const window = await loadTeleprompter();
+        assert.equal(window.eval('isDisplayMode'), false);
+    });
+
+    test('a tap reveals the Exit overlay', async () => {
+        const window = await loadDisplay();
+        window.document.body.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+        assert.ok(window.document.body.classList.contains('overlay-revealed'));
+        window.clearTimeout(window.eval('displayOverlayTimeout'));
+    });
+
+    test('keyboard shortcuts other than Esc are ignored', async () => {
+        const window = await loadDisplay();
+        window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+        window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+        assert.equal(window.eval('isPlaying'), false);
+        assert.equal(window.eval('scrollSpeed'), 50);
+    });
+
+    test('a display never broadcasts its clock', async () => {
+        const window = await loadDisplay();
+        const content = window.document.getElementById('teleprompter-content');
+        Object.defineProperty(content, 'offsetHeight', { value: 5000, configurable: true });
+        window.handleWebSocketMessage({ type: 'teleprompter_control', control: 'play', value: true });
+        window.eval('isDriver = true');
+        window.scrollStep(1000);
+        window.scrollStep(1500);
+        assert.deepEqual(FakeWebSocket.last.sent, []);
+    });
+
+    test('playing keeps the screen awake and pausing lets it sleep', async () => {
+        const requests = [];
+        let released = 0;
+        const window = await loadDisplay();
+        Object.defineProperty(window.navigator, 'wakeLock', {
+            value: { request: async (type) => { requests.push(type); return { release: async () => { released++; } }; } },
+        });
+        window.setPlaying(true);
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.deepEqual(requests, ['screen']);
+        window.setPlaying(false);
+        assert.equal(released, 1);
+    });
+
+    test('without the Wake Lock API playback still works', async () => {
+        const window = await loadDisplay();
+        window.setPlaying(true);
+        assert.equal(window.eval('isPlaying'), true);
+    });
+
+    test('the controller never takes a wake lock', async () => {
+        const window = await loadTeleprompter();
+        const requests = [];
+        Object.defineProperty(window.navigator, 'wakeLock', { value: { request: async (t) => { requests.push(t); } } });
+        window.setPlaying(true);
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.deepEqual(requests, []);
     });
 });

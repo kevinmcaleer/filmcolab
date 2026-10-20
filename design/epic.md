@@ -493,6 +493,7 @@ MarkdownFilm includes a teleprompter mode for reading dialogue during filming.
 
 ## URL
 `/storyboards/{id}/teleprompter` - Opens teleprompter view for storyboard
+`/storyboards/{id}/teleprompter?mode=display` - Script only, for the phone on the mirror rig
 
 ## Shared Layout Across Devices (Issue #32)
 Every device lays the script out in the same 900px-wide virtual column
@@ -520,6 +521,19 @@ on a laptop and on a phone on the mirror rig.
   position they receive, so they cannot drift apart.
 - Positions that arrive within 500 ms of a local action were sent by the
   previous driver before it heard about the jump, and are ignored.
+
+## Late Joiners and Display Mode (Issue #37)
+- The server keeps each teleprompter room's latest `speed`, `fontSize`, `shot`,
+  `play`, `mirror` and `position` (`TeleprompterManager.room_state`) and sends
+  them as `{type: "teleprompter_state", state}` to every device that connects.
+  A phone opened mid-take shows the same shot, size and position, playing.
+- The room state wins over a device's saved preferences. When a device opens
+  an empty room it gets `state: {}` and seeds the room with its own saved
+  preferences. The state is dropped when the last device leaves.
+- `?mode=display` (or the Display button) shows only the script and reading
+  guide. A tap reveals Controls (back to the full page) and Exit; keyboard
+  shortcuts other than Esc are ignored, and the display never sends its own
+  clock. While playing it holds a screen wake lock where the browser supports it.
 
 ## Dialogue Extraction
 The teleprompter extracts dialogue from markdown using these patterns:

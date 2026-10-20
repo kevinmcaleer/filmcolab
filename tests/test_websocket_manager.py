@@ -1,0 +1,117 @@
+"""
+Tests for teleprompter room state: devices that join late get the room's
+current controls instead of their own defaults.
+"""
+import pytest
+
+from app.models import Storyboard
+from app.services.websocket_manager import TeleprompterManager, teleprompter_manager
+from tests.conftest import login_token
+
+
+class FakeSocket:
+    """Records what the manager sends."""
+
+    def __init__(self):
+        self.sent = []
+
+    async def send_json(self, message):
+        self.sent.append(message)
+
+    async def send_text(self, text):
+        import json
+        self.sent.append(json.loads(text))
+
+
+@pytest.fixture
+def room():
+    return TeleprompterManager()
+
+
+class TestTeleprompterRoomState:
+
+    def test_records_the_latest_value_of_each_control(self, room):
+        room.record_control(1, "speed", 60)
+        room.record_control(1, "speed", 80)
+        room.record_control(1, "fontSize", 72)
+        room.record_control(1, "play", True)
+        state = room.room_state[1]
+        assert (state["speed"], state["fontSize"], state["play"]) == (80, 72, True)
+        assert "updated_at" in state
+
+    def test_rooms_are_separate(self, room):
+        room.record_control(1, "speed", 60)
+        room.record_control(2, "speed", 90)
+        assert room.room_state[1]["speed"] == 60
+        assert room.room_state[2]["speed"] == 90
+
+    @pytest.mark.parametrize("control", ["shot", "restart"])
+    def test_new_shot_or_restart_resets_position(self, room, control):
+        room.record_control(1, "position", 1500)
+        room.record_control(1, control, 2 if control == "shot" else True)
+        assert room.room_state[1]["position"] == 0
+
+    def test_restart_is_not_stored_as_a_control(self, room):
+        room.record_control(1, "restart", True)
+        assert "restart" not in room.room_state[1]
+
+    @pytest.mark.asyncio
+    async def test_snapshot_sent_to_a_device_on_connect(self, room):
+        laptop, phone = FakeSocket(), FakeSocket()
+        await room.connect(laptop, 1, user_id=1)
+        await room.broadcast_control(1, "shot", "3", user_id=1, exclude=laptop)
+        await room.broadcast_control(1, "fontSize", 72, user_id=1, exclude=laptop)
+        await room.connect(phone, 1, user_id=2)
+        snapshot = phone.sent[0]
+        assert snapshot["type"] == "teleprompter_state"
+        assert (snapshot["state"]["shot"], snapshot["state"]["fontSize"]) == ("3", 72)
+        assert phone.sent[1] == {"type": "connection_count", "count": 2}
+
+    @pytest.mark.asyncio
+    async def test_first_device_gets_an_empty_state(self, room):
+        laptop = FakeSocket()
+        await room.connect(laptop, 1, user_id=1)
+        assert laptop.sent[0] == {"type": "teleprompter_state", "state": {}}
+
+    @pytest.mark.asyncio
+    async def test_state_is_cleared_when_the_last_device_leaves(self, room):
+        laptop, phone = FakeSocket(), FakeSocket()
+        await room.connect(laptop, 1, user_id=1)
+        await room.connect(phone, 1, user_id=1)
+        await room.broadcast_control(1, "speed", 120, user_id=1, exclude=laptop)
+        room.disconnect(laptop, 1, user_id=1)
+        assert room.room_state[1]["speed"] == 120
+        room.disconnect(phone, 1, user_id=1)
+        assert 1 not in room.room_state
+        assert 1 not in room.active_connections
+
+        returning = FakeSocket()
+        await room.connect(returning, 1, user_id=1)
+        assert returning.sent[0]["state"] == {}
+
+
+@pytest.mark.usefixtures("socket_db")
+class TestTeleprompterSnapshotOverSocket:
+
+    def test_late_joiner_receives_the_room_state(self, client, db, test_user):
+        sb = Storyboard(user_id=test_user.id, title="Snapshot")
+        db.add(sb)
+        db.commit()
+        token = login_token(client, "testuser", "testpassword123")
+        url = f"/ws/teleprompter/{sb.id}?token={token}"
+        try:
+            with client.websocket_connect(url) as laptop:
+                assert laptop.receive_json() == {"type": "teleprompter_state", "state": {}}
+                laptop.receive_json()  # connection_count
+                for control, value in [("shot", "2"), ("fontSize", 72), ("play", True), ("position", 640)]:
+                    laptop.send_json({"type": "control", "control": control, "value": value})
+                laptop.send_json({"type": "ping"})
+                assert laptop.receive_json()["type"] == "pong"  # controls above are processed
+
+                with client.websocket_connect(url) as phone:
+                    snapshot = phone.receive_json()
+                    assert snapshot["type"] == "teleprompter_state"
+                    state = snapshot["state"]
+                    assert (state["shot"], state["fontSize"], state["play"], state["position"]) == ("2", 72, True, 640)
+        finally:
+            teleprompter_manager.room_state.pop(sb.id, None)

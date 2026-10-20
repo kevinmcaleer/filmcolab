@@ -138,17 +138,7 @@ class TestEditorCanWrite:
         assert response.status_code == status.HTTP_201_CREATED
 
 
-def _token(client, username, password):
-    response = client.post("/api/auth/login", json={"username": username, "password": password})
-    return response.json()["access_token"]
-
-
-@pytest.fixture
-def socket_db(monkeypatch):
-    """WebSocket handlers open their own sessions; point them at the test database."""
-    from app.api import websocket as websocket_module
-    from tests.conftest import TestingSessionLocal
-    monkeypatch.setattr(websocket_module, "SessionLocal", TestingSessionLocal)
+from tests.conftest import login_token as _token
 
 
 SOCKET_PATHS = ["/ws/storyboard/{id}", "/ws/teleprompter/{id}"]
@@ -157,6 +147,7 @@ SOCKET_PATHS = ["/ws/storyboard/{id}", "/ws/teleprompter/{id}"]
 def _assert_joined(ws, path):
     """Prove the socket was admitted to the room."""
     if path.startswith("/ws/teleprompter"):
+        assert ws.receive_json()["type"] == "teleprompter_state"
         assert ws.receive_json()["type"] == "connection_count"
     ws.send_json({"type": "ping"})
     assert ws.receive_json()["type"] == "pong"
@@ -212,8 +203,10 @@ class TestWebSocketAccess:
         viewer_token = _token(client, "testuser", "testpassword123")
         url = f"/ws/teleprompter/{sb.id}?token="
         with client.websocket_connect(url + owner_token) as owner:
+            assert owner.receive_json()["type"] == "teleprompter_state"
             assert owner.receive_json() == {"type": "connection_count", "count": 1}
             with client.websocket_connect(url + viewer_token) as phone:
+                assert phone.receive_json()["type"] == "teleprompter_state"
                 assert phone.receive_json() == {"type": "connection_count", "count": 2}
                 assert owner.receive_json() == {"type": "connection_count", "count": 2}
 

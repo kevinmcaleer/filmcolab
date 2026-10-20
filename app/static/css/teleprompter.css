@@ -292,3 +292,23 @@ body.show-cursor .btn-exit {
 body.show-cursor .shortcuts-hint {
     opacity: 1;
 }
+
+/* Display mode (?mode=display): only the script and reading guide */
+body.display-mode .controls-panel,
+body.display-mode .btn-exit,
+body.display-mode .shortcuts-hint {
+    display: none !important;
+}
+
+.display-overlay {
+    display: none;
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    z-index: 1002;
+    gap: 0.5rem;
+}
+
+body.display-mode.overlay-revealed .display-overlay {
+    display: flex;
+}

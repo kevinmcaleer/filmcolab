@@ -40,8 +40,19 @@ let isDriver = true;
 let lastPositionBroadcast = 0;
 let lastLocalActionAt = -Infinity;
 
+// Display mode (?mode=display) shows only the script, for the phone on the mirror rig
+const isDisplayMode = new URLSearchParams(window.location.search).get('mode') === 'display';
+const DISPLAY_OVERLAY_MS = 3000;
+let displayOverlayTimeout = null;
+let wakeLock = null;
+
+// Applying a room snapshot in this order keeps the position: choosing the shot
+// re-renders the script from the top
+const SNAPSHOT_ORDER = ['speed', 'fontSize', 'mirror', 'shot', 'position', 'play'];
+
 // Initialize on load
 document.addEventListener('DOMContentLoaded', async () => {
+    setupDisplayMode();
     layoutStage();
     loadUserPreferences();
     await loadDialogue();
@@ -315,10 +326,12 @@ function setPlaying(playing) {
         btn.innerHTML = '<i class="bi bi-pause-fill"></i><span>Pause</span>';
         startScrolling();
         hideControls();
+        requestWakeLock();
     } else {
         btn.classList.remove('playing');
         btn.innerHTML = '<i class="bi bi-play-fill"></i><span>Play</span>';
         stopScrolling();
+        releaseWakeLock();
     }
 }
 
@@ -359,7 +372,7 @@ function scrollStep(timestamp) {
         return;
     }
 
-    if (isDriver && timestamp - lastPositionBroadcast >= POSITION_BROADCAST_MS) {
+    if (isDriver && !isDisplayMode && timestamp - lastPositionBroadcast >= POSITION_BROADCAST_MS) {
         lastPositionBroadcast = timestamp;
         sendControl('position', scrollPosition);
     }
@@ -574,6 +587,7 @@ function hideControls() {
 
 // Setup mouse hiding behavior
 function setupMouseHiding() {
+    if (isDisplayMode) return;
     document.addEventListener('mousemove', () => {
         showControls();
         clearTimeout(mouseTimeout);
@@ -590,6 +604,8 @@ function setupMouseHiding() {
 // Setup keyboard shortcuts
 function setupKeyboardShortcuts() {
     document.addEventListener('keydown', (e) => {
+        // The display is driven by the controller; only Esc works on it
+        if (isDisplayMode && e.key !== 'Escape') return;
         switch (e.key) {
             case ' ':
                 e.preventDefault();
@@ -727,6 +743,8 @@ function connectWebSocket() {
 function handleWebSocketMessage(data) {
     if (data.type === 'connection_count') {
         updateConnectionIndicator(data.count, true);
+    } else if (data.type === 'teleprompter_state') {
+        applyTeleprompterState(data.state);
     } else if (data.type === 'teleprompter_control') {
         if (data.control === 'position' && Date.now() - lastLocalActionAt < STALE_POSITION_MS) {
             return;
@@ -759,8 +777,7 @@ function applyRemoteControl(control, value) {
             selectedShotIndex = value === 'all' ? -1 : parseInt(value);
             document.getElementById('shot-selector').value = value;
             updateNavButtons();
-            renderContent();
-            break;
+            return renderContent();
         case 'play':
             if (value && !isPlaying) {
                 togglePlay();
@@ -781,6 +798,81 @@ function applyRemoteControl(control, value) {
             }
             break;
     }
+}
+
+// Catch up with a room joined late, or seed a new room with this device's preferences
+async function applyTeleprompterState(state) {
+    if (!state || Object.keys(state).length === 0) {
+        seedRoomState();
+        return;
+    }
+    // Someone else is already here and driving
+    isDriver = false;
+    for (const control of SNAPSHOT_ORDER) {
+        if (!(control in state)) continue;
+        isRemoteUpdate = true;
+        const pending = applyRemoteControl(control, state[control]);
+        isRemoteUpdate = false;
+        await pending;
+    }
+    saveUserPreferences();
+}
+
+// The first device in a room shares its saved preferences as the room's state
+function seedRoomState() {
+    sendControl('speed', scrollSpeed);
+    sendControl('fontSize', fontSize);
+    sendControl('mirror', isMirrored);
+    sendControl('shot', selectedShotIndex < 0 ? 'all' : selectedShotIndex);
+}
+
+// Switch this device between display mode and the full controller
+function setDisplayMode(enabled) {
+    const url = new URL(window.location.href);
+    if (enabled) {
+        url.searchParams.set('mode', 'display');
+    } else {
+        url.searchParams.delete('mode');
+    }
+    window.location.href = url.toString();
+}
+
+function setupDisplayMode() {
+    if (!isDisplayMode) return;
+    document.body.classList.add('display-mode');
+    document.body.classList.remove('show-cursor');
+    document.addEventListener('click', revealDisplayOverlay);
+    document.addEventListener('visibilitychange', () => {
+        // The browser drops the wake lock when the page is hidden
+        if (document.visibilityState === 'visible' && isPlaying) {
+            requestWakeLock();
+        }
+    });
+}
+
+// A tap shows the Exit and Controls buttons for a few seconds
+function revealDisplayOverlay() {
+    document.body.classList.add('overlay-revealed');
+    clearTimeout(displayOverlayTimeout);
+    displayOverlayTimeout = setTimeout(() => {
+        document.body.classList.remove('overlay-revealed');
+    }, DISPLAY_OVERLAY_MS);
+}
+
+// Keep the display's screen awake while playing, where the Wake Lock API exists
+async function requestWakeLock() {
+    if (!isDisplayMode || !navigator.wakeLock) return;
+    try {
+        wakeLock = await navigator.wakeLock.request('screen');
+    } catch (e) {
+        console.warn('Screen wake lock unavailable:', e);
+    }
+}
+
+function releaseWakeLock() {
+    if (!wakeLock) return;
+    wakeLock.release().catch(() => {});
+    wakeLock = null;
 }
 
 // Broadcast a control change the user made on this device, which makes it the driver
