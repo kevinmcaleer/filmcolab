@@ -51,6 +51,30 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     return encoded_jwt
 
 
+# Scope of a token that can only show one storyboard's teleprompter
+DISPLAY_TOKEN_SCOPE = "teleprompter:display"
+
+
+def create_display_token(username: str, storyboard_id: int) -> str:
+    """Create a short-lived token that only opens this storyboard's teleprompter display."""
+    return create_access_token(
+        {"sub": username, "scope": DISPLAY_TOKEN_SCOPE, "storyboard_id": storyboard_id},
+        expires_delta=timedelta(hours=settings.TELEPROMPTER_DISPLAY_TOKEN_HOURS),
+    )
+
+
+def is_scoped_token(payload: dict) -> bool:
+    """True for limited tokens (such as display tokens) that full API endpoints must refuse."""
+    return payload.get("scope") is not None
+
+
+def token_can_read_teleprompter(payload: dict, storyboard_id: int) -> bool:
+    """Full tokens may read any teleprompter; display tokens only their own storyboard's."""
+    if not is_scoped_token(payload):
+        return True
+    return payload.get("scope") == DISPLAY_TOKEN_SCOPE and payload.get("storyboard_id") == storyboard_id
+
+
 def decode_access_token(token: str) -> Optional[dict]:
     """
     Decode a JWT access token.

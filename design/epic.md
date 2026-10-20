@@ -535,6 +535,20 @@ on a laptop and on a phone on the mirror rig.
   shortcuts other than Esc are ignored, and the display never sends its own
   clock. While playing it holds a screen wake lock where the browser supports it.
 
+## Pairing a Phone with a QR Code (Issue #38)
+- **Pair phone** on the teleprompter shows a QR code. Scanning it opens the
+  teleprompter in display mode on the phone without logging in.
+- `POST /api/storyboards/{id}/teleprompter/pairing` (any collaborator) returns a
+  single-use code that expires after `TELEPROMPTER_PAIRING_MINUTES` (10) and
+  replaces the storyboard's earlier unused codes (`teleprompter_pairings` table).
+- `POST /api/teleprompter/pair {code}` exchanges it for a display token: a JWT
+  with `scope: "teleprompter:display"` and the `storyboard_id`, valid for
+  `TELEPROMPTER_DISPLAY_TOKEN_HOURS` (12). It can only read that storyboard's
+  card hierarchy and join its teleprompter socket; every other endpoint returns
+  403. It keeps the pairing user's access, so removing them stops it working.
+- The phone stores the token as `teleprompter_display_token_{id}`, separate from
+  `auth_token`, so reloading keeps working and the phone is never logged in.
+
 ## Dialogue Extraction
 The teleprompter extracts dialogue from markdown using these patterns:
 - `@CHARACTER` - Character name cue (displayed in yellow)

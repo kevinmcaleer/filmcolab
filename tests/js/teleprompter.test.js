@@ -606,3 +606,113 @@ describe('display mode', () => {
         assert.deepEqual(requests, []);
     });
 });
+
+describe('phone pairing', () => {
+    const PAIR_URL = 'http://localhost/storyboards/42/teleprompter?mode=display&pair=abc123';
+
+    function pairResponse(ok, body) {
+        return async (url, options) => {
+            pairResponse.calls.push({ url, body: JSON.parse(options.body) });
+            return { ok, status: ok ? 200 : 400, json: async () => body };
+        };
+    }
+    beforeEach(() => { pairResponse.calls = []; });
+
+    test('a logged-out phone with a pairing code is not sent to the login page', async () => {
+        const window = await loadTeleprompter({ signedIn: false, url: PAIR_URL });
+        assert.equal(window.eval('pairingCode'), 'abc123');
+    });
+
+    test('the code is swapped for a display token that the page then uses', async () => {
+        const window = await loadTeleprompter({
+            signedIn: false,
+            url: PAIR_URL,
+            stubs: { fetch: pairResponse(true, { access_token: 'display-token', expires_in: 3600 }) },
+        });
+        assert.equal(await window.completePairing('abc123'), true);
+        assert.deepEqual(pairResponse.calls.map(c => [c.url, c.body.code]), [['/api/teleprompter/pair', 'abc123']]);
+        assert.equal(window.teleprompterToken(), 'display-token');
+        assert.equal(window.location.search, '?mode=display', 'the used code is dropped from the URL');
+        const saved = JSON.parse(window.localStorage.getItem('teleprompter_display_token_42'));
+        assert.equal(saved.token, 'display-token');
+
+        window.connectWebSocket();
+        assert.equal(FakeWebSocket.last.url, 'ws://localhost/ws/teleprompter/42?token=display-token');
+
+        const requests = [];
+        window.apiRequest = async (endpoint, options) => { requests.push(options.headers.Authorization); return { scenes: [] }; };
+        await window.loadDialogue();
+        assert.deepEqual(requests, ['Bearer display-token']);
+    });
+
+    test('a used or expired code says so instead of loading', async () => {
+        const window = await loadTeleprompter({
+            signedIn: false,
+            url: PAIR_URL,
+            stubs: { fetch: pairResponse(false, { detail: 'expired' }) },
+        });
+        assert.equal(await window.completePairing('abc123'), false);
+        assert.match(window.document.getElementById('teleprompter-content').textContent, /expired or was already used/);
+    });
+
+    test('a saved display token lets the phone reload without the code', async () => {
+        const reloaded = await loadPage({
+            template: 'teleprompter.html',
+            context: { storyboard_id: 42, app_version: 'test' },
+            url: 'http://localhost/storyboards/42/teleprompter?mode=display',
+            scripts: ['app.js', 'teleprompter.js'],
+            stubs: { requestAnimationFrame: () => 1, cancelAnimationFrame: () => {}, WebSocket: FakeWebSocket },
+            setup: (w) => w.localStorage.setItem('teleprompter_display_token_42',
+                JSON.stringify({ token: 'saved-token', expiresAt: Date.now() + 60000 })),
+        });
+        assert.equal(reloaded.teleprompterToken(), 'saved-token');
+    });
+
+    test('an expired saved display token is discarded', async () => {
+        await assert.rejects(loadPage({
+            template: 'teleprompter.html',
+            context: { storyboard_id: 42, app_version: 'test' },
+            url: 'http://localhost/storyboards/42/teleprompter?mode=display',
+            scripts: ['app.js', 'teleprompter.js'],
+            setup: (w) => w.localStorage.setItem('teleprompter_display_token_42',
+                JSON.stringify({ token: 'old-token', expiresAt: Date.now() - 1 })),
+        }), /Not authenticated/);
+    });
+
+    test('Pair phone shows a QR code and link for the display URL', async () => {
+        const encoded = [];
+        const window = await loadTeleprompter({
+            stubs: {
+                qrcode: () => ({
+                    addData: (text) => encoded.push(text),
+                    make: () => {},
+                    createSvgTag: () => '<svg id="qr-svg"></svg>',
+                }),
+            },
+        });
+        const expires = new Date(Date.now() + 10 * 60000).toISOString();
+        window.apiRequest = async (endpoint, options) => {
+            assert.equal(endpoint, '/api/storyboards/42/teleprompter/pairing');
+            assert.equal(options.method, 'POST');
+            return { code: 'abc', url: '/storyboards/42/teleprompter?mode=display&pair=abc', expires_at: expires };
+        };
+        await window.showPairingCode();
+        const doc = window.document;
+        const fullUrl = 'http://localhost/storyboards/42/teleprompter?mode=display&pair=abc';
+        assert.ok(doc.getElementById('pair-modal').classList.contains('visible'));
+        assert.deepEqual(encoded, [fullUrl]);
+        assert.ok(doc.getElementById('qr-svg'));
+        assert.equal(doc.getElementById('pair-link').href, fullUrl);
+        assert.match(doc.getElementById('pair-expiry').textContent, /10 minutes/);
+        window.hidePairingCode();
+        assert.ok(!doc.getElementById('pair-modal').classList.contains('visible'));
+    });
+
+    test('without the QR library the link still works', async () => {
+        const window = await loadTeleprompter();
+        window.apiRequest = async () => ({ code: 'abc', url: '/x?pair=abc', expires_at: new Date().toISOString() });
+        await window.showPairingCode();
+        assert.equal(window.document.getElementById('pair-qr').innerHTML, '');
+        assert.equal(window.document.getElementById('pair-link').textContent, 'http://localhost/x?pair=abc');
+    });
+});
