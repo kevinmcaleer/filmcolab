@@ -114,12 +114,14 @@ function formatDate(dateString) {
     });
 }
 
-// Format duration (seconds to MM:SS)
+// Format duration (seconds to "45s" or "1m 5s")
 function formatDuration(seconds) {
-    if (!seconds) return '--:--';
+    if (seconds < 60) {
+        return `${seconds}s`;
+    }
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    return `${mins}m ${secs}s`;
 }
 
 // Check authentication on protected pages

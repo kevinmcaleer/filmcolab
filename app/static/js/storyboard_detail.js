@@ -10,7 +10,6 @@ const storyboardId = parseInt(window.location.pathname.split('/')[2]);
 let storyboard = null;
 let cards = [];
 let scenes = [];  // Hierarchical structure: scenes with shots
-let sortable = null;
 let sceneSortable = null;
 let shotSortables = [];  // Array of Sortable instances for each scene's shots
 let websocket = null;
@@ -30,7 +29,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadLocations(); // Load locations (for Locations section)
     await loadCards(true); // Then load cards and update markdown (includes Resources)
     fitTimelineIfOverflowing();
-    initializeSortable();
     initializeMarkdownEditor();
     initializeWebSocket();
     initShotTypeSync();
@@ -50,6 +48,29 @@ async function loadStoryboard() {
     }
 }
 
+// Flat list of scenes followed by their shots, kept for the card editor and
+// markdown generation, which look cards up by id
+function flattenScenes(sceneList) {
+    const flat = [];
+    sceneList.forEach(scene => {
+        flat.push({
+            id: scene.id,
+            title: scene.title,
+            card_type: 'scene',
+            markdown_content: scene.markdown_content,
+            position: scene.position,
+            duration: scene.duration,
+            camera_direction: scene.camera_direction,
+            created_at: scene.created_at,
+            updated_at: scene.updated_at
+        });
+        (scene.shots || []).forEach(shot => {
+            flat.push({ ...shot, parent_card_id: scene.id });
+        });
+    });
+    return flat;
+}
+
 // Load cards (hierarchical structure)
 async function loadCards(forceUpdateMarkdown = false) {
     const loadingEl = document.getElementById('cards-loading');
@@ -61,27 +82,7 @@ async function loadCards(forceUpdateMarkdown = false) {
         const response = await apiRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
         scenes = response.scenes || [];
 
-        // Also keep flat cards for backwards compatibility
-        cards = [];
-        scenes.forEach(scene => {
-            cards.push({
-                id: scene.id,
-                title: scene.title,
-                card_type: 'scene',
-                markdown_content: scene.markdown_content,
-                position: scene.position,
-                duration: scene.duration,
-                camera_direction: scene.camera_direction,
-                created_at: scene.created_at,
-                updated_at: scene.updated_at
-            });
-            (scene.shots || []).forEach(shot => {
-                cards.push({
-                    ...shot,
-                    parent_card_id: scene.id
-                });
-            });
-        });
+        cards = flattenScenes(scenes);
 
         loadingEl.style.display = 'none';
 
@@ -112,48 +113,6 @@ async function loadCards(forceUpdateMarkdown = false) {
         showFlashMessage('Failed to load cards', 'danger');
         loadingEl.style.display = 'none';
     }
-}
-
-// Render cards
-function renderCards() {
-    const container = document.getElementById('cards-container');
-    container.innerHTML = '';
-
-    cards.forEach((card, index) => {
-        // Create wrapper with insertion point
-        const wrapper = document.createElement('div');
-        wrapper.className = 'card-wrapper';
-
-        // Add insertion point (+ button on hover)
-        const insertPoint = document.createElement('div');
-        insertPoint.className = 'card-insert-point';
-        insertPoint.innerHTML = '<button class="card-insert-btn" title="Insert card here">+</button>';
-        insertPoint.addEventListener('click', (e) => {
-            e.stopPropagation();
-            insertCardAtPosition(index + 1); // Position is 1-indexed
-        });
-        wrapper.appendChild(insertPoint);
-
-        // Add the card
-        const cardEl = createCardElement(card, index + 1);
-        wrapper.appendChild(cardEl);
-
-        container.appendChild(wrapper);
-    });
-
-    // Add permanent "+" button at the end
-    const addWrapper = document.createElement('div');
-    addWrapper.className = 'card-add-wrapper';
-    addWrapper.innerHTML = `
-        <div class="card-add-btn">
-            <i class="bi bi-plus-circle"></i>
-            <span>Add Card</span>
-        </div>
-    `;
-    addWrapper.addEventListener('click', () => {
-        insertCardAtPosition(cards.length + 1); // Add at the end
-    });
-    container.appendChild(addWrapper);
 }
 
 // Scene colour palette — evenly spaced hues, pastel for backgrounds, bolder for timeline
@@ -446,109 +405,6 @@ async function handleShotReorder(evt, originalSceneId) {
     }
 }
 
-// Insert a new card at a specific position
-async function insertCardAtPosition(position) {
-    try {
-        const newCard = await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
-            method: 'POST',
-            body: JSON.stringify({
-                title: 'New Card',
-                card_type: 'scene',
-                position: position
-            })
-        });
-
-        if (newCard) {
-            // Reload cards to get correct ordering
-            await loadCards(true);
-
-            // Highlight the new card
-            setTimeout(() => {
-                const container = document.getElementById('cards-container');
-                const cardElements = container.querySelectorAll('.storyboard-card');
-                const newCardEl = cardElements[position - 1];
-                if (newCardEl) {
-                    newCardEl.style.transition = 'box-shadow 0.3s, transform 0.3s';
-                    newCardEl.style.boxShadow = '0 0 15px rgba(13, 110, 253, 0.5)';
-                    newCardEl.style.transform = 'scale(1.02)';
-
-                    setTimeout(() => {
-                        newCardEl.style.boxShadow = '';
-                        newCardEl.style.transform = '';
-                    }, 1500);
-                }
-            }, 100);
-        }
-    } catch (error) {
-        console.error('Failed to insert card:', error);
-        showFlashMessage('Failed to add card', 'danger');
-    }
-}
-
-// Create card element
-function createCardElement(card, number) {
-    const div = document.createElement('div');
-    div.className = 'storyboard-card';
-    div.dataset.cardId = card.id;
-
-    const typeClass = `card-type-${card.card_type}`;
-    const scriptContent = card.markdown_content ? renderMarkdown(card.markdown_content) : '';
-
-    // Generate placeholder image URL based on camera direction
-    const placeholderUrl = `/api/placeholders/image${card.camera_direction ? `?camera_direction=${encodeURIComponent(card.camera_direction)}` : ''}`;
-
-    div.innerHTML = `
-        <div class="card-header-bar">
-            <span class="card-number">#${number}</span>
-            <div class="card-header-right">
-                <span class="card-type-badge ${typeClass}">${card.card_type}</span>
-                <button class="btn btn-sm btn-outline-primary card-edit-btn" onclick="event.stopPropagation(); editCard(${card.id})" title="Edit card">
-                    <i class="bi bi-pencil"></i>
-                </button>
-                <button class="btn btn-sm btn-outline-danger card-delete-btn" onclick="event.stopPropagation(); deleteCardDirect(${card.id})" title="Delete card">
-                    <i class="bi bi-trash"></i>
-                </button>
-            </div>
-        </div>
-        <div class="card-placeholder-image">
-            <img src="${placeholderUrl}" alt="Shot placeholder" loading="lazy">
-        </div>
-        <div class="card-title-text">${escapeHtml(card.title)}</div>
-        ${scriptContent ? `
-        <div class="card-script">
-            <div class="card-script-label">Script</div>
-            <div class="card-script-content">${scriptContent}</div>
-        </div>
-        ` : ''}
-        ${card.duration || card.camera_direction ? `
-        <div class="card-meta">
-            ${card.duration ? `
-                <div class="card-meta-item">
-                    <i class="bi bi-clock"></i>
-                    <span>${formatDuration(card.duration)}</span>
-                </div>
-            ` : ''}
-            ${card.camera_direction ? `
-                <div class="card-meta-item">
-                    <i class="bi bi-camera-video"></i>
-                    <span>${escapeHtml(card.camera_direction)}</span>
-                </div>
-            ` : ''}
-        </div>
-        ` : ''}
-    `;
-    
-    // Make card clickable to edit
-    div.style.cursor = 'pointer';
-    div.onclick = (e) => {
-        if (!e.target.closest('.card-edit-btn') && !e.target.closest('.card-delete-btn')) {
-            editCard(card.id);
-        }
-    };
-
-    return div;
-}
-
 // Delete card directly from card view with confirmation
 async function deleteCardDirect(cardId) {
     if (!confirm('Are you sure you want to delete this card? This action cannot be undone.')) {
@@ -567,51 +423,6 @@ async function deleteCardDirect(cardId) {
         console.error('Failed to delete card:', error);
         showFlashMessage('Failed to delete card', 'danger');
     }
-}
-
-// Initialize drag-and-drop sorting
-function initializeSortable() {
-    const container = document.getElementById('cards-container');
-    if (!container) return;
-
-    sortable = new Sortable(container, {
-        animation: 150,
-        ghostClass: 'sortable-ghost',
-        dragClass: 'sortable-drag',
-        draggable: '.card-wrapper', // Only drag card wrappers, not the add button
-        filter: '.card-add-wrapper', // Don't allow dragging the add button
-        onEnd: async (evt) => {
-            // Get card ID from the nested storyboard-card element
-            const cardEl = evt.item.querySelector('.storyboard-card');
-            if (!cardEl) return;
-
-            const cardId = parseInt(cardEl.dataset.cardId);
-            const newPosition = evt.newIndex + 1;
-
-            try {
-                await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}/reorder`, {
-                    method: 'PUT',
-                    body: JSON.stringify({ new_position: newPosition })
-                });
-
-                await loadCards();
-            } catch (error) {
-                console.error('Failed to reorder card:', error);
-                showFlashMessage('Failed to reorder card', 'danger');
-                await loadCards();
-            }
-        }
-    });
-}
-
-// Add new card
-async function addCard() {
-    document.getElementById('card-id').value = '';
-    document.getElementById('card-editor-form').reset();
-    document.getElementById('delete-card-btn').style.display = 'none';
-    
-    const modal = new bootstrap.Modal(document.getElementById('cardEditorModal'));
-    modal.show();
 }
 
 // Shot types cache
@@ -1351,22 +1162,7 @@ async function syncMarkdownToCardsRealtime() {
         const response = await apiRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
         scenes = response.scenes || [];
 
-        // Also keep flat cards for backwards compatibility
-        cards = [];
-        scenes.forEach(scene => {
-            cards.push({
-                id: scene.id,
-                title: scene.title,
-                card_type: 'scene',
-                markdown_content: scene.markdown_content,
-                position: scene.position,
-                duration: scene.duration,
-                camera_direction: scene.camera_direction
-            });
-            (scene.shots || []).forEach(shot => {
-                cards.push({ ...shot, parent_card_id: scene.id });
-            });
-        });
+        cards = flattenScenes(scenes);
 
         const containerEl = document.getElementById('scenes-container');
         const emptyEl = document.getElementById('cards-empty');
@@ -1494,57 +1290,6 @@ function updateMarkdownFromCards() {
 
     editor.value = cardsToMarkdown();
     updateHighlight();
-}
-
-// Parse markdown and create/update cards
-async function syncMarkdownToCards() {
-    const editor = document.getElementById('markdown-editor');
-    if (!editor) return;
-    
-    const markdown = editor.value;
-    
-    // Parse the markdown into scenes
-    const parsed = parseMarkdownToScenes(markdown);
-    const scenes = parsed.cards;
-
-    // Show warnings in status bar
-    updateStatusBar(parsed.warnings);
-
-    if (scenes.length === 0) {
-        showFlashMessage('No scenes found in markdown', 'warning');
-        return;
-    }
-
-    try {
-        // Delete all existing cards
-        for (const card of cards) {
-            await apiRequest(`/api/storyboards/${storyboardId}/cards/${card.id}`, {
-                method: 'DELETE'
-            });
-        }
-        
-        // Create new cards from parsed scenes/shots
-        for (let i = 0; i < scenes.length; i++) {
-            const scene = scenes[i];
-            await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
-                method: 'POST',
-                body: JSON.stringify({
-                    title: scene.title,
-                    card_type: scene.type || 'scene',
-                    markdown_content: scene.content,
-                    camera_direction: scene.cameraDirection || null,
-                    duration: scene.duration || null
-                })
-            });
-        }
-        
-        showFlashMessage('Cards updated from markdown!', 'success');
-        await loadCards();
-        
-    } catch (error) {
-        console.error('Failed to sync markdown:', error);
-        showFlashMessage('Failed to update cards from markdown', 'danger');
-    }
 }
 
 // Parse markdown into scene and shot objects
@@ -1680,30 +1425,6 @@ function parseMarkdownToScenes(markdown) {
     flushOrphanedContent();
 
     return { cards, warnings };
-}
-
-// Add card from button
-async function addCardFromButton() {
-    document.getElementById('card-id').value = '';
-    document.getElementById('card-editor-form').reset();
-    document.getElementById('card-title').value = 'New Scene';
-    document.getElementById('delete-card-btn').style.display = 'none';
-
-    await populateShotTypeDropdown(null);
-    updateThumbnailPreview();
-
-    const modal = new bootstrap.Modal(document.getElementById('cardEditorModal'));
-    modal.show();
-}
-
-// Format duration helper
-function formatDuration(seconds) {
-    if (seconds < 60) {
-        return `${seconds}s`;
-    }
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}m ${secs}s`;
 }
 
 // Calculate duration from text content
