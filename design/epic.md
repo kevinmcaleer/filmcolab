@@ -479,6 +479,9 @@ MarkdownFilm includes a teleprompter mode for reading dialogue during filming.
 - `F` - Toggle fullscreen
 - `R` - Restart from beginning
 - `↑/↓` - Increase/decrease scroll speed
+- Scroll wheel / trackpad / touch drag - Rewind or advance through the script
+- `Page Up/Page Down` - Rewind/advance half a screen
+- `Shift+↑/↓` - Rewind/advance one line
 - `+/-` - Increase/decrease font size
 - `Esc` - Exit teleprompter
 
@@ -505,6 +508,18 @@ on a laptop and on a phone on the mirror rig.
 - Positioning, scaling and mirroring are combined into one CSS transform on
   `#teleprompter-content` (`stageTransform`), so mirror mode keeps the scale.
 - Playback ends when the last line passes the reading guide.
+
+## Rewind and Position Sync (Issue #33)
+- The scroll wheel, trackpad, touch drag, `Page Up/Down` and `Shift+↑/↓` move
+  through the script on any device, and the other devices follow to the same line.
+- Rewinding while playing pauses every device; advancing keeps playing. Press
+  Play to continue from the new position.
+- The device the user last touched is the driver: it sends a `position`
+  control (virtual px) on every jump and every 250 ms while playing. The other
+  devices keep scrolling on their own clock for smoothness and snap to each
+  position they receive, so they cannot drift apart.
+- Positions that arrive within 500 ms of a local action were sent by the
+  previous driver before it heard about the jump, and are ignored.
 
 ## Dialogue Extraction
 The teleprompter extracts dialogue from markdown using these patterns:

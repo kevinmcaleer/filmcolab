@@ -30,12 +30,23 @@ let ws = null;
 let wsReconnectTimeout = null;
 let isRemoteUpdate = false; // Flag to prevent broadcast loops
 
+// The device the user last used drives the clock and broadcasts its position;
+// the others keep scrolling locally and snap to the positions it sends.
+const POSITION_BROADCAST_MS = 250;
+// Positions arriving this soon after a local action were sent by the previous
+// driver before it heard from us, so they are stale
+const STALE_POSITION_MS = 500;
+let isDriver = true;
+let lastPositionBroadcast = 0;
+let lastLocalActionAt = -Infinity;
+
 // Initialize on load
 document.addEventListener('DOMContentLoaded', async () => {
     layoutStage();
     loadUserPreferences();
     await loadDialogue();
     setupKeyboardShortcuts();
+    setupManualScrolling();
     setupMouseHiding();
     connectWebSocket();
 });
@@ -290,7 +301,13 @@ function extractDialogueHTML(markdown) {
 
 // Play/pause toggle
 function togglePlay() {
-    isPlaying = !isPlaying;
+    setPlaying(!isPlaying);
+    broadcastControl('play', isPlaying);
+}
+
+// Start or stop playback on this device only
+function setPlaying(playing) {
+    isPlaying = playing;
     const btn = document.getElementById('btn-play');
 
     if (isPlaying) {
@@ -303,7 +320,6 @@ function togglePlay() {
         btn.innerHTML = '<i class="bi bi-play-fill"></i><span>Play</span>';
         stopScrolling();
     }
-    broadcastControl('play', isPlaying);
 }
 
 // Start auto-scrolling
@@ -333,13 +349,81 @@ function scrollStep(timestamp) {
 
     setScrollPosition(scrollPosition + scrollSpeed * delta);
 
-    // Check if we've reached the end
+    // Check if we've reached the end; only the driver tells the others to stop
     if (scrollPosition >= maxScrollPosition()) {
-        togglePlay(); // Stop at end
+        if (isDriver) {
+            togglePlay();
+        } else {
+            setPlaying(false);
+        }
         return;
     }
 
+    if (isDriver && timestamp - lastPositionBroadcast >= POSITION_BROADCAST_MS) {
+        lastPositionBroadcast = timestamp;
+        sendControl('position', scrollPosition);
+    }
+
     animationId = requestAnimationFrame(scrollStep);
+}
+
+// Jump by a number of virtual px (negative rewinds) and tell the other devices.
+// Rewinding while playing pauses, so the reader can find their place.
+function jumpBy(virtualDelta) {
+    if (virtualDelta < 0 && isPlaying) {
+        togglePlay();
+    }
+    setScrollPosition(scrollPosition + virtualDelta);
+    lastTimestamp = null;
+    broadcastControl('position', scrollPosition);
+}
+
+// Virtual px moved by one line of dialogue, and by half a screen
+function lineStep() {
+    return fontSize * 1.6;
+}
+
+function pageStep() {
+    const container = document.getElementById('teleprompter-container');
+    return (container.clientHeight / 2) / fitScale(container.clientWidth);
+}
+
+// Screen px for a wheel event, whatever unit the browser reports it in
+function wheelPixels(event) {
+    if (event.deltaMode === 1) return event.deltaY * lineStep();
+    if (event.deltaMode === 2) return event.deltaY * pageStep() * 2;
+    return event.deltaY;
+}
+
+// Gestures over the control bar or exit button belong to those controls
+function isOnControls(target) {
+    return Boolean(target.closest && target.closest('.controls-panel, .btn-exit'));
+}
+
+// Scroll wheel, trackpad and touch drag move through the script
+function setupManualScrolling() {
+    const toVirtual = (screenPx) =>
+        screenPx / fitScale(document.getElementById('teleprompter-container').clientWidth);
+
+    document.addEventListener('wheel', (e) => {
+        if (isOnControls(e.target)) return;
+        e.preventDefault();
+        jumpBy(toVirtual(wheelPixels(e)));
+    }, { passive: false });
+
+    let lastTouchY = null;
+    document.addEventListener('touchstart', (e) => {
+        lastTouchY = isOnControls(e.target) ? null : e.touches[0].clientY;
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+        if (lastTouchY === null) return;
+        e.preventDefault();
+        const y = e.touches[0].clientY;
+        // Dragging the text down brings earlier lines back, like a scroll view
+        jumpBy(toVirtual(lastTouchY - y));
+        lastTouchY = y;
+    }, { passive: false });
+    document.addEventListener('touchend', () => { lastTouchY = null; });
 }
 
 // Furthest position: the last line has passed the reading guide
@@ -353,11 +437,16 @@ function setScrollPosition(position) {
     layoutStage();
 }
 
+// Screen px per virtual px for a screen of this width
+function fitScale(viewportWidth) {
+    return Math.min(1, viewportWidth / VIRTUAL_WIDTH);
+}
+
 // CSS transform that shrinks the virtual column to fit narrow screens (wider
 // screens show it at its natural size, centred) and puts the line at
 // `position` under the reading guide. Mirroring flips it in place.
 function stageTransform(viewportWidth, viewportHeight, position, mirrored) {
-    const scale = Math.min(1, viewportWidth / VIRTUAL_WIDTH);
+    const scale = fitScale(viewportWidth);
     const guideY = viewportHeight * READING_GUIDE_RATIO;
     const scaleX = mirrored ? -scale : scale;
     return `translateY(${guideY}px) scale(${scaleX}, ${scale}) translateY(${-position}px)`;
@@ -518,14 +607,30 @@ function setupKeyboardShortcuts() {
             case 'R':
                 restart();
                 break;
+            case 'PageUp':
+                e.preventDefault();
+                jumpBy(-pageStep());
+                break;
+            case 'PageDown':
+                e.preventDefault();
+                jumpBy(pageStep());
+                break;
             case 'ArrowUp':
                 e.preventDefault();
+                if (e.shiftKey) {
+                    jumpBy(-lineStep());
+                    break;
+                }
                 updateSpeed(Math.min(200, scrollSpeed + 10));
                 document.getElementById('speed-slider').value = scrollSpeed;
                 showControls();
                 break;
             case 'ArrowDown':
                 e.preventDefault();
+                if (e.shiftKey) {
+                    jumpBy(lineStep());
+                    break;
+                }
                 updateSpeed(Math.max(10, scrollSpeed - 10));
                 document.getElementById('speed-slider').value = scrollSpeed;
                 showControls();
@@ -623,7 +728,11 @@ function handleWebSocketMessage(data) {
     if (data.type === 'connection_count') {
         updateConnectionIndicator(data.count, true);
     } else if (data.type === 'teleprompter_control') {
-        // Apply remote control change
+        if (data.control === 'position' && Date.now() - lastLocalActionAt < STALE_POSITION_MS) {
+            return;
+        }
+        // Apply remote control change; the sender now drives the clock
+        isDriver = false;
         isRemoteUpdate = true;
         applyRemoteControl(data.control, data.value);
         isRemoteUpdate = false;
@@ -659,6 +768,10 @@ function applyRemoteControl(control, value) {
                 togglePlay();
             }
             break;
+        case 'position':
+            setScrollPosition(Number(value));
+            lastTimestamp = null; // continue playing from here on the next frame
+            break;
         case 'restart':
             setScrollPosition(0);
             break;
@@ -670,9 +783,19 @@ function applyRemoteControl(control, value) {
     }
 }
 
-// Broadcast a control change to other clients
+// Broadcast a control change the user made on this device, which makes it the driver
 function broadcastControl(control, value) {
-    if (isRemoteUpdate || !ws || ws.readyState !== WebSocket.OPEN) {
+    if (isRemoteUpdate) {
+        return;
+    }
+    isDriver = true;
+    lastLocalActionAt = Date.now();
+    sendControl(control, value);
+}
+
+// Send a control message to the other devices, if connected
+function sendControl(control, value) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
         return;
     }
     ws.send(JSON.stringify({

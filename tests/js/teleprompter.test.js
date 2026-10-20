@@ -16,7 +16,7 @@ class FakeWebSocket {
     close() {}
 }
 
-function loadTeleprompter({ signedIn = true, stubs = {} } = {}) {
+async function loadTeleprompter({ signedIn = true, stubs = {} } = {}) {
     return loadPage({
         template: 'teleprompter.html',
         context: { storyboard_id: 42, app_version: 'test' },
@@ -42,28 +42,28 @@ function parse(window, html) {
 }
 
 describe('page bootstrap', () => {
-    test('reads the storyboard id from the body data attribute', () => {
-        const window = loadTeleprompter();
+    test('reads the storyboard id from the body data attribute', async () => {
+        const window = await loadTeleprompter();
         assert.equal(window.eval('storyboardId'), 42);
         assert.equal(window.eval('PREFS_KEY'), 'teleprompter_prefs_42');
     });
 
-    test('stops when the user is not authenticated', () => {
-        assert.throws(() => loadTeleprompter({ signedIn: false }), /Not authenticated/);
+    test('stops when the user is not authenticated', async () => {
+        await assert.rejects(loadTeleprompter({ signedIn: false }), /Not authenticated/);
     });
 });
 
 describe('escapeHtml', () => {
-    test('escapes markup and quotes', () => {
-        const window = loadTeleprompter();
+    test('escapes markup and quotes', async () => {
+        const window = await loadTeleprompter();
         assert.equal(
             window.escapeHtml(`<b class="x">Tom's & Jerry</b>`),
             '&lt;b class=&quot;x&quot;&gt;Tom&#39;s &amp; Jerry&lt;/b&gt;'
         );
     });
 
-    test('treats null and undefined as empty', () => {
-        const window = loadTeleprompter();
+    test('treats null and undefined as empty', async () => {
+        const window = await loadTeleprompter();
         assert.equal(window.escapeHtml(null), '');
         assert.equal(window.escapeHtml(undefined), '');
     });
@@ -71,7 +71,7 @@ describe('escapeHtml', () => {
 
 describe('extractDialogueHTML', () => {
     let window;
-    beforeEach(() => { window = loadTeleprompter(); });
+    beforeEach(async () => { window = await loadTeleprompter(); });
 
     test('returns an empty string for empty input', () => {
         assert.equal(window.extractDialogueHTML(''), '');
@@ -126,8 +126,8 @@ describe('extractDialogueHTML', () => {
 describe('applyRemoteControl', () => {
     let window;
     let doc;
-    beforeEach(() => {
-        window = loadTeleprompter();
+    beforeEach(async () => {
+        window = await loadTeleprompter();
         doc = window.document;
     });
 
@@ -198,7 +198,7 @@ describe('applyRemoteControl', () => {
 
 describe('connection', () => {
     let window;
-    beforeEach(() => { window = loadTeleprompter(); });
+    beforeEach(async () => { window = await loadTeleprompter(); });
 
     test('connects to the storyboard teleprompter room with the auth token', () => {
         window.connectWebSocket();
@@ -228,8 +228,8 @@ describe('shared virtual layout', () => {
     let window;
     let container;
     let content;
-    beforeEach(() => {
-        window = loadTeleprompter();
+    beforeEach(async () => {
+        window = await loadTeleprompter();
         container = window.document.getElementById('teleprompter-container');
         content = window.document.getElementById('teleprompter-content');
     });
@@ -305,5 +305,174 @@ describe('shared virtual layout', () => {
         window.setScrollPosition(700);
         window.applyRemoteControl('fontSize', 64);
         assert.equal(window.eval('scrollPosition'), 700);
+    });
+});
+
+describe('rewind and position sync', () => {
+    let window;
+    let doc;
+    let socket;
+    beforeEach(async () => {
+        window = await loadTeleprompter();
+        doc = window.document;
+        const container = doc.getElementById('teleprompter-container');
+        const content = doc.getElementById('teleprompter-content');
+        Object.defineProperty(container, 'clientWidth', { value: 450, configurable: true }); // scale 0.5
+        Object.defineProperty(container, 'clientHeight', { value: 800, configurable: true });
+        Object.defineProperty(content, 'offsetHeight', { value: 5000, configurable: true });
+        window.setupManualScrolling();
+        window.setupKeyboardShortcuts();
+        window.connectWebSocket();
+        socket = FakeWebSocket.last;
+        window.setScrollPosition(1000);
+    });
+
+    const positions = () => socket.sent.filter(m => m.control === 'position').map(m => m.value);
+
+    function wheel(deltaY, target = doc.getElementById('teleprompter-container'), deltaMode = 0) {
+        const event = new window.WheelEvent('wheel', { deltaY, deltaMode, bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        return event;
+    }
+
+    function touch(type, clientY, target = doc.getElementById('teleprompter-container')) {
+        const event = new window.Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'touches', { value: [{ clientY }] });
+        target.dispatchEvent(event);
+        return event;
+    }
+
+    function key(keyName, shiftKey = false) {
+        doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: keyName, shiftKey, bubbles: true }));
+    }
+
+    test('wheel up rewinds in virtual px and broadcasts the position', () => {
+        const event = wheel(-100);
+        assert.ok(event.defaultPrevented);
+        assert.equal(window.eval('scrollPosition'), 800); // 100 screen px at scale 0.5
+        assert.deepEqual(positions(), [800]);
+    });
+
+    test('wheel down advances, and line-mode wheels are converted', () => {
+        wheel(100);
+        assert.equal(window.eval('scrollPosition'), 1200);
+        wheel(1, undefined, 1); // one line = fontSize * 1.6 = 76.8 virtual px
+        assert.equal(window.eval('scrollPosition'), 1200 + 48 * 1.6 / 0.5);
+    });
+
+    test('scrolling cannot pass the top or the end', () => {
+        wheel(-100000);
+        assert.equal(window.eval('scrollPosition'), 0);
+        wheel(100000);
+        assert.equal(window.eval('scrollPosition'), 5000);
+    });
+
+    test('wheel over the control bar is left alone', () => {
+        const event = wheel(-100, doc.getElementById('speed-slider'));
+        assert.ok(!event.defaultPrevented);
+        assert.equal(window.eval('scrollPosition'), 1000);
+    });
+
+    test('rewinding while playing pauses on every device', () => {
+        window.togglePlay();
+        socket.sent.length = 0;
+        wheel(-100);
+        assert.equal(window.eval('isPlaying'), false);
+        assert.deepEqual(socket.sent, [
+            { type: 'control', control: 'play', value: false },
+            { type: 'control', control: 'position', value: 800 },
+        ]);
+    });
+
+    test('advancing while playing keeps playing', () => {
+        window.togglePlay();
+        wheel(100);
+        assert.equal(window.eval('isPlaying'), true);
+    });
+
+    test('Page Up/Down jump half a screen, Shift+arrows one line', () => {
+        key('PageUp');
+        assert.equal(window.eval('scrollPosition'), 1000 - 800);   // 400 screen px / 0.5
+        key('PageDown');
+        assert.equal(window.eval('scrollPosition'), 1000);
+        key('ArrowUp', true);
+        assert.equal(window.eval('scrollPosition'), 1000 - 48 * 1.6);
+        assert.equal(window.eval('scrollSpeed'), 50, 'Shift+Up must not change speed');
+    });
+
+    test('touch drag down rewinds and is synced', () => {
+        touch('touchstart', 300);
+        const move = touch('touchmove', 340);
+        assert.ok(move.defaultPrevented);
+        assert.equal(window.eval('scrollPosition'), 1000 - 80);
+        assert.deepEqual(positions(), [920]);
+    });
+
+    test('touches that start on the controls do not scroll', () => {
+        touch('touchstart', 300, doc.getElementById('font-slider'));
+        touch('touchmove', 340, doc.getElementById('font-slider'));
+        assert.equal(window.eval('scrollPosition'), 1000);
+    });
+
+    test('a received position moves this device without echoing it back', () => {
+        window.handleWebSocketMessage({ type: 'teleprompter_control', control: 'position', value: 2500 });
+        assert.equal(window.eval('scrollPosition'), 2500);
+        assert.deepEqual(socket.sent, []);
+    });
+
+    test('play after a rewind continues from the rewound position', () => {
+        window.setScrollPosition(5000);
+        wheel(-200);
+        window.togglePlay();
+        window.scrollStep(1000);
+        window.scrollStep(2000); // one second at 50 px/s
+        assert.equal(window.eval('scrollPosition'), 4600 + 50);
+        assert.equal(window.eval('isPlaying'), true);
+    });
+
+    test('the driver broadcasts its position at most every 250 ms while playing', () => {
+        window.togglePlay();
+        socket.sent.length = 0;
+        for (let t = 1000; t <= 2000; t += 50) {
+            window.scrollStep(t);
+        }
+        assert.equal(positions().length, 5); // t = 1000, 1250, 1500, 1750, 2000
+    });
+
+    test('a follower scrolls locally but does not broadcast, and stops quietly at the end', () => {
+        window.handleWebSocketMessage({ type: 'teleprompter_control', control: 'play', value: true });
+        assert.equal(window.eval('isDriver'), false);
+        window.handleWebSocketMessage({ type: 'teleprompter_control', control: 'position', value: 4990 });
+        window.scrollStep(1000);
+        window.scrollStep(1100);
+        assert.equal(window.eval('scrollPosition'), 4995);
+        window.scrollStep(1500);
+        assert.equal(window.eval('isPlaying'), false);
+        assert.deepEqual(socket.sent, []);
+    });
+
+    test('a position sent by the old driver just after a local jump is ignored', () => {
+        window.handleWebSocketMessage({ type: 'teleprompter_control', control: 'play', value: true });
+        wheel(-100);
+        window.handleWebSocketMessage({ type: 'teleprompter_control', control: 'position', value: 3000 });
+        assert.equal(window.eval('scrollPosition'), 800);
+        assert.equal(window.eval('isDriver'), true);
+    });
+
+    test("the driver's own periodic broadcasts do not block another device's jump", () => {
+        window.togglePlay();
+        window.eval('lastLocalActionAt = -Infinity'); // the Play press was long ago
+        window.scrollStep(1000);
+        window.scrollStep(1300);
+        window.handleWebSocketMessage({ type: 'teleprompter_control', control: 'position', value: 3000 });
+        assert.equal(window.eval('scrollPosition'), 3000);
+        assert.equal(window.eval('isDriver'), false);
+    });
+
+    test('touching a control makes this device the driver again', () => {
+        window.handleWebSocketMessage({ type: 'teleprompter_control', control: 'speed', value: 60 });
+        assert.equal(window.eval('isDriver'), false);
+        wheel(-10);
+        assert.equal(window.eval('isDriver'), true);
     });
 });

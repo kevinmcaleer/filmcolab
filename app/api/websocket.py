@@ -146,7 +146,10 @@ async def teleprompter_websocket(
     Connect with: ws://host/ws/teleprompter/{id}?token={jwt_token}
 
     Message types sent by client:
-    - control: {type: "control", control: "speed|fontSize|shot|play", value: any}
+    - control: {type: "control", control: "speed|fontSize|shot|play|restart|mirror|position", value: any}
+      position is the scroll position in virtual px (see teleprompter.js); the
+      device that last changed a control sends it on every jump and every
+      250 ms while playing
     - ping: {type: "ping"}
 
     Message types received:
