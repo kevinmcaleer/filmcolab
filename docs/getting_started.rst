@@ -84,3 +84,8 @@ Run the test suite with pytest::
 Run with coverage report::
 
     pytest --cov=app --cov-report=html
+
+Run the JavaScript unit tests (``tests/js/``, Node 20 or newer)::
+
+    npm install
+    npm test

@@ -1,0 +1,11 @@
+{
+  "name": "filmcolab-frontend-tests",
+  "private": true,
+  "description": "Unit tests for FilmColab's browser JavaScript (no build step)",
+  "scripts": {
+    "test": "node --test \"tests/js/**/*.test.js\""
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.3"
+  }
+}
