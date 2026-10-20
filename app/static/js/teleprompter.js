@@ -564,8 +564,13 @@ function connectWebSocket() {
             handleWebSocketMessage(data);
         };
 
-        ws.onclose = () => {
-            console.log('Teleprompter WebSocket closed');
+        ws.onclose = (event) => {
+            console.log('Teleprompter WebSocket closed', event.code, event.reason);
+            const refusal = wsRefusalReason(event.code);
+            if (refusal) {
+                showConnectionRefused(refusal);
+                return;
+            }
             updateConnectionIndicator(0, false);
             // Attempt reconnect after 3 seconds
             wsReconnectTimeout = setTimeout(connectWebSocket, 3000);
@@ -658,6 +663,15 @@ function updateConnectionIndicator(count, connected) {
         indicator.classList.remove('connected');
         indicator.title = connected ? 'Connected' : 'Disconnected';
     }
+}
+
+// Show why the server refused the connection (no reconnect will follow)
+function showConnectionRefused(reason) {
+    const indicator = document.getElementById('connection-indicator');
+    indicator.classList.remove('connected');
+    indicator.classList.add('refused');
+    indicator.title = reason;
+    document.getElementById('connection-count').textContent = reason;
 }
 
 // Escape HTML

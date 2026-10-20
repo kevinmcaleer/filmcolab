@@ -2,17 +2,33 @@ const { test, describe, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadPage } = require('./helpers');
 
-function loadTeleprompter(stubs = {}) {
+class FakeWebSocket {
+    static OPEN = 1;
+    constructor(url) {
+        this.url = url;
+        this.readyState = FakeWebSocket.OPEN;
+        this.sent = [];
+        FakeWebSocket.last = this;
+    }
+    send(message) { this.sent.push(JSON.parse(message)); }
+    close() {}
+}
+
+function loadTeleprompter({ signedIn = true, stubs = {} } = {}) {
     return loadPage({
         template: 'teleprompter.html',
         context: { storyboard_id: 42, app_version: 'test' },
-        scripts: ['teleprompter.js'],
+        scripts: ['app.js', 'teleprompter.js'],
         stubs: {
-            requireAuth: () => true,
-            apiRequest: async () => ({ scenes: [] }),
             requestAnimationFrame: () => 1,
             cancelAnimationFrame: () => {},
+            WebSocket: FakeWebSocket,
             ...stubs,
+        },
+        setup: (window) => {
+            if (signedIn) {
+                window.localStorage.setItem('auth_token', 'test-token');
+            }
         },
     });
 }
@@ -31,7 +47,7 @@ describe('page bootstrap', () => {
     });
 
     test('stops when the user is not authenticated', () => {
-        assert.throws(() => loadTeleprompter({ requireAuth: () => false }), /Not authenticated/);
+        assert.throws(() => loadTeleprompter({ signedIn: false }), /Not authenticated/);
     });
 });
 
@@ -168,14 +184,40 @@ describe('applyRemoteControl', () => {
     });
 
     test('remote updates are not broadcast back', () => {
-        const sent = [];
-        window.eval('ws = { readyState: WebSocket.OPEN, send: (m) => sentMessages.push(m) }');
-        window.sentMessages = sent;
+        window.connectWebSocket();
+        const socket = FakeWebSocket.last;
         window.handleWebSocketMessage({ type: 'teleprompter_control', control: 'speed', value: 80 });
         assert.equal(window.eval('scrollSpeed'), 80);
-        assert.equal(sent.length, 0);
+        assert.equal(socket.sent.length, 0);
         window.updateSpeed(90);
-        assert.equal(sent.length, 1);
-        assert.deepEqual(JSON.parse(sent[0]), { type: 'control', control: 'speed', value: 90 });
+        assert.deepEqual(socket.sent, [{ type: 'control', control: 'speed', value: 90 }]);
+    });
+});
+
+describe('connection', () => {
+    let window;
+    beforeEach(() => { window = loadTeleprompter(); });
+
+    test('connects to the storyboard teleprompter room with the auth token', () => {
+        window.connectWebSocket();
+        assert.equal(FakeWebSocket.last.url, 'ws://localhost/ws/teleprompter/42?token=test-token');
+    });
+
+    for (const [code, reason] of [[4001, 'Not signed in'], [4003, 'Access denied'], [4004, 'Storyboard not found']]) {
+        test(`stops reconnecting and shows "${reason}" after close code ${code}`, () => {
+            window.connectWebSocket();
+            FakeWebSocket.last.onclose({ code, reason: '' });
+            const indicator = window.document.getElementById('connection-indicator');
+            assert.ok(indicator.classList.contains('refused'));
+            assert.equal(window.document.getElementById('connection-count').textContent, reason);
+            assert.equal(window.eval('wsReconnectTimeout'), null);
+        });
+    }
+
+    test('reconnects after an ordinary disconnect', () => {
+        window.connectWebSocket();
+        FakeWebSocket.last.onclose({ code: 1006, reason: '' });
+        assert.notEqual(window.eval('wsReconnectTimeout'), null);
+        window.clearTimeout(window.eval('wsReconnectTimeout'));
     });
 });

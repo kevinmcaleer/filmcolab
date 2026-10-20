@@ -248,6 +248,15 @@ body.show-cursor .btn-exit {
     color: #198754;
 }
 
+.connection-indicator.refused {
+    border-color: #dc3545;
+    color: #dc3545;
+}
+
+.connection-indicator.refused .connection-dot {
+    background: #dc3545;
+}
+
 .connection-dot {
     width: 8px;
     height: 8px;
