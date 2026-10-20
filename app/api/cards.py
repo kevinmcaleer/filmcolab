@@ -15,7 +15,7 @@ from app.api.card_schemas import (
     CardReorder, CardInsert, CardImageCreate, CardImageResponse,
     HierarchicalCardsResponse, CardMoveRequest, ScenesReorderRequest
 )
-from app.api.dependencies import get_current_user
+from app.api.dependencies import get_current_user, get_teleprompter_reader
 from app.services.websocket_manager import manager as ws_manager
 from app.services.scene_migration import (
     get_hierarchical_cards,
@@ -333,7 +333,7 @@ async def list_cards(
 @router.get("/hierarchy", response_model=HierarchicalCardsResponse)
 async def list_cards_hierarchical(
     storyboard_id: int,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_teleprompter_reader),
     db: Session = Depends(get_db)
 ):
     """

@@ -75,10 +75,26 @@
                 <i class="bi bi-phone"></i> Display
             </button>
 
+            <button class="btn-control" id="btn-pair" onclick="showPairingCode()" title="Show a QR code to open the script on a phone">
+                <i class="bi bi-qr-code"></i> Pair phone
+            </button>
+
             <div class="connection-indicator" id="connection-indicator" title="Remote connections">
                 <span class="connection-dot"></span>
                 <span id="connection-count">1</span>
             </div>
+        </div>
+    </div>
+
+    <!-- Pair phone: QR code for the display URL -->
+    <div class="pair-modal" id="pair-modal" onclick="if (event.target === this) hidePairingCode()">
+        <div class="pair-dialog">
+            <h2>Pair a phone</h2>
+            <p>Scan with the phone on the teleprompter. It opens this script in display mode, no login needed.</p>
+            <div class="pair-qr" id="pair-qr"></div>
+            <a class="pair-link" id="pair-link" target="_blank" rel="noopener"></a>
+            <p class="pair-expiry" id="pair-expiry"></p>
+            <button class="btn-control" id="btn-pair-close" onclick="hidePairingCode()">Done</button>
         </div>
     </div>
 
@@ -107,6 +123,7 @@
         <kbd>Esc</kbd> Exit
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
     <script src="/static/js/app.js?v={{ app_version }}"></script>
     <script src="/static/js/teleprompter.js?v={{ app_version }}"></script>
 </body>

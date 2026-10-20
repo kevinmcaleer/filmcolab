@@ -10,6 +10,7 @@ from app.models.production import Location, CardLocation, Prop, CardProp
 from app.models.scene import Scene, SceneCard
 from app.models.export import ExportHistory
 from app.models.comment import Comment
+from app.models.teleprompter import TeleprompterPairing
 
 __all__ = [
     # Database
@@ -49,4 +50,6 @@ __all__ = [
     "ExportHistory",
     # Comment
     "Comment",
+    # Teleprompter
+    "TeleprompterPairing",
 ]

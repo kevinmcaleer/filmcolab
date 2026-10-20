@@ -109,6 +109,8 @@ Full-featured teleprompter mode for reading dialogue during filming:
   font size, speed and position
 - Display mode (``?mode=display``) for the phone on the mirror rig: only the
   script, with the screen kept awake while playing
+- Pair a phone by scanning a QR code: it opens display mode without logging
+  in, using a single-use code that expires after 10 minutes
 - Keyboard shortcuts for hands-free operation
 - Fullscreen support with auto-hiding controls
 - Per-storyboard preference persistence
