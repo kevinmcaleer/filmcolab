@@ -97,6 +97,21 @@ Table storyboards {
   }
 }
 
+Table teleprompter_pairings {
+  id integer [primary key, increment]
+  code varchar(64) [unique, not null, note: 'Single-use random code shown as a QR code']
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'ON DELETE CASCADE']
+  created_by_user_id integer [ref: > users.id, not null, note: 'Display tokens act with this user\'s access']
+  created_at timestamp [default: `now()`]
+  expires_at timestamp [not null, note: 'Expires after TELEPROMPTER_PAIRING_MINUTES (10)']
+  used_at timestamp [note: 'Set when a phone exchanges the code for a display token']
+
+  Indexes {
+    code [unique]
+    storyboard_id
+  }
+}
+
 // Storyboard Collaborators
 Table storyboard_collaborators {
   id integer [primary key, increment]

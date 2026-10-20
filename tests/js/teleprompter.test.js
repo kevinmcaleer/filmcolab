@@ -16,8 +16,9 @@ class FakeWebSocket {
     close() {}
 }
 
-async function loadTeleprompter({ signedIn = true, stubs = {} } = {}) {
+async function loadTeleprompter({ signedIn = true, stubs = {}, url } = {}) {
     return loadPage({
+        url,
         template: 'teleprompter.html',
         context: { storyboard_id: 42, app_version: 'test' },
         scripts: ['app.js', 'teleprompter.js'],
@@ -474,5 +475,244 @@ describe('rewind and position sync', () => {
         assert.equal(window.eval('isDriver'), false);
         wheel(-10);
         assert.equal(window.eval('isDriver'), true);
+    });
+});
+
+describe('joining a room', () => {
+    let window;
+    let socket;
+    beforeEach(async () => {
+        window = await loadTeleprompter();
+        const content = window.document.getElementById('teleprompter-content');
+        Object.defineProperty(content, 'offsetHeight', { value: 5000, configurable: true });
+        window.eval(`allShots = [1, 2, 3, 4].map(n => ({ id: n, title: 'Shot ' + n, sceneTitle: 'S', markdown_content: '' }));
+            populateShotSelector();`);
+        window.apiRequest = async () => ({ scenes: [] });
+        window.connectWebSocket();
+        socket = FakeWebSocket.last;
+    });
+
+    test('a late joiner takes the room state: shot, font, speed, position and playback', async () => {
+        await window.applyTeleprompterState({ shot: '2', fontSize: 72, speed: 90, mirror: true, position: 1200, play: true });
+        assert.equal(window.eval('selectedShotIndex'), 2);
+        assert.equal(window.eval('fontSize'), 72);
+        assert.equal(window.eval('scrollSpeed'), 90);
+        assert.equal(window.eval('isMirrored'), true);
+        assert.equal(window.eval('scrollPosition'), 1200, 'position survives the shot re-render');
+        assert.equal(window.eval('isPlaying'), true);
+        assert.equal(window.eval('isDriver'), false);
+        assert.deepEqual(socket.sent, [], 'nothing is echoed back');
+    });
+
+    test('the room state replaces this device\'s saved preferences', async () => {
+        window.localStorage.setItem('teleprompter_prefs_42', JSON.stringify({ scrollSpeed: 30, fontSize: 40, selectedShotIndex: 0 }));
+        await window.applyTeleprompterState({ speed: 90, fontSize: 72, shot: 'all' });
+        const saved = JSON.parse(window.localStorage.getItem('teleprompter_prefs_42'));
+        assert.deepEqual(saved, { scrollSpeed: 90, fontSize: 72, selectedShotIndex: -1 });
+    });
+
+    test('the first device seeds an empty room with its own preferences', async () => {
+        window.eval('scrollSpeed = 70; fontSize = 64; selectedShotIndex = 1;');
+        await window.applyTeleprompterState({});
+        assert.deepEqual(socket.sent.map(m => [m.control, m.value]), [
+            ['speed', 70], ['fontSize', 64], ['mirror', false], ['shot', 1],
+        ]);
+        assert.equal(window.eval('isDriver'), true);
+    });
+
+    test('the snapshot message is handled', async () => {
+        window.handleWebSocketMessage({ type: 'teleprompter_state', state: { speed: 110 } });
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(window.eval('scrollSpeed'), 110);
+    });
+});
+
+describe('display mode', () => {
+    async function loadDisplay(stubs = {}) {
+        const window = await loadTeleprompter({
+            url: 'http://localhost/storyboards/42/teleprompter?mode=display',
+            stubs,
+        });
+        window.setupDisplayMode();
+        window.setupKeyboardShortcuts();
+        window.connectWebSocket();
+        return window;
+    }
+
+    test('?mode=display hides the controls and shows only the script', async () => {
+        const window = await loadDisplay();
+        assert.equal(window.eval('isDisplayMode'), true);
+        assert.ok(window.document.body.classList.contains('display-mode'));
+        assert.ok(!window.document.body.classList.contains('show-cursor'));
+    });
+
+    test('the controller page is not in display mode', async () => {
+        const window = await loadTeleprompter();
+        assert.equal(window.eval('isDisplayMode'), false);
+    });
+
+    test('a tap reveals the Exit overlay', async () => {
+        const window = await loadDisplay();
+        window.document.body.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+        assert.ok(window.document.body.classList.contains('overlay-revealed'));
+        window.clearTimeout(window.eval('displayOverlayTimeout'));
+    });
+
+    test('keyboard shortcuts other than Esc are ignored', async () => {
+        const window = await loadDisplay();
+        window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+        window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+        assert.equal(window.eval('isPlaying'), false);
+        assert.equal(window.eval('scrollSpeed'), 50);
+    });
+
+    test('a display never broadcasts its clock', async () => {
+        const window = await loadDisplay();
+        const content = window.document.getElementById('teleprompter-content');
+        Object.defineProperty(content, 'offsetHeight', { value: 5000, configurable: true });
+        window.handleWebSocketMessage({ type: 'teleprompter_control', control: 'play', value: true });
+        window.eval('isDriver = true');
+        window.scrollStep(1000);
+        window.scrollStep(1500);
+        assert.deepEqual(FakeWebSocket.last.sent, []);
+    });
+
+    test('playing keeps the screen awake and pausing lets it sleep', async () => {
+        const requests = [];
+        let released = 0;
+        const window = await loadDisplay();
+        Object.defineProperty(window.navigator, 'wakeLock', {
+            value: { request: async (type) => { requests.push(type); return { release: async () => { released++; } }; } },
+        });
+        window.setPlaying(true);
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.deepEqual(requests, ['screen']);
+        window.setPlaying(false);
+        assert.equal(released, 1);
+    });
+
+    test('without the Wake Lock API playback still works', async () => {
+        const window = await loadDisplay();
+        window.setPlaying(true);
+        assert.equal(window.eval('isPlaying'), true);
+    });
+
+    test('the controller never takes a wake lock', async () => {
+        const window = await loadTeleprompter();
+        const requests = [];
+        Object.defineProperty(window.navigator, 'wakeLock', { value: { request: async (t) => { requests.push(t); } } });
+        window.setPlaying(true);
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.deepEqual(requests, []);
+    });
+});
+
+describe('phone pairing', () => {
+    const PAIR_URL = 'http://localhost/storyboards/42/teleprompter?mode=display&pair=abc123';
+
+    function pairResponse(ok, body) {
+        return async (url, options) => {
+            pairResponse.calls.push({ url, body: JSON.parse(options.body) });
+            return { ok, status: ok ? 200 : 400, json: async () => body };
+        };
+    }
+    beforeEach(() => { pairResponse.calls = []; });
+
+    test('a logged-out phone with a pairing code is not sent to the login page', async () => {
+        const window = await loadTeleprompter({ signedIn: false, url: PAIR_URL });
+        assert.equal(window.eval('pairingCode'), 'abc123');
+    });
+
+    test('the code is swapped for a display token that the page then uses', async () => {
+        const window = await loadTeleprompter({
+            signedIn: false,
+            url: PAIR_URL,
+            stubs: { fetch: pairResponse(true, { access_token: 'display-token', expires_in: 3600 }) },
+        });
+        assert.equal(await window.completePairing('abc123'), true);
+        assert.deepEqual(pairResponse.calls.map(c => [c.url, c.body.code]), [['/api/teleprompter/pair', 'abc123']]);
+        assert.equal(window.teleprompterToken(), 'display-token');
+        assert.equal(window.location.search, '?mode=display', 'the used code is dropped from the URL');
+        const saved = JSON.parse(window.localStorage.getItem('teleprompter_display_token_42'));
+        assert.equal(saved.token, 'display-token');
+
+        window.connectWebSocket();
+        assert.equal(FakeWebSocket.last.url, 'ws://localhost/ws/teleprompter/42?token=display-token');
+
+        const requests = [];
+        window.apiRequest = async (endpoint, options) => { requests.push(options.headers.Authorization); return { scenes: [] }; };
+        await window.loadDialogue();
+        assert.deepEqual(requests, ['Bearer display-token']);
+    });
+
+    test('a used or expired code says so instead of loading', async () => {
+        const window = await loadTeleprompter({
+            signedIn: false,
+            url: PAIR_URL,
+            stubs: { fetch: pairResponse(false, { detail: 'expired' }) },
+        });
+        assert.equal(await window.completePairing('abc123'), false);
+        assert.match(window.document.getElementById('teleprompter-content').textContent, /expired or was already used/);
+    });
+
+    test('a saved display token lets the phone reload without the code', async () => {
+        const reloaded = await loadPage({
+            template: 'teleprompter.html',
+            context: { storyboard_id: 42, app_version: 'test' },
+            url: 'http://localhost/storyboards/42/teleprompter?mode=display',
+            scripts: ['app.js', 'teleprompter.js'],
+            stubs: { requestAnimationFrame: () => 1, cancelAnimationFrame: () => {}, WebSocket: FakeWebSocket },
+            setup: (w) => w.localStorage.setItem('teleprompter_display_token_42',
+                JSON.stringify({ token: 'saved-token', expiresAt: Date.now() + 60000 })),
+        });
+        assert.equal(reloaded.teleprompterToken(), 'saved-token');
+    });
+
+    test('an expired saved display token is discarded', async () => {
+        await assert.rejects(loadPage({
+            template: 'teleprompter.html',
+            context: { storyboard_id: 42, app_version: 'test' },
+            url: 'http://localhost/storyboards/42/teleprompter?mode=display',
+            scripts: ['app.js', 'teleprompter.js'],
+            setup: (w) => w.localStorage.setItem('teleprompter_display_token_42',
+                JSON.stringify({ token: 'old-token', expiresAt: Date.now() - 1 })),
+        }), /Not authenticated/);
+    });
+
+    test('Pair phone shows a QR code and link for the display URL', async () => {
+        const encoded = [];
+        const window = await loadTeleprompter({
+            stubs: {
+                qrcode: () => ({
+                    addData: (text) => encoded.push(text),
+                    make: () => {},
+                    createSvgTag: () => '<svg id="qr-svg"></svg>',
+                }),
+            },
+        });
+        const expires = new Date(Date.now() + 10 * 60000).toISOString();
+        window.apiRequest = async (endpoint, options) => {
+            assert.equal(endpoint, '/api/storyboards/42/teleprompter/pairing');
+            assert.equal(options.method, 'POST');
+            return { code: 'abc', url: '/storyboards/42/teleprompter?mode=display&pair=abc', expires_at: expires };
+        };
+        await window.showPairingCode();
+        const doc = window.document;
+        const fullUrl = 'http://localhost/storyboards/42/teleprompter?mode=display&pair=abc';
+        assert.ok(doc.getElementById('pair-modal').classList.contains('visible'));
+        assert.deepEqual(encoded, [fullUrl]);
+        assert.ok(doc.getElementById('qr-svg'));
+        assert.equal(doc.getElementById('pair-link').href, fullUrl);
+        assert.match(doc.getElementById('pair-expiry').textContent, /10 minutes/);
+        window.hidePairingCode();
+        assert.ok(!doc.getElementById('pair-modal').classList.contains('visible'));
+    });
+
+    test('without the QR library the link still works', async () => {
+        const window = await loadTeleprompter();
+        window.apiRequest = async () => ({ code: 'abc', url: '/x?pair=abc', expires_at: new Date().toISOString() });
+        await window.showPairingCode();
+        assert.equal(window.document.getElementById('pair-qr').innerHTML, '');
+        assert.equal(window.document.getElementById('pair-link').textContent, 'http://localhost/x?pair=abc');
     });
 });

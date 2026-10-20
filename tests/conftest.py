@@ -171,3 +171,16 @@ def pro_auth_headers(client, pro_user) -> dict:
     )
     token = response.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
+
+
+def login_token(client, username: str, password: str) -> str:
+    """Log in through the API and return the bearer token."""
+    response = client.post("/api/auth/login", json={"username": username, "password": password})
+    return response.json()["access_token"]
+
+
+@pytest.fixture
+def socket_db(monkeypatch):
+    """WebSocket handlers open their own sessions; point them at the test database."""
+    from app.api import websocket as websocket_module
+    monkeypatch.setattr(websocket_module, "SessionLocal", TestingSessionLocal)
