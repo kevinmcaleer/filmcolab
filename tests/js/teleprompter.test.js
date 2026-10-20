@@ -2,7 +2,7 @@ const { test, describe, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadPage } = require('./helpers');
 
-function loadTeleprompter(stubs = {}) {
+async function loadTeleprompter(stubs = {}) {
     return loadPage({
         template: 'teleprompter.html',
         context: { storyboard_id: 42, app_version: 'test' },
@@ -24,28 +24,28 @@ function parse(window, html) {
 }
 
 describe('page bootstrap', () => {
-    test('reads the storyboard id from the body data attribute', () => {
-        const window = loadTeleprompter();
+    test('reads the storyboard id from the body data attribute', async () => {
+        const window = await loadTeleprompter();
         assert.equal(window.eval('storyboardId'), 42);
         assert.equal(window.eval('PREFS_KEY'), 'teleprompter_prefs_42');
     });
 
-    test('stops when the user is not authenticated', () => {
-        assert.throws(() => loadTeleprompter({ requireAuth: () => false }), /Not authenticated/);
+    test('stops when the user is not authenticated', async () => {
+        await assert.rejects(loadTeleprompter({ requireAuth: () => false }), /Not authenticated/);
     });
 });
 
 describe('escapeHtml', () => {
-    test('escapes markup and quotes', () => {
-        const window = loadTeleprompter();
+    test('escapes markup and quotes', async () => {
+        const window = await loadTeleprompter();
         assert.equal(
             window.escapeHtml(`<b class="x">Tom's & Jerry</b>`),
             '&lt;b class=&quot;x&quot;&gt;Tom&#39;s &amp; Jerry&lt;/b&gt;'
         );
     });
 
-    test('treats null and undefined as empty', () => {
-        const window = loadTeleprompter();
+    test('treats null and undefined as empty', async () => {
+        const window = await loadTeleprompter();
         assert.equal(window.escapeHtml(null), '');
         assert.equal(window.escapeHtml(undefined), '');
     });
@@ -53,7 +53,7 @@ describe('escapeHtml', () => {
 
 describe('extractDialogueHTML', () => {
     let window;
-    beforeEach(() => { window = loadTeleprompter(); });
+    beforeEach(async () => { window = await loadTeleprompter(); });
 
     test('returns an empty string for empty input', () => {
         assert.equal(window.extractDialogueHTML(''), '');
@@ -108,8 +108,8 @@ describe('extractDialogueHTML', () => {
 describe('applyRemoteControl', () => {
     let window;
     let doc;
-    beforeEach(() => {
-        window = loadTeleprompter();
+    beforeEach(async () => {
+        window = await loadTeleprompter();
         doc = window.document;
     });
 

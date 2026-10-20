@@ -16,8 +16,8 @@ function readStaticScript(name) {
 
 // Builds a window from the template, applies `stubs` as globals, then runs each script
 // as a classic <script> so top-level let/const stay reachable through window.eval.
-// Scripts run after DOMContentLoaded, so page bootstrap listeners do not fire.
-function loadPage({ template, context = {}, scripts, stubs = {}, url = 'http://localhost/' }) {
+// Scripts run after the document has loaded, so page bootstrap listeners do not fire.
+async function loadPage({ template, context = {}, scripts, stubs = {}, url = 'http://localhost/' }) {
     const dom = new JSDOM(renderTemplate(template, context), {
         url,
         runScripts: 'dangerously',
@@ -25,6 +25,7 @@ function loadPage({ template, context = {}, scripts, stubs = {}, url = 'http://l
         virtualConsole: new VirtualConsole().sendTo(console, { omitJSDOMErrors: true }),
     });
     const { window } = dom;
+    await new Promise((resolve) => window.addEventListener('load', resolve));
     Object.assign(window, stubs);
     const errors = [];
     window.addEventListener('error', (event) => errors.push(event.error));
