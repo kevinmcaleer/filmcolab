@@ -2,13 +2,14 @@
 WebSocket endpoint for real-time storyboard collaboration.
 """
 import logging
-from typing import Optional
+from typing import Optional, Tuple
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query
 from sqlalchemy.orm import Session
 
 from app.models import SessionLocal, User, Storyboard
 from app.services.auth import decode_access_token
 from app.services.websocket_manager import manager, teleprompter_manager
+from app.api.storyboards import get_storyboard_role
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +31,27 @@ def get_user_from_token(token: str, db: Session) -> Optional[User]:
 
     user = db.query(User).filter(User.username == username).first()
     return user if user and user.is_active else None
+
+
+def check_socket_access(token: str, storyboard_id: int, db: Session) -> Tuple[Optional[User], Optional[Tuple[int, str]]]:
+    """
+    Authenticate a WebSocket client and check it may join the storyboard's room.
+
+    Owners and collaborators of any role may join. Returns (user, None) on
+    success, or (None, (close_code, reason)) when the socket must be closed.
+    """
+    user = get_user_from_token(token, db)
+    if not user:
+        return None, (4001, "Authentication failed")
+
+    storyboard = db.query(Storyboard).filter(Storyboard.id == storyboard_id).first()
+    if not storyboard:
+        return None, (4004, "Storyboard not found")
+
+    if get_storyboard_role(storyboard, user, db) is None:
+        return None, (4003, "Access denied")
+
+    return user, None
 
 
 @router.websocket("/ws/storyboard/{storyboard_id}")
@@ -60,27 +82,10 @@ async def websocket_endpoint(
     # Create database session manually (Depends doesn't work with WebSockets)
     db = SessionLocal()
     try:
-        # Authenticate user
-        user = get_user_from_token(token, db)
-        if not user:
-            logger.warning(f"WebSocket auth failed for storyboard {storyboard_id}")
-            await websocket.close(code=4001, reason="Authentication failed")
-            return
-
-        logger.info(f"WebSocket auth successful for user {user.id}")
-
-        # Verify user has access to storyboard
-        storyboard = db.query(Storyboard).filter(Storyboard.id == storyboard_id).first()
-        if not storyboard:
-            logger.warning(f"Storyboard {storyboard_id} not found")
-            await websocket.close(code=4004, reason="Storyboard not found")
-            return
-
-        # Check ownership or collaboration access
-        if storyboard.user_id != user.id:
-            # TODO: Check if user is a collaborator when that feature is added
-            logger.warning(f"User {user.id} denied access to storyboard {storyboard_id}")
-            await websocket.close(code=4003, reason="Access denied")
+        user, refusal = check_socket_access(token, storyboard_id, db)
+        if refusal:
+            logger.warning(f"WebSocket refused for storyboard {storyboard_id}: {refusal[1]}")
+            await websocket.close(code=refusal[0], reason=refusal[1])
             return
 
         user_id = user.id  # Store before closing db session
@@ -151,20 +156,16 @@ async def teleprompter_websocket(
     """
     logger.info(f"Teleprompter WebSocket connection attempt for storyboard {storyboard_id}")
 
+    # Accept before checking access so a refusal reaches the browser as a close
+    # code (4001/4003/4004) rather than a failed handshake
+    await websocket.accept()
+
     db = SessionLocal()
     try:
-        user = get_user_from_token(token, db)
-        if not user:
-            await websocket.close(code=4001, reason="Authentication failed")
-            return
-
-        storyboard = db.query(Storyboard).filter(Storyboard.id == storyboard_id).first()
-        if not storyboard:
-            await websocket.close(code=4004, reason="Storyboard not found")
-            return
-
-        if storyboard.user_id != user.id:
-            await websocket.close(code=4003, reason="Access denied")
+        user, refusal = check_socket_access(token, storyboard_id, db)
+        if refusal:
+            logger.warning(f"Teleprompter WebSocket refused for storyboard {storyboard_id}: {refusal[1]}")
+            await websocket.close(code=refusal[0], reason=refusal[1])
             return
 
         user_id = user.id

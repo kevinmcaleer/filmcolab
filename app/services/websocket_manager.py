@@ -182,9 +182,7 @@ class TeleprompterManager:
         self.active_connections: Dict[int, Set[WebSocket]] = {}
 
     async def connect(self, websocket: WebSocket, storyboard_id: int, user_id: int):
-        """Accept a teleprompter WebSocket connection."""
-        await websocket.accept()
-
+        """Add an already accepted teleprompter WebSocket to the storyboard's room."""
         if storyboard_id not in self.active_connections:
             self.active_connections[storyboard_id] = set()
 

@@ -105,6 +105,8 @@ Full-featured teleprompter mode for reading dialogue during filming:
 - Adjustable scroll speed (10-200 px/sec) and font size (24-120px)
 - Shot selection and navigation
 - Remote control sync via WebSocket for multi-device control
+- Identical line wrapping on every device: the script is laid out in a
+  900px virtual column and shrunk to fit narrower screens such as a phone
 - Keyboard shortcuts for hands-free operation
 - Fullscreen support with auto-hiding controls
 - Per-storyboard preference persistence

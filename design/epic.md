@@ -504,6 +504,21 @@ MarkdownFilm includes a teleprompter mode for reading dialogue during filming.
 ## URL
 `/storyboards/{id}/teleprompter` - Opens teleprompter view for storyboard
 
+## Shared Layout Across Devices (Issue #32)
+Every device lays the script out in the same 900px-wide virtual column
+(`VIRTUAL_WIDTH` in `app/static/js/teleprompter.js`) and shrinks it to fit
+screens narrower than that; wider screens show it at its natural size,
+centred. Line breaks, line count and script height are therefore identical
+on a laptop and on a phone on the mirror rig.
+
+- Font size and scroll speed are in virtual px, so they mean the same on every device.
+- The scroll position is the number of virtual px of script that have passed
+  the reading guide (40% down the screen). The same position puts the same
+  line under the guide on every device.
+- Positioning, scaling and mirroring are combined into one CSS transform on
+  `#teleprompter-content` (`stageTransform`), so mirror mode keeps the scale.
+- Playback ends when the last line passes the reading guide.
+
 ## Dialogue Extraction
 The teleprompter extracts dialogue from markdown using these patterns:
 - `@CHARACTER` - Character name cue (displayed in yellow)
