@@ -37,7 +37,9 @@ MarkdownFilm uses a markdown-based script format with syntax for:
 - Front matter for metadata (title, resources, locations)
 
 The editor supports syntax highlighting and real-time sync between the markdown
-source and the visual card view.
+source and the visual card view. If a scene heading is followed straight by
+dialogue or action, the editor adds a ``! SHOT`` marker after the heading for
+you, both when you paste a script and as you type.
 
 The mini timeline above the editor shows every scene sized by its duration. It
 redraws as the editor syncs and zooms to fit whenever a new script is pasted in,
