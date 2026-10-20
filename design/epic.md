@@ -96,6 +96,19 @@ Users should be able to create cards, edit their content, and rearrange them wit
 
 Comments and discussions on each card should be possible, allowing users to provide feedback or ask questions about specific parts of the storyboard.
 
+## Mini Timeline
+The strip above the panes shows each scene as a segment sized by its duration
+(the longer of the scene's own duration and its shots' total; 5 s per scene and
+3 s per shot when unset). Zoom buttons: fit all to width, zoom in, zoom out and
+the readable default (~10 px per second, at least 120 px per scene).
+
+- The timeline redraws after every editor sync, not only after a page load.
+- It zooms to fit after a sync that brought in a new script (Issue #34): a
+  paste containing a `###` scene heading, the first scenes in an empty
+  storyboard, or a scene count that changed by more than one. Ordinary typing
+  keeps the current zoom.
+- A storyboard whose readable timeline would overflow the strip opens fitted.
+
 
 # Markdown Syntax Guide
 below is the style guide:
