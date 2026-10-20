@@ -70,6 +70,14 @@ alembic history
   - Updated CardBase and CardUpdate schemas to remove description field
   - Renamed "Content" to "Script" in card editor UI
 
+### b7e2d4f81c93 - Add Teleprompter Pairings Table
+- **Date**: 2026-10-20
+- **Revision ID**: b7e2d4f81c93 (revises a3f8c9d12e45)
+- **Description**: Added the `teleprompter_pairings` table for pairing a phone with the teleprompter by QR code (Issue #38).
+- **Changes**:
+  - Created `teleprompter_pairings` (code, storyboard_id, created_by_user_id, created_at, expires_at, used_at)
+  - Unique index on `code`, index on `storyboard_id`; rows are deleted with their storyboard
+
 ## Notes
 
 - All migrations are documented in this directory

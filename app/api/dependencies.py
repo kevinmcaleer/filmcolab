@@ -8,7 +8,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 from app.models import get_db, User, Account, AccountType
-from app.services.auth import decode_access_token
+from app.services.auth import decode_access_token, is_scoped_token, token_can_read_teleprompter
 
 logger = logging.getLogger(__name__)
 
@@ -32,16 +32,53 @@ async def get_current_user(
     Raises:
         HTTPException: If token is invalid or user not found
     """
-    token = credentials.credentials
+    payload = _decode_or_401(credentials.credentials)
+
+    if is_scoped_token(payload):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This token can only show a teleprompter"
+        )
+
+    return _active_user_from_payload(payload, db)
+
+
+async def get_teleprompter_reader(
+    storyboard_id: int,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db)
+) -> User:
+    """
+    Get the user for an endpoint the teleprompter display reads.
+
+    Accepts a full access token, or a display token issued for this storyboard
+    by phone pairing. The storyboard access check still applies to the user.
+    """
+    payload = _decode_or_401(credentials.credentials)
+
+    if not token_can_read_teleprompter(payload, storyboard_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This token is for another storyboard's teleprompter"
+        )
+
+    return _active_user_from_payload(payload, db)
+
+
+def _decode_or_401(token: str) -> dict:
+    """Decode a bearer token or refuse the request."""
     payload = decode_access_token(token)
-    
     if payload is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
+    return payload
+
+
+def _active_user_from_payload(payload: dict, db: Session) -> User:
+    """Look up the active user a token was issued to."""
     username: str = payload.get("sub")
     if username is None:
         raise HTTPException(

@@ -37,6 +37,10 @@ class Settings:
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(
         os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60")
     )
+
+    # Teleprompter phone pairing
+    TELEPROMPTER_PAIRING_MINUTES: int = int(os.getenv("TELEPROMPTER_PAIRING_MINUTES", "10"))
+    TELEPROMPTER_DISPLAY_TOKEN_HOURS: int = int(os.getenv("TELEPROMPTER_DISPLAY_TOKEN_HOURS", "12"))
     
     # Stripe
     STRIPE_SECRET_KEY: str = os.getenv("STRIPE_SECRET_KEY", "")

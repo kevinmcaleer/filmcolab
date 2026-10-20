@@ -7,7 +7,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query
 from sqlalchemy.orm import Session
 
 from app.models import SessionLocal, User, Storyboard
-from app.services.auth import decode_access_token
+from app.services.auth import decode_access_token, is_scoped_token, token_can_read_teleprompter
 from app.services.websocket_manager import manager, teleprompter_manager
 from app.api.storyboards import get_storyboard_role
 
@@ -16,12 +16,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["websocket"])
 
 
-def get_user_from_token(token: str, db: Session) -> Optional[User]:
-    """Validate token and return user."""
-    if not token:
-        return None
-
-    payload = decode_access_token(token)
+def get_user_from_payload(payload: Optional[dict], db: Session) -> Optional[User]:
+    """Return the active user a decoded token was issued to."""
     if not payload:
         return None
 
@@ -33,16 +29,29 @@ def get_user_from_token(token: str, db: Session) -> Optional[User]:
     return user if user and user.is_active else None
 
 
-def check_socket_access(token: str, storyboard_id: int, db: Session) -> Tuple[Optional[User], Optional[Tuple[int, str]]]:
+def check_socket_access(
+    token: str,
+    storyboard_id: int,
+    db: Session,
+    allow_display_token: bool = False
+) -> Tuple[Optional[User], Optional[Tuple[int, str]]]:
     """
     Authenticate a WebSocket client and check it may join the storyboard's room.
 
-    Owners and collaborators of any role may join. Returns (user, None) on
-    success, or (None, (close_code, reason)) when the socket must be closed.
+    Owners and collaborators of any role may join. With allow_display_token, a
+    paired phone's display token for this storyboard is accepted too. Returns
+    (user, None) on success, or (None, (close_code, reason)) when the socket
+    must be closed.
     """
-    user = get_user_from_token(token, db)
+    payload = decode_access_token(token) if token else None
+    user = get_user_from_payload(payload, db)
     if not user:
         return None, (4001, "Authentication failed")
+
+    if is_scoped_token(payload) and not (
+        allow_display_token and token_can_read_teleprompter(payload, storyboard_id)
+    ):
+        return None, (4003, "Access denied")
 
     storyboard = db.query(Storyboard).filter(Storyboard.id == storyboard_id).first()
     if not storyboard:
@@ -146,10 +155,17 @@ async def teleprompter_websocket(
     Connect with: ws://host/ws/teleprompter/{id}?token={jwt_token}
 
     Message types sent by client:
-    - control: {type: "control", control: "speed|fontSize|shot|play", value: any}
+    - control: {type: "control", control: "speed|fontSize|shot|play|restart|mirror|position", value: any}
+      position is the scroll position in virtual px (see teleprompter.js); the
+      device that last changed a control sends it on every jump and every
+      250 ms while playing
     - ping: {type: "ping"}
 
     Message types received:
+    - teleprompter_state: Sent once on connect: {type, state: {speed, fontSize,
+      shot, play, mirror, position, updated_at}} with the latest value of each
+      control in the room. An empty state means the room is new and the client
+      should seed it with its own preferences.
     - connection_count: Number of connected teleprompter clients
     - teleprompter_control: Control change from another client
     - pong: Response to ping
@@ -162,7 +178,7 @@ async def teleprompter_websocket(
 
     db = SessionLocal()
     try:
-        user, refusal = check_socket_access(token, storyboard_id, db)
+        user, refusal = check_socket_access(token, storyboard_id, db, allow_display_token=True)
         if refusal:
             logger.warning(f"Teleprompter WebSocket refused for storyboard {storyboard_id}: {refusal[1]}")
             await websocket.close(code=refusal[0], reason=refusal[1])

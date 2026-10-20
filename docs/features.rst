@@ -109,6 +109,14 @@ Full-featured teleprompter mode for reading dialogue during filming:
 - Remote control sync via WebSocket for multi-device control
 - Identical line wrapping on every device: the script is laid out in a
   900px virtual column and shrunk to fit narrower screens such as a phone
+- Rewind or advance with the scroll wheel, trackpad, touch drag, Page Up/Down
+  or Shift+arrows; every connected device follows to the same line
+- Devices that open the teleprompter mid-take catch up with the current shot,
+  font size, speed and position
+- Display mode (``?mode=display``) for the phone on the mirror rig: only the
+  script, with the screen kept awake while playing
+- Pair a phone by scanning a QR code: it opens display mode without logging
+  in, using a single-use code that expires after 10 minutes
 - Keyboard shortcuts for hands-free operation
 - Fullscreen support with auto-hiding controls
 - Per-storyboard preference persistence

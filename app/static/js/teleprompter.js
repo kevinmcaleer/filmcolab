@@ -1,9 +1,14 @@
+const storyboardId = Number(document.body.dataset.storyboardId);
+
+// A phone paired by QR code uses a display-only token instead of a login
+const pairingCode = new URLSearchParams(window.location.search).get('pair');
+const DISPLAY_TOKEN_KEY = `teleprompter_display_token_${storyboardId}`;
+let displayToken = readDisplayToken();
+
 // Require authentication
-if (!requireAuth()) {
+if (!pairingCode && !displayToken && !requireAuth()) {
     throw new Error('Not authenticated');
 }
-
-const storyboardId = Number(document.body.dataset.storyboardId);
 let isPlaying = false;
 let isMirrored = false;
 let scrollSpeed = 50; // pixels per second
@@ -30,20 +35,145 @@ let ws = null;
 let wsReconnectTimeout = null;
 let isRemoteUpdate = false; // Flag to prevent broadcast loops
 
+// The device the user last used drives the clock and broadcasts its position;
+// the others keep scrolling locally and snap to the positions it sends.
+const POSITION_BROADCAST_MS = 250;
+// Positions arriving this soon after a local action were sent by the previous
+// driver before it heard from us, so they are stale
+const STALE_POSITION_MS = 500;
+let isDriver = true;
+let lastPositionBroadcast = 0;
+let lastLocalActionAt = -Infinity;
+
+// Display mode (?mode=display) shows only the script, for the phone on the mirror rig
+const isDisplayMode = new URLSearchParams(window.location.search).get('mode') === 'display';
+const DISPLAY_OVERLAY_MS = 3000;
+let displayOverlayTimeout = null;
+let wakeLock = null;
+
+// Applying a room snapshot in this order keeps the position: choosing the shot
+// re-renders the script from the top
+const SNAPSHOT_ORDER = ['speed', 'fontSize', 'mirror', 'shot', 'position', 'play'];
+
 // Initialize on load
 document.addEventListener('DOMContentLoaded', async () => {
+    if (pairingCode && !(await completePairing(pairingCode))) {
+        return;
+    }
+    setupDisplayMode();
     layoutStage();
     loadUserPreferences();
     await loadDialogue();
     setupKeyboardShortcuts();
+    setupManualScrolling();
     setupMouseHiding();
     connectWebSocket();
 });
 
+// The saved display token for this storyboard, unless it has expired
+function readDisplayToken() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(DISPLAY_TOKEN_KEY));
+        if (saved && saved.expiresAt > Date.now()) {
+            return saved.token;
+        }
+        localStorage.removeItem(DISPLAY_TOKEN_KEY);
+    } catch (e) {
+        // Missing or unreadable: no display token
+    }
+    return null;
+}
+
+// Paired phones use their display token; everyone else their login
+function teleprompterToken() {
+    return displayToken || getAuthToken();
+}
+
+function teleprompterRequest(endpoint) {
+    return apiRequest(endpoint, { headers: { Authorization: `Bearer ${teleprompterToken()}` } });
+}
+
+// Swap a scanned pairing code for a display token. Returns false (and says so
+// on screen) when the code is used up or expired.
+async function completePairing(code) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('pair');
+    // A used code cannot be exchanged again, so never reload with it
+    window.history.replaceState(null, '', url.toString());
+
+    try {
+        const response = await fetch('/api/teleprompter/pair', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code })
+        });
+        if (!response.ok) {
+            throw new Error(`Pairing refused (${response.status})`);
+        }
+        const data = await response.json();
+        displayToken = data.access_token;
+        localStorage.setItem(DISPLAY_TOKEN_KEY, JSON.stringify({
+            token: displayToken,
+            expiresAt: Date.now() + data.expires_in * 1000
+        }));
+        return true;
+    } catch (error) {
+        console.error('Pairing failed:', error);
+        if (!displayToken && !getAuthToken()) {
+            document.getElementById('teleprompter-content').innerHTML = `
+                <div class="dialogue-line">
+                    <div class="dialogue-text">This pairing code has expired or was already used. Scan a new QR code from the laptop.</div>
+                </div>
+            `;
+            return false;
+        }
+        // Already signed in or paired before: carry on with that
+        return true;
+    }
+}
+
+// Show a QR code the phone can scan to open this script in display mode
+async function showPairingCode() {
+    const modal = document.getElementById('pair-modal');
+    const qrEl = document.getElementById('pair-qr');
+    const linkEl = document.getElementById('pair-link');
+    qrEl.innerHTML = '';
+    linkEl.textContent = 'Creating a pairing code...';
+    linkEl.removeAttribute('href');
+    modal.classList.add('visible');
+
+    try {
+        const pairing = await apiRequest(`/api/storyboards/${storyboardId}/teleprompter/pairing`, { method: 'POST' });
+        const url = new URL(pairing.url, window.location.origin).toString();
+        qrEl.innerHTML = qrCodeSvg(url);
+        linkEl.textContent = url;
+        linkEl.href = url;
+        const minutes = Math.round((new Date(pairing.expires_at) - Date.now()) / 60000);
+        document.getElementById('pair-expiry').textContent = `Works once, for ${minutes} minutes.`;
+    } catch (error) {
+        console.error('Could not create a pairing code:', error);
+        linkEl.textContent = 'Could not create a pairing code. Please try again.';
+    }
+}
+
+function hidePairingCode() {
+    document.getElementById('pair-modal').classList.remove('visible');
+}
+
+// SVG markup for a QR code of `text`, or '' if the QR library did not load
+// (the link under it still works)
+function qrCodeSvg(text) {
+    if (typeof qrcode !== 'function') return '';
+    const qr = qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+    return qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+}
+
 // Load dialogue from storyboard
 async function loadDialogue() {
     try {
-        const response = await apiRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
+        const response = await teleprompterRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
         const scenes = response.scenes || [];
 
         if (scenes.length === 0) {
@@ -131,7 +261,7 @@ async function renderContent(scenes = null) {
     // If scenes not provided, fetch them
     if (!scenes) {
         try {
-            const response = await apiRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
+            const response = await teleprompterRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
             scenes = response.scenes || [];
         } catch (error) {
             console.error('Failed to reload:', error);
@@ -290,7 +420,13 @@ function extractDialogueHTML(markdown) {
 
 // Play/pause toggle
 function togglePlay() {
-    isPlaying = !isPlaying;
+    setPlaying(!isPlaying);
+    broadcastControl('play', isPlaying);
+}
+
+// Start or stop playback on this device only
+function setPlaying(playing) {
+    isPlaying = playing;
     const btn = document.getElementById('btn-play');
 
     if (isPlaying) {
@@ -298,12 +434,13 @@ function togglePlay() {
         btn.innerHTML = '<i class="bi bi-pause-fill"></i><span>Pause</span>';
         startScrolling();
         hideControls();
+        requestWakeLock();
     } else {
         btn.classList.remove('playing');
         btn.innerHTML = '<i class="bi bi-play-fill"></i><span>Play</span>';
         stopScrolling();
+        releaseWakeLock();
     }
-    broadcastControl('play', isPlaying);
 }
 
 // Start auto-scrolling
@@ -333,13 +470,81 @@ function scrollStep(timestamp) {
 
     setScrollPosition(scrollPosition + scrollSpeed * delta);
 
-    // Check if we've reached the end
+    // Check if we've reached the end; only the driver tells the others to stop
     if (scrollPosition >= maxScrollPosition()) {
-        togglePlay(); // Stop at end
+        if (isDriver) {
+            togglePlay();
+        } else {
+            setPlaying(false);
+        }
         return;
     }
 
+    if (isDriver && !isDisplayMode && timestamp - lastPositionBroadcast >= POSITION_BROADCAST_MS) {
+        lastPositionBroadcast = timestamp;
+        sendControl('position', scrollPosition);
+    }
+
     animationId = requestAnimationFrame(scrollStep);
+}
+
+// Jump by a number of virtual px (negative rewinds) and tell the other devices.
+// Rewinding while playing pauses, so the reader can find their place.
+function jumpBy(virtualDelta) {
+    if (virtualDelta < 0 && isPlaying) {
+        togglePlay();
+    }
+    setScrollPosition(scrollPosition + virtualDelta);
+    lastTimestamp = null;
+    broadcastControl('position', scrollPosition);
+}
+
+// Virtual px moved by one line of dialogue, and by half a screen
+function lineStep() {
+    return fontSize * 1.6;
+}
+
+function pageStep() {
+    const container = document.getElementById('teleprompter-container');
+    return (container.clientHeight / 2) / fitScale(container.clientWidth);
+}
+
+// Screen px for a wheel event, whatever unit the browser reports it in
+function wheelPixels(event) {
+    if (event.deltaMode === 1) return event.deltaY * lineStep();
+    if (event.deltaMode === 2) return event.deltaY * pageStep() * 2;
+    return event.deltaY;
+}
+
+// Gestures over the control bar or exit button belong to those controls
+function isOnControls(target) {
+    return Boolean(target.closest && target.closest('.controls-panel, .btn-exit'));
+}
+
+// Scroll wheel, trackpad and touch drag move through the script
+function setupManualScrolling() {
+    const toVirtual = (screenPx) =>
+        screenPx / fitScale(document.getElementById('teleprompter-container').clientWidth);
+
+    document.addEventListener('wheel', (e) => {
+        if (isOnControls(e.target)) return;
+        e.preventDefault();
+        jumpBy(toVirtual(wheelPixels(e)));
+    }, { passive: false });
+
+    let lastTouchY = null;
+    document.addEventListener('touchstart', (e) => {
+        lastTouchY = isOnControls(e.target) ? null : e.touches[0].clientY;
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+        if (lastTouchY === null) return;
+        e.preventDefault();
+        const y = e.touches[0].clientY;
+        // Dragging the text down brings earlier lines back, like a scroll view
+        jumpBy(toVirtual(lastTouchY - y));
+        lastTouchY = y;
+    }, { passive: false });
+    document.addEventListener('touchend', () => { lastTouchY = null; });
 }
 
 // Furthest position: the last line has passed the reading guide
@@ -353,11 +558,16 @@ function setScrollPosition(position) {
     layoutStage();
 }
 
+// Screen px per virtual px for a screen of this width
+function fitScale(viewportWidth) {
+    return Math.min(1, viewportWidth / VIRTUAL_WIDTH);
+}
+
 // CSS transform that shrinks the virtual column to fit narrow screens (wider
 // screens show it at its natural size, centred) and puts the line at
 // `position` under the reading guide. Mirroring flips it in place.
 function stageTransform(viewportWidth, viewportHeight, position, mirrored) {
-    const scale = Math.min(1, viewportWidth / VIRTUAL_WIDTH);
+    const scale = fitScale(viewportWidth);
     const guideY = viewportHeight * READING_GUIDE_RATIO;
     const scaleX = mirrored ? -scale : scale;
     return `translateY(${guideY}px) scale(${scaleX}, ${scale}) translateY(${-position}px)`;
@@ -485,6 +695,7 @@ function hideControls() {
 
 // Setup mouse hiding behavior
 function setupMouseHiding() {
+    if (isDisplayMode) return;
     document.addEventListener('mousemove', () => {
         showControls();
         clearTimeout(mouseTimeout);
@@ -501,6 +712,8 @@ function setupMouseHiding() {
 // Setup keyboard shortcuts
 function setupKeyboardShortcuts() {
     document.addEventListener('keydown', (e) => {
+        // The display is driven by the controller; only Esc works on it
+        if (isDisplayMode && e.key !== 'Escape') return;
         switch (e.key) {
             case ' ':
                 e.preventDefault();
@@ -518,14 +731,30 @@ function setupKeyboardShortcuts() {
             case 'R':
                 restart();
                 break;
+            case 'PageUp':
+                e.preventDefault();
+                jumpBy(-pageStep());
+                break;
+            case 'PageDown':
+                e.preventDefault();
+                jumpBy(pageStep());
+                break;
             case 'ArrowUp':
                 e.preventDefault();
+                if (e.shiftKey) {
+                    jumpBy(-lineStep());
+                    break;
+                }
                 updateSpeed(Math.min(200, scrollSpeed + 10));
                 document.getElementById('speed-slider').value = scrollSpeed;
                 showControls();
                 break;
             case 'ArrowDown':
                 e.preventDefault();
+                if (e.shiftKey) {
+                    jumpBy(lineStep());
+                    break;
+                }
                 updateSpeed(Math.max(10, scrollSpeed - 10));
                 document.getElementById('speed-slider').value = scrollSpeed;
                 showControls();
@@ -576,7 +805,7 @@ function setupKeyboardShortcuts() {
 
 // WebSocket connection for remote control sync
 function connectWebSocket() {
-    const token = localStorage.getItem('auth_token');
+    const token = teleprompterToken();
     if (!token) {
         console.warn('No auth token for WebSocket');
         return;
@@ -622,8 +851,14 @@ function connectWebSocket() {
 function handleWebSocketMessage(data) {
     if (data.type === 'connection_count') {
         updateConnectionIndicator(data.count, true);
+    } else if (data.type === 'teleprompter_state') {
+        applyTeleprompterState(data.state);
     } else if (data.type === 'teleprompter_control') {
-        // Apply remote control change
+        if (data.control === 'position' && Date.now() - lastLocalActionAt < STALE_POSITION_MS) {
+            return;
+        }
+        // Apply remote control change; the sender now drives the clock
+        isDriver = false;
         isRemoteUpdate = true;
         applyRemoteControl(data.control, data.value);
         isRemoteUpdate = false;
@@ -650,14 +885,17 @@ function applyRemoteControl(control, value) {
             selectedShotIndex = value === 'all' ? -1 : parseInt(value);
             document.getElementById('shot-selector').value = value;
             updateNavButtons();
-            renderContent();
-            break;
+            return renderContent();
         case 'play':
             if (value && !isPlaying) {
                 togglePlay();
             } else if (!value && isPlaying) {
                 togglePlay();
             }
+            break;
+        case 'position':
+            setScrollPosition(Number(value));
+            lastTimestamp = null; // continue playing from here on the next frame
             break;
         case 'restart':
             setScrollPosition(0);
@@ -670,9 +908,94 @@ function applyRemoteControl(control, value) {
     }
 }
 
-// Broadcast a control change to other clients
+// Catch up with a room joined late, or seed a new room with this device's preferences
+async function applyTeleprompterState(state) {
+    if (!state || Object.keys(state).length === 0) {
+        seedRoomState();
+        return;
+    }
+    // Someone else is already here and driving
+    isDriver = false;
+    for (const control of SNAPSHOT_ORDER) {
+        if (!(control in state)) continue;
+        isRemoteUpdate = true;
+        const pending = applyRemoteControl(control, state[control]);
+        isRemoteUpdate = false;
+        await pending;
+    }
+    saveUserPreferences();
+}
+
+// The first device in a room shares its saved preferences as the room's state
+function seedRoomState() {
+    sendControl('speed', scrollSpeed);
+    sendControl('fontSize', fontSize);
+    sendControl('mirror', isMirrored);
+    sendControl('shot', selectedShotIndex < 0 ? 'all' : selectedShotIndex);
+}
+
+// Switch this device between display mode and the full controller
+function setDisplayMode(enabled) {
+    const url = new URL(window.location.href);
+    if (enabled) {
+        url.searchParams.set('mode', 'display');
+    } else {
+        url.searchParams.delete('mode');
+    }
+    window.location.href = url.toString();
+}
+
+function setupDisplayMode() {
+    if (!isDisplayMode) return;
+    document.body.classList.add('display-mode');
+    document.body.classList.remove('show-cursor');
+    document.addEventListener('click', revealDisplayOverlay);
+    document.addEventListener('visibilitychange', () => {
+        // The browser drops the wake lock when the page is hidden
+        if (document.visibilityState === 'visible' && isPlaying) {
+            requestWakeLock();
+        }
+    });
+}
+
+// A tap shows the Exit and Controls buttons for a few seconds
+function revealDisplayOverlay() {
+    document.body.classList.add('overlay-revealed');
+    clearTimeout(displayOverlayTimeout);
+    displayOverlayTimeout = setTimeout(() => {
+        document.body.classList.remove('overlay-revealed');
+    }, DISPLAY_OVERLAY_MS);
+}
+
+// Keep the display's screen awake while playing, where the Wake Lock API exists
+async function requestWakeLock() {
+    if (!isDisplayMode || !navigator.wakeLock) return;
+    try {
+        wakeLock = await navigator.wakeLock.request('screen');
+    } catch (e) {
+        console.warn('Screen wake lock unavailable:', e);
+    }
+}
+
+function releaseWakeLock() {
+    if (!wakeLock) return;
+    wakeLock.release().catch(() => {});
+    wakeLock = null;
+}
+
+// Broadcast a control change the user made on this device, which makes it the driver
 function broadcastControl(control, value) {
-    if (isRemoteUpdate || !ws || ws.readyState !== WebSocket.OPEN) {
+    if (isRemoteUpdate) {
+        return;
+    }
+    isDriver = true;
+    lastLocalActionAt = Date.now();
+    sendControl(control, value);
+}
+
+// Send a control message to the other devices, if connected
+function sendControl(control, value) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
         return;
     }
     ws.send(JSON.stringify({
