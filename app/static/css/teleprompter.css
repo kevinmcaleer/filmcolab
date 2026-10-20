@@ -137,26 +137,25 @@ body.show-cursor {
     color: #fff;
 }
 
-/* Teleprompter content */
+/* Teleprompter content: a fixed 900px virtual column (VIRTUAL_WIDTH in
+   teleprompter.js) that JS shrinks to fit narrow screens, positions under the
+   reading guide and mirrors, so every device wraps lines identically */
 .teleprompter-container {
-    height: 100vh;
+    position: fixed;
+    inset: 0;
     overflow: hidden;
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    padding: 50vh 2rem 50vh 2rem;
 }
 
 .teleprompter-content {
-    max-width: 900px;
-    width: 100%;
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 900px;
+    margin-left: -450px;
+    padding: 0.5em 2rem 0;
+    transform-origin: 50% 0;
     text-align: center;
     line-height: 1.6;
-    transition: transform 0.1s linear;
-}
-
-.teleprompter-content.mirrored {
-    transform: scaleX(-1);
 }
 
 .dialogue-line {
@@ -211,7 +210,6 @@ body.show-cursor {
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 100vh;
     font-size: 1.5rem;
     color: #666;
 }
