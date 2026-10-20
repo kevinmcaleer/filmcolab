@@ -1,0 +1,85 @@
+// Loads storyboard_detail.html with its script against an in-memory card API.
+const { loadPage } = require('./helpers');
+
+const STORYBOARD_ID = 7;
+
+// Just enough of the cards API for the editor sync: create, update, delete, hierarchy
+class FakeCardApi {
+    constructor() {
+        this.cards = [];
+        this.nextId = 1;
+        this.requests = [];
+    }
+
+    hierarchy() {
+        const scenes = this.cards.filter(c => c.card_type === 'scene');
+        return {
+            scenes: scenes.map(scene => ({
+                ...scene,
+                shots: this.cards.filter(c => c.parent_card_id === scene.id),
+            })),
+        };
+    }
+
+    async request(endpoint, options = {}) {
+        const method = options.method || 'GET';
+        const body = options.body ? JSON.parse(options.body) : null;
+        this.requests.push({ method, endpoint, body });
+        const base = `/api/storyboards/${STORYBOARD_ID}/cards`;
+        if (endpoint === `${base}/hierarchy`) return this.hierarchy();
+        if (method === 'POST' && endpoint === base) {
+            const card = { id: this.nextId++, parent_card_id: null, position: this.cards.length, ...body };
+            this.cards.push(card);
+            return card;
+        }
+        const id = Number(endpoint.slice(base.length + 1));
+        if (method === 'PUT') {
+            Object.assign(this.cards.find(c => c.id === id), body);
+            return null;
+        }
+        if (method === 'DELETE') {
+            this.cards = this.cards.filter(c => c.id !== id && c.parent_card_id !== id);
+            return null;
+        }
+        if (endpoint === `/api/storyboards/${STORYBOARD_ID}`) return { id: STORYBOARD_ID, title: 'Test' };
+        return null;
+    }
+}
+
+class FakeSortable {
+    constructor() {}
+    destroy() {}
+}
+
+async function loadStoryboardPage() {
+    const api = new FakeCardApi();
+    const window = await loadPage({
+        template: 'storyboard_detail.html',
+        url: `http://localhost/storyboards/${STORYBOARD_ID}`,
+        scripts: ['app.js', 'storyboard_detail.js'],
+        // CDN libraries the page expects; the markdown is rendered as plain text here
+        stubs: {
+            Sortable: FakeSortable,
+            marked: { parse: (text) => text },
+            DOMPurify: { sanitize: (html) => html },
+        },
+        setup: (w) => w.localStorage.setItem('auth_token', 'test-token'),
+    });
+    // app.js defines apiRequest; route it to the fake API after it loads
+    window.apiRequest = (endpoint, options) => api.request(endpoint, options);
+    return { window, api };
+}
+
+function setTimelineWidth(window, width) {
+    const container = window.document.getElementById('timeline-container');
+    Object.defineProperty(container, 'clientWidth', { value: width, configurable: true });
+}
+
+// Build a script with `count` scenes, each holding one shot
+function scriptWithScenes(count, prefix = 'SCENE') {
+    return Array.from({ length: count }, (_, i) =>
+        `### ${prefix} ${i + 1}\n\n! WIDE SHOT\n\n@KEV\nLine ${i + 1}.\n`
+    ).join('\n');
+}
+
+module.exports = { loadStoryboardPage, setTimelineWidth, scriptWithScenes, STORYBOARD_ID };

@@ -5,19 +5,32 @@ const { JSDOM, VirtualConsole } = require('jsdom');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 
+const BLOCK = /\{% block (\w+) %\}([\s\S]*?)\{% endblock %\}/g;
+
+// A minimal Jinja stand-in: fills child blocks into an {% extends %} parent,
+// substitutes {{ name }} from `context` and drops every other tag.
 function renderTemplate(templateName, context) {
-    const source = fs.readFileSync(path.join(ROOT, 'app', 'templates', templateName), 'utf8');
-    return source.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key) => String(context[key] ?? ''));
+    let source = fs.readFileSync(path.join(ROOT, 'app', 'templates', templateName), 'utf8');
+    const parent = source.match(/\{% extends "([^"]+)" %\}/);
+    if (parent) {
+        const blocks = Object.fromEntries([...source.matchAll(BLOCK)].map(([, name, body]) => [name, body]));
+        source = fs.readFileSync(path.join(ROOT, 'app', 'templates', parent[1]), 'utf8')
+            .replace(BLOCK, (_, name, body) => blocks[name] ?? body);
+    }
+    return source
+        .replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key) => String(context[key] ?? ''))
+        .replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g, '');
 }
 
 function readStaticScript(name) {
     return fs.readFileSync(path.join(ROOT, 'app', 'static', 'js', name), 'utf8');
 }
 
-// Builds a window from the template, applies `stubs` as globals, then runs each script
+// Builds a window from the template, applies `stubs` as globals and calls `setup(window)`,
+// then runs each script
 // as a classic <script> so top-level let/const stay reachable through window.eval.
 // Scripts run after the document has loaded, so page bootstrap listeners do not fire.
-async function loadPage({ template, context = {}, scripts, stubs = {}, url = 'http://localhost/' }) {
+async function loadPage({ template, context = {}, scripts, stubs = {}, setup = () => {}, url = 'http://localhost/' }) {
     const dom = new JSDOM(renderTemplate(template, context), {
         url,
         runScripts: 'dangerously',
@@ -27,6 +40,7 @@ async function loadPage({ template, context = {}, scripts, stubs = {}, url = 'ht
     const { window } = dom;
     await new Promise((resolve) => window.addEventListener('load', resolve));
     Object.assign(window, stubs);
+    setup(window);
     const errors = [];
     window.addEventListener('error', (event) => errors.push(event.error));
     for (const script of scripts) {

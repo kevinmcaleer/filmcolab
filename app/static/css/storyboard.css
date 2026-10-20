@@ -1280,6 +1280,12 @@
     line-height: 1;
 }
 
+/* The end label sits inside the ruler so a fitted timeline does not overflow */
+.timeline-tick-end .timeline-tick-label {
+    left: auto;
+    right: 3px;
+}
+
 /* Track (scene segments) */
 .timeline-track {
     display: flex;

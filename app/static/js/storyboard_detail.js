@@ -29,6 +29,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadCharacters(false); // Load characters first (for Resources section)
     await loadLocations(); // Load locations (for Locations section)
     await loadCards(true); // Then load cards and update markdown (includes Resources)
+    fitTimelineIfOverflowing();
     initializeSortable();
     initializeMarkdownEditor();
     initializeWebSocket();
@@ -1072,6 +1073,14 @@ function initializeMarkdownEditor() {
             }, 1000); // Wait 1 second after user stops typing
         });
 
+        // A pasted script with scene headings refits the timeline once it syncs
+        editor.addEventListener('paste', (e) => {
+            const pasted = e.clipboardData ? e.clipboardData.getData('text') : '';
+            if (containsSceneHeading(pasted)) {
+                timelineFitPending = true;
+            }
+        });
+
         // Sync scroll between editor and highlight backdrop
         editor.addEventListener('scroll', syncHighlightScroll);
     }
@@ -1123,6 +1132,7 @@ async function syncMarkdownToCardsRealtime() {
         const updates = [];
         const createdSceneIds = [];  // Track scene IDs for shot parent assignment
         const previousCardCount = cards.length;
+        const previousSceneCount = scenes.length;
 
         // Process scenes first
         for (let i = 0; i < hierarchicalParsed.length; i++) {
@@ -1269,6 +1279,8 @@ async function syncMarkdownToCardsRealtime() {
                 highlightNewCards(previousCardCount);
             }
         }
+
+        refreshTimelineAfterSync(previousSceneCount);
     } catch (error) {
         console.error('Failed to sync markdown to cards:', error);
     }
@@ -1857,6 +1869,64 @@ function toggleEditorPane() {
 
 let timelineVisible = true;
 let timelineZoomLevel = 'reset'; // 'reset' = readable default, 0 = fit to width
+let timelineFitPending = false; // a script was pasted; fit the timeline after it syncs
+
+const DEFAULT_SCENE_SECONDS = 5;
+const DEFAULT_SHOT_SECONDS = 3;
+const READABLE_PIXELS_PER_SECOND = 10;
+const READABLE_MIN_SCENE_WIDTH = 120;
+
+// A scene lasts as long as its own duration or its shots together, whichever is longer
+function getSceneDuration(scene) {
+    const sceneDur = scene.duration || DEFAULT_SCENE_SECONDS;
+    const shotsDur = (scene.shots || []).reduce((s, shot) => s + (shot.duration || DEFAULT_SHOT_SECONDS), 0);
+    return Math.max(sceneDur, shotsDur);
+}
+
+function getTotalDuration(sceneList) {
+    return sceneList.reduce((sum, scene) => sum + getSceneDuration(scene), 0);
+}
+
+// Track width at the readable "reset" zoom
+function readableTrackWidth(sceneList) {
+    return Math.max(sceneList.length * READABLE_MIN_SCENE_WIDTH, getTotalDuration(sceneList) * READABLE_PIXELS_PER_SECOND);
+}
+
+function containsSceneHeading(text) {
+    return /^\s*###/m.test(text || '');
+}
+
+// A sync replaced the script rather than edited it: fit the whole timeline.
+// Ordinary typing keeps the user's zoom.
+function shouldFitTimeline(previousSceneCount, sceneCount, scriptPasted) {
+    if (sceneCount === 0) return false;
+    return scriptPasted
+        || previousSceneCount === 0
+        || Math.abs(sceneCount - previousSceneCount) > 1;
+}
+
+// Redraw the timeline after the editor synced, fitting it when a new script arrived
+function refreshTimelineAfterSync(previousSceneCount) {
+    if (shouldFitTimeline(previousSceneCount, scenes.length, timelineFitPending)) {
+        timelineZoomLevel = 0;
+    }
+    timelineFitPending = false;
+    if (timelineVisible) {
+        updateTimeline();
+    }
+}
+
+// Open long storyboards fitted rather than overflowing at the readable zoom
+function fitTimelineIfOverflowing() {
+    const container = document.getElementById('timeline-container');
+    if (!container || scenes.length === 0 || timelineZoomLevel !== 'reset') return;
+    if (readableTrackWidth(scenes) > container.clientWidth - 16) {
+        timelineZoomLevel = 0;
+        if (timelineVisible) {
+            updateTimeline();
+        }
+    }
+}
 
 // Toggle timeline visibility
 function toggleTimeline() {
@@ -1886,14 +1956,10 @@ function timelineZoom(direction) {
         // If coming from a named mode, convert to a numeric level first
         if (typeof timelineZoomLevel !== 'number') {
             const container = document.getElementById('timeline-container');
-            const totalSeconds = scenes.reduce((sum, scene) => {
-                const sceneDur = scene.duration || 5;
-                const shotsDur = (scene.shots || []).reduce((s, shot) => s + (shot.duration || 3), 0);
-                return sum + Math.max(sceneDur, shotsDur);
-            }, 0);
+            const totalSeconds = getTotalDuration(scenes);
             const containerWidth = container.clientWidth - 16;
             const basePPS = containerWidth / totalSeconds;
-            const currentPPS = timelineZoomLevel === 'reset' ? 10 : basePPS;
+            const currentPPS = timelineZoomLevel === 'reset' ? READABLE_PIXELS_PER_SECOND : basePPS;
             timelineZoomLevel = Math.round(Math.log(currentPPS / basePPS) / Math.log(1.5));
         }
         timelineZoomLevel = Math.max(-3, Math.min(8, timelineZoomLevel + direction));
@@ -1934,11 +2000,7 @@ function updateTimeline() {
     }
 
     // Calculate total duration
-    const totalSeconds = scenes.reduce((sum, scene) => {
-        const sceneDur = scene.duration || 5;
-        const shotsDur = (scene.shots || []).reduce((s, shot) => s + (shot.duration || 3), 0);
-        return sum + Math.max(sceneDur, shotsDur);
-    }, 0);
+    const totalSeconds = getTotalDuration(scenes);
 
     if (durationEl) {
         durationEl.textContent = formatTimecode(totalSeconds) + ' total';
@@ -1954,8 +2016,7 @@ function updateTimeline() {
         trackWidth = containerWidth;
     } else if (timelineZoomLevel === 'reset') {
         // Reset mode — readable scale (~10px per second, minimum 120px per scene)
-        const minReadable = scenes.length * 120;
-        trackWidth = Math.max(minReadable, totalSeconds * 10);
+        trackWidth = readableTrackWidth(scenes);
     } else {
         // Numeric zoom from fit baseline
         const basePPS = containerWidth / totalSeconds;
@@ -1968,13 +2029,14 @@ function updateTimeline() {
     let rulerHtml = '';
     for (let t = 0; t <= totalSeconds; t += interval) {
         const left = (t / totalSeconds) * 100;
-        rulerHtml += `<div class="timeline-tick" style="left: ${left}%;">
+        const endClass = t === totalSeconds ? ' timeline-tick-end' : '';
+        rulerHtml += `<div class="timeline-tick${endClass}" style="left: ${left}%;">
             <span class="timeline-tick-label">${formatTimecode(t)}</span>
         </div>`;
     }
     // Always show end marker if not already on an interval
     if (totalSeconds % interval !== 0) {
-        rulerHtml += `<div class="timeline-tick" style="left: 100%;">
+        rulerHtml += `<div class="timeline-tick timeline-tick-end" style="left: 100%;">
             <span class="timeline-tick-label">${formatTimecode(totalSeconds)}</span>
         </div>`;
     }
@@ -1985,9 +2047,7 @@ function updateTimeline() {
     // Build segments proportional to duration
     let segmentsHtml = '';
     scenes.forEach((scene, index) => {
-        const sceneDur = scene.duration || 5;
-        const shotsDur = (scene.shots || []).reduce((s, shot) => s + (shot.duration || 3), 0);
-        const duration = Math.max(sceneDur, shotsDur);
+        const duration = getSceneDuration(scene);
         const widthPct = (duration / totalSeconds) * 100;
         const title = scene.title || 'Untitled';
         const shotCount = (scene.shots || []).length;
