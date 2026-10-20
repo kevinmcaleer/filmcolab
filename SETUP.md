@@ -115,6 +115,16 @@ pytest --cov=app --cov-report=html
 
 View coverage report: `htmlcov/index.html`
 
+### Run JavaScript Tests
+
+The browser scripts in `app/static/js/` have unit tests in `tests/js/`, run with
+Node's built-in test runner and `jsdom` (Node 20 or newer, no build step):
+
+```bash
+npm install
+npm test
+```
+
 ## Development Tools
 
 ### Format Code
