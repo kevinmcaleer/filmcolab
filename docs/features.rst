@@ -39,6 +39,10 @@ MarkdownFilm uses a markdown-based script format with syntax for:
 The editor supports syntax highlighting and real-time sync between the markdown
 source and the visual card view.
 
+The mini timeline above the editor shows every scene sized by its duration. It
+redraws as the editor syncs and zooms to fit whenever a new script is pasted in,
+while ordinary typing keeps the zoom you chose.
+
 Script Rendering
 ~~~~~~~~~~~~~~~~
 
