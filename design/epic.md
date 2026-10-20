@@ -109,6 +109,23 @@ the readable default (~10 px per second, at least 120 px per scene).
   keeps the current zoom.
 - A storyboard whose readable timeline would overflow the strip opens fitted.
 
+## Automatic Shot Markers (Issue #35)
+Every scene's content belongs to a shot declared with `!`. When a `###` scene
+heading is followed by content (dialogue, action, notes) with no `!` line, the
+editor inserts `! SHOT` directly after the heading, with a blank line either
+side. `! SHOT` is what the editor writes for a shot with no camera direction,
+so regenerating the markdown from the cards gives the same text.
+
+- On paste the markers are added to the pasted text before it lands, as one
+  edit that a single undo removes.
+- While typing, the markers are added when the editor syncs (after a 1 s
+  pause), keeping the caret on the same character.
+- Headings followed by `!`, `##`, `---`, another heading or nothing are left
+  alone. Blank lines and `//` comments are skipped when deciding, but the
+  marker goes before the comments so the shot owns them.
+- Content before the first heading still becomes an implicit scene and shot
+  with a "Missing ! marker" warning, as before.
+
 
 # Markdown Syntax Guide
 below is the style guide:

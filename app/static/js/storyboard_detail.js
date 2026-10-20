@@ -959,6 +959,106 @@ function renderMarkdown(markdown) {
     return DOMPurify.sanitize(marked.parse(markdown));
 }
 
+const DEFAULT_SHOT_MARKER = '! SHOT';
+let isInsertingShotMarkers = false; // markers being added; their input events are not edits
+
+// Lines that already open a shot or end the scene, so no marker is needed before them
+function isShotOrSceneBoundary(trimmed) {
+    return trimmed.startsWith('!') || trimmed.startsWith('##') || trimmed === '---';
+}
+
+/**
+ * Insert a `! SHOT` marker after every `###` scene heading that is followed
+ * directly by content, so that content becomes a declared shot instead of an
+ * implicit one. Blank lines and `//` comments are looked past when deciding,
+ * but the marker goes directly after the heading (before any comments) so the
+ * shot owns them, as cardsToMarkdown places `// Duration` inside the shot.
+ * Headings followed by a shot (`!`), shot title (`##`), separator (`---`),
+ * another heading or nothing are left alone.
+ *
+ * Returns the fixed markdown and the insertions as {at, text}, where `at` is
+ * an offset in the original markdown.
+ */
+function insertMissingShotMarkers(markdown) {
+    const lines = markdown.split('\n');
+    const insertions = [];
+    let lineStart = 0;
+
+    lines.forEach((line, i) => {
+        const lineEnd = lineStart + line.length;
+        if (line.trim().startsWith('###')) {
+            let next = i + 1;
+            while (next < lines.length && (!lines[next].trim() || lines[next].trim().startsWith('//'))) {
+                next++;
+            }
+            if (next < lines.length && !isShotOrSceneBoundary(lines[next].trim())) {
+                // Keep one blank line either side of the marker
+                const followedByBlank = i + 1 < lines.length && !lines[i + 1].trim();
+                const text = `\n\n${DEFAULT_SHOT_MARKER}${followedByBlank ? '' : '\n'}`;
+                insertions.push({ at: lineEnd, text });
+            }
+        }
+        lineStart = lineEnd + 1;
+    });
+
+    let fixed = markdown;
+    for (const { at, text } of [...insertions].reverse()) {
+        fixed = fixed.slice(0, at) + text + fixed.slice(at);
+    }
+    return { markdown: fixed, insertions };
+}
+
+// Insert text into the focused editor through the browser's editing commands,
+// so the change joins the undo stack (and fires `input`). Falls back to
+// setRangeText, which fires nothing, when unsupported or the editor lost focus.
+// Returns true when the browser fired `input` itself.
+function insertEditorText(editor, start, end, text) {
+    editor.setSelectionRange(start, end);
+    if (document.activeElement === editor) {
+        try {
+            if (document.execCommand('insertText', false, text)) return true;
+        } catch (e) {
+            // execCommand is unsupported here; use the fallback
+        }
+    }
+    editor.setRangeText(text, start, end, 'end');
+    return false;
+}
+
+// Add missing shot markers to the editor in place, keeping the caret on the same character
+function fixMissingShotMarkers(editor) {
+    const { insertions } = insertMissingShotMarkers(editor.value);
+    if (insertions.length === 0) return false;
+
+    const caret = editor.selectionStart;
+    const shift = insertions
+        .filter(({ at }) => at < caret)
+        .reduce((sum, { text }) => sum + text.length, 0);
+
+    // Insert from the end so earlier offsets stay valid; these are not user typing
+    isInsertingShotMarkers = true;
+    for (const { at, text } of [...insertions].reverse()) {
+        insertEditorText(editor, at, at, text);
+    }
+    isInsertingShotMarkers = false;
+    editor.setSelectionRange(caret + shift, caret + shift);
+    updateHighlight();
+    return true;
+}
+
+// Paste with missing shot markers already added, as one undoable edit
+function handleEditorPaste(e) {
+    const pasted = e.clipboardData ? e.clipboardData.getData('text') : '';
+    const { markdown: fixed, insertions } = insertMissingShotMarkers(pasted);
+    if (insertions.length === 0) return;
+
+    e.preventDefault();
+    const editor = e.target;
+    if (!insertEditorText(editor, editor.selectionStart, editor.selectionEnd, fixed)) {
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+}
+
 // Initialize markdown editor
 // Syntax highlight the markdown content
 function highlightMarkdown(text) {
@@ -1052,11 +1152,14 @@ function initializeMarkdownEditor() {
         });
 
         editor.addEventListener('input', () => {
+            if (isInsertingShotMarkers) return;
             isEditingMarkdown = true;
             lastMarkdownEditTime = Date.now();
             updateHighlight();
             clearTimeout(debounceTimer);
             debounceTimer = setTimeout(async () => {
+                // Give content typed under a new scene heading its shot marker
+                fixMissingShotMarkers(editor);
                 // Sync characters from Resources section first
                 await syncResourcesFromMarkdown();
                 // Sync locations from Locations section
@@ -1080,6 +1183,8 @@ function initializeMarkdownEditor() {
                 timelineFitPending = true;
             }
         });
+
+        editor.addEventListener('paste', handleEditorPaste);
 
         // Sync scroll between editor and highlight backdrop
         editor.addEventListener('scroll', syncHighlightScroll);
@@ -1318,7 +1423,7 @@ function cardsToMarkdown() {
         if (locations && locations.length > 0) {
             markdown += generateLocationsSection();
         }
-        markdown += `\n### INT. SCENE - DAY\n\nYour scene description here...\n\n! WIDE SHOT\n\nShot description here...`;
+        markdown += `\n### INT. SCENE - DAY\n\n! WIDE SHOT\n\nShot description here...`;
         return markdown;
     }
 
