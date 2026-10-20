@@ -228,8 +228,8 @@ describe('shared virtual layout', () => {
     let window;
     let container;
     let content;
-    beforeEach(() => {
-        window = loadTeleprompter();
+    beforeEach(async () => {
+        window = await loadTeleprompter();
         container = window.document.getElementById('teleprompter-container');
         content = window.document.getElementById('teleprompter-content');
     });
