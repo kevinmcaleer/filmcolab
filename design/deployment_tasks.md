@@ -39,3 +39,12 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
   container publishes no ports and is only reachable from `cloudflared` on
   the compose network. Do not add a `ports:` mapping without narrowing
   `--forwarded-allow-ips` in the entrypoint.
+
+## MCP server (issue #80)
+
+- The `api_tokens` migration (`f3b8d1a6c2e9`) runs with the normal
+  `alembic upgrade head` on start.
+- `/mcp` is served by the app itself, so the tunnel needs no new route. It
+  answers JSON (no long-lived streams) and refuses requests without a bearer
+  token.
+- `mcp` is a new Python dependency in `requirements.txt`; rebuild the image.

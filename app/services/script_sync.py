@@ -14,7 +14,9 @@ from sqlalchemy.orm import Session
 
 from app.models import Character, User
 from app.services.scene_migration import get_hierarchical_cards
-from app.services.script_parser import EditorCard, cards_to_markdown, parse_editor_scenes
+from app.services.script_parser import (
+    EditorCard, cards_to_markdown, insert_missing_shot_markers, parse_editor_scenes,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +60,12 @@ async def write_script(db: Session, storyboard_id: int, markdown: str, user: Use
     from app.api.card_schemas import CardCreate, CardUpdate
     from app.api.cards import create_card, delete_card, update_card
 
-    parsed, warnings = parse_editor_scenes(markdown)
+    # As in the editor, text straight after a scene heading becomes a `! SHOT`
+    markdown, markers_added = insert_missing_shot_markers(markdown)
+    parsed = parse_editor_scenes(markdown)
+    warnings = []
+    if markers_added:
+        warnings.append(f"Added ! SHOT after {markers_added} scene heading(s) followed directly by text")
     existing: List[dict] = get_hierarchical_cards(db, storyboard_id)["scenes"]
     counts = {"created": 0, "updated": 0, "deleted": 0}
 

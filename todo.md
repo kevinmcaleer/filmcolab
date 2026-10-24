@@ -8,6 +8,7 @@
 - [Phase 3: Frontend Development](https://github.com/kevinmcaleer/filmcolab/issues/3) - Epic
 - [Phase 4: Advanced Features](https://github.com/kevinmcaleer/filmcolab/issues/4) - Epic
 - [Phase 5: Testing & Deployment](https://github.com/kevinmcaleer/filmcolab/issues/5) - Epic
+- [Epic #55: Project organiser & Enhancements](https://github.com/kevinmcaleer/filmcolab/issues/55) - Epic
 
 ---
 
@@ -46,6 +47,22 @@
 - [ ] 20. Setup comprehensive testing (pytest, 80%+ coverage)
 - [x] 21. Create deployment documentation (design/deployment_tasks.md, 2026-10-24)
 - [ ] 22. Polish and final integration
+
+## Epic #55: Project organiser & Enhancements
+- [x] #73 Archive and unarchive projects
+- [x] #74 Project chooser folder tree
+- [x] #75 Rename and delete from the project chooser
+- [x] #76 Project card actions on hover
+- [x] #77 Storyboard cards show only the duration in the footer
+- [x] #78 Layered placeholder generator with per-card config (PR #109)
+- [x] #79 Thumbnail editor panel (PR #110)
+- [ ] #80 MCP server and personal API tokens (in review)
+- [x] #81 Local script PDF renderer (PR #112)
+- [ ] #82 One tabbed sidebar for the editor panels (PR #111, in review)
+- [x] #83 Teleprompter pair-phone QR button
+- [x] #84 Mirrored display on the paired phone only
+- [x] #85 Teleprompter exit button overlap
+- [x] #86 Teleprompter remote control across devices (single worker)
 
 ---
 

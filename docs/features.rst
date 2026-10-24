@@ -93,6 +93,14 @@ without an internet connection:
 To use the hosted md2script converter instead, set ``MD2SCRIPT_URL`` (see
 :doc:`deployment`).
 
+Agents and API Tokens
+~~~~~~~~~~~~~~~~~~~~~
+
+An AI agent can work on your storyboards through the built-in MCP server: it
+reads and rewrites scripts, edits cards and sets thumbnails, and your open
+editor updates live. It signs in with a personal API token from your profile
+page. See :doc:`mcp`.
+
 Export
 ------
 

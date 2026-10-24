@@ -167,7 +167,6 @@ class EditorCard:
     camera_direction: Optional[str] = None
     content: str = ""
     duration: Optional[int] = None
-    missing_marker: bool = False
 
 
 @dataclass
@@ -185,14 +184,46 @@ def calculate_duration(text: str) -> int:
     return max(3, min(math.ceil(words / 2.5) + 2, 300))
 
 
-def parse_editor_cards(markdown: str) -> Tuple[List[EditorCard], List[str]]:
-    """Scene and shot cards in script order, and warnings for the status bar."""
+DEFAULT_SHOT_MARKER = "! SHOT"
+
+
+def insert_missing_shot_markers(markdown: str) -> Tuple[str, int]:
+    """
+    Add `! SHOT` after each `###` heading that is followed directly by content
+    (looking past blank lines and comments), as the editor does when typing or
+    pasting; otherwise that content would not belong to any shot. Returns the
+    fixed markdown and how many markers were added.
+    """
+    lines = (markdown or "").split("\n")
+    out: List[str] = []
+    added = 0
+    for i, line in enumerate(lines):
+        out.append(line)
+        if not line.strip().startswith("###"):
+            continue
+        following = i + 1
+        while following < len(lines) and (not lines[following].strip() or lines[following].strip().startswith("//")):
+            following += 1
+        if following < len(lines):
+            nxt = lines[following].strip()
+            if not (nxt.startswith("!") or nxt.startswith("##") or nxt == "---"):
+                # Keep one blank line either side of the marker
+                followed_by_blank = i + 1 < len(lines) and not lines[i + 1].strip()
+                out.extend(["", DEFAULT_SHOT_MARKER] + ([] if followed_by_blank else [""]))
+                added += 1
+    return "\n".join(out), added
+
+
+def parse_editor_cards(markdown: str) -> List[EditorCard]:
+    """
+    Scene and shot cards in script order. As in the editor, text that is not
+    under a shot marker (`!`) is not part of any card; run
+    insert_missing_shot_markers first to keep text that follows a heading.
+    """
     cards: List[EditorCard] = []
-    warnings: List[str] = []
     current: Optional[EditorCard] = None
     content: List[str] = []
     duration: Optional[int] = None
-    last_scene_title: Optional[str] = None
 
     def save_current():
         nonlocal duration
@@ -203,15 +234,6 @@ def parse_editor_cards(markdown: str) -> Tuple[List[EditorCard], List[str]]:
                 cards.append(current)
         content.clear()
         duration = None
-
-    def flush_orphaned():
-        text = "\n".join(content).strip()
-        if text:
-            first = re.sub(r"^#+\s*", "", text.split("\n")[0])[:40] or "Untitled Shot"
-            cards.append(EditorCard("shot", first, "SHOT", text, calculate_duration(text), missing_marker=True))
-            where = f' in "{last_scene_title}"' if last_scene_title else ""
-            warnings.append(f'Missing ! marker{where} — add a shot type (e.g. ! WIDE SHOT) before "{first}"')
-        content.clear()
 
     for line in (markdown or "").replace("\r\n", "\n").split("\n"):
         stripped = line.strip()
@@ -228,9 +250,7 @@ def parse_editor_cards(markdown: str) -> Tuple[List[EditorCard], List[str]]:
             continue
         if stripped.startswith("###"):
             save_current()
-            flush_orphaned()
-            last_scene_title = re.sub(r"^###\s*", "", stripped).strip()
-            current = EditorCard("scene", last_scene_title)
+            current = EditorCard("scene", re.sub(r"^###\s*", "", stripped).strip())
             continue
         if stripped.startswith("!") and len(stripped) > 1:
             save_current()
@@ -242,32 +262,27 @@ def parse_editor_cards(markdown: str) -> Tuple[List[EditorCard], List[str]]:
             if current is not None and current.type == "shot" and title:
                 current.title = title
             continue
-        if current is not None:
-            if current.type == "scene" and stripped:
-                # Text after a scene heading belongs to a shot with no marker
-                save_current()
-                current = None
-            content.append(line)
-        elif stripped:
-            content.append(line)
+        if current is not None and current.type == "scene" and stripped:
+            # Text after a scene heading closes the scene
+            save_current()
+            current = None
+        content.append(line)
 
     save_current()
-    flush_orphaned()
-    return cards, warnings
+    return cards
 
 
-def parse_editor_scenes(markdown: str) -> Tuple[List[EditorScene], List[str]]:
+def parse_editor_scenes(markdown: str) -> List[EditorScene]:
     """Shots grouped under their scene; shots before any scene get an 'Untitled Scene'."""
-    cards, warnings = parse_editor_cards(markdown)
     scenes: List[EditorScene] = []
-    for card in cards:
+    for card in parse_editor_cards(markdown):
         if card.type == "scene":
             scenes.append(EditorScene(card.title, card.content))
         else:
             if not scenes:
                 scenes.append(EditorScene("Untitled Scene"))
             scenes[-1].shots.append(card)
-    return scenes, warnings
+    return scenes
 
 
 def cards_to_markdown(title: str, description: str, scenes: List[dict], characters: List[dict] = ()) -> str:

@@ -834,3 +834,35 @@ The teleprompter extracts dialogue from markdown using these patterns:
 - Keyboard: focus moves into the panel when it opens, Tab wraps inside it,
   and Esc closes the panel before the modal (a capture-phase listener stops
   the key reaching Bootstrap's modal handler). Focus returns to Edit.
+
+## MCP Server (Issue #80)
+- `app/mcp_server/` exposes FilmColab to agents with the MCP Python SDK
+  (`mcp` 2.x, `MCPServer`). Tools are thin wrappers over the REST API called
+  with the user's bearer token, so permissions, card limits and WebSocket
+  broadcasts are unchanged. Served two ways: `python -m app.mcp_server`
+  (stdio, talks to `FILMCOLAB_URL`) and `POST /mcp` on the app (stateless
+  streamable HTTP with JSON responses; the tools call the API in-process
+  through `httpx.ASGITransport` with the caller's own `Authorization`).
+- Personal API tokens (`api_tokens`, migration `f3b8d1a6c2e9`): `fc_` + 43
+  random characters, stored as SHA-256 with a 10-character display prefix.
+  `get_current_user` accepts them alongside JWTs; `get_session_user` (JWT
+  only) guards `/api/auth/tokens`, so a token cannot mint or revoke tokens.
+  At most 20 active tokens per user. Managed from a card on the profile page
+  (`static/js/api_tokens.js`); the token is shown once.
+- `set_script` needed the editor's markdown → cards logic on the server:
+  `script_parser.parse_editor_scenes`, `insert_missing_shot_markers` and
+  `cards_to_markdown` port `parseMarkdownToScenes`,
+  `insertMissingShotMarkers` and `cardsToMarkdown`.
+  `services/script_sync.write_script` applies the same index-by-index sync
+  as `syncMarkdownToCardsRealtime` by calling the card API handlers.
+  Exposed as `GET/PUT /api/script/storyboards/{id}/markdown`.
+- Tools: list/get/create/update storyboard, get/set script, list/create/
+  update/delete/move card, get_thumbnail_options, set_card_thumbnail,
+  export_fcpxml (saved to `FILMCOLAB_EXPORT_DIR` over stdio, base64 over
+  HTTP), get_shot_list, get_call_sheet. Resources:
+  `filmcolab://storyboards/{id}/script` and `/cards`.
+- Found while porting: `parseMarkdownToScenes` drops text that has no `!`
+  marker (its orphan-shot branch never runs because `saveCurrentCard` clears
+  the buffer first). The editor hides this by inserting `! SHOT` markers;
+  `set_script` does the same, and text before the first heading or marker
+  is ignored in both.
