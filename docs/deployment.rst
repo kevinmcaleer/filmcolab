@@ -76,7 +76,8 @@ Configure the following environment variables for production:
    * - ``MAIL_PORT``
      - SMTP port (typically 587)
    * - ``APP_BASE_URL``
-     - Public URL of the application
+     - Public URL of the application (default ``https://filmcolab.net``); the
+       teleprompter QR code and email links use it
    * - ``MD2SCRIPT_URL``
      - Empty (default) renders script PDFs in the app. Set it to an md2script
        ``/convert-text`` URL to use that service instead

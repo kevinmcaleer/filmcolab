@@ -5,6 +5,8 @@ from datetime import datetime
 from typing import Optional, List
 from pydantic import BaseModel, Field
 
+from app.services.placeholder_layers import PlaceholderConfig
+
 
 class CardBase(BaseModel):
     """Base card schema."""
@@ -15,6 +17,7 @@ class CardBase(BaseModel):
     duration: Optional[int] = Field(None, description="Duration in seconds")
     camera_direction: Optional[str] = None
     dialogue: Optional[str] = None
+    placeholder_config: Optional[PlaceholderConfig] = None
 
 
 class CardCreate(CardBase):
@@ -31,6 +34,8 @@ class CardUpdate(BaseModel):
     duration: Optional[int] = None
     camera_direction: Optional[str] = None
     dialogue: Optional[str] = None
+    # Send null to go back to the picture drawn from camera_direction
+    placeholder_config: Optional[PlaceholderConfig] = None
 
 
 class CardReorder(BaseModel):
@@ -72,6 +77,7 @@ class SceneWithShots(BaseModel):
     duration: Optional[int] = None
     camera_direction: Optional[str] = None
     dialogue: Optional[str] = None
+    placeholder_config: Optional[PlaceholderConfig] = None
     created_at: datetime
     updated_at: datetime
     shots: List[CardResponse] = []

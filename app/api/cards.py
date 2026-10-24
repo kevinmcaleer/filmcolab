@@ -4,6 +4,7 @@ Card API endpoints.
 import logging
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
@@ -17,6 +18,7 @@ from app.api.card_schemas import (
 )
 from app.api.dependencies import get_current_user, get_teleprompter_reader
 from app.services.websocket_manager import manager as ws_manager
+from app.services.placeholder_layers import card_placeholder
 from app.services.scene_migration import (
     get_hierarchical_cards,
     validate_parent_card,
@@ -27,6 +29,11 @@ from app.services.scene_migration import (
 from config.settings import settings
 
 logger = logging.getLogger(__name__)
+
+
+def dump_placeholder_config(config):
+    """A PlaceholderConfig as stored in cards.placeholder_config (None stays None)."""
+    return config.model_dump() if config is not None else None
 
 router = APIRouter(prefix="/storyboards/{storyboard_id}/cards", tags=["cards"])
 
@@ -191,7 +198,8 @@ async def create_card(
         position=position,
         duration=card_data.duration,
         camera_direction=card_data.camera_direction,
-        dialogue=card_data.dialogue
+        dialogue=card_data.dialogue,
+        placeholder_config=dump_placeholder_config(card_data.placeholder_config)
     )
     db.add(card)
     db.commit()
@@ -209,7 +217,8 @@ async def create_card(
             "card_type": card.card_type.value,
             "position": card.position,
             "duration": card.duration,
-            "camera_direction": card.camera_direction
+            "camera_direction": card.camera_direction,
+            "placeholder_config": card.placeholder_config
         },
         current_user.id
     )
@@ -273,7 +282,8 @@ async def insert_card(
         position=new_position,
         duration=card_data.duration,
         camera_direction=card_data.camera_direction,
-        dialogue=card_data.dialogue
+        dialogue=card_data.dialogue,
+        placeholder_config=dump_placeholder_config(card_data.placeholder_config)
     )
     db.add(card)
     db.commit()
@@ -291,7 +301,8 @@ async def insert_card(
             "card_type": card.card_type.value,
             "position": card.position,
             "duration": card.duration,
-            "camera_direction": card.camera_direction
+            "camera_direction": card.camera_direction,
+            "placeholder_config": card.placeholder_config
         },
         current_user.id
     )
@@ -438,6 +449,8 @@ async def update_card(
         card.camera_direction = card_update.camera_direction
     if card_update.dialogue is not None:
         card.dialogue = card_update.dialogue
+    if "placeholder_config" in card_update.model_fields_set:
+        card.placeholder_config = dump_placeholder_config(card_update.placeholder_config)
     
     db.commit()
     db.refresh(card)
@@ -454,12 +467,40 @@ async def update_card(
             "card_type": card.card_type.value,
             "position": card.position,
             "duration": card.duration,
-            "camera_direction": card.camera_direction
+            "camera_direction": card.camera_direction,
+            "placeholder_config": card.placeholder_config
         },
         current_user.id
     )
 
     return card
+
+
+@router.get("/{card_id}/thumbnail")
+async def get_card_thumbnail(
+    storyboard_id: int,
+    card_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """The card's placeholder image (PNG), drawn from its placeholder_config."""
+    await get_storyboard_with_access(storyboard_id, current_user, db)
+
+    card = db.query(Card).filter(
+        Card.id == card_id,
+        Card.storyboard_id == storyboard_id
+    ).first()
+    if not card:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Card not found"
+        )
+
+    return Response(
+        content=card_placeholder(card.placeholder_config, card.camera_direction),
+        media_type="image/png",
+        headers={"Cache-Control": "private, no-cache"}
+    )
 
 
 @router.put("/{card_id}/reorder", response_model=CardResponse)
@@ -715,7 +756,8 @@ async def move_card_to_scene(
             "position": card.position,
             "parent_card_id": card.parent_card_id,
             "duration": card.duration,
-            "camera_direction": card.camera_direction
+            "camera_direction": card.camera_direction,
+            "placeholder_config": card.placeholder_config
         },
         current_user.id
     )

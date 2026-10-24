@@ -62,6 +62,7 @@ function flattenScenes(sceneList) {
             position: scene.position,
             duration: scene.duration,
             camera_direction: scene.camera_direction,
+            placeholder_config: scene.placeholder_config,
             created_at: scene.created_at,
             updated_at: scene.updated_at
         });
@@ -198,7 +199,7 @@ function createSceneMarkerElement(scene, number) {
 
 // Create shot card HTML
 function createShotCardHTML(shot, number) {
-    const placeholderUrl = `/api/placeholders/image${shot.camera_direction ? `?camera_direction=${encodeURIComponent(shot.camera_direction)}` : ''}`;
+    const placeholderUrl = placeholderImageUrl(shot);
     const contentPreview = shot.markdown_content ? renderMarkdown(shot.markdown_content) : '';
     const missingCameraDir = shot.card_type === 'shot' && !shot.camera_direction;
     const sceneId = shot.parent_card_id || (scenes.find(s => (s.shots || []).some(sh => sh.id === shot.id)) || {}).id;
@@ -213,6 +214,7 @@ function createShotCardHTML(shot, number) {
                 <div class="shot-card-overlay">
                     ${missingCameraDir ? '<span class="shot-warning-badge" title="Missing ! marker"><i class="bi bi-exclamation-triangle"></i></span>' : ''}
                     <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); editCard(${shot.id})" title="Edit"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); editCardThumbnail(${shot.id})" title="Edit thumbnail" aria-label="Edit thumbnail"><i class="bi bi-image"></i></button>
                     <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); deleteCardDirect(${shot.id})" title="Delete"><i class="bi bi-trash"></i></button>
                 </div>
             </div>
@@ -477,12 +479,9 @@ async function populateShotTypeDropdown(currentCameraDirection) {
     }
 }
 
+// The preview follows the camera direction until the card has its own thumbnail
 function updateThumbnailPreview() {
-    const cameraDir = document.getElementById('card-camera').value;
-    const img = document.getElementById('card-thumbnail-preview');
-    if (img) {
-        img.src = `/api/placeholders/image${cameraDir ? `?camera_direction=${encodeURIComponent(cameraDir)}` : ''}`;
-    }
+    refreshThumbnailPreview();
 }
 
 // Wire up shot type dropdown <-> camera direction sync
@@ -519,8 +518,8 @@ function initShotTypeSync() {
     }
 }
 
-// Edit card
-async function editCard(cardId) {
+// Edit card; with openThumbnail the thumbnail panel opens straight away
+async function editCard(cardId, { openThumbnail = false } = {}) {
     const card = cards.find(c => c.id === cardId);
     if (!card) return;
 
@@ -533,10 +532,17 @@ async function editCard(cardId) {
     document.getElementById('delete-card-btn').style.display = 'block';
 
     await populateShotTypeDropdown(card.camera_direction);
-    updateThumbnailPreview();
+    resetThumbnailEditor(card);
 
-    const modal = new bootstrap.Modal(document.getElementById('cardEditorModal'));
-    modal.show();
+    const modalEl = document.getElementById('cardEditorModal');
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    if (openThumbnail) {
+        modalEl.addEventListener('shown.bs.modal', () => openThumbnailPanel(), { once: true });
+    }
+}
+
+function editCardThumbnail(cardId) {
+    return editCard(cardId, { openThumbnail: true });
 }
 
 // Save card
@@ -551,7 +557,8 @@ document.getElementById('card-editor-form')?.addEventListener('submit', async (e
         card_type: formData.get('card_type'),
         markdown_content: formData.get('markdown_content') || null,
         duration: formData.get('duration') ? parseInt(formData.get('duration')) : null,
-        camera_direction: formData.get('camera_direction') || null
+        camera_direction: formData.get('camera_direction') || null,
+        placeholder_config: thumbnailConfigForSave()
     };
     
     try {

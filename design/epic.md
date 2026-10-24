@@ -797,3 +797,40 @@ The teleprompter extracts dialogue from markdown using these patterns:
   and collapsed state live in `localStorage['project_chooser_prefs']`.
 - The chooser loads up to 100 projects in one request to build the tree.
 - Archived projects stay hidden in every folder unless **Show archived** is on.
+## Layered Placeholder Generator (Issue #78)
+- `app/services/placeholder_layers.py` draws a card's thumbnail from a
+  `PlaceholderConfig` (framing, people 0-4, figure, background, sky, camera
+  angle, camera move, orientation, label up to 60 characters), after Final
+  Cut Pro's Placeholder generator. Layers are drawn in order: background,
+  sky, figures, foreground (OTS shoulder / POV hands), move arrow, label.
+- The config is stored in `cards.placeholder_config` (JSON, migration
+  `c4a9e2f7b315`). Null keeps the classic picture for the camera direction,
+  so existing cards look the same until someone edits their thumbnail.
+- `PUT /api/storyboards/{id}/cards/{card_id}` takes `placeholder_config`;
+  an explicit `null` clears it. The value is validated, filled with defaults
+  and broadcast to collaborators with the rest of the card.
+- `GET /api/placeholders/image?config=` renders an encoded config
+  (base64url JSON), `GET /api/placeholders/options` returns the editor's
+  option groups and defaults, and `GET /api/placeholders/defaults?camera_direction=`
+  returns the starting config for a camera direction (used by Reset).
+- `GET /api/storyboards/{id}/cards/{card_id}/thumbnail` returns the card's
+  own image for API clients; the FCPXML export uses the same image.
+- Rendering is cached by config (LRU, 256 entries).
+- "MCU" camera directions now map to medium close-up rather than close-up.
+
+## Thumbnail Editor (Issue #79)
+- In the card details modal an **Edit** button appears on hover or keyboard
+  focus of the thumbnail (always on touch screens). It slides out a panel
+  over the right of the modal, like Final Cut Pro's inspector, with its own
+  live preview at the top.
+- `static/js/thumbnail_editor.js` builds the panel from
+  `GET /api/placeholders/options`, so the page never hard-codes options.
+  Controls redraw both previews after a 150ms debounce.
+- **Reset to shot type** loads `GET /api/placeholders/defaults` for the
+  current camera direction; **Use camera direction** drops the custom
+  thumbnail (saved as `placeholder_config: null`).
+- The config is saved with the card form; the storyboard grid then shows it.
+  Shot cards have a picture button that opens the modal with the panel open.
+- Keyboard: focus moves into the panel when it opens, Tab wraps inside it,
+  and Esc closes the panel before the modal (a capture-phase listener stops
+  the key reaching Bootstrap's modal handler). Focus returns to Edit.

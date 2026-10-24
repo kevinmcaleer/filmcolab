@@ -32,6 +32,10 @@ def normalize_shot_type(camera_direction: Optional[str]) -> str:
     if any(term in direction for term in ["WIDE", "WS", "ESTABLISHING", "MASTER", "FULL"]):
         return "wide"
 
+    # MCU contains "CU", so check it before close-ups
+    if "MCU" in direction:
+        return "medium_close"
+
     # Close ups
     if any(term in direction for term in ["CLOSE UP", "CLOSEUP", "CU", "CLOSE-UP"]):
         if any(term in direction for term in ["EXTREME", "ECU", "XCU"]):
