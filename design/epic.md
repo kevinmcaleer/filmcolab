@@ -571,6 +571,12 @@ on a laptop and on a phone on the mirror rig.
 - `POST /api/storyboards/{id}/teleprompter/pairing` (any collaborator) returns a
   single-use code that expires after `TELEPROMPTER_PAIRING_MINUTES` (10) and
   replaces the storyboard's earlier unused codes (`teleprompter_pairings` table).
+  The response also carries `absolute_url` and `qr_svg` (issue #83): the server
+  draws the QR code with `segno`, so pairing works without any CDN. The URL is
+  built on `APP_BASE_URL`, or on the address the laptop used when
+  `APP_BASE_URL` is left at a localhost default, and is shown under the QR code.
+  If the code cannot be saved (for example the migration was never applied) the
+  endpoint returns 503 with the cause, and the dialog shows that text verbatim.
 - `POST /api/teleprompter/pair {code}` exchanges it for a display token: a JWT
   with `scope: "teleprompter:display"` and the `storyboard_id`, valid for
   `TELEPROMPTER_DISPLAY_TOKEN_HOURS` (12). It can only read that storyboard's

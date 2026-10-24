@@ -679,41 +679,44 @@ describe('phone pairing', () => {
         }), /Not authenticated/);
     });
 
-    test('Pair phone shows a QR code and link for the display URL', async () => {
-        const encoded = [];
-        const window = await loadTeleprompter({
-            stubs: {
-                qrcode: () => ({
-                    addData: (text) => encoded.push(text),
-                    make: () => {},
-                    createSvgTag: () => '<svg id="qr-svg"></svg>',
-                }),
-            },
-        });
+    test('Pair phone shows the server-drawn QR code and the absolute link', async () => {
+        const window = await loadTeleprompter();
         const expires = new Date(Date.now() + 10 * 60000).toISOString();
+        const fullUrl = 'https://markdownfilm.com/storyboards/42/teleprompter?mode=display&pair=abc';
         window.apiRequest = async (endpoint, options) => {
             assert.equal(endpoint, '/api/storyboards/42/teleprompter/pairing');
             assert.equal(options.method, 'POST');
-            return { code: 'abc', url: '/storyboards/42/teleprompter?mode=display&pair=abc', expires_at: expires };
+            return {
+                code: 'abc',
+                url: '/storyboards/42/teleprompter?mode=display&pair=abc',
+                absolute_url: fullUrl,
+                qr_svg: '<svg id="qr-svg"></svg>',
+                expires_at: expires,
+            };
         };
         await window.showPairingCode();
         const doc = window.document;
-        const fullUrl = 'http://localhost/storyboards/42/teleprompter?mode=display&pair=abc';
         assert.ok(doc.getElementById('pair-modal').classList.contains('visible'));
-        assert.deepEqual(encoded, [fullUrl]);
         assert.ok(doc.getElementById('qr-svg'));
         assert.equal(doc.getElementById('pair-link').href, fullUrl);
+        assert.equal(doc.getElementById('pair-link').textContent, fullUrl);
         assert.match(doc.getElementById('pair-expiry').textContent, /10 minutes/);
         window.hidePairingCode();
         assert.ok(!doc.getElementById('pair-modal').classList.contains('visible'));
     });
 
-    test('without the QR library the link still works', async () => {
+    test('a server error is shown in the dialog word for word', async () => {
         const window = await loadTeleprompter();
-        window.apiRequest = async () => ({ code: 'abc', url: '/x?pair=abc', expires_at: new Date().toISOString() });
+        window.apiRequest = async () => { throw new Error('teleprompter_pairings table may be missing'); };
         await window.showPairingCode();
         assert.equal(window.document.getElementById('pair-qr').innerHTML, '');
-        assert.equal(window.document.getElementById('pair-link').textContent, 'http://localhost/x?pair=abc');
+        assert.equal(window.document.getElementById('pair-link').textContent,
+            'Could not create a pairing code: teleprompter_pairings table may be missing');
+    });
+
+    test('the page loads no QR library from a CDN', () => {
+        const html = fs.readFileSync(path.join(__dirname, '../../app/templates/teleprompter.html'), 'utf8');
+        assert.doesNotMatch(html, /qrcode/);
     });
 });
 

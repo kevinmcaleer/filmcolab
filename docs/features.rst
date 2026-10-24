@@ -116,7 +116,9 @@ Full-featured teleprompter mode for reading dialogue during filming:
 - Display mode (``?mode=display``) for the phone on the mirror rig: only the
   script, with the screen kept awake while playing
 - Pair a phone by scanning a QR code: it opens display mode without logging
-  in, using a single-use code that expires after 10 minutes
+  in, using a single-use code that expires after 10 minutes. The server draws
+  the QR code, so no CDN is needed, and the dialog shows the link the phone
+  will open (built on ``APP_BASE_URL``) and any server error word for word
 - The storyboard page follows the teleprompter: a playhead on the timeline
   and a highlighted row in the markdown editor mark the line at the top of
   the teleprompter screen
