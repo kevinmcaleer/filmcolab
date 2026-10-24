@@ -165,3 +165,49 @@ async def render_storyboard_script(
     )
 
     return await render_script(request, current_user)
+
+
+class ScriptMarkdown(BaseModel):
+    """A storyboard's script as the editor shows it."""
+    markdown: str = Field(..., max_length=1_000_000)
+
+
+class ScriptWriteResult(BaseModel):
+    scenes: int
+    shots: int
+    created: int
+    updated: int
+    deleted: int
+    warnings: list[str]
+
+
+@router.get("/storyboards/{storyboard_id}/markdown", response_model=ScriptMarkdown)
+async def get_storyboard_markdown(
+    storyboard_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """The storyboard's script in md2script markdown, built from its cards."""
+    from app.api.storyboards import get_user_storyboard
+    from app.services.script_sync import storyboard_markdown
+
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+    return {"markdown": storyboard_markdown(db, storyboard)}
+
+
+@router.put("/storyboards/{storyboard_id}/markdown", response_model=ScriptWriteResult)
+async def put_storyboard_markdown(
+    storyboard_id: int,
+    script: ScriptMarkdown,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Replace the storyboard's script: the markdown is parsed into scene and shot
+    cards exactly as the editor does, and open editors update live.
+    """
+    from app.api.storyboards import get_user_storyboard
+    from app.services.script_sync import write_script
+
+    await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    return await write_script(db, storyboard_id, script.markdown, current_user)

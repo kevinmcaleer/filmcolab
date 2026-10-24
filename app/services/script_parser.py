@@ -12,12 +12,14 @@ Parser for md2script markdown, the script format the editor uses.
     // B-roll: ...               comment (ignored in the script)
     Anything else                action
 
-The result is a flat list of elements that the PDF renderer lays out, and that
-other tools (such as the MCP server) can read.
+parse_script gives a flat list of elements that the PDF renderer lays out, and
+that other tools (such as the MCP server) can read. parse_editor_scenes gives
+the scene and shot cards the markdown editor makes from the same text.
 """
+import math
 import re
 from dataclasses import dataclass, field
-from typing import Dict, List
+from typing import Dict, List, Optional, Tuple
 
 SCENE_HEADING = "scene_heading"
 SHOT_TITLE = "shot_title"
@@ -146,3 +148,176 @@ def parse_script(markdown: str) -> ParsedScript:
             action.append(line)
     flush_action()
     return script
+
+
+# ---- Editor cards ----
+#
+# The markdown editor turns the same text into scene and shot cards; this is a
+# port of parseMarkdownToScenes / cardsToMarkdown in storyboard_detail.js, so
+# that a script written through the API (the MCP server's set_script) makes the
+# same cards the editor would.
+
+DURATION_COMMENT = re.compile(r"Duration:\s*(\d+)", re.I)
+
+
+@dataclass
+class EditorCard:
+    type: str  # "scene" or "shot"
+    title: str
+    camera_direction: Optional[str] = None
+    content: str = ""
+    duration: Optional[int] = None
+    missing_marker: bool = False
+
+
+@dataclass
+class EditorScene:
+    title: str
+    content: str = ""
+    shots: List[EditorCard] = field(default_factory=list)
+
+
+def calculate_duration(text: str) -> int:
+    """Seconds to speak the text at ~150 words a minute, plus a second either side (3–300)."""
+    words = len((text or "").split())
+    if not words:
+        return 3
+    return max(3, min(math.ceil(words / 2.5) + 2, 300))
+
+
+def parse_editor_cards(markdown: str) -> Tuple[List[EditorCard], List[str]]:
+    """Scene and shot cards in script order, and warnings for the status bar."""
+    cards: List[EditorCard] = []
+    warnings: List[str] = []
+    current: Optional[EditorCard] = None
+    content: List[str] = []
+    duration: Optional[int] = None
+    last_scene_title: Optional[str] = None
+
+    def save_current():
+        nonlocal duration
+        if current is not None:
+            current.content = "\n".join(content).strip()
+            current.duration = duration if duration is not None else calculate_duration(current.content)
+            if current.title:
+                cards.append(current)
+        content.clear()
+        duration = None
+
+    def flush_orphaned():
+        text = "\n".join(content).strip()
+        if text:
+            first = re.sub(r"^#+\s*", "", text.split("\n")[0])[:40] or "Untitled Shot"
+            cards.append(EditorCard("shot", first, "SHOT", text, calculate_duration(text), missing_marker=True))
+            where = f' in "{last_scene_title}"' if last_scene_title else ""
+            warnings.append(f'Missing ! marker{where} — add a shot type (e.g. ! WIDE SHOT) before "{first}"')
+        content.clear()
+
+    for line in (markdown or "").replace("\r\n", "\n").split("\n"):
+        stripped = line.strip()
+        if current is None and not stripped:
+            continue
+        if stripped.startswith("//"):
+            match = DURATION_COMMENT.search(stripped)
+            if match:
+                duration = int(match.group(1))
+            continue
+        if stripped == "---":
+            save_current()
+            current = None
+            continue
+        if stripped.startswith("###"):
+            save_current()
+            flush_orphaned()
+            last_scene_title = re.sub(r"^###\s*", "", stripped).strip()
+            current = EditorCard("scene", last_scene_title)
+            continue
+        if stripped.startswith("!") and len(stripped) > 1:
+            save_current()
+            camera = re.sub(r"^!\s*", "", stripped).strip()
+            current = EditorCard("shot", camera or "Shot", camera)
+            continue
+        if stripped.startswith("##"):
+            title = re.sub(r"^##\s*", "", stripped).strip()
+            if current is not None and current.type == "shot" and title:
+                current.title = title
+            continue
+        if current is not None:
+            if current.type == "scene" and stripped:
+                # Text after a scene heading belongs to a shot with no marker
+                save_current()
+                current = None
+            content.append(line)
+        elif stripped:
+            content.append(line)
+
+    save_current()
+    flush_orphaned()
+    return cards, warnings
+
+
+def parse_editor_scenes(markdown: str) -> Tuple[List[EditorScene], List[str]]:
+    """Shots grouped under their scene; shots before any scene get an 'Untitled Scene'."""
+    cards, warnings = parse_editor_cards(markdown)
+    scenes: List[EditorScene] = []
+    for card in cards:
+        if card.type == "scene":
+            scenes.append(EditorScene(card.title, card.content))
+        else:
+            if not scenes:
+                scenes.append(EditorScene("Untitled Scene"))
+            scenes[-1].shots.append(card)
+    return scenes, warnings
+
+
+def cards_to_markdown(title: str, description: str, scenes: List[dict], characters: List[dict] = ()) -> str:
+    """
+    The editor's markdown for a storyboard: front matter, then each scene and
+    its shots. `scenes` are hierarchy dicts (as GET .../cards/hierarchy returns).
+    """
+    out = f"// Title: {title or 'Untitled Storyboard'}\n"
+    if description:
+        out += f"// Description: {description}\n"
+    if characters:
+        out += "// Resources:\n"
+        seen = set()
+        for character in characters:
+            name = (character.get("name") or "").upper()
+            if not name or name in seen:
+                continue
+            seen.add(name)
+            line = f"@{name}"
+            desc = character.get("description") or ""
+            notes = f'"{character["character_notes"]}"' if character.get("character_notes") else ""
+            if desc or notes:
+                line += ", " + desc
+            if notes:
+                line += ", " + notes
+            out += f"// {line}\n"
+    out += "\n"
+
+    cards = []
+    for scene in scenes:
+        cards.append(scene)
+        cards.extend(scene.get("shots") or [])
+
+    last_was_scene = False
+    for index, card in enumerate(cards):
+        is_shot = card.get("card_type") != "scene"
+        if index > 0 and not is_shot and last_was_scene:
+            out += "\n---\n\n"
+        elif index > 0:
+            out += "\n"
+        if is_shot:
+            camera = card.get("camera_direction") or "SHOT"
+            out += f"! {camera.upper()}\n\n"
+            if card.get("title") and card["title"].upper() != camera.upper():
+                out += f"## {card['title']}\n\n"
+        else:
+            out += f"### {(card.get('title') or '').upper()}\n\n"
+            last_was_scene = True
+        if card.get("markdown_content"):
+            out += card["markdown_content"] + "\n"
+        if card.get("duration"):
+            out += f"\n// Duration: {card['duration']}s\n"
+    return out
