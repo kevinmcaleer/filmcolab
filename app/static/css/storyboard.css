@@ -105,7 +105,7 @@
 .hl-content { color: #333; }
 .hl-error { color: #dc3545; text-decoration: wavy underline #dc3545; text-underline-offset: 3px; }
 
-/* Row the teleprompter is up to, drawn behind the editor text */
+/* Editor row under the playhead, drawn behind the text */
 .editor-teleprompter-line {
     position: absolute;
     left: 0;
@@ -1339,7 +1339,18 @@
     white-space: nowrap;
 }
 
-/* Teleprompter playhead */
+/* The storyboard shot (or scene) under the playhead */
+.shot-card.playhead-current {
+    outline: 2px solid #dc3545;
+    outline-offset: 2px;
+}
+
+.scene-marker.playhead-current .scene-marker-label {
+    color: #dc3545;
+    font-weight: 600;
+}
+
+/* Playhead */
 .timeline-playhead {
     position: absolute;
     top: 0;

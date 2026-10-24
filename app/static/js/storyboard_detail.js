@@ -108,9 +108,7 @@ async function loadCards(forceUpdateMarkdown = false) {
         if (timelineVisible) {
             updateTimeline();
         }
-        if (teleprompterCue) {
-            updateEditorCueLine();
-        }
+        updateEditorCueLine();
     } catch (error) {
         console.error('Failed to load cards:', error);
         showFlashMessage('Failed to load cards', 'danger');
@@ -174,6 +172,7 @@ function renderSwimlanes() {
 
     // Initialize Sortable for shots within each scene group
     initializeSwimlanesSortable();
+    updateStoryboardShotHighlight();
 }
 
 // Create a scene marker element (vertical line with title above)
@@ -934,7 +933,7 @@ function updateHighlight() {
     const highlight = document.getElementById('markdown-highlight');
     if (!editor || !highlight) return;
     highlight.innerHTML = highlightMarkdown(editor.value);
-    if (teleprompterCue) updateEditorCueLine();
+    updateEditorCueLine();
 }
 
 function syncHighlightScroll() {
@@ -943,7 +942,7 @@ function syncHighlightScroll() {
     if (!editor || !highlight) return;
     highlight.scrollTop = editor.scrollTop;
     highlight.scrollLeft = editor.scrollLeft;
-    if (teleprompterCue) updateEditorCueLine();
+    updateEditorCueLine();
 }
 
 function initializeMarkdownEditor() {
@@ -1568,7 +1567,7 @@ function handleWebSocketMessage(message) {
             break;
 
         case 'teleprompter_cue':
-            setTeleprompterCue(message.cue);
+            setPlayheadCue(message.cue);
             break;
 
         case 'pong':
@@ -2121,20 +2120,34 @@ function flashEditorLine(editor, topOffset, lineHeight) {
 }
 
 // ============================================
-// Teleprompter Cue
+// Playhead
 // ============================================
-// The teleprompter reports the script line at the top of its screen as
-// {card_id, line}: line is a line of that card's markdown_content, or -1 for
-// the card's heading. It shows here as a playhead on the timeline and a
-// highlighted row in the markdown editor.
+// The playhead is a script line, {card_id, line}: line is a line of that
+// card's markdown_content, or -1 for the card's heading. It shows as a marker
+// on the timeline, a highlighted row in the markdown editor and a highlighted
+// shot in the storyboard. Clicking a row or dragging the marker moves it; an
+// open teleprompter follows it, and moves it as it scrolls (it reports the
+// line at the top of its screen).
 
-let teleprompterCue = null;
+let playheadCue = null;
 let cueLineCache = { cue: null, markdown: null, cards: null, line: -1 }; // skips re-parsing on scroll
+let highlightedShotCardId = null;
 
-function setTeleprompterCue(cue) {
-    teleprompterCue = cue || null;
+// Move the playhead to a cue. A null cue (the last teleprompter closed) leaves
+// it where it is.
+function setPlayheadCue(cue) {
+    if (!cue) return;
+    playheadCue = cue;
     updateTimelinePlayhead();
     updateEditorCueLine(true);
+    updateStoryboardShotHighlight(true);
+}
+
+// The playhead starts at the first scene, and goes back there if its card is deleted
+function ensurePlayheadCue() {
+    if (playheadCue && cueTimelineSeconds(playheadCue, scenes) !== null) return playheadCue;
+    playheadCue = scenes.length ? { card_id: scenes[0].id, line: -1 } : null;
+    return playheadCue;
 }
 
 function countLines(text) {
@@ -2210,25 +2223,26 @@ function cueForEditorLine(markdown, lineIndex) {
     return { card_id: card.id, line };
 }
 
-// Move the open teleprompters to a line picked on this page, and show it here
-function seekTeleprompter(cue) {
-    if (!cue || !teleprompterCue) return; // no teleprompter open
-    if (cue.card_id === teleprompterCue.card_id && cue.line === teleprompterCue.line) return;
-    setTeleprompterCue(cue);
+// Move the playhead to a line picked on this page; any open teleprompter follows
+// (the server drops the message when none is open)
+function movePlayhead(cue) {
+    if (!cue) return;
+    if (playheadCue && cue.card_id === playheadCue.card_id && cue.line === playheadCue.line) return;
+    setPlayheadCue(cue);
     if (websocket && websocket.readyState === WebSocket.OPEN) {
         websocket.send(JSON.stringify({ type: 'teleprompter_seek', card_id: cue.card_id, line: cue.line }));
     }
 }
 
-// Clicking a row in the editor sends the teleprompter there
+// Clicking a row in the editor moves the playhead there
 function handleEditorClick() {
     const editor = document.getElementById('markdown-editor');
-    if (!editor || !teleprompterCue) return;
+    if (!editor) return;
     const lineIndex = editor.value.slice(0, editor.selectionStart).split('\n').length - 1;
-    seekTeleprompter(cueForEditorLine(editor.value, lineIndex));
+    movePlayhead(cueForEditorLine(editor.value, lineIndex));
 }
 
-// Dragging the playhead along the timeline sends the teleprompter there
+// Dragging the playhead marker along the timeline moves the playhead
 function initializePlayheadDrag(playhead) {
     playhead.addEventListener('pointerdown', (event) => {
         event.preventDefault();
@@ -2252,7 +2266,7 @@ function dragPlayheadTo(clientX) {
     if (!track || !track.offsetWidth) return;
     const x = clientX - track.getBoundingClientRect().left;
     const fraction = Math.min(Math.max(x / track.offsetWidth, 0), 1);
-    seekTeleprompter(cueAtTimelineSeconds(fraction * getTotalDuration(scenes), scenes));
+    movePlayhead(cueAtTimelineSeconds(fraction * getTotalDuration(scenes), scenes));
 }
 
 // Editor line for a cue, or -1. Cards appear in the editor in the same order
@@ -2277,7 +2291,7 @@ function updateTimelinePlayhead() {
     if (!container || !track) return;
 
     let playhead = document.getElementById('timeline-playhead');
-    const seconds = cueTimelineSeconds(teleprompterCue, scenes);
+    const seconds = cueTimelineSeconds(ensurePlayheadCue(), scenes);
     if (seconds === null || !timelineVisible) {
         if (playhead) playhead.hidden = true;
         return;
@@ -2286,7 +2300,7 @@ function updateTimelinePlayhead() {
         playhead = document.createElement('div');
         playhead.id = 'timeline-playhead';
         playhead.className = 'timeline-playhead';
-        playhead.title = 'Teleprompter position (drag to move the teleprompter)';
+        playhead.title = 'Playhead (drag to move it; an open teleprompter follows)';
         initializePlayheadDrag(playhead);
         container.appendChild(playhead);
     }
@@ -2302,6 +2316,22 @@ function updateTimelinePlayhead() {
     }
 }
 
+// Highlight the playhead's shot (or scene marker, for a scene heading) in the
+// storyboard. With autoScroll, bring it into view when the playhead reaches a new card.
+function updateStoryboardShotHighlight(autoScroll = false) {
+    document.querySelectorAll('.playhead-current').forEach(el => el.classList.remove('playhead-current'));
+    const cue = ensurePlayheadCue();
+    if (!cue) return;
+    const el = document.querySelector(`.shot-card[data-card-id="${cue.card_id}"]`)
+        || document.querySelector(`.scene-marker[data-scene-id="${cue.card_id}"]`);
+    if (!el) return;
+    el.classList.add('playhead-current');
+    if (autoScroll && highlightedShotCardId !== cue.card_id && el.scrollIntoView) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    }
+    highlightedShotCardId = cue.card_id;
+}
+
 // Highlight the cued row in the editor. With autoScroll, bring it into view
 // unless the user is typing in the editor.
 function updateEditorCueLine(autoScroll = false) {
@@ -2310,13 +2340,14 @@ function updateEditorCueLine(autoScroll = false) {
     if (!wrapper) return;
 
     let band = wrapper.querySelector('.editor-teleprompter-line');
-    if (cueLineCache.cue !== teleprompterCue || cueLineCache.markdown !== editor.value
+    const cue = ensurePlayheadCue();
+    if (cueLineCache.cue !== cue || cueLineCache.markdown !== editor.value
         || cueLineCache.cards !== cards) {
         cueLineCache = {
-            cue: teleprompterCue,
+            cue,
             markdown: editor.value,
             cards,
-            line: editorLineForCue(teleprompterCue, editor.value),
+            line: editorLineForCue(cue, editor.value),
         };
     }
     const lineIndex = cueLineCache.line;
@@ -2327,7 +2358,7 @@ function updateEditorCueLine(autoScroll = false) {
     if (!band) {
         band = document.createElement('div');
         band.className = 'editor-teleprompter-line';
-        band.title = 'Teleprompter position';
+        band.title = 'Playhead';
         // Behind the highlighted text, so the row stays readable
         wrapper.insertBefore(band, wrapper.firstChild);
     }

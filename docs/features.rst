@@ -120,8 +120,11 @@ Full-featured teleprompter mode for reading dialogue during filming:
 - The storyboard page follows the teleprompter: a playhead on the timeline
   and a highlighted row in the markdown editor mark the line at the top of
   the teleprompter screen
+- A playhead on the timeline, synced with a highlighted row in the markdown
+  editor and the current shot in the storyboard, works with or without the
+  teleprompter open
 - Click a line in the markdown editor, or drag the timeline playhead, to move
-  the teleprompter to that line
+  the playhead and any open teleprompter to that line
 - Keyboard shortcuts for hands-free operation
 - Fullscreen support with auto-hiding controls
 - Per-storyboard preference persistence
