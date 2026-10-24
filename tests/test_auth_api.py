@@ -163,7 +163,7 @@ class TestCurrentUser:
         """Test getting current user without token."""
         response = client.get("/api/auth/me")
         
-        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
     
     def test_get_current_user_invalid_token(self, client):
         """Test getting current user with invalid token."""
@@ -253,4 +253,4 @@ class TestAccountInfo:
         """Test getting account info without authentication."""
         response = client.get("/api/auth/account")
         
-        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
