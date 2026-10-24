@@ -140,6 +140,7 @@ Table cards {
   duration integer [note: 'Duration in seconds']
   camera_direction text
   dialogue text
+  placeholder_config json [note: 'Thumbnail layers (framing, people, background...); null = drawn from camera_direction']
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
   

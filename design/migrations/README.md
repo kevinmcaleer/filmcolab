@@ -78,6 +78,13 @@ alembic history
   - Created `teleprompter_pairings` (code, storyboard_id, created_by_user_id, created_at, expires_at, used_at)
   - Unique index on `code`, index on `storyboard_id`; rows are deleted with their storyboard
 
+### c4a9e2f7b315 - Add Placeholder Config to Cards
+- **Date**: 2026-10-24
+- **Revision ID**: c4a9e2f7b315 (revises b7e2d4f81c93)
+- **Description**: Added `cards.placeholder_config` (JSON) for the layered placeholder generator (Issue #78).
+- **Changes**:
+  - Nullable JSON column; null keeps the picture drawn from `camera_direction`
+
 ## Notes
 
 - All migrations are documented in this directory
