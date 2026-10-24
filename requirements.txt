@@ -33,6 +33,9 @@ markdown2==2.4.10
 Pillow>=10.1.0
 segno==1.6.6
 
+# Screenplay PDFs (Script tab)
+reportlab==5.1.0
+
 # WebSockets for Real-time Collaboration
 websockets==17.3
 
