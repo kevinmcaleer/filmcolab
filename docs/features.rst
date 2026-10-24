@@ -18,6 +18,8 @@ Hierarchical Scene/Shot Model
 Storyboards use a swimlane UI where scenes display as horizontal lanes
 containing their shots. Features include:
 
+- Shot cards show the title once and the shot's length in the footer (the
+  timeline's default length, greyed out, when none is set)
 - Drag-and-drop reordering of scenes and shots
 - Move shots between scenes
 - Collapsible scenes for focused viewing
