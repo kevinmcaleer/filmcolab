@@ -18,6 +18,12 @@ Authentication
 .. automodule:: app.api.auth
    :members:
 
+API Tokens
+~~~~~~~~~~
+
+.. automodule:: app.api.api_tokens
+   :members:
+
 Storyboards
 ~~~~~~~~~~~~
 
@@ -163,6 +169,27 @@ Services
    :members:
 
 .. automodule:: app.services.websocket_manager
+   :members:
+
+.. automodule:: app.services.api_tokens
+   :members:
+
+.. automodule:: app.services.script_parser
+   :members:
+
+.. automodule:: app.services.script_sync
+   :members:
+
+MCP Server
+----------
+
+.. automodule:: app.mcp_server.server
+   :members:
+
+.. automodule:: app.mcp_server.api
+   :members:
+
+.. automodule:: app.mcp_server.http
    :members:
 
 Configuration

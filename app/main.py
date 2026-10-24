@@ -1,14 +1,17 @@
 """
 Main FastAPI application entry point.
 """
+import contextlib
 import logging
 from fastapi import FastAPI
+from starlette.routing import Route
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from config.settings import settings
 
 # Import API routers
 from app.api.auth import router as auth_router
+from app.api.api_tokens import router as api_tokens_router
 from app.api.storyboards import router as storyboards_router
 from app.api.cards import router as cards_router, scenes_router
 from app.api.characters import router as characters_router
@@ -22,6 +25,7 @@ from app.api.lists import router as lists_router
 from app.api.comments import router as comments_router
 from app.api.teleprompter import router as teleprompter_router
 from app.api.folders import router as folders_router
+from app.mcp_server.http import mcp_endpoint
 
 # Configure logging
 logging.basicConfig(
@@ -33,8 +37,16 @@ logger = logging.getLogger(__name__)
 # Refuse to start with insecure configuration
 settings.validate()
 
+@contextlib.asynccontextmanager
+async def lifespan(app: FastAPI):
+    # The MCP endpoint's session manager lives as long as the app
+    async with mcp_endpoint.lifespan():
+        yield
+
+
 # Create FastAPI application
 app = FastAPI(
+    lifespan=lifespan,
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
     debug=settings.DEBUG,
@@ -55,6 +67,7 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 # Include API routers under /api prefix
 app.include_router(auth_router, prefix="/api")
+app.include_router(api_tokens_router, prefix="/api")
 app.include_router(storyboards_router, prefix="/api")
 app.include_router(cards_router, prefix="/api")
 app.include_router(scenes_router, prefix="/api")
@@ -67,6 +80,10 @@ app.include_router(lists_router, prefix="/api")
 app.include_router(comments_router, prefix="/api")
 app.include_router(teleprompter_router, prefix="/api")
 app.include_router(folders_router, prefix="/api")
+
+# MCP server for agents (Issue #80), ahead of the page routes
+mcp_endpoint.attach(app)
+app.router.routes.insert(0, Route("/mcp", endpoint=mcp_endpoint, methods=["GET", "POST", "DELETE"]))
 
 # Include WebSocket router (no prefix - uses /ws/...)
 app.include_router(websocket_router)

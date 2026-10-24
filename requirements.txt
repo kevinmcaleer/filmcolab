@@ -35,6 +35,7 @@ segno==1.6.6
 
 # Screenplay PDFs (Script tab)
 reportlab==5.1.0
+mcp==2.3.0
 
 # WebSockets for Real-time Collaboration
 websockets==17.3

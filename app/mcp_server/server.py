@@ -1,0 +1,207 @@
+"""
+The FilmColab MCP tools and resources.
+
+build_server() takes a function that returns the API client for a request, so
+the same tools serve stdio (one token from the environment) and HTTP (the
+caller's own bearer token on each request).
+"""
+import base64
+import logging
+from pathlib import Path
+from typing import Any, Callable, Dict, Literal, Optional
+
+from mcp.server.mcpserver import Context, MCPServer
+
+from app.mcp_server.api import FilmColabAPI
+
+logger = logging.getLogger(__name__)
+
+ApiFor = Callable[[Context], FilmColabAPI]
+
+INSTRUCTIONS = """FilmColab is a collaborative storyboard app for video production.
+A storyboard holds scenes, and each scene holds shots (cards). The script is
+md2script markdown: `### INT. PLACE - DAY` starts a scene, `! WIDE SHOT` starts
+a shot (its camera direction), `## Title` names the shot, `@NAME` is a
+character cue followed by dialogue, `>> CUT TO:` is a transition and `//`
+lines are comments or front matter.
+
+To edit a script, call get_script, change the markdown and pass all of it to
+set_script: the cards are rebuilt from it exactly as the web editor does, and
+anyone with the storyboard open sees the change live. Use the card tools for
+targeted edits, and get_thumbnail_options / set_card_thumbnail for the
+placeholder picture on a shot."""
+
+
+def _fields(**values) -> Dict[str, Any]:
+    """Only the values that were given."""
+    return {key: value for key, value in values.items() if value is not None}
+
+
+def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServer:
+    """
+    The MCP server. With export_dir (stdio, on the agent's machine), exports are
+    saved there and the tool returns the path; otherwise they come back base64.
+    """
+    server = MCPServer(name="filmcolab", title="FilmColab", instructions=INSTRUCTIONS)
+
+    # ---- storyboards ----
+
+    @server.tool()
+    async def list_storyboards(ctx: Context, include_archived: bool = False, page: int = 1) -> dict:
+        """List the storyboards you own or collaborate on (20 per page)."""
+        return await api_for(ctx).get("/storyboards", include_archived=include_archived, page=page)
+
+    @server.tool()
+    async def get_storyboard(ctx: Context, storyboard_id: int) -> dict:
+        """A storyboard's title, description, notes and settings."""
+        return await api_for(ctx).get(f"/storyboards/{storyboard_id}")
+
+    @server.tool()
+    async def create_storyboard(ctx: Context, title: str, description: Optional[str] = None,
+                                notes: Optional[str] = None) -> dict:
+        """Create a storyboard. Account plans limit how many you can have."""
+        return await api_for(ctx).post("/storyboards", _fields(title=title, description=description, notes=notes))
+
+    @server.tool()
+    async def update_storyboard(ctx: Context, storyboard_id: int, title: Optional[str] = None,
+                                description: Optional[str] = None, notes: Optional[str] = None) -> dict:
+        """Change a storyboard's title, description or notes; omitted fields are kept."""
+        return await api_for(ctx).put(
+            f"/storyboards/{storyboard_id}", _fields(title=title, description=description, notes=notes)
+        )
+
+    # ---- script ----
+
+    @server.tool()
+    async def get_script(ctx: Context, storyboard_id: int) -> str:
+        """The storyboard's whole script as md2script markdown, as the editor shows it."""
+        return (await api_for(ctx).get(f"/script/storyboards/{storyboard_id}/markdown"))["markdown"]
+
+    @server.tool()
+    async def set_script(ctx: Context, storyboard_id: int, markdown: str) -> dict:
+        """
+        Replace the storyboard's script with this markdown. Scenes and shots are
+        matched by position: changed ones are updated, new ones created and
+        missing ones deleted. Returns counts and any parser warnings.
+        """
+        return await api_for(ctx).put(f"/script/storyboards/{storyboard_id}/markdown", {"markdown": markdown})
+
+    # ---- cards ----
+
+    @server.tool()
+    async def list_cards(ctx: Context, storyboard_id: int) -> dict:
+        """Scenes in order, each with its shots, including ids for the card tools."""
+        return await api_for(ctx).get(f"/storyboards/{storyboard_id}/cards/hierarchy")
+
+    @server.tool()
+    async def create_card(ctx: Context, storyboard_id: int, title: str,
+                          card_type: Literal["scene", "shot", "note"] = "shot",
+                          parent_card_id: Optional[int] = None, markdown_content: Optional[str] = None,
+                          camera_direction: Optional[str] = None, duration: Optional[int] = None,
+                          position: Optional[int] = None) -> dict:
+        """
+        Add a card. A shot belongs to a scene (parent_card_id); without one it
+        goes in a default scene. Position is 1-based within the scene (or among
+        scenes); omit it to add at the end.
+        """
+        return await api_for(ctx).post(f"/storyboards/{storyboard_id}/cards", _fields(
+            title=title, card_type=card_type, parent_card_id=parent_card_id,
+            markdown_content=markdown_content, camera_direction=camera_direction,
+            duration=duration, position=position,
+        ))
+
+    @server.tool()
+    async def update_card(ctx: Context, storyboard_id: int, card_id: int, title: Optional[str] = None,
+                          markdown_content: Optional[str] = None, camera_direction: Optional[str] = None,
+                          duration: Optional[int] = None) -> dict:
+        """Change a card's title, script text, camera direction or duration; omitted fields are kept."""
+        return await api_for(ctx).put(f"/storyboards/{storyboard_id}/cards/{card_id}", _fields(
+            title=title, markdown_content=markdown_content, camera_direction=camera_direction, duration=duration,
+        ))
+
+    @server.tool()
+    async def delete_card(ctx: Context, storyboard_id: int, card_id: int) -> str:
+        """Delete a card. Deleting a scene deletes its shots."""
+        await api_for(ctx).delete(f"/storyboards/{storyboard_id}/cards/{card_id}")
+        return f"Deleted card {card_id}"
+
+    @server.tool()
+    async def move_card(ctx: Context, storyboard_id: int, card_id: int, new_parent_card_id: int,
+                        new_position: Optional[int] = None) -> dict:
+        """Move a shot to a scene (it can be the same scene), at a 1-based position or the end."""
+        return await api_for(ctx).post(f"/storyboards/{storyboard_id}/cards/{card_id}/move", _fields(
+            new_parent_card_id=new_parent_card_id, new_position=new_position,
+        ))
+
+    # ---- thumbnails ----
+
+    @server.tool()
+    async def get_thumbnail_options(ctx: Context) -> dict:
+        """The settings a card thumbnail can take (framing, people, background, camera...) and their defaults."""
+        return await api_for(ctx).get("/placeholders/options")
+
+    @server.tool()
+    async def set_card_thumbnail(ctx: Context, storyboard_id: int, card_id: int,
+                                 config: Optional[Dict[str, Any]] = None) -> dict:
+        """
+        Set a card's placeholder thumbnail from a config (see
+        get_thumbnail_options; missing keys take their defaults). Pass no
+        config to go back to the picture drawn from the camera direction.
+        """
+        card = await api_for(ctx).put(f"/storyboards/{storyboard_id}/cards/{card_id}",
+                                      {"placeholder_config": config})
+        return {"card_id": card["id"], "placeholder_config": card.get("placeholder_config")}
+
+    # ---- exports and lists ----
+
+    @server.tool()
+    async def export_fcpxml(ctx: Context, storyboard_id: int) -> dict:
+        """
+        Export the storyboard for Final Cut Pro: a ZIP of the .fcpxml and its
+        placeholder images. Saved to disk when the server runs locally,
+        otherwise returned base64-encoded.
+        """
+        response = await api_for(ctx).request("GET", f"/export/storyboards/{storyboard_id}/fcpxml")
+        filename = _attachment_name(response.headers.get("content-disposition"), f"storyboard_{storyboard_id}_fcpxml.zip")
+        if export_dir is not None:
+            path = Path(export_dir).expanduser() / filename
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(response.content)
+            logger.info("Saved FCPXML export to %s", path)
+            return {"path": str(path), "bytes": len(response.content)}
+        return {"filename": filename, "bytes": len(response.content),
+                "zip_base64": base64.b64encode(response.content).decode("ascii")}
+
+    @server.tool()
+    async def get_shot_list(ctx: Context, storyboard_id: int) -> dict:
+        """Every shot with its duration, camera direction, cast, locations and props."""
+        return await api_for(ctx).get(f"/lists/storyboards/{storyboard_id}/shots", format="json")
+
+    @server.tool()
+    async def get_call_sheet(ctx: Context, storyboard_id: int) -> dict:
+        """Characters with their actors, the scenes they are in and their screen time."""
+        return await api_for(ctx).get(f"/lists/storyboards/{storyboard_id}/callsheet", format="json")
+
+    # ---- resources ----
+
+    @server.resource("filmcolab://storyboards/{storyboard_id}/script", mime_type="text/markdown",
+                     description="The storyboard's script as md2script markdown")
+    async def script_resource(storyboard_id: int, ctx: Context) -> str:
+        return (await api_for(ctx).get(f"/script/storyboards/{storyboard_id}/markdown"))["markdown"]
+
+    @server.resource("filmcolab://storyboards/{storyboard_id}/cards", mime_type="application/json",
+                     description="The storyboard's scenes and shots")
+    async def cards_resource(storyboard_id: int, ctx: Context) -> dict:
+        return await api_for(ctx).get(f"/storyboards/{storyboard_id}/cards/hierarchy")
+
+    return server
+
+
+def _attachment_name(disposition: Optional[str], fallback: str) -> str:
+    """The filename from a Content-Disposition header, without any path."""
+    if disposition and "filename=" in disposition:
+        name = disposition.split("filename=", 1)[1].strip().strip('"')
+        name = Path(name).name
+        if name:
+            return name
+    return fallback

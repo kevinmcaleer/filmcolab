@@ -1,0 +1,318 @@
+"""
+Tests for the FilmColab MCP server (Issue #80): every tool against the test
+database through the real API, the /mcp HTTP endpoint and the stdio entry.
+"""
+import asyncio
+import base64
+import io
+import json
+import zipfile
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from mcp import Client
+
+from app.main import app
+from app.mcp_server.api import FilmColabAPI, error_detail
+from app.mcp_server.http import bearer_token
+from app.mcp_server.server import _attachment_name, build_server
+from app.services.websocket_manager import manager as ws_manager
+
+SCRIPT = """// Title: Robot build
+
+### INT. LAB - DAY
+
+! WIDE SHOT
+## Bench
+
+@KEV
+Hello there.
+
+! CLOSE UP
+
+The robot blinks.
+
+### EXT. YARD - NIGHT
+
+! TRACKING
+
+Rain falls.
+"""
+
+
+@pytest.fixture
+def token(client, auth_headers):
+    return client.post("/api/auth/tokens", headers=auth_headers, json={"name": "MCP"}).json()["token"]
+
+
+@pytest.fixture
+def storyboard(client, auth_headers):
+    return client.post("/api/storyboards", headers=auth_headers, json={"title": "Robot build"}).json()
+
+
+@pytest.fixture
+def broadcasts(monkeypatch):
+    sent = []
+
+    async def record(storyboard_id, message, exclude=None):
+        sent.append((storyboard_id, message["type"]))
+    monkeypatch.setattr(ws_manager, "broadcast", record)
+    return sent
+
+
+def local_api(token):
+    return FilmColabAPI("http://test", token, transport=httpx.ASGITransport(app=app))
+
+
+def run_tools(token, calls, export_dir=None):
+    """Run (tool, arguments) calls in one session; returns their results."""
+    async def session():
+        api = local_api(token)
+        results = []
+        async with Client(build_server(lambda ctx: api, export_dir=export_dir)) as client:
+            for name, arguments in calls:
+                results.append(await client.call_tool(name, arguments))
+        return results
+    return asyncio.run(session())
+
+
+def call(token, name, export_dir=None, **arguments):
+    result = run_tools(token, [(name, arguments)], export_dir)[0]
+    assert not result.is_error, result.content[0].text
+    if result.structured_content is not None:
+        return result.structured_content.get("result", result.structured_content)
+    text = result.content[0].text
+    try:
+        return json.loads(text)
+    except ValueError:
+        return text
+
+
+def call_error(token, name, **arguments) -> str:
+    result = run_tools(token, [(name, arguments)])[0]
+    assert result.is_error
+    return result.content[0].text
+
+
+class TestStoryboardTools:
+    def test_create_list_get_update(self, token):
+        created = call(token, "create_storyboard", title="Pilot", description="Ep 1")
+        assert created["title"] == "Pilot"
+        listed = call(token, "list_storyboards")
+        assert [s["title"] for s in listed["storyboards"]] == ["Pilot"]
+        assert call(token, "get_storyboard", storyboard_id=created["id"])["description"] == "Ep 1"
+        updated = call(token, "update_storyboard", storyboard_id=created["id"], notes="Shoot Tuesday")
+        assert updated["notes"] == "Shoot Tuesday" and updated["title"] == "Pilot"
+
+    def test_permission_errors_reach_the_agent(self, token, client, premium_auth_headers):
+        other = client.post("/api/storyboards", headers=premium_auth_headers, json={"title": "Not yours"}).json()
+        assert "403" in call_error(token, "get_storyboard", storyboard_id=other["id"])
+
+    def test_missing_token(self, db):
+        assert "No FilmColab API token" in call_error("", "list_storyboards")
+
+    def test_unreachable_server(self, db):
+        def refuse(request):
+            raise httpx.ConnectError("refused")
+        api = FilmColabAPI("http://nowhere", "fc_x", transport=httpx.MockTransport(refuse))
+
+        async def session():
+            async with Client(build_server(lambda ctx: api)) as client:
+                return await client.call_tool("list_storyboards", {})
+        result = asyncio.run(session())
+        assert result.is_error and "Could not reach FilmColab" in result.content[0].text
+
+
+class TestScriptTools:
+    def test_round_trip_and_live_updates(self, token, storyboard, broadcasts):
+        result = call(token, "set_script", storyboard_id=storyboard["id"], markdown=SCRIPT)
+        assert (result["scenes"], result["shots"], result["created"]) == (2, 3, 5)
+        assert result["warnings"] == []
+        assert {kind for _, kind in broadcasts} == {"card_created"}
+
+        cards = call(token, "list_cards", storyboard_id=storyboard["id"])
+        scenes = cards["scenes"]
+        assert [s["title"] for s in scenes] == ["INT. LAB - DAY", "EXT. YARD - NIGHT"]
+        assert [(s["title"], s["camera_direction"]) for s in scenes[0]["shots"]] == [
+            ("Bench", "WIDE SHOT"), ("CLOSE UP", "CLOSE UP")]
+        assert scenes[0]["shots"][0]["markdown_content"] == "@KEV\nHello there."
+
+        markdown = call(token, "get_script", storyboard_id=storyboard["id"])
+        assert "### INT. LAB - DAY" in markdown and "## Bench" in markdown
+
+        # Modify and write back: one shot changes, one scene goes
+        broadcasts.clear()
+        edited = markdown.replace("Hello there.", "Hello, makers.").split("---")[0]
+        result = call(token, "set_script", storyboard_id=storyboard["id"], markdown=edited)
+        assert (result["created"], result["updated"], result["deleted"]) == (0, 1, 1)
+        assert ("card_updated" in {k for _, k in broadcasts}) and ("card_deleted" in {k for _, k in broadcasts})
+        scenes = call(token, "list_cards", storyboard_id=storyboard["id"])["scenes"]
+        assert len(scenes) == 1
+        assert scenes[0]["shots"][0]["markdown_content"] == "@KEV\nHello, makers."
+
+    def test_unchanged_script_changes_nothing(self, token, storyboard):
+        call(token, "set_script", storyboard_id=storyboard["id"], markdown=SCRIPT)
+        again = call(token, "get_script", storyboard_id=storyboard["id"])
+        result = call(token, "set_script", storyboard_id=storyboard["id"], markdown=again)
+        assert (result["created"], result["updated"], result["deleted"]) == (0, 0, 0)
+
+    def test_new_shots_in_existing_scene_and_shot_removal(self, token, storyboard):
+        call(token, "set_script", storyboard_id=storyboard["id"], markdown="### INT. A - DAY\n\n! WIDE\n\nOne.\n")
+        result = call(token, "set_script", storyboard_id=storyboard["id"],
+                      markdown="### INT. A - DAY\n\n! WIDE\n\nOne.\n\n! CLOSE\n\nTwo.\n")
+        assert result["created"] == 1
+        result = call(token, "set_script", storyboard_id=storyboard["id"], markdown="### INT. A - DAY\n")
+        assert result["deleted"] == 2
+
+    def test_viewer_cannot_set_script(self, token, client, premium_user, premium_auth_headers, auth_headers):
+        other = client.post("/api/storyboards", headers=premium_auth_headers, json={"title": "Shared"}).json()
+        client.post(f"/api/storyboards/{other['id']}/collaborators", headers=premium_auth_headers,
+                    json={"username": "testuser", "role": "viewer"})
+        assert "403" in call_error(token, "set_script", storyboard_id=other["id"], markdown=SCRIPT)
+
+    def test_resources(self, token, storyboard):
+        call(token, "set_script", storyboard_id=storyboard["id"], markdown=SCRIPT)
+
+        async def session():
+            api = local_api(token)
+            async with Client(build_server(lambda ctx: api)) as client:
+                script = await client.read_resource(f"filmcolab://storyboards/{storyboard['id']}/script")
+                cards = await client.read_resource(f"filmcolab://storyboards/{storyboard['id']}/cards")
+            return script.contents[0].text, json.loads(cards.contents[0].text)
+        script, cards = asyncio.run(session())
+        assert "### EXT. YARD - NIGHT" in script
+        assert len(cards["scenes"]) == 2
+
+
+class TestCardTools:
+    def test_create_update_move_delete(self, token, storyboard):
+        sid = storyboard["id"]
+        scene_a = call(token, "create_card", storyboard_id=sid, title="INT. A - DAY", card_type="scene")
+        scene_b = call(token, "create_card", storyboard_id=sid, title="INT. B - DAY", card_type="scene")
+        shot = call(token, "create_card", storyboard_id=sid, title="Wide", parent_card_id=scene_a["id"],
+                    camera_direction="WIDE SHOT", markdown_content="Hello.")
+        assert shot["parent_card_id"] == scene_a["id"]
+
+        updated = call(token, "update_card", storyboard_id=sid, card_id=shot["id"], duration=9)
+        assert (updated["duration"], updated["title"]) == (9, "Wide")
+
+        moved = call(token, "move_card", storyboard_id=sid, card_id=shot["id"], new_parent_card_id=scene_b["id"])
+        assert moved["parent_card_id"] == scene_b["id"]
+
+        assert call(token, "delete_card", storyboard_id=sid, card_id=scene_b["id"]) == f"Deleted card {scene_b['id']}"
+        scenes = call(token, "list_cards", storyboard_id=sid)["scenes"]
+        assert [s["title"] for s in scenes] == ["INT. A - DAY"]
+
+    def test_validation_errors_are_readable(self, token, storyboard):
+        message = call_error(token, "update_card", storyboard_id=storyboard["id"], card_id=1, title="")
+        assert "title" in message.lower()
+
+
+class TestThumbnailTools:
+    def test_options_and_set_thumbnail(self, token, storyboard):
+        options = call(token, "get_thumbnail_options")
+        assert "groups" in options and "defaults" in options
+
+        shot = call(token, "create_card", storyboard_id=storyboard["id"], title="Two", camera_direction="WIDE")
+        result = call(token, "set_card_thumbnail", storyboard_id=storyboard["id"], card_id=shot["id"],
+                      config={"framing": "two_shot", "people": 2, "label": "Bench"})
+        assert result["placeholder_config"]["framing"] == "two_shot"
+        assert result["placeholder_config"]["people"] == 2
+
+        cleared = call(token, "set_card_thumbnail", storyboard_id=storyboard["id"], card_id=shot["id"])
+        assert cleared["placeholder_config"] is None
+
+    def test_bad_config_is_refused(self, token, storyboard):
+        shot = call(token, "create_card", storyboard_id=storyboard["id"], title="Two")
+        assert "422" in call_error(token, "set_card_thumbnail", storyboard_id=storyboard["id"],
+                                   card_id=shot["id"], config={"people": 99})
+
+
+class TestExportTools:
+    def test_fcpxml_base64_over_http(self, token, storyboard):
+        call(token, "set_script", storyboard_id=storyboard["id"], markdown=SCRIPT)
+        result = call(token, "export_fcpxml", storyboard_id=storyboard["id"])
+        assert result["filename"] == "Robot_build_fcpxml.zip"
+        names = zipfile.ZipFile(io.BytesIO(base64.b64decode(result["zip_base64"]))).namelist()
+        assert "Robot_build.fcpxml" in names
+
+    def test_fcpxml_saved_locally(self, token, storyboard, tmp_path):
+        call(token, "set_script", storyboard_id=storyboard["id"], markdown=SCRIPT)
+        result = call(token, "export_fcpxml", export_dir=tmp_path, storyboard_id=storyboard["id"])
+        assert result["path"] == str(tmp_path / "Robot_build_fcpxml.zip")
+        assert zipfile.is_zipfile(result["path"])
+
+    def test_shot_list_and_call_sheet(self, token, storyboard):
+        call(token, "set_script", storyboard_id=storyboard["id"], markdown=SCRIPT)
+        shots = call(token, "get_shot_list", storyboard_id=storyboard["id"])
+        assert isinstance(shots, dict) and shots
+        sheet = call(token, "get_call_sheet", storyboard_id=storyboard["id"])
+        assert isinstance(sheet, dict)
+
+
+class TestHttpEndpoint:
+    HEADERS = {"accept": "application/json, text/event-stream", "content-type": "application/json",
+               "mcp-protocol-version": "2025-06-18"}
+
+    def rpc(self, client, token, method, params=None):
+        body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}
+        response = client.post("/mcp", headers={**self.HEADERS, "authorization": f"Bearer {token}"}, json=body)
+        assert response.status_code == 200, response.text
+        return response.json()["result"]
+
+    def test_requires_bearer_token(self, db):
+        with TestClient(app) as client:
+            response = client.post("/mcp", json={})
+        assert response.status_code == 401
+        assert response.headers["www-authenticate"] == "Bearer"
+
+    def test_tools_run_as_the_caller(self, token, storyboard):
+        with TestClient(app) as client:
+            tools = self.rpc(client, token, "tools/list")["tools"]
+            assert "set_script" in {t["name"] for t in tools}
+            result = self.rpc(client, token, "tools/call",
+                              {"name": "set_script", "arguments": {"storyboard_id": storyboard["id"], "markdown": SCRIPT}})
+            assert not result.get("isError")
+            assert json.loads(result["content"][0]["text"])["scenes"] == 2
+
+            # Someone else's token sees their own permissions
+            denied = self.rpc(client, "fc_wrong", "tools/call",
+                              {"name": "get_script", "arguments": {"storyboard_id": storyboard["id"]}})
+            assert denied["isError"] and "401" in denied["content"][0]["text"]
+
+    def test_not_running_without_lifespan(self, db):
+        response = TestClient(app).post("/mcp", headers={"authorization": "Bearer x"}, json={})
+        assert response.status_code == 503
+
+
+class TestHelpers:
+    def test_bearer_token(self):
+        assert bearer_token("Bearer fc_abc") == "fc_abc"
+        assert bearer_token("bearer  fc_abc ") == "fc_abc"
+        assert bearer_token("Basic xyz") == ""
+        assert bearer_token(None) == ""
+
+    def test_attachment_name(self):
+        assert _attachment_name('attachment; filename="A_fcpxml.zip"', "x") == "A_fcpxml.zip"
+        assert _attachment_name('attachment; filename="../../etc/passwd"', "x") == "passwd"
+        assert _attachment_name(None, "fallback.zip") == "fallback.zip"
+
+    def test_error_detail(self):
+        assert error_detail(httpx.Response(404, json={"detail": "Card not found"})) == "Card not found"
+        assert error_detail(httpx.Response(422, json={"detail": [
+            {"loc": ["body", "title"], "msg": "too short"}]})) == "title: too short"
+        assert error_detail(httpx.Response(500, text="boom")) == "boom"
+
+    def test_stdio_entry_builds_from_environment(self, monkeypatch, tmp_path):
+        from app.mcp_server import __main__ as entry
+        seen = {}
+
+        def fake_run(self, transport="stdio"):
+            seen["transport"] = transport
+        monkeypatch.setattr(type(build_server(lambda ctx: None)), "run", fake_run)
+        monkeypatch.setenv("FILMCOLAB_URL", "http://localhost:8000/")
+        monkeypatch.setenv("FILMCOLAB_API_TOKEN", "fc_x")
+        monkeypatch.setenv("FILMCOLAB_EXPORT_DIR", str(tmp_path))
+        entry.main()
+        assert seen["transport"] == "stdio"
