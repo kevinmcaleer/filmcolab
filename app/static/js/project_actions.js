@@ -35,12 +35,26 @@ function openEditProjectModal(storyboard, onSaved) {
     bootstrap.Modal.getOrCreateInstance(modalEl).show();
 }
 
-// Open the Delete project modal; onDeleted() runs after the project is gone
-function openDeleteProjectModal(storyboard, onDeleted) {
+// Open the Delete project modal; onDeleted() runs after the project is gone.
+// While the project is not archived the modal offers Archive instead, which
+// archives it and runs onArchived(updated).
+function openDeleteProjectModal(storyboard, onDeleted, onArchived) {
     const modalEl = document.getElementById('deleteProjectModal');
     const errorEl = document.getElementById('delete-project-error');
+    const archiveBtn = document.getElementById('delete-project-archive');
     document.getElementById('delete-project-name').textContent = storyboard.title;
     errorEl.textContent = '';
+
+    archiveBtn.classList.toggle('d-none', Boolean(storyboard.archived_at) || !onArchived);
+    archiveBtn.onclick = async () => {
+        try {
+            const updated = await setProjectArchived(storyboard, true);
+            bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+            await onArchived(updated);
+        } catch (error) {
+            errorEl.textContent = error.message;
+        }
+    };
 
     document.getElementById('delete-project-confirm').onclick = async () => {
         try {
@@ -53,4 +67,11 @@ function openDeleteProjectModal(storyboard, onDeleted) {
         }
     };
     bootstrap.Modal.getOrCreateInstance(modalEl).show();
+}
+
+// Archive or unarchive a project; returns the updated storyboard
+async function setProjectArchived(storyboard, archived) {
+    const updated = await apiRequest(`/api/storyboards/${storyboard.id}/${archived ? 'archive' : 'unarchive'}`, { method: 'POST' });
+    showFlashMessage(archived ? `Archived "${storyboard.title}"` : `Restored "${storyboard.title}"`, 'success');
+    return updated;
 }

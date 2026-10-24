@@ -22,7 +22,12 @@ The **My Storyboards** page lists every project you own or collaborate on.
   the editor's **Options → Edit Details** and updates the page title in place.
 - **Delete** (trash) asks in a dialog that names the project and warns that
   deleting is permanent.
-- Rename and delete are owner-only. Shared projects show your role (editor or
+- **Archive** (box) hides a project from the list without deleting it. Turn
+  on **Show archived** to list archived projects, dimmed, each with an
+  **Unarchive** button. The delete dialog offers **Archive instead**, and the
+  editor's Options menu has Archive/Unarchive too. Archived projects still
+  open from a link and still count towards your plan's storyboard limit.
+- Rename, archive and delete are owner-only. Shared projects show your role (editor or
   viewer) instead, and the editor hides those menu items from collaborators.
 
 Hierarchical Scene/Shot Model

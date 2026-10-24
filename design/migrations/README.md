@@ -78,6 +78,13 @@ alembic history
   - Created `teleprompter_pairings` (code, storyboard_id, created_by_user_id, created_at, expires_at, used_at)
   - Unique index on `code`, index on `storyboard_id`; rows are deleted with their storyboard
 
+### d5a1e7c3b9f2 - Add Archived At to Storyboards
+- **Date**: 2026-10-24
+- **Revision ID**: d5a1e7c3b9f2 (revises b7e2d4f81c93)
+- **Description**: Added `archived_at` to `storyboards` so owners can archive projects (Issue #73).
+- **Changes**:
+  - Added nullable `archived_at TIMESTAMPTZ` to `storyboards`; `NULL` means not archived
+
 ## Notes
 
 - All migrations are documented in this directory

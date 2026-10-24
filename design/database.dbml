@@ -89,6 +89,7 @@ Table storyboards {
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
   last_accessed_at timestamp [default: `now()`, note: 'Updated when storyboard is viewed, used for sorting dashboard']
+  archived_at timestamptz [note: 'Set when the owner archives it; archived storyboards are hidden from the project chooser by default but still count towards plan limits']
 
   Indexes {
     user_id
