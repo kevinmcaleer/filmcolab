@@ -498,7 +498,14 @@ MarkdownFilm includes a teleprompter mode for reading dialogue during filming.
 - **Prev/Next shot navigation** - Quick buttons to navigate between shots
 - **Remote control sync** - Control from multiple devices (e.g., phone as remote)
 - **Connection indicator** - Shows number of connected devices
-- **Mirror mode** - Flip text horizontally for use with teleprompter mirrors
+- **Mirror mode** - Flip text horizontally for use with teleprompter mirrors.
+  Mirroring is per device (issue #84): a phone that scans the pairing QR opens
+  `?mode=display&mirror=1` and is mirrored at once, while the laptop stays
+  unmirrored. `?mirror=1/0` wins, then the device's saved choice (`mirror` in
+  `teleprompter_prefs_{id}`), then the default: display mode mirrored, the
+  controller not. **Mirror this screen** flips only the current device; **Mirror
+  displays** sends a `display_mirror` control that only display-mode devices
+  obey. The display overlay (tap the phone) has its own Mirror button.
 - **Adjustable scroll speed** - Control reading pace (10-200 pixels/second)
 - **Adjustable font size** - Scale text from 24px to 120px
 - **User preference persistence** - Speed, font size, and selected shot saved per storyboard
@@ -567,7 +574,7 @@ on a laptop and on a phone on the mirror rig.
 
 ## Late Joiners and Display Mode (Issue #37)
 - The server keeps each teleprompter room's latest `speed`, `fontSize`, `shot`,
-  `play`, `mirror` and `position` (`TeleprompterManager.room_state`) and sends
+  `play` and `position` (`TeleprompterManager.room_state`) and sends
   them as `{type: "teleprompter_state", state}` to every device that connects.
   A phone opened mid-take shows the same shot, size and position, playing.
 - The room state wins over a device's saved preferences. When a device opens
