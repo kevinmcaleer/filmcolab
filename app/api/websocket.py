@@ -84,6 +84,11 @@ async def websocket_endpoint(
     - teleprompter_cue: {type, cue: {card_id, line} | null} the script line at
       the top of the teleprompter (line -1 is the card's heading); null when the
       last teleprompter closed. Sent on connect too while a teleprompter is open.
+
+    Message types sent by client:
+    - teleprompter_seek: {type, card_id, line} move the open teleprompters to
+      this script line (picked in the editor or by dragging the playhead)
+    - ping: {type: "ping"}
     """
     logger.info(f"WebSocket connection attempt for storyboard {storyboard_id}")
 
@@ -133,6 +138,9 @@ async def websocket_endpoint(
             # Handle ping/pong for connection health
             if data.get("type") == "ping":
                 await websocket.send_json({"type": "pong"})
+
+            elif data.get("type") == "teleprompter_seek":
+                await seek_teleprompter(storyboard_id, data, websocket)
 
     except WebSocketDisconnect:
         manager.disconnect(websocket, storyboard_id, user_id)
@@ -233,6 +241,20 @@ async def teleprompter_websocket(
         logger.error(f"Teleprompter WebSocket error: {e}")
         teleprompter_manager.disconnect(websocket, storyboard_id, user_id)
         await clear_cue_if_closed(storyboard_id)
+
+
+async def seek_teleprompter(storyboard_id: int, data: dict, sender: WebSocket):
+    """
+    Send the open teleprompters to a script line picked on the storyboard page,
+    and show it in the storyboard's other editors.
+    """
+    if teleprompter_manager.get_connection_count(storyboard_id) == 0:
+        return
+    cue = teleprompter_manager.record_cue(storyboard_id, data.get("card_id"), data.get("line"))
+    if not cue:
+        return
+    await teleprompter_manager.broadcast(storyboard_id, {"type": "teleprompter_seek", "cue": cue})
+    await manager.broadcast(storyboard_id, {"type": "teleprompter_cue", "cue": cue}, exclude=sender)
 
 
 async def clear_cue_if_closed(storyboard_id: int):

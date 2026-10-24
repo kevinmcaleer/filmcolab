@@ -1347,9 +1347,24 @@
     width: 2px;
     margin-left: -1px;
     background: #dc3545;
-    pointer-events: none;
     z-index: 2;
+    cursor: ew-resize;
+    touch-action: none;
     transition: left 0.25s linear;
+}
+
+/* A wider grab area than the 2px line */
+.timeline-playhead::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -6px;
+    width: 14px;
+}
+
+.timeline-playhead.dragging {
+    transition: none;
 }
 
 .timeline-playhead::before {
