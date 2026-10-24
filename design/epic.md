@@ -408,6 +408,9 @@ MarkdownFilm uses a hierarchical data model where **scenes contain shots**, prov
 ## Data Model
 - **Scene cards**: Top-level cards with `card_type=scene` and `parent_card_id=NULL`
 - **Shot cards**: Child cards with `card_type=shot` and `parent_card_id` pointing to their parent scene
+  - A shot card shows its title once; the footer (`.shot-card-meta`) shows only
+    the duration (issue #77). A shot with no duration shows the timeline's
+    `DEFAULT_SHOT_SECONDS` in muted italics, so the card and timeline agree.
 - **Note cards**: Can be at scene or shot level
 
 ## Swimlane UI

@@ -471,6 +471,11 @@
     min-width: 0;
 }
 
+.shot-card-meta .shot-duration-default {
+    opacity: 0.6;
+    font-style: italic;
+}
+
 /* Scene Type Badge */
 .scene-type-badge {
     padding: 0.2rem 0.4rem;
