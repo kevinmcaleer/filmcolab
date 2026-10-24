@@ -292,7 +292,7 @@ class TestResendVerificationEndpoint:
     def test_resend_verification_no_auth(self, client):
         """Test resend verification without authentication."""
         response = client.post("/api/auth/resend-verification")
-        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
     def test_resend_verification_already_verified(self, client, db):
         """Test resend verification for already verified user."""
