@@ -3,17 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Teleprompter - MarkdownFilm</title>
+    <title>Teleprompter - FilmColab.net</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
     <link href="/static/css/teleprompter.css?v={{ app_version }}" rel="stylesheet">
 </head>
 <body class="show-cursor" data-storyboard-id="{{ storyboard_id }}">
-    <!-- Exit button -->
-    <a href="/storyboards/{{ storyboard_id }}" class="btn-exit btn-control">
-        <i class="bi bi-x-lg"></i> Exit
-    </a>
-
     <!-- Display mode: revealed by a tap -->
     <div class="display-overlay" id="display-overlay">
         <button class="btn-control" id="btn-show-controls" onclick="setDisplayMode(false)">
@@ -62,7 +57,7 @@
             <span class="control-value" id="font-value">48px</span>
         </div>
 
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
             <button class="btn-control" id="btn-mirror" onclick="toggleMirror()">
                 <i class="bi bi-symmetry-horizontal"></i> Mirror
             </button>
@@ -84,6 +79,11 @@
                 <span id="connection-count">1</span>
             </div>
         </div>
+
+        <!-- Last in the bar, so it wraps with the controls instead of covering them -->
+        <a href="/storyboards/{{ storyboard_id }}" class="btn-exit btn-control" id="btn-exit">
+            <i class="bi bi-x-lg"></i> Exit
+        </a>
     </div>
 
     <!-- Pair phone: QR code for the display URL -->
@@ -123,7 +123,6 @@
         <kbd>Esc</kbd> Exit
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
     <script src="/static/js/app.js?v={{ app_version }}"></script>
     <script src="/static/js/teleprompter.js?v={{ app_version }}"></script>
 </body>
