@@ -716,6 +716,34 @@ The teleprompter extracts dialogue from markdown using these patterns:
 
 # Project Organiser (Epic #55)
 
+## Rename and Delete Projects (Issue #75)
+- `GET /api/storyboards`, `GET /api/storyboards/{id}` and `PUT /api/storyboards/{id}`
+  return `role` (`owner`, `editor` or `viewer`): the current user's role on each
+  storyboard, looked up for the whole list in one query (`list_roles`).
+- `partials/project_modals.html` holds the *Edit project* and *Delete project*
+  modals; `static/js/project_actions.js` drives them (`openEditProjectModal`,
+  `openDeleteProjectModal`, `canManageProject`). The project chooser and the
+  editor both include them.
+- The chooser shows Rename/Delete only when `role == "owner"` and a role badge
+  otherwise. The editor's Options menu hides Edit Details and Delete
+  (`.owner-only`) from collaborators. The API still enforces owner-only on
+  `PUT` and `DELETE` (403).
+
+## Archive Projects (Issue #73)
+- `storyboards.archived_at` (nullable timestamptz, migration `d5a1e7c3b9f2`).
+- `POST /api/storyboards/{id}/archive` and `/unarchive` are owner-only (403
+  otherwise) and return the storyboard with `archived_at` and `role`. Archiving
+  an archived storyboard keeps its original `archived_at`.
+- `GET /api/storyboards?include_archived=true` lists archived storyboards too;
+  by default they are left out. `GET /api/storyboards/{id}` still opens them, so
+  collaborators' links keep working.
+- Archived storyboards **still count** towards the plan's storyboard limit, so
+  archiving is not a way around it.
+- The chooser has a **Show archived** switch; archived cards are dimmed
+  (`.storyboard-archived`) with an Archived badge and an Unarchive button. The
+  delete dialog's **Archive instead** button and the editor's Options →
+  Archive/Unarchive use `setProjectArchived()` in `project_actions.js`.
+
 ## Card Actions on Hover (Issue #76)
 - On the project chooser the Rename/Delete buttons (`.storyboard-actions`) are
   hidden with `opacity: 0` and shown on `.storyboard-card:hover` and

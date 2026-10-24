@@ -11,6 +11,10 @@
         </div>
     </div>
     <div class="text-end">
+        <div class="form-check form-switch d-inline-block me-3 align-middle">
+            <input class="form-check-input" type="checkbox" role="switch" id="show-archived" onchange="toggleShowArchived(this.checked)">
+            <label class="form-check-label small" for="show-archived">Show archived</label>
+        </div>
         <a href="/storyboards/new" class="btn btn-primary" id="new-storyboard-btn">
             <i class="bi bi-plus-circle"></i> New Storyboard
         </a>
@@ -61,8 +65,11 @@
         </div>
     </div>
 </div>
+
+{% include "partials/project_modals.html" %}
 {% endblock %}
 
 {% block extra_js %}
+<script src="{{ url_for('static', path='/js/project_actions.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/storyboards.js') }}?v={{ app_version }}"></script>
 {% endblock %}

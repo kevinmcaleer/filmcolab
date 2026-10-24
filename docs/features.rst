@@ -14,6 +14,24 @@ film productions.
 - Invite collaborators with role-based access (owner, editor, viewer)
 - Real-time collaborative editing via WebSockets
 
+Project chooser
+~~~~~~~~~~~~~~~
+
+The **My Storyboards** page lists every project you own or collaborate on.
+
+- **Rename** (pencil) opens an *Edit project* dialog for the title and
+  description; the card updates without a reload. The same dialog opens from
+  the editor's **Options → Edit Details** and updates the page title in place.
+- **Delete** (trash) asks in a dialog that names the project and warns that
+  deleting is permanent.
+- **Archive** (box) hides a project from the list without deleting it. Turn
+  on **Show archived** to list archived projects, dimmed, each with an
+  **Unarchive** button. The delete dialog offers **Archive instead**, and the
+  editor's Options menu has Archive/Unarchive too. Archived projects still
+  open from a link and still count towards your plan's storyboard limit.
+- Rename, archive and delete are owner-only. Shared projects show your role (editor or
+  viewer) instead, and the editor hides those menu items from collaborators.
+
 Hierarchical Scene/Shot Model
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

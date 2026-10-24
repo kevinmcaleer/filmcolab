@@ -6,6 +6,7 @@ if (!requireAuth()) {
 }
 
 let storyboards = [];
+let showArchived = false;
 
 // Load storyboards on page load
 document.addEventListener('DOMContentLoaded', async () => {
@@ -19,17 +20,14 @@ async function loadStoryboards() {
     const emptyEl = document.getElementById('storyboards-empty');
 
     try {
-        const response = await apiRequest('/api/storyboards');
+        const query = showArchived ? '?include_archived=true' : '';
+        const response = await apiRequest(`/api/storyboards${query}`);
         storyboards = response.storyboards || [];
 
         loadingEl.style.display = 'none';
-
-        if (storyboards.length === 0) {
-            emptyEl.style.display = 'block';
-        } else {
-            containerEl.style.display = 'flex';
-            renderStoryboards();
-        }
+        emptyEl.style.display = storyboards.length === 0 ? 'block' : 'none';
+        containerEl.style.display = storyboards.length === 0 ? 'none' : 'flex';
+        renderStoryboards();
 
         // Update plan info
         if (response.plan) {
@@ -82,9 +80,9 @@ function renderStoryboards() {
         const card = document.createElement('div');
         card.className = 'col-sm-6 col-lg-4 col-xl-3';
         card.innerHTML = `
-            <div class="card h-100 storyboard-card" role="button" data-storyboard-id="${sb.id}">
+            <div class="card h-100 storyboard-card${sb.archived_at ? ' storyboard-archived' : ''}" role="button" data-storyboard-id="${sb.id}">
                 <div class="card-body">
-                    <h5 class="card-title">${escapeHtml(sb.title)}</h5>
+                    <h5 class="card-title">${escapeHtml(sb.title)}${sb.archived_at ? ' <span class="badge text-bg-secondary align-middle">Archived</span>' : ''}</h5>
                     ${sb.description ? `<p class="card-text text-muted small">${escapeHtml(sb.description)}</p>` : ''}
                 </div>
                 <div class="card-footer bg-transparent">
@@ -92,14 +90,17 @@ function renderStoryboards() {
                         <small class="text-muted">
                             <i class="bi bi-calendar"></i> ${formatDate(sb.created_at)}
                         </small>
-                        <div class="btn-group storyboard-actions">
-                            <button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); editStoryboardModal(${sb.id})" title="Edit">
+                        ${canManageProject(sb) ? `<div class="btn-group storyboard-actions">
+                            <button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); editStoryboardModal(${sb.id})" title="Rename" aria-label="Rename ${escapeHtml(sb.title)}">
                                 <i class="bi bi-pencil"></i>
                             </button>
-                            <button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation(); deleteStoryboardConfirm(${sb.id})" title="Delete">
+                            ${sb.archived_at
+                                ? `<button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); archiveStoryboard(${sb.id}, false)" title="Unarchive" aria-label="Unarchive ${escapeHtml(sb.title)}"><i class="bi bi-box-arrow-up"></i></button>`
+                                : `<button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); archiveStoryboard(${sb.id}, true)" title="Archive" aria-label="Archive ${escapeHtml(sb.title)}"><i class="bi bi-archive"></i></button>`}
+                            <button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation(); deleteStoryboardConfirm(${sb.id})" title="Delete" aria-label="Delete ${escapeHtml(sb.title)}">
                                 <i class="bi bi-trash"></i>
                             </button>
-                        </div>
+                        </div>` : `<span class="badge text-bg-light" title="Shared with you">${escapeHtml(sb.role || 'shared')}</span>`}
                     </div>
                 </div>
             </div>
@@ -158,23 +159,37 @@ if (window.location.pathname === '/storyboards/new') {
     });
 }
 
-// Delete storyboard
-async function deleteStoryboardConfirm(id) {
-    if (!confirm('Are you sure you want to delete this storyboard? This cannot be undone.')) {
-        return;
-    }
-    
+function findStoryboard(id) {
+    return storyboards.find(sb => sb.id === id);
+}
+
+// Rename a project from its card, updating the card in place
+function editStoryboardModal(id) {
+    openEditProjectModal(findStoryboard(id), (updated) => {
+        Object.assign(findStoryboard(id), updated);
+        renderStoryboards();
+    });
+}
+
+// Delete a project after confirming in a modal (or archive it instead), then reload the list
+function deleteStoryboardConfirm(id) {
+    openDeleteProjectModal(findStoryboard(id), loadStoryboards, loadStoryboards);
+}
+
+// Archive or unarchive from a card, then reload the list
+async function archiveStoryboard(id, archived) {
     try {
-        await apiRequest(`/api/storyboards/${id}`, {
-            method: 'DELETE'
-        });
-        
-        showFlashMessage('Storyboard deleted successfully', 'success');
+        await setProjectArchived(findStoryboard(id), archived);
         await loadStoryboards();
     } catch (error) {
-        console.error('Failed to delete storyboard:', error);
-        showFlashMessage('Failed to delete storyboard', 'danger');
+        showFlashMessage(error.message, 'danger');
     }
+}
+
+// The Show archived switch also lists archived projects, dimmed
+async function toggleShowArchived(checked) {
+    showArchived = checked;
+    await loadStoryboards();
 }
 
 // Escape HTML to prevent XSS
