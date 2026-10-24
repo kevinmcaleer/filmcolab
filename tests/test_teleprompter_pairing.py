@@ -58,7 +58,7 @@ class TestIssuePairingCode:
         assert response.status_code == 200
         data = response.json()
         assert len(data["code"]) >= 43
-        assert data["url"] == f"/storyboards/{board.id}/teleprompter?mode=display&pair={data['code']}"
+        assert data["url"] == f"/storyboards/{board.id}/teleprompter?mode=display&mirror=1&pair={data['code']}"
         expires_at = datetime.fromisoformat(data["expires_at"])
         assert timedelta(minutes=9) < expires_at - datetime.now(timezone.utc) <= timedelta(minutes=10)
 

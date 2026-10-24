@@ -103,7 +103,9 @@ Teleprompter
 Full-featured teleprompter mode for reading dialogue during filming:
 
 - White text on black background with Times New Roman font
-- Mirror mode for teleprompter hardware
+- Mirror mode for teleprompter hardware, set per device: a phone paired by QR
+  code opens mirrored while the laptop stays unmirrored. **Mirror this screen**
+  flips the current device and **Mirror displays** flips the paired phones
 - Adjustable scroll speed (10-200 px/sec) and font size (24-120px)
 - Shot selection and navigation
 - Remote control sync via WebSocket for multi-device control

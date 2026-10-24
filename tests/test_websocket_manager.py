@@ -39,6 +39,11 @@ class TestTeleprompterRoomState:
         assert (state["speed"], state["fontSize"], state["play"]) == (80, 72, True)
         assert "updated_at" in state
 
+    @pytest.mark.parametrize("control", ["mirror", "display_mirror"])
+    def test_mirroring_is_per_device_and_not_room_state(self, room, control):
+        room.record_control(1, control, True)
+        assert control not in room.room_state[1]
+
     def test_rooms_are_separate(self, room):
         room.record_control(1, "speed", 60)
         room.record_control(2, "speed", 90)

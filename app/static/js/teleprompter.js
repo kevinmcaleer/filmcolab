@@ -10,7 +10,11 @@ if (!pairingCode && !displayToken && !requireAuth()) {
     throw new Error('Not authenticated');
 }
 let isPlaying = false;
+// Mirroring belongs to each device: the phone on the beam splitter is mirrored,
+// the laptop running it is not. See initialMirror().
 let isMirrored = false;
+// What the controller last asked paired displays to do (display_mirror)
+let displaysMirrored = true;
 let scrollSpeed = 50; // pixels per second
 let fontSize = 48;
 // Every device lays the script out in a column of this many virtual px and scales
@@ -61,7 +65,7 @@ let wakeLock = null;
 
 // Applying a room snapshot in this order keeps the position: choosing the shot
 // re-renders the script from the top
-const SNAPSHOT_ORDER = ['speed', 'fontSize', 'mirror', 'shot', 'position', 'play'];
+const SNAPSHOT_ORDER = ['speed', 'fontSize', 'shot', 'position', 'play'];
 
 // Initialize on load
 document.addEventListener('DOMContentLoaded', async () => {
@@ -69,8 +73,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
     }
     setupDisplayMode();
-    layoutStage();
     loadUserPreferences();
+    setupMirror();
     await loadDialogue();
     setupKeyboardShortcuts();
     setupManualScrolling();
@@ -713,13 +717,30 @@ function saveUserPreferences() {
     const prefs = {
         scrollSpeed: scrollSpeed,
         fontSize: fontSize,
-        selectedShotIndex: selectedShotIndex
+        selectedShotIndex: selectedShotIndex,
+        mirror: isMirrored
     };
     try {
         localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
     } catch (e) {
         console.warn('Could not save preferences:', e);
     }
+}
+
+// This device's own saved mirror setting, if it has one
+let savedMirror = null;
+
+// Whether this device starts mirrored: ?mirror=1/0 wins, then its saved
+// choice, then display devices mirrored and controllers not
+function initialMirror(search, displayMode, saved) {
+    const param = new URLSearchParams(search).get('mirror');
+    if (param === '1' || param === '0') return param === '1';
+    if (typeof saved === 'boolean') return saved;
+    return displayMode;
+}
+
+function setupMirror() {
+    setMirrored(initialMirror(window.location.search, isDisplayMode, savedMirror));
 }
 
 // Load user preferences from localStorage
@@ -745,27 +766,36 @@ function loadUserPreferences() {
             if (prefs.selectedShotIndex !== undefined) {
                 selectedShotIndex = prefs.selectedShotIndex;
             }
+
+            if (typeof prefs.mirror === 'boolean') {
+                savedMirror = prefs.mirror;
+            }
         }
     } catch (e) {
         console.warn('Could not load preferences:', e);
     }
 }
 
-// Toggle mirror mode
-function toggleMirror() {
-    isMirrored = !isMirrored;
-    const content = document.getElementById('teleprompter-content');
-    const btn = document.getElementById('btn-mirror');
-
-    if (isMirrored) {
-        content.classList.add('mirrored');
-        btn.classList.add('active');
-    } else {
-        content.classList.remove('mirrored');
-        btn.classList.remove('active');
+// Mirror or unmirror this screen only; other devices keep their own setting
+function setMirrored(mirrored) {
+    isMirrored = mirrored;
+    document.getElementById('teleprompter-content').classList.toggle('mirrored', mirrored);
+    for (const id of ['btn-mirror', 'btn-display-mirror']) {
+        document.getElementById(id)?.classList.toggle('active', mirrored);
     }
     layoutStage();
-    broadcastControl('mirror', isMirrored);
+}
+
+function toggleMirror() {
+    setMirrored(!isMirrored);
+    saveUserPreferences();
+}
+
+// From the controller: flip every paired display-mode device
+function toggleDisplaysMirror() {
+    displaysMirrored = !displaysMirrored;
+    document.getElementById('btn-mirror-displays').classList.toggle('active', displaysMirrored);
+    sendControl('display_mirror', displaysMirrored);
 }
 
 // Toggle fullscreen
@@ -1001,8 +1031,8 @@ function applyRemoteControl(control, value) {
         case 'restart':
             setScrollPosition(0);
             break;
-        case 'mirror':
-            if (value !== isMirrored) {
+        case 'display_mirror':
+            if (isDisplayMode && value !== isMirrored) {
                 toggleMirror();
             }
             break;
@@ -1031,7 +1061,6 @@ async function applyTeleprompterState(state) {
 function seedRoomState() {
     sendControl('speed', scrollSpeed);
     sendControl('fontSize', fontSize);
-    sendControl('mirror', isMirrored);
     sendControl('shot', selectedShotIndex < 0 ? 'all' : selectedShotIndex);
     reportCue();
 }

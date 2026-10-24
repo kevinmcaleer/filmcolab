@@ -16,6 +16,9 @@
 
     <!-- Display mode: revealed by a tap -->
     <div class="display-overlay" id="display-overlay">
+        <button class="btn-control" id="btn-display-mirror" onclick="toggleMirror()">
+            <i class="bi bi-symmetry-horizontal"></i> Mirror
+        </button>
         <button class="btn-control" id="btn-show-controls" onclick="setDisplayMode(false)">
             <i class="bi bi-sliders"></i> Controls
         </button>
@@ -63,8 +66,12 @@
         </div>
 
         <div class="d-flex align-items-center gap-2">
-            <button class="btn-control" id="btn-mirror" onclick="toggleMirror()">
-                <i class="bi bi-symmetry-horizontal"></i> Mirror
+            <button class="btn-control" id="btn-mirror" onclick="toggleMirror()" title="Mirror this screen only">
+                <i class="bi bi-symmetry-horizontal"></i> Mirror this screen
+            </button>
+
+            <button class="btn-control active" id="btn-mirror-displays" onclick="toggleDisplaysMirror()" title="Mirror or unmirror the paired phones in display mode">
+                <i class="bi bi-phone-flip"></i> Mirror displays
             </button>
 
             <button class="btn-control" id="btn-fullscreen" onclick="toggleFullscreen()">
