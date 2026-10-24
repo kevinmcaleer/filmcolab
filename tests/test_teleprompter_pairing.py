@@ -4,7 +4,10 @@ Tests for pairing a phone to the teleprompter with a one-time code instead of a 
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from sqlalchemy.exc import OperationalError
 from starlette.websockets import WebSocketDisconnect
+
+from app.api import teleprompter
 
 from app.models import (
     Storyboard, Card, CardType, StoryboardCollaborator, CollaborationRole, TeleprompterPairing
@@ -82,6 +85,33 @@ class TestIssuePairingCode:
         second = issue_code(client, auth_headers, board.id).json()["code"]
         assert pair(client, first).status_code == 400
         assert pair(client, second).status_code == 200
+
+
+class TestPairingQrCode:
+
+    def test_response_has_an_absolute_url_and_its_qr_code(self, client, auth_headers, board, monkeypatch):
+        monkeypatch.setattr(teleprompter.settings, "APP_BASE_URL", "https://markdownfilm.com/")
+        data = issue_code(client, auth_headers, board.id).json()
+        assert data["absolute_url"] == "https://markdownfilm.com" + data["url"]
+        assert data["qr_svg"].startswith("<svg")
+        assert "<path" in data["qr_svg"]
+
+    def test_localhost_base_url_falls_back_to_the_address_the_laptop_used(self, client, auth_headers, board, monkeypatch):
+        monkeypatch.setattr(teleprompter.settings, "APP_BASE_URL", "http://localhost:8000")
+        data = issue_code(client, auth_headers, board.id).json()
+        assert data["absolute_url"] == "http://testserver" + data["url"]
+
+    def test_qr_code_encodes_the_text(self):
+        assert teleprompter.qr_code_svg("a") != teleprompter.qr_code_svg("b")
+
+    def test_database_error_is_reported_with_its_cause(self, client, auth_headers, board, monkeypatch):
+        def missing_table(*args):
+            raise OperationalError("INSERT", {}, Exception("no such table: teleprompter_pairings"))
+        monkeypatch.setattr(teleprompter, "_replace_pairing_code", missing_table)
+        response = issue_code(client, auth_headers, board.id)
+        assert response.status_code == 503
+        assert response.json()["detail"] == teleprompter.PAIRING_UNAVAILABLE
+        assert "alembic upgrade head" in response.json()["detail"]
 
 
 class TestExchangeCode:

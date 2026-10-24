@@ -8,7 +8,9 @@ Storyboards are the central workspace in MarkdownFilm. Each storyboard contains
 cards organized into scenes and shots, providing a visual layout for planning
 film productions.
 
-- Create, edit, and delete storyboards
+- Create, edit, and delete storyboards (on the project chooser the edit and
+  delete buttons appear when you hover over or tab into a card; touch screens
+  always show them)
 - Invite collaborators with role-based access (owner, editor, viewer)
 - Real-time collaborative editing via WebSockets
 
@@ -18,6 +20,8 @@ Hierarchical Scene/Shot Model
 Storyboards use a swimlane UI where scenes display as horizontal lanes
 containing their shots. Features include:
 
+- Shot cards show the title once and the shot's length in the footer (the
+  timeline's default length, greyed out, when none is set)
 - Drag-and-drop reordering of scenes and shots
 - Move shots between scenes
 - Collapsible scenes for focused viewing
@@ -118,7 +122,9 @@ Full-featured teleprompter mode for reading dialogue during filming:
 - Display mode (``?mode=display``) for the phone on the mirror rig: only the
   script, with the screen kept awake while playing
 - Pair a phone by scanning a QR code: it opens display mode without logging
-  in, using a single-use code that expires after 10 minutes
+  in, using a single-use code that expires after 10 minutes. The server draws
+  the QR code, so no CDN is needed, and the dialog shows the link the phone
+  will open (built on ``APP_BASE_URL``) and any server error word for word
 - The storyboard page follows the teleprompter: a playhead on the timeline
   and a highlighted row in the markdown editor mark the line at the top of
   the teleprompter screen

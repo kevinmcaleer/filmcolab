@@ -217,10 +217,7 @@ function createShotCardHTML(shot, number) {
             </div>
             <div class="shot-card-title">${escapeHtml(shot.title)}</div>
             <div class="shot-card-content">${contentPreview || '&nbsp;'}</div>
-            <div class="shot-card-meta">
-                <span><i class="bi bi-camera-video"></i> ${shot.camera_direction ? escapeHtml(shot.camera_direction) : '—'}</span>
-                ${shot.duration ? `<span><i class="bi bi-clock"></i> ${formatDuration(shot.duration)}</span>` : ''}
-            </div>
+            <div class="shot-card-meta">${shotDurationHTML(shot)}</div>
             <div class="shot-card-insert shot-card-insert-right" onclick="event.stopPropagation(); addShotToScene(${sceneId})" title="Insert shot after">
                 <i class="bi bi-plus"></i>
             </div>
@@ -229,6 +226,15 @@ function createShotCardHTML(shot, number) {
 }
 
 
+// The card footer shows only the shot's length. A shot with no duration shows
+// the default the timeline uses, muted, so the two always agree.
+function shotDurationHTML(shot) {
+    if (shot.duration) {
+        return `<span><i class="bi bi-clock"></i> ${formatDuration(shot.duration)}</span>`;
+    }
+    return `<span class="shot-duration-default" title="No duration set: the timeline uses ${DEFAULT_SHOT_SECONDS}s">`
+        + `<i class="bi bi-clock"></i> ${formatDuration(DEFAULT_SHOT_SECONDS)}</span>`;
+}
 
 // Edit scene title inline
 function editSceneTitle(sceneId) {

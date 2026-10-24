@@ -156,30 +156,20 @@ async function showPairingCode() {
 
     try {
         const pairing = await apiRequest(`/api/storyboards/${storyboardId}/teleprompter/pairing`, { method: 'POST' });
-        const url = new URL(pairing.url, window.location.origin).toString();
-        qrEl.innerHTML = qrCodeSvg(url);
+        const url = pairing.absolute_url;
+        qrEl.innerHTML = pairing.qr_svg;
         linkEl.textContent = url;
         linkEl.href = url;
         const minutes = Math.round((new Date(pairing.expires_at) - Date.now()) / 60000);
         document.getElementById('pair-expiry').textContent = `Works once, for ${minutes} minutes.`;
     } catch (error) {
         console.error('Could not create a pairing code:', error);
-        linkEl.textContent = 'Could not create a pairing code. Please try again.';
+        linkEl.textContent = `Could not create a pairing code: ${error.message}`;
     }
 }
 
 function hidePairingCode() {
     document.getElementById('pair-modal').classList.remove('visible');
-}
-
-// SVG markup for a QR code of `text`, or '' if the QR library did not load
-// (the link under it still works)
-function qrCodeSvg(text) {
-    if (typeof qrcode !== 'function') return '';
-    const qr = qrcode(0, 'M');
-    qr.addData(text);
-    qr.make();
-    return qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
 }
 
 // Load dialogue from storyboard

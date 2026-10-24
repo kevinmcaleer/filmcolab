@@ -57,9 +57,25 @@ main {
     border-color: var(--primary-color);
 }
 
+/* Card actions appear on hover or keyboard focus. They keep their space while
+   hidden, so the card does not jump when they appear. */
 .storyboard-card .storyboard-actions {
     position: relative;
     z-index: 10;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.storyboard-card:hover .storyboard-actions,
+.storyboard-card:focus-within .storyboard-actions {
+    opacity: 1;
+}
+
+/* Touch screens have no hover: always show them */
+@media (hover: none) {
+    .storyboard-card .storyboard-actions {
+        opacity: 1;
+    }
 }
 
 /* Loading States */
@@ -83,3 +99,4 @@ main {
         flex-direction: column;
     }
 }
+

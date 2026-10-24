@@ -51,9 +51,9 @@ class TestTeleprompterStaticAssets:
         teleprompter_js = page_html.index(f'/static/js/teleprompter.js?v={settings.APP_VERSION}')
         assert app_js < teleprompter_js
 
-    def test_loads_pinned_qr_library_before_page_script(self, page_html):
-        qr = page_html.index("https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js")
-        assert qr < page_html.index("/static/js/teleprompter.js")
+    def test_loads_no_third_party_scripts(self, page_html):
+        """The pairing QR code is drawn by the server, so no CDN is needed."""
+        assert re.findall(r'<script[^>]*src="https?://', page_html) == []
 
     def test_has_no_inline_style_or_script(self, page_html):
         assert "<style" not in page_html
@@ -87,6 +87,7 @@ class TestTeleprompterMarkup:
         "btn-mirror",
         "btn-mirror-displays",
         "btn-display-mirror",
+        "btn-exit",
         "btn-fullscreen",
         "connection-indicator",
         "connection-count",

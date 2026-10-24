@@ -408,6 +408,9 @@ MarkdownFilm uses a hierarchical data model where **scenes contain shots**, prov
 ## Data Model
 - **Scene cards**: Top-level cards with `card_type=scene` and `parent_card_id=NULL`
 - **Shot cards**: Child cards with `card_type=shot` and `parent_card_id` pointing to their parent scene
+  - A shot card shows its title once; the footer (`.shot-card-meta`) shows only
+    the duration (issue #77). A shot with no duration shows the timeline's
+    `DEFAULT_SHOT_SECONDS` in muted italics, so the card and timeline agree.
 - **Note cards**: Can be at scene or shot level
 
 ## Swimlane UI
@@ -561,6 +564,14 @@ on a laptop and on a phone on the mirror rig.
 - Positions that arrive within 500 ms of a local action were sent by the
   previous driver before it heard about the jump, and are ignored.
 
+## Teleprompter Controls Bar (Issue #85)
+- The Exit button is the last item of the controls bar rather than a fixed
+  button in the corner. The bar wraps (`flex-wrap: wrap`) and Exit is pushed
+  right on whichever row it lands on, so it never covers Pair phone or the
+  connection indicator. It hides with the bar during playback; Esc still exits.
+- In display mode the tap overlay (Mirror, Controls, Exit) stacks vertically
+  under 360px wide.
+
 ## Late Joiners and Display Mode (Issue #37)
 - The server keeps each teleprompter room's latest `speed`, `fontSize`, `shot`,
   `play` and `position` (`TeleprompterManager.room_state`) and sends
@@ -580,6 +591,12 @@ on a laptop and on a phone on the mirror rig.
 - `POST /api/storyboards/{id}/teleprompter/pairing` (any collaborator) returns a
   single-use code that expires after `TELEPROMPTER_PAIRING_MINUTES` (10) and
   replaces the storyboard's earlier unused codes (`teleprompter_pairings` table).
+  The response also carries `absolute_url` and `qr_svg` (issue #83): the server
+  draws the QR code with `segno`, so pairing works without any CDN. The URL is
+  built on `APP_BASE_URL`, or on the address the laptop used when
+  `APP_BASE_URL` is left at a localhost default, and is shown under the QR code.
+  If the code cannot be saved (for example the migration was never applied) the
+  endpoint returns 503 with the cause, and the dialog shows that text verbatim.
 - `POST /api/teleprompter/pair {code}` exchanges it for a display token: a JWT
   with `scope: "teleprompter:display"` and the `storyboard_id`, valid for
   `TELEPROMPTER_DISPLAY_TOKEN_HOURS` (12). It can only read that storyboard's
@@ -703,3 +720,12 @@ The teleprompter extracts dialogue from markdown using these patterns:
   - Duration is divided evenly among caption segments
   - Ensures compliance with FCP caption requirements
 - Header overlay (card metadata) remains as title overlay at top of screen
+
+# Project Organiser (Epic #55)
+
+## Card Actions on Hover (Issue #76)
+- On the project chooser the Rename/Delete buttons (`.storyboard-actions`) are
+  hidden with `opacity: 0` and shown on `.storyboard-card:hover` and
+  `:focus-within`, so they are still reachable with Tab. Using opacity keeps
+  the footer height, so cards do not jump. Touch screens (`hover: none`)
+  always show them.
