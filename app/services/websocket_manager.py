@@ -175,8 +175,9 @@ class ConnectionManager:
         return 0
 
 
-# Controls whose latest value makes up a teleprompter room's state
-TELEPROMPTER_STATE_CONTROLS = {"speed", "fontSize", "shot", "play", "mirror", "position"}
+# Controls whose latest value makes up a teleprompter room's state. Mirroring
+# is per device, so it is not shared with devices that join.
+TELEPROMPTER_STATE_CONTROLS = {"speed", "fontSize", "shot", "play", "position"}
 
 
 class TeleprompterManager:

@@ -48,7 +48,7 @@ def _utc(moment: datetime) -> datetime:
 
 
 def display_url(storyboard_id: int, code: str) -> str:
-    return f"/storyboards/{storyboard_id}/teleprompter?mode=display&pair={code}"
+    return f"/storyboards/{storyboard_id}/teleprompter?mode=display&mirror=1&pair={code}"
 
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}

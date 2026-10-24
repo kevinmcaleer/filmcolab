@@ -78,9 +78,24 @@ alembic history
   - Created `teleprompter_pairings` (code, storyboard_id, created_by_user_id, created_at, expires_at, used_at)
   - Unique index on `code`, index on `storyboard_id`; rows are deleted with their storyboard
 
+### d5a1e7c3b9f2 - Add Archived At to Storyboards
+- **Date**: 2026-10-24
+- **Revision ID**: d5a1e7c3b9f2 (revises b7e2d4f81c93)
+- **Description**: Added `archived_at` to `storyboards` so owners can archive projects (Issue #73).
+- **Changes**:
+  - Added nullable `archived_at TIMESTAMPTZ` to `storyboards`; `NULL` means not archived
+
+### e8c4f2a6d1b7 - Add Project Folders
+- **Date**: 2026-10-24
+- **Revision ID**: e8c4f2a6d1b7 (revises d5a1e7c3b9f2)
+- **Description**: Folders for the project chooser (Issue #74).
+- **Changes**:
+  - Created `project_folders` (user_id, name, parent_folder_id, position, timestamps); folders cascade with their user and parent folder
+  - Added nullable `storyboards.folder_id` → `project_folders.id` with `ON DELETE SET NULL`, so deleting a folder never deletes a storyboard
+  - Uses `batch_alter_table` so the migration also runs on SQLite
 ### c4a9e2f7b315 - Add Placeholder Config to Cards
 - **Date**: 2026-10-24
-- **Revision ID**: c4a9e2f7b315 (revises b7e2d4f81c93)
+- **Revision ID**: c4a9e2f7b315 (revises e8c4f2a6d1b7)
 - **Description**: Added `cards.placeholder_config` (JSON) for the layered placeholder generator (Issue #78).
 - **Changes**:
   - Nullable JSON column; null keeps the picture drawn from `camera_direction`

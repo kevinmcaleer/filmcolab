@@ -42,6 +42,7 @@ async function loadStoryboard() {
     try {
         storyboard = await apiRequest(`/api/storyboards/${storyboardId}`);
         document.getElementById('storyboard-title').textContent = storyboard.title;
+        showOwnerActions();
     } catch (error) {
         console.error('Failed to load storyboard:', error);
         showFlashMessage('Failed to load storyboard', 'danger');
@@ -623,9 +624,34 @@ async function deleteCard() {
 }
 
 // Storyboard actions
-async function editStoryboard() {
-    // TODO: Implement edit storyboard modal
-    showFlashMessage('Edit storyboard feature coming soon', 'info');
+// Rename the project; the page title follows without a reload
+function editStoryboard() {
+    openEditProjectModal(storyboard, (updated) => {
+        storyboard = { ...storyboard, ...updated };
+        document.getElementById('storyboard-title').textContent = storyboard.title;
+    });
+}
+
+// Hide owner-only menu items (rename, archive, delete) from collaborators
+function showOwnerActions() {
+    const owner = canManageProject(storyboard);
+    document.querySelectorAll('.owner-only').forEach(el => el.closest('li').classList.toggle('d-none', !owner));
+    showArchiveState();
+}
+
+// The Options menu offers Archive or Unarchive to match the project
+function showArchiveState() {
+    const label = document.querySelector('#archive-project-item span');
+    if (label) label.textContent = storyboard.archived_at ? 'Unarchive' : 'Archive';
+}
+
+async function toggleArchiveStoryboard() {
+    try {
+        storyboard = { ...storyboard, ...(await setProjectArchived(storyboard, !storyboard.archived_at)) };
+        showArchiveState();
+    } catch (error) {
+        showFlashMessage(error.message, 'danger');
+    }
 }
 
 async function shareStoryboard() {
@@ -739,24 +765,9 @@ async function exportJSON() {
     }
 }
 
-async function deleteStoryboard() {
-    if (!confirm('Are you sure you want to delete this entire storyboard? This cannot be undone.')) {
-        return;
-    }
-    
-    try {
-        await apiRequest(`/api/storyboards/${storyboardId}`, {
-            method: 'DELETE'
-        });
-        
-        showFlashMessage('Storyboard deleted successfully', 'success');
-        setTimeout(() => {
-            window.location.href = '/storyboards';
-        }, 1000);
-    } catch (error) {
-        console.error('Failed to delete storyboard:', error);
-        showFlashMessage('Failed to delete storyboard', 'danger');
-    }
+function deleteStoryboard() {
+    const backToProjects = () => { window.location.href = '/storyboards'; };
+    openDeleteProjectModal(storyboard, backToProjects, backToProjects);
 }
 
 // Escape HTML

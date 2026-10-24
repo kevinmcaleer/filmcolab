@@ -498,7 +498,14 @@ MarkdownFilm includes a teleprompter mode for reading dialogue during filming.
 - **Prev/Next shot navigation** - Quick buttons to navigate between shots
 - **Remote control sync** - Control from multiple devices (e.g., phone as remote)
 - **Connection indicator** - Shows number of connected devices
-- **Mirror mode** - Flip text horizontally for use with teleprompter mirrors
+- **Mirror mode** - Flip text horizontally for use with teleprompter mirrors.
+  Mirroring is per device (issue #84): a phone that scans the pairing QR opens
+  `?mode=display&mirror=1` and is mirrored at once, while the laptop stays
+  unmirrored. `?mirror=1/0` wins, then the device's saved choice (`mirror` in
+  `teleprompter_prefs_{id}`), then the default: display mode mirrored, the
+  controller not. **Mirror this screen** flips only the current device; **Mirror
+  displays** sends a `display_mirror` control that only display-mode devices
+  obey. The display overlay (tap the phone) has its own Mirror button.
 - **Adjustable scroll speed** - Control reading pace (10-200 pixels/second)
 - **Adjustable font size** - Scale text from 24px to 120px
 - **User preference persistence** - Speed, font size, and selected shot saved per storyboard
@@ -567,7 +574,7 @@ on a laptop and on a phone on the mirror rig.
 
 ## Late Joiners and Display Mode (Issue #37)
 - The server keeps each teleprompter room's latest `speed`, `fontSize`, `shot`,
-  `play`, `mirror` and `position` (`TeleprompterManager.room_state`) and sends
+  `play` and `position` (`TeleprompterManager.room_state`) and sends
   them as `{type: "teleprompter_state", state}` to every device that connects.
   A phone opened mid-take shows the same shot, size and position, playing.
 - The room state wins over a device's saved preferences. When a device opens
@@ -716,6 +723,34 @@ The teleprompter extracts dialogue from markdown using these patterns:
 
 # Project Organiser (Epic #55)
 
+## Rename and Delete Projects (Issue #75)
+- `GET /api/storyboards`, `GET /api/storyboards/{id}` and `PUT /api/storyboards/{id}`
+  return `role` (`owner`, `editor` or `viewer`): the current user's role on each
+  storyboard, looked up for the whole list in one query (`list_roles`).
+- `partials/project_modals.html` holds the *Edit project* and *Delete project*
+  modals; `static/js/project_actions.js` drives them (`openEditProjectModal`,
+  `openDeleteProjectModal`, `canManageProject`). The project chooser and the
+  editor both include them.
+- The chooser shows Rename/Delete only when `role == "owner"` and a role badge
+  otherwise. The editor's Options menu hides Edit Details and Delete
+  (`.owner-only`) from collaborators. The API still enforces owner-only on
+  `PUT` and `DELETE` (403).
+
+## Archive Projects (Issue #73)
+- `storyboards.archived_at` (nullable timestamptz, migration `d5a1e7c3b9f2`).
+- `POST /api/storyboards/{id}/archive` and `/unarchive` are owner-only (403
+  otherwise) and return the storyboard with `archived_at` and `role`. Archiving
+  an archived storyboard keeps its original `archived_at`.
+- `GET /api/storyboards?include_archived=true` lists archived storyboards too;
+  by default they are left out. `GET /api/storyboards/{id}` still opens them, so
+  collaborators' links keep working.
+- Archived storyboards **still count** towards the plan's storyboard limit, so
+  archiving is not a way around it.
+- The chooser has a **Show archived** switch; archived cards are dimmed
+  (`.storyboard-archived`) with an Archived badge and an Unarchive button. The
+  delete dialog's **Archive instead** button and the editor's Options →
+  Archive/Unarchive use `setProjectArchived()` in `project_actions.js`.
+
 ## Card Actions on Hover (Issue #76)
 - On the project chooser the Rename/Delete buttons (`.storyboard-actions`) are
   hidden with `opacity: 0` and shown on `.storyboard-card:hover` and
@@ -723,6 +758,26 @@ The teleprompter extracts dialogue from markdown using these patterns:
   the footer height, so cards do not jump. Touch screens (`hover: none`)
   always show them.
 
+## Project Folders (Issue #74)
+- `project_folders` (per user, nestable through `parent_folder_id`) and
+  `storyboards.folder_id` (`ON DELETE SET NULL`), migration `e8c4f2a6d1b7`.
+- API (`app/api/folders.py`): `GET/POST /api/folders`, `PUT /api/folders/{id}`
+  (rename, `position`, or move with `parent_folder_id`; moving into itself or
+  a subfolder is a 400), `DELETE /api/folders/{id}` (deletes its subfolders and
+  moves their storyboards to the root). Other users' folders are 404.
+- `PUT /api/storyboards/{id}` takes `folder_id` (owner only; `null` moves it to
+  the root). List and get responses return `folder_id` only to the owner, so
+  collaborators never see the owner's folders.
+- Chooser (`static/js/project_folders.js`, `static/css/storyboards.css`): a
+  260px collapsible left panel with **New folder** and a tree of folders and
+  project leaves. *All projects* shows every project (owned and shared) and is
+  the drop target for "no folder"; a folder shows only the projects directly
+  in it; *Shared with me* lists other people's projects and cannot be filed.
+  Projects move by native drag and drop (cards and tree entries carry
+  `data-project-id`) or **Move to folder** (touch-friendly). The selected node
+  and collapsed state live in `localStorage['project_chooser_prefs']`.
+- The chooser loads up to 100 projects in one request to build the tree.
+- Archived projects stay hidden in every folder unless **Show archived** is on.
 ## Layered Placeholder Generator (Issue #78)
 - `app/services/placeholder_layers.py` draws a card's thumbnail from a
   `PlaceholderConfig` (framing, people 0-4, figure, background, sky, camera

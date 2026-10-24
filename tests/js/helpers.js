@@ -8,7 +8,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const BLOCK = /\{% block (\w+) %\}([\s\S]*?)\{% endblock %\}/g;
 
 // A minimal Jinja stand-in: fills child blocks into an {% extends %} parent,
-// substitutes {{ name }} from `context` and drops every other tag.
+// inlines {% include %} files, substitutes {{ name }} from `context` and drops every other tag.
 function renderTemplate(templateName, context) {
     let source = fs.readFileSync(path.join(ROOT, 'app', 'templates', templateName), 'utf8');
     const parent = source.match(/\{% extends "([^"]+)" %\}/);
@@ -17,6 +17,8 @@ function renderTemplate(templateName, context) {
         source = fs.readFileSync(path.join(ROOT, 'app', 'templates', parent[1]), 'utf8')
             .replace(BLOCK, (_, name, body) => blocks[name] ?? body);
     }
+    source = source.replace(/\{% include "([^"]+)" %\}/g,
+        (_, name) => fs.readFileSync(path.join(ROOT, 'app', 'templates', name), 'utf8'));
     return source
         .replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key) => String(context[key] ?? ''))
         .replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g, '');

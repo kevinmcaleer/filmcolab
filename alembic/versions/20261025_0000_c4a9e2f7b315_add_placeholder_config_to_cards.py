@@ -1,7 +1,7 @@
 """add_placeholder_config_to_cards
 
 Revision ID: c4a9e2f7b315
-Revises: b7e2d4f81c93
+Revises: e8c4f2a6d1b7
 Create Date: 2026-10-24 12:00:00.000000
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'c4a9e2f7b315'
-down_revision: Union[str, None] = 'b7e2d4f81c93'
+down_revision: Union[str, None] = 'e8c4f2a6d1b7'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

@@ -21,6 +21,7 @@ from app.api.export import router as export_router
 from app.api.lists import router as lists_router
 from app.api.comments import router as comments_router
 from app.api.teleprompter import router as teleprompter_router
+from app.api.folders import router as folders_router
 
 # Configure logging
 logging.basicConfig(
@@ -65,6 +66,7 @@ app.include_router(export_router, prefix="/api")
 app.include_router(lists_router, prefix="/api")
 app.include_router(comments_router, prefix="/api")
 app.include_router(teleprompter_router, prefix="/api")
+app.include_router(folders_router, prefix="/api")
 
 # Include WebSocket router (no prefix - uses /ws/...)
 app.include_router(websocket_router)

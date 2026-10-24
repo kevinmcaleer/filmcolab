@@ -450,3 +450,105 @@ class TestCollaborators:
         )
         
         assert response.status_code == status.HTTP_403_FORBIDDEN
+
+
+class TestStoryboardRole:
+    """The API says what the current user may do with each storyboard."""
+
+    @pytest.fixture
+    def boards(self, db, test_user, premium_user):
+        owned = Storyboard(user_id=test_user.id, title="Mine")
+        edited = Storyboard(user_id=premium_user.id, title="Edited")
+        viewed = Storyboard(user_id=premium_user.id, title="Viewed")
+        db.add_all([owned, edited, viewed])
+        db.commit()
+        for sb, role in [(edited, CollaborationRole.EDITOR), (viewed, CollaborationRole.VIEWER)]:
+            db.add(StoryboardCollaborator(
+                storyboard_id=sb.id, user_id=test_user.id, role=role, invited_by=premium_user.id
+            ))
+        db.commit()
+        return owned, edited, viewed
+
+    def test_list_returns_each_role(self, client, auth_headers, boards):
+        data = client.get("/api/storyboards", headers=auth_headers).json()
+        roles = {s["title"]: s["role"] for s in data["storyboards"]}
+        assert roles == {"Mine": "owner", "Edited": "editor", "Viewed": "viewer"}
+
+    def test_get_returns_the_role(self, client, auth_headers, boards):
+        owned, edited, _ = boards
+        assert client.get(f"/api/storyboards/{owned.id}", headers=auth_headers).json()["role"] == "owner"
+        assert client.get(f"/api/storyboards/{edited.id}", headers=auth_headers).json()["role"] == "editor"
+
+    def test_rename_returns_the_owner_role(self, client, auth_headers, boards):
+        owned = boards[0]
+        response = client.put(f"/api/storyboards/{owned.id}", headers=auth_headers, json={"title": "Renamed"})
+        assert response.status_code == status.HTTP_200_OK
+        assert (response.json()["title"], response.json()["role"]) == ("Renamed", "owner")
+
+    def test_collaborators_cannot_rename_or_delete(self, client, auth_headers, boards):
+        edited = boards[1]
+        assert client.put(f"/api/storyboards/{edited.id}", headers=auth_headers, json={"title": "X"}).status_code == 403
+        assert client.delete(f"/api/storyboards/{edited.id}", headers=auth_headers).status_code == 403
+
+
+class TestStoryboardArchive:
+    """Owners can archive a storyboard to hide it from the default list."""
+
+    @pytest.fixture
+    def board(self, db, test_user):
+        sb = Storyboard(user_id=test_user.id, title="Old project")
+        db.add(sb)
+        db.commit()
+        db.refresh(sb)
+        return sb
+
+    def titles(self, client, headers, query=""):
+        return [s["title"] for s in client.get(f"/api/storyboards{query}", headers=headers).json()["storyboards"]]
+
+    def test_archive_hides_it_from_the_default_list(self, client, auth_headers, board):
+        response = client.post(f"/api/storyboards/{board.id}/archive", headers=auth_headers)
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["archived_at"] is not None
+        assert "Old project" not in self.titles(client, auth_headers)
+        assert "Old project" in self.titles(client, auth_headers, "?include_archived=true")
+
+    def test_archived_storyboards_still_open_by_id(self, client, auth_headers, board):
+        client.post(f"/api/storyboards/{board.id}/archive", headers=auth_headers)
+        response = client.get(f"/api/storyboards/{board.id}", headers=auth_headers)
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["archived_at"] is not None
+
+    def test_unarchive_restores_it(self, client, auth_headers, board):
+        client.post(f"/api/storyboards/{board.id}/archive", headers=auth_headers)
+        response = client.post(f"/api/storyboards/{board.id}/unarchive", headers=auth_headers)
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["archived_at"] is None
+        assert "Old project" in self.titles(client, auth_headers)
+
+    def test_archiving_twice_keeps_the_first_time(self, client, auth_headers, board):
+        first = client.post(f"/api/storyboards/{board.id}/archive", headers=auth_headers).json()["archived_at"]
+        second = client.post(f"/api/storyboards/{board.id}/archive", headers=auth_headers).json()["archived_at"]
+        assert first == second
+
+    def test_only_the_owner_can_archive(self, client, db, premium_auth_headers, premium_user, test_user, board):
+        db.add(StoryboardCollaborator(
+            storyboard_id=board.id, user_id=premium_user.id, role=CollaborationRole.EDITOR, invited_by=test_user.id
+        ))
+        db.commit()
+        for action in ["archive", "unarchive"]:
+            response = client.post(f"/api/storyboards/{board.id}/{action}", headers=premium_auth_headers)
+            assert response.status_code == status.HTTP_403_FORBIDDEN
+
+    def test_collaborators_see_it_under_show_archived(self, client, db, auth_headers, premium_auth_headers, premium_user, test_user, board):
+        db.add(StoryboardCollaborator(
+            storyboard_id=board.id, user_id=premium_user.id, role=CollaborationRole.VIEWER, invited_by=test_user.id
+        ))
+        db.commit()
+        client.post(f"/api/storyboards/{board.id}/archive", headers=auth_headers)
+        assert "Old project" not in self.titles(client, premium_auth_headers)
+        assert "Old project" in self.titles(client, premium_auth_headers, "?include_archived=true")
+
+    def test_archived_storyboards_still_count_towards_the_plan_limit(self, client, auth_headers, board):
+        client.post(f"/api/storyboards/{board.id}/archive", headers=auth_headers)
+        plan = client.get("/api/storyboards", headers=auth_headers).json()["plan"]
+        assert plan["storyboard_count"] == 1

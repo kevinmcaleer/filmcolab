@@ -176,14 +176,15 @@ describe('applyRemoteControl', () => {
         assert.equal(window.eval('isPlaying'), false);
     });
 
-    test('mirror toggles the mirrored class to match the value', () => {
+    test('another device\'s mirror does not mirror this one', () => {
         const content = doc.getElementById('teleprompter-content');
         window.applyRemoteControl('mirror', true);
-        assert.ok(content.classList.contains('mirrored'));
-        window.applyRemoteControl('mirror', true);
-        assert.ok(content.classList.contains('mirrored'));
-        window.applyRemoteControl('mirror', false);
         assert.ok(!content.classList.contains('mirrored'));
+    });
+
+    test('display_mirror is ignored by a controller', () => {
+        window.applyRemoteControl('display_mirror', true);
+        assert.equal(window.eval('isMirrored'), false);
     });
 
     test('remote updates are not broadcast back', () => {
@@ -497,7 +498,7 @@ describe('joining a room', () => {
         assert.equal(window.eval('selectedShotIndex'), 2);
         assert.equal(window.eval('fontSize'), 72);
         assert.equal(window.eval('scrollSpeed'), 90);
-        assert.equal(window.eval('isMirrored'), true);
+        assert.equal(window.eval('isMirrored'), false, 'mirroring stays per device');
         assert.equal(window.eval('scrollPosition'), 1200, 'position survives the shot re-render');
         assert.equal(window.eval('isPlaying'), true);
         assert.equal(window.eval('isDriver'), false);
@@ -508,14 +509,14 @@ describe('joining a room', () => {
         window.localStorage.setItem('teleprompter_prefs_42', JSON.stringify({ scrollSpeed: 30, fontSize: 40, selectedShotIndex: 0 }));
         await window.applyTeleprompterState({ speed: 90, fontSize: 72, shot: 'all' });
         const saved = JSON.parse(window.localStorage.getItem('teleprompter_prefs_42'));
-        assert.deepEqual(saved, { scrollSpeed: 90, fontSize: 72, selectedShotIndex: -1 });
+        assert.deepEqual(saved, { scrollSpeed: 90, fontSize: 72, selectedShotIndex: -1, mirror: false });
     });
 
     test('the first device seeds an empty room with its own preferences', async () => {
         window.eval('scrollSpeed = 70; fontSize = 64; selectedShotIndex = 1;');
         await window.applyTeleprompterState({});
         assert.deepEqual(socket.sent.map(m => [m.control, m.value]), [
-            ['speed', 70], ['fontSize', 64], ['mirror', false], ['shot', 1],
+            ['speed', 70], ['fontSize', 64], ['shot', 1],
         ]);
         assert.equal(window.eval('isDriver'), true);
     });
@@ -524,6 +525,67 @@ describe('joining a room', () => {
         window.handleWebSocketMessage({ type: 'teleprompter_state', state: { speed: 110 } });
         await new Promise((resolve) => setImmediate(resolve));
         assert.equal(window.eval('scrollSpeed'), 110);
+    });
+});
+
+describe('per-device mirroring', () => {
+    const content = (w) => w.document.getElementById('teleprompter-content');
+
+    // The page bootstrap does not run under loadPage, so start mirroring by hand
+    async function open(url) {
+        const window = await loadTeleprompter({ url });
+        window.loadUserPreferences();
+        window.setupMirror();
+        return window;
+    }
+
+    test('a scanned phone opens mirrored with no taps', async () => {
+        const window = await open('http://localhost/storyboards/42/teleprompter?mode=display&mirror=1');
+        assert.ok(content(window).classList.contains('mirrored'));
+        assert.ok(window.document.getElementById('btn-display-mirror').classList.contains('active'));
+    });
+
+    test('display mode is mirrored by default, the controller is not', async () => {
+        const display = await open('http://localhost/storyboards/42/teleprompter?mode=display');
+        const controller = await open('http://localhost/storyboards/42/teleprompter');
+        assert.ok(content(display).classList.contains('mirrored'));
+        assert.ok(!content(controller).classList.contains('mirrored'));
+    });
+
+    test('?mirror=0 and a saved choice override the default', async () => {
+        const { initialMirror } = await loadTeleprompter();
+        assert.equal(initialMirror('?mode=display&mirror=0', true, null), false);
+        assert.equal(initialMirror('?mode=display', true, false), false);
+        assert.equal(initialMirror('?mirror=1', false, false), true);
+        assert.equal(initialMirror('', false, true), true);
+    });
+
+    test('mirroring this screen is saved and not sent to other devices', async () => {
+        const window = await loadTeleprompter();
+        window.connectWebSocket();
+        const socket = FakeWebSocket.last;
+        window.toggleMirror();
+        assert.ok(content(window).classList.contains('mirrored'));
+        assert.deepEqual(socket.sent.filter(m => m.control === 'mirror'), []);
+        assert.equal(JSON.parse(window.localStorage.getItem('teleprompter_prefs_42')).mirror, true);
+    });
+
+    test('the controller flips paired displays with display_mirror', async () => {
+        const window = await loadTeleprompter();
+        window.connectWebSocket();
+        const socket = FakeWebSocket.last;
+        window.toggleDisplaysMirror();
+        assert.deepEqual(socket.sent.map(m => [m.control, m.value]), [['display_mirror', false]]);
+        assert.ok(!content(window).classList.contains('mirrored'), 'the controller itself is unchanged');
+        assert.ok(!window.document.getElementById('btn-mirror-displays').classList.contains('active'));
+    });
+
+    test('a display follows display_mirror', async () => {
+        const window = await open('http://localhost/storyboards/42/teleprompter?mode=display&mirror=1');
+        window.applyRemoteControl('display_mirror', false);
+        assert.ok(!content(window).classList.contains('mirrored'));
+        window.applyRemoteControl('display_mirror', true);
+        assert.ok(content(window).classList.contains('mirrored'));
     });
 });
 

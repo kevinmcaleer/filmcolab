@@ -2,6 +2,7 @@
 Storyboard API endpoints.
 """
 import logging
+from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
@@ -17,6 +18,7 @@ from app.api.storyboard_schemas import (
     PlanLimits
 )
 from app.api.dependencies import get_current_user
+from app.api.folders import get_user_folder
 from config.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -82,6 +84,28 @@ def get_storyboard_role(
         StoryboardCollaborator.user_id == user.id
     ).first()
     return collaborator.role if collaborator else None
+
+
+def with_role(storyboard: Storyboard, role: Optional[CollaborationRole]) -> StoryboardResponse:
+    """A storyboard response that also says what the current user may do with it."""
+    response = StoryboardResponse.model_validate(storyboard)
+    response.role = role.value if role else None
+    if role != CollaborationRole.OWNER:
+        response.folder_id = None  # folders belong to the owner
+    return response
+
+
+def list_roles(storyboards: List[Storyboard], user: User, db: Session) -> dict:
+    """The user's role on each storyboard, keyed by id, in one query."""
+    roles = {sb.id: CollaborationRole.OWNER for sb in storyboards if sb.user_id == user.id}
+    shared_ids = [sb.id for sb in storyboards if sb.id not in roles]
+    if shared_ids:
+        rows = db.query(StoryboardCollaborator.storyboard_id, StoryboardCollaborator.role).filter(
+            StoryboardCollaborator.user_id == user.id,
+            StoryboardCollaborator.storyboard_id.in_(shared_ids)
+        ).all()
+        roles.update(dict(rows))
+    return roles
 
 
 async def get_user_storyboard(
@@ -180,6 +204,7 @@ async def create_storyboard(
 async def list_storyboards(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    include_archived: bool = Query(False),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -189,6 +214,7 @@ async def list_storyboards(
     Args:
         page: Page number
         page_size: Items per page
+        include_archived: Also list archived storyboards
         current_user: Current authenticated user
         db: Database session
 
@@ -204,6 +230,10 @@ async def list_storyboards(
     ).subquery()
 
     collab_query = db.query(Storyboard).filter(Storyboard.id.in_(collab_ids))
+
+    if not include_archived:
+        owned_query = owned_query.filter(Storyboard.archived_at.is_(None))
+        collab_query = collab_query.filter(Storyboard.archived_at.is_(None))
 
     # Combine queries
     all_storyboards = owned_query.union(collab_query)
@@ -245,8 +275,9 @@ async def list_storyboards(
         upgrade_message=upgrade_message
     )
 
+    roles = list_roles(storyboards, current_user, db)
     return {
-        "storyboards": storyboards,
+        "storyboards": [with_role(sb, roles.get(sb.id)) for sb in storyboards],
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -278,7 +309,7 @@ async def get_storyboard(
     db.commit()
     db.refresh(storyboard)
 
-    return storyboard
+    return with_role(storyboard, get_storyboard_role(storyboard, current_user, db))
 
 
 @router.put("/{storyboard_id}", response_model=StoryboardResponse)
@@ -310,12 +341,51 @@ async def update_storyboard(
         storyboard.notes = storyboard_update.notes
     if storyboard_update.is_public is not None:
         storyboard.is_public = storyboard_update.is_public
+    if "folder_id" in storyboard_update.model_fields_set:
+        if storyboard_update.folder_id is not None:
+            get_user_folder(storyboard_update.folder_id, current_user, db)
+        storyboard.folder_id = storyboard_update.folder_id
     
     db.commit()
     db.refresh(storyboard)
     
     logger.info(f"Storyboard updated: {storyboard.id} by user {current_user.id}")
-    return storyboard
+    return with_role(storyboard, CollaborationRole.OWNER)
+
+
+@router.post("/{storyboard_id}/archive", response_model=StoryboardResponse)
+async def archive_storyboard(
+    storyboard_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Archive a storyboard (owner only): it leaves the default project list but
+    still opens by id, and still counts towards the plan's storyboard limit.
+    """
+    return await set_archived(storyboard_id, True, current_user, db)
+
+
+@router.post("/{storyboard_id}/unarchive", response_model=StoryboardResponse)
+async def unarchive_storyboard(
+    storyboard_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Bring an archived storyboard back to the project list (owner only)."""
+    return await set_archived(storyboard_id, False, current_user, db)
+
+
+async def set_archived(storyboard_id: int, archived: bool, user: User, db: Session) -> StoryboardResponse:
+    storyboard = await get_user_storyboard(storyboard_id, user, db, require_owner=True)
+    if archived and storyboard.archived_at is None:
+        storyboard.archived_at = datetime.now(timezone.utc)
+    elif not archived:
+        storyboard.archived_at = None
+    db.commit()
+    db.refresh(storyboard)
+    logger.info(f"Storyboard {'archived' if archived else 'unarchived'}: {storyboard.id} by user {user.id}")
+    return with_role(storyboard, CollaborationRole.OWNER)
 
 
 @router.delete("/{storyboard_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -14,6 +14,32 @@ film productions.
 - Invite collaborators with role-based access (owner, editor, viewer)
 - Real-time collaborative editing via WebSockets
 
+Project chooser
+~~~~~~~~~~~~~~~
+
+The **My Storyboards** page lists every project you own or collaborate on.
+
+- **Rename** (pencil) opens an *Edit project* dialog for the title and
+  description; the card updates without a reload. The same dialog opens from
+  the editor's **Options → Edit Details** and updates the page title in place.
+- **Delete** (trash) asks in a dialog that names the project and warns that
+  deleting is permanent.
+- **Archive** (box) hides a project from the list without deleting it. Turn
+  on **Show archived** to list archived projects, dimmed, each with an
+  **Unarchive** button. The delete dialog offers **Archive instead**, and the
+  editor's Options menu has Archive/Unarchive too. Archived projects still
+  open from a link and still count towards your plan's storyboard limit.
+- **Folders** sit in a panel on the left: a tree of your folders with their
+  projects, plus *Shared with me* for projects other people own. Click a
+  folder to show its projects; *All projects* shows everything. **New
+  folder** creates one inside the selected folder; hover a folder to rename
+  it inline or delete it (its projects move back to *All projects*, nothing is
+  deleted). Drag a project card or tree entry onto a folder to file it, drag a
+  folder onto another to nest it, or use **Move to folder** on a card. The
+  panel can be collapsed, and the chooser remembers your folder and panel.
+- Rename, archive and delete are owner-only. Shared projects show your role (editor or
+  viewer) instead, and the editor hides those menu items from collaborators.
+
 Hierarchical Scene/Shot Model
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -107,7 +133,9 @@ Teleprompter
 Full-featured teleprompter mode for reading dialogue during filming:
 
 - White text on black background with Times New Roman font
-- Mirror mode for teleprompter hardware
+- Mirror mode for teleprompter hardware, set per device: a phone paired by QR
+  code opens mirrored while the laptop stays unmirrored. **Mirror this screen**
+  flips the current device and **Mirror displays** flips the paired phones
 - Adjustable scroll speed (10-200 px/sec) and font size (24-120px)
 - Shot selection and navigation
 - Remote control sync via WebSocket for multi-device control
