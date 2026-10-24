@@ -43,6 +43,8 @@ async function loadStoryboard() {
         storyboard = await apiRequest(`/api/storyboards/${storyboardId}`);
         document.getElementById('storyboard-title').textContent = storyboard.title;
         showOwnerActions();
+        // A Notes tab restored on page load opened before the notes arrived
+        if (sidebarState.open && sidebarState.tab === 'notes') loadNotes();
     } catch (error) {
         console.error('Failed to load storyboard:', error);
         showFlashMessage('Failed to load storyboard', 'danger');
@@ -2407,26 +2409,9 @@ function updateEditorCueLine(autoScroll = false) {
 // ============================================
 
 let characters = [];
-let charactersPaneVisible = false;
 let isEditingMarkdown = false; // Flag to prevent overwriting user edits
 let lastMarkdownEditTime = 0; // Timestamp of last markdown edit
 
-// Toggle characters pane visibility
-function toggleCharactersPane() {
-    const pane = document.getElementById('characters-pane');
-    const btn = document.getElementById('characters-toggle-btn');
-
-    charactersPaneVisible = !charactersPaneVisible;
-
-    if (charactersPaneVisible) {
-        pane.classList.remove('hidden');
-        btn.classList.add('active');
-        loadCharacters();
-    } else {
-        pane.classList.add('hidden');
-        btn.classList.remove('active');
-    }
-}
 
 // Load characters from API
 async function loadCharacters(updateMarkdown = true) {
@@ -3009,50 +2994,9 @@ function updateResourcesInMarkdown() {
 // Script PDF Pane Management
 // ============================================
 
-let scriptPaneVisible = false;
-let scriptPaneExpanded = false;
 let scriptPdfBlob = null;
 
-// Toggle script pane visibility
-function toggleScriptPane() {
-    const pane = document.getElementById('script-pane');
-    const btn = document.getElementById('script-toggle-btn');
 
-    scriptPaneVisible = !scriptPaneVisible;
-
-    if (scriptPaneVisible) {
-        pane.classList.remove('hidden');
-        btn.classList.add('active');
-    } else {
-        pane.classList.add('hidden');
-        btn.classList.remove('active');
-        // Also collapse if expanded
-        if (scriptPaneExpanded) {
-            toggleScriptExpand();
-        }
-    }
-}
-
-// Toggle script pane expand/contract
-function toggleScriptExpand() {
-    const pane = document.getElementById('script-pane');
-    const btn = document.getElementById('script-expand-btn');
-    const icon = btn.querySelector('i');
-
-    scriptPaneExpanded = !scriptPaneExpanded;
-
-    if (scriptPaneExpanded) {
-        pane.classList.add('expanded');
-        icon.classList.remove('bi-arrows-fullscreen');
-        icon.classList.add('bi-fullscreen-exit');
-        btn.title = 'Contract';
-    } else {
-        pane.classList.remove('expanded');
-        icon.classList.remove('bi-fullscreen-exit');
-        icon.classList.add('bi-arrows-fullscreen');
-        btn.title = 'Expand';
-    }
-}
 
 // Render script to PDF
 async function renderScript() {
@@ -3268,13 +3212,6 @@ const listTitles = {
     'locations': 'Locations'
 };
 
-function toggleListsPane() {
-    const pane = document.getElementById('lists-pane');
-    const btn = document.getElementById('lists-toggle-btn');
-
-    pane.classList.toggle('hidden');
-    btn.classList.toggle('active');
-}
 
 async function loadSelectedList() {
     const select = document.getElementById('list-type-select');
@@ -3381,35 +3318,13 @@ async function downloadCurrentList() {
 // ============================================
 
 let comments = [];
-let commentsPaneVisible = false;
 
 // Toggle comments pane visibility
 // ============================================
 // Notes Pane
 // ============================================
 
-let notesPaneVisible = false;
-let notesInitialized = false;
 
-function toggleNotesPane() {
-    const pane = document.getElementById('notes-pane');
-    const btn = document.getElementById('notes-toggle-btn');
-
-    notesPaneVisible = !notesPaneVisible;
-
-    if (notesPaneVisible) {
-        pane.classList.remove('hidden');
-        btn.classList.add('active');
-        loadNotes();
-        if (!notesInitialized) {
-            initializeNotesSave();
-            notesInitialized = true;
-        }
-    } else {
-        pane.classList.add('hidden');
-        btn.classList.remove('active');
-    }
-}
 
 function loadNotes() {
     const textarea = document.getElementById('notes-textarea');
@@ -3446,21 +3361,6 @@ function initializeNotesSave() {
 // Comments
 // ============================================
 
-function toggleCommentsPane() {
-    const pane = document.getElementById('comments-pane');
-    const btn = document.getElementById('comments-toggle-btn');
-
-    commentsPaneVisible = !commentsPaneVisible;
-
-    if (commentsPaneVisible) {
-        pane.classList.remove('hidden');
-        btn.classList.add('active');
-        loadComments();
-    } else {
-        pane.classList.add('hidden');
-        btn.classList.remove('active');
-    }
-}
 
 // Load comments from API
 async function loadComments() {

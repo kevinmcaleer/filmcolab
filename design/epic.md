@@ -778,3 +778,23 @@ The teleprompter extracts dialogue from markdown using these patterns:
   and collapsed state live in `localStorage['project_chooser_prefs']`.
 - The chooser loads up to 100 projects in one request to build the tree.
 - Archived projects stay hidden in every folder unless **Show archived** is on.
+
+## Tabbed Sidebar (Issue #82)
+- The Characters, Script, Lists, Notes and Comments panes are now tabs of one
+  right-hand sidebar with a vertical icon strip, so only one is open at a
+  time. The header reads Editor · Timeline · Sidebar (named after the current
+  tab) · Teleprompter · Options.
+- `static/js/sidebar.js`: `openSidebarTab(name)` replaces the five
+  `toggle*Pane()` functions; clicking the tab that is showing collapses the
+  sidebar. Each tab still loads its data when shown (characters, notes,
+  comments).
+- The sidebar is resizable from its left edge, and its width is clamped so
+  the storyboard grid keeps at least 320px beside the editor. The open tab,
+  collapsed state and width persist in `localStorage`
+  (`storyboard_sidebar`).
+- Script's Expand is replaced by a general **Maximise panel** button at the
+  bottom of the strip; Esc restores.
+- Keyboard: Alt+1..5 open the tabs (matched on `event.code`, as Alt+digit
+  types a symbol on a Mac), and the arrow keys, Home and End move along the
+  strip.
+- Below 992px the sidebar stacks under the storyboard with its tabs in a row.

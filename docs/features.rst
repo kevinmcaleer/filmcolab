@@ -53,6 +53,21 @@ containing their shots. Features include:
 - Collapsible scenes for focused viewing
 - Automatic lazy migration from flat card lists to hierarchical structure
 
+Editor Sidebar
+~~~~~~~~~~~~~~
+
+Characters, Script, Lists, Notes and Comments share one sidebar on the right
+of the editor, with a tab strip down its edge:
+
+- One tab is open at a time; click the open tab again, or the sidebar button
+  in the header, to collapse it
+- Drag the sidebar's left edge to resize it; the storyboard always keeps
+  enough room to stay usable
+- **Maximise panel** at the bottom of the strip fills the editor area with the
+  current tab (Esc restores it)
+- Alt+1 to Alt+5 open Characters, Script, Lists, Notes and Comments
+- The open tab and width are remembered between visits
+
 Markdown Script Editor
 ----------------------
 
