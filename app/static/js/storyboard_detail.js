@@ -1001,6 +1001,7 @@ function initializeMarkdownEditor() {
         });
 
         editor.addEventListener('paste', handleEditorPaste);
+        editor.addEventListener('click', handleEditorClick);
 
         // Sync scroll between editor and highlight backdrop
         editor.addEventListener('scroll', syncHighlightScroll);
@@ -2162,6 +2163,98 @@ function cueTimelineSeconds(cue, sceneList) {
     return null;
 }
 
+// Cue at a time on the timeline: the inverse of cueTimelineSeconds, to the
+// nearest line. Time past a scene's shots belongs to its last shot.
+function cueAtTimelineSeconds(seconds, sceneList) {
+    let sceneStart = 0;
+    for (let s = 0; s < sceneList.length; s++) {
+        const scene = sceneList[s];
+        const sceneDuration = getSceneDuration(scene);
+        if (seconds < sceneStart + sceneDuration || s === sceneList.length - 1) {
+            const shots = scene.shots || [];
+            let shotStart = sceneStart;
+            for (let i = 0; i < shots.length; i++) {
+                const shotDuration = shots[i].duration || DEFAULT_SHOT_SECONDS;
+                if (seconds < shotStart + shotDuration || i === shots.length - 1) {
+                    const lineCount = countLines(shots[i].markdown_content);
+                    const fraction = Math.min(Math.max((seconds - shotStart) / shotDuration, 0), 1);
+                    const line = lineCount ? Math.min(Math.floor(fraction * lineCount), lineCount - 1) : -1;
+                    return { card_id: shots[i].id, line };
+                }
+                shotStart += shotDuration;
+            }
+            return { card_id: scene.id, line: -1 };
+        }
+        sceneStart += sceneDuration;
+    }
+    return null;
+}
+
+// Cue for a row of the editor: the inverse of editorLineForCue. A row between
+// lines (blank, comment) belongs to the line above it, or to the card heading.
+function cueForEditorLine(markdown, lineIndex) {
+    const parsedCards = parseMarkdownToScenes(markdown).cards;
+    let cardIndex = -1;
+    parsedCards.forEach((parsed, index) => {
+        const start = parsed.headerLine ?? parsed.sourceLines[0];
+        if (start !== undefined && start <= lineIndex) cardIndex = index;
+    });
+    const parsed = parsedCards[cardIndex];
+    const card = cards[cardIndex];
+    if (!parsed || !card || parsed.type !== card.card_type) return null;
+
+    let line = -1;
+    parsed.sourceLines.forEach((editorLine, contentLine) => {
+        if (editorLine <= lineIndex) line = contentLine;
+    });
+    return { card_id: card.id, line };
+}
+
+// Move the open teleprompters to a line picked on this page, and show it here
+function seekTeleprompter(cue) {
+    if (!cue || !teleprompterCue) return; // no teleprompter open
+    if (cue.card_id === teleprompterCue.card_id && cue.line === teleprompterCue.line) return;
+    setTeleprompterCue(cue);
+    if (websocket && websocket.readyState === WebSocket.OPEN) {
+        websocket.send(JSON.stringify({ type: 'teleprompter_seek', card_id: cue.card_id, line: cue.line }));
+    }
+}
+
+// Clicking a row in the editor sends the teleprompter there
+function handleEditorClick() {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || !teleprompterCue) return;
+    const lineIndex = editor.value.slice(0, editor.selectionStart).split('\n').length - 1;
+    seekTeleprompter(cueForEditorLine(editor.value, lineIndex));
+}
+
+// Dragging the playhead along the timeline sends the teleprompter there
+function initializePlayheadDrag(playhead) {
+    playhead.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        if (playhead.setPointerCapture) playhead.setPointerCapture(event.pointerId);
+        playhead.classList.add('dragging');
+        const move = (e) => dragPlayheadTo(e.clientX);
+        const stop = () => {
+            playhead.classList.remove('dragging');
+            playhead.removeEventListener('pointermove', move);
+            playhead.removeEventListener('pointerup', stop);
+            playhead.removeEventListener('pointercancel', stop);
+        };
+        playhead.addEventListener('pointermove', move);
+        playhead.addEventListener('pointerup', stop);
+        playhead.addEventListener('pointercancel', stop);
+    });
+}
+
+function dragPlayheadTo(clientX) {
+    const track = document.getElementById('timeline-track');
+    if (!track || !track.offsetWidth) return;
+    const x = clientX - track.getBoundingClientRect().left;
+    const fraction = Math.min(Math.max(x / track.offsetWidth, 0), 1);
+    seekTeleprompter(cueAtTimelineSeconds(fraction * getTotalDuration(scenes), scenes));
+}
+
 // Editor line for a cue, or -1. Cards appear in the editor in the same order
 // as the flat card list, so the cued card's place in that list finds its block.
 function editorLineForCue(cue, markdown) {
@@ -2193,7 +2286,8 @@ function updateTimelinePlayhead() {
         playhead = document.createElement('div');
         playhead.id = 'timeline-playhead';
         playhead.className = 'timeline-playhead';
-        playhead.title = 'Teleprompter position';
+        playhead.title = 'Teleprompter position (drag to move the teleprompter)';
+        initializePlayheadDrag(playhead);
         container.appendChild(playhead);
     }
 

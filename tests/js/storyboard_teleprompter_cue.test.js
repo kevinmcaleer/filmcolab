@@ -109,3 +109,100 @@ describe('showing the teleprompter cue', () => {
         assert.equal(doc.getElementById('timeline-playhead').hidden, false);
     });
 });
+
+describe('cueAtTimelineSeconds', () => {
+    let window;
+    beforeEach(async () => { ({ window } = await loadStoryboardPage()); });
+    const sceneList = [
+        { id: 1, duration: 10, shots: [] },
+        { id: 2, duration: 5, shots: [
+            { id: 3, duration: 4, markdown_content: 'a\nb\nc\nd' },
+            { id: 4, duration: 6, markdown_content: 'e\nf' },
+        ] },
+    ];
+    const at = (seconds) => ({ ...window.cueAtTimelineSeconds(seconds, sceneList) });
+
+    test('a scene without shots is its heading', () => {
+        assert.deepEqual(at(3), { card_id: 1, line: -1 });
+    });
+
+    test('a time inside a shot is the line that far through it', () => {
+        assert.deepEqual(at(10), { card_id: 3, line: 0 });
+        assert.deepEqual(at(12.5), { card_id: 3, line: 2 });
+        assert.deepEqual(at(17), { card_id: 4, line: 1 });
+    });
+
+    test('round-trips with cueTimelineSeconds', () => {
+        const cue = { card_id: 3, line: 3 };
+        assert.deepEqual(at(window.cueTimelineSeconds(cue, sceneList)), cue);
+    });
+
+    test('the very end is the last line', () => {
+        assert.deepEqual(at(20), { card_id: 4, line: 1 });
+    });
+});
+
+describe('moving the teleprompter from the storyboard page', () => {
+    let window;
+    let doc;
+    let editor;
+    let sent;
+    beforeEach(async () => {
+        ({ window } = await loadStoryboardPage());
+        doc = window.document;
+        window.eval(`
+            scenes = [{ id: 1, title: 'INT. KITCHEN - DAY', duration: 5, shots: [
+                { id: 2, card_type: 'shot', title: 'WIDE SHOT', camera_direction: 'WIDE SHOT', duration: 3, markdown_content: '@KEV\\nHello there.' },
+                { id: 3, card_type: 'shot', title: 'CLOSE UP', camera_direction: 'CLOSE UP', duration: 3, markdown_content: '@SAM\\nHi.' },
+            ] }];
+            cards = flattenScenes(scenes);
+        `);
+        sent = [];
+        window.eval('websocket = { readyState: WebSocket.OPEN, send: (m) => window.sentMessages.push(JSON.parse(m)) }');
+        window.sentMessages = sent;
+        window.eval("storyboard = { id: 7, title: 'Test' }");
+        window.initializeMarkdownEditor();
+        editor = doc.getElementById('markdown-editor');
+        editor.value = SCRIPT;
+    });
+
+    test('maps an editor row back to its cue', () => {
+        const cueAt = (line) => ({ ...window.cueForEditorLine(SCRIPT, line) });
+        assert.deepEqual(cueAt(0), { card_id: 1, line: -1 });
+        assert.deepEqual(cueAt(2), { card_id: 2, line: -1 });
+        assert.deepEqual(cueAt(6), { card_id: 2, line: 1 });
+        // A comment or blank row belongs to the line above it
+        assert.deepEqual(cueAt(5), { card_id: 2, line: 0 });
+        assert.deepEqual(cueAt(7), { card_id: 2, line: 1 });
+        assert.deepEqual(cueAt(11), { card_id: 3, line: 1 });
+    });
+
+    test('clicking a row sends the teleprompter there and highlights it', () => {
+        window.setTeleprompterCue({ card_id: 2, line: 0 });
+        const offset = SCRIPT.indexOf('Hi.');
+        editor.setSelectionRange(offset, offset);
+        editor.dispatchEvent(new window.Event('click'));
+        assert.deepEqual(JSON.parse(JSON.stringify(sent)), [{ type: 'teleprompter_seek', card_id: 3, line: 1 }]);
+        assert.equal(window.eval('teleprompterCue.card_id'), 3);
+        assert.equal(window.eval('cueLineCache.line'), 11);
+    });
+
+    test('clicking does nothing while no teleprompter is open', () => {
+        editor.setSelectionRange(5, 5);
+        editor.dispatchEvent(new window.Event('click'));
+        assert.deepEqual(sent, []);
+    });
+
+    test('dragging the playhead sends the teleprompter to the line at that time', () => {
+        window.setTeleprompterCue({ card_id: 2, line: 0 });
+        const track = doc.getElementById('timeline-track');
+        Object.defineProperty(track, 'offsetWidth', { value: 600, configurable: true });
+        track.getBoundingClientRect = () => ({ left: 100, right: 700 });
+        // 6 s of 6 s total: the end of the close up
+        window.dragPlayheadTo(700);
+        assert.deepEqual(JSON.parse(JSON.stringify(sent)), [{ type: 'teleprompter_seek', card_id: 3, line: 1 }]);
+        // Moving within the same line sends nothing more
+        window.dragPlayheadTo(695);
+        assert.equal(sent.length, 1);
+    });
+});

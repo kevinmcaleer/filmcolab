@@ -47,6 +47,9 @@ let isDriver = true;
 // {cardId, line}, line being a line of that card's markdown (-1 for its heading)
 const HEADING_LINE = -1;
 let lastCue = null;
+let isSeeking = false; // moving to a line the storyboard editor picked
+// Card ids in the order the script shows them, including cards with no dialogue
+let renderedCardOrder = [];
 let lastPositionBroadcast = 0;
 let lastLocalActionAt = -Infinity;
 
@@ -275,10 +278,12 @@ async function renderContent(scenes = null) {
     }
 
     let html = '';
+    renderedCardOrder = [];
 
     if (selectedShotIndex < 0) {
         // Show all shots
         for (const scene of scenes) {
+            renderedCardOrder.push(scene.id, ...(scene.shots || []).map(shot => shot.id));
             if (scene.title) {
                 html += `<div class="scene-heading"${cueAttributes(scene.id, HEADING_LINE)}>${escapeHtml(scene.title)}</div>`;
             }
@@ -297,6 +302,7 @@ async function renderContent(scenes = null) {
         // Show only selected shot
         const shot = allShots[selectedShotIndex];
         if (shot) {
+            renderedCardOrder.push(shot.id);
             html += `<div class="scene-heading"${cueAttributes(shot.id, HEADING_LINE)}>${escapeHtml(shot.sceneTitle)} - ${escapeHtml(shot.title)}</div>`;
             if (shot.markdown_content) {
                 html += extractDialogueHTML(shot.markdown_content, shot.id);
@@ -627,13 +633,51 @@ function topVisibleCue() {
 // The driving device tells the storyboard editor which line is at the top of
 // the screen, whenever that changes
 function reportCue() {
-    if (!isDriver) return;
+    if (!isDriver || isSeeking) return;
     const cue = topVisibleCue();
     if (!cue) return;
     if (lastCue && lastCue.cardId === cue.cardId && lastCue.line === cue.line) return;
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     lastCue = cue;
     ws.send(JSON.stringify({ type: 'cue', card_id: cue.cardId, line: cue.line }));
+}
+
+// The rendered element for a line of a card's markdown: the last tagged line at
+// or before it (the heading counts as line -1), else the card's first one.
+// A card with nothing rendered falls through to the next card that has some.
+function elementForCue(cardId, line) {
+    const start = renderedCardOrder.indexOf(cardId);
+    if (start === -1) return null;
+    for (let i = start; i < renderedCardOrder.length; i++) {
+        const elements = [...document.querySelectorAll(
+            `#teleprompter-content [data-card-id="${renderedCardOrder[i]}"]`
+        )];
+        if (elements.length === 0) continue;
+        if (i > start) return elements[0];
+        const atOrBefore = elements.filter(el => Number(el.dataset.line) <= line);
+        return atOrBefore.length ? atOrBefore[atOrBefore.length - 1] : elements[0];
+    }
+    return null;
+}
+
+// Virtual position that puts an element at the top of the screen
+function positionForElement(el) {
+    const container = document.getElementById('teleprompter-container');
+    const offset = el.getBoundingClientRect().top - container.getBoundingClientRect().top;
+    return scrollPosition + offset / fitScale(container.clientWidth);
+}
+
+// The storyboard editor picked a line: bring it to the top of the screen. Every
+// device does this for itself, and none reports it back, since the editor
+// already shows that line. Lines not in the shot on screen are ignored.
+function seekToCue(cardId, line) {
+    const el = elementForCue(cardId, line);
+    if (!el) return;
+    isSeeking = true;
+    setScrollPosition(positionForElement(el));
+    isSeeking = false;
+    lastTimestamp = null; // keep playing from here on the next frame
+    lastCue = topVisibleCue();
 }
 
 window.addEventListener('resize', layoutStage);
@@ -917,6 +961,8 @@ function handleWebSocketMessage(data) {
         isRemoteUpdate = true;
         applyRemoteControl(data.control, data.value);
         isRemoteUpdate = false;
+    } else if (data.type === 'teleprompter_seek') {
+        seekToCue(data.cue.card_id, data.cue.line);
     } else if (data.type === 'pong') {
         // Connection alive
     }

@@ -164,3 +164,33 @@ class TestTeleprompterCueOverSocket:
 
             # Closing the teleprompter clears the marker
             assert editor.receive_json() == {"type": "teleprompter_cue", "cue": None}
+
+
+@pytest.mark.usefixtures("socket_db")
+class TestTeleprompterSeekOverSocket:
+
+    def test_editor_moves_the_teleprompter(self, client, db, test_user):
+        sb = Storyboard(user_id=test_user.id, title="Seek")
+        db.add(sb)
+        db.commit()
+        token = login_token(client, "testuser", "testpassword123")
+        with client.websocket_connect(f"/ws/storyboard/{sb.id}?token={token}") as editor:
+            with client.websocket_connect(f"/ws/teleprompter/{sb.id}?token={token}") as prompter:
+                prompter.receive_json()  # teleprompter_state
+                prompter.receive_json()  # connection_count
+                editor.send_json({"type": "teleprompter_seek", "card_id": 5, "line": 2})
+                assert prompter.receive_json() == {
+                    "type": "teleprompter_seek", "cue": {"card_id": 5, "line": 2}
+                }
+                assert teleprompter_manager.get_cue(sb.id) == {"card_id": 5, "line": 2}
+
+    def test_seek_without_a_teleprompter_is_ignored(self, client, db, test_user):
+        sb = Storyboard(user_id=test_user.id, title="No prompter")
+        db.add(sb)
+        db.commit()
+        token = login_token(client, "testuser", "testpassword123")
+        with client.websocket_connect(f"/ws/storyboard/{sb.id}?token={token}") as editor:
+            editor.send_json({"type": "teleprompter_seek", "card_id": 5, "line": 2})
+            editor.send_json({"type": "ping"})
+            assert editor.receive_json() == {"type": "pong"}
+        assert teleprompter_manager.get_cue(sb.id) is None

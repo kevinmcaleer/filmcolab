@@ -781,3 +781,55 @@ describe('teleprompter cue', () => {
         assert.equal(socket.sent.filter(m => m.type === 'cue').length, 0);
     });
 });
+
+describe('seeking from the storyboard page', () => {
+    let window;
+    let doc;
+    beforeEach(async () => {
+        window = await loadTeleprompter();
+        doc = window.document;
+        const content = doc.getElementById('teleprompter-content');
+        content.innerHTML = [
+            '<div data-card-id="1" data-line="-1">Scene</div>',
+            '<div data-card-id="3" data-line="0">KEV</div>',
+            '<span data-card-id="3" data-line="2">Hello</span>',
+            '<span data-card-id="3" data-line="4">Again</span>',
+        ].join('');
+        window.eval('renderedCardOrder = [1, 2, 3]');
+    });
+
+    const lineOf = (el) => el && [el.dataset.cardId, el.dataset.line];
+
+    test('finds the rendered line at or before the requested one', () => {
+        assert.deepEqual(lineOf(window.elementForCue(3, 3)), ['3', '2']);
+        assert.deepEqual(lineOf(window.elementForCue(3, 4)), ['3', '4']);
+        assert.deepEqual(lineOf(window.elementForCue(1, -1)), ['1', '-1']);
+    });
+
+    test('a line before any rendered one is the card\'s first', () => {
+        assert.deepEqual(lineOf(window.elementForCue(3, -1)), ['3', '0']);
+    });
+
+    test('a card with no dialogue falls through to the next card', () => {
+        assert.deepEqual(lineOf(window.elementForCue(2, 5)), ['3', '0']);
+    });
+
+    test('a card not on screen is ignored', () => {
+        assert.equal(window.elementForCue(99, 0), null);
+    });
+
+    test('seeking puts the line at the top of the screen without reporting back', () => {
+        const socket = new FakeWebSocket('x');
+        window.ws = socket;
+        window.eval('ws = window.ws; scrollPosition = 100');
+        const container = doc.getElementById('teleprompter-container');
+        Object.defineProperty(container, 'clientWidth', { value: 900, configurable: true });
+        container.getBoundingClientRect = () => ({ top: 0, bottom: 600 });
+        const target = doc.querySelector('[data-line="4"]');
+        target.getBoundingClientRect = () => ({ top: 250, bottom: 290 });
+        window.eval('maxScrollPosition = () => 10000');
+        window.seekToCue(3, 4);
+        assert.equal(window.eval('scrollPosition'), 350);
+        assert.equal(socket.sent.filter(m => m.type === 'cue').length, 0);
+    });
+});

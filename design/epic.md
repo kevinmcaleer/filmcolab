@@ -598,6 +598,17 @@ on a laptop and on a phone on the mirror rig.
   the start of the cued shot plus the same share of its duration as the line's
   share of the shot's lines. The editor only scrolls to the row when the user
   is not typing in it.
+- It works the other way too: clicking a row in the editor, or dragging the
+  playhead along the timeline, moves the highlight and the teleprompter to
+  that line. The page sends `{type: "teleprompter_seek", card_id, line}` on the
+  storyboard socket (`cueForEditorLine` / `cueAtTimelineSeconds` invert the
+  mappings above). The server ignores it unless a teleprompter is open, stores
+  it as the cue, sends `{type: "teleprompter_seek", cue}` to every teleprompter
+  device and `teleprompter_cue` to the storyboard's other editors.
+- Each teleprompter device puts that line (or the last rendered line before
+  it; a card with no dialogue falls through to the next card) at the top of
+  its own screen (`seekToCue`) without reporting a cue back. A line outside
+  the shot currently selected on the teleprompter is ignored.
 
 ## Dialogue Extraction
 The teleprompter extracts dialogue from markdown using these patterns:
