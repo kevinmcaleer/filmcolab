@@ -554,6 +554,14 @@ on a laptop and on a phone on the mirror rig.
 - Positions that arrive within 500 ms of a local action were sent by the
   previous driver before it heard about the jump, and are ignored.
 
+## Teleprompter Controls Bar (Issue #85)
+- The Exit button is the last item of the controls bar rather than a fixed
+  button in the corner. The bar wraps (`flex-wrap: wrap`) and Exit is pushed
+  right on whichever row it lands on, so it never covers Pair phone or the
+  connection indicator. It hides with the bar during playback; Esc still exits.
+- In display mode the tap overlay (Mirror, Controls, Exit) stacks vertically
+  under 360px wide.
+
 ## Late Joiners and Display Mode (Issue #37)
 - The server keeps each teleprompter room's latest `speed`, `fontSize`, `shot`,
   `play`, `mirror` and `position` (`TeleprompterManager.room_state`) and sends

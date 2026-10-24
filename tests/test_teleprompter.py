@@ -85,6 +85,7 @@ class TestTeleprompterMarkup:
         "font-slider",
         "font-value",
         "btn-mirror",
+        "btn-exit",
         "btn-fullscreen",
         "connection-indicator",
         "connection-count",
