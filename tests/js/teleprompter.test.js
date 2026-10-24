@@ -527,6 +527,39 @@ describe('joining a room', () => {
     });
 });
 
+describe('exit button', () => {
+    const css = fs.readFileSync(path.join(__dirname, '../../app/static/css/teleprompter.css'), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '');
+
+    // Declarations of every rule whose selector list includes `selector` exactly
+    function rulesFor(selector) {
+        return [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+            .filter(([, selectors]) => selectors.split(',').map(x => x.trim()).includes(selector))
+            .map(([, , body]) => body);
+    }
+
+    test('Exit is the last item of the controls bar', async () => {
+        const window = await loadTeleprompter();
+        const exit = window.document.querySelector('.btn-exit');
+        assert.equal(exit.parentElement.id, 'controls-panel');
+        assert.equal(window.document.getElementById('controls-panel').lastElementChild, exit);
+    });
+
+    test('Exit is laid out with the bar, not fixed over it', () => {
+        for (const body of rulesFor('.btn-exit')) {
+            assert.doesNotMatch(body, /position\s*:\s*fixed/);
+        }
+        assert.match(rulesFor('.controls-panel').join(''), /flex-wrap\s*:\s*wrap/);
+    });
+
+    test('only the display overlay is fixed to the top-right corner', () => {
+        const topRight = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+            .filter(([, , body]) => /position\s*:\s*fixed/.test(body) && /\btop\s*:/.test(body) && /\bright\s*:\s*1rem/.test(body))
+            .map(([, selectors]) => selectors.trim());
+        assert.deepEqual(topRight, ['.display-overlay']);
+    });
+});
+
 describe('display mode', () => {
     async function loadDisplay(stubs = {}) {
         const window = await loadTeleprompter({

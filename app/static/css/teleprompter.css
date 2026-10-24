@@ -34,8 +34,9 @@ body.show-cursor {
     z-index: 1000;
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 0.75rem 1rem;
     transform: translateY(-100%);
     transition: transform 0.3s ease;
 }
@@ -215,17 +216,10 @@ body.show-cursor {
 }
 
 /* Exit button */
+/* Exit is the bar's last item: pushed right on whichever row it wraps to */
 .btn-exit {
-    position: fixed;
-    top: 1rem;
-    right: 1rem;
-    z-index: 1001;
-    opacity: 0;
-    transition: opacity 0.3s;
-}
-
-body.show-cursor .btn-exit {
-    opacity: 1;
+    margin-left: auto;
+    text-decoration: none;
 }
 
 /* Remote connection indicator */
@@ -272,11 +266,6 @@ body.show-cursor .btn-exit {
     50% { opacity: 0.5; }
 }
 
-/* Add right padding to controls panel to avoid exit button overlap */
-.controls-panel {
-    padding-right: 5rem;
-}
-
 /* Keyboard shortcuts hint */
 .shortcuts-hint {
     position: fixed;
@@ -311,6 +300,14 @@ body.display-mode .shortcuts-hint {
 
 body.display-mode.overlay-revealed .display-overlay {
     display: flex;
+}
+
+/* Very small phones: stack the overlay buttons so they never touch */
+@media (max-width: 359.98px) {
+    .display-overlay {
+        flex-direction: column;
+        align-items: flex-end;
+    }
 }
 
 /* Pair phone dialog */
