@@ -610,10 +610,26 @@ function editStoryboard() {
     });
 }
 
-// Hide owner-only menu items (rename, delete) from collaborators
+// Hide owner-only menu items (rename, archive, delete) from collaborators
 function showOwnerActions() {
     const owner = canManageProject(storyboard);
     document.querySelectorAll('.owner-only').forEach(el => el.closest('li').classList.toggle('d-none', !owner));
+    showArchiveState();
+}
+
+// The Options menu offers Archive or Unarchive to match the project
+function showArchiveState() {
+    const label = document.querySelector('#archive-project-item span');
+    if (label) label.textContent = storyboard.archived_at ? 'Unarchive' : 'Archive';
+}
+
+async function toggleArchiveStoryboard() {
+    try {
+        storyboard = { ...storyboard, ...(await setProjectArchived(storyboard, !storyboard.archived_at)) };
+        showArchiveState();
+    } catch (error) {
+        showFlashMessage(error.message, 'danger');
+    }
 }
 
 async function shareStoryboard() {
@@ -728,9 +744,8 @@ async function exportJSON() {
 }
 
 function deleteStoryboard() {
-    openDeleteProjectModal(storyboard, () => {
-        window.location.href = '/storyboards';
-    });
+    const backToProjects = () => { window.location.href = '/storyboards'; };
+    openDeleteProjectModal(storyboard, backToProjects, backToProjects);
 }
 
 // Escape HTML

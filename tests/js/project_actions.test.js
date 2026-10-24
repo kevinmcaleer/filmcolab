@@ -31,7 +31,16 @@ async function loadChooser(storyboards = [OWNED, SHARED]) {
         const method = options.method || 'GET';
         const body = options.body ? JSON.parse(options.body) : null;
         requests.push([method, endpoint, body]);
-        if (endpoint === '/api/storyboards') return { storyboards: list };
+        if (endpoint.startsWith('/api/storyboards?') || endpoint === '/api/storyboards') {
+            const all = endpoint.includes('include_archived=true');
+            return { storyboards: list.filter(sb => all || !sb.archived_at) };
+        }
+        const archive = endpoint.match(/\/api\/storyboards\/(\d+)\/(archive|unarchive)$/);
+        if (archive) {
+            const sb = list.find(x => x.id === Number(archive[1]));
+            sb.archived_at = archive[2] === 'archive' ? '2026-10-24T22:00:00Z' : null;
+            return { ...sb };
+        }
         const id = Number(endpoint.split('/').pop());
         if (method === 'PUT') return { ...list.find(sb => sb.id === id), ...body };
         if (method === 'DELETE') {
@@ -105,6 +114,52 @@ describe('project chooser', () => {
     });
 });
 
+describe('archiving from the chooser', () => {
+    const ARCHIVED = { id: 3, title: 'Finished', role: 'owner', archived_at: '2026-10-01T00:00:00Z', created_at: '2026-09-01T00:00:00Z' };
+
+    test('archived projects are hidden until Show archived is on, then dimmed', async () => {
+        const { window, doc, requests } = await loadChooser([OWNED, ARCHIVED]);
+        assert.equal(card(doc, 3), null);
+        await window.toggleShowArchived(true);
+        assert.ok(requests.some(([, endpoint]) => endpoint === '/api/storyboards?include_archived=true'));
+        assert.ok(card(doc, 3).classList.contains('storyboard-archived'));
+        assert.match(card(doc, 3).textContent, /Archived/);
+        assert.ok(!card(doc, 1).classList.contains('storyboard-archived'));
+    });
+
+    test('Archive on a card archives it and drops it from the list', async () => {
+        const { window, doc, requests } = await loadChooser();
+        assert.ok(card(doc, 1).querySelector('[title="Archive"]'));
+        await window.archiveStoryboard(1, true);
+        assert.ok(requests.some(([method, endpoint]) => method === 'POST' && endpoint === '/api/storyboards/1/archive'));
+        assert.equal(card(doc, 1), null);
+    });
+
+    test('Unarchive brings it back', async () => {
+        const { window, doc } = await loadChooser([ARCHIVED]);
+        await window.toggleShowArchived(true);
+        assert.ok(card(doc, 3).querySelector('[title="Unarchive"]'));
+        await window.archiveStoryboard(3, false);
+        await window.toggleShowArchived(false);
+        assert.ok(card(doc, 3));
+    });
+
+    test('the delete dialog offers Archive instead, only for unarchived projects', async () => {
+        const { window, doc, requests } = await loadChooser([OWNED, ARCHIVED]);
+        window.deleteStoryboardConfirm(1);
+        const archiveBtn = doc.getElementById('delete-project-archive');
+        assert.ok(!archiveBtn.classList.contains('d-none'));
+        await archiveBtn.onclick();
+        assert.ok(requests.some(([method, endpoint]) => method === 'POST' && endpoint === '/api/storyboards/1/archive'));
+        assert.ok(!requests.some(([method]) => method === 'DELETE'));
+        assert.equal(card(doc, 1), null);
+
+        await window.toggleShowArchived(true);
+        window.deleteStoryboardConfirm(3);
+        assert.ok(archiveBtn.classList.contains('d-none'));
+    });
+});
+
 describe('editor Options menu', () => {
     let window;
     let api;
@@ -128,10 +183,25 @@ describe('editor Options menu', () => {
 
     const hidden = (id) => window.document.getElementById(id).closest('li').classList.contains('d-none');
 
-    test('collaborators do not see Edit Details or Delete', async () => {
+    test('collaborators do not see Edit Details, Archive or Delete', async () => {
         await loadAs('viewer');
         assert.ok(hidden('edit-project-item'));
+        assert.ok(hidden('archive-project-item'));
         assert.ok(hidden('delete-project-item'));
+    });
+
+    test('Archive in the Options menu toggles to Unarchive', async () => {
+        await loadAs('owner');
+        const label = () => window.document.querySelector('#archive-project-item span').textContent;
+        assert.equal(label(), 'Archive');
+        window.apiRequest = async (endpoint, options) => {
+            assert.equal(options.method, 'POST');
+            return { archived_at: endpoint.endsWith('/archive') ? '2026-10-24T22:00:00Z' : null };
+        };
+        await window.toggleArchiveStoryboard();
+        assert.equal(label(), 'Unarchive');
+        await window.toggleArchiveStoryboard();
+        assert.equal(label(), 'Archive');
     });
 
     test('Edit Details renames the project and the page title in place', async () => {
