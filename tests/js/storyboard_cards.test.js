@@ -40,3 +40,44 @@ describe('legacy flat-card view', () => {
         assert.deepEqual(Array.from(window.eval('cards'), c => c.id), [1, 2]);
     });
 });
+
+describe('shot card footer', () => {
+    let window;
+    let doc;
+    beforeEach(async () => {
+        ({ window } = await loadStoryboardPage());
+        doc = window.document;
+    });
+
+    function card(shot) {
+        const el = doc.createElement('div');
+        el.innerHTML = window.createShotCardHTML({ id: 9, card_type: 'shot', parent_card_id: 1, ...shot }, 1);
+        return el;
+    }
+
+    test('shows only the duration', () => {
+        const el = card({ title: 'WIDE SHOT', camera_direction: 'WIDE SHOT', duration: 65 });
+        const meta = el.querySelector('.shot-card-meta');
+        assert.equal(meta.textContent.trim(), '1m 5s');
+        assert.ok(meta.querySelector('.bi-clock'));
+        assert.equal(meta.querySelector('.bi-camera-video'), null);
+    });
+
+    test('the title appears once per card', () => {
+        const el = card({ title: 'WIDE SHOT', camera_direction: 'WIDE SHOT', duration: 4 });
+        assert.equal(el.textContent.split('WIDE SHOT').length - 1, 1);
+    });
+
+    test('a shot with no duration shows the timeline default, muted', () => {
+        const meta = card({ title: 'CLOSE', camera_direction: 'CLOSE' }).querySelector('.shot-card-meta');
+        const span = meta.querySelector('.shot-duration-default');
+        assert.ok(span);
+        assert.equal(span.textContent.trim(), window.formatDuration(window.eval('DEFAULT_SHOT_SECONDS')));
+    });
+
+    test('the missing ! marker badge stays on the image, not in the footer', () => {
+        const el = card({ title: 'Untitled' });
+        assert.ok(el.querySelector('.shot-card-overlay .shot-warning-badge'));
+        assert.equal(el.querySelector('.shot-card-meta .shot-warning-badge'), null);
+    });
+});
