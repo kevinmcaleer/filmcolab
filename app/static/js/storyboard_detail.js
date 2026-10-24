@@ -108,6 +108,9 @@ async function loadCards(forceUpdateMarkdown = false) {
         if (timelineVisible) {
             updateTimeline();
         }
+        if (teleprompterCue) {
+            updateEditorCueLine();
+        }
     } catch (error) {
         console.error('Failed to load cards:', error);
         showFlashMessage('Failed to load cards', 'danger');
@@ -931,6 +934,7 @@ function updateHighlight() {
     const highlight = document.getElementById('markdown-highlight');
     if (!editor || !highlight) return;
     highlight.innerHTML = highlightMarkdown(editor.value);
+    if (teleprompterCue) updateEditorCueLine();
 }
 
 function syncHighlightScroll() {
@@ -939,6 +943,7 @@ function syncHighlightScroll() {
     if (!editor || !highlight) return;
     highlight.scrollTop = editor.scrollTop;
     highlight.scrollLeft = editor.scrollLeft;
+    if (teleprompterCue) updateEditorCueLine();
 }
 
 function initializeMarkdownEditor() {
@@ -1300,13 +1305,29 @@ function parseMarkdownToScenes(markdown) {
 
     let currentCard = null;
     let contentLines = [];
+    let contentLineNumbers = []; // editor line of each entry in contentLines
     let currentDuration = null;
     let lastSceneTitle = null;
+
+    // Editor line of each line of the trimmed content
+    function trimmedSourceLines() {
+        let first = 0;
+        let last = contentLines.length;
+        while (first < last && !contentLines[first].trim()) first++;
+        while (last > first && !contentLines[last - 1].trim()) last--;
+        return contentLineNumbers.slice(first, last);
+    }
+
+    function addContentLine(line, lineNumber) {
+        contentLines.push(line);
+        contentLineNumbers.push(lineNumber);
+    }
 
     // Helper to save current card
     function saveCurrentCard() {
         if (currentCard) {
             currentCard.content = contentLines.join('\n').trim();
+            currentCard.sourceLines = trimmedSourceLines();
             if (currentDuration !== null) {
                 currentCard.duration = currentDuration;
             } else {
@@ -1317,6 +1338,7 @@ function parseMarkdownToScenes(markdown) {
             }
         }
         contentLines = [];
+        contentLineNumbers = [];
         currentDuration = null;
     }
 
@@ -1331,11 +1353,13 @@ function parseMarkdownToScenes(markdown) {
                 cameraDirection: 'SHOT',
                 content: content,
                 duration: calculateDuration(content),
+                sourceLines: trimmedSourceLines(),
                 missingMarker: true
             });
             const sceneCtx = lastSceneTitle ? ` in "${lastSceneTitle}"` : '';
             warnings.push(`Missing ! marker${sceneCtx} — add a shot type (e.g. ! WIDE SHOT) before "${firstLine}"`);
             contentLines = [];
+            contentLineNumbers = [];
         }
     }
 
@@ -1375,7 +1399,8 @@ function parseMarkdownToScenes(markdown) {
                 type: 'scene',
                 cameraDirection: null,
                 content: '',
-                duration: null
+                duration: null,
+                headerLine: i
             };
             continue;
         }
@@ -1389,7 +1414,8 @@ function parseMarkdownToScenes(markdown) {
                 type: 'shot',
                 cameraDirection: cameraDir,
                 content: '',
-                duration: null
+                duration: null,
+                headerLine: i
             };
             continue;
         }
@@ -1410,13 +1436,13 @@ function parseMarkdownToScenes(markdown) {
             if (currentCard.type === 'scene' && trimmedLine) {
                 saveCurrentCard();
                 currentCard = null;
-                contentLines.push(line);
+                addContentLine(line, i);
             } else {
-                contentLines.push(line);
+                addContentLine(line, i);
             }
         } else if (trimmedLine) {
             // Content with no parent card — collect as orphaned
-            contentLines.push(line);
+            addContentLine(line, i);
         }
     }
 
@@ -1538,6 +1564,10 @@ function handleWebSocketMessage(message) {
 
         case 'card_reordered':
             handleCardReordered(message.card_id, message.new_position, message.user_id);
+            break;
+
+        case 'teleprompter_cue':
+            setTeleprompterCue(message.cue);
             break;
 
         case 'pong':
@@ -1900,6 +1930,7 @@ function updateTimeline() {
 
     track.style.width = trackWidth + 'px';
     track.innerHTML = segmentsHtml;
+    updateTimelinePlayhead();
 }
 
 // Scroll to a card in the storyboard view
@@ -2086,6 +2117,147 @@ function flashEditorLine(editor, topOffset, lineHeight) {
 
     wrapper.appendChild(flash);
     setTimeout(() => flash.remove(), 1500);
+}
+
+// ============================================
+// Teleprompter Cue
+// ============================================
+// The teleprompter reports the script line at the top of its screen as
+// {card_id, line}: line is a line of that card's markdown_content, or -1 for
+// the card's heading. It shows here as a playhead on the timeline and a
+// highlighted row in the markdown editor.
+
+let teleprompterCue = null;
+let cueLineCache = { cue: null, markdown: null, cards: null, line: -1 }; // skips re-parsing on scroll
+
+function setTeleprompterCue(cue) {
+    teleprompterCue = cue || null;
+    updateTimelinePlayhead();
+    updateEditorCueLine(true);
+}
+
+function countLines(text) {
+    return text ? text.split('\n').length : 0;
+}
+
+// Seconds into the timeline for a cue: the start of its card, plus the share
+// of the card's duration that comes before the cued line. null if the card is gone.
+function cueTimelineSeconds(cue, sceneList) {
+    if (!cue) return null;
+    let sceneStart = 0;
+    for (const scene of sceneList) {
+        if (scene.id === cue.card_id) return sceneStart;
+        let shotStart = sceneStart;
+        for (const shot of (scene.shots || [])) {
+            const shotDuration = shot.duration || DEFAULT_SHOT_SECONDS;
+            if (shot.id === cue.card_id) {
+                const lineCount = countLines(shot.markdown_content);
+                const fraction = cue.line < 0 || lineCount === 0 ? 0 : Math.min(cue.line / lineCount, 1);
+                return shotStart + fraction * shotDuration;
+            }
+            shotStart += shotDuration;
+        }
+        sceneStart += getSceneDuration(scene);
+    }
+    return null;
+}
+
+// Editor line for a cue, or -1. Cards appear in the editor in the same order
+// as the flat card list, so the cued card's place in that list finds its block.
+function editorLineForCue(cue, markdown) {
+    if (!cue) return -1;
+    const cardIndex = cards.findIndex(c => c.id === cue.card_id);
+    if (cardIndex === -1) return -1;
+    const card = cards[cardIndex];
+    const parsed = parseMarkdownToScenes(markdown).cards[cardIndex];
+    if (!parsed || parsed.type !== card.card_type) {
+        return findCardLineInMarkdown(card);
+    }
+    const contentLine = cue.line >= 0 ? parsed.sourceLines[cue.line] : undefined;
+    if (contentLine !== undefined) return contentLine;
+    return parsed.headerLine ?? (parsed.sourceLines[0] ?? -1);
+}
+
+function updateTimelinePlayhead() {
+    const container = document.getElementById('timeline-container');
+    const track = document.getElementById('timeline-track');
+    if (!container || !track) return;
+
+    let playhead = document.getElementById('timeline-playhead');
+    const seconds = cueTimelineSeconds(teleprompterCue, scenes);
+    if (seconds === null || !timelineVisible) {
+        if (playhead) playhead.hidden = true;
+        return;
+    }
+    if (!playhead) {
+        playhead = document.createElement('div');
+        playhead.id = 'timeline-playhead';
+        playhead.className = 'timeline-playhead';
+        playhead.title = 'Teleprompter position';
+        container.appendChild(playhead);
+    }
+
+    const totalSeconds = getTotalDuration(scenes);
+    const left = track.offsetLeft + (totalSeconds ? seconds / totalSeconds : 0) * track.offsetWidth;
+    playhead.style.left = left + 'px';
+    playhead.hidden = false;
+
+    // Keep the playhead in view as it moves along a zoomed-in timeline
+    if (left < container.scrollLeft || left > container.scrollLeft + container.clientWidth) {
+        container.scrollLeft = Math.max(0, left - container.clientWidth / 3);
+    }
+}
+
+// Highlight the cued row in the editor. With autoScroll, bring it into view
+// unless the user is typing in the editor.
+function updateEditorCueLine(autoScroll = false) {
+    const editor = document.getElementById('markdown-editor');
+    const wrapper = editor && editor.closest('.editor-highlight-wrapper');
+    if (!wrapper) return;
+
+    let band = wrapper.querySelector('.editor-teleprompter-line');
+    if (cueLineCache.cue !== teleprompterCue || cueLineCache.markdown !== editor.value
+        || cueLineCache.cards !== cards) {
+        cueLineCache = {
+            cue: teleprompterCue,
+            markdown: editor.value,
+            cards,
+            line: editorLineForCue(teleprompterCue, editor.value),
+        };
+    }
+    const lineIndex = cueLineCache.line;
+    if (lineIndex === -1) {
+        if (band) band.hidden = true;
+        return;
+    }
+    if (!band) {
+        band = document.createElement('div');
+        band.className = 'editor-teleprompter-line';
+        band.title = 'Teleprompter position';
+        // Behind the highlighted text, so the row stays readable
+        wrapper.insertBefore(band, wrapper.firstChild);
+    }
+
+    const lines = editor.value.split('\n');
+    const charOffset = lines.slice(0, lineIndex).reduce((sum, line) => sum + line.length + 1, 0);
+    const top = measureEditorLineTop(editor, charOffset);
+    const lineHeight = parseFloat(getComputedStyle(editor).lineHeight) || 22.4;
+    // A long line wraps onto several rows; cover them all
+    const nextTop = lineIndex + 1 < lines.length
+        ? measureEditorLineTop(editor, charOffset + lines[lineIndex].length + 1)
+        : top + lineHeight;
+    const height = Math.max(lineHeight, nextTop - top);
+
+    const isTyping = document.activeElement === editor;
+    const outOfView = top < editor.scrollTop || top + height > editor.scrollTop + editor.clientHeight;
+    if (autoScroll && !isTyping && outOfView) {
+        editor.scrollTop = Math.max(0, top - editor.clientHeight / 3);
+        syncHighlightScroll();
+    }
+
+    band.style.top = (top - editor.scrollTop) + 'px';
+    band.style.height = height + 'px';
+    band.hidden = false;
 }
 
 // ============================================

@@ -716,3 +716,68 @@ describe('phone pairing', () => {
         assert.equal(window.document.getElementById('pair-link').textContent, 'http://localhost/x?pair=abc');
     });
 });
+
+describe('teleprompter cue', () => {
+    let window;
+    let doc;
+    beforeEach(async () => {
+        window = await loadTeleprompter();
+        doc = window.document;
+    });
+
+    // Lay out tagged lines at fixed screen positions, the container's top at y=0
+    function layOut(bottoms) {
+        const content = doc.getElementById('teleprompter-content');
+        content.innerHTML = bottoms.map((bottom, i) =>
+            `<div data-card-id="${10 + i}" data-line="${i}"></div>`).join('');
+        [...content.children].forEach((el, i) => {
+            el.getBoundingClientRect = () => ({ top: bottoms[i] - 20, bottom: bottoms[i] });
+        });
+        doc.getElementById('teleprompter-container').getBoundingClientRect = () => ({ top: 0, bottom: 600 });
+    }
+
+    test('dialogue remembers the card and markdown line it came from', () => {
+        const el = parse(window, window.extractDialogueHTML('@KEV\n\nHello there.\nHow are you?', 7));
+        assert.equal(el.querySelector('.character-name').dataset.line, '0');
+        const spans = [...el.querySelectorAll('.dialogue-text [data-line]')];
+        assert.deepEqual(spans.map(s => [s.dataset.cardId, s.dataset.line]), [['7', '2'], ['7', '3']]);
+        assert.equal(el.querySelector('.dialogue-text').textContent, 'Hello there. How are you?');
+    });
+
+    test('dialogue without a card is not tagged', () => {
+        const el = parse(window, window.extractDialogueHTML('@KEV\nHello.'));
+        assert.equal(el.querySelector('[data-line]'), null);
+    });
+
+    test('the top visible line is the first one not scrolled off the top', () => {
+        layOut([-60, -10, 30, 90, 150]);
+        assert.deepEqual({ ...window.topVisibleCue() }, { cardId: 12, line: 2 });
+        layOut([10, 50]);
+        assert.deepEqual({ ...window.topVisibleCue() }, { cardId: 10, line: 0 });
+    });
+
+    test('the driver sends the cue once each time it changes', () => {
+        const socket = new FakeWebSocket('x');
+        window.ws = socket;
+        window.eval('ws = window.ws');
+        layOut([-10, 30]);
+        window.reportCue();
+        window.reportCue();
+        layOut([-10, -5, 30]);
+        window.reportCue();
+        const cues = socket.sent.filter(m => m.type === 'cue');
+        assert.deepEqual(cues, [
+            { type: 'cue', card_id: 11, line: 1 },
+            { type: 'cue', card_id: 12, line: 2 },
+        ]);
+    });
+
+    test('a device that is following does not send the cue', () => {
+        const socket = new FakeWebSocket('x');
+        window.ws = socket;
+        window.eval('ws = window.ws; isDriver = false');
+        layOut([30]);
+        window.reportCue();
+        assert.equal(socket.sent.filter(m => m.type === 'cue').length, 0);
+    });
+});

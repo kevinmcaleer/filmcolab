@@ -81,6 +81,9 @@ async def websocket_endpoint(
     - card_updated: A card was updated
     - card_deleted: A card was deleted
     - card_reordered: A card was moved to a new position
+    - teleprompter_cue: {type, cue: {card_id, line} | null} the script line at
+      the top of the teleprompter (line -1 is the card's heading); null when the
+      last teleprompter closed. Sent on connect too while a teleprompter is open.
     """
     logger.info(f"WebSocket connection attempt for storyboard {storyboard_id}")
 
@@ -117,6 +120,10 @@ async def websocket_endpoint(
         },
         exclude=websocket
     )
+
+    cue = teleprompter_manager.get_cue(storyboard_id)
+    if cue:
+        await websocket.send_json({"type": "teleprompter_cue", "cue": cue})
 
     try:
         while True:
@@ -159,6 +166,9 @@ async def teleprompter_websocket(
       position is the scroll position in virtual px (see teleprompter.js); the
       device that last changed a control sends it on every jump and every
       250 ms while playing
+    - cue: {type: "cue", card_id: int, line: int} the script line now at the
+      top of the driving device's screen; relayed to the storyboard editor as
+      teleprompter_cue
     - ping: {type: "ping"}
 
     Message types received:
@@ -208,9 +218,24 @@ async def teleprompter_websocket(
                     exclude=websocket
                 )
 
+            elif data.get("type") == "cue":
+                cue = teleprompter_manager.record_cue(
+                    storyboard_id, data.get("card_id"), data.get("line")
+                )
+                if cue:
+                    await manager.broadcast(storyboard_id, {"type": "teleprompter_cue", "cue": cue})
+
     except WebSocketDisconnect:
         teleprompter_manager.disconnect(websocket, storyboard_id, user_id)
         await teleprompter_manager.broadcast_connection_count(storyboard_id)
+        await clear_cue_if_closed(storyboard_id)
     except Exception as e:
         logger.error(f"Teleprompter WebSocket error: {e}")
         teleprompter_manager.disconnect(websocket, storyboard_id, user_id)
+        await clear_cue_if_closed(storyboard_id)
+
+
+async def clear_cue_if_closed(storyboard_id: int):
+    """Tell the storyboard editor to drop its marker once no teleprompter is open."""
+    if teleprompter_manager.get_connection_count(storyboard_id) == 0:
+        await manager.broadcast(storyboard_id, {"type": "teleprompter_cue", "cue": None})

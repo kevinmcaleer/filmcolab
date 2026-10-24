@@ -115,3 +115,52 @@ class TestTeleprompterSnapshotOverSocket:
                     assert (state["shot"], state["fontSize"], state["play"], state["position"]) == ("2", 72, True, 640)
         finally:
             teleprompter_manager.room_state.pop(sb.id, None)
+
+
+class TestTeleprompterCue:
+
+    def test_records_an_integer_cue(self, room):
+        assert room.record_cue(1, 12, 3) == {"card_id": 12, "line": 3}
+        assert room.get_cue(1) == {"card_id": 12, "line": 3}
+
+    @pytest.mark.parametrize("card_id, line", [("12", 3), (12, None), (True, 0), (12, 1.5)])
+    def test_ignores_a_malformed_cue(self, room, card_id, line):
+        assert room.record_cue(1, card_id, line) is None
+        assert room.get_cue(1) is None
+
+    @pytest.mark.asyncio
+    async def test_cue_is_cleared_when_the_last_device_leaves(self, room):
+        laptop = FakeSocket()
+        await room.connect(laptop, 1, user_id=1)
+        room.record_cue(1, 12, 3)
+        room.disconnect(laptop, 1, user_id=1)
+        assert room.get_cue(1) is None
+
+
+@pytest.mark.usefixtures("socket_db")
+class TestTeleprompterCueOverSocket:
+
+    def test_cue_reaches_the_storyboard_editor(self, client, db, test_user):
+        sb = Storyboard(user_id=test_user.id, title="Cue")
+        db.add(sb)
+        db.commit()
+        token = login_token(client, "testuser", "testpassword123")
+        with client.websocket_connect(f"/ws/storyboard/{sb.id}?token={token}") as editor:
+            with client.websocket_connect(f"/ws/teleprompter/{sb.id}?token={token}") as prompter:
+                prompter.receive_json()  # teleprompter_state
+                prompter.receive_json()  # connection_count
+                prompter.send_json({"type": "cue", "card_id": 5, "line": 2})
+                assert editor.receive_json() == {
+                    "type": "teleprompter_cue", "cue": {"card_id": 5, "line": 2}
+                }
+
+                # An editor opened later starts with the current cue
+                with client.websocket_connect(f"/ws/storyboard/{sb.id}?token={token}") as late:
+                    assert late.receive_json() == {
+                        "type": "teleprompter_cue", "cue": {"card_id": 5, "line": 2}
+                    }
+                    editor.receive_json()  # user_joined
+                editor.receive_json()  # user_left, as the late editor closes
+
+            # Closing the teleprompter clears the marker
+            assert editor.receive_json() == {"type": "teleprompter_cue", "cue": None}
