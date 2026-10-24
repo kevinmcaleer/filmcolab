@@ -22,7 +22,8 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
   without them).
 - `ALLOWED_ORIGINS` and `APP_BASE_URL` must include the public hostname the
   tunnel serves, or browsers will reject API calls and the teleprompter
-  pairing link will point at the wrong host.
+  pairing link will point at the wrong host. Both default to
+  `https://filmcolab.net`; an `APP_BASE_URL` in the server `.env` overrides it.
 - `UVICORN_WORKERS` must stay at `1` (the default). The collaboration and
   teleprompter WebSocket rooms are held in process memory; with more than
   one worker, a laptop and a phone on the same storyboard can land on

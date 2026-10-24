@@ -342,9 +342,15 @@
 
                         <!-- Right column: thumbnail preview -->
                         <div class="col-md-4">
-                            <label class="form-label">Thumbnail Preview</label>
-                            <div class="card-thumbnail-preview">
+                            <label class="form-label">Thumbnail Preview
+                                <span id="thumbnail-custom-badge" class="badge text-bg-secondary ms-1 d-none">Custom</span>
+                            </label>
+                            <div class="card-thumbnail-preview thumbnail-editor">
                                 <img id="card-thumbnail-preview" src="/api/placeholders/image" alt="Shot preview">
+                                <button type="button" id="thumbnail-edit-btn" class="btn btn-sm btn-light thumbnail-edit-btn"
+                                        onclick="openThumbnailPanel()" aria-controls="thumbnail-panel" aria-expanded="false">
+                                    <i class="bi bi-sliders"></i> Edit
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -355,6 +361,21 @@
                         <div class="form-text">Use markdown formatting. @character for character mentions.</div>
                     </div>
                 </div>
+                <!-- Thumbnail editor: slides in over the right of the modal -->
+                <aside id="thumbnail-panel" class="thumbnail-panel" aria-hidden="true" aria-labelledby="thumbnail-panel-title">
+                    <div class="thumbnail-panel-header">
+                        <h6 id="thumbnail-panel-title" class="mb-0">Thumbnail</h6>
+                        <button type="button" class="btn-close" aria-label="Close thumbnail editor" onclick="closeThumbnailPanel()"></button>
+                    </div>
+                    <div class="thumbnail-panel-preview card-thumbnail-preview">
+                        <img id="thumbnail-panel-preview" src="/api/placeholders/image" alt="Thumbnail preview">
+                    </div>
+                    <div id="thumbnail-controls" class="thumbnail-panel-body"></div>
+                    <div class="thumbnail-panel-footer">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="resetThumbnail()">Reset to shot type</button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="clearThumbnail()">Use camera direction</button>
+                    </div>
+                </aside>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                     <button type="button" class="btn btn-danger" id="delete-card-btn" onclick="deleteCard()" style="display: none;">Delete</button>
@@ -413,6 +434,7 @@
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
 
 <script src="{{ url_for('static', path='/js/project_actions.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/thumbnail_editor.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/sidebar.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/storyboard_detail.js') }}?v={{ app_version }}"></script>
 {% endblock %}

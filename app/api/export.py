@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.models import get_db, User, Storyboard, Card
 from app.api.dependencies import get_current_user
 from app.services.fcpxml_generator import FCPXMLGenerator, FCPXMLCard
-from app.services.placeholder_generator import generate_placeholder
+from app.services.placeholder_layers import card_placeholder
 
 logger = logging.getLogger(__name__)
 
@@ -101,7 +101,7 @@ async def export_fcpxml(
             for i, card in enumerate(cards):
                 # Generate placeholder image
                 placeholder_filename = f"placeholder_{i+1}.png"
-                placeholder_bytes = generate_placeholder(card.camera_direction)
+                placeholder_bytes = card_placeholder(card.placeholder_config, card.camera_direction)
 
                 # Add placeholder to ZIP
                 zip_file.writestr(f"Media/{placeholder_filename}", placeholder_bytes)

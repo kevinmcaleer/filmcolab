@@ -93,6 +93,12 @@ alembic history
   - Created `project_folders` (user_id, name, parent_folder_id, position, timestamps); folders cascade with their user and parent folder
   - Added nullable `storyboards.folder_id` → `project_folders.id` with `ON DELETE SET NULL`, so deleting a folder never deletes a storyboard
   - Uses `batch_alter_table` so the migration also runs on SQLite
+### c4a9e2f7b315 - Add Placeholder Config to Cards
+- **Date**: 2026-10-24
+- **Revision ID**: c4a9e2f7b315 (revises e8c4f2a6d1b7)
+- **Description**: Added `cards.placeholder_config` (JSON) for the layered placeholder generator (Issue #78).
+- **Changes**:
+  - Nullable JSON column; null keeps the picture drawn from `camera_direction`
 
 ## Notes
 

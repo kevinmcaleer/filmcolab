@@ -1,7 +1,7 @@
 """
 Card models.
 """
-from sqlalchemy import Column, Integer, String, DateTime, Text, Enum, ForeignKey, Boolean
+from sqlalchemy import Column, Integer, String, DateTime, Text, Enum, ForeignKey, Boolean, JSON
 from sqlalchemy.orm import relationship, backref
 from sqlalchemy.sql import func
 import enum
@@ -30,6 +30,7 @@ class Card(Base):
     duration = Column(Integer)  # Duration in seconds
     camera_direction = Column(Text)
     dialogue = Column(Text)
+    placeholder_config = Column(JSON)  # PlaceholderConfig; null = picture from camera_direction
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
