@@ -1482,6 +1482,104 @@
     display: block;
 }
 
+/* Thumbnail editor: Edit appears on hover or keyboard focus of the preview */
+.thumbnail-editor {
+    position: relative;
+}
+
+.thumbnail-edit-btn {
+    position: absolute;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.thumbnail-editor:hover .thumbnail-edit-btn,
+.thumbnail-editor:focus-within .thumbnail-edit-btn {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .thumbnail-edit-btn {
+        opacity: 1;
+    }
+}
+
+/* Slide-out panel over the right of the card modal, like an inspector */
+#cardEditorModal .modal-content {
+    overflow: hidden;
+}
+
+.thumbnail-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 300px;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--bs-body-bg, #fff);
+    border-left: 1px solid var(--card-border);
+    box-shadow: -4px 0 12px rgba(0, 0, 0, 0.15);
+    transform: translateX(100%);
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0.2s;
+    z-index: 5;
+}
+
+.thumbnail-panel.open {
+    transform: translateX(0);
+    visibility: visible;
+}
+
+.thumbnail-panel-header,
+.thumbnail-panel-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--card-border);
+}
+
+.thumbnail-panel-footer {
+    border-top: 1px solid var(--card-border);
+    border-bottom: 0;
+    flex-wrap: wrap;
+}
+
+.thumbnail-panel-preview {
+    flex: none;
+    margin: 0.75rem 1rem 0;
+}
+
+.thumbnail-panel-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.75rem 1rem;
+}
+
+.thumbnail-group {
+    margin-bottom: 0.75rem;
+}
+
+.thumbnail-group legend {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--bs-secondary-color, #6c757d);
+    margin-bottom: 0.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .thumbnail-panel {
+        transition: none;
+    }
+}
+
 /* Status Bar */
 .status-bar {
     display: flex;
