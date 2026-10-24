@@ -3,12 +3,24 @@ const { loadPage } = require('./helpers');
 
 const STORYBOARD_ID = 7;
 
+// A cut-down /api/placeholders/options: one control of each type
+const PLACEHOLDER_OPTIONS = {
+    groups: [
+        { group: 'Framing', fields: [{ name: 'framing', label: 'Framing', type: 'select', options: [['wide', 'Wide'], ['medium', 'Medium']] }] },
+        { group: 'People', fields: [{ name: 'people', label: 'People', type: 'number', min: 0, max: 4 }] },
+        { group: 'Background', fields: [{ name: 'sky', label: 'Sky', type: 'toggle' }] },
+        { group: 'Label', fields: [{ name: 'label', label: 'Text overlay', type: 'text', maxlength: 60 }] },
+    ],
+};
+
 // Just enough of the cards API for the editor sync: create, update, delete, hierarchy
 class FakeCardApi {
     constructor() {
         this.cards = [];
         this.nextId = 1;
         this.requests = [];
+        this.placeholderOptions = PLACEHOLDER_OPTIONS;
+        this.placeholderDefaults = { framing: 'medium', people: 1, sky: false, label: null };
     }
 
     hierarchy() {
@@ -42,6 +54,8 @@ class FakeCardApi {
             return null;
         }
         if (endpoint === `/api/storyboards/${STORYBOARD_ID}`) return { id: STORYBOARD_ID, title: 'Test' };
+        if (endpoint === '/api/placeholders/options') return this.placeholderOptions;
+        if (endpoint.startsWith('/api/placeholders/defaults')) return { ...this.placeholderDefaults };
         return null;
     }
 }
@@ -56,7 +70,7 @@ async function loadStoryboardPage() {
     const window = await loadPage({
         template: 'storyboard_detail.html',
         url: `http://localhost/storyboards/${STORYBOARD_ID}`,
-        scripts: ['app.js', 'project_actions.js', 'storyboard_detail.js'],
+        scripts: ['app.js', 'project_actions.js', 'thumbnail_editor.js', 'storyboard_detail.js'],
         // CDN libraries the page expects; the markdown is rendered as plain text here
         stubs: {
             Sortable: FakeSortable,

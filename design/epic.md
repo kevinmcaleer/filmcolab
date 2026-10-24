@@ -798,3 +798,20 @@ The teleprompter extracts dialogue from markdown using these patterns:
   own image for API clients; the FCPXML export uses the same image.
 - Rendering is cached by config (LRU, 256 entries).
 - "MCU" camera directions now map to medium close-up rather than close-up.
+
+## Thumbnail Editor (Issue #79)
+- In the card details modal an **Edit** button appears on hover or keyboard
+  focus of the thumbnail (always on touch screens). It slides out a panel
+  over the right of the modal, like Final Cut Pro's inspector, with its own
+  live preview at the top.
+- `static/js/thumbnail_editor.js` builds the panel from
+  `GET /api/placeholders/options`, so the page never hard-codes options.
+  Controls redraw both previews after a 150ms debounce.
+- **Reset to shot type** loads `GET /api/placeholders/defaults` for the
+  current camera direction; **Use camera direction** drops the custom
+  thumbnail (saved as `placeholder_config: null`).
+- The config is saved with the card form; the storyboard grid then shows it.
+  Shot cards have a picture button that opens the modal with the panel open.
+- Keyboard: focus moves into the panel when it opens, Tab wraps inside it,
+  and Esc closes the panel before the modal (a capture-phase listener stops
+  the key reaching Bootstrap's modal handler). Focus returns to Edit.

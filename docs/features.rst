@@ -225,3 +225,9 @@ Each card can carry its own placeholder settings, drawn in layers:
 
 Cards without their own settings use the picture for their camera
 direction. The Final Cut Pro export uses each card's own image.
+
+To change a card's thumbnail, hover over the preview in the card details
+dialog and click **Edit** (or use the picture button on a shot card). A panel
+slides out with the controls above and a live preview. **Reset to shot type**
+starts again from the camera direction, and **Use camera direction** removes
+the custom thumbnail. Esc closes the panel before the dialog.
