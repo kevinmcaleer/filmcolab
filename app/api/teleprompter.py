@@ -4,9 +4,12 @@ gets a display-only token for that storyboard instead of logging in.
 """
 import logging
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, status
+import segno
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.models import get_db, User, Storyboard, TeleprompterPairing
@@ -23,6 +26,8 @@ router = APIRouter(tags=["teleprompter"])
 class PairingResponse(BaseModel):
     code: str
     url: str
+    absolute_url: str
+    qr_svg: str
     expires_at: datetime
 
 
@@ -46,9 +51,39 @@ def display_url(storyboard_id: int, code: str) -> str:
     return f"/storyboards/{storyboard_id}/teleprompter?mode=display&pair={code}"
 
 
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def public_base_url(request_base_url: str) -> str:
+    """
+    The address a phone should open: APP_BASE_URL, unless that is left at a
+    localhost default, in which case the address the laptop itself used.
+    """
+    configured = settings.APP_BASE_URL.rstrip("/")
+    if urlsplit(configured).hostname in LOCAL_HOSTS:
+        return request_base_url.rstrip("/")
+    return configured
+
+
+def absolute_display_url(base_url: str, storyboard_id: int, code: str) -> str:
+    return base_url + display_url(storyboard_id, code)
+
+
+def qr_code_svg(text: str) -> str:
+    """Inline SVG of a QR code for `text`, drawn here so no CDN is needed."""
+    return segno.make(text, error="m").svg_inline(scale=6, border=2, omitsize=True)
+
+
+PAIRING_UNAVAILABLE = (
+    "Could not save a pairing code. The teleprompter_pairings table may be "
+    "missing: run 'alembic upgrade head' on the server."
+)
+
+
 @router.post("/storyboards/{storyboard_id}/teleprompter/pairing", response_model=PairingResponse)
 async def create_pairing(
     storyboard_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -60,6 +95,26 @@ async def create_pairing(
     """
     await get_user_storyboard(storyboard_id, current_user, db)
 
+    try:
+        pairing = _replace_pairing_code(db, storyboard_id, current_user.id)
+    except SQLAlchemyError:
+        db.rollback()
+        logger.exception(f"Could not issue a teleprompter pairing code for storyboard {storyboard_id}")
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=PAIRING_UNAVAILABLE)
+
+    logger.info(f"Teleprompter pairing code issued for storyboard {storyboard_id} by user {current_user.id}")
+    absolute_url = absolute_display_url(public_base_url(str(request.base_url)), storyboard_id, pairing.code)
+    return PairingResponse(
+        code=pairing.code,
+        url=display_url(storyboard_id, pairing.code),
+        absolute_url=absolute_url,
+        qr_svg=qr_code_svg(absolute_url),
+        expires_at=_utc(pairing.expires_at)
+    )
+
+
+def _replace_pairing_code(db: Session, storyboard_id: int, user_id: int) -> TeleprompterPairing:
+    """Delete the storyboard's unused codes and store a fresh one."""
     db.query(TeleprompterPairing).filter(
         TeleprompterPairing.storyboard_id == storyboard_id,
         TeleprompterPairing.used_at.is_(None)
@@ -67,19 +122,13 @@ async def create_pairing(
 
     pairing = TeleprompterPairing(
         storyboard_id=storyboard_id,
-        created_by_user_id=current_user.id,
+        created_by_user_id=user_id,
         expires_at=datetime.now(timezone.utc) + timedelta(minutes=settings.TELEPROMPTER_PAIRING_MINUTES)
     )
     db.add(pairing)
     db.commit()
     db.refresh(pairing)
-
-    logger.info(f"Teleprompter pairing code issued for storyboard {storyboard_id} by user {current_user.id}")
-    return PairingResponse(
-        code=pairing.code,
-        url=display_url(storyboard_id, pairing.code),
-        expires_at=_utc(pairing.expires_at)
-    )
+    return pairing
 
 
 @router.post("/teleprompter/pair", response_model=DisplayTokenResponse)
