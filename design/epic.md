@@ -713,3 +713,12 @@ The teleprompter extracts dialogue from markdown using these patterns:
   - Duration is divided evenly among caption segments
   - Ensures compliance with FCP caption requirements
 - Header overlay (card metadata) remains as title overlay at top of screen
+
+# Project Organiser (Epic #55)
+
+## Card Actions on Hover (Issue #76)
+- On the project chooser the Rename/Delete buttons (`.storyboard-actions`) are
+  hidden with `opacity: 0` and shown on `.storyboard-card:hover` and
+  `:focus-within`, so they are still reachable with Tab. Using opacity keeps
+  the footer height, so cards do not jump. Touch screens (`hover: none`)
+  always show them.
