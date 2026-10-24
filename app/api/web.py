@@ -1,15 +1,37 @@
 """
 Web page routes for serving HTML templates.
 """
+import hashlib
+from pathlib import Path
+
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from config.settings import settings
 
+STATIC_DIR = Path("app/static")
+
+
+def static_asset_version(static_dir: Path = STATIC_DIR) -> str:
+    """
+    Cache-busting value for ?v= on static asset URLs.
+
+    The app version alone stays the same across most code changes, so browsers
+    kept running old scripts after an update. Adding a fingerprint of the static
+    files' paths, sizes and modification times changes the URLs whenever any of
+    them change.
+    """
+    fingerprint = hashlib.sha256()
+    for path in sorted(p for p in static_dir.rglob("*") if p.is_file()):
+        stat = path.stat()
+        fingerprint.update(f"{path.relative_to(static_dir)}:{stat.st_size}:{stat.st_mtime_ns}\n".encode())
+    return f"{settings.APP_VERSION}-{fingerprint.hexdigest()[:10]}"
+
+
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
-templates.env.globals["app_version"] = settings.APP_VERSION
+templates.env.globals["app_version"] = static_asset_version()
 
 
 @router.get("/", response_class=HTMLResponse)
