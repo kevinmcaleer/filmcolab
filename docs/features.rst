@@ -8,7 +8,9 @@ Storyboards are the central workspace in MarkdownFilm. Each storyboard contains
 cards organized into scenes and shots, providing a visual layout for planning
 film productions.
 
-- Create, edit, and delete storyboards
+- Create, edit, and delete storyboards (on the project chooser the edit and
+  delete buttons appear when you hover over or tab into a card; touch screens
+  always show them)
 - Invite collaborators with role-based access (owner, editor, viewer)
 - Real-time collaborative editing via WebSockets
 
