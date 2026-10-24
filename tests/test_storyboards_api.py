@@ -50,7 +50,7 @@ class TestStoryboardCreate:
             json={"title": "Test"}
         )
         
-        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
     
     def test_free_user_limit_one_storyboard(self, client, auth_headers, db):
         """Test that free user can only create 1 storyboard."""
