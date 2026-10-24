@@ -76,7 +76,8 @@ Configure the following environment variables for production:
    * - ``MAIL_PORT``
      - SMTP port (typically 587)
    * - ``APP_BASE_URL``
-     - Public URL of the application
+     - Public URL of the application (default ``https://filmcolab.net``); the
+       teleprompter QR code and email links use it
    * - ``UVICORN_WORKERS``
      - Number of uvicorn worker processes. Keep at ``1`` (the default):
        WebSocket rooms are in process memory
