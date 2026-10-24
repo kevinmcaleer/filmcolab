@@ -18,6 +18,7 @@ from app.api.storyboard_schemas import (
     PlanLimits
 )
 from app.api.dependencies import get_current_user
+from app.api.folders import get_user_folder
 from config.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -89,6 +90,8 @@ def with_role(storyboard: Storyboard, role: Optional[CollaborationRole]) -> Stor
     """A storyboard response that also says what the current user may do with it."""
     response = StoryboardResponse.model_validate(storyboard)
     response.role = role.value if role else None
+    if role != CollaborationRole.OWNER:
+        response.folder_id = None  # folders belong to the owner
     return response
 
 
@@ -338,6 +341,10 @@ async def update_storyboard(
         storyboard.notes = storyboard_update.notes
     if storyboard_update.is_public is not None:
         storyboard.is_public = storyboard_update.is_public
+    if "folder_id" in storyboard_update.model_fields_set:
+        if storyboard_update.folder_id is not None:
+            get_user_folder(storyboard_update.folder_id, current_user, db)
+        storyboard.folder_id = storyboard_update.folder_id
     
     db.commit()
     db.refresh(storyboard)

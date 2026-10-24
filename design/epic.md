@@ -750,3 +750,24 @@ The teleprompter extracts dialogue from markdown using these patterns:
   `:focus-within`, so they are still reachable with Tab. Using opacity keeps
   the footer height, so cards do not jump. Touch screens (`hover: none`)
   always show them.
+
+## Project Folders (Issue #74)
+- `project_folders` (per user, nestable through `parent_folder_id`) and
+  `storyboards.folder_id` (`ON DELETE SET NULL`), migration `e8c4f2a6d1b7`.
+- API (`app/api/folders.py`): `GET/POST /api/folders`, `PUT /api/folders/{id}`
+  (rename, `position`, or move with `parent_folder_id`; moving into itself or
+  a subfolder is a 400), `DELETE /api/folders/{id}` (deletes its subfolders and
+  moves their storyboards to the root). Other users' folders are 404.
+- `PUT /api/storyboards/{id}` takes `folder_id` (owner only; `null` moves it to
+  the root). List and get responses return `folder_id` only to the owner, so
+  collaborators never see the owner's folders.
+- Chooser (`static/js/project_folders.js`, `static/css/storyboards.css`): a
+  260px collapsible left panel with **New folder** and a tree of folders and
+  project leaves. *All projects* shows every project (owned and shared) and is
+  the drop target for "no folder"; a folder shows only the projects directly
+  in it; *Shared with me* lists other people's projects and cannot be filed.
+  Projects move by native drag and drop (cards and tree entries carry
+  `data-project-id`) or **Move to folder** (touch-friendly). The selected node
+  and collapsed state live in `localStorage['project_chooser_prefs']`.
+- The chooser loads up to 100 projects in one request to build the tree.
+- Archived projects stay hidden in every folder unless **Show archived** is on.

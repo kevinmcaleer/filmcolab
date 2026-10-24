@@ -21,7 +21,7 @@ async function loadChooser(storyboards = [OWNED, SHARED]) {
     const window = await loadPage({
         template: 'storyboards.html',
         url: 'http://localhost/storyboards',
-        scripts: ['app.js', 'project_actions.js', 'storyboards.js'],
+        scripts: ['app.js', 'project_actions.js', 'project_folders.js', 'storyboards.js'],
         stubs: { bootstrap },
         setup: (w) => w.localStorage.setItem('auth_token', 'test-token'),
     });
@@ -31,6 +31,7 @@ async function loadChooser(storyboards = [OWNED, SHARED]) {
         const method = options.method || 'GET';
         const body = options.body ? JSON.parse(options.body) : null;
         requests.push([method, endpoint, body]);
+        if (endpoint === '/api/folders') return { folders: [] };
         if (endpoint.startsWith('/api/storyboards?') || endpoint === '/api/storyboards') {
             const all = endpoint.includes('include_archived=true');
             return { storyboards: list.filter(sb => all || !sb.archived_at) };
@@ -83,7 +84,7 @@ describe('project chooser', () => {
         assert.deepEqual(requests.at(-1), ['PUT', '/api/storyboards/1', { title: 'Robot arm build', description: 'Episode 3' }]);
         assert.deepEqual(bootstrap.events.at(-1), ['hide', 'editProjectModal']);
         assert.match(card(doc, 1).querySelector('.card-title').textContent, /Robot arm build/);
-        assert.equal(requests.filter(([, endpoint]) => endpoint === '/api/storyboards').length, 1, 'no reload');
+        assert.equal(requests.filter(([, endpoint]) => endpoint.startsWith('/api/storyboards?')).length, 1, 'no reload');
     });
 
     test('a refused rename keeps the modal open and shows the reason', async () => {
@@ -121,7 +122,7 @@ describe('archiving from the chooser', () => {
         const { window, doc, requests } = await loadChooser([OWNED, ARCHIVED]);
         assert.equal(card(doc, 3), null);
         await window.toggleShowArchived(true);
-        assert.ok(requests.some(([, endpoint]) => endpoint === '/api/storyboards?include_archived=true'));
+        assert.ok(requests.some(([, endpoint]) => endpoint === '/api/storyboards?page_size=100&include_archived=true'));
         assert.ok(card(doc, 3).classList.contains('storyboard-archived'));
         assert.match(card(doc, 3).textContent, /Archived/);
         assert.ok(!card(doc, 1).classList.contains('storyboard-archived'));

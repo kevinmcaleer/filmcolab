@@ -25,6 +25,8 @@ class StoryboardUpdate(BaseModel):
     description: Optional[str] = None
     notes: Optional[str] = None
     is_public: Optional[bool] = None
+    # The owner's folder; send null to move it back to the root
+    folder_id: Optional[int] = None
 
 
 class StoryboardResponse(StoryboardBase):
@@ -37,6 +39,8 @@ class StoryboardResponse(StoryboardBase):
     # knows whether to offer owner-only actions such as rename and delete
     role: Optional[str] = None
     archived_at: Optional[datetime] = None
+    # The owner's folder, or None at the root (always None for shared storyboards)
+    folder_id: Optional[int] = None
     
     class Config:
         from_attributes = True

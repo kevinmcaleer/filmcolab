@@ -29,6 +29,14 @@ The **My Storyboards** page lists every project you own or collaborate on.
   **Unarchive** button. The delete dialog offers **Archive instead**, and the
   editor's Options menu has Archive/Unarchive too. Archived projects still
   open from a link and still count towards your plan's storyboard limit.
+- **Folders** sit in a panel on the left: a tree of your folders with their
+  projects, plus *Shared with me* for projects other people own. Click a
+  folder to show its projects; *All projects* shows everything. **New
+  folder** creates one inside the selected folder; hover a folder to rename
+  it inline or delete it (its projects move back to *All projects*, nothing is
+  deleted). Drag a project card or tree entry onto a folder to file it, drag a
+  folder onto another to nest it, or use **Move to folder** on a card. The
+  panel can be collapsed, and the chooser remembers your folder and panel.
 - Rename, archive and delete are owner-only. Shared projects show your role (editor or
   viewer) instead, and the editor hides those menu items from collaborators.
 

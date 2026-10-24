@@ -31,6 +31,8 @@ class Storyboard(Base):
     last_accessed_at = Column(DateTime(timezone=True), server_default=func.now())
     # Set when the owner archives it: hidden from the project chooser by default
     archived_at = Column(DateTime(timezone=True), nullable=True)
+    # The owner's folder on the project chooser; NULL means the root
+    folder_id = Column(Integer, ForeignKey("project_folders.id", ondelete="SET NULL"), nullable=True, index=True)
 
     # Relationships
     owner = relationship("User", back_populates="storyboards")

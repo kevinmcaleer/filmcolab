@@ -1,0 +1,254 @@
+const { test, describe, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadPage } = require('./helpers');
+
+function fakeBootstrap() {
+    const events = [];
+    const instance = (el) => ({
+        show: () => events.push(['show', el.id]),
+        hide: () => events.push(['hide', el.id]),
+    });
+    return { events, Modal: { getOrCreateInstance: instance, getInstance: instance } };
+}
+
+// Just enough of the storyboards and folders API for the chooser
+class FakeApi {
+    constructor() {
+        this.storyboards = [
+            { id: 1, title: 'Robot build', role: 'owner', folder_id: 10, created_at: '2026-10-01T00:00:00Z' },
+            { id: 2, title: 'NAS review', role: 'owner', folder_id: null, created_at: '2026-10-02T00:00:00Z' },
+            { id: 3, title: 'Arm tutorial', role: 'owner', folder_id: 11, created_at: '2026-10-03T00:00:00Z' },
+            { id: 4, title: 'Guest edit', role: 'editor', folder_id: null, created_at: '2026-10-04T00:00:00Z' },
+        ];
+        this.folders = [
+            { id: 10, name: 'YouTube', parent_folder_id: null, position: 0 },
+            { id: 11, name: 'Robots', parent_folder_id: 10, position: 0 },
+        ];
+        this.nextId = 20;
+        this.requests = [];
+    }
+
+    async request(endpoint, options = {}) {
+        const method = options.method || 'GET';
+        const body = options.body ? JSON.parse(options.body) : null;
+        this.requests.push([method, endpoint, body]);
+        if (endpoint === '/api/folders' && method === 'GET') return { folders: this.folders.map(f => ({ ...f })) };
+        if (endpoint === '/api/folders' && method === 'POST') {
+            const folder = { id: this.nextId++, position: 0, ...body };
+            this.folders.push(folder);
+            return { ...folder };
+        }
+        if (endpoint.startsWith('/api/storyboards?')) return { storyboards: this.storyboards.map(s => ({ ...s })) };
+        const folderMatch = endpoint.match(/^\/api\/folders\/(\d+)$/);
+        if (folderMatch) {
+            const id = Number(folderMatch[1]);
+            if (method === 'PUT') {
+                const folder = this.folders.find(f => f.id === id);
+                Object.assign(folder, body);
+                return { ...folder };
+            }
+            if (method === 'DELETE') {
+                this.folders = this.folders.filter(f => f.id !== id && f.parent_folder_id !== id);
+                this.storyboards.forEach(s => { if (!this.folders.some(f => f.id === s.folder_id)) s.folder_id = null; });
+                return null;
+            }
+        }
+        const sbMatch = endpoint.match(/^\/api\/storyboards\/(\d+)$/);
+        if (sbMatch && method === 'PUT') {
+            const sb = this.storyboards.find(s => s.id === Number(sbMatch[1]));
+            Object.assign(sb, body);
+            return { ...sb };
+        }
+        throw new Error(`Unexpected ${method} ${endpoint}`);
+    }
+}
+
+async function loadChooser({ prefs } = {}) {
+    const api = new FakeApi();
+    const bootstrap = fakeBootstrap();
+    const window = await loadPage({
+        template: 'storyboards.html',
+        url: 'http://localhost/storyboards',
+        scripts: ['app.js', 'project_actions.js', 'project_folders.js', 'storyboards.js'],
+        stubs: { bootstrap },
+        setup: (w) => {
+            w.localStorage.setItem('auth_token', 'test-token');
+            if (prefs) w.localStorage.setItem('project_chooser_prefs', JSON.stringify(prefs));
+        },
+    });
+    window.apiRequest = (endpoint, options) => api.request(endpoint, options);
+    window.showFlashMessage = () => {};
+    // The page bootstrap (DOMContentLoaded) does not run under loadPage
+    window.readFolderPrefs();
+    window.applyFolderPanelState();
+    window.setupFolderDragAndDrop();
+    await window.loadStoryboards();
+    return { window, doc: window.document, api, bootstrap };
+}
+
+const cardIds = (doc) => [...doc.querySelectorAll('#storyboards-container .storyboard-card')].map(c => Number(c.dataset.storyboardId));
+const row = (doc, key) => doc.querySelector(typeof key === 'number' ? `.folder-row[data-folder-id="${key}"]` : `.folder-row[onclick="selectFolder('${key}')"]`);
+
+describe('folder tree', () => {
+    test('shows folders nested with their projects, and shared projects apart', async () => {
+        const { doc } = await loadChooser();
+        const youtube = doc.querySelector('[data-folder-node="10"]');
+        assert.match(youtube.querySelector('.folder-name').textContent, /YouTube/);
+        const robots = youtube.querySelector('[data-folder-node="11"]');
+        assert.ok(robots, 'Robots is nested inside YouTube');
+        assert.match(robots.textContent, /Arm tutorial/);
+        assert.match(youtube.querySelector(':scope > ul > .project-leaf').textContent, /Robot build/);
+        assert.match(row(doc, 'shared').parentElement.textContent, /Guest edit/);
+        assert.doesNotMatch(youtube.textContent, /Guest edit/);
+    });
+
+    test('All projects shows every card; a folder shows only its own projects', async () => {
+        const { window, doc } = await loadChooser();
+        assert.deepEqual(cardIds(doc), [1, 2, 3, 4]);
+        window.selectFolder(10);
+        assert.deepEqual(cardIds(doc), [1]);
+        assert.equal(doc.getElementById('folder-heading').textContent, 'YouTube');
+        assert.ok(row(doc, 10).classList.contains('active'));
+        window.selectFolder('shared');
+        assert.deepEqual(cardIds(doc), [4]);
+    });
+
+    test('the selected folder and collapsed panel are remembered', async () => {
+        const first = await loadChooser();
+        first.window.selectFolder(11);
+        first.window.toggleFolderPanel();
+        const saved = JSON.parse(first.window.localStorage.getItem('project_chooser_prefs'));
+        assert.deepEqual(saved, { selectedFolder: 11, collapsed: true });
+
+        const { doc } = await loadChooser({ prefs: saved });
+        assert.deepEqual(cardIds(doc), [3]);
+        assert.ok(doc.getElementById('chooser-layout').classList.contains('folders-collapsed'));
+    });
+
+    test('a remembered folder that no longer exists falls back to All projects', async () => {
+        const { doc } = await loadChooser({ prefs: { selectedFolder: 999 } });
+        assert.deepEqual(cardIds(doc), [1, 2, 3, 4]);
+    });
+
+    test('an empty folder says how to fill it', async () => {
+        const { window, doc, api } = await loadChooser();
+        api.storyboards.find(s => s.id === 1).folder_id = null;
+        await window.loadStoryboards();
+        window.selectFolder(10);
+        assert.equal(doc.getElementById('folder-empty').style.display, 'block');
+        assert.equal(doc.getElementById('storyboards-container').style.display, 'none');
+    });
+
+    test('folder and project names are escaped', async () => {
+        const { window, doc, api } = await loadChooser();
+        api.folders[0].name = '<img src=x>';
+        api.storyboards[1].title = '<img src=y>';
+        await window.loadStoryboards();
+        assert.equal(doc.querySelector('#folder-tree img'), null);
+    });
+});
+
+describe('managing folders', () => {
+    function typeInto(window, input, text, key = 'Enter') {
+        input.value = text;
+        input.dispatchEvent(new window.KeyboardEvent('keydown', { key }));
+    }
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+    test('New folder is created inside the selected folder', async () => {
+        const { window, doc, api } = await loadChooser();
+        window.selectFolder(10);
+        window.startNewFolder();
+        const input = doc.querySelector('.folder-group[data-parent="10"] .folder-name-input');
+        assert.ok(input, 'inline name field inside YouTube');
+        typeInto(window, input, ' Shorts ');
+        await settle();
+        assert.deepEqual(api.requests.at(-1), ['POST', '/api/folders', { name: 'Shorts', parent_folder_id: 10 }]);
+        assert.match(doc.querySelector('[data-folder-node="10"]').textContent, /Shorts/);
+    });
+
+    test('New folder goes to the top level when All projects is selected; Escape cancels', async () => {
+        const { window, doc, api } = await loadChooser();
+        window.startNewFolder();
+        const input = doc.querySelector('.folder-group[data-parent=""] .folder-name-input');
+        typeInto(window, input, 'Ignored', 'Escape');
+        await settle();
+        assert.ok(!api.requests.some(([method]) => method === 'POST'));
+        assert.equal(doc.querySelector('.folder-name-input'), null);
+    });
+
+    test('a folder is renamed inline', async () => {
+        const { window, doc, api } = await loadChooser();
+        window.startRenameFolder(11);
+        const input = doc.querySelector('.folder-row[data-folder-id="11"] .folder-name-input');
+        assert.equal(input.value, 'Robots');
+        typeInto(window, input, 'Robot arms');
+        await settle();
+        assert.deepEqual(api.requests.at(-1), ['PUT', '/api/folders/11', { name: 'Robot arms' }]);
+        assert.match(row(doc, 11).textContent, /Robot arms/);
+    });
+
+    test('deleting a folder confirms first, then its projects return to All projects', async () => {
+        const { window, doc, api, bootstrap } = await loadChooser();
+        window.selectFolder(10);
+        window.confirmDeleteFolder(10);
+        assert.equal(doc.getElementById('delete-folder-name').textContent, 'YouTube');
+        assert.deepEqual(bootstrap.events, [['show', 'deleteFolderModal']]);
+        await doc.getElementById('delete-folder-confirm').onclick();
+        assert.ok(api.requests.some(([method, endpoint]) => method === 'DELETE' && endpoint === '/api/folders/10'));
+        assert.equal(doc.querySelector('[data-folder-node="10"]'), null);
+        assert.deepEqual(cardIds(doc), [1, 2, 3, 4], 'back on All projects with nothing lost');
+    });
+});
+
+describe('moving projects', () => {
+    function dropOn(window, target, data) {
+        const event = new window.Event('drop', { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'dataTransfer', { value: { getData: (type) => data[type] || '' } });
+        target.dispatchEvent(event);
+    }
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+    test('dropping a project card on a folder moves it there', async () => {
+        const { window, doc, api } = await loadChooser();
+        dropOn(window, row(doc, 11), { 'application/x-filmcolab-project': '2' });
+        await settle();
+        assert.deepEqual(api.requests.at(-1), ['PUT', '/api/storyboards/2', { folder_id: 11 }]);
+        window.selectFolder(11);
+        assert.deepEqual(cardIds(doc), [2, 3]);
+    });
+
+    test('dropping on All projects moves it to the top level', async () => {
+        const { window, doc, api } = await loadChooser();
+        dropOn(window, row(doc, 'all'), { 'application/x-filmcolab-project': '1' });
+        await settle();
+        assert.deepEqual(api.requests.at(-1), ['PUT', '/api/storyboards/1', { folder_id: null }]);
+    });
+
+    test('dropping a folder on another folder nests it', async () => {
+        const { window, doc, api } = await loadChooser();
+        await window.createFolder('Archive', null);
+        dropOn(window, row(doc, 20), { 'application/x-filmcolab-folder': '10' });
+        await settle();
+        assert.deepEqual(api.requests.at(-1), ['PUT', '/api/folders/10', { parent_folder_id: 20 }]);
+        assert.ok(doc.querySelector('[data-folder-node="20"] [data-folder-node="10"]'));
+    });
+
+    test('only owned projects can be dragged', async () => {
+        const { doc } = await loadChooser();
+        assert.equal(doc.querySelector('.storyboard-card[data-storyboard-id="1"]').getAttribute('draggable'), 'true');
+        assert.equal(doc.querySelector('.storyboard-card[data-storyboard-id="4"]').getAttribute('draggable'), null);
+        assert.equal(row(doc, 'shared').dataset.dropFolder, undefined, 'Shared with me is not a drop target');
+    });
+
+    test('Move to folder lists nested folders and moves the project', async () => {
+        const { window, doc, api, bootstrap } = await loadChooser();
+        window.openMoveProjectModal(2);
+        const select = doc.getElementById('move-project-folder');
+        assert.deepEqual([...select.options].map(o => o.textContent), ['All projects (no folder)', 'YouTube', '  Robots']);
+        assert.deepEqual(bootstrap.events, [['show', 'moveProjectModal']]);
+        select.value = '10';
+        await doc.getElementById('move-project-confirm').onclick();
+        assert.deepEqual(api.requests.at(-1), ['PUT', '/api/storyboards/2', { folder_id: 10 }]);
+    });
+});

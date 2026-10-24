@@ -90,11 +90,26 @@ Table storyboards {
   updated_at timestamp [default: `now()`]
   last_accessed_at timestamp [default: `now()`, note: 'Updated when storyboard is viewed, used for sorting dashboard']
   archived_at timestamptz [note: 'Set when the owner archives it; archived storyboards are hidden from the project chooser by default but still count towards plan limits']
+  folder_id integer [ref: > project_folders.id, note: 'The owner\'s folder on the project chooser; NULL is the root. ON DELETE SET NULL']
 
   Indexes {
     user_id
     (user_id, created_at)
     last_accessed_at
+  }
+}
+
+Table project_folders {
+  id integer [primary key, increment]
+  user_id integer [ref: > users.id, not null, note: 'Folders are per user. ON DELETE CASCADE']
+  name varchar(255) [not null]
+  parent_folder_id integer [ref: > project_folders.id, note: 'NULL at the top level. ON DELETE CASCADE (the API also moves the storyboards inside back to the root)']
+  position integer [not null, default: 0]
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
+
+  Indexes {
+    user_id
   }
 }
 
