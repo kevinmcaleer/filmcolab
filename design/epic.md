@@ -45,6 +45,8 @@ API Endpoints should have a decorator with the plan type required to access that
 
 The code should run in an docker container for easy deployment, with the codebase mounted as a volume for easy updates without rebuilding the container every time.
 
+The compose stack (`app` + `cloudflared`) runs migrations on container start (`scripts/docker-entrypoint.sh` creates an empty database from the models and stamps it, or runs `alembic upgrade head` on an existing one), and runs a single uvicorn worker because the WebSocket rooms for collaboration and the teleprompter remote are held in process memory. See `design/deployment_tasks.md`.
+
 The Markdown code editor should be an optional part of the screen, with a slide out panel or similar, so users can focus on the storyboard cards when needed.
 
 The Markdown code should have syntax highlighting for easy reading and writing.
