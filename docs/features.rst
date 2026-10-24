@@ -211,3 +211,17 @@ Placeholder Images
 Generate grey outline placeholder images for storyboard cards, similar to the
 Final Cut Pro placeholder generator. Provides visual reference for shot
 composition before actual footage is available.
+
+Each card can carry its own placeholder settings, drawn in layers:
+
+- **Framing**: wide, medium, medium close-up, close-up, extreme close-up,
+  two shot, over the shoulder, point of view
+- **People**: 0 to 4, with a neutral, male or female figure
+- **Background**: interior, exterior, studio or none, with an optional sky
+- **Camera**: eye level, high, low or aerial angle, and a pan, tilt, dolly
+  or zoom arrow
+- **Orientation**: landscape 16:9, portrait 9:16 or square
+- **Label**: a text overlay of up to 60 characters
+
+Cards without their own settings use the picture for their camera
+direction. The Final Cut Pro export uses each card's own image.

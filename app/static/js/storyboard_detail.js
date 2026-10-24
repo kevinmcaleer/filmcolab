@@ -196,9 +196,25 @@ function createSceneMarkerElement(scene, number) {
     return marker;
 }
 
+// Base64url JSON, as /api/placeholders/image?config= expects
+function encodePlaceholderConfig(config) {
+    const bytes = new TextEncoder().encode(JSON.stringify(config));
+    let binary = '';
+    bytes.forEach(b => { binary += String.fromCharCode(b); });
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+// A card's thumbnail: its own placeholder config, else the picture for its camera direction
+function placeholderImageUrl(card) {
+    if (card.placeholder_config) {
+        return `/api/placeholders/image?config=${encodePlaceholderConfig(card.placeholder_config)}`;
+    }
+    return `/api/placeholders/image${card.camera_direction ? `?camera_direction=${encodeURIComponent(card.camera_direction)}` : ''}`;
+}
+
 // Create shot card HTML
 function createShotCardHTML(shot, number) {
-    const placeholderUrl = `/api/placeholders/image${shot.camera_direction ? `?camera_direction=${encodeURIComponent(shot.camera_direction)}` : ''}`;
+    const placeholderUrl = placeholderImageUrl(shot);
     const contentPreview = shot.markdown_content ? renderMarkdown(shot.markdown_content) : '';
     const missingCameraDir = shot.card_type === 'shot' && !shot.camera_direction;
     const sceneId = shot.parent_card_id || (scenes.find(s => (s.shots || []).some(sh => sh.id === shot.id)) || {}).id;

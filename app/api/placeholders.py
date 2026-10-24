@@ -3,13 +3,21 @@ Placeholder image API endpoints.
 """
 import logging
 from typing import Optional
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.responses import Response
+from pydantic import ValidationError
 
 from app.services.placeholder_generator import (
     generate_placeholder,
     get_available_shot_types,
     normalize_shot_type
+)
+from app.services.placeholder_layers import (
+    OPTION_GROUPS,
+    PlaceholderConfig,
+    config_from_camera_direction,
+    decode_config,
+    render_placeholder,
 )
 
 logger = logging.getLogger(__name__)
@@ -17,28 +25,63 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/placeholders", tags=["placeholders"])
 
 
+PNG_HEADERS = {"Cache-Control": "public, max-age=86400"}  # Cache for 24 hours
+
+
+def png_response(image_bytes: bytes) -> Response:
+    return Response(content=image_bytes, media_type="image/png", headers=PNG_HEADERS)
+
+
+def parse_config(encoded: str) -> PlaceholderConfig:
+    """Decode a ?config= value, turning bad input into a 422."""
+    try:
+        return decode_config(encoded)
+    except (ValueError, ValidationError) as error:
+        logger.info("Rejected placeholder config: %s", error)
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="config is not a valid placeholder config"
+        )
+
+
 @router.get("/image")
 async def get_placeholder_image(
-    camera_direction: Optional[str] = Query(None, description="Camera direction or shot type")
+    camera_direction: Optional[str] = Query(None, description="Camera direction or shot type"),
+    config: Optional[str] = Query(None, description="Base64url JSON PlaceholderConfig (layered image)")
 ):
     """
-    Generate a placeholder image based on camera direction.
+    Generate a placeholder image.
+
+    With ``config`` the layered generator draws exactly that config; otherwise
+    the classic image for the camera direction is returned.
 
     Args:
         camera_direction: The camera direction (e.g., "WIDE SHOT", "CLOSE UP", "OTS")
+        config: An encoded PlaceholderConfig (see /api/placeholders/options)
 
     Returns:
         PNG image
     """
-    image_bytes = generate_placeholder(camera_direction)
+    if config:
+        return png_response(render_placeholder(parse_config(config)))
+    return png_response(generate_placeholder(camera_direction))
 
-    return Response(
-        content=image_bytes,
-        media_type="image/png",
-        headers={
-            "Cache-Control": "public, max-age=86400",  # Cache for 24 hours
-        }
-    )
+
+@router.get("/options")
+async def list_placeholder_options():
+    """
+    The controls of the layered placeholder generator, grouped for the editor,
+    with the default config.
+    """
+    return {"groups": OPTION_GROUPS, "defaults": PlaceholderConfig().model_dump()}
+
+
+@router.get("/defaults", response_model=PlaceholderConfig)
+async def placeholder_defaults(
+    camera_direction: Optional[str] = Query(None, description="Camera direction to start from")
+):
+    """The config a card starts with for its camera direction (used by Reset)."""
+    return config_from_camera_direction(camera_direction)
 
 
 @router.get("/types")
