@@ -92,14 +92,14 @@ function renderStoryboards() {
                         <small class="text-muted">
                             <i class="bi bi-calendar"></i> ${formatDate(sb.created_at)}
                         </small>
-                        <div class="btn-group storyboard-actions">
-                            <button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); editStoryboardModal(${sb.id})" title="Edit">
+                        ${canManageProject(sb) ? `<div class="btn-group storyboard-actions">
+                            <button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); editStoryboardModal(${sb.id})" title="Rename" aria-label="Rename ${escapeHtml(sb.title)}">
                                 <i class="bi bi-pencil"></i>
                             </button>
-                            <button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation(); deleteStoryboardConfirm(${sb.id})" title="Delete">
+                            <button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation(); deleteStoryboardConfirm(${sb.id})" title="Delete" aria-label="Delete ${escapeHtml(sb.title)}">
                                 <i class="bi bi-trash"></i>
                             </button>
-                        </div>
+                        </div>` : `<span class="badge text-bg-light" title="Shared with you">${escapeHtml(sb.role || 'shared')}</span>`}
                     </div>
                 </div>
             </div>
@@ -158,23 +158,21 @@ if (window.location.pathname === '/storyboards/new') {
     });
 }
 
-// Delete storyboard
-async function deleteStoryboardConfirm(id) {
-    if (!confirm('Are you sure you want to delete this storyboard? This cannot be undone.')) {
-        return;
-    }
-    
-    try {
-        await apiRequest(`/api/storyboards/${id}`, {
-            method: 'DELETE'
-        });
-        
-        showFlashMessage('Storyboard deleted successfully', 'success');
-        await loadStoryboards();
-    } catch (error) {
-        console.error('Failed to delete storyboard:', error);
-        showFlashMessage('Failed to delete storyboard', 'danger');
-    }
+function findStoryboard(id) {
+    return storyboards.find(sb => sb.id === id);
+}
+
+// Rename a project from its card, updating the card in place
+function editStoryboardModal(id) {
+    openEditProjectModal(findStoryboard(id), (updated) => {
+        Object.assign(findStoryboard(id), updated);
+        renderStoryboards();
+    });
+}
+
+// Delete a project after confirming in a modal, then reload the list
+function deleteStoryboardConfirm(id) {
+    openDeleteProjectModal(findStoryboard(id), loadStoryboards);
 }
 
 // Escape HTML to prevent XSS

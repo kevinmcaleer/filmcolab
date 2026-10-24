@@ -694,3 +694,18 @@ The teleprompter extracts dialogue from markdown using these patterns:
   - Duration is divided evenly among caption segments
   - Ensures compliance with FCP caption requirements
 - Header overlay (card metadata) remains as title overlay at top of screen
+
+# Project Organiser (Epic #55)
+
+## Rename and Delete Projects (Issue #75)
+- `GET /api/storyboards`, `GET /api/storyboards/{id}` and `PUT /api/storyboards/{id}`
+  return `role` (`owner`, `editor` or `viewer`): the current user's role on each
+  storyboard, looked up for the whole list in one query (`list_roles`).
+- `partials/project_modals.html` holds the *Edit project* and *Delete project*
+  modals; `static/js/project_actions.js` drives them (`openEditProjectModal`,
+  `openDeleteProjectModal`, `canManageProject`). The project chooser and the
+  editor both include them.
+- The chooser shows Rename/Delete only when `role == "owner"` and a role badge
+  otherwise. The editor's Options menu hides Edit Details and Delete
+  (`.owner-only`) from collaborators. The API still enforces owner-only on
+  `PUT` and `DELETE` (403).

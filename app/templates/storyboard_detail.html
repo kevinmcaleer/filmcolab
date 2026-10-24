@@ -44,13 +44,13 @@
                 <i class="bi bi-gear"></i> Options
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
-                <li><a class="dropdown-item" href="#" onclick="editStoryboard()"><i class="bi bi-pencil"></i> Edit Details</a></li>
+                <li><a class="dropdown-item owner-only" href="#" id="edit-project-item" onclick="editStoryboard()"><i class="bi bi-pencil"></i> Edit Details</a></li>
                 <li><a class="dropdown-item" href="#" onclick="shareStoryboard()"><i class="bi bi-share"></i> Share</a></li>
                 <li><hr class="dropdown-divider"></li>
                 <li><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Export to Final Cut Pro</a></li>
                 <li><a class="dropdown-item" href="#" onclick="exportJSON()"><i class="bi bi-filetype-json"></i> Export to JSON</a></li>
                 <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item text-danger" href="#" onclick="deleteStoryboard()"><i class="bi bi-trash"></i> Delete</a></li>
+                <li><a class="dropdown-item text-danger owner-only" href="#" id="delete-project-item" onclick="deleteStoryboard()"><i class="bi bi-trash"></i> Delete</a></li>
             </ul>
         </div>
     </div>
@@ -397,6 +397,8 @@
         </div>
     </div>
 </div>
+
+{% include "partials/project_modals.html" %}
 {% endblock %}
 
 {% block extra_js %}
@@ -407,5 +409,6 @@
 <!-- Sortable.js for drag-and-drop -->
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
 
+<script src="{{ url_for('static', path='/js/project_actions.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/storyboard_detail.js') }}?v={{ app_version }}"></script>
 {% endblock %}

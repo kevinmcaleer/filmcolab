@@ -84,6 +84,26 @@ def get_storyboard_role(
     return collaborator.role if collaborator else None
 
 
+def with_role(storyboard: Storyboard, role: Optional[CollaborationRole]) -> StoryboardResponse:
+    """A storyboard response that also says what the current user may do with it."""
+    response = StoryboardResponse.model_validate(storyboard)
+    response.role = role.value if role else None
+    return response
+
+
+def list_roles(storyboards: List[Storyboard], user: User, db: Session) -> dict:
+    """The user's role on each storyboard, keyed by id, in one query."""
+    roles = {sb.id: CollaborationRole.OWNER for sb in storyboards if sb.user_id == user.id}
+    shared_ids = [sb.id for sb in storyboards if sb.id not in roles]
+    if shared_ids:
+        rows = db.query(StoryboardCollaborator.storyboard_id, StoryboardCollaborator.role).filter(
+            StoryboardCollaborator.user_id == user.id,
+            StoryboardCollaborator.storyboard_id.in_(shared_ids)
+        ).all()
+        roles.update(dict(rows))
+    return roles
+
+
 async def get_user_storyboard(
     storyboard_id: int,
     user: User,
@@ -245,8 +265,9 @@ async def list_storyboards(
         upgrade_message=upgrade_message
     )
 
+    roles = list_roles(storyboards, current_user, db)
     return {
-        "storyboards": storyboards,
+        "storyboards": [with_role(sb, roles.get(sb.id)) for sb in storyboards],
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -278,7 +299,7 @@ async def get_storyboard(
     db.commit()
     db.refresh(storyboard)
 
-    return storyboard
+    return with_role(storyboard, get_storyboard_role(storyboard, current_user, db))
 
 
 @router.put("/{storyboard_id}", response_model=StoryboardResponse)
@@ -315,7 +336,7 @@ async def update_storyboard(
     db.refresh(storyboard)
     
     logger.info(f"Storyboard updated: {storyboard.id} by user {current_user.id}")
-    return storyboard
+    return with_role(storyboard, CollaborationRole.OWNER)
 
 
 @router.delete("/{storyboard_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -450,3 +450,42 @@ class TestCollaborators:
         )
         
         assert response.status_code == status.HTTP_403_FORBIDDEN
+
+
+class TestStoryboardRole:
+    """The API says what the current user may do with each storyboard."""
+
+    @pytest.fixture
+    def boards(self, db, test_user, premium_user):
+        owned = Storyboard(user_id=test_user.id, title="Mine")
+        edited = Storyboard(user_id=premium_user.id, title="Edited")
+        viewed = Storyboard(user_id=premium_user.id, title="Viewed")
+        db.add_all([owned, edited, viewed])
+        db.commit()
+        for sb, role in [(edited, CollaborationRole.EDITOR), (viewed, CollaborationRole.VIEWER)]:
+            db.add(StoryboardCollaborator(
+                storyboard_id=sb.id, user_id=test_user.id, role=role, invited_by=premium_user.id
+            ))
+        db.commit()
+        return owned, edited, viewed
+
+    def test_list_returns_each_role(self, client, auth_headers, boards):
+        data = client.get("/api/storyboards", headers=auth_headers).json()
+        roles = {s["title"]: s["role"] for s in data["storyboards"]}
+        assert roles == {"Mine": "owner", "Edited": "editor", "Viewed": "viewer"}
+
+    def test_get_returns_the_role(self, client, auth_headers, boards):
+        owned, edited, _ = boards
+        assert client.get(f"/api/storyboards/{owned.id}", headers=auth_headers).json()["role"] == "owner"
+        assert client.get(f"/api/storyboards/{edited.id}", headers=auth_headers).json()["role"] == "editor"
+
+    def test_rename_returns_the_owner_role(self, client, auth_headers, boards):
+        owned = boards[0]
+        response = client.put(f"/api/storyboards/{owned.id}", headers=auth_headers, json={"title": "Renamed"})
+        assert response.status_code == status.HTTP_200_OK
+        assert (response.json()["title"], response.json()["role"]) == ("Renamed", "owner")
+
+    def test_collaborators_cannot_rename_or_delete(self, client, auth_headers, boards):
+        edited = boards[1]
+        assert client.put(f"/api/storyboards/{edited.id}", headers=auth_headers, json={"title": "X"}).status_code == 403
+        assert client.delete(f"/api/storyboards/{edited.id}", headers=auth_headers).status_code == 403

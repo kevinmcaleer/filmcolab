@@ -33,6 +33,9 @@ class StoryboardResponse(StoryboardBase):
     user_id: int
     created_at: datetime
     updated_at: datetime
+    # The current user's role on it (owner, editor or viewer), so the client
+    # knows whether to offer owner-only actions such as rename and delete
+    role: Optional[str] = None
     
     class Config:
         from_attributes = True
