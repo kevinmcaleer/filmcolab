@@ -78,6 +78,9 @@ Configure the following environment variables for production:
    * - ``APP_BASE_URL``
      - Public URL of the application (default ``https://filmcolab.net``); the
        teleprompter QR code and email links use it
+   * - ``MD2SCRIPT_URL``
+     - Empty (default) renders script PDFs in the app. Set it to an md2script
+       ``/convert-text`` URL to use that service instead
    * - ``UVICORN_WORKERS``
      - Number of uvicorn worker processes. Keep at ``1`` (the default):
        WebSocket rooms are in process memory

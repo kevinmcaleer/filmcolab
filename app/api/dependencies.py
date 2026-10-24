@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models import get_db, User, Account, AccountType
 from app.services.auth import decode_access_token, is_scoped_token, token_can_read_teleprompter
+from app.services.api_tokens import is_api_token, user_for_api_token
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +21,7 @@ async def get_current_user(
     db: Session = Depends(get_db)
 ) -> User:
     """
-    Get the current authenticated user from JWT token.
+    Get the current authenticated user from a JWT or a personal API token.
     
     Args:
         credentials: HTTP Bearer token
@@ -32,6 +33,9 @@ async def get_current_user(
     Raises:
         HTTPException: If token is invalid or user not found
     """
+    if is_api_token(credentials.credentials):
+        return _active_user_from_api_token(credentials.credentials, db)
+
     payload = _decode_or_401(credentials.credentials)
 
     if is_scoped_token(payload):
@@ -54,6 +58,9 @@ async def get_teleprompter_reader(
     Accepts a full access token, or a display token issued for this storyboard
     by phone pairing. The storyboard access check still applies to the user.
     """
+    if is_api_token(credentials.credentials):
+        return _active_user_from_api_token(credentials.credentials, db)
+
     payload = _decode_or_401(credentials.credentials)
 
     if not token_can_read_teleprompter(payload, storyboard_id):
@@ -63,6 +70,41 @@ async def get_teleprompter_reader(
         )
 
     return _active_user_from_payload(payload, db)
+
+
+async def get_session_user(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db)
+) -> User:
+    """
+    Get the user from a login session (JWT) only.
+
+    Used where an API token must not be enough, such as creating more tokens,
+    so a token handed to an agent cannot mint or revoke others.
+    """
+    if is_api_token(credentials.credentials):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Sign in to manage API tokens"
+        )
+    return await get_current_user(credentials, db)
+
+
+def _active_user_from_api_token(token: str, db: Session) -> User:
+    """Look up the active user a personal API token belongs to."""
+    user = user_for_api_token(db, token)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or revoked API token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Inactive user"
+        )
+    return user
 
 
 def _decode_or_401(token: str) -> dict:

@@ -93,11 +93,28 @@ while ordinary typing keeps the zoom you chose.
 Script Rendering
 ~~~~~~~~~~~~~~~~
 
-Scripts can be rendered to PDF via integration with the md2script service:
+Scripts render to a screenplay PDF inside the app, so the Script tab works
+without an internet connection:
 
-- Configurable font size and output modes
-- Inline PDF preview
-- Download capability
+- Standard screenplay layout: Courier, 1.5" left margin, dialogue indented
+  under the character cue, transitions on the right
+- A title page from the front matter (``// Title:``, ``// Host:`` ...) and
+  page numbers from the second page
+- Long speeches break across pages with ``(MORE)`` and ``(CONT'D)``
+- ``## Shot title`` lines and ``//`` comments stay out of the PDF
+- Text in the PDF stays searchable
+- Inline PDF preview and download
+
+To use the hosted md2script converter instead, set ``MD2SCRIPT_URL`` (see
+:doc:`deployment`).
+
+Agents and API Tokens
+~~~~~~~~~~~~~~~~~~~~~
+
+An AI agent can work on your storyboards through the built-in MCP server: it
+reads and rewrites scripts, edits cards and sets thumbnails, and your open
+editor updates live. It signs in with a personal API token from your profile
+page. See :doc:`mcp`.
 
 Export
 ------

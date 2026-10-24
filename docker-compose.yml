@@ -35,6 +35,8 @@ services:
       MAIL_STARTTLS: ${MAIL_STARTTLS:-True}
       MAIL_SSL_TLS: ${MAIL_SSL_TLS:-False}
       EMAIL_VERIFICATION_EXPIRE_DAYS: ${EMAIL_VERIFICATION_EXPIRE_DAYS:-30}
+      # Empty: render script PDFs in the app. Set to use a hosted md2script
+      MD2SCRIPT_URL: ${MD2SCRIPT_URL:-}
       # Teleprompter and collaboration rooms are in process memory: keep 1
       UVICORN_WORKERS: ${UVICORN_WORKERS:-1}
     volumes:

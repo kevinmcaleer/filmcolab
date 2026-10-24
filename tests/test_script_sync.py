@@ -1,0 +1,110 @@
+"""
+Tests for the Python port of the editor's markdown <-> cards conversion (Issue #80).
+"""
+from fastapi import status
+
+from app.models import Character
+from app.services.script_parser import (
+    calculate_duration, cards_to_markdown, insert_missing_shot_markers, parse_editor_cards,
+    parse_editor_scenes,
+)
+
+
+class TestEditorParser:
+    def test_scenes_shots_titles_and_durations(self):
+        scenes = parse_editor_scenes(
+            "// Title: X\n\n### INT. A - DAY\n\n! WIDE SHOT\n## Opening\n\nHello there friend.\n"
+            "// Duration: 12s\n\n! CU\n\nSecond.\n---\n### EXT. B - NIGHT\n"
+        )
+        assert [s.title for s in scenes] == ["INT. A - DAY", "EXT. B - NIGHT"]
+        first, second = scenes[0].shots
+        assert (first.title, first.camera_direction, first.content, first.duration) == \
+            ("Opening", "WIDE SHOT", "Hello there friend.", 12)
+        assert (second.title, second.duration) == ("CU", calculate_duration("Second."))
+
+    def test_text_needs_a_shot_marker_as_in_the_editor(self):
+        markdown = "### INT. A - DAY\nKev walks in.\nHe sits.\n"
+        assert [(c.type, c.title) for c in parse_editor_cards(markdown)] == [("scene", "INT. A - DAY")]
+        fixed, added = insert_missing_shot_markers(markdown)
+        assert (fixed, added) == ("### INT. A - DAY\n\n! SHOT\n\nKev walks in.\nHe sits.\n", 1)
+        shot = parse_editor_cards(fixed)[1]
+        assert (shot.title, shot.content) == ("SHOT", "Kev walks in.\nHe sits.")
+
+    def test_marker_insertion_matches_the_editor(self):
+        # Same inputs and outputs as insertMissingShotMarkers in storyboard_detail.js
+        cases = {
+            "### A\n\nText": "### A\n\n! SHOT\n\nText",
+            "### A\n// c\nText\n### B\n! W\n": "### A\n\n! SHOT\n\n// c\nText\n### B\n! W\n",
+            "### A\n## Title\n": "### A\n## Title\n",
+            "### A\n---\n": "### A\n---\n",
+            "### A\n": "### A\n",
+        }
+        for markdown, expected in cases.items():
+            assert insert_missing_shot_markers(markdown)[0] == expected
+
+    def test_shots_before_any_scene_get_an_untitled_scene(self):
+        scenes = parse_editor_scenes("! WIDE\n\nThen a shot.")
+        assert [s.title for s in scenes] == ["Untitled Scene"]
+        assert [s.title for s in scenes[0].shots] == ["WIDE"]
+
+    def test_empty(self):
+        assert parse_editor_scenes("") == []
+        assert parse_editor_scenes(None) == []
+
+    def test_duration_bounds(self):
+        assert calculate_duration("") == 3
+        assert calculate_duration("word " * 5) == 4
+        assert calculate_duration("word " * 5000) == 300
+
+
+class TestCardsToMarkdown:
+    def test_round_trip(self):
+        scenes = [
+            {"card_type": "scene", "title": "int. a - day", "markdown_content": None, "duration": None, "shots": [
+                {"card_type": "shot", "title": "Opening", "camera_direction": "wide shot",
+                 "markdown_content": "Hello.", "duration": 7},
+                {"card_type": "shot", "title": "CU", "camera_direction": "CU", "markdown_content": "", "duration": None},
+            ]},
+            {"card_type": "scene", "title": "EXT. B - NIGHT", "shots": []},
+        ]
+        markdown = cards_to_markdown("Film", "About it", scenes,
+                                     [{"name": "kev", "description": "Host", "character_notes": "Energetic"},
+                                      {"name": "KEV"}, {"name": "Ana", "description": None, "character_notes": None}])
+        assert markdown.startswith("// Title: Film\n// Description: About it\n// Resources:\n"
+                                   '// @KEV, Host, "Energetic"\n// @ANA\n\n### INT. A - DAY\n')
+        assert "! WIDE SHOT\n\n## Opening\n\nHello.\n\n// Duration: 7s\n" in markdown
+        parsed = parse_editor_scenes(markdown)
+        assert [s.title for s in parsed] == ["INT. A - DAY", "EXT. B - NIGHT"]
+        assert [(s.title, s.duration) for s in parsed[0].shots] == [("Opening", 7), ("CU", 3)]
+
+    def test_untitled(self):
+        assert cards_to_markdown("", None, []) == "// Title: Untitled Storyboard\n\n"
+
+
+class TestMarkdownEndpoints:
+    def test_get_includes_storyboard_characters(self, client, auth_headers, db, test_user):
+        sb = client.post("/api/storyboards", headers=auth_headers, json={"title": "Pilot"}).json()
+        db.add(Character(user_id=test_user.id, storyboard_id=sb["id"], name="Kev", description="Host"))
+        db.commit()
+        response = client.get(f"/api/script/storyboards/{sb['id']}/markdown", headers=auth_headers)
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["markdown"] == "// Title: Pilot\n// Resources:\n// @KEV, Host\n\n"
+
+    def test_put_parses_and_reports(self, client, auth_headers):
+        sb = client.post("/api/storyboards", headers=auth_headers, json={"title": "Pilot"}).json()
+        long_title = "X" * 300
+        response = client.put(f"/api/script/storyboards/{sb['id']}/markdown", headers=auth_headers,
+                              json={"markdown": f"### {long_title}\nNo marker here.\n"})
+        assert response.status_code == status.HTTP_200_OK
+        body = response.json()
+        assert (body["scenes"], body["shots"], body["created"]) == (1, 1, 2)
+        assert body["warnings"] == ["Added ! SHOT after 1 scene heading(s) followed directly by text"]
+        hierarchy = client.get(f"/api/storyboards/{sb['id']}/cards/hierarchy", headers=auth_headers).json()
+        assert len(hierarchy["scenes"][0]["title"]) == 255
+
+    def test_card_limit_applies(self, client, auth_headers):
+        sb = client.post("/api/storyboards", headers=auth_headers, json={"title": "Pilot"}).json()
+        markdown = "".join(f"### INT. S{i} - DAY\n\n! WIDE\n\nText.\n\n" for i in range(100))
+        response = client.put(f"/api/script/storyboards/{sb['id']}/markdown", headers=auth_headers,
+                              json={"markdown": markdown})
+        assert response.status_code == status.HTTP_403_FORBIDDEN

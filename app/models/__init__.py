@@ -12,6 +12,7 @@ from app.models.export import ExportHistory
 from app.models.comment import Comment
 from app.models.teleprompter import TeleprompterPairing
 from app.models.folder import ProjectFolder
+from app.models.api_token import ApiToken
 
 __all__ = [
     # Database
@@ -55,4 +56,6 @@ __all__ = [
     "TeleprompterPairing",
     # Project folders
     "ProjectFolder",
+    # API tokens
+    "ApiToken",
 ]

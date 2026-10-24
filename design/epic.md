@@ -183,7 +183,26 @@ These APIs enable automatic generation of shot lists, call sheets, and props lis
 
 # Script Rendering
 
-MarkdownFilm integrates with md2script service to render markdown scripts to PDF format.
+Scripts are rendered to PDF in the app (Issue #81), so the Script tab works
+offline and in a self-hosted container:
+
+- `app/services/script_parser.py` parses md2script markdown into front matter
+  (`// Key: value` lines at the top, plus `// Resources:` entries) and a list
+  of elements: scene heading, shot title (`##`, storyboard only), shot (`!`),
+  character (`@`), parenthetical, dialogue, transition (`>>`) and action.
+  `//` comments elsewhere are dropped. The MCP server reuses this parser.
+- `app/services/script_renderer.py` lays the elements out with reportlab in
+  screenplay format on A4: Courier at the requested size (8-18pt, default 12),
+  1.5" left margin, dialogue at 2.5", parentheticals at 3.1", cues at 3.7",
+  transitions right-aligned. A title page comes from the front matter; script
+  pages are numbered from the second. Speeches that cross a page break get
+  `(MORE)` and `NAME (CONT'D)`; scene headings and shots are not left alone at
+  the foot of a page. Rendering runs in a worker thread.
+- `MD2SCRIPT_URL` (empty by default) sends renders to a hosted md2script
+  converter instead; the hard-coded URL is gone.
+- `POST /api/script/storyboards/{id}/render` now builds the script from the
+  scene hierarchy (scenes in order, each followed by its shots, with the
+  shot's camera direction as its `!` line).
 
 ## Script API Endpoints
 - `POST /api/script/render` - Render markdown directly to PDF
@@ -197,8 +216,8 @@ The script pane in the storyboard view allows users to:
 
 The script renderer supports:
 - Configurable font size
-- Vector/raster output modes
 - Custom title in PDF metadata
+- `use_vector` is accepted for compatibility; local PDFs are always vector
 
 ## Resources Front Matter
 
@@ -815,6 +834,38 @@ The teleprompter extracts dialogue from markdown using these patterns:
 - Keyboard: focus moves into the panel when it opens, Tab wraps inside it,
   and Esc closes the panel before the modal (a capture-phase listener stops
   the key reaching Bootstrap's modal handler). Focus returns to Edit.
+
+## MCP Server (Issue #80)
+- `app/mcp_server/` exposes FilmColab to agents with the MCP Python SDK
+  (`mcp` 2.x, `MCPServer`). Tools are thin wrappers over the REST API called
+  with the user's bearer token, so permissions, card limits and WebSocket
+  broadcasts are unchanged. Served two ways: `python -m app.mcp_server`
+  (stdio, talks to `FILMCOLAB_URL`) and `POST /mcp` on the app (stateless
+  streamable HTTP with JSON responses; the tools call the API in-process
+  through `httpx.ASGITransport` with the caller's own `Authorization`).
+- Personal API tokens (`api_tokens`, migration `f3b8d1a6c2e9`): `fc_` + 43
+  random characters, stored as SHA-256 with a 10-character display prefix.
+  `get_current_user` accepts them alongside JWTs; `get_session_user` (JWT
+  only) guards `/api/auth/tokens`, so a token cannot mint or revoke tokens.
+  At most 20 active tokens per user. Managed from a card on the profile page
+  (`static/js/api_tokens.js`); the token is shown once.
+- `set_script` needed the editor's markdown → cards logic on the server:
+  `script_parser.parse_editor_scenes`, `insert_missing_shot_markers` and
+  `cards_to_markdown` port `parseMarkdownToScenes`,
+  `insertMissingShotMarkers` and `cardsToMarkdown`.
+  `services/script_sync.write_script` applies the same index-by-index sync
+  as `syncMarkdownToCardsRealtime` by calling the card API handlers.
+  Exposed as `GET/PUT /api/script/storyboards/{id}/markdown`.
+- Tools: list/get/create/update storyboard, get/set script, list/create/
+  update/delete/move card, get_thumbnail_options, set_card_thumbnail,
+  export_fcpxml (saved to `FILMCOLAB_EXPORT_DIR` over stdio, base64 over
+  HTTP), get_shot_list, get_call_sheet. Resources:
+  `filmcolab://storyboards/{id}/script` and `/cards`.
+- Found while porting: `parseMarkdownToScenes` drops text that has no `!`
+  marker (its orphan-shot branch never runs because `saveCurrentCard` clears
+  the buffer first). The editor hides this by inserting `! SHOT` markers;
+  `set_script` does the same, and text before the first heading or marker
+  is ignored in both.
 
 ## Tabbed Sidebar (Issue #82)
 - The Characters, Script, Lists, Notes and Comments panes are now tabs of one

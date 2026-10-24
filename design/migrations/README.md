@@ -99,6 +99,13 @@ alembic history
 - **Description**: Added `cards.placeholder_config` (JSON) for the layered placeholder generator (Issue #78).
 - **Changes**:
   - Nullable JSON column; null keeps the picture drawn from `camera_direction`
+### f3b8d1a6c2e9 - Add API Tokens Table
+- **Date**: 2026-10-25
+- **Revision ID**: f3b8d1a6c2e9 (revises c4a9e2f7b315)
+- **Description**: Added `api_tokens` for personal API tokens used by the MCP server (Issue #80).
+- **Changes**:
+  - Stores a SHA-256 hash of each token, a display prefix, and created / last used / revoked times
+  - Unique index on `token_hash`; rows cascade-delete with their user
 
 ## Notes
 

@@ -94,12 +94,64 @@
                     </form>
                 </div>
             </div>
+            <!-- API Tokens Card (Issue #80) -->
+            <div class="card mt-4" id="api-tokens-card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="bi bi-key"></i> API Tokens</h5>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small">
+                        Tokens let tools such as the FilmColab MCP server for Claude work with your
+                        storyboards without your password. A token can do anything you can, except
+                        manage tokens.
+                    </p>
+                    <form id="api-token-form" class="row g-2 align-items-end mb-3">
+                        <div class="col-sm">
+                            <label for="api-token-name" class="form-label">Token name</label>
+                            <input type="text" class="form-control" id="api-token-name" maxlength="100"
+                                   placeholder="e.g. Claude MCP on my laptop" required>
+                        </div>
+                        <div class="col-sm-auto">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-plus-lg"></i> Create token
+                            </button>
+                        </div>
+                    </form>
+                    <div id="api-token-new" class="alert alert-success" role="status" hidden>
+                        <p class="mb-2"><strong>Copy your new token now.</strong> It won't be shown again.</p>
+                        <div class="input-group">
+                            <input type="text" class="form-control font-monospace" id="api-token-value" readonly
+                                   aria-label="New API token">
+                            <button type="button" class="btn btn-outline-secondary" id="api-token-copy">
+                                <i class="bi bi-clipboard"></i> Copy
+                            </button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Name</th>
+                                    <th scope="col">Token</th>
+                                    <th scope="col">Created</th>
+                                    <th scope="col">Last used</th>
+                                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                                </tr>
+                            </thead>
+                            <tbody id="api-token-list">
+                                <tr><td colspan="5" class="text-muted">No tokens yet</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
+<script src="{{ url_for('static', path='/js/api_tokens.js') }}?v={{ app_version }}"></script>
 <script>
 // Check authentication
 if (!requireAuth()) {
@@ -108,6 +160,7 @@ if (!requireAuth()) {
 
 // Load profile data
 document.addEventListener('DOMContentLoaded', loadProfile);
+document.addEventListener('DOMContentLoaded', initApiTokens);
 
 async function loadProfile() {
     try {
