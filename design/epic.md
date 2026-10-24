@@ -580,6 +580,11 @@ on a laptop and on a phone on the mirror rig.
   `auth_token`, so reloading keeps working and the phone is never logged in.
 
 ## Teleprompter Position in the Editor
+- The storyboard page always has a playhead, teleprompter or not: a red marker
+  on the timeline, a highlighted editor row and an outlined shot in the
+  storyboard (the scene marker for a scene heading). It starts at the first
+  scene, returns there if its card is deleted, and stays put when the last
+  teleprompter closes. Clicking an editor row or dragging the marker moves it.
 - While a teleprompter is open, the storyboard page shows where the reader is
   up to: a red playhead on the timeline and a highlighted row in the markdown
   editor. Both follow live as the teleprompter plays, scrolls or rewinds.

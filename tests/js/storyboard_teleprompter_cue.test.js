@@ -96,15 +96,46 @@ describe('showing the teleprompter cue', () => {
         assert.equal(band.parentElement.firstElementChild, band);
     });
 
-    test('a cleared cue hides both markers', () => {
+    test('closing the teleprompter leaves the playhead where it was', () => {
         window.handleWebSocketMessage({ type: 'teleprompter_cue', cue: { card_id: 3, line: 0 } });
         window.handleWebSocketMessage({ type: 'teleprompter_cue', cue: null });
-        assert.equal(doc.getElementById('timeline-playhead').hidden, true);
-        assert.equal(doc.querySelector('.editor-teleprompter-line').hidden, true);
+        assert.equal(doc.getElementById('timeline-playhead').hidden, false);
+        assert.equal(window.eval('playheadCue.card_id'), 3);
+        assert.equal(doc.querySelector('.editor-teleprompter-line').hidden, false);
+    });
+
+    test('with no teleprompter the playhead starts at the first scene', () => {
+        window.updateTimeline();
+        assert.equal(doc.getElementById('timeline-playhead').hidden, false);
+        assert.deepEqual({ ...window.eval('playheadCue') }, { card_id: 1, line: -1 });
+    });
+
+    test('a deleted card sends the playhead back to the first scene', () => {
+        window.setPlayheadCue({ card_id: 3, line: 0 });
+        window.eval('scenes[0].shots.pop(); cards = flattenScenes(scenes)');
+        window.updateTimeline();
+        assert.deepEqual({ ...window.eval('playheadCue') }, { card_id: 1, line: -1 });
+    });
+
+    test('the playhead\'s shot is highlighted in the storyboard', () => {
+        window.renderSwimlanes();
+        window.setPlayheadCue({ card_id: 3, line: 0 });
+        const current = [...doc.querySelectorAll('.playhead-current')];
+        assert.equal(current.length, 1);
+        assert.equal(current[0].dataset.cardId, '3');
+
+        // A scene heading highlights the scene marker
+        window.setPlayheadCue({ card_id: 1, line: -1 });
+        assert.equal(doc.querySelector('.playhead-current').dataset.sceneId, '1');
+
+        // The highlight survives the storyboard being redrawn
+        window.setPlayheadCue({ card_id: 2, line: 1 });
+        window.renderSwimlanes();
+        assert.equal(doc.querySelector('.playhead-current').dataset.cardId, '2');
     });
 
     test('the playhead survives a timeline redraw', () => {
-        window.setTeleprompterCue({ card_id: 2, line: 0 });
+        window.setPlayheadCue({ card_id: 2, line: 0 });
         window.updateTimeline();
         assert.equal(doc.getElementById('timeline-playhead').hidden, false);
     });
@@ -178,23 +209,25 @@ describe('moving the teleprompter from the storyboard page', () => {
     });
 
     test('clicking a row sends the teleprompter there and highlights it', () => {
-        window.setTeleprompterCue({ card_id: 2, line: 0 });
+        window.setPlayheadCue({ card_id: 2, line: 0 });
         const offset = SCRIPT.indexOf('Hi.');
         editor.setSelectionRange(offset, offset);
         editor.dispatchEvent(new window.Event('click'));
         assert.deepEqual(JSON.parse(JSON.stringify(sent)), [{ type: 'teleprompter_seek', card_id: 3, line: 1 }]);
-        assert.equal(window.eval('teleprompterCue.card_id'), 3);
+        assert.equal(window.eval('playheadCue.card_id'), 3);
         assert.equal(window.eval('cueLineCache.line'), 11);
     });
 
-    test('clicking does nothing while no teleprompter is open', () => {
-        editor.setSelectionRange(5, 5);
+    test('clicking moves the playhead with no teleprompter open too', () => {
+        const offset = SCRIPT.indexOf('Hello');
+        editor.setSelectionRange(offset, offset);
         editor.dispatchEvent(new window.Event('click'));
-        assert.deepEqual(sent, []);
+        assert.deepEqual({ ...window.eval('playheadCue') }, { card_id: 2, line: 1 });
+        assert.equal(window.eval('cueLineCache.line'), 6);
     });
 
     test('dragging the playhead sends the teleprompter to the line at that time', () => {
-        window.setTeleprompterCue({ card_id: 2, line: 0 });
+        window.setPlayheadCue({ card_id: 2, line: 0 });
         const track = doc.getElementById('timeline-track');
         Object.defineProperty(track, 'offsetWidth', { value: 600, configurable: true });
         track.getBoundingClientRect = () => ({ left: 100, right: 700 });
