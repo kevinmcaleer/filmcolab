@@ -42,6 +42,11 @@ const POSITION_BROADCAST_MS = 250;
 // driver before it heard from us, so they are stale
 const STALE_POSITION_MS = 500;
 let isDriver = true;
+
+// Where the reader is up to, as last reported to the storyboard editor:
+// {cardId, line}, line being a line of that card's markdown (-1 for its heading)
+const HEADING_LINE = -1;
+let lastCue = null;
 let lastPositionBroadcast = 0;
 let lastLocalActionAt = -Infinity;
 
@@ -275,16 +280,16 @@ async function renderContent(scenes = null) {
         // Show all shots
         for (const scene of scenes) {
             if (scene.title) {
-                html += `<div class="scene-heading">${escapeHtml(scene.title)}</div>`;
+                html += `<div class="scene-heading"${cueAttributes(scene.id, HEADING_LINE)}>${escapeHtml(scene.title)}</div>`;
             }
 
             if (scene.markdown_content) {
-                html += extractDialogueHTML(scene.markdown_content);
+                html += extractDialogueHTML(scene.markdown_content, scene.id);
             }
 
             for (const shot of (scene.shots || [])) {
                 if (shot.markdown_content) {
-                    html += extractDialogueHTML(shot.markdown_content);
+                    html += extractDialogueHTML(shot.markdown_content, shot.id);
                 }
             }
         }
@@ -292,9 +297,9 @@ async function renderContent(scenes = null) {
         // Show only selected shot
         const shot = allShots[selectedShotIndex];
         if (shot) {
-            html += `<div class="scene-heading">${escapeHtml(shot.sceneTitle)} - ${escapeHtml(shot.title)}</div>`;
+            html += `<div class="scene-heading"${cueAttributes(shot.id, HEADING_LINE)}>${escapeHtml(shot.sceneTitle)} - ${escapeHtml(shot.title)}</div>`;
             if (shot.markdown_content) {
-                html += extractDialogueHTML(shot.markdown_content);
+                html += extractDialogueHTML(shot.markdown_content, shot.id);
             }
         }
     }
@@ -354,63 +359,77 @@ function nextShot() {
     }
 }
 
-// Extract dialogue from markdown content
-function extractDialogueHTML(markdown) {
+// data-* attributes tying a rendered element to a line of a card's markdown,
+// so the teleprompter can report where the reader is up to
+function cueAttributes(cardId, line) {
+    if (cardId === undefined || cardId === null) return '';
+    return ` data-card-id="${Number(cardId)}" data-line="${line}"`;
+}
+
+// Extract dialogue from markdown content. With a cardId, each rendered line
+// remembers which line of that card's markdown it came from.
+function extractDialogueHTML(markdown, cardId = null) {
     if (!markdown) return '';
 
     const lines = markdown.split('\n');
     let html = '';
     let currentCharacter = null;
+    let currentCharacterLine = null;
     let currentParenthetical = null;
-    let dialogueLines = [];
+    let dialogueLines = []; // {text, line}
 
     function flushDialogue() {
         if (currentCharacter && dialogueLines.length > 0) {
             html += `<div class="dialogue-line">`;
-            html += `<div class="character-name">${escapeHtml(currentCharacter)}</div>`;
+            html += `<div class="character-name"${cueAttributes(cardId, currentCharacterLine)}>${escapeHtml(currentCharacter)}</div>`;
             if (currentParenthetical) {
                 html += `<div class="parenthetical">(${escapeHtml(currentParenthetical)})</div>`;
             }
-            html += `<div class="dialogue-text">${escapeHtml(dialogueLines.join(' '))}</div>`;
+            const spans = dialogueLines.map(({ text, line }) =>
+                `<span${cueAttributes(cardId, line)}>${escapeHtml(text)}</span>`
+            );
+            html += `<div class="dialogue-text">${spans.join(' ')}</div>`;
             html += `</div>`;
         }
         currentCharacter = null;
+        currentCharacterLine = null;
         currentParenthetical = null;
         dialogueLines = [];
     }
 
-    for (const line of lines) {
+    lines.forEach((line, lineIndex) => {
         const trimmed = line.trim();
 
         // Skip comments and empty lines
         if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('>')) {
-            continue;
+            return;
         }
 
         // Skip scene headers and shot markers
         if (trimmed.startsWith('###') || trimmed.startsWith('!') || trimmed.startsWith('>>')) {
             flushDialogue();
-            continue;
+            return;
         }
 
         // Character cue (@CHARACTER)
         if (trimmed.startsWith('@')) {
             flushDialogue();
             currentCharacter = trimmed.substring(1).trim();
-            continue;
+            currentCharacterLine = lineIndex;
+            return;
         }
 
         // Parenthetical (text in parentheses at start)
         if (trimmed.startsWith('(') && trimmed.endsWith(')')) {
             currentParenthetical = trimmed.slice(1, -1);
-            continue;
+            return;
         }
 
         // Dialogue line (if we have a character)
         if (currentCharacter) {
-            dialogueLines.push(trimmed);
+            dialogueLines.push({ text: trimmed, line: lineIndex });
         }
-    }
+    });
 
     // Flush remaining dialogue
     flushDialogue();
@@ -580,6 +599,41 @@ function layoutStage() {
     content.style.transform = stageTransform(
         container.clientWidth, container.clientHeight, scrollPosition, isMirrored
     );
+    reportCue();
+}
+
+// The script line at the top of the screen: the first tagged element whose
+// bottom edge is below the top of the teleprompter. Elements run top to bottom,
+// so a binary search keeps this cheap on every animation frame.
+function topVisibleCue() {
+    const container = document.getElementById('teleprompter-container');
+    const elements = document.querySelectorAll('#teleprompter-content [data-line]');
+    if (elements.length === 0) return null;
+    const top = container.getBoundingClientRect().top;
+    let low = 0;
+    let high = elements.length - 1;
+    while (low < high) {
+        const mid = (low + high) >> 1;
+        if (elements[mid].getBoundingClientRect().bottom > top) {
+            high = mid;
+        } else {
+            low = mid + 1;
+        }
+    }
+    const el = elements[low];
+    return { cardId: Number(el.dataset.cardId), line: Number(el.dataset.line) };
+}
+
+// The driving device tells the storyboard editor which line is at the top of
+// the screen, whenever that changes
+function reportCue() {
+    if (!isDriver) return;
+    const cue = topVisibleCue();
+    if (!cue) return;
+    if (lastCue && lastCue.cardId === cue.cardId && lastCue.line === cue.line) return;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    lastCue = cue;
+    ws.send(JSON.stringify({ type: 'cue', card_id: cue.cardId, line: cue.line }));
 }
 
 window.addEventListener('resize', layoutStage);
@@ -819,6 +873,7 @@ function connectWebSocket() {
 
         ws.onopen = () => {
             console.log('Teleprompter WebSocket connected');
+            lastCue = null;
             updateConnectionIndicator(1, true);
         };
 
@@ -932,6 +987,7 @@ function seedRoomState() {
     sendControl('fontSize', fontSize);
     sendControl('mirror', isMirrored);
     sendControl('shot', selectedShotIndex < 0 ? 'all' : selectedShotIndex);
+    reportCue();
 }
 
 // Switch this device between display mode and the full controller
@@ -987,6 +1043,9 @@ function releaseWakeLock() {
 function broadcastControl(control, value) {
     if (isRemoteUpdate) {
         return;
+    }
+    if (!isDriver) {
+        lastCue = null; // report afresh as the new driver
     }
     isDriver = true;
     lastLocalActionAt = Date.now();

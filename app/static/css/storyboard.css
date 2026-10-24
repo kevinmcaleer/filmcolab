@@ -105,6 +105,17 @@
 .hl-content { color: #333; }
 .hl-error { color: #dc3545; text-decoration: wavy underline #dc3545; text-underline-offset: 3px; }
 
+/* Row the teleprompter is up to, drawn behind the editor text */
+.editor-teleprompter-line {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    background: rgba(220, 53, 69, 0.12);
+    border-left: 3px solid #dc3545;
+    pointer-events: none;
+    z-index: 0;
+}
+
 /* Editor line flash highlight for card-to-markdown scroll */
 .editor-line-flash {
     background-color: rgba(255, 213, 79, 0.5);
@@ -1326,6 +1337,32 @@
     font-size: 0.6rem;
     opacity: 0.8;
     white-space: nowrap;
+}
+
+/* Teleprompter playhead */
+.timeline-playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    margin-left: -1px;
+    background: #dc3545;
+    pointer-events: none;
+    z-index: 2;
+    transition: left 0.25s linear;
+}
+
+.timeline-playhead::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -4px;
+    border: 5px solid transparent;
+    border-top-color: #dc3545;
+}
+
+.timeline-playhead[hidden] {
+    display: none;
 }
 
 /* Timeline controls (right side) */

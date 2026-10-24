@@ -579,6 +579,26 @@ on a laptop and on a phone on the mirror rig.
 - The phone stores the token as `teleprompter_display_token_{id}`, separate from
   `auth_token`, so reloading keeps working and the phone is never logged in.
 
+## Teleprompter Position in the Editor
+- While a teleprompter is open, the storyboard page shows where the reader is
+  up to: a red playhead on the timeline and a highlighted row in the markdown
+  editor. Both follow live as the teleprompter plays, scrolls or rewinds.
+- The position is the line at the top of the driving device's screen (the
+  device the user last touched). Each rendered line carries `data-card-id` and
+  `data-line` (its line in that card's `markdown_content`, or -1 for a
+  heading); `topVisibleCue()` finds the first one not scrolled off the top.
+- The driver sends `{type: "cue", card_id, line}` on the teleprompter socket
+  whenever that line changes. The server keeps the latest cue
+  (`TeleprompterManager.cues`) and relays it to the storyboard socket as
+  `{type: "teleprompter_cue", cue}`; an editor that connects later gets it on
+  connect, and `cue: null` clears the markers when the last teleprompter closes.
+- The editor finds the row by parsing its own text (`parseMarkdownToScenes`
+  records each card's `headerLine` and `sourceLines`) and taking the card at
+  the cued card's place in the card list. The timeline places the playhead at
+  the start of the cued shot plus the same share of its duration as the line's
+  share of the shot's lines. The editor only scrolls to the row when the user
+  is not typing in it.
+
 ## Dialogue Extraction
 The teleprompter extracts dialogue from markdown using these patterns:
 - `@CHARACTER` - Character name cue (displayed in yellow)

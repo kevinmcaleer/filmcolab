@@ -5,7 +5,7 @@ Manages connections per storyboard room and broadcasts updates.
 import json
 import logging
 from datetime import datetime, timezone
-from typing import Any, Dict, Set
+from typing import Any, Dict, Optional, Set
 from fastapi import WebSocket
 
 logger = logging.getLogger(__name__)
@@ -187,6 +187,8 @@ class TeleprompterManager:
         self.active_connections: Dict[int, Set[WebSocket]] = {}
         # Maps storyboard_id -> latest value of each control, sent to devices that join
         self.room_state: Dict[int, Dict[str, Any]] = {}
+        # Maps storyboard_id -> the script line the reader is up to, for the editor
+        self.cues: Dict[int, Dict[str, int]] = {}
 
     async def connect(self, websocket: WebSocket, storyboard_id: int, user_id: int):
         """Add an already accepted teleprompter WebSocket to the storyboard's room."""
@@ -218,6 +220,7 @@ class TeleprompterManager:
         if not self.active_connections.get(storyboard_id):
             self.active_connections.pop(storyboard_id, None)
             self.room_state.pop(storyboard_id, None)
+            self.cues.pop(storyboard_id, None)
 
     def record_control(self, storyboard_id: int, control_type: str, value: Any):
         """Remember a control's latest value for devices that join later."""
@@ -280,6 +283,22 @@ class TeleprompterManager:
             "value": value,
             "user_id": user_id
         }, exclude=exclude)
+
+    def record_cue(self, storyboard_id: int, card_id: Any, line: Any) -> Optional[Dict[str, int]]:
+        """
+        Remember the script line at the top of the teleprompter.
+
+        Returns the cue as {card_id, line}, or None when the values are not integers.
+        """
+        if not all(isinstance(v, int) and not isinstance(v, bool) for v in (card_id, line)):
+            return None
+        cue = {"card_id": card_id, "line": line}
+        self.cues[storyboard_id] = cue
+        return cue
+
+    def get_cue(self, storyboard_id: int) -> Optional[Dict[str, int]]:
+        """The latest cue for a storyboard, or None when no teleprompter is open."""
+        return self.cues.get(storyboard_id)
 
     def get_connection_count(self, storyboard_id: int) -> int:
         """Get the number of connected teleprompter clients."""

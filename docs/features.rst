@@ -117,6 +117,9 @@ Full-featured teleprompter mode for reading dialogue during filming:
   script, with the screen kept awake while playing
 - Pair a phone by scanning a QR code: it opens display mode without logging
   in, using a single-use code that expires after 10 minutes
+- The storyboard page follows the teleprompter: a playhead on the timeline
+  and a highlighted row in the markdown editor mark the line at the top of
+  the teleprompter screen
 - Keyboard shortcuts for hands-free operation
 - Fullscreen support with auto-hiding controls
 - Per-storyboard preference persistence
