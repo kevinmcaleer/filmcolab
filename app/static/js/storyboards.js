@@ -10,23 +10,26 @@ let showArchived = false;
 
 // Load storyboards on page load
 document.addEventListener('DOMContentLoaded', async () => {
+    readFolderPrefs();
+    applyFolderPanelState();
+    setupFolderDragAndDrop();
     await loadStoryboards();
 });
 
-// Load storyboards from API
+// The chooser builds its folder tree from one page of every project
+const PROJECTS_PAGE_SIZE = 100;
+
+// Load storyboards and folders from the API
 async function loadStoryboards() {
     const loadingEl = document.getElementById('storyboards-loading');
-    const containerEl = document.getElementById('storyboards-container');
-    const emptyEl = document.getElementById('storyboards-empty');
 
     try {
-        const query = showArchived ? '?include_archived=true' : '';
-        const response = await apiRequest(`/api/storyboards${query}`);
+        const query = `?page_size=${PROJECTS_PAGE_SIZE}${showArchived ? '&include_archived=true' : ''}`;
+        const [response] = await Promise.all([apiRequest(`/api/storyboards${query}`), loadFolders()]);
         storyboards = response.storyboards || [];
 
         loadingEl.style.display = 'none';
-        emptyEl.style.display = storyboards.length === 0 ? 'block' : 'none';
-        containerEl.style.display = storyboards.length === 0 ? 'none' : 'flex';
+        renderFolderTree();
         renderStoryboards();
 
         // Update plan info
@@ -71,16 +74,22 @@ function updatePlanInfo(plan) {
     }
 }
 
-// Render storyboards grid
+// Render the selected folder's projects as cards
 function renderStoryboards() {
     const container = document.getElementById('storyboards-container');
+    const visible = visibleStoryboards();
     container.innerHTML = '';
+    document.getElementById('folder-heading').textContent = selectedFolderName();
+    document.getElementById('storyboards-empty').style.display = storyboards.length === 0 ? 'block' : 'none';
+    document.getElementById('folder-empty').style.display = storyboards.length > 0 && visible.length === 0 ? 'block' : 'none';
+    container.style.display = visible.length === 0 ? 'none' : 'flex';
 
-    storyboards.forEach(sb => {
+    visible.forEach(sb => {
         const card = document.createElement('div');
         card.className = 'col-sm-6 col-lg-4 col-xl-3';
         card.innerHTML = `
-            <div class="card h-100 storyboard-card${sb.archived_at ? ' storyboard-archived' : ''}" role="button" data-storyboard-id="${sb.id}">
+            <div class="card h-100 storyboard-card${sb.archived_at ? ' storyboard-archived' : ''}" role="button" data-storyboard-id="${sb.id}"
+                 ${canManageProject(sb) ? `draggable="true" data-project-id="${sb.id}" title="Drag onto a folder to move it"` : ''}>
                 <div class="card-body">
                     <h5 class="card-title">${escapeHtml(sb.title)}${sb.archived_at ? ' <span class="badge text-bg-secondary align-middle">Archived</span>' : ''}</h5>
                     ${sb.description ? `<p class="card-text text-muted small">${escapeHtml(sb.description)}</p>` : ''}
@@ -93,6 +102,9 @@ function renderStoryboards() {
                         ${canManageProject(sb) ? `<div class="btn-group storyboard-actions">
                             <button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); editStoryboardModal(${sb.id})" title="Rename" aria-label="Rename ${escapeHtml(sb.title)}">
                                 <i class="bi bi-pencil"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); openMoveProjectModal(${sb.id})" title="Move to folder" aria-label="Move ${escapeHtml(sb.title)} to a folder">
+                                <i class="bi bi-folder-symlink"></i>
                             </button>
                             ${sb.archived_at
                                 ? `<button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); archiveStoryboard(${sb.id}, false)" title="Unarchive" aria-label="Unarchive ${escapeHtml(sb.title)}"><i class="bi bi-box-arrow-up"></i></button>`
@@ -167,6 +179,7 @@ function findStoryboard(id) {
 function editStoryboardModal(id) {
     openEditProjectModal(findStoryboard(id), (updated) => {
         Object.assign(findStoryboard(id), updated);
+        renderFolderTree();
         renderStoryboards();
     });
 }

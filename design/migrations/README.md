@@ -85,6 +85,15 @@ alembic history
 - **Changes**:
   - Added nullable `archived_at TIMESTAMPTZ` to `storyboards`; `NULL` means not archived
 
+### e8c4f2a6d1b7 - Add Project Folders
+- **Date**: 2026-10-24
+- **Revision ID**: e8c4f2a6d1b7 (revises d5a1e7c3b9f2)
+- **Description**: Folders for the project chooser (Issue #74).
+- **Changes**:
+  - Created `project_folders` (user_id, name, parent_folder_id, position, timestamps); folders cascade with their user and parent folder
+  - Added nullable `storyboards.folder_id` → `project_folders.id` with `ON DELETE SET NULL`, so deleting a folder never deletes a storyboard
+  - Uses `batch_alter_table` so the migration also runs on SQLite
+
 ## Notes
 
 - All migrations are documented in this directory

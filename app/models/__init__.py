@@ -11,6 +11,7 @@ from app.models.scene import Scene, SceneCard
 from app.models.export import ExportHistory
 from app.models.comment import Comment
 from app.models.teleprompter import TeleprompterPairing
+from app.models.folder import ProjectFolder
 
 __all__ = [
     # Database
@@ -52,4 +53,6 @@ __all__ = [
     "Comment",
     # Teleprompter
     "TeleprompterPairing",
+    # Project folders
+    "ProjectFolder",
 ]
