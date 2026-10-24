@@ -4,6 +4,29 @@ Deployment
 MarkdownFilm runs in a Docker container with the codebase mounted as a volume
 for easy updates without rebuilding.
 
+Docker Compose (production)
+---------------------------
+
+``docker-compose.yml`` runs the ``app`` container and a ``cloudflared``
+tunnel. Start or update it with::
+
+    docker compose up -d --build
+
+On start the container runs ``scripts/docker-entrypoint.sh``, which brings
+the schema up to date (``python -m app.services.database_setup``) and then
+starts uvicorn. An empty database gets every table from the models and is
+stamped at the latest Alembic revision; an existing database is upgraded
+with ``alembic upgrade head``.
+``cloudflared`` waits for the app's healthcheck (``GET /api/health``).
+
+The app runs a **single uvicorn worker** (``UVICORN_WORKERS=1``). The
+collaboration and teleprompter WebSocket rooms live in process memory, so
+every device on a storyboard must reach the same process; with several
+workers a laptop and a paired phone can land in different rooms and the
+teleprompter remote control stops working. One async worker comfortably
+serves this app's traffic. Raising the worker count needs the rooms backed
+by a shared broker (for example Redis pub/sub) first.
+
 Docker Deployment
 -----------------
 
@@ -54,6 +77,9 @@ Configure the following environment variables for production:
      - SMTP port (typically 587)
    * - ``APP_BASE_URL``
      - Public URL of the application
+   * - ``UVICORN_WORKERS``
+     - Number of uvicorn worker processes. Keep at ``1`` (the default):
+       WebSocket rooms are in process memory
    * - ``STRIPE_SECRET_KEY``
      - Stripe API secret key for payments
    * - ``STRIPE_WEBHOOK_SECRET``
@@ -86,4 +112,4 @@ Production Checklist
 - Set up TLS/SSL termination (via reverse proxy)
 - Configure log aggregation for the ``python-json-logger`` output
 
-See ``deployment_tasks`` for the latest deployment steps and requirements.
+See ``design/deployment_tasks.md`` for the latest deployment steps and requirements.

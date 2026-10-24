@@ -194,3 +194,32 @@ class TestTeleprompterSeekOverSocket:
             editor.send_json({"type": "ping"})
             assert editor.receive_json() == {"type": "pong"}
         assert teleprompter_manager.get_cue(sb.id) is None
+
+
+@pytest.mark.usefixtures("socket_db")
+class TestTeleprompterRelayOverSocket:
+
+    def test_two_devices_in_a_room_relay_controls_both_ways(self, client, db, test_user):
+        sb = Storyboard(user_id=test_user.id, title="Relay")
+        db.add(sb)
+        db.commit()
+        token = login_token(client, "testuser", "testpassword123")
+        url = f"/ws/teleprompter/{sb.id}?token={token}"
+        try:
+            with client.websocket_connect(url) as laptop:
+                laptop.receive_json()  # teleprompter_state
+                laptop.receive_json()  # connection_count
+                with client.websocket_connect(url) as phone:
+                    phone.receive_json()  # teleprompter_state
+                    assert phone.receive_json() == {"type": "connection_count", "count": 2}
+                    assert laptop.receive_json() == {"type": "connection_count", "count": 2}
+
+                    laptop.send_json({"type": "control", "control": "play", "value": True})
+                    relayed = phone.receive_json()
+                    assert (relayed["type"], relayed["control"], relayed["value"]) == ("teleprompter_control", "play", True)
+
+                    phone.send_json({"type": "control", "control": "speed", "value": 7})
+                    relayed = laptop.receive_json()
+                    assert (relayed["type"], relayed["control"], relayed["value"]) == ("teleprompter_control", "speed", 7)
+        finally:
+            teleprompter_manager.room_state.pop(sb.id, None)
