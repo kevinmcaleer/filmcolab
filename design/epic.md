@@ -183,7 +183,26 @@ These APIs enable automatic generation of shot lists, call sheets, and props lis
 
 # Script Rendering
 
-MarkdownFilm integrates with md2script service to render markdown scripts to PDF format.
+Scripts are rendered to PDF in the app (Issue #81), so the Script tab works
+offline and in a self-hosted container:
+
+- `app/services/script_parser.py` parses md2script markdown into front matter
+  (`// Key: value` lines at the top, plus `// Resources:` entries) and a list
+  of elements: scene heading, shot title (`##`, storyboard only), shot (`!`),
+  character (`@`), parenthetical, dialogue, transition (`>>`) and action.
+  `//` comments elsewhere are dropped. The MCP server reuses this parser.
+- `app/services/script_renderer.py` lays the elements out with reportlab in
+  screenplay format on A4: Courier at the requested size (8-18pt, default 12),
+  1.5" left margin, dialogue at 2.5", parentheticals at 3.1", cues at 3.7",
+  transitions right-aligned. A title page comes from the front matter; script
+  pages are numbered from the second. Speeches that cross a page break get
+  `(MORE)` and `NAME (CONT'D)`; scene headings and shots are not left alone at
+  the foot of a page. Rendering runs in a worker thread.
+- `MD2SCRIPT_URL` (empty by default) sends renders to a hosted md2script
+  converter instead; the hard-coded URL is gone.
+- `POST /api/script/storyboards/{id}/render` now builds the script from the
+  scene hierarchy (scenes in order, each followed by its shots, with the
+  shot's camera direction as its `!` line).
 
 ## Script API Endpoints
 - `POST /api/script/render` - Render markdown directly to PDF
@@ -197,8 +216,8 @@ The script pane in the storyboard view allows users to:
 
 The script renderer supports:
 - Configurable font size
-- Vector/raster output modes
 - Custom title in PDF metadata
+- `use_vector` is accepted for compatibility; local PDFs are always vector
 
 ## Resources Front Matter
 

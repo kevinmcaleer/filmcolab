@@ -81,6 +81,10 @@ class Settings:
     )
     APP_BASE_URL: str = os.getenv("APP_BASE_URL", "http://localhost:8000")
 
+    # Script PDFs are rendered in-process; set this to an md2script
+    # /convert-text URL to use the hosted converter instead
+    MD2SCRIPT_URL: str = os.getenv("MD2SCRIPT_URL", "")
+
     def validate(self) -> None:
         """
         Fail fast on configuration that would make the app insecure.
