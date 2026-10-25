@@ -86,6 +86,16 @@ source and the visual card view. If a scene heading is followed straight by
 dialogue or action, the editor adds a ``! SHOT`` marker after the heading for
 you, both when you paste a script and as you type.
 
+Typing ``/`` at the start of a line (or after a space) opens a menu of script
+elements: scene heading, shot, shot title, transition, action, dialogue,
+parenthetical, comment, note, duration and separator, plus a dialogue entry for
+each character in the storyboard. Keep typing to filter (``/dia``, ``/int``,
+``/kev``), use the arrow keys to move, and Enter or Tab to insert; Escape
+closes the menu and leaves the ``/`` as typed. The inserted markdown has its
+placeholder selected (for example ``INT. LOCATION - DAY``) so you can type over
+it, and elements that need a blank line above them, such as action after
+dialogue, get one. The menu also works in the card editor's script field.
+
 The mini timeline above the editor shows every scene sized by its duration. It
 redraws as the editor syncs and zooms to fit whenever a new script is pasted in,
 while ordinary typing keeps the zoom you chose.
