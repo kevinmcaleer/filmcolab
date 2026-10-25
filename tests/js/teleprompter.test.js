@@ -831,7 +831,9 @@ describe('teleprompter cue', () => {
         [...content.children].forEach((el, i) => {
             el.getBoundingClientRect = () => ({ top: bottoms[i] - 20, bottom: bottoms[i] });
         });
-        doc.getElementById('teleprompter-container').getBoundingClientRect = () => ({ top: 0, bottom: 600 });
+        const container = doc.getElementById('teleprompter-container');
+        container.getBoundingClientRect = () => ({ top: 0, bottom: 600 });
+        Object.defineProperty(container, 'clientHeight', { value: 600, configurable: true });
     }
 
     test('dialogue remembers the card and markdown line it came from', () => {
@@ -847,11 +849,14 @@ describe('teleprompter cue', () => {
         assert.equal(el.querySelector('[data-line]'), null);
     });
 
-    test('the top visible line is the first one not scrolled off the top', () => {
-        layOut([-60, -10, 30, 90, 150]);
-        assert.deepEqual({ ...window.topVisibleCue() }, { cardId: 12, line: 2 });
-        layOut([10, 50]);
-        assert.deepEqual({ ...window.topVisibleCue() }, { cardId: 10, line: 0 });
+    test('the line being read is the last one to reach the reading guide', () => {
+        // The guide is 240 px down (40% of 600); lines start 20 px above their bottoms
+        layOut([100, 200, 270, 330]);
+        assert.deepEqual({ ...window.cueAtReadingGuide() }, { cardId: 11, line: 1 });
+        layOut([100, 200, 260, 330]);
+        assert.deepEqual({ ...window.cueAtReadingGuide() }, { cardId: 12, line: 2 }, 'a line exactly on the guide counts');
+        layOut([300, 400]);
+        assert.deepEqual({ ...window.cueAtReadingGuide() }, { cardId: 10, line: 0 }, 'before any line reaches it');
     });
 
     test('the driver sends the cue once each time it changes', () => {
@@ -916,19 +921,38 @@ describe('seeking from the storyboard page', () => {
         assert.equal(window.elementForCue(99, 0), null);
     });
 
-    test('seeking puts the line at the top of the screen without reporting back', async () => {
+    test('seeking puts the line on the reading guide without reporting back', async () => {
         const socket = new FakeWebSocket('x');
         window.ws = socket;
         window.eval('ws = window.ws; scrollPosition = 100');
         const container = doc.getElementById('teleprompter-container');
         Object.defineProperty(container, 'clientWidth', { value: 900, configurable: true });
+        Object.defineProperty(container, 'clientHeight', { value: 600, configurable: true });
         container.getBoundingClientRect = () => ({ top: 0, bottom: 600 });
         const target = doc.querySelector('[data-line="4"]');
         target.getBoundingClientRect = () => ({ top: 250, bottom: 290 });
         window.eval('maxScrollPosition = () => 10000');
         await window.seekToCue(3, 4);
-        assert.equal(window.eval('scrollPosition'), 350);
+        // The guide is 240 px down (40% of 600), so the line moves up 10 px
+        assert.equal(window.eval('scrollPosition'), 110);
         assert.equal(socket.sent.filter(m => m.type === 'cue').length, 0);
+    });
+
+    test('a laptop and a phone sent to the same line end up at the same position', () => {
+        const container = doc.getElementById('teleprompter-container');
+        container.getBoundingClientRect = () => ({ top: 0 });
+        const target = doc.querySelector('[data-line="4"]');
+        const positionOn = (width, height) => {
+            Object.defineProperty(container, 'clientWidth', { value: width, configurable: true });
+            Object.defineProperty(container, 'clientHeight', { value: height, configurable: true });
+            // The line is 500 virtual px down the column; the script is at 100
+            const scale = Math.min(1, width / 900);
+            target.getBoundingClientRect = () => ({ top: height * 0.4 + (500 - 100) * scale });
+            window.eval('scrollPosition = 100');
+            return window.positionAtReadingGuide(target);
+        };
+        assert.equal(positionOn(900, 600), 500);
+        assert.equal(positionOn(450, 800), 500);
     });
 });
 
@@ -1062,7 +1086,7 @@ describe('reloading the script after an edit', () => {
         assert.ok(text().includes('Two.'));
     });
 
-    test('the line at the top of the screen stays there', async () => {
+    test('the line being read stays where it is', async () => {
         // Each rendered line sits 100 px below the last, offset by the scroll
         window.eval(`
             maxScrollPosition = () => 10000;
@@ -1075,7 +1099,7 @@ describe('reloading the script after an edit', () => {
         window.layOut();
         window.eval('scrollPosition = 310'); // KEV of shot 3 (4th element) is at the top, 10 px up
         window.layOut();
-        assert.deepEqual({ ...window.topVisibleCue() }, { cardId: 3, line: 0 });
+        assert.deepEqual({ ...window.cueAtReadingGuide() }, { cardId: 3, line: 0 });
 
         // An edit adds a line to shot 2, pushing shot 3 down
         scenes[0].shots[0].markdown_content = '@KEV\nOne.\nMore.';
@@ -1084,7 +1108,7 @@ describe('reloading the script after an edit', () => {
         window.eval('loadDialogue = window.loadDialogue');
         await window.reloadScriptKeepingPlace();
         window.layOut();
-        assert.deepEqual({ ...window.topVisibleCue() }, { cardId: 3, line: 0 });
+        assert.deepEqual({ ...window.cueAtReadingGuide() }, { cardId: 3, line: 0 });
         assert.equal(window.eval('scrollPosition'), 410);
     });
 

@@ -218,13 +218,14 @@ Full-featured teleprompter mode for reading dialogue during filming:
   the QR code, so no CDN is needed, and the dialog shows the link the phone
   will open (built on ``APP_BASE_URL``) and any server error word for word
 - The storyboard page follows the teleprompter: a playhead on the timeline
-  and a highlighted row in the markdown editor mark the line at the top of
-  the teleprompter screen
+  and a highlighted row in the markdown editor mark the line on the
+  teleprompter's reading guide
 - A playhead on the timeline, synced with a highlighted row in the markdown
   editor and the current shot in the storyboard, works with or without the
   teleprompter open
 - Click a line in the markdown editor, or drag the timeline playhead, to move
-  the playhead and any open teleprompter to that line
+  the playhead and any open teleprompter to that line, which lands on the
+  reading guide of every teleprompter
 - A teleprompter opened after a line was picked shows the same shot and line
   as the devices already open; if none was open, it starts at that line
 - On a phone the storyboard page keeps still while the teleprompter runs: the

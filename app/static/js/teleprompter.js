@@ -609,33 +609,35 @@ function layoutStage() {
     reportCue();
 }
 
-// The script line at the top of the screen: the first tagged element whose
-// bottom edge is below the top of the teleprompter. Elements run top to bottom,
-// so a binary search keeps this cheap on every animation frame.
-function topVisibleCue() {
+// The script line being read: the last tagged element that has reached the
+// reading guide (the first one, before any has). The guide is the same
+// position on every device, so they all agree on it. Elements run top to
+// bottom, so a binary search keeps this cheap on every animation frame.
+function cueAtReadingGuide() {
     const container = document.getElementById('teleprompter-container');
     const elements = document.querySelectorAll('#teleprompter-content [data-line]');
     if (elements.length === 0) return null;
-    const top = container.getBoundingClientRect().top;
+    // A pixel of slack so a line just put on the guide counts as reached
+    const guide = container.getBoundingClientRect().top + container.clientHeight * READING_GUIDE_RATIO + 1;
     let low = 0;
-    let high = elements.length - 1;
+    let high = elements.length;
     while (low < high) {
         const mid = (low + high) >> 1;
-        if (elements[mid].getBoundingClientRect().bottom > top) {
+        if (elements[mid].getBoundingClientRect().top > guide) {
             high = mid;
         } else {
             low = mid + 1;
         }
     }
-    const el = elements[low];
+    const el = elements[Math.max(low - 1, 0)];
     return { cardId: Number(el.dataset.cardId), line: Number(el.dataset.line) };
 }
 
-// The driving device tells the storyboard editor which line is at the top of
-// the screen, whenever that changes
+// The driving device tells the storyboard editor which line is on the reading
+// guide, whenever that changes
 function reportCue() {
     if (!isDriver || isSeeking) return;
-    const cue = topVisibleCue();
+    const cue = cueAtReadingGuide();
     if (!cue) return;
     if (lastCue && lastCue.cardId === cue.cardId && lastCue.line === cue.line) return;
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
@@ -668,6 +670,16 @@ function positionForElement(el) {
     return scrollPosition + offset / fitScale(container.clientWidth);
 }
 
+// Virtual position that puts an element on the reading guide. Unlike the top
+// of the screen, this is the same on every device whatever its height, so
+// devices sent to a line stay matched when one starts playing.
+function positionAtReadingGuide(el) {
+    const container = document.getElementById('teleprompter-container');
+    const guideY = container.clientHeight * READING_GUIDE_RATIO;
+    const offset = el.getBoundingClientRect().top - container.getBoundingClientRect().top - guideY;
+    return scrollPosition + offset / fitScale(container.clientWidth);
+}
+
 // Index in allShots of a shot card, or of a scene card's first shot; -1 if none
 function shotIndexForCard(cardId) {
     const shotIndex = allShots.findIndex(shot => shot.id === cardId);
@@ -695,11 +707,11 @@ function scheduleScriptReload() {
     scriptReloadTimeout = setTimeout(reloadScriptKeepingPlace, SCRIPT_RELOAD_DELAY_MS);
 }
 
-// Show the edited script without losing the reader's place: the line at the
-// top of the screen stays there (and playing carries on from it). This device
+// Show the edited script without losing the reader's place: the line on the
+// reading guide stays there (and playing carries on from it). This device
 // does it for itself, so nothing is reported or broadcast.
 async function reloadScriptKeepingPlace() {
-    const cue = topVisibleCue();
+    const cue = cueAtReadingGuide();
     const anchor = cue && elementForCue(cue.cardId, cue.line);
     const offsetFromAnchor = anchor ? scrollPosition - positionForElement(anchor) : 0;
     const shownShotId = selectedShotIndex >= 0 ? allShots[selectedShotIndex]?.id ?? null : null;
@@ -720,7 +732,7 @@ async function reloadScriptKeepingPlace() {
         setScrollPosition(positionForElement(el) + offsetFromAnchor);
         isSeeking = false;
         lastTimestamp = null;
-        lastCue = topVisibleCue();
+        lastCue = cueAtReadingGuide();
     }
     sharePlace(null);
 }
@@ -728,8 +740,8 @@ async function reloadScriptKeepingPlace() {
 // Tell the room where this device moved to by itself, so a device that joins
 // later shows the same shot and line rather than the last ones broadcast.
 // Every device in the room makes the same move, so this is not broadcast.
-// After a seek it sends the cue too: each device puts that line at the top of
-// its own screen, so a device joining later seeks to it as well.
+// After a seek it sends the cue too, so a device joining later seeks to the
+// same line (on its reading guide) as well.
 function sharePlace(cue) {
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     ws.send(JSON.stringify({
@@ -740,8 +752,9 @@ function sharePlace(cue) {
     }));
 }
 
-// The storyboard page moved its playhead: bring that line to the top of the
-// screen. Every device does this for itself, and none reports it back, since
+// The storyboard page moved its playhead: bring that line to the reading
+// guide, which puts every device at the same position. Every device does this
+// for itself, and none reports it back, since
 // the page already shows that line. A card this device has not loaded (the
 // script was edited since) reloads the script; a card outside the shot on
 // screen switches to its shot.
@@ -766,10 +779,10 @@ async function seekToCue(cardId, line) {
     const el = elementForCue(cardId, line) || elementForCue(allShots[selectedShotIndex]?.id, HEADING_LINE);
     if (!el) return;
     isSeeking = true;
-    setScrollPosition(positionForElement(el));
+    setScrollPosition(positionAtReadingGuide(el));
     isSeeking = false;
     lastTimestamp = null; // keep playing from here on the next frame
-    lastCue = topVisibleCue();
+    lastCue = cueAtReadingGuide();
     sharePlace({ card_id: cardId, line });
 }
 

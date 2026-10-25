@@ -259,8 +259,8 @@ class TeleprompterManager:
         later show the same text. Nothing is broadcast: every device in the room
         made the same move.
 
-        After a seek, cue is the line it went to. Each device puts it at the top
-        of its own screen, so a device that joins seeks to it too (as "seek").
+        After a seek, cue is the line it went to, so a device that joins seeks
+        to it too (as "seek").
         """
         if storyboard_id not in self.active_connections:
             return
