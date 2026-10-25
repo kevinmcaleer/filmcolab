@@ -1145,8 +1145,10 @@ async function syncMarkdownToCardsRealtime() {
                             }));
                         }
                     } else {
-                        // Create new shot under this scene
-                        updates.push(apiRequest(`/api/storyboards/${storyboardId}/cards`, {
+                        // Create new shot under this scene. One at a time: the
+                        // server appends each at the end, so parallel creates
+                        // could store a scene's shots out of order.
+                        await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
                             method: 'POST',
                             body: JSON.stringify({
                                 title: parsedShot.title,
@@ -1156,7 +1158,7 @@ async function syncMarkdownToCardsRealtime() {
                                 camera_direction: parsedShot.cameraDirection || null,
                                 duration: parsedShot.duration || null
                             })
-                        }));
+                        });
                     }
                 }
 
@@ -1178,9 +1180,9 @@ async function syncMarkdownToCardsRealtime() {
                 });
                 createdSceneIds.push(newScene.id);
 
-                // Create shots under this new scene
+                // Create shots under this new scene, in order (see above)
                 for (const parsedShot of parsedScene.shots) {
-                    updates.push(apiRequest(`/api/storyboards/${storyboardId}/cards`, {
+                    await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
                         method: 'POST',
                         body: JSON.stringify({
                             title: parsedShot.title,
@@ -1190,7 +1192,7 @@ async function syncMarkdownToCardsRealtime() {
                             camera_direction: parsedShot.cameraDirection || null,
                             duration: parsedShot.duration || null
                         })
-                    }));
+                    });
                 }
             }
         }

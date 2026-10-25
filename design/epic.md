@@ -657,8 +657,13 @@ on a laptop and on a phone on the mirror rig.
   device and `teleprompter_cue` to the storyboard's other editors.
 - Each teleprompter device puts that line (or the last rendered line before
   it; a card with no dialogue falls through to the next card) at the top of
-  its own screen (`seekToCue`) without reporting a cue back. A line outside
-  the shot currently selected on the teleprompter is ignored.
+  its own screen (`seekToCue`) without reporting a cue back. A device showing
+  a single shot switches to the cued line's shot (a scene's first shot for a
+  scene heading) on its own, without broadcasting it. A card it has not
+  loaded yet (the script was edited after it opened) reloads the script first.
+- The editor sync creates new shots one at a time. Created in parallel, the
+  server could store a scene's shots out of order, so the storyboard and
+  teleprompter disagreed with the editor and seeks landed on the wrong line.
 
 ## Dialogue Extraction
 The teleprompter extracts dialogue from markdown using these patterns:

@@ -916,7 +916,7 @@ describe('seeking from the storyboard page', () => {
         assert.equal(window.elementForCue(99, 0), null);
     });
 
-    test('seeking puts the line at the top of the screen without reporting back', () => {
+    test('seeking puts the line at the top of the screen without reporting back', async () => {
         const socket = new FakeWebSocket('x');
         window.ws = socket;
         window.eval('ws = window.ws; scrollPosition = 100');
@@ -926,8 +926,69 @@ describe('seeking from the storyboard page', () => {
         const target = doc.querySelector('[data-line="4"]');
         target.getBoundingClientRect = () => ({ top: 250, bottom: 290 });
         window.eval('maxScrollPosition = () => 10000');
-        window.seekToCue(3, 4);
+        await window.seekToCue(3, 4);
         assert.equal(window.eval('scrollPosition'), 350);
         assert.equal(socket.sent.filter(m => m.type === 'cue').length, 0);
+    });
+});
+
+describe('seeking to a line that is not on screen', () => {
+    let window;
+    let hierarchyLoads;
+    const scenes = [
+        { id: 1, title: 'KITCHEN', shots: [
+            { id: 2, title: 'WIDE', markdown_content: '@KEV\nOne.' },
+            { id: 3, title: 'CLOSE', markdown_content: '@KEV\nTwo.' },
+        ] },
+        { id: 4, title: 'GARDEN', shots: [
+            { id: 5, title: 'WIDE', markdown_content: '@SAM\nThree.' },
+        ] },
+    ];
+    beforeEach(async () => {
+        window = await loadTeleprompter();
+        hierarchyLoads = 0;
+        window.apiRequest = async () => { hierarchyLoads++; return { scenes }; };
+        await window.loadDialogue();
+        hierarchyLoads = 0;
+    });
+
+    const shownCards = () => [...window.document.querySelectorAll('#teleprompter-content [data-card-id]')]
+        .map(el => Number(el.dataset.cardId));
+
+    test('a device showing one shot switches to the cued shot', async () => {
+        await window.showShotLocally(0);
+        assert.deepEqual([...new Set(shownCards())], [2]);
+        await window.seekToCue(5, 1);
+        assert.equal(window.eval('selectedShotIndex'), 2);
+        assert.deepEqual([...new Set(shownCards())], [5]);
+        assert.equal(window.document.getElementById('shot-selector').value, '2');
+    });
+
+    test('a scene heading switches to the scene\'s first shot', async () => {
+        await window.showShotLocally(0);
+        await window.seekToCue(4, -1);
+        assert.equal(window.eval('selectedShotIndex'), 2);
+    });
+
+    test('switching shots is not broadcast to the other devices', async () => {
+        const socket = new FakeWebSocket('x');
+        window.ws = socket;
+        window.eval('ws = window.ws');
+        await window.showShotLocally(0);
+        await window.seekToCue(5, 1);
+        assert.equal(socket.sent.filter(m => m.type === 'control').length, 0);
+    });
+
+    test('a card added since the script loaded reloads it', async () => {
+        scenes[1].shots.push({ id: 6, title: 'CLOSE', markdown_content: '@SAM\nFour.' });
+        await window.seekToCue(6, 1);
+        assert.equal(hierarchyLoads, 1);
+        assert.ok(shownCards().includes(6));
+        scenes[1].shots.pop();
+    });
+
+    test('a card already on screen does not reload the script', async () => {
+        await window.seekToCue(3, 1);
+        assert.equal(hierarchyLoads, 0);
     });
 });
