@@ -97,6 +97,16 @@ describe('slashCommandEdit', () => {
         assert.equal(edit.selectionStart, result.length);
     });
 
+    test('writes a character picked from the "@" list as a dialogue cue', () => {
+        const { result, edit } = apply('Hello.\n@k', window.characterMentionCommand('Kev'), 7);
+        assert.equal(result, 'Hello.\n\n@KEV\n');
+        assert.equal(edit.selectionStart, result.length);
+    });
+
+    test('keeps a character picked mid-line as an inline mention', () => {
+        assert.equal(apply('Kev waves at @s', window.characterMentionCommand('Sam'), 13).result, 'Kev waves at @SAM');
+    });
+
     test('keeps the text after the query', () => {
         assert.equal(apply('/tra\nMore.', 'transition', 0, 4).result, '>> CUT TO:\nMore.');
     });
@@ -109,7 +119,14 @@ describe('nextSlashMenuState', () => {
     const next = (text, caret) => window.nextSlashMenuState(menu, text, caret, caret, window.eval('SLASH_COMMANDS'));
 
     test('tracks the query typed after the slash', () => {
-        assert.deepEqual({ ...next('/sh', 3) }, { from: 0, query: 'sh', selected: 0 });
+        assert.deepEqual({ ...next('/sh', 3) }, { trigger: '/', from: 0, query: 'sh', selected: 0 });
+    });
+
+    test('tracks the query typed after an "@"', () => {
+        const at = { trigger: '@', from: 5, query: '', selected: 0 };
+        const state = window.nextSlashMenuState(at, 'Hi.\n\n@ke', 8, 8, []);
+        assert.deepEqual({ ...state }, { trigger: '@', from: 5, query: 'ke', selected: 0 });
+        assert.equal(window.nextSlashMenuState(at, 'Hi.\n\n/ke', 8, 8, []), null);
     });
 
     test('keeps the selection while the query is unchanged', () => {
@@ -212,6 +229,67 @@ describe('slash menu in the script editor', () => {
         type('/par');
         menu().querySelector('.slash-menu-item').click();
         assert.equal(editor.value, '(quietly)\n');
+    });
+
+    test('"@" lists the characters and filters as you type', () => {
+        window.eval("characters = [{ id: 1, name: 'Kev' }, { id: 2, name: 'Sam' }, { id: 3, name: 'Kate' }]");
+        editor.value = '';
+        type('@');
+        assert.equal(menu().hidden, false);
+        assert.equal(menu().getAttribute('aria-label'), 'Choose a character');
+        assert.deepEqual(options(), ['KEV', 'SAM', 'KATE']);
+        type('k');
+        assert.deepEqual(options(), ['KEV', 'KATE']);
+        key('ArrowDown');
+        key('Enter');
+        assert.equal(editor.value, '@KATE\n');
+        assert.equal(editor.selectionStart, editor.value.length);
+    });
+
+    test('"@" also offers dialogue cues already in the script', () => {
+        editor.value = '@SAM (V.O.)\nHi.\n\n';
+        editor.setSelectionRange(editor.value.length, editor.value.length);
+        type('@');
+        assert.deepEqual(options(), ['KEV', 'SAM']);
+    });
+
+    test('"@" hides when no character matches, so a new name can be typed', () => {
+        editor.value = '';
+        type('@zo');
+        assert.equal(menu().hidden, true);
+        assert.equal(key('Enter').defaultPrevented, false);
+        assert.equal(editor.value, '@zo');
+    });
+
+    test('"@" stays plain text inside a word or with no characters', () => {
+        editor.value = '';
+        type('me@kev');
+        assert.equal(menu().hidden, true);
+        window.eval('characters = []');
+        editor.value = '';
+        type('@');
+        assert.equal(menu().hidden, true);
+    });
+
+    test('Dialogue from the "/" menu opens the character list', () => {
+        editor.value = 'Kev walks in.\n';
+        editor.setSelectionRange(editor.value.length, editor.value.length);
+        type('/dia');
+        key('Enter');
+        assert.equal(editor.value, 'Kev walks in.\n\n@');
+        assert.equal(menu().hidden, false);
+        assert.deepEqual(options(), ['KEV']);
+        key('Enter');
+        assert.equal(editor.value, 'Kev walks in.\n\n@KEV\n');
+    });
+
+    test('Dialogue keeps its placeholder when there are no characters', () => {
+        window.eval('characters = []');
+        editor.value = '';
+        type('/dia');
+        key('Enter');
+        assert.equal(editor.value, '@CHARACTER\n');
+        assert.equal(menu().hidden, true);
     });
 
     test('also works in the card editor script field', () => {

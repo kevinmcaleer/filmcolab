@@ -971,18 +971,33 @@ function syncHighlightScroll() {
     updateEditorCueLine();
 }
 
+// Character names: the storyboard's characters, then any other dialogue cues in the script
+function scriptCharacterNames(script = '') {
+    const names = new Map();
+    const add = (name) => {
+        const cue = name.trim().toUpperCase();
+        if (cue && !names.has(cue)) names.set(cue, name.trim());
+    };
+    characters.forEach(c => add(c.name || ''));
+    for (const match of script.matchAll(/^@([^(,\n]+)/gm)) add(match[1]);
+    return [...names.values()];
+}
+
 // The "/" menu's commands: the md2script elements, then dialogue for each character
 function scriptSlashCommands() {
     const names = characters.map(c => (c.name || '').trim()).filter(Boolean);
     return [...SLASH_COMMANDS, ...names.map(characterSlashCommand)];
 }
 
-// Add the "/" menu to the script editor and the card editor's script field
+// Add the "/" menu and "@" character list to the script editor and the card editor's script field
 function initializeSlashMenus() {
     for (const id of ['markdown-editor', 'card-content']) {
         const textarea = document.getElementById(id);
         if (textarea && !textarea.dataset.slashMenu) {
-            attachSlashMenu(textarea, { getCommands: scriptSlashCommands });
+            attachSlashMenu(textarea, {
+                getCommands: scriptSlashCommands,
+                getCharacters: () => scriptCharacterNames(textarea.value),
+            });
             textarea.dataset.slashMenu = 'on';
         }
     }

@@ -3,7 +3,8 @@
 // Enter or Tab picks, Escape closes. Picking one swaps "/query" for the
 // element's markdown, with the cursor (or a selected placeholder) where you'd
 // type next. Ported from Markdown Studio's CodeMirror slash menu to work on a
-// plain <textarea>.
+// plain <textarea>. Typing "@" the same way opens a list of the storyboard's
+// characters, and so does picking "Dialogue" from the "/" menu.
 
 const SLASH_MAX_QUERY = 24;
 
@@ -12,6 +13,8 @@ const SLASH_MAX_QUERY = 24;
  *   label, keywords (other words it is found by), group (a divider is drawn between groups),
  *   icon (Bootstrap icon name), block (starts on its own line),
  *   blankBefore (needs an empty line above it, e.g. to end a dialogue block),
+ *   inline (stays in the line when picked mid-line instead of moving to its own),
+ *   opens (a trigger whose menu opens in its place, e.g. "@" for the characters),
  *   insert() -> { before, placeholder, after }: the placeholder is selected,
  *   or the cursor goes there when it is empty.
  */
@@ -74,6 +77,7 @@ const SLASH_COMMANDS = [
         icon: 'chat-quote',
         block: true,
         blankBefore: true,
+        opens: '@',
         insert: () => ({ before: '@', placeholder: 'CHARACTER', after: '\n' }),
     },
     {
@@ -139,6 +143,23 @@ function characterSlashCommand(name) {
     };
 }
 
+// A character in the "@" list: a dialogue cue at the start of a line, or an
+// inline @mention when picked mid-line.
+function characterMentionCommand(name) {
+    const cue = name.trim().toUpperCase();
+    return {
+        id: `mention-${cue}`,
+        label: cue,
+        keywords: [],
+        group: 'characters',
+        icon: 'person',
+        block: true,
+        blankBefore: true,
+        inline: true,
+        insert: ({ midLine } = {}) => ({ before: midLine ? `@${cue}` : `@${cue}\n` }),
+    };
+}
+
 // Commands matching what's been typed after the slash, best first.
 function filterSlashCommands(query, commands = SLASH_COMMANDS) {
     const q = query.trim().toLowerCase();
@@ -159,18 +180,18 @@ function filterSlashCommands(query, commands = SLASH_COMMANDS) {
         .map((m) => m.c);
 }
 
-// The edit that replaces text[from..to] (the "/query") with the command's markdown.
+// The edit that replaces text[from..to] (the "/query" or "@query") with the command's markdown.
 function slashCommandEdit(text, command, from, to) {
     const lineStart = text.lastIndexOf('\n', from - 1) + 1;
-    const textBefore = text.slice(lineStart, from);
+    const midLine = Boolean(text.slice(lineStart, from).trim());
     let lead = '';
-    if (command.block && textBefore.trim()) {
-        lead = command.blankBefore ? '\n\n' : '\n';
+    if (midLine) {
+        if (command.block && !command.inline) lead = command.blankBefore ? '\n\n' : '\n';
     } else if (command.blankBefore && lineStart > 0) {
         const previousLineStart = text.lastIndexOf('\n', lineStart - 2) + 1;
         if (text.slice(previousLineStart, lineStart - 1).trim()) lead = '\n';
     }
-    const { before, placeholder = '', after = '' } = command.insert();
+    const { before, placeholder = '', after = '' } = command.insert({ midLine });
     const start = from + lead.length + before.length;
     return {
         from,
@@ -181,7 +202,7 @@ function slashCommandEdit(text, command, from, to) {
     };
 }
 
-// Where "/" may open the menu: at the start of a line or after a space, where it can't be part of a URL.
+// Where "/" or "@" may open a menu: at the start of a line or after a space, so not in a URL or an email address.
 function slashAllowed(text, pos) {
     return pos === 0 || /\s/.test(text[pos - 1]);
 }
@@ -190,12 +211,13 @@ function slashAllowed(text, pos) {
 function nextSlashMenuState(menu, text, selectionStart, selectionEnd, commands) {
     if (!menu || selectionStart !== selectionEnd) return null;
     const head = selectionStart;
-    if (head <= menu.from || text[menu.from] !== '/') return null;
+    const trigger = menu.trigger || '/';
+    if (head <= menu.from || text[menu.from] !== trigger) return null;
     const query = text.slice(menu.from + 1, head);
     if (query.includes('\n') || query.length > SLASH_MAX_QUERY) return null;
     // A space after a query nothing matches means you've moved on.
     if (/\s$/.test(query) && !filterSlashCommands(query, commands).length) return null;
-    return { from: menu.from, query, selected: query === menu.query ? menu.selected : 0 };
+    return { trigger, from: menu.from, query, selected: query === menu.query ? menu.selected : 0 };
 }
 
 // Pixel position of a character in a textarea, measured with a mirror element.
@@ -229,17 +251,23 @@ function textareaCaretCoordinates(textarea, position) {
 /*
  * Adds the "/" menu to a textarea. `getCommands` returns the commands to offer
  * (defaults to SLASH_COMMANDS), so a page can add its characters.
- * Returns { close, isOpen, destroy }.
+ * `getCharacters` returns the character names "@" offers; with none, "@" is
+ * left as typed. Returns { close, isOpen, destroy }.
  */
-function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS } = {}) {
+function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS, getCharacters = () => [] } = {}) {
     let menu = null;
     let commands = [];
     let applying = false;
 
+    // An "@" list with no matches hides, so a new character's name can be typed freely
+    const triggers = {
+        '/': { label: 'Insert script element', empty: 'No matches', commands: getCommands },
+        '@': { label: 'Choose a character', empty: null, commands: () => getCharacters().map(characterMentionCommand) },
+    };
+
     const dom = document.createElement('div');
     dom.className = 'slash-menu';
     dom.setAttribute('role', 'listbox');
-    dom.setAttribute('aria-label', 'Insert script element');
     dom.hidden = true;
     // Keep focus in the editor while clicking items
     dom.addEventListener('mousedown', (e) => e.preventDefault());
@@ -249,11 +277,15 @@ function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS } = {}) 
 
     function render() {
         dom.replaceChildren();
+        const { label, empty: emptyText } = triggers[menu.trigger];
+        dom.setAttribute('aria-label', label);
         const matches = items();
+        dom.hidden = !matches.length && !emptyText;
+        if (dom.hidden) return;
         if (!matches.length) {
             const empty = document.createElement('div');
             empty.className = 'slash-menu-empty';
-            empty.textContent = 'No matches';
+            empty.textContent = emptyText;
             dom.append(empty);
         }
         matches.forEach((command, i) => {
@@ -305,9 +337,20 @@ function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS } = {}) 
         setMenu(null);
     }
 
+    // Opens a trigger's menu with the trigger character at `from`, if it has anything to offer
+    function open(trigger, from) {
+        const offered = triggers[trigger].commands();
+        if (!offered.length) return;
+        commands = offered;
+        setMenu({ trigger, from, query: '', selected: 0 });
+    }
+
     function pick(command) {
         if (!menu) return;
-        const edit = slashCommandEdit(textarea.value, command, menu.from, textarea.selectionStart);
+        // "Dialogue" with characters to choose from types just "@" and lists them
+        const opens = command.opens && triggers[command.opens].commands().length ? command.opens : null;
+        const chosen = opens ? { ...command, insert: () => ({ before: opens }) } : command;
+        const edit = slashCommandEdit(textarea.value, chosen, menu.from, textarea.selectionStart);
         close();
         applying = true;
         textarea.focus();
@@ -325,6 +368,7 @@ function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS } = {}) 
         }
         textarea.setSelectionRange(edit.selectionStart, edit.selectionEnd);
         applying = false;
+        if (opens) open(opens, edit.selectionStart - 1);
     }
 
     function refresh() {
@@ -335,18 +379,17 @@ function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS } = {}) 
     function onInput(e) {
         if (applying) return;
         const caret = textarea.selectionStart;
-        const typedSlash = e.inputType === 'insertText' && e.data === '/'
-            && caret === textarea.selectionEnd && textarea.value[caret - 1] === '/';
-        if (!menu && typedSlash && slashAllowed(textarea.value, caret - 1)) {
-            commands = getCommands();
-            setMenu({ from: caret - 1, query: '', selected: 0 });
+        const typed = e.inputType === 'insertText' && caret === textarea.selectionEnd ? e.data : null;
+        const typedTrigger = triggers[typed] && textarea.value[caret - 1] === typed;
+        if (!menu && typedTrigger && slashAllowed(textarea.value, caret - 1)) {
+            open(typed, caret - 1);
             return;
         }
         refresh();
     }
 
     function onKeydown(e) {
-        if (!menu) return;
+        if (!menu || dom.hidden) return;
         const count = items().length;
         const move = (step) => {
             if (!count) return;

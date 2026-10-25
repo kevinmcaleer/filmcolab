@@ -940,3 +940,18 @@ The teleprompter extracts dialogue from markdown using these patterns:
   dialogue block). Parentheticals and comments stay inside the block.
 - The edit goes through `execCommand('insertText')` so Ctrl+Z restores the
   typed `/query`, with a `setRangeText` fallback.
+
+## `@` Character Autosuggest in the Script Editor
+- `attachSlashMenu` also opens on `@` (same placement rule as `/`, so email
+  addresses don't trigger it), listing names from its `getCharacters` option.
+  `storyboard_detail.js` passes `scriptCharacterNames`: the storyboard's
+  characters, then any other `@CUE` lines already in the script, deduped by
+  upper-cased name.
+- Each name becomes a `characterMentionCommand`. At the start of a line it
+  writes `@NAME` plus a newline (with a blank line above, like other dialogue);
+  mid-line it is marked `inline` and writes just `@NAME`.
+- The `/` menu's Dialogue command has `opens: '@'`: with characters to offer
+  it types `@` and opens the character list in place; with none it keeps its
+  `@CHARACTER` placeholder.
+- An `@` list with no matches hides and stops capturing Enter/Escape, so a
+  new name can be typed. The menu state carries its `trigger` character.
