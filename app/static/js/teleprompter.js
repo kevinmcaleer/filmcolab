@@ -64,8 +64,9 @@ let displayOverlayTimeout = null;
 let wakeLock = null;
 
 // Applying a room snapshot in this order keeps the position: choosing the shot
-// re-renders the script from the top
-const SNAPSHOT_ORDER = ['speed', 'fontSize', 'shot', 'position', 'play'];
+// re-renders the script from the top. A seek (the line the room was last sent
+// to from the storyboard page) replaces the position, so it comes after it.
+const SNAPSHOT_ORDER = ['speed', 'fontSize', 'shot', 'position', 'seek', 'play'];
 
 // Initialize on load
 document.addEventListener('DOMContentLoaded', async () => {
@@ -704,16 +705,39 @@ async function reloadScriptKeepingPlace() {
     const shownShotId = selectedShotIndex >= 0 ? allShots[selectedShotIndex]?.id ?? null : null;
     const generation = ++seekGeneration;
 
-    await loadDialogue(shownShotId);
-    if (generation !== seekGeneration || !cue) return;
-
-    const el = elementForCue(cue.cardId, cue.line);
-    if (!el) return;
+    // The reload shows the script from the top on the way; not reported
     isSeeking = true;
-    setScrollPosition(positionForElement(el) + offsetFromAnchor);
-    isSeeking = false;
-    lastTimestamp = null;
-    lastCue = topVisibleCue();
+    try {
+        await loadDialogue(shownShotId);
+    } finally {
+        if (generation === seekGeneration) isSeeking = false;
+    }
+    if (generation !== seekGeneration) return;
+
+    const el = cue && elementForCue(cue.cardId, cue.line);
+    if (el) {
+        isSeeking = true;
+        setScrollPosition(positionForElement(el) + offsetFromAnchor);
+        isSeeking = false;
+        lastTimestamp = null;
+        lastCue = topVisibleCue();
+    }
+    sharePlace(null);
+}
+
+// Tell the room where this device moved to by itself, so a device that joins
+// later shows the same shot and line rather than the last ones broadcast.
+// Every device in the room makes the same move, so this is not broadcast.
+// After a seek it sends the cue too: each device puts that line at the top of
+// its own screen, so a device joining later seeks to it as well.
+function sharePlace(cue) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({
+        type: 'place',
+        shot: selectedShotIndex < 0 ? 'all' : selectedShotIndex,
+        position: scrollPosition,
+        cue: cue
+    }));
 }
 
 // The storyboard page moved its playhead: bring that line to the top of the
@@ -723,12 +747,19 @@ async function reloadScriptKeepingPlace() {
 // screen switches to its shot.
 async function seekToCue(cardId, line) {
     const generation = ++seekGeneration;
-    if (!renderedCardOrder.includes(cardId) && shotIndexForCard(cardId) === -1) {
-        await loadDialogue();
-    }
-    if (!renderedCardOrder.includes(cardId) && selectedShotIndex >= 0) {
-        const shotIndex = shotIndexForCard(cardId);
-        if (shotIndex !== -1) await showShotLocally(shotIndex);
+    // Switching shots shows the new one from the top on the way; that is not
+    // where the reader is going, so it is not reported
+    isSeeking = true;
+    try {
+        if (!renderedCardOrder.includes(cardId) && shotIndexForCard(cardId) === -1) {
+            await loadDialogue();
+        }
+        if (!renderedCardOrder.includes(cardId) && selectedShotIndex >= 0) {
+            const shotIndex = shotIndexForCard(cardId);
+            if (shotIndex !== -1) await showShotLocally(shotIndex);
+        }
+    } finally {
+        if (generation === seekGeneration) isSeeking = false;
     }
     if (generation !== seekGeneration) return;
 
@@ -739,6 +770,7 @@ async function seekToCue(cardId, line) {
     isSeeking = false;
     lastTimestamp = null; // keep playing from here on the next frame
     lastCue = topVisibleCue();
+    sharePlace({ card_id: cardId, line });
 }
 
 window.addEventListener('resize', layoutStage);
@@ -1038,7 +1070,7 @@ function handleWebSocketMessage(data) {
     if (data.type === 'connection_count') {
         updateConnectionIndicator(data.count, true);
     } else if (data.type === 'teleprompter_state') {
-        applyTeleprompterState(data.state);
+        applyTeleprompterState(data.state, data.seek);
     } else if (data.type === 'teleprompter_control') {
         if (data.control === 'position' && Date.now() - lastLocalActionAt < STALE_POSITION_MS) {
             return;
@@ -1090,6 +1122,8 @@ function applyRemoteControl(control, value) {
         case 'restart':
             setScrollPosition(0);
             break;
+        case 'seek':
+            return seekToCue(value.card_id, value.line);
         case 'display_mirror':
             if (isDisplayMode && value !== isMirrored) {
                 toggleMirror();
@@ -1098,10 +1132,13 @@ function applyRemoteControl(control, value) {
     }
 }
 
-// Catch up with a room joined late, or seed a new room with this device's preferences
-async function applyTeleprompterState(state) {
+// Catch up with a room joined late, or seed a new room with this device's
+// preferences. A new room starts at the line picked on the storyboard page
+// while no teleprompter was open, if there is one.
+async function applyTeleprompterState(state, seek = null) {
     if (!state || Object.keys(state).length === 0) {
-        seedRoomState();
+        seedRoomState(!seek);
+        if (seek) await seekToCue(seek.card_id, seek.line);
         return;
     }
     // Someone else is already here and driving
@@ -1117,11 +1154,11 @@ async function applyTeleprompterState(state) {
 }
 
 // The first device in a room shares its saved preferences as the room's state
-function seedRoomState() {
+function seedRoomState(report = true) {
     sendControl('speed', scrollSpeed);
     sendControl('fontSize', fontSize);
     sendControl('shot', selectedShotIndex < 0 ? 'all' : selectedShotIndex);
-    reportCue();
+    if (report) reportCue();
 }
 
 // Switch this device between display mode and the full controller

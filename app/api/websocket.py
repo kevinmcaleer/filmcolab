@@ -177,13 +177,19 @@ async def teleprompter_websocket(
     - cue: {type: "cue", card_id: int, line: int} the script line now at the
       top of the driving device's screen; relayed to the storyboard editor as
       teleprompter_cue
+    - place: {type: "place", shot: int|"all", position: number,
+      cue: {card_id, line}|null} where the device moved by itself after a
+      teleprompter_seek (with its cue) or script_changed; recorded for devices
+      that join later, not broadcast
     - ping: {type: "ping"}
 
     Message types received:
     - teleprompter_state: Sent once on connect: {type, state: {speed, fontSize,
-      shot, play, mirror, position, updated_at}} with the latest value of each
+      shot, play, position, seek, updated_at}} with the latest value of each
       control in the room. An empty state means the room is new and the client
-      should seed it with its own preferences.
+      should seed it with its own preferences. A new room may also carry
+      seek: {card_id, line}, a line picked on the storyboard page while no
+      teleprompter was open, to start from.
     - connection_count: Number of connected teleprompter clients
     - script_changed: The storyboard's cards changed; reload the script
     - teleprompter_control: Control change from another client
@@ -227,6 +233,11 @@ async def teleprompter_websocket(
                     exclude=websocket
                 )
 
+            elif data.get("type") == "place":
+                teleprompter_manager.record_place(
+                    storyboard_id, data.get("shot"), data.get("position"), data.get("cue")
+                )
+
             elif data.get("type") == "cue":
                 cue = teleprompter_manager.record_cue(
                     storyboard_id, data.get("card_id"), data.get("line")
@@ -250,6 +261,7 @@ async def seek_teleprompter(storyboard_id: int, data: dict, sender: WebSocket):
     and show it in the storyboard's other editors.
     """
     if teleprompter_manager.get_connection_count(storyboard_id) == 0:
+        teleprompter_manager.record_pending_seek(storyboard_id, data.get("card_id"), data.get("line"))
         return
     cue = teleprompter_manager.record_cue(storyboard_id, data.get("card_id"), data.get("line"))
     if not cue:

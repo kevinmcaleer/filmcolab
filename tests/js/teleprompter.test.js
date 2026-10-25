@@ -991,6 +991,41 @@ describe('seeking to a line that is not on screen', () => {
         await window.seekToCue(3, 1);
         assert.equal(hierarchyLoads, 0);
     });
+
+    test('the shot it switched to is shared with the room for devices that join later', async () => {
+        const socket = new FakeWebSocket('x');
+        window.ws = socket;
+        window.eval('ws = window.ws');
+        await window.showShotLocally(0);
+        await window.seekToCue(5, 1);
+        const places = socket.sent.filter(m => m.type === 'place');
+        assert.equal(places.length, 1);
+        assert.equal(places[0].shot, 2);
+        assert.ok('position' in places[0]);
+        assert.deepEqual({ ...places[0].cue }, { card_id: 5, line: 1 });
+    });
+
+    test('a device joining after a seek seeks to the same line', async () => {
+        await window.showShotLocally(0);
+        await window.applyTeleprompterState({ shot: 0, position: 0, seek: { card_id: 5, line: 1 } });
+        assert.equal(window.eval('selectedShotIndex'), 2);
+        assert.deepEqual([...new Set(shownCards())], [5]);
+    });
+
+    test('a device opened after a line was picked with no teleprompter open starts there', async () => {
+        const socket = new FakeWebSocket('x');
+        window.ws = socket;
+        window.eval('ws = window.ws');
+        await window.showShotLocally(0);
+        socket.sent.length = 0;
+        await window.applyTeleprompterState({}, { card_id: 5, line: 1 });
+        assert.equal(window.eval('selectedShotIndex'), 2);
+        assert.deepEqual(socket.sent.filter(m => m.type === 'control').map(m => m.control),
+            ['speed', 'fontSize', 'shot']);
+        assert.deepEqual(socket.sent.filter(m => m.type === 'place').map(m => m.shot), [2]);
+        assert.equal(socket.sent.filter(m => m.type === 'cue').length, 0,
+            'the storyboard page already shows that line');
+    });
 });
 
 describe('reloading the script after an edit', () => {
@@ -1051,5 +1086,17 @@ describe('reloading the script after an edit', () => {
         window.layOut();
         assert.deepEqual({ ...window.topVisibleCue() }, { cardId: 3, line: 0 });
         assert.equal(window.eval('scrollPosition'), 410);
+    });
+
+    test('the shot kept after a reload is shared with the room', async () => {
+        const socket = new FakeWebSocket('x');
+        window.ws = socket;
+        window.eval('ws = window.ws');
+        await window.showShotLocally(1); // CLOSE (id 3)
+        scenes[0].shots.unshift({ id: 9, title: 'NEW', markdown_content: '@KEV\nNew.' });
+        await window.reloadScriptKeepingPlace();
+        const places = socket.sent.filter(m => m.type === 'place');
+        assert.deepEqual(places.map(m => m.shot), [2]);
+        assert.equal(places[0].cue, null, 'a reload keeps an offset, so there is no line to seek to');
     });
 });
