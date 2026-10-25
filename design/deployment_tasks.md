@@ -51,3 +51,9 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
   answers JSON (no long-lived streams) and refuses requests without a bearer
   token.
 - `mcp` is a new Python dependency in `requirements.txt`; rebuild the image.
+
+## Pinned comments
+
+- The `a2d6f9c4e1b8` migration adds pin, reply and resolve columns to
+  `comments`; it runs with the normal `alembic upgrade head` on start.
+  Existing comments become whole-storyboard comments. No new dependencies.

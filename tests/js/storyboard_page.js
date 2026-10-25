@@ -70,7 +70,7 @@ async function loadStoryboardPage() {
     const window = await loadPage({
         template: 'storyboard_detail.html',
         url: `http://localhost/storyboards/${STORYBOARD_ID}`,
-        scripts: ['app.js', 'project_actions.js', 'sidebar.js', 'thumbnail_editor.js', 'slash_menu.js', 'storyboard_detail.js'],
+        scripts: ['app.js', 'project_actions.js', 'sidebar.js', 'thumbnail_editor.js', 'slash_menu.js', 'comment_pins.js', 'storyboard_detail.js'],
         // CDN libraries the page expects; the markdown is rendered as plain text here
         stubs: {
             Sortable: FakeSortable,

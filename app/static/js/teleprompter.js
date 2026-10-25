@@ -193,6 +193,7 @@ async function loadDialogue() {
             for (const shot of (scene.shots || [])) {
                 allShots.push({
                     id: shot.id,
+                    sceneId: scene.id,
                     title: shot.title || `Shot ${allShots.length + 1}`,
                     sceneTitle: scene.title || 'Untitled Scene',
                     markdown_content: shot.markdown_content || ''
@@ -204,7 +205,7 @@ async function loadDialogue() {
         populateShotSelector();
 
         // Render content for selected shot (or all)
-        renderContent(scenes);
+        await renderContent(scenes);
 
     } catch (error) {
         console.error('Failed to load dialogue:', error);
@@ -661,11 +662,41 @@ function positionForElement(el) {
     return scrollPosition + offset / fitScale(container.clientWidth);
 }
 
-// The storyboard editor picked a line: bring it to the top of the screen. Every
-// device does this for itself, and none reports it back, since the editor
-// already shows that line. Lines not in the shot on screen are ignored.
-function seekToCue(cardId, line) {
-    const el = elementForCue(cardId, line);
+// Index in allShots of a shot card, or of a scene card's first shot; -1 if none
+function shotIndexForCard(cardId) {
+    const shotIndex = allShots.findIndex(shot => shot.id === cardId);
+    return shotIndex !== -1 ? shotIndex : allShots.findIndex(shot => shot.sceneId === cardId);
+}
+
+// Show one shot on this device only. Every device gets the same seek and
+// switches for itself, so nothing is broadcast.
+async function showShotLocally(index) {
+    selectedShotIndex = index;
+    document.getElementById('shot-selector').value = index;
+    updateNavButtons();
+    saveUserPreferences();
+    await renderContent();
+}
+
+let seekGeneration = 0; // a newer seek supersedes one still loading
+
+// The storyboard page moved its playhead: bring that line to the top of the
+// screen. Every device does this for itself, and none reports it back, since
+// the page already shows that line. A card this device has not loaded (the
+// script was edited since) reloads the script; a card outside the shot on
+// screen switches to its shot.
+async function seekToCue(cardId, line) {
+    const generation = ++seekGeneration;
+    if (!renderedCardOrder.includes(cardId) && shotIndexForCard(cardId) === -1) {
+        await loadDialogue();
+    }
+    if (!renderedCardOrder.includes(cardId) && selectedShotIndex >= 0) {
+        const shotIndex = shotIndexForCard(cardId);
+        if (shotIndex !== -1) await showShotLocally(shotIndex);
+    }
+    if (generation !== seekGeneration) return;
+
+    const el = elementForCue(cardId, line) || elementForCue(allShots[selectedShotIndex]?.id, HEADING_LINE);
     if (!el) return;
     isSeeking = true;
     setScrollPosition(positionForElement(el));

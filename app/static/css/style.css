@@ -22,18 +22,34 @@ main {
     margin-top: auto;
 }
 
-/* Flash Messages */
-.alert-dismissible {
+/* Flash Messages: stacked notifications floating top right, like macOS */
+#flash-messages {
+    position: fixed;
+    top: 4.5rem;
+    right: 1rem;
+    z-index: 1090; /* above modals and the card editor */
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: min(360px, calc(100vw - 2rem));
+    pointer-events: none;
+}
+
+#flash-messages .alert {
+    margin: 0;
+    pointer-events: auto;
+    border-radius: 0.75rem;
+    box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.18);
     animation: slideIn 0.3s ease-out;
 }
 
 @keyframes slideIn {
     from {
-        transform: translateY(-20px);
+        transform: translateX(calc(100% + 1rem));
         opacity: 0;
     }
     to {
-        transform: translateY(0);
+        transform: translateX(0);
         opacity: 1;
     }
 }
