@@ -69,6 +69,14 @@
 
 ---
 
+## Epic #120: Storyboard page on a phone
+- [x] #121 Playhead sync no longer scrolls the page on small screens
+- [x] #122 Two squareish shot cards per row on phones
+- [x] #123 Toolbar wraps instead of overflowing
+- [x] #124 Tapping a shot card no longer opens the keyboard
+- [ ] #125 Hover-only card and scene controls on touch screens
+- [ ] #126 Editor pane too short on phones
+
 ## Open Issues (Backlog)
 - [ ] #16 - Remove the manual duration (bug)
 - [ ] #14 - Add billing auditing (feature)

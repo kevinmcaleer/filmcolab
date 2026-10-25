@@ -2089,8 +2089,13 @@ function scrollEditorToLine(editor, lineIndex) {
 
     editor.scrollTop = Math.max(0, pixelTop - (editorHeight / 3));
 
-    editor.focus();
-    editor.setSelectionRange(charOffset, lineEnd);
+    if (isStackedLayout()) {
+        // Focusing would open the phone's keyboard; just bring the editor on screen
+        editor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } else {
+        editor.focus();
+        editor.setSelectionRange(charOffset, lineEnd);
+    }
 
     // Sync highlight backdrop scroll
     syncHighlightScroll();
@@ -2362,8 +2367,16 @@ function updateTimelinePlayhead() {
     }
 }
 
+// Phones and tablets stack the editor above the storyboard (storyboard.css,
+// max-width: 992px). The page itself scrolls there, so scrolling a shot into
+// view would scroll the whole page away from the editor.
+function isStackedLayout() {
+    return typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 992px)').matches;
+}
+
 // Highlight the playhead's shot (or scene marker, for a scene heading) in the
-// storyboard. With autoScroll, bring it into view when the playhead reaches a new card.
+// storyboard. With autoScroll, bring it into view when the playhead reaches a
+// new card, unless the layout is stacked: there the highlight alone marks it.
 function updateStoryboardShotHighlight(autoScroll = false) {
     document.querySelectorAll('.playhead-current').forEach(el => el.classList.remove('playhead-current'));
     const cue = ensurePlayheadCue();
@@ -2372,7 +2385,7 @@ function updateStoryboardShotHighlight(autoScroll = false) {
         || document.querySelector(`.scene-marker[data-scene-id="${cue.card_id}"]`);
     if (!el) return;
     el.classList.add('playhead-current');
-    if (autoScroll && highlightedShotCardId !== cue.card_id && el.scrollIntoView) {
+    if (autoScroll && !isStackedLayout() && highlightedShotCardId !== cue.card_id && el.scrollIntoView) {
         el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
     }
     highlightedShotCardId = cue.card_id;

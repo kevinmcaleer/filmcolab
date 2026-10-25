@@ -670,6 +670,13 @@ on a laptop and on a phone on the mirror rig.
   the start of the cued shot plus the same share of its duration as the line's
   share of the shot's lines. The editor only scrolls to the row when the user
   is not typing in it.
+- On a phone or tablet (below 992px) the editor stacks above the storyboard
+  and the page itself scrolls, so following the playhead must not scroll the
+  page: `isStackedLayout()` keeps the outline on the current shot without
+  scrolling to it, and tapping a shot card scrolls the editor on screen without
+  focusing it (which would open the keyboard). Below 768px each scene takes a
+  row with two squareish shot cards side by side and a one-line dialogue
+  preview (issue #120).
 - It works the other way too: clicking a row in the editor, or dragging the
   playhead along the timeline, moves the highlight and the teleprompter to
   that line. The page sends `{type: "teleprompter_seek", card_id, line}` on the
