@@ -202,6 +202,9 @@ class TeleprompterManager:
         self.room_state: Dict[int, Dict[str, Any]] = {}
         # Maps storyboard_id -> the script line the reader is up to, for the editor
         self.cues: Dict[int, Dict[str, int]] = {}
+        # Maps storyboard_id -> a line picked on the storyboard page while no
+        # teleprompter was open; the next one to open starts there
+        self.pending_seeks: Dict[int, Dict[str, int]] = {}
 
     async def connect(self, websocket: WebSocket, storyboard_id: int, user_id: int):
         """Add an already accepted teleprompter WebSocket to the storyboard's room."""
@@ -212,10 +215,11 @@ class TeleprompterManager:
         logger.info(f"Teleprompter: User {user_id} connected to storyboard {storyboard_id}")
 
         # Bring the new device up to date; an empty state asks it to seed the room
-        await websocket.send_json({
-            "type": "teleprompter_state",
-            "state": self.room_state.get(storyboard_id, {})
-        })
+        state = self.room_state.get(storyboard_id, {})
+        message = {"type": "teleprompter_state", "state": state}
+        if not state and storyboard_id in self.pending_seeks:
+            message["seek"] = self.pending_seeks.pop(storyboard_id)
+        await websocket.send_json(message)
 
         # Notify all clients of the new connection count
         await self.broadcast_connection_count(storyboard_id)
@@ -243,7 +247,48 @@ class TeleprompterManager:
         # A new shot or a restart starts reading from the top
         if control_type in ("shot", "restart"):
             state["position"] = 0
+        # Any move replaces the line the room was last sent to
+        if control_type in ("shot", "restart", "position"):
+            state.pop("seek", None)
         state["updated_at"] = datetime.now(timezone.utc).isoformat()
+
+    def record_place(self, storyboard_id: int, shot: Any, position: Any, cue: Any = None):
+        """
+        Remember the shot and position a device moved to by itself (a seek from
+        the storyboard page, or a reload after an edit), so devices that join
+        later show the same text. Nothing is broadcast: every device in the room
+        made the same move.
+
+        After a seek, cue is the line it went to. Each device puts it at the top
+        of its own screen, so a device that joins seeks to it too (as "seek").
+        """
+        if storyboard_id not in self.active_connections:
+            return
+        if not (shot == "all" or (isinstance(shot, int) and not isinstance(shot, bool))):
+            return
+        if not isinstance(position, (int, float)) or isinstance(position, bool):
+            return
+        state = self.room_state.setdefault(storyboard_id, {})
+        state["shot"] = shot
+        state["position"] = position
+        if self._valid_cue(cue):
+            state["seek"] = {"card_id": cue["card_id"], "line": cue["line"]}
+        else:
+            state.pop("seek", None)
+        state["updated_at"] = datetime.now(timezone.utc).isoformat()
+
+    @staticmethod
+    def _valid_cue(cue: Any) -> bool:
+        return isinstance(cue, dict) and all(
+            isinstance(cue.get(k), int) and not isinstance(cue.get(k), bool) for k in ("card_id", "line")
+        )
+
+    def record_pending_seek(self, storyboard_id: int, card_id: Any, line: Any) -> bool:
+        """Keep a line picked while no teleprompter is open for the next one to open."""
+        if not all(isinstance(v, int) and not isinstance(v, bool) for v in (card_id, line)):
+            return False
+        self.pending_seeks[storyboard_id] = {"card_id": card_id, "line": line}
+        return True
 
     async def broadcast(
         self,

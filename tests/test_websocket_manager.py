@@ -95,6 +95,64 @@ class TestTeleprompterRoomState:
         assert returning.sent[0]["state"] == {}
 
 
+class TestTeleprompterPlace:
+
+    @pytest.mark.asyncio
+    async def test_records_shot_and_position_without_broadcasting(self, room):
+        phone = FakeSocket()
+        await room.connect(phone, 1, user_id=1)
+        phone.sent.clear()
+        room.record_place(1, 2, 340.5)
+        assert (room.room_state[1]["shot"], room.room_state[1]["position"]) == (2, 340.5)
+        room.record_place(1, "all", 0)
+        assert room.room_state[1]["shot"] == "all"
+        assert phone.sent == []
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("shot,position", [("2", 0), (True, 0), (None, 0), (1, "x"), (1, None)])
+    async def test_ignores_a_malformed_place(self, room, shot, position):
+        await room.connect(FakeSocket(), 1, user_id=1)
+        room.record_place(1, shot, position)
+        assert "shot" not in room.room_state.get(1, {})
+
+    @pytest.mark.asyncio
+    async def test_a_seek_is_kept_until_the_room_moves_on(self, room):
+        await room.connect(FakeSocket(), 1, user_id=1)
+        room.record_place(1, 2, 340, {"card_id": 5, "line": 1})
+        assert room.room_state[1]["seek"] == {"card_id": 5, "line": 1}
+        room.record_control(1, "speed", 60)
+        assert "seek" in room.room_state[1]
+        room.record_control(1, "position", 400)
+        assert "seek" not in room.room_state[1]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("cue", [None, {"card_id": "5", "line": 1}, {"card_id": 5}, "x"])
+    async def test_a_place_without_a_valid_cue_drops_the_seek(self, room, cue):
+        await room.connect(FakeSocket(), 1, user_id=1)
+        room.record_place(1, 2, 340, {"card_id": 5, "line": 1})
+        room.record_place(1, 2, 340, cue)
+        assert "seek" not in room.room_state[1]
+
+    def test_ignored_when_no_device_is_open(self, room):
+        room.record_place(1, 2, 340)
+        assert 1 not in room.room_state
+
+    @pytest.mark.asyncio
+    async def test_a_pending_seek_goes_to_the_first_device_only(self, room):
+        assert room.record_pending_seek(1, 5, 2)
+        first, second = FakeSocket(), FakeSocket()
+        await room.connect(first, 1, user_id=1)
+        assert first.sent[0] == {"type": "teleprompter_state", "state": {}, "seek": {"card_id": 5, "line": 2}}
+        await room.broadcast_control(1, "speed", 60, user_id=1, exclude=first)
+        await room.connect(second, 1, user_id=1)
+        assert "seek" not in second.sent[0]
+
+    @pytest.mark.parametrize("card_id,line", [("5", 2), (5, None), (True, 0)])
+    def test_ignores_a_malformed_pending_seek(self, room, card_id, line):
+        assert not room.record_pending_seek(1, card_id, line)
+        assert 1 not in room.pending_seeks
+
+
 @pytest.mark.usefixtures("socket_db")
 class TestTeleprompterSnapshotOverSocket:
 
@@ -189,16 +247,47 @@ class TestTeleprompterSeekOverSocket:
                 }
                 assert teleprompter_manager.get_cue(sb.id) == {"card_id": 5, "line": 2}
 
-    def test_seek_without_a_teleprompter_is_ignored(self, client, db, test_user):
+    def test_seek_without_a_teleprompter_waits_for_the_next_one(self, client, db, test_user):
         sb = Storyboard(user_id=test_user.id, title="No prompter")
         db.add(sb)
         db.commit()
         token = login_token(client, "testuser", "testpassword123")
-        with client.websocket_connect(f"/ws/storyboard/{sb.id}?token={token}") as editor:
-            editor.send_json({"type": "teleprompter_seek", "card_id": 5, "line": 2})
-            editor.send_json({"type": "ping"})
-            assert editor.receive_json() == {"type": "pong"}
-        assert teleprompter_manager.get_cue(sb.id) is None
+        try:
+            with client.websocket_connect(f"/ws/storyboard/{sb.id}?token={token}") as editor:
+                editor.send_json({"type": "teleprompter_seek", "card_id": 5, "line": 2})
+                editor.send_json({"type": "ping"})
+                assert editor.receive_json() == {"type": "pong"}
+            assert teleprompter_manager.get_cue(sb.id) is None
+
+            with client.websocket_connect(f"/ws/teleprompter/{sb.id}?token={token}") as prompter:
+                assert prompter.receive_json() == {
+                    "type": "teleprompter_state", "state": {}, "seek": {"card_id": 5, "line": 2}
+                }
+        finally:
+            teleprompter_manager.pending_seeks.pop(sb.id, None)
+
+    def test_a_device_joining_after_a_seek_gets_the_shot_the_room_moved_to(self, client, db, test_user):
+        sb = Storyboard(user_id=test_user.id, title="Rejoin")
+        db.add(sb)
+        db.commit()
+        token = login_token(client, "testuser", "testpassword123")
+        url = f"/ws/teleprompter/{sb.id}?token={token}"
+        try:
+            with client.websocket_connect(url) as phone:
+                phone.receive_json()  # teleprompter_state
+                phone.receive_json()  # connection_count
+                phone.send_json({"type": "control", "control": "shot", "value": 0})
+                # A line in another shot was picked; the phone switched to shot 2
+                phone.send_json({"type": "place", "shot": 2, "position": 340,
+                                 "cue": {"card_id": 5, "line": 1}})
+                phone.send_json({"type": "ping"})
+                assert phone.receive_json() == {"type": "pong"}
+                with client.websocket_connect(url) as remote:
+                    state = remote.receive_json()["state"]
+                    assert (state["shot"], state["position"]) == (2, 340)
+                    assert state["seek"] == {"card_id": 5, "line": 1}
+        finally:
+            teleprompter_manager.room_state.pop(sb.id, None)
 
 
 @pytest.mark.usefixtures("socket_db")

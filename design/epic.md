@@ -706,6 +706,21 @@ on a laptop and on a phone on the mirror rig.
   single-shot view stays on its shot by id. It doesn't report or broadcast
   anything for the reload.
 
+## Keeping Late Joiners on the Same Text
+- A seek from the storyboard page (and a reload after an edit) moves each
+  open teleprompter by itself, possibly to another shot, without a `control`
+  broadcast. Each device then sends `{type: "place", shot, position, cue}`,
+  which the server records in the room state without broadcasting, so a
+  device that opens later loads the same shot instead of the last one a
+  `control` set. After a seek the cue is kept as `seek` in the room state
+  until the next shot, restart or position control, and a joining device
+  seeks to it, so it shows the same line at the top of its screen.
+- A seek while no teleprompter is open is kept as a pending seek; the first
+  device to open the room gets it as `seek` in its `teleprompter_state`,
+  seeds the room and moves to that line.
+- A seek or reload doesn't report the shot top it passes on the way, so the
+  storyboard playhead stays on the picked line.
+
 ## Dialogue Extraction
 The teleprompter extracts dialogue from markdown using these patterns:
 - `@CHARACTER` - Character name cue (displayed in yellow)
