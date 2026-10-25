@@ -1,7 +1,7 @@
 """
 Run the FilmColab MCP server over stdio:
 
-    FILMCOLAB_URL=https://filmcolab.net FILMCOLAB_API_TOKEN=fc_... python -m app.mcp_server
+    FILMCOLAB_URL=https://www.filmcolab.net FILMCOLAB_API_TOKEN=fc_... python -m app.mcp_server
 
 FILMCOLAB_EXPORT_DIR sets where export_fcpxml saves files (default: the
 current directory).
@@ -14,7 +14,7 @@ from pathlib import Path
 from app.mcp_server.api import FilmColabAPI
 from app.mcp_server.server import build_server
 
-DEFAULT_URL = "https://filmcolab.net"
+DEFAULT_URL = "https://www.filmcolab.net"
 
 
 def main() -> None:

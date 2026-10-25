@@ -29,7 +29,7 @@ Send the token as a bearer token. For Claude Code:
 
 .. code-block:: bash
 
-   claude mcp add --transport http filmcolab https://filmcolab.net/mcp \
+   claude mcp add --transport http filmcolab https://www.filmcolab.net/mcp \
        --header "Authorization: Bearer fc_your_token"
 
 Or in a project's ``.mcp.json``:
@@ -40,7 +40,7 @@ Or in a project's ``.mcp.json``:
      "mcpServers": {
        "filmcolab": {
          "type": "http",
-         "url": "https://filmcolab.net/mcp",
+         "url": "https://www.filmcolab.net/mcp",
          "headers": {"Authorization": "Bearer ${FILMCOLAB_API_TOKEN}"}
        }
      }
@@ -60,7 +60,7 @@ from a checkout of this repository. It talks to FilmColab over HTTPS:
          "command": "uv",
          "args": ["run", "--directory", "/path/to/filmcolab", "python", "-m", "app.mcp_server"],
          "env": {
-           "FILMCOLAB_URL": "https://filmcolab.net",
+           "FILMCOLAB_URL": "https://www.filmcolab.net",
            "FILMCOLAB_API_TOKEN": "fc_your_token",
            "FILMCOLAB_EXPORT_DIR": "~/Movies/FilmColab"
          }
@@ -68,7 +68,7 @@ from a checkout of this repository. It talks to FilmColab over HTTPS:
      }
    }
 
-``FILMCOLAB_URL`` defaults to ``https://filmcolab.net``. ``FILMCOLAB_EXPORT_DIR``
+``FILMCOLAB_URL`` defaults to ``https://www.filmcolab.net``. ``FILMCOLAB_EXPORT_DIR``
 is where ``export_fcpxml`` saves ZIP files (default: the current directory).
 
 Tools
