@@ -51,7 +51,12 @@ function showFlashMessage(message, type = 'info') {
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     `;
     container.appendChild(alert);
-    
+
+    // Keep the stack short: drop the oldest once more than four are showing
+    while (container.children.length > 4) {
+        container.firstElementChild.remove();
+    }
+
     // Auto-dismiss after 5 seconds
     setTimeout(() => {
         alert.classList.remove('show');
