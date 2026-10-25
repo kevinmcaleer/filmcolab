@@ -886,3 +886,23 @@ The teleprompter extracts dialogue from markdown using these patterns:
   types a symbol on a Mac), and the arrow keys, Home and End move along the
   strip.
 - Below 992px the sidebar stacks under the storyboard with its tabs in a row.
+
+## Slash Command Menu in the Script Editor
+- Typing `/` at the start of a line or after whitespace in the markdown editor
+  (and the card editor's script field) opens a menu of md2script elements,
+  ported from Markdown Studio's CodeMirror slash menu to a plain textarea.
+- `static/js/slash_menu.js`: `SLASH_COMMANDS` lists the elements (scene
+  heading `###`, shot `!`, shot title `##`, transition `>>`, action, dialogue
+  `@`, parenthetical `()`, comment `//`, note `// Note:`, duration
+  `// Duration:`, separator `---`). `storyboard_detail.js` adds a
+  `Dialogue: NAME` entry per character with `characterSlashCommand`.
+- Typing filters by label, then keyword (including the marker, e.g. `/!`);
+  arrows or Ctrl+N/P move, Enter or Tab inserts, Escape closes. The menu
+  closes when the caret leaves the query, a line break is typed, or a space
+  follows a query with no matches.
+- `slashCommandEdit` swaps `/query` for the markdown and selects the
+  placeholder. Block elements move to their own line; elements marked
+  `blankBefore` get an empty line above (so action after dialogue ends the
+  dialogue block). Parentheticals and comments stay inside the block.
+- The edit goes through `execCommand('insertText')` so Ctrl+Z restores the
+  typed `/query`, with a `setRangeText` fallback.

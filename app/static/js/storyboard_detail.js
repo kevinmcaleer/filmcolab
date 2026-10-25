@@ -971,9 +971,27 @@ function syncHighlightScroll() {
     updateEditorCueLine();
 }
 
+// The "/" menu's commands: the md2script elements, then dialogue for each character
+function scriptSlashCommands() {
+    const names = characters.map(c => (c.name || '').trim()).filter(Boolean);
+    return [...SLASH_COMMANDS, ...names.map(characterSlashCommand)];
+}
+
+// Add the "/" menu to the script editor and the card editor's script field
+function initializeSlashMenus() {
+    for (const id of ['markdown-editor', 'card-content']) {
+        const textarea = document.getElementById(id);
+        if (textarea && !textarea.dataset.slashMenu) {
+            attachSlashMenu(textarea, { getCommands: scriptSlashCommands });
+            textarea.dataset.slashMenu = 'on';
+        }
+    }
+}
+
 function initializeMarkdownEditor() {
     updateMarkdownFromCards();
     updateHighlight();
+    initializeSlashMenus();
 
     // Add real-time sync from markdown to cards (debounced)
     const editor = document.getElementById('markdown-editor');

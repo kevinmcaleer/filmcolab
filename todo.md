@@ -64,6 +64,9 @@
 - [x] #85 Teleprompter exit button overlap
 - [x] #86 Teleprompter remote control across devices (single worker)
 
+## Script Editor
+- [x] `/` slash command menu of md2script elements (from Markdown Studio)
+
 ---
 
 ## Open Issues (Backlog)
