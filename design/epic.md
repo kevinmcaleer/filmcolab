@@ -694,6 +694,18 @@ on a laptop and on a phone on the mirror rig.
   server could store a scene's shots out of order, so the storyboard and
   teleprompter disagreed with the editor and seeks landed on the wrong line.
 
+## Live Script Updates on the Teleprompter
+- Open teleprompters show script edits as they are saved. Every card change
+  is broadcast to the storyboard room through `ConnectionManager.broadcast`
+  (editor saves, the script API and the MCP server all go through the card
+  handlers). For card, scene and shot changes it also sends
+  `{type: "script_changed"}` to the storyboard's teleprompter room.
+- Each teleprompter waits 400 ms for a burst of changes to settle, then
+  reloads the script (`reloadScriptKeepingPlace`). The line at the top of its
+  screen stays at the same spot, so edits above it don't make it jump, and a
+  single-shot view stays on its shot by id. It doesn't report or broadcast
+  anything for the reload.
+
 ## Dialogue Extraction
 The teleprompter extracts dialogue from markdown using these patterns:
 - `@CHARACTER` - Character name cue (displayed in yellow)

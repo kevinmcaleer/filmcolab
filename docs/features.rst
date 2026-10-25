@@ -228,6 +228,8 @@ Full-featured teleprompter mode for reading dialogue during filming:
 - On a phone the storyboard page keeps still while the teleprompter runs: the
   current shot is outlined but the page is not scrolled to it, and shot cards
   sit two to a row
+- Script edits show on every open teleprompter as they are saved, keeping the
+  reader's place
 - Keyboard shortcuts for hands-free operation
 - Fullscreen support with auto-hiding controls
 - Per-storyboard preference persistence
