@@ -239,3 +239,64 @@ describe('moving the teleprompter from the storyboard page', () => {
         assert.equal(sent.length, 1);
     });
 });
+
+// Below 992px the editor stacks above the storyboard and the page itself
+// scrolls, so following the playhead must not scroll the page about.
+describe('following the playhead on a small screen', () => {
+    let window;
+    let doc;
+    let scrolled;
+    const useLayout = (stacked) => {
+        window.matchMedia = (query) => ({ matches: stacked && query === '(max-width: 992px)', media: query });
+    };
+    beforeEach(async () => {
+        ({ window } = await loadStoryboardPage());
+        doc = window.document;
+        window.eval(`
+            scenes = [{ id: 1, title: 'INT. KITCHEN - DAY', duration: 5, shots: [
+                { id: 2, card_type: 'shot', title: 'WIDE SHOT', camera_direction: 'WIDE SHOT', duration: 3, markdown_content: '@KEV\\nHello there.' },
+                { id: 3, card_type: 'shot', title: 'CLOSE UP', camera_direction: 'CLOSE UP', duration: 3, markdown_content: '@SAM\\nHi.' },
+            ] }];
+            cards = flattenScenes(scenes);
+        `);
+        window.renderSwimlanes();
+        scrolled = [];
+        window.Element.prototype.scrollIntoView = function () { scrolled.push(this); };
+        doc.getElementById('markdown-editor').value = SCRIPT;
+    });
+
+    test('on a wide screen a cue scrolls the storyboard to the shot', () => {
+        useLayout(false);
+        window.setPlayheadCue({ card_id: 3, line: 0 });
+        assert.deepEqual(scrolled.map(el => el.dataset.cardId), ['3']);
+    });
+
+    test('on a stacked layout a cue highlights the shot without scrolling', () => {
+        useLayout(true);
+        window.setPlayheadCue({ card_id: 3, line: 0 });
+        assert.equal(doc.querySelector('.playhead-current').dataset.cardId, '3');
+        assert.deepEqual(scrolled, []);
+    });
+
+    test('without matchMedia the page behaves as a wide screen', () => {
+        delete window.matchMedia;
+        window.setPlayheadCue({ card_id: 3, line: 0 });
+        assert.equal(scrolled.length, 1);
+    });
+
+    test('tapping a shot card on a stacked layout shows the editor without opening the keyboard', () => {
+        useLayout(true);
+        const editor = doc.getElementById('markdown-editor');
+        window.scrollMarkdownToCard(3);
+        assert.notEqual(doc.activeElement, editor);
+        assert.deepEqual(scrolled, [editor]);
+    });
+
+    test('clicking a shot card on a wide screen focuses and selects its line', () => {
+        useLayout(false);
+        const editor = doc.getElementById('markdown-editor');
+        window.scrollMarkdownToCard(3);
+        assert.equal(doc.activeElement, editor);
+        assert.equal(editor.value.slice(editor.selectionStart, editor.selectionEnd), '! CLOSE UP');
+    });
+});

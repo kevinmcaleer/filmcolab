@@ -201,6 +201,9 @@ Full-featured teleprompter mode for reading dialogue during filming:
   teleprompter open
 - Click a line in the markdown editor, or drag the timeline playhead, to move
   the playhead and any open teleprompter to that line
+- On a phone the storyboard page keeps still while the teleprompter runs: the
+  current shot is outlined but the page is not scrolled to it, and shot cards
+  sit two to a row
 - Keyboard shortcuts for hands-free operation
 - Fullscreen support with auto-hiding controls
 - Per-storyboard preference persistence
