@@ -96,6 +96,22 @@ placeholder selected (for example ``INT. LOCATION - DAY``) so you can type over
 it, and elements that need a blank line above them, such as action after
 dialogue, get one. The menu also works in the card editor's script field.
 
+Comments
+~~~~~~~~
+
+Comments are pinned to the script, as in Markdown Studio. Put the cursor on a
+word or line in the markdown editor, or select some text, and the Comments tab
+shows what a new comment will be pinned to (with a cursor, choose **Word** or
+**Line**). With nothing picked, the comment is on the whole storyboard.
+
+- Commented text is highlighted in the editor; clicking it opens its thread,
+  and clicking a thread's quote selects the passage
+- Pins follow the text as the script is edited, and are saved as you type
+- A thread whose text was reworded is marked *edited*; one whose text was
+  deleted is marked *removed*
+- Threads are listed in script order, take replies, and can be resolved
+  (which hides the highlight) and reopened
+
 The mini timeline above the editor shows every scene sized by its duration. It
 redraws as the editor syncs and zooms to fit whenever a new script is pasted in,
 while ordinary typing keeps the zoom you chose.

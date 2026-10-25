@@ -55,7 +55,8 @@ Comments
 ~~~~~~~~
 
 - **card_comments**: Per-card comments (threaded, pro feature)
-- **comments**: Storyboard-level discussion comments
+- **comments**: Storyboard comment threads, pinned to a passage of the script
+  (offsets and quoted text), with replies (``parent_id``) and resolved state
 
 Export
 ~~~~~~

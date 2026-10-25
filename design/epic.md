@@ -344,27 +344,49 @@ Access production lists from the storyboard detail view:
 
 # Comments
 
-MarkdownFilm includes a comments system for storyboard discussions and collaboration.
+Comments work like Markdown Studio's: each thread is pinned to a passage of the
+script (a selection, a word or a line) and the passage is highlighted in the
+markdown editor. A comment with no pin is on the whole storyboard.
 
 ## Comments API
-- `GET /api/storyboards/{id}/comments` - List all comments on a storyboard (chronological order)
-- `POST /api/storyboards/{id}/comments` - Create a new comment
+- `GET /api/storyboards/{id}/comments` - List the threads, each with its `replies`
+- `POST /api/storyboards/{id}/comments` - Start a thread (`content`, and optionally `anchor_from`, `anchor_to`, `quote`), or reply to one (`content`, `parent_id`)
 - `GET /api/storyboards/{id}/comments/{comment_id}` - Get a specific comment
 - `PUT /api/storyboards/{id}/comments/{comment_id}` - Update a comment (author only)
-- `DELETE /api/storyboards/{id}/comments/{comment_id}` - Delete a comment (author only)
+- `DELETE /api/storyboards/{id}/comments/{comment_id}` - Delete a comment (author only); deleting a thread deletes its replies
+- `POST /api/storyboards/{id}/comments/{comment_id}/resolve` and `/reopen` - Resolve or reopen a thread
+- `PUT /api/storyboards/{id}/comments/anchors` - Save where threads' passages are now (`{"anchors": [{"id", "anchor_from", "anchor_to"}]}`)
 
-## Comment Features
-- Comments display username, relative time (e.g., "2 hours ago", "just now"), and content
-- Edited comments show "(edited)" indicator
-- Only the comment author can edit or delete their own comments
-- Comments are ordered chronologically (oldest first)
+Anyone who can open the storyboard can comment, reply, resolve and move pins;
+only a comment's author can edit or delete it.
+
+## How pins work
+- A pin is stored as character offsets into the editor's markdown
+  (`anchor_from`, `anchor_to`) plus the text that was there (`quote`).
+- While the page is open, pins follow edits: each change to the editor is
+  diffed against the previous text (line by line, then character by character)
+  and the pinned ranges are moved through it. Typing just outside a passage
+  doesn't widen it.
+- When you edit the script, the new positions are saved after a short pause
+  (`PUT .../comments/anchors`). Changes that arrive from the cards or other
+  collaborators move pins on screen but aren't saved by that page, so a script
+  that is briefly empty while reloading can't wipe them.
+- On load a pin is found at its saved offsets, or else at the copy of the quote
+  nearest to them. If the text there has changed the thread shows **edited**;
+  if the passage was deleted it shows **removed** and has no highlight.
+- Moving a pin or resolving a thread doesn't mark the comment as edited.
+- The pure logic lives in `app/static/js/comment_pins.js`; the page wiring is
+  the Comments section of `storyboard_detail.js`.
 
 ## Usage in UI
-1. Click the "Comments" button in the storyboard toolbar to open the comments pane
-2. Click the "+" button to add a new comment
-3. Type your comment and click "Post"
-4. Hover over your own comments to see edit/delete buttons
-5. Comments update in real-time across all connected users
+1. Put the cursor on a word or line in the markdown editor, or select some text
+2. Open the Comments tab: the box shows what the comment is pinned to; with a
+   cursor, pick **Word** or **Line**
+3. Type the comment and press Enter (Shift+Enter for a new line)
+4. Commented text is highlighted in the editor; clicking it opens its thread,
+   and clicking a thread's quote selects the passage in the script
+5. Reply, resolve or reopen threads in the list, which follows script order;
+   **Show resolved** brings resolved threads back
 
 # Email Verification
 

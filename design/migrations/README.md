@@ -106,6 +106,15 @@ alembic history
 - **Changes**:
   - Stores a SHA-256 hash of each token, a display prefix, and created / last used / revoked times
   - Unique index on `token_hash`; rows cascade-delete with their user
+### a2d6f9c4e1b8 - Pin Comments to the Script
+- **Date**: 2026-10-25
+- **Revision ID**: a2d6f9c4e1b8 (revises f3b8d1a6c2e9)
+- **Description**: Comments are pinned to a passage of the script and can be replied to and resolved, like Markdown Studio's comments.
+- **Changes**:
+  - Added `comments.anchor_from`, `anchor_to` (integers, default 0) and `quote` (text, default '') for the pinned passage; existing comments become whole-storyboard comments
+  - Added nullable `comments.parent_id` → `comments.id` with `ON DELETE CASCADE` (indexed) for replies
+  - Added nullable `resolved_at` and `resolved_by` for resolved threads
+  - Uses `batch_alter_table` so the migration also runs on SQLite
 
 ## Notes
 

@@ -245,6 +245,10 @@
             <section class="sidebar-tab-panel" id="comments-pane" role="tabpanel" aria-labelledby="sidebar-tab-comments" hidden>
                 <div class="editor-header">
                     <h6 class="mb-0"><i class="bi bi-chat-dots"></i> Comments</h6>
+                    <div class="form-check form-switch small mb-0" id="comments-show-resolved" hidden>
+                        <input class="form-check-input" type="checkbox" id="comments-show-resolved-input" onchange="toggleResolvedComments(this.checked)">
+                        <label class="form-check-label" for="comments-show-resolved-input" id="comments-show-resolved-label">Show resolved</label>
+                    </div>
                 </div>
 
                 <!-- Comments List (scrollable) -->
@@ -255,12 +259,13 @@
 
                     <div id="comments-empty" class="text-center my-4 px-3" style="display: none;">
                         <i class="bi bi-chat" style="font-size: 2rem; color: #ccc;"></i>
-                        <p class="text-muted mt-2 mb-0 small">No comments yet</p>
+                        <p class="text-muted mt-2 mb-0 small">No comments yet. Put the cursor on a word or line in the script, or select some text, to comment on it.</p>
                     </div>
                 </div>
 
                 <!-- Comment Input (fixed at bottom) -->
                 <div class="comments-input">
+                    <div id="comment-pin" class="comment-pin" aria-live="polite"></div>
                     <form id="comment-form" class="d-flex gap-2 align-items-end">
                         <textarea class="form-control form-control-sm" id="new-comment-content" rows="1" placeholder="Write a comment..." required></textarea>
                         <button type="submit" class="btn btn-sm btn-primary">
@@ -434,5 +439,6 @@
 <script src="{{ url_for('static', path='/js/thumbnail_editor.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/sidebar.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/slash_menu.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/comment_pins.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/storyboard_detail.js') }}?v={{ app_version }}"></script>
 {% endblock %}
