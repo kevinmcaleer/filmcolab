@@ -655,10 +655,12 @@ on a laptop and on a phone on the mirror rig.
 - While a teleprompter is open, the storyboard page shows where the reader is
   up to: a red playhead on the timeline and a highlighted row in the markdown
   editor. Both follow live as the teleprompter plays, scrolls or rewinds.
-- The position is the line at the top of the driving device's screen (the
-  device the user last touched). Each rendered line carries `data-card-id` and
-  `data-line` (its line in that card's `markdown_content`, or -1 for a
-  heading); `topVisibleCue()` finds the first one not scrolled off the top.
+- The position is the line on the reading guide of the driving device (the
+  device the user last touched): the last line to reach it, 40% of the way
+  down the screen. Each rendered line carries `data-card-id` and `data-line`
+  (its line in that card's `markdown_content`, or -1 for a heading);
+  `cueAtReadingGuide()` finds it. (It used to be the line at the top of the
+  screen, which differs between screens of different heights.)
 - The driver sends `{type: "cue", card_id, line}` on the teleprompter socket
   whenever that line changes. The server keeps the latest cue
   (`TeleprompterManager.cues`) and relays it to the storyboard socket as
@@ -714,7 +716,12 @@ on a laptop and on a phone on the mirror rig.
   device that opens later loads the same shot instead of the last one a
   `control` set. After a seek the cue is kept as `seek` in the room state
   until the next shot, restart or position control, and a joining device
-  seeks to it, so it shows the same line at the top of its screen.
+  seeks to it as well.
+- A seek puts the line on the reading guide, not the top of the screen. The
+  guide's position is the same virtual position on every device whatever its
+  height, so after a seek every device has the same `scrollPosition` and
+  nothing jumps when one starts playing and broadcasts its position. The
+  playhead follows the same line, so it stays on the clicked line.
 - A seek while no teleprompter is open is kept as a pending seek; the first
   device to open the room gets it as `seek` in its `teleprompter_state`,
   seeds the room and moves to that line.
