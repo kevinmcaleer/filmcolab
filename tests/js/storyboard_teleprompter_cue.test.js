@@ -239,3 +239,24 @@ describe('moving the teleprompter from the storyboard page', () => {
         assert.equal(sent.length, 1);
     });
 });
+
+describe('syncing a pasted script keeps shots in order', () => {
+    test('shots are created one at a time, in script order', async () => {
+        const { window, api } = await loadStoryboardPage();
+        window.eval("storyboard = { id: 7, title: 'Test' }");
+        // The first shot's create is slow, as a real request can be
+        const request = api.request.bind(api);
+        window.apiRequest = async (endpoint, options = {}) => {
+            const body = options.body ? JSON.parse(options.body) : {};
+            if (options.method === 'POST' && body.title === 'WIDE SHOT') {
+                await new Promise(resolve => setTimeout(resolve, 30));
+            }
+            return request(endpoint, options);
+        };
+        const editor = window.document.getElementById('markdown-editor');
+        editor.value = '### A\n\n! WIDE SHOT\n\n@KEV\nOne.\n\n! CLOSE UP\n\n@KEV\nTwo.';
+        await window.syncMarkdownToCardsRealtime();
+        const { scenes } = api.hierarchy();
+        assert.deepEqual(scenes[0].shots.map(s => s.title), ['WIDE SHOT', 'CLOSE UP']);
+    });
+});
