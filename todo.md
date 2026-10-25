@@ -66,6 +66,7 @@
 
 ## Script Editor
 - [x] `/` slash command menu of md2script elements (from Markdown Studio)
+- [x] `@` character autosuggest (also opened by `/` Dialogue)
 
 ---
 

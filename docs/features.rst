@@ -96,6 +96,14 @@ placeholder selected (for example ``INT. LOCATION - DAY``) so you can type over
 it, and elements that need a blank line above them, such as action after
 dialogue, get one. The menu also works in the card editor's script field.
 
+Typing ``@`` at the start of a line (or after a space) lists the storyboard's
+characters, plus any other dialogue cues already in the script, and filters as
+you type (``@ka``). Picking one at the start of a line writes the dialogue cue
+(``@KATE``) with the cursor on the line below, ready for the speech; picked
+mid-line it becomes an inline ``@KATE`` mention. Choosing **Dialogue** from the
+``/`` menu opens the same list. If no character matches, the list hides so you
+can type a new name.
+
 Comments
 ~~~~~~~~
 
