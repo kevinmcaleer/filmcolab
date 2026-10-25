@@ -383,13 +383,20 @@ Table comments {
   id integer [primary key, increment]
   storyboard_id integer [ref: > storyboards.id, not null]
   user_id integer [ref: > users.id, not null]
+  parent_id integer [ref: > comments.id, note: 'Replies point at their thread; null for a thread']
   content text [not null]
+  anchor_from integer [not null, default: 0, note: 'Start of the pinned passage in the editor markdown']
+  anchor_to integer [not null, default: 0, note: 'End of the pinned passage']
+  quote text [not null, default: '', note: 'The pinned text; empty for a comment on the whole storyboard']
+  resolved_at timestamp
+  resolved_by varchar(50) [note: 'Username of whoever resolved the thread']
   created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`, note: 'When the text was last edited']
 
   Indexes {
     storyboard_id
     user_id
+    parent_id
     created_at
   }
 }
