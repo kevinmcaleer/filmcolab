@@ -172,8 +172,9 @@ function hidePairingCode() {
     document.getElementById('pair-modal').classList.remove('visible');
 }
 
-// Load dialogue from storyboard
-async function loadDialogue() {
+// Load dialogue from storyboard. keepShotId keeps a single-shot view on that
+// shot even when shots were added or removed before it.
+async function loadDialogue(keepShotId = null) {
     try {
         const response = await teleprompterRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
         const scenes = response.scenes || [];
@@ -199,6 +200,10 @@ async function loadDialogue() {
                     markdown_content: shot.markdown_content || ''
                 });
             }
+        }
+
+        if (keepShotId !== null) {
+            selectedShotIndex = allShots.findIndex(shot => shot.id === keepShotId);
         }
 
         // Populate shot selector dropdown
@@ -680,6 +685,37 @@ async function showShotLocally(index) {
 
 let seekGeneration = 0; // a newer seek supersedes one still loading
 
+// An editor save changes many cards at once; reload once they have settled
+const SCRIPT_RELOAD_DELAY_MS = 400;
+let scriptReloadTimeout = null;
+
+function scheduleScriptReload() {
+    clearTimeout(scriptReloadTimeout);
+    scriptReloadTimeout = setTimeout(reloadScriptKeepingPlace, SCRIPT_RELOAD_DELAY_MS);
+}
+
+// Show the edited script without losing the reader's place: the line at the
+// top of the screen stays there (and playing carries on from it). This device
+// does it for itself, so nothing is reported or broadcast.
+async function reloadScriptKeepingPlace() {
+    const cue = topVisibleCue();
+    const anchor = cue && elementForCue(cue.cardId, cue.line);
+    const offsetFromAnchor = anchor ? scrollPosition - positionForElement(anchor) : 0;
+    const shownShotId = selectedShotIndex >= 0 ? allShots[selectedShotIndex]?.id ?? null : null;
+    const generation = ++seekGeneration;
+
+    await loadDialogue(shownShotId);
+    if (generation !== seekGeneration || !cue) return;
+
+    const el = elementForCue(cue.cardId, cue.line);
+    if (!el) return;
+    isSeeking = true;
+    setScrollPosition(positionForElement(el) + offsetFromAnchor);
+    isSeeking = false;
+    lastTimestamp = null;
+    lastCue = topVisibleCue();
+}
+
 // The storyboard page moved its playhead: bring that line to the top of the
 // screen. Every device does this for itself, and none reports it back, since
 // the page already shows that line. A card this device has not loaded (the
@@ -1014,6 +1050,8 @@ function handleWebSocketMessage(data) {
         isRemoteUpdate = false;
     } else if (data.type === 'teleprompter_seek') {
         seekToCue(data.cue.card_id, data.cue.line);
+    } else if (data.type === 'script_changed') {
+        scheduleScriptReload();
     } else if (data.type === 'pong') {
         // Connection alive
     }

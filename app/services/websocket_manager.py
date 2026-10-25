@@ -10,6 +10,12 @@ from fastapi import WebSocket
 
 logger = logging.getLogger(__name__)
 
+# Storyboard messages that mean the script's cards changed
+SCRIPT_CHANGE_TYPES = {
+    "card_created", "card_updated", "card_deleted", "card_reordered",
+    "scene_created", "scene_deleted", "scenes_reordered", "shot_moved",
+}
+
 
 class ConnectionManager:
     """Manages WebSocket connections grouped by storyboard rooms."""
@@ -17,6 +23,8 @@ class ConnectionManager:
     def __init__(self):
         # Maps storyboard_id -> set of active WebSocket connections
         self.active_connections: Dict[int, Set[WebSocket]] = {}
+        # Told when a storyboard's cards change, so open teleprompters reload
+        self.teleprompters: Optional["TeleprompterManager"] = None
 
     async def connect(self, websocket: WebSocket, storyboard_id: int, user_id: int):
         """Accept a WebSocket connection and add to the storyboard room."""
@@ -57,6 +65,10 @@ class ConnectionManager:
         exclude: WebSocket = None
     ):
         """Broadcast a message to all connections in a storyboard room."""
+        # Every card change goes through here, whoever made it (editor, API, MCP)
+        if self.teleprompters and message.get("type") in SCRIPT_CHANGE_TYPES:
+            await self.teleprompters.broadcast(storyboard_id, {"type": "script_changed"})
+
         if storyboard_id not in self.active_connections:
             logger.info(f"No active connections for storyboard {storyboard_id}")
             return
@@ -311,3 +323,4 @@ class TeleprompterManager:
 # Global connection manager instance
 manager = ConnectionManager()
 teleprompter_manager = TeleprompterManager()
+manager.teleprompters = teleprompter_manager

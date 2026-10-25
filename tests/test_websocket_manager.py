@@ -228,3 +228,35 @@ class TestTeleprompterRelayOverSocket:
                     assert (relayed["type"], relayed["control"], relayed["value"]) == ("teleprompter_control", "speed", 7)
         finally:
             teleprompter_manager.room_state.pop(sb.id, None)
+
+
+class TestScriptChangedReachesTeleprompters:
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("message_type", ["card_created", "card_updated", "card_deleted", "scenes_reordered"])
+    async def test_card_changes_tell_teleprompters_to_reload(self, message_type):
+        from app.services.websocket_manager import ConnectionManager
+        storyboards, prompters = ConnectionManager(), TeleprompterManager()
+        storyboards.teleprompters = prompters
+        phone = FakeSocket()
+        await prompters.connect(phone, 1, user_id=1)
+        phone.sent.clear()
+        # No editor open: the change came from the API or MCP server
+        await storyboards.broadcast(1, {"type": message_type})
+        assert phone.sent == [{"type": "script_changed"}]
+
+    @pytest.mark.asyncio
+    async def test_other_messages_do_not(self):
+        from app.services.websocket_manager import ConnectionManager
+        storyboards, prompters = ConnectionManager(), TeleprompterManager()
+        storyboards.teleprompters = prompters
+        phone = FakeSocket()
+        await prompters.connect(phone, 1, user_id=1)
+        phone.sent.clear()
+        await storyboards.broadcast(1, {"type": "user_joined"})
+        await storyboards.broadcast(1, {"type": "teleprompter_cue", "cue": None})
+        assert phone.sent == []
+
+    def test_the_app_managers_are_wired_together(self):
+        from app.services.websocket_manager import manager
+        assert manager.teleprompters is teleprompter_manager

@@ -992,3 +992,64 @@ describe('seeking to a line that is not on screen', () => {
         assert.equal(hierarchyLoads, 0);
     });
 });
+
+describe('reloading the script after an edit', () => {
+    let window;
+    let scenes;
+    beforeEach(async () => {
+        window = await loadTeleprompter();
+        scenes = [
+            { id: 1, title: 'KITCHEN', shots: [
+                { id: 2, title: 'WIDE', markdown_content: '@KEV\nOne.' },
+                { id: 3, title: 'CLOSE', markdown_content: '@KEV\nTwo.' },
+            ] },
+        ];
+        window.apiRequest = async () => ({ scenes });
+        await window.loadDialogue();
+    });
+
+    const text = () => window.document.getElementById('teleprompter-content').textContent;
+
+    test('a script_changed message reloads once the edits settle', async () => {
+        scenes[0].shots[0].markdown_content = '@KEV\nOne, edited.';
+        window.handleWebSocketMessage({ type: 'script_changed' });
+        window.handleWebSocketMessage({ type: 'script_changed' });
+        assert.ok(!text().includes('edited'));
+        await new Promise(resolve => setTimeout(resolve, window.eval('SCRIPT_RELOAD_DELAY_MS') + 50));
+        assert.ok(text().includes('One, edited.'));
+    });
+
+    test('a single-shot view stays on its shot when one is added before it', async () => {
+        await window.showShotLocally(1); // CLOSE (id 3)
+        scenes[0].shots.unshift({ id: 9, title: 'NEW', markdown_content: '@KEV\nNew.' });
+        await window.reloadScriptKeepingPlace();
+        assert.equal(window.eval('allShots[selectedShotIndex].id'), 3);
+        assert.ok(text().includes('Two.'));
+    });
+
+    test('the line at the top of the screen stays there', async () => {
+        // Each rendered line sits 100 px below the last, offset by the scroll
+        window.eval(`
+            maxScrollPosition = () => 10000;
+            document.getElementById('teleprompter-container').getBoundingClientRect = () => ({ top: 0, bottom: 600 });
+            Object.defineProperty(document.getElementById('teleprompter-container'), 'clientWidth', { value: 900, configurable: true });
+            window.layOut = () => document.querySelectorAll('#teleprompter-content [data-line]').forEach((el, i) => {
+                el.getBoundingClientRect = () => ({ top: i * 100 - scrollPosition, bottom: i * 100 + 80 - scrollPosition });
+            });
+        `);
+        window.layOut();
+        window.eval('scrollPosition = 310'); // KEV of shot 3 (4th element) is at the top, 10 px up
+        window.layOut();
+        assert.deepEqual({ ...window.topVisibleCue() }, { cardId: 3, line: 0 });
+
+        // An edit adds a line to shot 2, pushing shot 3 down
+        scenes[0].shots[0].markdown_content = '@KEV\nOne.\nMore.';
+        const realLoad = window.loadDialogue;
+        window.loadDialogue = async (...args) => { await realLoad(...args); window.layOut(); };
+        window.eval('loadDialogue = window.loadDialogue');
+        await window.reloadScriptKeepingPlace();
+        window.layOut();
+        assert.deepEqual({ ...window.topVisibleCue() }, { cardId: 3, line: 0 });
+        assert.equal(window.eval('scrollPosition'), 410);
+    });
+});

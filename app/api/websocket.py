@@ -185,6 +185,7 @@ async def teleprompter_websocket(
       control in the room. An empty state means the room is new and the client
       should seed it with its own preferences.
     - connection_count: Number of connected teleprompter clients
+    - script_changed: The storyboard's cards changed; reload the script
     - teleprompter_control: Control change from another client
     - pong: Response to ping
     """
