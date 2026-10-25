@@ -33,8 +33,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     initializeWebSocket();
     initShotTypeSync();
 
-    // Initialize comments form event listener
+    // Comments pinned to the script
     initializeCommentsForm();
+    initializeCommentPins();
+    loadComments();
 });
 
 // Load storyboard details
@@ -898,20 +900,17 @@ function handleEditorPaste(e) {
     }
 }
 
-// Initialize markdown editor
-// Syntax highlight the markdown content
-function highlightMarkdown(text) {
-    // Escape HTML first
-    const escaped = text
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-
+// Syntax highlight the markdown content, with marks over commented passages
+// ({ id, from, to, active } in script offsets; see comment_pins.js)
+function highlightMarkdown(text, marks = []) {
     // Process line by line with state tracking
     let needsShotMarker = false; // true after a ### scene heading, until a ! shot marker
+    let lineStart = 0;
 
-    const html = escaped.split('\n').map(line => {
-        const trimmed = line.trim();
+    const html = text.split('\n').map(raw => {
+        const line = markedLineHtml(raw, lineStart, marks);
+        lineStart += raw.length + 1;
+        const trimmed = raw.trim();
 
         // Scene headings (###)
         if (trimmed.startsWith('###')) {
@@ -958,7 +957,8 @@ function updateHighlight() {
     const editor = document.getElementById('markdown-editor');
     const highlight = document.getElementById('markdown-highlight');
     if (!editor || !highlight) return;
-    highlight.innerHTML = highlightMarkdown(editor.value);
+    trackCommentAnchors(editor.value);
+    highlight.innerHTML = highlightMarkdown(editor.value, scriptCommentMarks());
     updateEditorCueLine();
 }
 
@@ -3339,13 +3339,6 @@ async function downloadCurrentList() {
 }
 
 // ============================================
-// Comments Management
-// ============================================
-
-let comments = [];
-
-// Toggle comments pane visibility
-// ============================================
 // Notes Pane
 // ============================================
 
@@ -3382,55 +3375,302 @@ function initializeNotesSave() {
     });
 }
 
+
 // ============================================
-// Comments
+// Comments, pinned to the script (see comment_pins.js)
 // ============================================
 
+let comments = [];                  // threads, each with its replies
+let commentPlacements = new Map();  // thread id -> { range, status, at } in the editor's text
+let commentDocText = null;          // the editor text the placements are measured against
+let commentPins = [];               // what a new comment would be pinned to, best first
+let commentPinKind = null;          // the kind of pin picked; kept as the cursor moves
+let activeCommentId = null;
+let showResolvedComments = false;
+const movedCommentIds = new Set();
+let commentAnchorTimer;
+
+const COMMENT_QUOTE_MAX = 2000;
+const COMMENT_ANCHOR_SAVE_DELAY = 2000;
+const COMMENT_STATUS_NOTES = {
+    ok: 'Show in the script',
+    edited: 'This text has been edited since the comment',
+    removed: 'This text was deleted from the script',
+};
 
 // Load comments from API
 async function loadComments() {
     try {
         const response = await apiRequest(`/api/storyboards/${storyboardId}/comments`);
-        if (response && response.comments) {
-            comments = response.comments;
-        } else {
-            comments = [];
-            console.warn('Comments API returned empty response');
-        }
-        renderComments();
+        comments = (response && response.comments) || [];
     } catch (error) {
         console.error('Failed to load comments:', error);
         showFlashMessage('Failed to load comments', 'danger');
-        comments = [];
-        renderComments();
+    }
+    placeComments();
+    renderComments();
+    updateHighlight();
+}
+
+// Find each thread's passage in the editor. Pins already followed through this
+// page's edits are more current than the saved offsets, so they're kept.
+function placeComments() {
+    const editor = document.getElementById('markdown-editor');
+    const doc = editor ? editor.value : '';
+    const known = commentDocText === doc ? commentPlacements : new Map();
+    commentPlacements = new Map(comments.map(t => [t.id, known.get(t.id) || placeComment(doc, t)]));
+    commentDocText = doc;
+}
+
+// Where a placement's passage is, in the form the server saves it
+function placementOffsets(placed) {
+    if (placed.range) return { anchor_from: placed.range.from, anchor_to: placed.range.to };
+    return { anchor_from: placed.at || 0, anchor_to: placed.at || 0 };
+}
+
+// Move the pins with an edit to the script (typing, paste, or regenerating from the cards)
+function trackCommentAnchors(text) {
+    if (commentDocText === null || commentDocText === text) return;
+    const changes = diffText(commentDocText, text);
+    // Only the person typing saves moved pins, so a script that is briefly
+    // empty while it reloads doesn't wipe them out
+    const byUser = document.activeElement === document.getElementById('markdown-editor');
+    let statusChanged = false;
+
+    for (const thread of comments) {
+        const placed = commentPlacements.get(thread.id);
+        if (!placed || !thread.quote) continue;
+        let next;
+        if (placed.range) {
+            const range = mapCommentRange(placed.range, changes);
+            next = range.to > range.from
+                ? { range, status: commentStatus(text, range, thread.quote) }
+                : { range: null, status: 'removed', at: range.from };
+        } else if (placed.status === 'removed') {
+            // An undo can bring the passage back where it was
+            const at = mapCommentRange({ from: placed.at || 0, to: placed.at || 0 }, changes).from;
+            next = text.slice(at, at + thread.quote.length) === thread.quote
+                ? { range: { from: at, to: at + thread.quote.length }, status: 'ok' }
+                : { ...placed, at };
+        } else {
+            continue;
+        }
+        if (next.status !== placed.status) statusChanged = true;
+        commentPlacements.set(thread.id, next);
+        const offsets = placementOffsets(next);
+        if (byUser && (offsets.anchor_from !== thread.anchor_from || offsets.anchor_to !== thread.anchor_to)) {
+            movedCommentIds.add(thread.id);
+        }
+    }
+    commentDocText = text;
+    if (movedCommentIds.size) scheduleCommentAnchorSave();
+    if (statusChanged) renderComments();
+}
+
+function scheduleCommentAnchorSave() {
+    clearTimeout(commentAnchorTimer);
+    commentAnchorTimer = setTimeout(saveCommentAnchors, COMMENT_ANCHOR_SAVE_DELAY);
+}
+
+// Save where moved pins are now, so they're on the right text next time
+async function saveCommentAnchors() {
+    const anchors = [...movedCommentIds]
+        .filter(id => commentPlacements.has(id))
+        .map(id => ({ id, ...placementOffsets(commentPlacements.get(id)) }));
+    movedCommentIds.clear();
+    if (anchors.length === 0) return;
+    try {
+        await apiRequest(`/api/storyboards/${storyboardId}/comments/anchors`, {
+            method: 'PUT',
+            body: JSON.stringify({ anchors })
+        });
+        for (const anchor of anchors) {
+            const thread = comments.find(t => t.id === anchor.id);
+            if (thread) Object.assign(thread, { anchor_from: anchor.anchor_from, anchor_to: anchor.anchor_to });
+        }
+    } catch (error) {
+        console.error('Failed to save comment pins:', error);
     }
 }
 
-// Render comments list
+// Highlights for the editor backdrop: open threads whose passage is still there
+function scriptCommentMarks() {
+    return comments.flatMap(thread => {
+        const placed = commentPlacements.get(thread.id);
+        if (thread.resolved || !placed || !placed.range) return [];
+        return [{ id: thread.id, from: placed.range.from, to: placed.range.to, active: thread.id === activeCommentId }];
+    });
+}
+
+// Follow the cursor in the script: what a new comment would pin to, and which thread it's in
+function initializeCommentPins() {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return;
+    for (const type of ['select', 'keyup', 'mouseup', 'input', 'focus']) {
+        editor.addEventListener(type, updateCommentPins);
+    }
+    editor.addEventListener('click', handleCommentMarkClick);
+    renderCommentPin();
+}
+
+function updateCommentPins() {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return;
+    const pins = commentPinsAt(editor.value, editor.selectionStart, editor.selectionEnd);
+    const same = pins.length === commentPins.length && pins.every((p, i) =>
+        p.kind === commentPins[i].kind && p.from === commentPins[i].from && p.to === commentPins[i].to);
+    if (!same) {
+        commentPins = pins;
+        renderCommentPin();
+    }
+    if (document.activeElement === editor) {
+        setActiveComment(commentMarkAt(scriptCommentMarks(), editor.selectionStart));
+    }
+}
+
+// Clicking highlighted text shows its thread
+function handleCommentMarkClick() {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || editor.selectionStart !== editor.selectionEnd) return;
+    const id = commentMarkAt(scriptCommentMarks(), editor.selectionStart);
+    if (id === null) return;
+    if (!(sidebarState.open && sidebarState.tab === 'comments')) openSidebarTab('comments');
+    activeCommentId = null;
+    setActiveComment(id);
+}
+
+function currentCommentPin() {
+    return commentPins.find(p => p.kind === commentPinKind) || commentPins[0] || null;
+}
+
+function pickCommentPin(kind) {
+    commentPinKind = kind;
+    renderCommentPin();
+}
+
+// The "Pinned to" preview above the new comment box
+function renderCommentPin() {
+    const el = document.getElementById('comment-pin');
+    const input = document.getElementById('new-comment-content');
+    if (!el || !input) return;
+    const pin = currentCommentPin();
+    if (!pin) {
+        el.innerHTML = '<p class="comment-pin-hint small text-muted mb-2">Put the cursor on a word or line in the script, or select some text, to pin your comment to it. Otherwise it\'s on the whole storyboard.</p>';
+        input.placeholder = 'Write a comment...';
+        return;
+    }
+    const label = COMMENT_PIN_LABELS[pin.kind].toLowerCase();
+    const kinds = commentPins.length > 1
+        ? `<div class="btn-group btn-group-sm" role="group" aria-label="Pin the comment to">${commentPins.map(p => `
+            <button type="button" class="btn btn-outline-secondary${p === pin ? ' active' : ''}" aria-pressed="${p === pin}" data-pin-kind="${p.kind}" onclick="pickCommentPin('${p.kind}')">${COMMENT_PIN_LABELS[p.kind]}</button>`).join('')}
+           </div>`
+        : `<span class="small text-muted">${label}</span>`;
+    el.innerHTML = `
+        <div class="comment-pin-head">
+            <span class="small text-muted">Pinned to</span>
+            ${kinds}
+        </div>
+        <blockquote class="comment-pin-quote">${escapeHtml(pin.text.trim())}</blockquote>
+    `;
+    input.placeholder = `Comment on this ${label}...`;
+}
+
+// Highlight a thread in the script and in the list
+function setActiveComment(id) {
+    if (id === activeCommentId) return;
+    activeCommentId = id;
+    document.querySelectorAll('.comment-thread').forEach(el => {
+        el.classList.toggle('active', Number(el.dataset.commentId) === id);
+    });
+    updateHighlight();
+    if (id !== null) {
+        document.querySelector(`.comment-thread[data-comment-id="${id}"]`)
+            ?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    }
+}
+
+// Select a thread's passage in the script
+function focusCommentThread(id) {
+    setActiveComment(id);
+    const placed = commentPlacements.get(id);
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || !placed || !placed.range) return;
+    editor.setSelectionRange(placed.range.from, placed.range.to);
+    editor.focus();
+    const top = measureEditorLineTop(editor, placed.range.from);
+    if (top < editor.scrollTop || top > editor.scrollTop + editor.clientHeight) {
+        editor.scrollTop = Math.max(0, top - editor.clientHeight / 3);
+        syncHighlightScroll();
+    }
+}
+
+function toggleResolvedComments(show) {
+    showResolvedComments = show;
+    renderComments();
+}
+
+// Render the threads in the order their passages appear in the script
 function renderComments() {
     const listEl = document.getElementById('comments-list');
     const emptyEl = document.getElementById('comments-empty');
+    if (!listEl || !emptyEl) return;
 
-    if (comments.length === 0) {
-        listEl.innerHTML = '';
-        emptyEl.style.display = 'block';
-        return;
+    const resolvedCount = comments.filter(t => t.resolved).length;
+    const toggle = document.getElementById('comments-show-resolved');
+    if (toggle) {
+        toggle.hidden = resolvedCount === 0;
+        document.getElementById('comments-show-resolved-label').textContent = `Show resolved (${resolvedCount})`;
     }
 
-    emptyEl.style.display = 'none';
-    listEl.innerHTML = comments.map(comment => createCommentItemHTML(comment)).join('');
-    // Scroll to bottom to show latest comments
-    setTimeout(scrollCommentsToBottom, 0);
+    const visible = commentsInDocumentOrder(
+        comments.filter(t => showResolvedComments || !t.resolved), commentPlacements);
+    emptyEl.style.display = visible.length ? 'none' : 'block';
+    listEl.style.display = visible.length ? 'flex' : 'none';
+    listEl.innerHTML = visible.map(createCommentThreadHTML).join('');
 }
 
-// Create comment item HTML
+function createCommentThreadHTML(thread) {
+    const placed = commentPlacements.get(thread.id) || { range: null, status: 'ok' };
+    const classes = ['comment-thread', thread.resolved && 'resolved', thread.id === activeCommentId && 'active']
+        .filter(Boolean).join(' ');
+    const pin = thread.quote
+        ? `<button type="button" class="comment-quote ${placed.status}" onclick="focusCommentThread(${thread.id})" title="${COMMENT_STATUS_NOTES[placed.status]}">
+               ${escapeHtml(thread.quote)}${placed.status !== 'ok' ? ` <span class="badge text-bg-warning">${placed.status}</span>` : ''}
+           </button>`
+        : '<div class="comment-scope small text-muted"><i class="bi bi-film"></i> Whole storyboard</div>';
+    const replies = (thread.replies || []).map(createCommentItemHTML).join('');
+    const resolvedNote = thread.resolved
+        ? `<p class="small text-muted mb-1">Resolved${thread.resolved_by ? ` by ${escapeHtml(thread.resolved_by)}` : ''}</p>`
+        : '';
+    const replyForm = thread.resolved ? '' : `
+        <form class="comment-reply-form" onsubmit="return replyToComment(event, ${thread.id})">
+            <input class="form-control form-control-sm" name="reply" placeholder="Reply" aria-label="Reply" autocomplete="off">
+        </form>`;
+
+    return `
+        <div class="${classes}" data-comment-id="${thread.id}">
+            ${pin}
+            ${createCommentItemHTML(thread)}
+            ${replies ? `<div class="comment-replies">${replies}</div>` : ''}
+            ${resolvedNote}
+            <div class="comment-thread-actions">
+                ${replyForm}
+                <button type="button" class="btn btn-sm btn-link p-0" onclick="${thread.resolved ? 'reopenComment' : 'resolveComment'}(${thread.id})">
+                    ${thread.resolved ? 'Reopen' : '<i class="bi bi-check2"></i> Resolve'}
+                </button>
+            </div>
+        </div>
+    `;
+}
+
+// One comment or reply
 function createCommentItemHTML(comment) {
     const relativeTime = formatRelativeTime(comment.created_at);
     const isEdited = comment.updated_at !== comment.created_at;
     const editedIndicator = isEdited ? ' <span class="text-muted">(edited)</span>' : '';
 
     return `
-        <div class="comment-item" data-comment-id="${comment.id}">
+        <div class="comment-item" data-comment-item-id="${comment.id}">
             <div class="comment-header">
                 <span class="comment-author">${escapeHtml(comment.username)}</span>
                 <span class="comment-time">${relativeTime}${editedIndicator}</span>
@@ -3472,45 +3712,30 @@ function formatRelativeTime(dateString) {
     }
 }
 
-// Scroll comments to bottom
-function scrollCommentsToBottom() {
-    const commentsBody = document.querySelector('.comments-body');
-    if (commentsBody) {
-        commentsBody.scrollTop = commentsBody.scrollHeight;
-    }
+// The new comment's body: its text, and its pin if there is one
+function newCommentBody(content) {
+    const pin = currentCommentPin();
+    if (!pin) return { content };
+    const to = Math.min(pin.to, pin.from + COMMENT_QUOTE_MAX);
+    const editor = document.getElementById('markdown-editor');
+    const quote = editor ? editor.value.slice(pin.from, to) : pin.text.slice(0, to - pin.from);
+    return { content, anchor_from: pin.from, anchor_to: to, quote };
 }
 
-// Create new comment
-async function createComment(event) {
-    event.preventDefault();
+// Start a thread with the new comment box
+async function createComment(content) {
+    const newComment = await apiRequest(`/api/storyboards/${storyboardId}/comments`, {
+        method: 'POST',
+        body: JSON.stringify(newCommentBody(content))
+    });
+    if (!newComment || !newComment.id) throw new Error('no response from server');
 
-    const content = document.getElementById('new-comment-content').value.trim();
-
-    if (!content) {
-        showFlashMessage('Comment cannot be empty', 'warning');
-        return;
-    }
-
-    try {
-        const newComment = await apiRequest(`/api/storyboards/${storyboardId}/comments`, {
-            method: 'POST',
-            body: JSON.stringify({ content: content })
-        });
-
-        // Check if the API call was successful
-        if (newComment && newComment.id) {
-            comments.push(newComment);
-            renderComments();
-            hideAddCommentForm();
-            showFlashMessage('Comment posted!', 'success');
-        } else {
-            console.error('Comment creation returned empty response:', newComment);
-            showFlashMessage('Failed to post comment - no response from server', 'danger');
-        }
-    } catch (error) {
-        console.error('Failed to create comment:', error);
-        showFlashMessage('Failed to post comment: ' + (error.message || 'Unknown error'), 'danger');
-    }
+    const editor = document.getElementById('markdown-editor');
+    comments.push({ replies: [], ...newComment });
+    commentPlacements.set(newComment.id, placeComment(editor ? editor.value : '', newComment));
+    activeCommentId = null;
+    renderComments();
+    setActiveComment(newComment.id);
 }
 
 // Initialize comments form with explicit event listener
@@ -3543,23 +3768,10 @@ function initializeCommentsForm() {
             }
 
             try {
-                const newComment = await apiRequest(`/api/storyboards/${storyboardId}/comments`, {
-                    method: 'POST',
-                    body: JSON.stringify({ content: content })
-                });
-
-                if (newComment && newComment.id) {
-                    comments.push(newComment);
-                    renderComments();
-                    // Clear input and reset height
-                    textarea.value = '';
-                    textarea.style.height = 'auto';
-                    // Scroll to bottom to show new comment
-                    scrollCommentsToBottom();
-                } else {
-                    console.error('Comment creation returned empty response:', newComment);
-                    showFlashMessage('Failed to post comment', 'danger');
-                }
+                await createComment(content);
+                // Clear input and reset height
+                textarea.value = '';
+                textarea.style.height = 'auto';
             } catch (error) {
                 console.error('Failed to create comment:', error);
                 showFlashMessage('Failed to post comment: ' + (error.message || 'Unknown error'), 'danger');
@@ -3569,28 +3781,81 @@ function initializeCommentsForm() {
     }
 }
 
+// A thread, or a reply with the thread it's in
+function findComment(commentId) {
+    for (const thread of comments) {
+        if (thread.id === commentId) return { comment: thread, thread: null };
+        const reply = (thread.replies || []).find(r => r.id === commentId);
+        if (reply) return { comment: reply, thread };
+    }
+    return null;
+}
+
+// Reply to a thread
+async function replyToComment(event, threadId) {
+    event.preventDefault();
+    const input = event.target.elements.reply;
+    const content = input.value.trim();
+    if (!content) return false;
+    try {
+        const reply = await apiRequest(`/api/storyboards/${storyboardId}/comments`, {
+            method: 'POST',
+            body: JSON.stringify({ content, parent_id: threadId })
+        });
+        const thread = comments.find(t => t.id === threadId);
+        if (reply && thread) {
+            thread.replies = [...(thread.replies || []), reply];
+            renderComments();
+        }
+    } catch (error) {
+        console.error('Failed to reply:', error);
+        showFlashMessage('Failed to post reply: ' + (error.message || 'Unknown error'), 'danger');
+    }
+    return false;
+}
+
+// Resolve or reopen a thread; resolved threads lose their highlight
+async function setCommentResolved(threadId, resolved) {
+    try {
+        const updated = await apiRequest(`/api/storyboards/${storyboardId}/comments/${threadId}/${resolved ? 'resolve' : 'reopen'}`, {
+            method: 'POST'
+        });
+        const idx = comments.findIndex(t => t.id === threadId);
+        if (updated && idx !== -1) comments[idx] = updated;
+        renderComments();
+        updateHighlight();
+    } catch (error) {
+        console.error('Failed to update comment:', error);
+        showFlashMessage(error.message || 'Failed to update comment', 'danger');
+    }
+}
+
+function resolveComment(threadId) {
+    return setCommentResolved(threadId, true);
+}
+
+function reopenComment(threadId) {
+    return setCommentResolved(threadId, false);
+}
+
 // Edit comment (inline editing)
 async function editComment(commentId) {
-    const comment = comments.find(c => c.id === commentId);
-    if (!comment) return;
+    const found = findComment(commentId);
+    if (!found) return;
+    const { comment } = found;
 
     const newContent = prompt('Edit your comment:', comment.content);
-    if (newContent === null || newContent.trim() === '') return;
-
+    if (newContent === null || !newContent.trim()) return;
     if (newContent.trim() === comment.content) return;
 
     try {
-        const updatedComment = await apiRequest(`/api/storyboards/${storyboardId}/comments/${commentId}`, {
+        const updated = await apiRequest(`/api/storyboards/${storyboardId}/comments/${commentId}`, {
             method: 'PUT',
             body: JSON.stringify({ content: newContent.trim() })
         });
-
-        // Update local array
-        if (updatedComment) {
-            const idx = comments.findIndex(c => c.id === commentId);
-            if (idx !== -1) {
-                comments[idx] = updatedComment;
-            }
+        if (updated) {
+            comment.content = updated.content;
+            comment.updated_at = updated.updated_at;
             renderComments();
         }
     } catch (error) {
@@ -3599,9 +3864,12 @@ async function editComment(commentId) {
     }
 }
 
-// Delete comment
+// Delete comment; deleting a thread's first comment deletes the thread
 async function deleteComment(commentId) {
-    if (!confirm('Are you sure you want to delete this comment?')) {
+    const found = findComment(commentId);
+    const what = found && !found.thread && (found.comment.replies || []).length
+        ? 'this comment and its replies' : 'this comment';
+    if (!confirm(`Are you sure you want to delete ${what}?`)) {
         return;
     }
 
@@ -3609,10 +3877,14 @@ async function deleteComment(commentId) {
         await apiRequest(`/api/storyboards/${storyboardId}/comments/${commentId}`, {
             method: 'DELETE'
         });
-
-        // Remove from local array
-        comments = comments.filter(c => c.id !== commentId);
+        if (found && found.thread) {
+            found.thread.replies = found.thread.replies.filter(r => r.id !== commentId);
+        } else {
+            comments = comments.filter(t => t.id !== commentId);
+            commentPlacements.delete(commentId);
+        }
         renderComments();
+        updateHighlight();
     } catch (error) {
         console.error('Failed to delete comment:', error);
         showFlashMessage(error.message || 'Failed to delete comment', 'danger');
