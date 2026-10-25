@@ -804,26 +804,116 @@
     cursor: grabbing;
 }
 
-/* Characters Pane */
-.characters-pane {
-    width: 280px;
-    min-width: 280px;
-    max-width: 280px;
+/* Sidebar: one panel on the right with a vertical tab strip (Issue #82).
+   The strip is always visible; the content opens beside it, one tab at a time. */
+.side-panel {
     display: flex;
-    flex-direction: column;
+    flex: none;
     background: var(--card-bg);
     border-left: 1px solid var(--card-border);
-    transition: width 0.3s ease, min-width 0.3s ease, max-width 0.3s ease, opacity 0.3s ease;
+}
+
+.side-panel-content {
+    width: var(--sidebar-width, 360px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-right: 1px solid var(--card-border);
+}
+
+.side-panel.collapsed .side-panel-content {
+    display: none;
+}
+
+.sidebar-tab-panel {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
     overflow: hidden;
 }
 
-.characters-pane.hidden {
-    width: 0;
-    min-width: 0;
-    max-width: 0;
-    opacity: 0;
-    pointer-events: none;
+.sidebar-tab-panel[hidden] {
+    display: none;
+}
+
+.sidebar-tabs,
+.sidebar-tablist {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.sidebar-tabs {
+    padding: 0.5rem 0.25rem;
+    background: #f8f9fa;
+}
+
+.sidebar-tab {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--secondary-color);
+    font-size: 1.1rem;
+}
+
+.sidebar-tab:hover {
+    background: #e9ecef;
+    color: #212529;
+}
+
+.sidebar-tab:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 1px;
+}
+
+.sidebar-tab[aria-selected="true"] {
+    color: var(--primary-color);
+    background: #e7f1ff;
+}
+
+.side-panel.collapsed .sidebar-tab[aria-selected="true"] {
+    background: transparent;
+}
+
+.sidebar-tabs-spacer {
+    flex: 1;
+}
+
+/* Maximise: the sidebar covers the editor and storyboard */
+.side-panel.maximised {
+    position: absolute;
+    inset: 0;
+    z-index: 100;
     border-left: none;
+}
+
+.side-panel.maximised .side-panel-content {
+    width: auto;
+    flex: 1;
+}
+
+.sidebar-divider {
+    width: 4px;
+    flex: none;
+    cursor: col-resize;
+    background: transparent;
+    transition: background 0.15s;
+}
+
+.sidebar-divider:hover,
+.sidebar-divider.dragging {
+    background: var(--primary-color);
+}
+
+.sidebar-divider.hidden {
+    display: none;
 }
 
 .characters-list {
@@ -904,42 +994,6 @@
     color: white;
 }
 
-/* Script PDF Pane */
-.script-pane {
-    width: 400px;
-    min-width: 400px;
-    max-width: 400px;
-    display: flex;
-    flex-direction: column;
-    background: var(--card-bg);
-    border-left: 1px solid var(--card-border);
-    transition: width 0.3s ease, min-width 0.3s ease, max-width 0.3s ease, opacity 0.3s ease;
-    overflow: hidden;
-}
-
-.script-pane.hidden {
-    width: 0;
-    min-width: 0;
-    max-width: 0;
-    opacity: 0;
-    pointer-events: none;
-    border-left: none;
-}
-
-.script-pane.expanded {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: 100% !important;
-    min-width: 100% !important;
-    max-width: 100% !important;
-    z-index: 100;
-    border-left: none;
-    border-radius: 8px;
-}
-
 .script-container {
     flex: 1;
     display: flex;
@@ -952,50 +1006,6 @@
     width: 100%;
     border: none;
     background: #525659;
-}
-
-/* Lists Pane */
-.lists-pane {
-    width: 450px;
-    min-width: 450px;
-    max-width: 450px;
-    display: flex;
-    flex-direction: column;
-    background: var(--card-bg);
-    border-left: 1px solid var(--card-border);
-    transition: width 0.3s ease, min-width 0.3s ease, max-width 0.3s ease, opacity 0.3s ease;
-    overflow: hidden;
-}
-
-.lists-pane.hidden {
-    width: 0;
-    min-width: 0;
-    max-width: 0;
-    opacity: 0;
-    pointer-events: none;
-    border-left: none;
-}
-
-/* Notes Pane */
-.notes-pane {
-    width: 350px;
-    min-width: 350px;
-    max-width: 350px;
-    display: flex;
-    flex-direction: column;
-    background: var(--card-bg);
-    border-left: 1px solid var(--card-border);
-    transition: width 0.3s ease, min-width 0.3s ease, max-width 0.3s ease, opacity 0.3s ease;
-    overflow: hidden;
-}
-
-.notes-pane.hidden {
-    width: 0;
-    min-width: 0;
-    max-width: 0;
-    opacity: 0;
-    pointer-events: none;
-    border-left: none;
 }
 
 .notes-body {
@@ -1019,28 +1029,6 @@
     padding: 0.5rem 0.75rem;
     border-top: 1px solid var(--card-border);
     background: #f8f9fa;
-}
-
-/* Comments Pane */
-.comments-pane {
-    width: 350px;
-    min-width: 350px;
-    max-width: 350px;
-    display: flex;
-    flex-direction: column;
-    background: var(--card-bg);
-    border-left: 1px solid var(--card-border);
-    transition: width 0.3s ease, min-width 0.3s ease, max-width 0.3s ease, opacity 0.3s ease;
-    overflow: hidden;
-}
-
-.comments-pane.hidden {
-    width: 0;
-    min-width: 0;
-    max-width: 0;
-    opacity: 0;
-    pointer-events: none;
-    border-left: none;
 }
 
 .comments-body {
@@ -1179,48 +1167,27 @@
         grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
     }
 
-    .characters-pane {
-        width: 100%;
-        min-width: 100%;
-        max-width: 100%;
+    /* Stacked layout: the sidebar sits below, tabs in a row above its content */
+    .side-panel {
+        flex-direction: column-reverse;
         border-left: none;
         border-top: 1px solid var(--card-border);
     }
 
-    .script-pane {
+    .side-panel-content {
         width: 100%;
-        min-width: 100%;
-        max-width: 100%;
-        border-left: none;
-        border-top: 1px solid var(--card-border);
         min-height: 400px;
+        border-right: none;
     }
 
-    .lists-pane {
-        width: 100%;
-        min-width: 100%;
-        max-width: 100%;
-        border-left: none;
-        border-top: 1px solid var(--card-border);
-        min-height: 400px;
+    .sidebar-tabs,
+    .sidebar-tablist {
+        flex-direction: row;
+        justify-content: flex-start;
     }
 
-    .notes-pane {
-        width: 100%;
-        min-width: 100%;
-        max-width: 100%;
-        border-left: none;
-        border-top: 1px solid var(--card-border);
-        min-height: 400px;
-    }
-
-    .comments-pane {
-        width: 100%;
-        min-width: 100%;
-        max-width: 100%;
-        border-left: none;
-        border-top: 1px solid var(--card-border);
-        min-height: 400px;
+    .sidebar-divider {
+        display: none;
     }
 }
 

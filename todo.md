@@ -56,9 +56,9 @@
 - [x] #77 Storyboard cards show only the duration in the footer
 - [x] #78 Layered placeholder generator with per-card config (PR #109)
 - [x] #79 Thumbnail editor panel (PR #110)
-- [ ] #80 MCP server and personal API tokens (in review)
+- [x] #80 MCP server and personal API tokens (PR #113)
 - [x] #81 Local script PDF renderer (PR #112)
-- [ ] #82 One tabbed sidebar for the editor panels (PR #111, in review)
+- [x] #82 One tabbed sidebar for the editor panels (PR #111)
 - [x] #83 Teleprompter pair-phone QR button
 - [x] #84 Mirrored display on the paired phone only
 - [x] #85 Teleprompter exit button overlap
