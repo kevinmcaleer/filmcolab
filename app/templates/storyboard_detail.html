@@ -426,6 +426,7 @@
 </div>
 
 {% include "partials/project_modals.html" %}
+{% include "partials/share_modal.html" %}
 {% endblock %}
 
 {% block extra_js %}
@@ -437,6 +438,7 @@
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
 
 <script src="{{ url_for('static', path='/js/project_actions.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/share_dialog.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/thumbnail_editor.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/sidebar.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/slash_menu.js') }}?v={{ app_version }}"></script>

@@ -669,9 +669,9 @@ async function toggleArchiveStoryboard() {
     }
 }
 
+// Options → Share: who has access (share_dialog.js)
 async function shareStoryboard() {
-    // TODO: Implement share/collaboration
-    showFlashMessage('Share feature coming soon', 'info');
+    if (storyboard) await openShareDialog(storyboard);
 }
 
 // Export to Final Cut Pro XML

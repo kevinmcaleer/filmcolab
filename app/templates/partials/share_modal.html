@@ -1,0 +1,39 @@
+<!-- Share: who has access to the storyboard (share_dialog.js) -->
+<div class="modal fade" id="shareModal" tabindex="-1" aria-labelledby="shareModalLabel">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title text-truncate" id="shareModalLabel">Share</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="share-invite-form" class="mb-3 d-none" novalidate>
+                    <label for="share-invite-who" class="form-label">Invite by username or email</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="share-invite-who" name="who" autocomplete="off" placeholder="username or name@example.com" required>
+                        <select class="form-select flex-grow-0 w-auto" id="share-invite-role" name="role" aria-label="Role">
+                            <option value="editor">Editor</option>
+                            <option value="viewer">Viewer</option>
+                        </select>
+                        <button type="submit" class="btn btn-primary">Invite</button>
+                    </div>
+                    <div class="form-text">Editors can change the script and cards. Viewers can read, comment, export and use the teleprompter.</div>
+                </form>
+                <div class="text-danger small mb-2" id="share-error" role="alert"></div>
+                <div class="alert alert-info small py-2 d-none" id="share-notice"></div>
+
+                <h6 class="text-muted text-uppercase small mb-2">People with access</h6>
+                <ul class="list-group mb-3" id="share-people"></ul>
+
+                <div id="share-invites-section" class="d-none">
+                    <h6 class="text-muted text-uppercase small mb-2">Pending invitations</h6>
+                    <ul class="list-group" id="share-invites"></ul>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-danger me-auto d-none" id="share-leave-btn">Leave project</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Done</button>
+            </div>
+        </div>
+    </div>
+</div>
