@@ -62,24 +62,3 @@ class StoryboardListResponse(BaseModel):
     page: int
     page_size: int
     plan: PlanLimits
-
-
-# Collaborator schemas
-class CollaboratorCreate(BaseModel):
-    """Collaborator creation schema."""
-    username: str
-    # Ownership is never granted: it is always the storyboard's user_id
-    role: str = Field(default="viewer", pattern="^(editor|viewer)$")
-
-
-class CollaboratorResponse(BaseModel):
-    """Collaborator response schema."""
-    id: int
-    storyboard_id: int
-    user_id: int
-    role: str
-    invited_at: datetime
-    accepted_at: Optional[datetime] = None
-    
-    class Config:
-        from_attributes = True

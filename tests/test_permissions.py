@@ -233,7 +233,7 @@ class TestOwnershipIsNeverGranted:
         db.commit()
         response = client.post(f"/api/storyboards/{sb.id}/collaborators", headers=auth_headers,
                                json={"username": premium_user.username, "role": "owner"})
-        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+        assert response.status_code == 422
 
     def test_legacy_owner_row_is_only_an_editor(self, client, auth_headers, legacy_owner_board):
         sb = legacy_owner_board
@@ -274,8 +274,8 @@ class TestOwnershipIsNeverGranted:
         db.commit()
         db.add(StoryboardCollaborator(storyboard_id=sb.id, user_id=premium_user.id, role=CollaborationRole.VIEWER))
         db.commit()
-        from app.api import storyboards
-        monkeypatch.setattr(storyboards, "existing_collaborator", lambda *args: None)
+        from app.api import collaborators
+        monkeypatch.setattr(collaborators, "existing_collaborator", lambda *args: None)
         response = client.post(f"/api/storyboards/{sb.id}/collaborators", headers=auth_headers,
                                json={"username": premium_user.username})
         assert response.status_code == status.HTTP_400_BAD_REQUEST

@@ -7,7 +7,6 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func
-from sqlalchemy.exc import IntegrityError
 
 from app.models import (
     get_db, User, Account, AccountType, Storyboard, 
@@ -15,7 +14,7 @@ from app.models import (
 )
 from app.api.storyboard_schemas import (
     StoryboardCreate, StoryboardUpdate, StoryboardResponse,
-    StoryboardListResponse, CollaboratorCreate, CollaboratorResponse,
+    StoryboardListResponse,
     PlanLimits
 )
 from app.api.dependencies import get_current_user
@@ -419,91 +418,3 @@ async def delete_storyboard(
     db.commit()
     
     logger.info(f"Storyboard deleted: {storyboard_id} by user {current_user.id}")
-
-
-@router.post("/{storyboard_id}/collaborators", response_model=CollaboratorResponse, status_code=status.HTTP_201_CREATED)
-async def add_collaborator(
-    storyboard_id: int,
-    collaborator_data: CollaboratorCreate,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
-):
-    """
-    Add a collaborator to a storyboard (owner only).
-    
-    Args:
-        storyboard_id: Storyboard ID
-        collaborator_data: Collaborator data
-        current_user: Current authenticated user
-        db: Database session
-        
-    Returns:
-        Created collaborator
-    """
-    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_owner=True)
-    
-    user_to_add = db.query(User).filter(User.username == collaborator_data.username).first()
-    if not user_to_add:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found"
-        )
-
-    if user_to_add.id == storyboard.user_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="The owner already has access"
-        )
-    
-    if existing_collaborator(db, storyboard_id, user_to_add.id):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="User is already a collaborator"
-        )
-    
-    # Create collaborator
-    collaborator = StoryboardCollaborator(
-        storyboard_id=storyboard_id,
-        user_id=user_to_add.id,
-        role=CollaborationRole(collaborator_data.role),
-        invited_by=current_user.id
-    )
-    db.add(collaborator)
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="User is already a collaborator"
-        )
-    db.refresh(collaborator)
-    
-    logger.info(f"Collaborator added to storyboard {storyboard_id}: user {user_to_add.id}")
-    return collaborator
-
-
-@router.get("/{storyboard_id}/collaborators", response_model=List[CollaboratorResponse])
-async def list_collaborators(
-    storyboard_id: int,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
-):
-    """
-    List collaborators for a storyboard.
-    
-    Args:
-        storyboard_id: Storyboard ID
-        current_user: Current authenticated user
-        db: Database session
-        
-    Returns:
-        List of collaborators
-    """
-    await get_user_storyboard(storyboard_id, current_user, db)
-    
-    collaborators = db.query(StoryboardCollaborator).filter(
-        StoryboardCollaborator.storyboard_id == storyboard_id
-    ).all()
-    
-    return collaborators
