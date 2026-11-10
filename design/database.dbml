@@ -160,6 +160,28 @@ Table storyboard_collaborators {
   }
 }
 
+// Storyboard Invitations: a single-use link for someone without an account
+// (Issue #136). Accepting it while logged in creates a storyboard_collaborators
+// row with the invited role.
+Table storyboard_invitations {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'ON DELETE CASCADE']
+  email varchar(255) [not null, note: 'lower-cased']
+  role varchar(20) [not null, default: 'viewer', note: 'editor or viewer']
+  token varchar(64) [not null, note: 'the credential in the invite link']
+  invited_by integer [ref: > users.id, note: 'ON DELETE SET NULL']
+  created_at timestamp [default: `now()`]
+  expires_at timestamp [not null, note: 'INVITATION_EXPIRE_DAYS after issue']
+  accepted_at timestamp
+  accepted_by integer [ref: > users.id, note: 'ON DELETE SET NULL']
+
+  Indexes {
+    (storyboard_id, email) [unique]
+    token [unique]
+    storyboard_id
+  }
+}
+
 // Cards (Scenes/Shots)
 Table cards {
   id integer [primary key, increment]

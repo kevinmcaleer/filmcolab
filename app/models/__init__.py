@@ -13,6 +13,7 @@ from app.models.comment import Comment
 from app.models.teleprompter import TeleprompterPairing
 from app.models.folder import ProjectFolder
 from app.models.api_token import ApiToken
+from app.models.invitation import StoryboardInvitation
 
 __all__ = [
     # Database
@@ -29,6 +30,7 @@ __all__ = [
     "Storyboard",
     "StoryboardCollaborator",
     "CollaborationRole",
+    "StoryboardInvitation",
     # Card
     "Card",
     "CardImage",

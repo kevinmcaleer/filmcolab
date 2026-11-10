@@ -14,6 +14,7 @@ from app.api.auth import router as auth_router
 from app.api.api_tokens import router as api_tokens_router
 from app.api.storyboards import router as storyboards_router
 from app.api.collaborators import router as collaborators_router
+from app.api.invitations import router as invitations_router
 from app.api.cards import router as cards_router, scenes_router
 from app.api.characters import router as characters_router
 from app.api.metadata import router as metadata_router
@@ -71,6 +72,7 @@ app.include_router(auth_router, prefix="/api")
 app.include_router(api_tokens_router, prefix="/api")
 app.include_router(storyboards_router, prefix="/api")
 app.include_router(collaborators_router, prefix="/api")
+app.include_router(invitations_router, prefix="/api")
 app.include_router(cards_router, prefix="/api")
 app.include_router(scenes_router, prefix="/api")
 app.include_router(characters_router, prefix="/api")

@@ -57,3 +57,16 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
 - The `a2d6f9c4e1b8` migration adds pin, reply and resolve columns to
   `comments`; it runs with the normal `alembic upgrade head` on start.
   Existing comments become whole-storyboard comments. No new dependencies.
+
+## Sharing (epic #132)
+
+- Two migrations run with the normal `alembic upgrade head` on start:
+  `b7e2c9d4a1f6` turns any collaborator row with role `OWNER` into `EDITOR`,
+  drops duplicate and self collaborator rows and adds a unique
+  `(storyboard_id, user_id)` constraint; `c8f3d0e5b2a7` creates
+  `storyboard_invitations`.
+- Invite links use `APP_BASE_URL` (like the teleprompter pairing link), so it
+  must be the public host.
+- Invitation emails go out only when `MAIL_USERNAME` and `MAIL_PASSWORD` are
+  set; without them the owner copies the link from the share dialog.
+- Optional: `INVITATION_EXPIRE_DAYS` (default `14`).

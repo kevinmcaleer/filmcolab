@@ -79,6 +79,8 @@ class Settings:
     EMAIL_VERIFICATION_EXPIRE_DAYS: int = int(
         os.getenv("EMAIL_VERIFICATION_EXPIRE_DAYS", "30")
     )
+    # How long a storyboard invitation link stays valid
+    INVITATION_EXPIRE_DAYS: int = int(os.getenv("INVITATION_EXPIRE_DAYS", "14"))
     APP_BASE_URL: str = os.getenv("APP_BASE_URL", "http://localhost:8000")
 
     # Script PDFs are rendered in-process; set this to an md2script
