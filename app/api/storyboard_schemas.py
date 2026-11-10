@@ -65,16 +65,11 @@ class StoryboardListResponse(BaseModel):
 
 
 # Collaborator schemas
-class CollaboratorBase(BaseModel):
-    """Base collaborator schema."""
-    user_id: int
-    role: str = Field(..., pattern="^(owner|editor|viewer)$")
-
-
 class CollaboratorCreate(BaseModel):
     """Collaborator creation schema."""
     username: str
-    role: str = Field(default="viewer", pattern="^(owner|editor|viewer)$")
+    # Ownership is never granted: it is always the storyboard's user_id
+    role: str = Field(default="viewer", pattern="^(editor|viewer)$")
 
 
 class CollaboratorResponse(BaseModel):

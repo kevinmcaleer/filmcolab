@@ -1,7 +1,7 @@
 """
 Storyboard and collaboration models.
 """
-from sqlalchemy import Boolean, Column, Integer, String, DateTime, Text, Enum, ForeignKey
+from sqlalchemy import UniqueConstraint, Boolean, Column, Integer, String, DateTime, Text, Enum, ForeignKey
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
@@ -48,6 +48,9 @@ class Storyboard(Base):
 class StoryboardCollaborator(Base):
     """Storyboard collaborator model."""
     __tablename__ = "storyboard_collaborators"
+    __table_args__ = (
+        UniqueConstraint("storyboard_id", "user_id", name="uq_storyboard_collaborators_storyboard_user"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     storyboard_id = Column(Integer, ForeignKey("storyboards.id"), nullable=False)

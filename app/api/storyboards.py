@@ -7,6 +7,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 
 from app.models import (
     get_db, User, Account, AccountType, Storyboard, 
@@ -79,11 +80,21 @@ def get_storyboard_role(
     if storyboard.user_id == user.id:
         return CollaborationRole.OWNER
 
-    collaborator = db.query(StoryboardCollaborator).filter(
-        StoryboardCollaborator.storyboard_id == storyboard.id,
-        StoryboardCollaborator.user_id == user.id
+    collaborator = existing_collaborator(db, storyboard.id, user.id)
+    return collaborator_role(collaborator.role) if collaborator else None
+
+
+def collaborator_role(role: CollaborationRole) -> CollaborationRole:
+    """A collaborator row's effective role: ownership comes only from storyboards.user_id."""
+    return CollaborationRole.EDITOR if role == CollaborationRole.OWNER else role
+
+
+def existing_collaborator(db: Session, storyboard_id: int, user_id: int) -> Optional[StoryboardCollaborator]:
+    """The user's collaborator row on a storyboard, if any."""
+    return db.query(StoryboardCollaborator).filter(
+        StoryboardCollaborator.storyboard_id == storyboard_id,
+        StoryboardCollaborator.user_id == user_id
     ).first()
-    return collaborator.role if collaborator else None
 
 
 def with_role(storyboard: Storyboard, role: Optional[CollaborationRole]) -> StoryboardResponse:
@@ -104,7 +115,7 @@ def list_roles(storyboards: List[Storyboard], user: User, db: Session) -> dict:
             StoryboardCollaborator.user_id == user.id,
             StoryboardCollaborator.storyboard_id.in_(shared_ids)
         ).all()
-        roles.update(dict(rows))
+        roles.update({sb_id: collaborator_role(role) for sb_id, role in rows})
     return roles
 
 
@@ -431,21 +442,20 @@ async def add_collaborator(
     """
     storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_owner=True)
     
-    # Find user by username
     user_to_add = db.query(User).filter(User.username == collaborator_data.username).first()
     if not user_to_add:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found"
         )
+
+    if user_to_add.id == storyboard.user_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The owner already has access"
+        )
     
-    # Check if already a collaborator
-    existing = db.query(StoryboardCollaborator).filter(
-        StoryboardCollaborator.storyboard_id == storyboard_id,
-        StoryboardCollaborator.user_id == user_to_add.id
-    ).first()
-    
-    if existing:
+    if existing_collaborator(db, storyboard_id, user_to_add.id):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="User is already a collaborator"
@@ -459,7 +469,14 @@ async def add_collaborator(
         invited_by=current_user.id
     )
     db.add(collaborator)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="User is already a collaborator"
+        )
     db.refresh(collaborator)
     
     logger.info(f"Collaborator added to storyboard {storyboard_id}: user {user_to_add.id}")

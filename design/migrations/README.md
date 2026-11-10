@@ -115,6 +115,15 @@ alembic history
   - Added nullable `comments.parent_id` → `comments.id` with `ON DELETE CASCADE` (indexed) for replies
   - Added nullable `resolved_at` and `resolved_by` for resolved threads
   - Uses `batch_alter_table` so the migration also runs on SQLite
+### b7e2c9d4a1f6 - Unique Storyboard Collaborators
+- **Date**: 2026-11-10
+- **Revision ID**: b7e2c9d4a1f6 (revises a2d6f9c4e1b8)
+- **Description**: Ownership is never granted through a collaborator row (Issue #133).
+- **Changes**:
+  - Existing collaborator rows with role `OWNER` become `EDITOR`; only `storyboards.user_id` makes someone the owner
+  - Deleted collaborator rows that point at the storyboard's own owner
+  - Removed duplicate (storyboard_id, user_id) rows, keeping the oldest, then added the unique constraint `uq_storyboard_collaborators_storyboard_user` that `database.dbml` already documented
+  - Uses `batch_alter_table` so the migration also runs on SQLite
 
 ## Notes
 

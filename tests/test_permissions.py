@@ -217,3 +217,66 @@ class TestWebSocketAccess:
                 owner.send_json({"type": "control", "control": "speed", "value": 80})
                 relayed = phone.receive_json()
                 assert (relayed["control"], relayed["value"]) == ("speed", 80)
+
+
+class TestOwnershipIsNeverGranted:
+    """Only storyboards.user_id makes someone the owner (Issue #133)."""
+
+    @pytest.fixture
+    def legacy_owner_board(self, db, premium_user, test_user):
+        """A collaborator row with role OWNER, as the old API allowed."""
+        return _shared_storyboard(db, premium_user, test_user, CollaborationRole.OWNER)[0]
+
+    def test_owner_role_cannot_be_granted(self, client, auth_headers, db, test_user, premium_user):
+        sb = Storyboard(user_id=test_user.id, title="Mine")
+        db.add(sb)
+        db.commit()
+        response = client.post(f"/api/storyboards/{sb.id}/collaborators", headers=auth_headers,
+                               json={"username": premium_user.username, "role": "owner"})
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+    def test_legacy_owner_row_is_only_an_editor(self, client, auth_headers, legacy_owner_board):
+        sb = legacy_owner_board
+        base = f"/api/storyboards/{sb.id}"
+        assert client.get(base, headers=auth_headers).json()["role"] == "editor"
+        assert client.put(base, headers=auth_headers, json={"title": "X"}).status_code == 403
+        assert client.post(f"{base}/archive", headers=auth_headers).status_code == 403
+        assert client.post(f"{base}/collaborators", headers=auth_headers,
+                           json={"username": "prouser"}).status_code == 403
+        assert client.delete(base, headers=auth_headers).status_code == 403
+        response = client.post(f"{base}/cards", headers=auth_headers, json={"title": "New", "card_type": "scene"})
+        assert response.status_code == status.HTTP_201_CREATED
+
+    def test_legacy_owner_row_lists_as_editor(self, client, auth_headers, legacy_owner_board):
+        storyboards = client.get("/api/storyboards", headers=auth_headers).json()["storyboards"]
+        assert [s["role"] for s in storyboards if s["id"] == legacy_owner_board.id] == ["editor"]
+
+    def test_owner_cannot_add_themselves(self, client, auth_headers, db, test_user):
+        sb = Storyboard(user_id=test_user.id, title="Mine")
+        db.add(sb)
+        db.commit()
+        response = client.post(f"/api/storyboards/{sb.id}/collaborators", headers=auth_headers,
+                               json={"username": test_user.username})
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_database_refuses_a_duplicate_collaborator(self, db, viewer_board, test_user):
+        from sqlalchemy.exc import IntegrityError
+        sb = viewer_board[0]
+        db.add(StoryboardCollaborator(storyboard_id=sb.id, user_id=test_user.id, role=CollaborationRole.EDITOR))
+        with pytest.raises(IntegrityError):
+            db.commit()
+        db.rollback()
+
+    def test_duplicate_insert_race_returns_400(self, client, auth_headers, db, test_user, premium_user, monkeypatch):
+        """If the existence check misses a concurrent insert, the constraint still turns it into a 400."""
+        sb = Storyboard(user_id=test_user.id, title="Mine")
+        db.add(sb)
+        db.commit()
+        db.add(StoryboardCollaborator(storyboard_id=sb.id, user_id=premium_user.id, role=CollaborationRole.VIEWER))
+        db.commit()
+        from app.api import storyboards
+        monkeypatch.setattr(storyboards, "existing_collaborator", lambda *args: None)
+        response = client.post(f"/api/storyboards/{sb.id}/collaborators", headers=auth_headers,
+                               json={"username": premium_user.username})
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "already a collaborator" in response.json()["detail"]
