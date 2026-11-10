@@ -92,6 +92,12 @@ async def verify_email_page(request: Request, token: str = None):
     )
 
 
+@router.get("/invite/{token}", response_class=HTMLResponse)
+async def invite_page(request: Request, token: str):
+    """Storyboard invitation page; invite.js looks the token up and accepts it."""
+    return templates.TemplateResponse(request, "invite.html", {"user": None, "token": token})
+
+
 @router.get("/storyboards/{storyboard_id}/teleprompter", response_class=HTMLResponse)
 async def teleprompter(request: Request, storyboard_id: int):
     """Teleprompter view for storyboard dialogue."""

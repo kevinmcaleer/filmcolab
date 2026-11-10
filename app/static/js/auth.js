@@ -32,9 +32,9 @@ document.getElementById('login-form')?.addEventListener('submit', async (e) => {
         
         showFlashMessage('Login successful!', 'success');
         
-        // Redirect to storyboards
+        // Back to the page that sent them here (e.g. an invitation), or their storyboards
         setTimeout(() => {
-            window.location.href = '/storyboards';
+            window.location.href = nextPathAfterLogin();
         }, 500);
         
     } catch (error) {
@@ -81,9 +81,9 @@ document.getElementById('register-form')?.addEventListener('submit', async (e) =
         
         showFlashMessage('Registration successful! Please log in.', 'success');
         
-        // Redirect to login
+        // Redirect to login, keeping where they were headed
         setTimeout(() => {
-            window.location.href = '/login';
+            window.location.href = withNext('/login');
         }, 1500);
         
     } catch (error) {
@@ -92,7 +92,20 @@ document.getElementById('register-form')?.addEventListener('submit', async (e) =
     }
 });
 
+// A login/register URL that carries this page's safe ?next= along
+function withNext(path) {
+    const next = safeNextPath(new URLSearchParams(window.location.search).get('next'));
+    return next ? `${path}?next=${encodeURIComponent(next)}` : path;
+}
+
+// Switching between login and register keeps ?next=
+function keepNextOnAuthLinks() {
+    document.querySelectorAll('a[href="/login"], a[href="/register"]').forEach(link => {
+        link.href = withNext(link.getAttribute('href'));
+    });
+}
+
 // Redirect if already authenticated (for login/register pages)
 if (window.location.pathname === '/login' || window.location.pathname === '/register') {
-    redirectIfAuthenticated();
+    if (!redirectIfAuthenticated()) keepNextOnAuthLinks();
 }

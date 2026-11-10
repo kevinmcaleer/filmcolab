@@ -150,10 +150,24 @@ function requireAuth() {
     return true;
 }
 
+// A ?next= value that is safe to redirect to: a path on this site only, so a
+// crafted link can't send someone elsewhere after they log in
+function safeNextPath(value) {
+    if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) {
+        return null;
+    }
+    return value;
+}
+
+// Where to go after logging in: the page's ?next= if safe, else the project chooser
+function nextPathAfterLogin(search = window.location.search) {
+    return safeNextPath(new URLSearchParams(search).get('next')) || '/storyboards';
+}
+
 // Redirect if already authenticated
 function redirectIfAuthenticated() {
     if (isAuthenticated()) {
-        window.location.href = '/storyboards';
+        window.location.href = nextPathAfterLogin();
         return true;
     }
     return false;
