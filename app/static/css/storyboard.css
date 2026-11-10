@@ -1775,3 +1775,18 @@
 .slash-menu-item[aria-selected="true"] { background: #f1f3f5; }
 .slash-menu-divider { height: 1px; margin: 0.3rem 0.6rem; background: #dee2e6; }
 .slash-menu-empty { padding: 0.45rem 0.6rem; color: #6c757d; }
+
+/* Viewers: hide the controls that change the storyboard (see applyViewOnly) */
+.view-only .editor-only,
+.view-only .add-shot-card,
+.view-only .shot-card-insert,
+.view-only .scene-marker-add,
+.view-only .scene-marker-actions,
+.view-only .shot-card-overlay .btn {
+    display: none !important;
+}
+
+.view-only .scene-marker-label,
+.view-only .character-item {
+    cursor: default;
+}

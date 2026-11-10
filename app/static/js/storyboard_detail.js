@@ -45,6 +45,7 @@ async function loadStoryboard() {
         storyboard = await apiRequest(`/api/storyboards/${storyboardId}`);
         document.getElementById('storyboard-title').textContent = storyboard.title;
         showOwnerActions();
+        applyViewOnly();
         // A Notes tab restored on page load opened before the notes arrived
         if (sidebarState.open && sidebarState.tab === 'notes') loadNotes();
     } catch (error) {
@@ -245,6 +246,7 @@ function shotDurationHTML(shot) {
 
 // Edit scene title inline
 function editSceneTitle(sceneId) {
+    if (isViewOnlyProject(storyboard)) return;
     const scene = scenes.find(s => s.id === sceneId);
     if (!scene) return;
 
@@ -346,7 +348,7 @@ async function deleteScene(sceneId) {
 // Initialize Sortable for swimlanes (scenes and shots)
 function initializeSwimlanesSortable() {
     const container = document.getElementById('scenes-container');
-    if (!container) return;
+    if (!container || isViewOnlyProject(storyboard)) return;
 
     // Shot-level sortable (within and across scenes)
     document.querySelectorAll('.scene-shots-group').forEach((shotsEl) => {
@@ -524,6 +526,7 @@ function initShotTypeSync() {
 
 // Edit card; with openThumbnail the thumbnail panel opens straight away
 async function editCard(cardId, { openThumbnail = false } = {}) {
+    if (isViewOnlyProject(storyboard)) return;
     const card = cards.find(c => c.id === cardId);
     if (!card) return;
 
@@ -632,6 +635,23 @@ function showOwnerActions() {
     const owner = canManageProject(storyboard);
     document.querySelectorAll('.owner-only').forEach(el => el.closest('li').classList.toggle('d-none', !owner));
     showArchiveState();
+}
+
+// Viewers get a read-only page: the script and notes can't be typed in, cards
+// can't be dragged, and the add/edit/delete controls are hidden (.view-only in
+// storyboard.css). Comments, exports, lists and the teleprompter still work.
+function applyViewOnly() {
+    const viewOnly = isViewOnlyProject(storyboard);
+    document.body.classList.toggle('view-only', viewOnly);
+    document.getElementById('view-only-badge')?.classList.toggle('d-none', !viewOnly);
+    ['markdown-editor', 'notes-textarea'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.readOnly = viewOnly;
+    });
+    if (viewOnly) {
+        shotSortables.forEach(s => s && s.destroy());
+        shotSortables = [];
+    }
 }
 
 // The Options menu offers Archive or Unarchive to match the project
@@ -1026,7 +1046,7 @@ function initializeMarkdownEditor() {
         });
 
         editor.addEventListener('input', () => {
-            if (isInsertingShotMarkers) return;
+            if (isInsertingShotMarkers || isViewOnlyProject(storyboard)) return;
             isEditingMarkdown = true;
             lastMarkdownEditTime = Date.now();
             updateHighlight();
@@ -2563,6 +2583,7 @@ async function createCharacter(event) {
 
 // Open edit character modal
 function editCharacterModal(characterId) {
+    if (isViewOnlyProject(storyboard)) return;
     const character = characters.find(c => c.id === characterId);
     if (!character) return;
 
@@ -3386,6 +3407,7 @@ function initializeNotesSave() {
     if (!textarea) return;
 
     textarea.addEventListener('input', () => {
+        if (isViewOnlyProject(storyboard)) return;
         // Update local state immediately
         if (storyboard) {
             storyboard.notes = textarea.value;
@@ -3400,6 +3422,7 @@ function initializeNotesSave() {
                 });
             } catch (error) {
                 console.error('Failed to save notes:', error);
+                showFlashMessage(`Notes not saved: ${error.message}`, 'danger');
             }
         }, 1000);
     });

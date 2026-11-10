@@ -6,6 +6,12 @@ function canManageProject(storyboard) {
     return storyboard?.role === 'owner';
 }
 
+// Viewers can read, comment, export and run the teleprompter, but not edit.
+// A storyboard not loaded yet counts as editable; the API still enforces roles.
+function isViewOnlyProject(storyboard) {
+    return storyboard?.role === 'viewer';
+}
+
 // Open the Edit project modal; onSaved(updated) runs after a successful save
 function openEditProjectModal(storyboard, onSaved) {
     const modalEl = document.getElementById('editProjectModal');

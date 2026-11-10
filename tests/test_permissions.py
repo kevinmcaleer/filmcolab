@@ -280,3 +280,27 @@ class TestOwnershipIsNeverGranted:
                                json={"username": premium_user.username})
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "already a collaborator" in response.json()["detail"]
+
+
+class TestNotes:
+    """Editors may save notes; everything else on the storyboard stays owner-only (Issue #138)."""
+
+    def test_editor_saves_notes(self, client, auth_headers, editor_board):
+        sb = editor_board[0]
+        response = client.put(f"/api/storyboards/{sb.id}", headers=auth_headers, json={"notes": "Bring a tripod"})
+        assert response.status_code == status.HTTP_200_OK
+        assert (response.json()["notes"], response.json()["role"]) == ("Bring a tripod", "editor")
+
+    @pytest.mark.parametrize("body", [
+        {"title": "X"},
+        {"description": "X"},
+        {"notes": "X", "title": "X"},
+        {"folder_id": None},
+    ])
+    def test_editor_cannot_change_the_rest(self, client, auth_headers, editor_board, body):
+        sb = editor_board[0]
+        assert client.put(f"/api/storyboards/{sb.id}", headers=auth_headers, json=body).status_code == 403
+
+    def test_viewer_cannot_save_notes(self, client, auth_headers, viewer_board):
+        sb = viewer_board[0]
+        assert client.put(f"/api/storyboards/{sb.id}", headers=auth_headers, json={"notes": "X"}).status_code == 403

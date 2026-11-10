@@ -330,18 +330,13 @@ async def update_storyboard(
     db: Session = Depends(get_db)
 ):
     """
-    Update a storyboard (owner only).
-    
-    Args:
-        storyboard_id: Storyboard ID
-        storyboard_update: Update data
-        current_user: Current authenticated user
-        db: Database session
-        
-    Returns:
-        Updated storyboard
+    Update a storyboard. Owner only, except that editors may save the notes
+    on their own (the editor's Notes pane sends nothing else).
     """
-    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_owner=True)
+    notes_only = storyboard_update.model_fields_set == {"notes"}
+    storyboard = await get_user_storyboard(
+        storyboard_id, current_user, db, require_owner=not notes_only, require_editor=notes_only
+    )
     
     if storyboard_update.title is not None:
         storyboard.title = storyboard_update.title
@@ -360,7 +355,7 @@ async def update_storyboard(
     db.refresh(storyboard)
     
     logger.info(f"Storyboard updated: {storyboard.id} by user {current_user.id}")
-    return with_role(storyboard, CollaborationRole.OWNER)
+    return with_role(storyboard, get_storyboard_role(storyboard, current_user, db))
 
 
 @router.post("/{storyboard_id}/archive", response_model=StoryboardResponse)
