@@ -11,7 +11,7 @@ film productions.
 - Create, edit, and delete storyboards (on the project chooser the edit and
   delete buttons appear when you hover over or tab into a card; touch screens
   always show them)
-- Invite collaborators with role-based access (owner, editor, viewer)
+- Share with collaborators as editors or viewers (see *Sharing* below)
 - Real-time collaborative editing via WebSockets
 
 Project chooser
@@ -39,6 +39,34 @@ The **My Storyboards** page lists every project you own or collaborate on.
   panel can be collapsed, and the chooser remembers your folder and panel.
 - Rename, archive and delete are owner-only. Shared projects show your role (editor or
   viewer) instead, and the editor hides those menu items from collaborators.
+
+Sharing
+~~~~~~~
+
+**Options → Share** on the storyboard page opens the Share dialog.
+
+- The owner types a **username** (``sam`` or ``@sam``) or an **email
+  address**, picks **Editor** or **Viewer** and clicks **Invite**. Someone
+  with an account gets access straight away.
+- An email address with no account gets an **invitation link** instead. It is
+  emailed when email is set up on the server; otherwise the dialog says so
+  and the owner sends it with **Copy link**. Pending invitations are listed
+  with their expiry and can be revoked. Inviting the same address again
+  replaces the link.
+- The link opens an invitation page showing who invited you to what. Logged
+  in, **Accept and open** joins and opens the storyboard. Logged out, **Create
+  account** and **Log in** bring you back to the invitation afterwards. Links
+  work once and expire after ``INVITATION_EXPIRE_DAYS`` (14 by default).
+- The owner can change anyone's role or remove them; a removed person's open
+  editor and teleprompter close at once. Editors and viewers see the list and
+  can **Leave project**.
+- **Editors** can change the script, cards, characters and notes.
+  **Viewers** get a read-only page marked *View only*: they can read,
+  comment, export, see lists and run the teleprompter, but the script and
+  notes can't be typed in, cards can't be dragged and the add, edit and
+  delete controls are hidden.
+- Ownership can't be given away: only the person who created a storyboard can
+  rename, archive, delete or share it.
 
 Hierarchical Scene/Shot Model
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

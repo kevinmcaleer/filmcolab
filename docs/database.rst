@@ -20,7 +20,8 @@ Storyboards
 ~~~~~~~~~~~~
 
 - **storyboards**: Core storyboard entity with title, description, and ownership
-- **storyboard_collaborators**: Role-based access (owner/editor/viewer) for shared storyboards
+- **storyboard_collaborators**: Who a storyboard is shared with, as editor or viewer; one row per (storyboard, user). Ownership is always ``storyboards.user_id``.
+- **storyboard_invitations**: Single-use, expiring invitation links for people without an account; accepting one creates a collaborator row
 
 Cards
 ~~~~~

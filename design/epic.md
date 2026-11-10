@@ -989,3 +989,74 @@ The teleprompter extracts dialogue from markdown using these patterns:
   `@CHARACTER` placeholder.
 - An `@` list with no matches hides and stops capturing Enter/Escape, so a
   new name can be typed. The menu state carries its `trigger` character.
+
+
+## Sharing a Storyboard (Epic #132)
+
+**Options → Share** on the storyboard page opens the Share dialog
+(`partials/share_modal.html`, `static/js/share_dialog.js`). It replaces the old
+"Share feature coming soon" stub.
+
+### Roles
+- **Owner**: always `storyboards.user_id`. Ownership is never granted: the API
+  accepts only `editor` and `viewer`, and a legacy collaborator row with role
+  `OWNER` counts as an editor (`collaborator_role`). Only the owner can rename,
+  archive, delete or share.
+- **Editor**: changes the script, cards, characters and notes. Notes save via
+  `PUT /api/storyboards/{id}` with `notes` alone, which editors may send; any
+  other field stays owner-only.
+- **Viewer**: reads, comments, exports, sees lists and runs the teleprompter.
+  The page adds `body.view-only` (`applyViewOnly`): the script and notes are
+  read-only, Sortable is off, editing entry points return early and the
+  add/edit/delete controls are hidden by `storyboard.css`. The API still
+  refuses every write with 403.
+
+### Collaborator API (`app/api/collaborators.py`)
+- `GET /api/storyboards/{id}/collaborators` (any role): the owner first, then
+  collaborators, each with `user_id`, `username`, `full_name`, `role`,
+  `invited_at`, `accepted_at`. Email addresses are never returned.
+- `POST .../collaborators` (owner) `{username | email, role}`: exactly one of
+  username or email (case-insensitive). 404 "User not found" for no account,
+  400 for the owner or someone already added. Sets `accepted_at`.
+- `PATCH .../collaborators/{user_id}` (owner) `{role}`.
+- `DELETE .../collaborators/{user_id}`: the owner removes anyone; a
+  collaborator may remove only themselves (leave). The removed user's
+  storyboard and teleprompter sockets are closed with code 4003
+  (`disconnect_user` in `websocket_manager.py`, which now maps each socket to
+  its user).
+- `(storyboard_id, user_id)` is unique in the database (migration
+  `b7e2c9d4a1f6`).
+
+### Invitations (`app/api/invitations.py`, `storyboard_invitations`)
+- `POST /api/storyboards/{id}/invitations` (owner) `{email, role}`: for an
+  email with no account (409 if it has one). Returns `invite_url`
+  (`APP_BASE_URL/invite/{token}`, or the request's host while `APP_BASE_URL`
+  is localhost) and `email_sent`. The email (`templates/email/invitation.html`)
+  goes out as a background task only when mail is configured. Inviting the
+  same address again issues a new token and expiry, so the old link stops
+  working.
+- `GET .../invitations` (owner): invitations not yet accepted, with `expired`.
+  `DELETE .../invitations/{id}` (owner) revokes one.
+- `GET /api/invitations/{token}` (no login): `storyboard_title`,
+  `invited_by_username`, `role` and `status` (pending, accepted, expired).
+- `POST /api/invitations/{token}/accept` (logged in): makes the caller a
+  collaborator with the invited role and returns `storyboard_id`. Someone who
+  already has access just uses the invitation up. 410 when used or expired.
+- The token is the credential: it is single-use and expires after
+  `INVITATION_EXPIRE_DAYS` (default 14), and the account that accepts it need
+  not have the invited email address, since people often register with a
+  different one.
+
+### Invitation page and `?next=`
+- `/invite/{token}` (`invite.html`, `invite.js`) shows the invitation. Logged
+  in, **Accept and open** accepts it and opens the storyboard. Logged out,
+  **Create account** and **Log in** link to `/register?next=/invite/{token}`
+  and `/login?next=...`.
+- Login, register (which passes `next` on to login), the login/register links
+  and `redirectIfAuthenticated` follow `next` only when `safeNextPath` accepts
+  it: a path starting with a single `/` and no backslash, so a crafted link
+  can't redirect off-site.
+
+### Not in this epic
+- A public read-only link (`storyboards.is_public` is still unused).
+- Plan collaborator limits from the billing page (#139).
