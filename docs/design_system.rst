@@ -142,6 +142,29 @@ shows a project's shots. Code, routes and tables keep ``storyboard``. Labels
 are sentence case ("New project", "Log in"). Tests in
 ``tests/test_design_rules.py`` check the shell and the names.
 
+Script colours
+--------------
+
+The script editor colours each kind of line from a ``script-*`` token, and the
+same token colours that command's icon in the slash menu:
+
+==========================  ==========================  =====================
+Line                        Class                       Token
+==========================  ==========================  =====================
+``### INT. LAB - DAY``      ``.hl-scene`` (weight 600)  ``script-scene``
+``! WIDE SHOT``             ``.hl-shot``                ``script-shot``
+``## Kettle boils``         ``.hl-shot-title``          ``script-shot-title``
+``@KEV``                    ``.hl-character``           ``script-character``
+``(to camera)``             ``.hl-parenthetical``       ``script-parenthetical``
+``// Duration: 14s``        ``.hl-comment``             ``script-comment``
+``---``                     ``.hl-separator``           ``script-separator``
+a line with no shot         ``.hl-error``               ``script-error``
+==========================  ==========================  =====================
+
+Selected text sits on ``script-selection``; the current line's band is
+``accent-soft`` with a ``playhead`` edge. Every text token is in the contrast
+test on ``bar`` and on ``accent-soft``, in both themes.
+
 Writing UI text
 ---------------
 

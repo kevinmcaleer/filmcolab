@@ -1031,6 +1031,10 @@ function highlightMarkdown(text, marks = []) {
         if (needsShotMarker && trimmed.length > 0)
             return `<span class="hl-error">${line}</span>`;
 
+        // Parentheticals: a whole line in brackets, such as (to camera)
+        if (trimmed.startsWith('(') && trimmed.endsWith(')'))
+            return `<span class="hl-parenthetical">${line}</span>`;
+
         // Highlight @mentions inline
         if (line.includes('@'))
             return line.replace(/@(\w+)/g, '<span class="hl-character">@$1</span>');

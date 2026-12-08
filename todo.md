@@ -124,6 +124,7 @@
 - [x] #183 App shell and naming
 - [x] #184 Dialogs, in-place naming and Undo for deletes
 - [x] #185 UI text pass and quieter toasts
+- [x] #188 Script editor colours as tokens
 - [ ] #184 Dialogs in place of browser prompt and confirm
 - [ ] #185 UI text pass
 - [ ] #186 Storyboard page layout

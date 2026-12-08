@@ -91,11 +91,19 @@
 .hl-scene { color: var(--fc-color-script-scene); font-weight: 600; }
 .hl-shot { color: var(--fc-color-script-shot); font-weight: 600; }
 .hl-shot-title { color: var(--fc-color-script-shot-title); font-weight: 500; }
-.hl-separator { color: var(--fc-color-muted); }
+.hl-separator { color: var(--fc-color-script-separator); }
+.hl-parenthetical { color: var(--fc-color-script-parenthetical); font-style: italic; }
 .hl-comment { color: var(--fc-color-script-comment); font-style: italic; }
 .hl-character { color: var(--fc-color-script-character); font-weight: 500; }
 .hl-content { color: var(--fc-color-ink); }
-.hl-error { color: var(--fc-color-danger); text-decoration: wavy underline var(--fc-color-danger); text-underline-offset: 3px; }
+.hl-error { color: var(--fc-color-script-error); text-decoration: wavy underline var(--fc-color-script-error); text-underline-offset: 3px; }
+
+/* The textarea's own text is transparent (the highlight layer shows through),
+   so selected text needs both its fill and its colour set. */
+#markdown-editor::selection {
+    background: var(--fc-color-script-selection);
+    color: var(--fc-color-ink);
+}
 
 /* Editor row under the playhead, drawn behind the text */
 .editor-teleprompter-line {
@@ -1745,6 +1753,16 @@
 }
 
 .slash-menu-item i { flex: none; color: var(--fc-color-muted); }
+/* A command's icon wears the colour its line gets in the script */
+.slash-menu-item[data-command="scene"] i { color: var(--fc-color-script-scene); }
+.slash-menu-item[data-command="shot"] i { color: var(--fc-color-script-shot); }
+.slash-menu-item[data-command="shot-title"] i { color: var(--fc-color-script-shot-title); }
+.slash-menu-item[data-command="dialogue"] i { color: var(--fc-color-script-character); }
+.slash-menu-item[data-command="parenthetical"] i { color: var(--fc-color-script-parenthetical); }
+.slash-menu-item[data-command="comment"] i,
+.slash-menu-item[data-command="note"] i,
+.slash-menu-item[data-command="duration"] i { color: var(--fc-color-script-comment); }
+.slash-menu-item[data-command="separator"] i { color: var(--fc-color-script-separator); }
 .slash-menu-item[aria-selected="true"] { background: var(--fc-color-hover); }
 .slash-menu-divider { height: 1px; margin: 0.3rem 0.6rem; background: var(--fc-color-line); }
 .slash-menu-empty { padding: 0.45rem 0.6rem; color: var(--fc-color-muted); }

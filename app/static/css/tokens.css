@@ -182,9 +182,21 @@
   /* Script editor: a character cue (@KEV), on `bar`. */
   --fc-color-script-character: #8f4a00;
   --fc-rgb-script-character: 143, 74, 0;
-  /* Script editor: comments, front matter and separators, on `bar`. */
+  /* Script editor: comments and front matter (// Title: ...), on `bar`. */
   --fc-color-script-comment: #5f6670;
   --fc-rgb-script-comment: 95, 102, 112;
+  /* Script editor: a parenthetical under a character cue ((to camera)), on `bar`. */
+  --fc-color-script-parenthetical: #0b6a6a;
+  --fc-rgb-script-parenthetical: 11, 106, 106;
+  /* Script editor: a separator line (---), on `bar`. */
+  --fc-color-script-separator: #5f6670;
+  --fc-rgb-script-separator: 95, 102, 112;
+  /* Script editor: a line the script can't place, with a wavy underline, on `bar`. */
+  --fc-color-script-error: #c92a2a;
+  --fc-rgb-script-error: 201, 42, 42;
+  /* Script editor: fill behind selected text; the text on it is `ink`. */
+  --fc-color-script-selection: #d9c8fb;
+  --fc-rgb-script-selection: 217, 200, 251;
   /* The timeline's playhead and the script line it is on. Never red: red means an error. */
   --fc-color-playhead: #7c3aed;
   --fc-rgb-playhead: 124, 58, 237;
@@ -283,6 +295,14 @@
   --fc-rgb-script-character: 255, 181, 97;
   --fc-color-script-comment: #a0a6b0;
   --fc-rgb-script-comment: 160, 166, 176;
+  --fc-color-script-parenthetical: #6fd3cf;
+  --fc-rgb-script-parenthetical: 111, 211, 207;
+  --fc-color-script-separator: #a0a6b0;
+  --fc-rgb-script-separator: 160, 166, 176;
+  --fc-color-script-error: #ff6b6b;
+  --fc-rgb-script-error: 255, 107, 107;
+  --fc-color-script-selection: #4a3a7a;
+  --fc-rgb-script-selection: 74, 58, 122;
   --fc-color-playhead: #a78bfa;
   --fc-rgb-playhead: 167, 139, 250;
   --fc-color-prompter-bg: #000000;

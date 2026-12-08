@@ -49,8 +49,9 @@ TEXT_PAIRS = (
     + [("ok", "bar"), ("ok", "rail"), ("bar", "ok")]
     + [("on-scene", f"scene-{n}") for n in range(1, 9)]
     + [(f"script-{name}", ground)
-       for name in ("scene", "shot", "shot-title", "character", "comment")
+       for name in ("scene", "shot", "shot-title", "character", "parenthetical", "comment", "separator", "error")
        for ground in ("bar", "accent-soft")]
+    + [("ink", "script-selection")]
     + [("playhead", "bar")]
     + [(f"prompter-{name}", "prompter-bg") for name in ("ink", "muted", "character", "scene")]
 )
@@ -352,3 +353,18 @@ def test_toasts_are_plain_text_and_errors_stay():
     body = script[script.index("function showFlashMessage"):script.index("// API request wrapper")]
     assert "innerHTML" not in body
     assert "if (type !== 'danger')" in body
+
+
+# --- Script colours (#188) --------------------------------------------------
+
+def test_script_highlight_reads_only_script_tokens():
+    css = strip_comments((STATIC / "css" / "storyboard.css").read_text(encoding="utf-8"))
+    rules = re.findall(r"\.hl-([a-z-]+)\s*\{([^}]*)\}", css)
+    names = {name for name, _ in rules}
+    assert {"scene", "shot", "shot-title", "character", "parenthetical", "comment", "separator", "error"} <= names
+    for name, body in rules:
+        for colour in re.findall(r"var\(--fc-color-([a-z0-9-]+)\)", body):
+            assert colour.startswith("script-") or (name, colour) == ("content", "ink"), f".hl-{name} uses {colour}"
+    # Structure reads without colour
+    assert re.search(r"\.hl-scene\s*\{[^}]*font-weight:\s*600", css)
+    assert "#markdown-editor::selection" in css
