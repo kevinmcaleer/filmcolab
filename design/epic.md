@@ -1074,3 +1074,10 @@ comment or an unused character hides it at once and shows an Undo toast; the
 server delete runs when the toast times out or the page closes. A scene with
 shots, a character who speaks in the script and an API token ask first, and
 the dialog says what will go ("Delete scene 2 and its 3 shots?").
+
+**UI text (#185).** Every button, heading, placeholder, toast and error was
+rewritten to the "Writing UI text" rules in `claude.md`: sentence case, no
+exclamation marks or "successfully", and errors that say what to do next.
+Toasts for results already on screen are gone. `showFlashMessage` now takes
+plain text, shows its kind as an icon with a spoken word, and keeps errors
+until dismissed. `countOf(n, noun)` replaces "(s)".

@@ -41,15 +41,44 @@ async function logout() {
     window.location.href = '/login';
 }
 
-// Show flash message
+// "1 shot", "3 shots"
+function countOf(count, noun) {
+    return `${count} ${count === 1 ? noun : `${noun}s`}`;
+}
+
+// A toast's icon and the word a screen reader hears before the message
+const FLASH_KINDS = {
+    success: { icon: 'bi-check-circle', word: 'Done' },
+    info: { icon: 'bi-info-circle', word: 'Note' },
+    warning: { icon: 'bi-exclamation-triangle', word: 'Warning' },
+    danger: { icon: 'bi-exclamation-circle', word: 'Error' },
+};
+const FLASH_SECONDS = 5;
+
+// Show a toast, top right. The message is plain text. An error stays until it
+// is dismissed; anything else goes after a few seconds.
 function showFlashMessage(message, type = 'info') {
     const container = document.getElementById('flash-messages');
+    const kind = FLASH_KINDS[type] || FLASH_KINDS.info;
     const alert = document.createElement('div');
     alert.className = `alert alert-${type} alert-dismissible fade show`;
-    alert.innerHTML = `
-        ${message}
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    `;
+    alert.setAttribute('role', type === 'danger' ? 'alert' : 'status');
+
+    const icon = document.createElement('i');
+    icon.className = `bi ${kind.icon} flash-icon`;
+    icon.setAttribute('aria-hidden', 'true');
+    const word = document.createElement('span');
+    word.className = 'visually-hidden';
+    word.textContent = `${kind.word}: `;
+    const text = document.createElement('span');
+    text.className = 'flash-text';
+    text.textContent = message;
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'btn-close';
+    close.setAttribute('data-bs-dismiss', 'alert');
+    close.setAttribute('aria-label', 'Dismiss');
+    alert.append(icon, word, text, close);
     container.appendChild(alert);
 
     // Keep the stack short: drop the oldest once more than four are showing
@@ -57,11 +86,13 @@ function showFlashMessage(message, type = 'info') {
         container.firstElementChild.remove();
     }
 
-    // Auto-dismiss after 5 seconds
-    setTimeout(() => {
-        alert.classList.remove('show');
-        setTimeout(() => alert.remove(), 150);
-    }, 5000);
+    if (type !== 'danger') {
+        setTimeout(() => {
+            alert.classList.remove('show');
+            setTimeout(() => alert.remove(), 150);
+        }, FLASH_SECONDS * 1000);
+    }
+    return alert;
 }
 
 // API request wrapper
@@ -99,7 +130,7 @@ async function apiRequest(endpoint, options = {}) {
         }
 
         if (!response.ok) {
-            throw new Error(data?.detail || 'Request failed');
+            throw new Error(data?.detail || 'Something went wrong. Try again.');
         }
 
         return data;

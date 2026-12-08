@@ -142,6 +142,31 @@ shows a project's shots. Code, routes and tables keep ``storyboard``. Labels
 are sentence case ("New project", "Log in"). Tests in
 ``tests/test_design_rules.py`` check the shell and the names.
 
+Writing UI text
+---------------
+
+FilmColab talks like a helpful crew member at the next desk.
+
+- Short and in the second person: "Put the cursor on a line to comment on it."
+- Sentence case for everything, including buttons, headings and dialog
+  titles: "Add scene", "Save changes".
+- "Log in" is the verb, on buttons and links.
+- Lengths as "14s" under a minute and "1m 5s" above; timeline positions as
+  "0:14".
+- No exclamation marks, no emoji, no "Oops", no "successfully", no "Please".
+- An ellipsis is one character and only on something still happening:
+  "Loading…".
+- An error says what happened and what to do next: "Couldn't save the shot.
+  Check your connection and try again." Never a bare "Failed to …".
+- No toast for a result already on screen: a new shot appearing needs no
+  "Shot created". Toast what cannot be seen: "Token copied."
+- Counts say one or several, never "shot(s)": ``countOf(n, 'shot')``.
+
+Toasts come from ``showFlashMessage(message, type)`` in ``app.js``. The message
+is plain text. A toast is one quiet surface; its kind (``success``, ``info``,
+``warning``, ``danger``) shows as an icon, with a word for screen readers. An
+error stays until it is dismissed; the others go after five seconds.
+
 Dialogs and Undo
 ----------------
 

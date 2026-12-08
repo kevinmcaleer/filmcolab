@@ -109,8 +109,8 @@ class TestTeleprompterMarkup:
         assert re.search(r'id="font-slider" min="24" max="120"', page_html)
 
     def test_shot_selector_defaults_to_all_shots(self, page_html):
-        assert '<option value="all">All Shots</option>' in page_html
+        assert '<option value="all">All shots</option>' in page_html
 
     def test_shows_keyboard_shortcuts(self, page_html):
-        for hint in ["Play/Pause", "Prev/Next Shot", "All Shots", "Speed", "Font", "Mirror", "Fullscreen"]:
+        for hint in ["Play or pause", "Previous or next shot", "All shots", "Speed", "Font", "Mirror", "Fullscreen"]:
             assert hint in page_html

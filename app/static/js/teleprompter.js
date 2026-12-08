@@ -151,7 +151,7 @@ async function showPairingCode() {
     const qrEl = document.getElementById('pair-qr');
     const linkEl = document.getElementById('pair-link');
     qrEl.innerHTML = '';
-    linkEl.textContent = 'Creating a pairing code...';
+    linkEl.textContent = 'Making a pairing code…';
     linkEl.removeAttribute('href');
     modal.classList.add('visible');
 
@@ -217,7 +217,7 @@ async function loadDialogue(keepShotId = null) {
         console.error('Failed to load dialogue:', error);
         document.getElementById('teleprompter-content').innerHTML = `
             <div class="dialogue-line">
-                <div class="dialogue-text" style="color: #ff6b6b;">Failed to load dialogue. Please try again.</div>
+                <div class="dialogue-text" style="color: #ff6b6b;">Couldn't load the script. Check your connection and reload the page.</div>
             </div>
         `;
     }
@@ -226,7 +226,7 @@ async function loadDialogue(keepShotId = null) {
 // Populate the shot selector dropdown
 function populateShotSelector() {
     const selector = document.getElementById('shot-selector');
-    selector.innerHTML = '<option value="all">All Shots</option>';
+    selector.innerHTML = '<option value="all">All shots</option>';
 
     allShots.forEach((shot, index) => {
         const option = document.createElement('option');

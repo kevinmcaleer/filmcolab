@@ -49,7 +49,7 @@ async function loadStoryboard() {
         if (sidebarState.open && sidebarState.tab === 'notes') loadNotes();
     } catch (error) {
         console.error('Failed to load storyboard:', error);
-        showFlashMessage('Failed to load project', 'danger');
+        showFlashMessage("Couldn't load the project. Check your connection and try again.", 'danger');
     }
 }
 
@@ -117,7 +117,7 @@ async function loadCards(forceUpdateMarkdown = false) {
         updateEditorCueLine();
     } catch (error) {
         console.error('Failed to load cards:', error);
-        showFlashMessage('Failed to load cards', 'danger');
+        showFlashMessage("Couldn't load the shots. Check your connection and try again.", 'danger');
         loadingEl.style.display = 'none';
     }
 }
@@ -218,7 +218,7 @@ function createShotCardHTML(shot, number) {
             <div class="shot-card-image">
                 <img src="${placeholderUrl}" alt="Shot ${number}" loading="lazy">
                 <div class="shot-card-overlay">
-                    ${missingCameraDir ? '<span class="shot-warning-badge" title="Missing ! marker"><i class="bi bi-exclamation-triangle"></i></span>' : ''}
+                    ${missingCameraDir ? '<span class="shot-warning-badge" title="No camera direction: start the shot with a line such as ! WIDE SHOT"><i class="bi bi-exclamation-triangle"></i></span>' : ''}
                     <button class="btn btn-light" onclick="event.stopPropagation(); editCard(${shot.id})" title="Edit" aria-label="Edit"><i class="bi bi-pencil"></i></button>
                     <button class="btn btn-light" onclick="event.stopPropagation(); editCardThumbnail(${shot.id})" title="Edit thumbnail" aria-label="Edit thumbnail"><i class="bi bi-image"></i></button>
                     <button class="btn btn-light" onclick="event.stopPropagation(); deleteCardDirect(${shot.id})" title="Delete" aria-label="Delete"><i class="bi bi-trash"></i></button>
@@ -341,7 +341,7 @@ async function updateCardTitle(cardId, newTitle) {
         await loadCards(true);
     } catch (error) {
         console.error('Failed to update title:', error);
-        showFlashMessage('Failed to update title', 'danger');
+        showFlashMessage("Couldn't save the title. Check your connection and try again.", 'danger');
     }
 }
 
@@ -364,7 +364,7 @@ async function addSceneFromButton() {
         if (created && created.id) editSceneTitle(created.id);
     } catch (error) {
         console.error('Failed to create scene:', error);
-        showFlashMessage('Failed to create scene', 'danger');
+        showFlashMessage("Couldn't add the scene. Check your connection and try again.", 'danger');
     }
 }
 
@@ -383,7 +383,7 @@ async function addShotToScene(sceneId) {
         if (created && created.id) editShotTitle(created.id);
     } catch (error) {
         console.error('Failed to create shot:', error);
-        showFlashMessage('Failed to create shot', 'danger');
+        showFlashMessage("Couldn't add the shot. Check your connection and try again.", 'danger');
     }
 }
 
@@ -421,7 +421,7 @@ async function deleteCardsWithUndo(cardIds, message) {
                 await deleteCardsNow(cardIds);
             } catch (error) {
                 console.error('Failed to delete card:', error);
-                showFlashMessage('Failed to delete card', 'danger');
+                showFlashMessage("Couldn't delete the shot. Check your connection and try again.", 'danger');
             }
             forget();
             await loadCards(true);
@@ -456,7 +456,7 @@ async function deleteScene(sceneId) {
         await loadCards(true);
     } catch (error) {
         console.error('Failed to delete scene:', error);
-        showFlashMessage('Failed to delete scene', 'danger');
+        showFlashMessage("Couldn't delete the scene. Check your connection and try again.", 'danger');
     }
 }
 
@@ -492,7 +492,7 @@ async function handleSceneReorder(evt) {
         await loadCards();
     } catch (error) {
         console.error('Failed to reorder scenes:', error);
-        showFlashMessage('Failed to reorder scenes', 'danger');
+        showFlashMessage("Couldn't move the scene. Check your connection and try again.", 'danger');
         await loadCards();
     }
 }
@@ -518,7 +518,7 @@ async function handleShotReorder(evt, originalSceneId) {
             await loadCards();
         } catch (error) {
             console.error('Failed to move shot:', error);
-            showFlashMessage('Failed to move shot', 'danger');
+            showFlashMessage("Couldn't move the shot. Check your connection and try again.", 'danger');
             await loadCards();
         }
     } else {
@@ -531,7 +531,7 @@ async function handleShotReorder(evt, originalSceneId) {
             await loadCards();
         } catch (error) {
             console.error('Failed to reorder shot:', error);
-            showFlashMessage('Failed to reorder shot', 'danger');
+            showFlashMessage("Couldn't move the shot. Check your connection and try again.", 'danger');
             await loadCards();
         }
     }
@@ -674,14 +674,12 @@ document.getElementById('card-editor-form')?.addEventListener('submit', async (e
                 method: 'PUT',
                 body: JSON.stringify(data)
             });
-            showFlashMessage('Card updated successfully', 'success');
         } else {
             // Create new card
             await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
                 method: 'POST',
                 body: JSON.stringify(data)
             });
-            showFlashMessage('Card created successfully', 'success');
         }
         
         const modal = bootstrap.Modal.getInstance(document.getElementById('cardEditorModal'));
@@ -690,7 +688,7 @@ document.getElementById('card-editor-form')?.addEventListener('submit', async (e
         await loadCards();
     } catch (error) {
         console.error('Failed to save card:', error);
-        showFlashMessage('Failed to save card', 'danger');
+        showFlashMessage("Couldn't save the shot. Check your connection and try again.", 'danger');
     }
 });
 
@@ -742,13 +740,13 @@ async function toggleArchiveStoryboard() {
 
 async function shareStoryboard() {
     // TODO: Implement share/collaboration
-    showFlashMessage('Share feature coming soon', 'info');
+    showFlashMessage('Sharing is not available yet.', 'info');
 }
 
 // Export to Final Cut Pro XML
 async function exportFCPXML() {
     try {
-        showFlashMessage('Generating Final Cut Pro XML...', 'info');
+        showFlashMessage('Building the Final Cut Pro file…', 'info');
 
         const token = getAuthToken();
         const response = await fetch(`/api/export/storyboards/${storyboardId}/fcpxml`, {
@@ -791,17 +789,17 @@ async function exportFCPXML() {
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
 
-        showFlashMessage('Final Cut Pro XML exported! Extract the ZIP and import the .fcpxml file.', 'success');
+        showFlashMessage('Final Cut Pro file downloaded. Unzip it and import the .fcpxml file.', 'success');
     } catch (error) {
         console.error('Failed to export FCPXML:', error);
-        showFlashMessage(`Export failed: ${error.message}`, 'danger');
+        showFlashMessage(`Couldn't export: ${error.message}. Try again.`, 'danger');
     }
 }
 
 // Export to JSON
 async function exportJSON() {
     try {
-        showFlashMessage('Generating JSON export...', 'info');
+        showFlashMessage('Building the JSON file…', 'info');
 
         const token = getAuthToken();
         const response = await fetch(`/api/export/storyboards/${storyboardId}/json`, {
@@ -844,10 +842,10 @@ async function exportJSON() {
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
 
-        showFlashMessage('JSON exported successfully!', 'success');
+        showFlashMessage('JSON file downloaded.', 'success');
     } catch (error) {
         console.error('Failed to export JSON:', error);
-        showFlashMessage(`Export failed: ${error.message}`, 'danger');
+        showFlashMessage(`Couldn't export: ${error.message}. Try again.`, 'danger');
     }
 }
 
@@ -1376,7 +1374,7 @@ function cardsToMarkdown() {
         if (locations && locations.length > 0) {
             markdown += generateLocationsSection();
         }
-        markdown += `\n### INT. SCENE - DAY\n\n! WIDE SHOT\n\nShot description here...`;
+        markdown += `\n### INT. SCENE - DAY\n\n! WIDE SHOT\n\nDescribe the shot here.`;
         return markdown;
     }
 
@@ -1509,7 +1507,7 @@ function parseMarkdownToScenes(markdown) {
                 missingMarker: true
             });
             const sceneCtx = lastSceneTitle ? ` in "${lastSceneTitle}"` : '';
-            warnings.push(`Missing ! marker${sceneCtx} — add a shot type (e.g. ! WIDE SHOT) before "${firstLine}"`);
+            warnings.push(`No camera direction: start the shot with a line such as ! WIDE SHOT${sceneCtx} — add a shot type (e.g. ! WIDE SHOT) before "${firstLine}"`);
             contentLines = [];
             contentLineNumbers = [];
         }
@@ -1694,7 +1692,7 @@ function handleWebSocketMessage(message) {
 
     switch (message.type) {
         case 'user_joined':
-            showFlashMessage(`Another user joined (${message.active_users} online)`, 'info');
+            showFlashMessage(`Someone joined. ${message.active_users} people are here now.`, 'info');
             updateActiveUsers(message.active_users);
             break;
 
@@ -1799,7 +1797,7 @@ function updateActiveUsers(count) {
 
     if (usersEl) {
         usersEl.innerHTML = `<i class="bi bi-people"></i> ${count}`;
-        usersEl.title = `${count} user(s) online`;
+        usersEl.title = count === 1 ? 'Only you are here' : `${count} people are here`;
     }
 }
 
@@ -2576,7 +2574,7 @@ async function loadCharacters(updateMarkdown = true) {
         }
     } catch (error) {
         console.error('Failed to load characters:', error);
-        showFlashMessage('Failed to load characters', 'danger');
+        showFlashMessage("Couldn't load the characters. Check your connection and try again.", 'danger');
     }
 }
 
@@ -2634,7 +2632,7 @@ async function createCharacter(event) {
     const description = document.getElementById('new-character-description').value.trim();
 
     if (!name) {
-        showFlashMessage('Character name is required', 'warning');
+        showFlashMessage('Give the character a name first.', 'warning');
         return;
     }
 
@@ -2647,12 +2645,11 @@ async function createCharacter(event) {
             })
         });
 
-        showFlashMessage('Character created', 'success');
         hideAddCharacterForm();
         await loadCharacters();
     } catch (error) {
         console.error('Failed to create character:', error);
-        showFlashMessage('Failed to create character', 'danger');
+        showFlashMessage("Couldn't add the character. Check your connection and try again.", 'danger');
     }
 }
 
@@ -2680,7 +2677,7 @@ async function updateCharacter(event) {
     const notes = document.getElementById('edit-character-notes').value.trim();
 
     if (!name) {
-        showFlashMessage('Character name is required', 'warning');
+        showFlashMessage('Give the character a name first.', 'warning');
         return;
     }
 
@@ -2694,7 +2691,6 @@ async function updateCharacter(event) {
             })
         });
 
-        showFlashMessage('Character updated', 'success');
 
         const modal = bootstrap.Modal.getInstance(document.getElementById('characterEditorModal'));
         modal.hide();
@@ -2702,7 +2698,7 @@ async function updateCharacter(event) {
         await loadCharacters();
     } catch (error) {
         console.error('Failed to update character:', error);
-        showFlashMessage('Failed to update character', 'danger');
+        showFlashMessage("Couldn't save the character. Check your connection and try again.", 'danger');
     }
 }
 
@@ -2744,7 +2740,7 @@ async function deleteCharacter() {
             await deleteCharacterNow(characterId);
         } catch (error) {
             console.error('Failed to delete character:', error);
-            showFlashMessage('Failed to delete character', 'danger');
+            showFlashMessage("Couldn't delete the character. Check your connection and try again.", 'danger');
         }
         await loadCharacters();
         return;
@@ -2761,7 +2757,7 @@ async function deleteCharacter() {
                 await deleteCharacterNow(characterId);
             } catch (error) {
                 console.error('Failed to delete character:', error);
-                showFlashMessage('Failed to delete character', 'danger');
+                showFlashMessage("Couldn't delete the character. Check your connection and try again.", 'danger');
             }
             pendingCharacterDeletes.delete(characterId);
             await loadCharacters();
@@ -3206,7 +3202,7 @@ async function renderScript() {
         const markdown = editor ? editor.value : '';
 
         if (!markdown.trim()) {
-            showFlashMessage('No script content to render', 'warning');
+            showFlashMessage('The script is empty. Write a scene first, then render.', 'warning');
             loadingEl.style.display = 'none';
             emptyEl.style.display = 'block';
             renderBtn.disabled = false;
@@ -3230,7 +3226,7 @@ async function renderScript() {
         });
 
         if (!response.ok) {
-            throw new Error(`Failed to render script: ${response.status}`);
+            throw new Error(`Render failed with status ${response.status}`);
         }
 
         // Get the PDF blob
@@ -3247,7 +3243,7 @@ async function renderScript() {
 
     } catch (error) {
         console.error('Failed to render script:', error);
-        showFlashMessage('Failed to render script', 'danger');
+        showFlashMessage("Couldn't render the script. Check your connection and try again.", 'danger');
         loadingEl.style.display = 'none';
         emptyEl.style.display = 'block';
     } finally {
@@ -3258,7 +3254,7 @@ async function renderScript() {
 // Download the rendered script PDF
 function downloadScript() {
     if (!scriptPdfBlob) {
-        showFlashMessage('No PDF to download. Render the script first.', 'warning');
+        showFlashMessage('There is no PDF yet. Render the script first.', 'warning');
         return;
     }
 
@@ -3296,9 +3292,9 @@ async function harvestCharacters() {
 
     if (mentions.size === 0) {
         if (duplicatesRemoved > 0) {
-            showFlashMessage(`Removed ${duplicatesRemoved} duplicate character(s). No new @mentions found.`, 'success');
+            showFlashMessage(`Removed ${countOf(duplicatesRemoved, 'duplicate character')}. The script names no one new.`, 'success');
         } else {
-            showFlashMessage('No @mentions found in markdown', 'info');
+            showFlashMessage('The script names no characters yet. Add a line such as @KEV.', 'info');
         }
         return;
     }
@@ -3311,9 +3307,9 @@ async function harvestCharacters() {
 
     if (newCharacters.length === 0) {
         if (duplicatesRemoved > 0) {
-            showFlashMessage(`Removed ${duplicatesRemoved} duplicate(s). Found ${mentions.size} @mention(s), all already exist.`, 'success');
+            showFlashMessage(`Removed ${countOf(duplicatesRemoved, 'duplicate character')}. Everyone the script names is already in the list.`, 'success');
         } else {
-            showFlashMessage(`Found ${mentions.size} @mention(s), all already exist`, 'info');
+            showFlashMessage('Everyone the script names is already in the list.', 'info');
         }
         return;
     }
@@ -3340,12 +3336,12 @@ async function harvestCharacters() {
 
     if (created > 0 || duplicatesRemoved > 0) {
         let message = [];
-        if (duplicatesRemoved > 0) message.push(`removed ${duplicatesRemoved} duplicate(s)`);
-        if (created > 0) message.push(`created ${created} new character(s)`);
-        showFlashMessage(message.join(', ').charAt(0).toUpperCase() + message.join(', ').slice(1), 'success');
+        if (created > 0) message.push(`Added ${countOf(created, 'character')} from the script.`);
+        if (duplicatesRemoved > 0) message.push(`Removed ${countOf(duplicatesRemoved, 'duplicate')}.`);
+        showFlashMessage(message.join(' '), 'success');
         await loadCharacters();
     } else {
-        showFlashMessage('Failed to create characters', 'danger');
+        showFlashMessage("Couldn't add the characters. Check your connection and try again.", 'danger');
     }
 }
 
@@ -3409,7 +3405,7 @@ async function loadSelectedList() {
         document.getElementById('lists-content').innerHTML = `
             <div id="lists-empty" class="text-center my-4 px-3">
                 <i class="bi bi-list-ul" style="font-size: 2rem; color: #ccc;"></i>
-                <p class="text-muted mt-2 mb-0 small">Select a list type above</p>
+                <p class="text-muted mt-2 mb-0 small">Choose a list above</p>
             </div>
         `;
         document.getElementById('download-list-btn').disabled = true;
@@ -3436,7 +3432,7 @@ async function loadSelectedList() {
 
         if (!response.ok) {
             const error = await response.json();
-            throw new Error(error.detail || 'Failed to load list');
+            throw new Error(error.detail || "Couldn't load the list. Check your connection and try again.");
         }
 
         loadingEl.style.display = 'none';
@@ -3449,7 +3445,7 @@ async function loadSelectedList() {
         loadingEl.style.display = 'none';
         contentEl.innerHTML = `
             <div class="alert alert-danger m-2">
-                <i class="bi bi-exclamation-triangle"></i> ${error.message}
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> ${escapeHtml(error.message)}
             </div>
         `;
     }
@@ -3457,7 +3453,7 @@ async function loadSelectedList() {
 
 async function downloadCurrentList() {
     if (!currentListType) {
-        showFlashMessage('Select a list type first', 'warning');
+        showFlashMessage('Choose a list first.', 'warning');
         return;
     }
 
@@ -3470,7 +3466,7 @@ async function downloadCurrentList() {
         });
 
         if (!response.ok) {
-            throw new Error('Failed to download CSV');
+            throw new Error('The server did not send the file');
         }
 
         // Get the filename from Content-Disposition header
@@ -3494,10 +3490,10 @@ async function downloadCurrentList() {
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
 
-        showFlashMessage(`${listTitles[currentListType]} downloaded as CSV!`, 'success');
+        showFlashMessage(`${listTitles[currentListType]} downloaded as a CSV file.`, 'success');
     } catch (error) {
         console.error('Failed to download CSV:', error);
-        showFlashMessage(`Download failed: ${error.message}`, 'danger');
+        showFlashMessage(`Couldn't download the list: ${error.message}. Try again.`, 'danger');
     }
 }
 
@@ -3568,7 +3564,7 @@ async function loadComments() {
         comments = withoutPendingCommentDeletes((response && response.comments) || []);
     } catch (error) {
         console.error('Failed to load comments:', error);
-        showFlashMessage('Failed to load comments', 'danger');
+        showFlashMessage("Couldn't load the comments. Check your connection and try again.", 'danger');
     }
     placeComments();
     renderComments();
@@ -3719,7 +3715,7 @@ function renderCommentPin() {
     const pin = currentCommentPin();
     if (!pin) {
         el.innerHTML = '<p class="comment-pin-hint small text-muted mb-2">Put the cursor on a word or line in the script, or select some text, to pin your comment to it. Otherwise it\'s on the whole project.</p>';
-        input.placeholder = 'Write a comment...';
+        input.placeholder = 'Write a comment';
         return;
     }
     const label = COMMENT_PIN_LABELS[pin.kind].toLowerCase();
@@ -3735,7 +3731,7 @@ function renderCommentPin() {
         </div>
         <blockquote class="comment-pin-quote">${escapeHtml(pin.text.trim())}</blockquote>
     `;
-    input.placeholder = `Comment on this ${label}...`;
+    input.placeholder = `Comment on this ${label}`;
 }
 
 // Highlight a thread in the script and in the list
@@ -3937,7 +3933,7 @@ function initializeCommentsForm() {
                 textarea.style.height = 'auto';
             } catch (error) {
                 console.error('Failed to create comment:', error);
-                showFlashMessage('Failed to post comment: ' + (error.message || 'Unknown error'), 'danger');
+                showFlashMessage(error.message || "Couldn't post the comment. Check your connection and try again.", 'danger');
             }
             return false;
         });
@@ -3972,7 +3968,7 @@ async function replyToComment(event, threadId) {
         }
     } catch (error) {
         console.error('Failed to reply:', error);
-        showFlashMessage('Failed to post reply: ' + (error.message || 'Unknown error'), 'danger');
+        showFlashMessage(error.message || "Couldn't post the reply. Check your connection and try again.", 'danger');
     }
     return false;
 }
@@ -3989,7 +3985,7 @@ async function setCommentResolved(threadId, resolved) {
         updateHighlight();
     } catch (error) {
         console.error('Failed to update comment:', error);
-        showFlashMessage(error.message || 'Failed to update comment', 'danger');
+        showFlashMessage(error.message || "Couldn't save the comment. Check your connection and try again.", 'danger');
     }
 }
 
@@ -4027,7 +4023,7 @@ async function editComment(commentId) {
         }
     } catch (error) {
         console.error('Failed to update comment:', error);
-        showFlashMessage(error.message || 'Failed to update comment', 'danger');
+        showFlashMessage(error.message || "Couldn't save the comment. Check your connection and try again.", 'danger');
     }
 }
 
@@ -4068,7 +4064,7 @@ function deleteComment(commentId) {
                 pendingCommentDeletes.delete(commentId);
             } catch (error) {
                 console.error('Failed to delete comment:', error);
-                showFlashMessage(error.message || 'Failed to delete comment', 'danger');
+                showFlashMessage(error.message || "Couldn't delete the comment. Check your connection and try again.", 'danger');
                 pendingCommentDeletes.delete(commentId);
                 await loadComments();
             }

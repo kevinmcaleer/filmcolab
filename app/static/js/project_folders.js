@@ -228,7 +228,7 @@ function confirmDeleteFolder(id) {
         try {
             await apiRequest(`/api/folders/${id}`, { method: 'DELETE' });
             bootstrap.Modal.getOrCreateInstance(modalEl).hide();
-            showFlashMessage('Folder deleted; its projects are back in All projects', 'success');
+            showFlashMessage('Folder deleted. Its projects are back in All projects.', 'success');
             await loadStoryboards();
         } catch (error) {
             showFlashMessage(error.message, 'danger');

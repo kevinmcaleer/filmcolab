@@ -440,13 +440,22 @@ body {
     font-size: var(--fc-type-ui-size);
 }
 
-.alert-danger {
-    --bs-alert-color: var(--fc-color-danger);
+/* A toast is one quiet surface: its kind shows in the icon, not a colour block */
+.flash-icon {
+    margin-right: var(--fc-space-4);
+    color: var(--fc-color-muted);
 }
 
-.alert-warning {
-    --bs-alert-bg: var(--fc-color-warn-soft);
-    --bs-alert-color: var(--fc-color-warn-ink);
+.alert-success .flash-icon {
+    color: var(--fc-color-ok);
+}
+
+.alert-warning .flash-icon {
+    color: var(--fc-color-warn);
+}
+
+.alert-danger .flash-icon {
+    color: var(--fc-color-danger);
 }
 
 .spinner-border {

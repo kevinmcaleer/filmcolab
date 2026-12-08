@@ -11,7 +11,7 @@
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
-        <h1 class="h3" id="storyboard-title">Loading...</h1>
+        <h1 class="h3" id="storyboard-title">Loading…</h1>
     </div>
     <div class="d-flex flex-wrap gap-2">
         <button class="btn btn-light active" onclick="toggleEditorPane()" id="editor-toggle-btn" aria-pressed="true">
@@ -31,7 +31,7 @@
                 <i class="bi bi-gear"></i> Options
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
-                <li><a class="dropdown-item owner-only" href="#" id="edit-project-item" onclick="editStoryboard()"><i class="bi bi-pencil"></i> Edit Details</a></li>
+                <li><a class="dropdown-item owner-only" href="#" id="edit-project-item" onclick="editStoryboard()"><i class="bi bi-pencil"></i> Edit details</a></li>
                 <li><a class="dropdown-item" href="#" onclick="shareStoryboard()"><i class="bi bi-share"></i> Share</a></li>
                 <li><hr class="dropdown-divider"></li>
                 <li><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Export to Final Cut Pro</a></li>
@@ -68,7 +68,7 @@
     <!-- Left Pane: Markdown Editor -->
     <div class="editor-pane">
         <div class="editor-header">
-            <h6 class="mb-0"><i class="bi bi-code-slash"></i> Markdown Editor</h6>
+            <h6 class="mb-0"><i class="bi bi-code-slash"></i> Script editor</h6>
         </div>
         <div class="editor-content">
             <div class="editor-highlight-wrapper">
@@ -93,14 +93,14 @@
             <h6 class="mb-0"><i class="bi bi-grid-3x3"></i> Storyboard</h6>
             <div class="d-flex gap-2">
                 <button class="btn btn-primary" onclick="addSceneFromButton()">
-                    <i class="bi bi-plus-circle"></i> Add Scene
+                    <i class="bi bi-plus-circle"></i> Add scene
                 </button>
             </div>
         </div>
 
         <div id="cards-loading" class="text-center my-5">
             <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Loading project...</span>
+                <span class="visually-hidden">Loading the project…</span>
             </div>
         </div>
 
@@ -110,9 +110,9 @@
 
         <div id="cards-empty" class="text-center my-5" style="display: none;">
             <i class="bi bi-grid" style="font-size: 3rem; color: #ccc;"></i>
-            <p class="text-muted mt-3">No scenes yet. Add your first scene!</p>
+            <p class="text-muted mt-3">No scenes yet. Add one to start.</p>
             <button class="btn btn-primary" onclick="addSceneFromButton()">
-                <i class="bi bi-plus-circle"></i> Add Scene
+                <i class="bi bi-plus-circle"></i> Add scene
             </button>
         </div>
     </div>
@@ -178,15 +178,15 @@
 
                 <div id="script-loading" class="text-center my-5" style="display: none;">
                     <div class="spinner-border text-primary" role="status">
-                        <span class="visually-hidden">Rendering script...</span>
+                        <span class="visually-hidden">Rendering the script…</span>
                     </div>
-                    <p class="text-muted mt-2 small">Rendering PDF...</p>
+                    <p class="text-muted mt-2 small">Rendering the PDF…</p>
                 </div>
 
                 <div id="script-container" class="script-container">
                     <div id="script-empty" class="text-center my-4 px-3">
                         <i class="bi bi-file-earmark-pdf" style="font-size: 2rem; color: #ccc;"></i>
-                        <p class="text-muted mt-2 mb-0 small">Click "Render" to generate PDF</p>
+                        <p class="text-muted mt-2 mb-0 small">No PDF yet. Render the script to make one.</p>
                     </div>
                     <iframe id="script-pdf-frame" class="script-pdf-frame" style="display: none;"></iframe>
                 </div>
@@ -195,7 +195,7 @@
             <!-- Lists tab -->
             <section class="sidebar-tab-panel" id="lists-pane" role="tabpanel" aria-labelledby="sidebar-tab-lists" hidden>
                 <div class="editor-header">
-                    <h6 class="mb-0"><i class="bi bi-list-check"></i> Production Lists</h6>
+                    <h6 class="mb-0"><i class="bi bi-list-check"></i> Production lists</h6>
                     <div class="d-flex gap-1">
                         <button class="btn btn-light" onclick="downloadCurrentList()" id="download-list-btn" disabled>
                             <i class="bi bi-download"></i> CSV
@@ -206,24 +206,24 @@
                 <!-- List Type Selector -->
                 <div class="p-2 border-bottom">
                     <select class="form-select form-select-sm" id="list-type-select" onchange="loadSelectedList()">
-                        <option value="">Select a list...</option>
-                        <option value="shots">Shot List</option>
-                        <option value="callsheet">Call Sheet</option>
-                        <option value="props">Props List</option>
+                        <option value="">Choose a list…</option>
+                        <option value="shots">Shot list</option>
+                        <option value="callsheet">Call sheet</option>
+                        <option value="props">Props list</option>
                         <option value="locations">Locations</option>
                     </select>
                 </div>
 
                 <div id="lists-loading" class="text-center my-5" style="display: none;">
                     <div class="spinner-border text-primary" role="status">
-                        <span class="visually-hidden">Loading...</span>
+                        <span class="visually-hidden">Loading…</span>
                     </div>
                 </div>
 
                 <div id="lists-content" class="lists-content">
                     <div id="lists-empty" class="text-center my-4 px-3">
                         <i class="bi bi-list-ul" style="font-size: 2rem; color: #ccc;"></i>
-                        <p class="text-muted mt-2 mb-0 small">Select a list type above</p>
+                        <p class="text-muted mt-2 mb-0 small">Choose a list above</p>
                     </div>
                 </div>
             </section>
@@ -234,7 +234,7 @@
                     <h6 class="mb-0"><i class="bi bi-journal-text"></i> Notes</h6>
                 </div>
                 <div class="notes-body">
-                    <textarea class="form-control font-monospace" id="notes-textarea" rows="10" placeholder="Add notes here...&#10;&#10;Notes are stored as // Note: lines in your markdown and persist with your script."></textarea>
+                    <textarea class="form-control font-monospace" id="notes-textarea" rows="10" placeholder="Notes for this project. They are saved in the script as // Note: lines."></textarea>
                 </div>
                 <div class="notes-footer">
                     <small class="text-muted">
@@ -269,7 +269,7 @@
                 <div class="comments-input">
                     <div id="comment-pin" class="comment-pin" aria-live="polite"></div>
                     <form id="comment-form" class="d-flex gap-2 align-items-end">
-                        <textarea class="form-control form-control-sm" id="new-comment-content" rows="1" placeholder="Write a comment..." required></textarea>
+                        <textarea class="form-control form-control-sm" id="new-comment-content" rows="1" placeholder="Write a comment" required></textarea>
                         <button type="submit" class="btn btn-primary" title="Send comment" aria-label="Send comment">
                             <i class="bi bi-send-fill"></i>
                         </button>
@@ -301,7 +301,7 @@
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Edit Card Details</h5>
+                <h5 class="modal-title">Edit shot</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form id="card-editor-form">
@@ -327,13 +327,13 @@
 
                             <div class="row">
                                 <div class="col-md-6 mb-3">
-                                    <label for="card-shot-type" class="form-label">Shot Type</label>
+                                    <label for="card-shot-type" class="form-label">Shot type</label>
                                     <select class="form-select" id="card-shot-type">
                                         <option value="">-- Select --</option>
                                     </select>
                                 </div>
                                 <div class="col-md-6 mb-3">
-                                    <label for="card-camera" class="form-label">Camera Direction</label>
+                                    <label for="card-camera" class="form-label">Camera direction</label>
                                     <input type="text" class="form-control" id="card-camera" name="camera_direction" placeholder="e.g., WIDE SHOT, CU, OTS">
                                 </div>
                             </div>
@@ -346,7 +346,7 @@
 
                         <!-- Right column: thumbnail preview -->
                         <div class="col-md-4">
-                            <label class="form-label">Thumbnail Preview
+                            <label class="form-label">Thumbnail preview
                                 <span id="thumbnail-custom-badge" class="badge text-bg-secondary ms-1 d-none">Custom</span>
                             </label>
                             <div class="card-thumbnail-preview thumbnail-editor">
@@ -361,7 +361,7 @@
 
                     <div class="mb-3">
                         <label for="card-content" class="form-label">Script (Markdown)</label>
-                        <textarea class="form-control font-monospace" id="card-content" name="markdown_content" rows="6" placeholder="Scene content, dialogue, action descriptions..."></textarea>
+                        <textarea class="form-control font-monospace" id="card-content" name="markdown_content" rows="6" placeholder="Action, dialogue and description"></textarea>
                         <div class="form-text">Use markdown formatting. @character for character mentions.</div>
                     </div>
                 </div>
@@ -394,7 +394,7 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Edit Character</h5>
+                <h5 class="modal-title">Edit character</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form id="character-editor-form" onsubmit="updateCharacter(event)">
@@ -408,12 +408,12 @@
 
                     <div class="mb-3">
                         <label for="edit-character-description" class="form-label">Description</label>
-                        <textarea class="form-control" id="edit-character-description" rows="3" placeholder="Physical appearance, personality, role in story..."></textarea>
+                        <textarea class="form-control" id="edit-character-description" rows="3" placeholder="Appearance, personality, part in the story"></textarea>
                     </div>
 
                     <div class="mb-3">
                         <label for="edit-character-notes" class="form-label">Notes</label>
-                        <textarea class="form-control" id="edit-character-notes" rows="2" placeholder="Additional notes..."></textarea>
+                        <textarea class="form-control" id="edit-character-notes" rows="2" placeholder="Notes"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
