@@ -38,23 +38,14 @@ Updating on its own
 -------------------
 
 To have the server follow ``main``, so a merged pull request is live a few
-minutes later without a rebuild, do this once on the server:
+minutes later without a rebuild, do this once on the server (the image is
+public, so no ``docker login`` is needed):
 
-1. The repository is private, so its image is too. Create a GitHub personal
-   access token (classic) with only the ``read:packages`` scope and sign in
-   with it::
-
-       echo <token> | docker login ghcr.io -u kevinmcaleer --password-stdin
-
-   That writes ``~/.docker/config.json``, which Watchtower reads to pull. If
-   you run ``docker compose`` as another user (or with ``sudo``), set
-   ``DOCKER_CONFIG_FILE`` in ``.env`` to that user's ``config.json``.
-
-2. Add to ``.env``::
+1. Add to ``.env``::
 
        COMPOSE_PROFILES=autoupdate
 
-3. Run ``docker compose pull && docker compose up -d``.
+2. Run ``docker compose pull && docker compose up -d``.
 
 That starts a ``watchtower`` container, which checks for a new ``:main``
 every 5 minutes, restarts only the FilmColab app container on it (never
