@@ -1028,3 +1028,8 @@ the top bar) onto the tokens; `base.html` loads it after `tokens.css`. The
 generator also writes `--fc-rgb-<name>` triplets for Bootstrap's
 `rgba(var(--bs-*-rgb), a)` utilities. The old `:root` variables in `style.css`
 and `storyboard.css` are gone. `marked` and `sortablejs` are pinned.
+
+**Enforcement (#179).** `tests/test_design_rules.py` fails on a literal colour
+in a stylesheet, an inline `style=` in a template, or a text pair under 4.5:1 in
+either theme. Older files have an allowance (the count they still hold) that
+may only shrink; new files start at zero.

@@ -116,7 +116,7 @@
 ## Epic #194: Adopt the BetterCAD design system
 - [x] #177 Design tokens: tokens.json, generator, tokens.css
 - [x] #178 Theme Bootstrap from the tokens and pin it
-- [ ] #179 Tokens-only and contrast tests
+- [x] #179 Tokens-only and contrast tests
 - [ ] #180 Type, spacing, radius and shadow scales
 - [ ] #181 Dark theme and theme picker
 - [ ] #182 Buttons

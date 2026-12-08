@@ -68,6 +68,22 @@ Colour rules
   teleprompter reads from ``prompter-*``.
 - Text pairs hold 4.5:1 in both themes.
 
+Rules the tests enforce
+-----------------------
+
+``tests/test_design_rules.py`` fails when:
+
+- a stylesheet other than ``tokens.css`` holds a literal colour (a hex value,
+  ``rgb()``, ``hsl()``, ``white`` or ``black``);
+- a template holds a ``style="..."`` attribute (the verification email is
+  exempt: it is sent as one self-contained file);
+- a text pair listed in ``TEXT_PAIRS`` drops under 4.5:1 in either theme.
+
+Stylesheets and templates written before the design system are listed in the
+test with the number of literals they still hold. That number may only go
+down: when you move a file onto the tokens, lower its allowance, and take it
+off the list at zero. A new file starts at zero.
+
 Changing a token
 ----------------
 

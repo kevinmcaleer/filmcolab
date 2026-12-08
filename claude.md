@@ -30,3 +30,4 @@ use uv to install manage virtual environments over other tools
 - use sphinx for documentation generation over manual documentation- every pull request people would notice adds a release note in app/whatsnew/notes/YYYY-MM-DD-short-name.md ("# Feature name" then a sentence or two, see docs/whats_new.rst) over leaving it out; it shows in the What's new card after the update
 - colours, spacing, radius, shadows and type sizes come from the design tokens (`var(--fc-...)`, see docs/design_system.rst) over literal values
 - change app/static/design/tokens.json and run `python scripts/build_tokens.py` over editing app/static/css/tokens.css by hand
+- classes in a stylesheet over inline `style=` attributes in templates (tests/test_design_rules.py enforces both rules; lower a file's allowance when you clean it)
