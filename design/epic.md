@@ -989,3 +989,23 @@ The teleprompter extracts dialogue from markdown using these patterns:
   `@CHARACTER` placeholder.
 - An `@` list with no matches hides and stops capturing Enter/Escape, so a
   new name can be typed. The menu state carries its `trigger` character.
+
+## Auto-updating container and What's new
+
+**Updating on its own.** Every merge to `main` that passes CI builds a multi-arch
+image (`.github/workflows/image.yml`) published as
+`ghcr.io/kevinmcaleer/filmcolab:main` and `:main-<commit>`, with the build name
+baked in as `BUILD_VERSION`. On the server, the `watchtower` service (compose
+profile `autoupdate`) polls every 5 minutes and restarts only the labelled app
+container on a new image; the entrypoint runs migrations on start. Copied from
+BetterCad's setup.
+
+**What's new.** Release notes live one per pull request in
+`app/whatsnew/notes/YYYY-MM-DD-short-name.md`. `app/services/release_notes.py`
+parses them (heading, paragraphs, `- ` lists, `**bold**`, `` `code` ``) and
+`GET /api/whats-new` serves them with the build name. `whats_new.js` loads them
+2.5 s after page load, compares with the ids in `localStorage`
+(`filmcolab.whatsNew.seen`) and shows a card naming up to three unseen
+changes; **See what's new** and the footer link open a dialog of every note by
+day. First visits mark everything seen without a card. Rules for writing notes:
+`docs/whats_new.rst`.

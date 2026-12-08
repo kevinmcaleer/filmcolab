@@ -95,6 +95,8 @@
 2. **Bug Fix** - Issue #16: Remove manual duration
 3. **Deployment** - Create Docker deployment documentation
 
+- [x] Auto-update the Docker container from each merged PR (GHCR image + Watchtower) and show a What's new card after updates
+
 ---
 
 ## Notes

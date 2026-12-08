@@ -57,3 +57,17 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
 - The `a2d6f9c4e1b8` migration adds pin, reply and resolve columns to
   `comments`; it runs with the normal `alembic upgrade head` on start.
   Existing comments become whole-storyboard comments. No new dependencies.
+
+## Updating on its own (GHCR image + Watchtower)
+
+- `.github/workflows/image.yml` publishes `ghcr.io/kevinmcaleer/filmcolab:main`
+  (and `:main-<commit>`) after every push to `main` whose CI passes.
+  `docker-compose.yml` now runs that image instead of building on the server.
+- Once on the server: `docker login ghcr.io` with a personal access token
+  that has `read:packages` (the image is private), add
+  `COMPOSE_PROFILES=autoupdate` to `.env`, then
+  `docker compose pull && docker compose up -d`. Watchtower checks every
+  5 minutes and restarts only the app container. Details in
+  `docs/deployment.rst`, "Updating on its own".
+- `/api/health` now returns `{"status": "healthy", "version": "main-<commit>"}`.
+- No new Python dependencies and no migrations.

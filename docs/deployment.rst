@@ -1,22 +1,29 @@
 Deployment
 ==========
 
-MarkdownFilm runs in a Docker container with the codebase mounted as a volume
-for easy updates without rebuilding.
+FilmColab runs in a Docker container built from each merge to ``main``. With
+Watchtower on, the server picks up every merged change on its own.
 
 Docker Compose (production)
 ---------------------------
 
 ``docker-compose.yml`` runs the ``app`` container and a ``cloudflared``
-tunnel. Start or update it with::
+tunnel. The app runs the published image
+``ghcr.io/kevinmcaleer/filmcolab:main``, which
+``.github/workflows/image.yml`` builds (for x86 and Arm) after every merge to
+``main`` that passes CI. Each build is also tagged ``main-<commit>``. Start or
+update it with::
 
-    docker compose up -d --build
+    docker compose pull && docker compose up -d
+
+``docker compose up -d --build`` still builds the image from your checkout
+instead, for trying a change before it is merged.
 
 On start the container runs ``scripts/docker-entrypoint.sh``, which brings
 the schema up to date (``python -m app.services.database_setup``) and then
 starts uvicorn. An empty database gets every table from the models and is
 stamped at the latest Alembic revision; an existing database is upgraded
-with ``alembic upgrade head``.
+with ``alembic upgrade head``, so a new image migrates the database itself.
 ``cloudflared`` waits for the app's healthcheck (``GET /api/health``).
 
 The app runs a **single uvicorn worker** (``UVICORN_WORKERS=1``). The
@@ -27,24 +34,38 @@ teleprompter remote control stops working. One async worker comfortably
 serves this app's traffic. Raising the worker count needs the rooms backed
 by a shared broker (for example Redis pub/sub) first.
 
-Docker Deployment
------------------
+Updating on its own
+-------------------
 
-The application is containerized for deployment. The codebase is mounted as a
-volume so code updates do not require rebuilding the container.
+To have the server follow ``main``, so a merged pull request is live a few
+minutes later without a rebuild, do this once on the server:
 
-1. Build the Docker image::
+1. The repository is private, so its image is too. Create a GitHub personal
+   access token (classic) with only the ``read:packages`` scope and sign in
+   with it::
 
-    docker build -t markdownfilm .
+       echo <token> | docker login ghcr.io -u kevinmcaleer --password-stdin
 
-2. Run the container with the codebase mounted::
+   That writes ``~/.docker/config.json``, which Watchtower reads to pull. If
+   you run ``docker compose`` as another user (or with ``sudo``), set
+   ``DOCKER_CONFIG_FILE`` in ``.env`` to that user's ``config.json``.
 
-    docker run -d \
-        --name markdownfilm \
-        -p 8000:8000 \
-        -v $(pwd):/app \
-        --env-file .env \
-        markdownfilm
+2. Add to ``.env``::
+
+       COMPOSE_PROFILES=autoupdate
+
+3. Run ``docker compose pull && docker compose up -d``.
+
+That starts a ``watchtower`` container, which checks for a new ``:main``
+every 5 minutes, restarts only the FilmColab app container on it (never
+``cloudflared``), and removes the old image.
+``curl https://www.filmcolab.net/api/health`` shows the running build as
+``"version": "main-<commit>"``, and so does the page footer, next to
+**What's new**. Each update closes open WebSocket rooms for a moment;
+browsers and paired teleprompters reconnect on their own.
+
+To hold one build, set ``FILMCOLAB_TAG=main-<commit>`` in ``.env`` and remove
+``COMPOSE_PROFILES``; remove both lines to follow ``main`` again.
 
 Environment Variables
 ---------------------

@@ -25,6 +25,7 @@ from app.api.lists import router as lists_router
 from app.api.comments import router as comments_router
 from app.api.teleprompter import router as teleprompter_router
 from app.api.folders import router as folders_router
+from app.api.whats_new import router as whats_new_router
 from app.mcp_server.http import mcp_endpoint
 
 # Configure logging
@@ -80,6 +81,7 @@ app.include_router(lists_router, prefix="/api")
 app.include_router(comments_router, prefix="/api")
 app.include_router(teleprompter_router, prefix="/api")
 app.include_router(folders_router, prefix="/api")
+app.include_router(whats_new_router, prefix="/api")
 
 # MCP server for agents (Issue #80), ahead of the page routes
 mcp_endpoint.attach(app)
@@ -94,8 +96,8 @@ app.include_router(web_router)
 
 @app.get("/api/health")
 async def health_check():
-    """Health check endpoint."""
-    return {"status": "healthy"}
+    """Health check endpoint; also names the running build."""
+    return {"status": "healthy", "version": settings.BUILD_VERSION}
 
 
 @app.get("/api")
