@@ -18,6 +18,7 @@ collaboration through WebSockets and exports to Final Cut Pro XML format.
    api_reference
    database
    deployment
+   design_system
    whats_new
 
 

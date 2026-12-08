@@ -1,0 +1,114 @@
+Design system
+=============
+
+FilmColab shares its design system with BetterCad: one purple accent, quiet
+neutral surfaces, a small type scale and 32px controls. The work to move every
+page onto it is epic #194.
+
+Tokens
+------
+
+``app/static/design/tokens.json`` is FilmColab's copy of the design system's
+tokens: colours for the Light and Dark themes, type styles, spacing, radius and
+shadows. Every token has a usage note that says where it belongs.
+
+``app/static/css/tokens.css`` is generated from it and loaded before every other
+stylesheet. Never edit it by hand::
+
+    python scripts/build_tokens.py           # write tokens.css
+    python scripts/build_tokens.py --check   # fail if it is out of date
+
+The test suite fails when ``tokens.css`` is stale.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Token family
+     - CSS variable
+   * - Colour
+     - ``--fc-color-<name>`` (and ``--fc-rgb-<name>`` as ``r, g, b``), per theme under ``[data-theme="light|dark"]``
+   * - Spacing
+     - ``--fc-space-1`` to ``--fc-space-8``, ``--fc-control``, ``--fc-bar-height``
+   * - Radius
+     - ``--fc-radius-sm/md/lg/xl/pill``
+   * - Shadow
+     - ``--fc-shadow-float/pop/dialog``
+   * - Type
+     - ``--fc-type-<name>-size/-line/-weight`` and a ``.fc-type-<name>`` class
+   * - Layer
+     - ``--fc-layer-panel/float/overlay/menu/toast/top`` for ``z-index``
+
+Bootstrap
+---------
+
+Bootstrap stays for layout, dialogs and menus. ``app/static/css/theme.css``
+points Bootstrap's own CSS variables at the tokens, so ``.btn``, ``.card``,
+``.modal``, ``.dropdown-menu``, ``.form-control``, ``.badge`` and ``.alert``
+take the design system's colours, radius, shadows and 32px control height.
+``base.html`` loads Bootstrap, then ``tokens.css``, then ``theme.css``, then the
+page's own stylesheets.
+
+- ``btn-primary`` is the one primary action of a view (an ``accent`` fill).
+- ``btn-outline-secondary``, ``btn-secondary`` and ``btn-light`` are quiet
+  buttons; with ``.active`` they are pressed (``accent-soft``).
+- ``btn-danger`` and ``btn-outline-danger`` are for deleting.
+- Scripts and styles from the CDN are pinned to an exact version; a test
+  fails on an unpinned one.
+
+Scales
+------
+
+- Type: ``micro`` (11px) is the smallest text anywhere. ``small`` (12px) for
+  notes and card text, ``ui`` (13px) for controls, ``panel-title`` (14px, 600)
+  for panel and dialog headings, ``page-body`` and ``page-title`` on pages,
+  ``script`` for the script editor. Weight carries the hierarchy, not size.
+- Radius by role: ``sm`` on controls and rows, ``md`` on cards, menus and
+  dialogs, ``lg`` on floating things such as toasts, ``pill`` on badges.
+- Shadows: ``float`` for a raised card, ``pop`` for menus, toasts and anything
+  being dragged, ``dialog`` for dialogs. Nothing else casts one.
+- Layers: local stacking inside a component uses small numbers; anything that
+  must sit over the page uses a ``layer-*`` token.
+
+Colour rules
+------------
+
+- ``accent`` is the only brand colour: the primary button of a view, a pressed
+  toggle, the selected row, links and the focus ring.
+- Surfaces step back by darkness: ``bar`` (cards, menus, inputs) in front of
+  ``rail`` (side panels) in front of ``stage`` (the page).
+- ``danger`` means an error or Delete, and always comes with a word or an icon.
+  The playhead is ``playhead``, never red.
+- A scene keeps one of the eight ``scene-*`` colours in both themes; text on it
+  is ``on-scene``.
+- The script editor highlights with the ``script-*`` colours and the
+  teleprompter reads from ``prompter-*``.
+- Text pairs hold 4.5:1 in both themes.
+
+Rules the tests enforce
+-----------------------
+
+``tests/test_design_rules.py`` fails when:
+
+- a stylesheet other than ``tokens.css`` holds a literal colour (a hex value,
+  ``rgb()``, ``hsl()``, ``white`` or ``black``);
+- a template holds a ``style="..."`` attribute (the verification email is
+  exempt: it is sent as one self-contained file);
+- a text pair listed in ``TEXT_PAIRS`` drops under 4.5:1 in either theme.
+
+It also fails when a ``font-size``, ``border-radius``, ``box-shadow`` or
+``font-family`` in a stylesheet is not a token. The exceptions are resets
+(``0``, ``none``, ``inherit``), circles (``50%``), sizes in ``em`` (relative to
+their parent) and the teleprompter's reading size and face.
+
+Stylesheets and templates written before the design system are listed in the
+test with the number of literals they still hold. That number may only go
+down: when you move a file onto the tokens, lower its allowance, and take it
+off the list at zero. A new file starts at zero.
+
+Changing a token
+----------------
+
+1. Change the value in ``tokens.json`` (and in the design system, so the two
+   stay in step).
+2. Run ``python scripts/build_tokens.py``.
+3. Run the tests.

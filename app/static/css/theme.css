@@ -1,0 +1,432 @@
+/* Bootstrap re-skinned from the design tokens. Colours come only from tokens.css.
+   Loaded after bootstrap.min.css and tokens.css, before the page's own sheets. */
+
+/* --- Root: surfaces, text, borders, radius, shadows ---------------------- */
+:root,
+[data-theme] {
+    --bs-body-font-family: var(--fc-font-sans);
+    --bs-body-font-size: var(--fc-type-page-body-size);
+    --bs-body-line-height: var(--fc-type-page-body-line);
+    --bs-body-color: var(--fc-color-ink);
+    --bs-body-color-rgb: var(--fc-rgb-ink);
+    --bs-body-bg: var(--fc-color-bar);
+    --bs-body-bg-rgb: var(--fc-rgb-bar);
+    --bs-emphasis-color: var(--fc-color-ink);
+    --bs-emphasis-color-rgb: var(--fc-rgb-ink);
+    --bs-secondary-color: var(--fc-color-muted);
+    --bs-secondary-color-rgb: var(--fc-rgb-muted);
+    --bs-tertiary-color: var(--fc-color-muted);
+    --bs-secondary-bg: var(--fc-color-hover);
+    --bs-secondary-bg-rgb: var(--fc-rgb-hover);
+    --bs-tertiary-bg: var(--fc-color-rail);
+    --bs-tertiary-bg-rgb: var(--fc-rgb-rail);
+    --bs-code-color: var(--fc-color-ink);
+    --bs-font-monospace: var(--fc-font-mono);
+
+    --bs-primary: var(--fc-color-accent);
+    --bs-primary-rgb: var(--fc-rgb-accent);
+    --bs-primary-bg-subtle: var(--fc-color-accent-soft);
+    --bs-primary-border-subtle: var(--fc-color-accent-soft);
+    --bs-primary-text-emphasis: var(--fc-color-accent);
+    --bs-secondary: var(--fc-color-muted);
+    --bs-secondary-rgb: var(--fc-rgb-muted);
+    --bs-success: var(--fc-color-ok);
+    --bs-success-rgb: var(--fc-rgb-ok);
+    --bs-danger: var(--fc-color-danger);
+    --bs-danger-rgb: var(--fc-rgb-danger);
+    --bs-warning: var(--fc-color-warn-soft);
+    --bs-warning-rgb: var(--fc-rgb-warn-soft);
+    --bs-light: var(--fc-color-rail);
+    --bs-light-rgb: var(--fc-rgb-rail);
+    --bs-dark: var(--fc-color-ink);
+    --bs-dark-rgb: var(--fc-rgb-ink);
+
+    --bs-link-color: var(--fc-color-accent);
+    --bs-link-color-rgb: var(--fc-rgb-accent);
+    --bs-link-hover-color: var(--fc-color-accent);
+    --bs-link-hover-color-rgb: var(--fc-rgb-accent);
+
+    --bs-border-color: var(--fc-color-line);
+    --bs-border-color-translucent: var(--fc-color-line);
+    --bs-border-radius: var(--fc-radius-sm);
+    --bs-border-radius-sm: var(--fc-radius-sm);
+    --bs-border-radius-lg: var(--fc-radius-md);
+    --bs-border-radius-xl: var(--fc-radius-lg);
+    --bs-border-radius-xxl: var(--fc-radius-xl);
+    --bs-border-radius-pill: var(--fc-radius-pill);
+    --bs-box-shadow: var(--fc-shadow-pop);
+    --bs-box-shadow-sm: var(--fc-shadow-float);
+    --bs-box-shadow-lg: var(--fc-shadow-dialog);
+    --bs-focus-ring-color: var(--fc-color-accent);
+    --bs-focus-ring-width: 2px;
+}
+
+body {
+    background: var(--fc-color-stage);
+}
+
+/* Focus: a 2px accent ring on every control */
+:focus-visible {
+    outline: 2px solid var(--fc-color-accent);
+    outline-offset: 1px;
+}
+
+/* --- Text and background utilities --------------------------------------- */
+.text-muted {
+    color: var(--fc-color-muted) !important;
+}
+
+.text-warning {
+    color: var(--fc-color-warn) !important;
+}
+
+.bg-warning,
+.text-bg-warning {
+    color: var(--fc-color-warn-ink) !important;
+}
+
+.bg-primary,
+.text-bg-primary {
+    color: var(--fc-color-on-accent) !important;
+}
+
+.bg-success,
+.bg-secondary,
+.bg-danger,
+.text-bg-secondary {
+    color: var(--fc-color-bar) !important;
+}
+
+.bg-light,
+.text-bg-light {
+    color: var(--fc-color-ink) !important;
+}
+
+.link-secondary {
+    color: var(--fc-color-muted) !important;
+    text-decoration-color: var(--fc-color-muted) !important;
+}
+
+/* --- Top bar and footer --------------------------------------------------- */
+.navbar {
+    --bs-navbar-color: var(--fc-color-ink);
+    --bs-navbar-hover-color: var(--fc-color-accent);
+    --bs-navbar-active-color: var(--fc-color-accent);
+    --bs-navbar-brand-color: var(--fc-color-ink);
+    --bs-navbar-brand-hover-color: var(--fc-color-ink);
+    --bs-navbar-brand-font-size: var(--fc-type-page-body-size);
+    --bs-navbar-toggler-border-color: var(--fc-color-line);
+    --bs-navbar-padding-y: var(--fc-space-2);
+    min-height: var(--fc-bar-height);
+    background: var(--fc-color-bar) !important;
+    border-bottom: 1px solid var(--fc-color-line);
+    font-size: var(--fc-type-ui-size);
+}
+
+.navbar-brand {
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+/* Bootstrap draws the toggler in white for a dark bar: draw it from ink instead */
+.navbar .navbar-toggler-icon {
+    background-image: none;
+    background-color: var(--fc-color-ink);
+    -webkit-mask: linear-gradient(var(--fc-color-ink) 0 0) 50% 30% / 60% 2px no-repeat,
+        linear-gradient(var(--fc-color-ink) 0 0) 50% 50% / 60% 2px no-repeat,
+        linear-gradient(var(--fc-color-ink) 0 0) 50% 70% / 60% 2px no-repeat;
+    mask: linear-gradient(var(--fc-color-ink) 0 0) 50% 30% / 60% 2px no-repeat,
+        linear-gradient(var(--fc-color-ink) 0 0) 50% 50% / 60% 2px no-repeat,
+        linear-gradient(var(--fc-color-ink) 0 0) 50% 70% / 60% 2px no-repeat;
+}
+
+.footer {
+    background: var(--fc-color-rail) !important;
+    border-top: 1px solid var(--fc-color-line);
+    font-size: var(--fc-type-small-size);
+}
+
+/* --- Buttons --------------------------------------------------------------- */
+.btn {
+    --bs-btn-font-size: var(--fc-type-ui-size);
+    --bs-btn-font-weight: var(--fc-type-ui-weight);
+    --bs-btn-line-height: var(--fc-type-ui-line);
+    --bs-btn-padding-y: 0;
+    --bs-btn-padding-x: var(--fc-space-6);
+    --bs-btn-border-radius: var(--fc-radius-sm);
+    --bs-btn-disabled-opacity: 0.35;
+    --bs-btn-focus-box-shadow: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--fc-space-3);
+    min-height: var(--fc-control);
+}
+
+.btn-sm {
+    --bs-btn-font-size: var(--fc-type-ui-size);
+    --bs-btn-padding-x: var(--fc-space-4);
+    --bs-btn-border-radius: var(--fc-radius-sm);
+    min-height: 28px;
+}
+
+.btn-lg {
+    --bs-btn-font-size: var(--fc-type-page-body-size);
+    --bs-btn-padding-x: var(--fc-space-8);
+    --bs-btn-border-radius: var(--fc-radius-md);
+    min-height: 38px;
+}
+
+/* The primary action: an accent fill */
+.btn-primary,
+.btn-success,
+.btn-warning {
+    --bs-btn-color: var(--fc-color-on-accent);
+    --bs-btn-bg: var(--fc-color-accent);
+    --bs-btn-border-color: var(--fc-color-accent);
+    --bs-btn-hover-color: var(--fc-color-on-accent);
+    --bs-btn-hover-bg: var(--fc-color-accent);
+    --bs-btn-hover-border-color: var(--fc-color-accent);
+    --bs-btn-active-color: var(--fc-color-on-accent);
+    --bs-btn-active-bg: var(--fc-color-accent);
+    --bs-btn-active-border-color: var(--fc-color-accent);
+    --bs-btn-disabled-color: var(--fc-color-on-accent);
+    --bs-btn-disabled-bg: var(--fc-color-accent);
+    --bs-btn-disabled-border-color: var(--fc-color-accent);
+    --bs-btn-font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.btn-primary:hover,
+.btn-success:hover,
+.btn-warning:hover,
+.btn-danger:hover {
+    filter: brightness(0.88);
+}
+
+.btn-outline-primary {
+    --bs-btn-color: var(--fc-color-accent);
+    --bs-btn-border-color: var(--fc-color-line);
+    --bs-btn-hover-color: var(--fc-color-accent);
+    --bs-btn-hover-bg: var(--fc-color-accent-soft);
+    --bs-btn-hover-border-color: var(--fc-color-accent-soft);
+    --bs-btn-active-color: var(--fc-color-accent);
+    --bs-btn-active-bg: var(--fc-color-accent-soft);
+    --bs-btn-active-border-color: var(--fc-color-accent-soft);
+    --bs-btn-disabled-color: var(--fc-color-accent);
+    --bs-btn-disabled-border-color: var(--fc-color-line);
+}
+
+/* Quiet buttons: ink on the surface, a hover fill; pressed is accent-soft */
+.btn-secondary,
+.btn-outline-secondary,
+.btn-light {
+    --bs-btn-color: var(--fc-color-ink);
+    --bs-btn-bg: var(--fc-color-bar);
+    --bs-btn-border-color: var(--fc-color-line);
+    --bs-btn-hover-color: var(--fc-color-ink);
+    --bs-btn-hover-bg: var(--fc-color-hover);
+    --bs-btn-hover-border-color: var(--fc-color-line);
+    --bs-btn-active-color: var(--fc-color-accent);
+    --bs-btn-active-bg: var(--fc-color-accent-soft);
+    --bs-btn-active-border-color: var(--fc-color-accent-soft);
+    --bs-btn-disabled-color: var(--fc-color-ink);
+    --bs-btn-disabled-bg: var(--fc-color-bar);
+    --bs-btn-disabled-border-color: var(--fc-color-line);
+}
+
+.btn-danger {
+    --bs-btn-color: var(--fc-color-bar);
+    --bs-btn-bg: var(--fc-color-danger);
+    --bs-btn-border-color: var(--fc-color-danger);
+    --bs-btn-hover-color: var(--fc-color-bar);
+    --bs-btn-hover-bg: var(--fc-color-danger);
+    --bs-btn-hover-border-color: var(--fc-color-danger);
+    --bs-btn-active-color: var(--fc-color-bar);
+    --bs-btn-active-bg: var(--fc-color-danger);
+    --bs-btn-active-border-color: var(--fc-color-danger);
+    --bs-btn-disabled-color: var(--fc-color-bar);
+    --bs-btn-disabled-bg: var(--fc-color-danger);
+    --bs-btn-disabled-border-color: var(--fc-color-danger);
+}
+
+.btn-outline-danger {
+    --bs-btn-color: var(--fc-color-danger);
+    --bs-btn-border-color: var(--fc-color-line);
+    --bs-btn-hover-color: var(--fc-color-danger);
+    --bs-btn-hover-bg: var(--fc-color-hover);
+    --bs-btn-hover-border-color: var(--fc-color-line);
+    --bs-btn-active-color: var(--fc-color-danger);
+    --bs-btn-active-bg: var(--fc-color-hover);
+    --bs-btn-active-border-color: var(--fc-color-line);
+    --bs-btn-disabled-color: var(--fc-color-danger);
+    --bs-btn-disabled-border-color: var(--fc-color-line);
+}
+
+.btn-link {
+    --bs-btn-color: var(--fc-color-accent);
+    --bs-btn-hover-color: var(--fc-color-accent);
+    --bs-btn-active-color: var(--fc-color-accent);
+    --bs-btn-disabled-color: var(--fc-color-muted);
+}
+
+/* --- Forms ------------------------------------------------------------------ */
+.form-control,
+.form-select {
+    min-height: var(--fc-control);
+    padding-top: var(--fc-space-2);
+    padding-bottom: var(--fc-space-2);
+    font-size: var(--fc-type-ui-size);
+    color: var(--fc-color-ink);
+    background-color: var(--fc-color-bar);
+    border-color: var(--fc-color-line);
+    border-radius: var(--fc-radius-sm);
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+    border-color: var(--fc-color-accent);
+    box-shadow: none;
+}
+
+.form-control:disabled,
+.form-select:disabled {
+    color: var(--fc-color-muted);
+    background-color: var(--fc-color-rail);
+}
+
+.form-control::placeholder {
+    color: var(--fc-color-muted);
+}
+
+.form-label {
+    margin-bottom: var(--fc-space-2);
+    font-size: var(--fc-type-ui-size);
+    font-weight: 500;
+}
+
+.form-text {
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
+}
+
+.form-check-input {
+    border-color: var(--fc-color-muted);
+    background-color: var(--fc-color-bar);
+}
+
+.form-check-input:checked {
+    background-color: var(--fc-color-accent);
+    border-color: var(--fc-color-accent);
+}
+
+.form-range {
+    accent-color: var(--fc-color-accent);
+}
+
+/* Phones zoom the page when a focused field's text is under 16px */
+@media (hover: none) {
+    .form-control,
+    .form-select {
+        font-size: 16px;
+    }
+}
+
+/* --- Cards, menus, dialogs, tables ----------------------------------------- */
+.card {
+    --bs-card-bg: var(--fc-color-bar);
+    --bs-card-color: var(--fc-color-ink);
+    --bs-card-border-color: var(--fc-color-line);
+    --bs-card-border-radius: var(--fc-radius-md);
+    --bs-card-inner-border-radius: var(--fc-radius-md);
+    --bs-card-cap-bg: var(--fc-color-rail);
+    --bs-card-spacer-x: var(--fc-space-8);
+    --bs-card-spacer-y: var(--fc-space-8);
+    --bs-card-cap-padding-x: var(--fc-space-8);
+    --bs-card-cap-padding-y: var(--fc-space-5);
+}
+
+.dropdown-menu {
+    --bs-dropdown-bg: var(--fc-color-bar);
+    --bs-dropdown-color: var(--fc-color-ink);
+    --bs-dropdown-border-color: var(--fc-color-line);
+    --bs-dropdown-border-radius: var(--fc-radius-md);
+    --bs-dropdown-box-shadow: var(--fc-shadow-pop);
+    --bs-dropdown-divider-bg: var(--fc-color-line);
+    --bs-dropdown-font-size: var(--fc-type-ui-size);
+    --bs-dropdown-padding-x: var(--fc-space-3);
+    --bs-dropdown-padding-y: var(--fc-space-3);
+    --bs-dropdown-item-padding-x: var(--fc-space-4);
+    --bs-dropdown-item-padding-y: var(--fc-space-3);
+    --bs-dropdown-item-border-radius: var(--fc-radius-sm);
+    --bs-dropdown-link-color: var(--fc-color-ink);
+    --bs-dropdown-link-hover-color: var(--fc-color-ink);
+    --bs-dropdown-link-hover-bg: var(--fc-color-hover);
+    --bs-dropdown-link-active-color: var(--fc-color-accent);
+    --bs-dropdown-link-active-bg: var(--fc-color-accent-soft);
+    --bs-dropdown-link-disabled-color: var(--fc-color-muted);
+    box-shadow: var(--fc-shadow-pop);
+}
+
+.modal {
+    --bs-modal-bg: var(--fc-color-bar);
+    --bs-modal-color: var(--fc-color-ink);
+    --bs-modal-border-color: var(--fc-color-line);
+    --bs-modal-border-radius: var(--fc-radius-md);
+    --bs-modal-inner-border-radius: var(--fc-radius-md);
+    --bs-modal-box-shadow: var(--fc-shadow-dialog);
+    --bs-modal-header-border-color: var(--fc-color-line);
+    --bs-modal-footer-border-color: var(--fc-color-line);
+    --bs-modal-header-padding: var(--fc-space-6) var(--fc-space-8);
+    --bs-modal-padding: var(--fc-space-8);
+    --bs-modal-footer-gap: var(--fc-space-4);
+}
+
+.modal-content {
+    box-shadow: var(--fc-shadow-dialog);
+}
+
+.modal-title {
+    font-size: var(--fc-type-panel-title-size);
+    font-weight: var(--fc-type-panel-title-weight);
+}
+
+.modal-backdrop {
+    --bs-backdrop-bg: var(--fc-color-scrim);
+    --bs-backdrop-opacity: 1;
+}
+
+.table {
+    --bs-table-color: var(--fc-color-ink);
+    --bs-table-bg: transparent;
+    --bs-table-border-color: var(--fc-color-line);
+}
+
+.badge {
+    --bs-badge-font-size: var(--fc-type-micro-size);
+    --bs-badge-font-weight: var(--fc-type-micro-strong-weight);
+    --bs-badge-border-radius: var(--fc-radius-pill);
+    --bs-badge-padding-x: var(--fc-space-4);
+}
+
+/* --- Alerts (toasts) --------------------------------------------------------- */
+.alert {
+    --bs-alert-bg: var(--fc-color-bar);
+    --bs-alert-color: var(--fc-color-ink);
+    --bs-alert-border-color: var(--fc-color-line);
+    --bs-alert-border-radius: var(--fc-radius-md);
+    --bs-alert-link-color: var(--fc-color-accent);
+    font-size: var(--fc-type-ui-size);
+}
+
+.alert-danger {
+    --bs-alert-color: var(--fc-color-danger);
+}
+
+.alert-warning {
+    --bs-alert-bg: var(--fc-color-warn-soft);
+    --bs-alert-color: var(--fc-color-warn-ink);
+}
+
+.spinner-border {
+    color: var(--fc-color-accent);
+}
