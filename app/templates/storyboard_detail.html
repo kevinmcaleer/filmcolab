@@ -126,6 +126,19 @@
     <!-- Resizable Divider -->
     <div class="pane-divider" id="pane-divider"></div>
 
+    <!-- Phones: the storyboard is a pull-up sheet, and this is its bar (#233) -->
+    <div class="sheet-bar" id="sheet-bar">
+        <button type="button" class="sheet-grip" id="sheet-grip" role="slider" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="78" aria-valuenow="45" onclick="stepSheet()" title="Drag to resize, or tap to step between minimised, half and full" aria-label="Resize the storyboard sheet">
+            <span aria-hidden="true"></span>
+        </button>
+        <div class="sheet-tabs" role="tablist" aria-label="Sheet">
+            <button type="button" class="sheet-tab" role="tab" data-view="storyboard" aria-selected="true" onclick="showSheetTab('storyboard')">Storyboard</button>
+            <button type="button" class="sheet-tab" role="tab" data-view="panels" aria-selected="false" onclick="showSheetTab('panels')">Panels</button>
+        </div>
+        <button type="button" class="btn btn-light sheet-action" id="sheet-timeline-btn" aria-pressed="false" onclick="toggleSheetTimeline()" title="Show or hide the timeline" aria-label="Show or hide the timeline"><i class="bi bi-toggles2"></i></button>
+        <button type="button" class="btn btn-light sheet-action sheet-add-scene" onclick="raiseSheetIfFolded(); addSceneFromButton()" title="Add scene" aria-label="Add scene"><i class="bi bi-plus-lg"></i></button>
+    </div>
+
     <!-- Right Pane: Visual Cards (Swimlane View) -->
     <div class="cards-pane">
         <div class="editor-header">
@@ -476,5 +489,6 @@
 <script src="{{ url_for('static', path='/js/sidebar.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/slash_menu.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/comment_pins.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/storyboard_sheet.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/storyboard_detail.js') }}?v={{ app_version }}"></script>
 {% endblock %}

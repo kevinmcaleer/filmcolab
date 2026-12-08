@@ -128,6 +128,7 @@
 - [x] #189 Projects page: tiles, plan notice, empty state and folder rail
 - [x] #186 Project page layout: tools on the top bar, panes fill the window, views on phones
 - [x] #187 Scene colours from the tokens, calmer shot cards with a menu
+- [x] #233 Phones: the storyboard is a pull-up sheet that snaps to sizes (epic #227)
 - [ ] #190 Account pages
 - [ ] #191 Teleprompter
 - [ ] #192 Accessibility

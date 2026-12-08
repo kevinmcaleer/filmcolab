@@ -228,9 +228,13 @@ Full-featured teleprompter mode for reading dialogue during filming:
   reading guide of every teleprompter
 - A teleprompter opened after a line was picked shows the same shot and line
   as the devices already open; if none was open, it starts at that line
-- On a phone the storyboard page keeps still while the teleprompter runs: the
-  current shot is outlined but the page is not scrolled to it, and shot cards
-  sit two to a row
+- On a phone the storyboard is a pull-up sheet under the script. Drag its bar,
+  or tap the grip, to rest it minimised, at half or nearly full; it stays
+  wherever it is let go and is drawn onto a stop when one is close. The sheet's
+  bar has Storyboard and Panels tabs, a timeline button and Add scene. Shot
+  cards sit two to a row, the current shot is outlined and scrolled into view
+  inside the sheet, and tapping the script folds the sheet to make room for
+  the keyboard
 - Script edits show on every open teleprompter as they are saved, keeping the
   reader's place
 - Keyboard shortcuts for hands-free operation
