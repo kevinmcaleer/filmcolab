@@ -60,15 +60,14 @@ services:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
 
   # Pulls a new FilmColab image when one is published and restarts the app on it. Off unless .env has
-  # COMPOSE_PROFILES=autoupdate. Checks every 5 minutes and removes the old image. The image is private, so it
-  # uses the host's `docker login ghcr.io` (docs/deployment.rst, "Updating on its own").
+  # COMPOSE_PROFILES=autoupdate. Checks every 5 minutes and removes the old image. The image is public, so no
+  # registry login is needed (docs/deployment.rst, "Updating on its own").
   watchtower:
     image: nickfedor/watchtower:1.24.1
     profiles: [autoupdate]
     restart: unless-stopped
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ${DOCKER_CONFIG_FILE:-~/.docker/config.json}:/config.json:ro
     environment:
       WATCHTOWER_LABEL_ENABLE: "true"
       WATCHTOWER_POLL_INTERVAL: "300"
