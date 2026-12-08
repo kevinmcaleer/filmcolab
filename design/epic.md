@@ -1033,3 +1033,9 @@ and `storyboard.css` are gone. `marked` and `sortablejs` are pinned.
 in a stylesheet, an inline `style=` in a template, or a text pair under 4.5:1 in
 either theme. Older files have an allowance (the count they still hold) that
 may only shrink; new files start at zero.
+
+**Scales (#180).** Every `font-size`, `border-radius`, `box-shadow` and
+`font-family` in the stylesheets now reads from a token (25 font sizes became
+six type styles; nothing is under 11px), page-level `z-index` values use the new
+`--fc-layer-*` tokens, and the phone breakpoint is 767.98px throughout. A test
+keeps it that way.

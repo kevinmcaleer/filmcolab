@@ -50,8 +50,8 @@ def root_block(tokens: dict) -> str:
     out = ":root {\n"
     for name, stack in families.items():
         out += f"  {PREFIX}-font-{name}: {stack};\n"
-    for family in ("spacing", "radius"):
-        for token in tokens[family]["tokens"]:
+    for family in ("spacing", "radius", "layer"):
+        for token in tokens.get(family, {}).get("tokens", []):
             out += comment(token.get("usage"))
             out += f"  {PREFIX}-{token['name']}: {token['value']};\n"
     for group in tokens["type"]["groups"]:

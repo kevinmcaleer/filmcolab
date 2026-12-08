@@ -32,6 +32,18 @@
   --fc-radius-xl: 12px;
   /* Badges and labels. */
   --fc-radius-pill: 999px;
+  /* A maximised side panel and sticky bars, over the page. */
+  --fc-layer-panel: 100;
+  /* A card being dragged and the teleprompter's control bar. */
+  --fc-layer-float: 1000;
+  /* A full-screen overlay, such as the teleprompter's phone display. */
+  --fc-layer-overlay: 1002;
+  /* Menus and cards that must sit above a dialog: the slash menu, the What's new card. */
+  --fc-layer-menu: 1080;
+  /* Toasts, above dialogs and menus. */
+  --fc-layer-toast: 1090;
+  /* A dialog that must cover everything, such as phone pairing. */
+  --fc-layer-top: 1100;
   /* The base for chrome: buttons, rows, menu items, inputs. */
   --fc-type-ui-size: 13px;
   --fc-type-ui-line: 1.35;

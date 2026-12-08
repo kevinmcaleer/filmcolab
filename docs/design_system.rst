@@ -35,6 +35,8 @@ The test suite fails when ``tokens.css`` is stale.
      - ``--fc-shadow-float/pop/dialog``
    * - Type
      - ``--fc-type-<name>-size/-line/-weight`` and a ``.fc-type-<name>`` class
+   * - Layer
+     - ``--fc-layer-panel/float/overlay/menu/toast/top`` for ``z-index``
 
 Bootstrap
 ---------
@@ -52,6 +54,20 @@ page's own stylesheets.
 - ``btn-danger`` and ``btn-outline-danger`` are for deleting.
 - Scripts and styles from the CDN are pinned to an exact version; a test
   fails on an unpinned one.
+
+Scales
+------
+
+- Type: ``micro`` (11px) is the smallest text anywhere. ``small`` (12px) for
+  notes and card text, ``ui`` (13px) for controls, ``panel-title`` (14px, 600)
+  for panel and dialog headings, ``page-body`` and ``page-title`` on pages,
+  ``script`` for the script editor. Weight carries the hierarchy, not size.
+- Radius by role: ``sm`` on controls and rows, ``md`` on cards, menus and
+  dialogs, ``lg`` on floating things such as toasts, ``pill`` on badges.
+- Shadows: ``float`` for a raised card, ``pop`` for menus, toasts and anything
+  being dragged, ``dialog`` for dialogs. Nothing else casts one.
+- Layers: local stacking inside a component uses small numbers; anything that
+  must sit over the page uses a ``layer-*`` token.
 
 Colour rules
 ------------
@@ -78,6 +94,11 @@ Rules the tests enforce
 - a template holds a ``style="..."`` attribute (the verification email is
   exempt: it is sent as one self-contained file);
 - a text pair listed in ``TEXT_PAIRS`` drops under 4.5:1 in either theme.
+
+It also fails when a ``font-size``, ``border-radius``, ``box-shadow`` or
+``font-family`` in a stylesheet is not a token. The exceptions are resets
+(``0``, ``none``, ``inherit``), circles (``50%``), sizes in ``em`` (relative to
+their parent) and the teleprompter's reading size and face.
 
 Stylesheets and templates written before the design system are listed in the
 test with the number of literals they still hold. That number may only go

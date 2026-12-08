@@ -25,8 +25,7 @@ INLINE_STYLE = re.compile(r"\bstyle\s*=\s*[\"']")
 
 # Literal colours still in each stylesheet. Lower these as files move onto the tokens.
 COLOUR_ALLOWANCE = {
-    "storyboard.css": 98,
-    "style.css": 2,
+    "storyboard.css": 87,
     "teleprompter.css": 53,
 }
 
@@ -120,6 +119,46 @@ def test_inline_style_allowances_only_shrink(name):
     assert found == INLINE_STYLE_ALLOWANCE[name], (
         f"{name} now has {found} inline styles: lower its allowance to match"
     )
+
+
+SCALE_VALUE = re.compile(r"(?<![-\w])(font-size|border-radius|box-shadow|font-family)\s*:\s*([^;}]+)")
+# Values that are not a size from a scale: resets, circles, the teleprompter's
+# reading size (the reader sets it), its serif reading face (#191), and 16px
+# fields on phones, which stops the browser zooming the page.
+SCALE_EXEMPT = {
+    "0", "50%", "none", "inherit", "16px",
+    "calc(var(--font-size) * 1px)",
+    "'Times New Roman', Times, Georgia, serif",
+}
+
+
+def off_scale_values(css: str) -> list:
+    found = []
+    for prop, value in SCALE_VALUE.findall(strip_comments(css)):
+        value = value.strip()
+        parts = [part for part in re.split(r"\s+(?![^(]*\))", value) if part]
+        if prop == "font-size" and re.fullmatch(r"[\d.]+em", value):
+            continue  # relative to its parent's size, such as the teleprompter's reading size
+        if value in SCALE_EXEMPT or all(p in SCALE_EXEMPT or "var(--" in p for p in parts):
+            continue
+        if prop == "box-shadow" and "var(--fc-" in value:
+            continue
+        found.append(f"{prop}: {value}")
+    return found
+
+
+@pytest.mark.parametrize("path", stylesheets(), ids=lambda p: p.name)
+def test_sizes_radii_shadows_and_fonts_come_from_the_scales(path):
+    found = off_scale_values(path.read_text(encoding="utf-8"))
+    assert found == [], f"{path.name}: use the tokens' scales for {found}"
+
+
+def test_off_scale_pattern():
+    css = "a{font-size:0.9rem;border-radius:var(--fc-radius-md) var(--fc-radius-md) 0 0;box-shadow:none}"
+    assert off_scale_values(css) == ["font-size: 0.9rem"]
+    assert off_scale_values("a{font-size:0.8em}") == []
+    assert off_scale_values("a{box-shadow:0 1px 3px rgba(0,0,0,.2)}") == ["box-shadow: 0 1px 3px rgba(0,0,0,.2)"]
+    assert off_scale_values("a{box-shadow:inset 0 -2px 0 var(--fc-color-warn)}") == []
 
 
 def test_literal_colour_pattern():

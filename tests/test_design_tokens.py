@@ -33,13 +33,13 @@ def test_main_writes_the_file(tmp_path, monkeypatch):
 
 def test_every_token_name_is_used_once():
     tokens = build_tokens.load_tokens()
-    names = [t["name"] for family in ("color", "spacing", "radius", "shadow") for t in tokens[family]["tokens"]]
+    names = [t["name"] for family in ("color", "spacing", "radius", "shadow", "layer") for t in tokens[family]["tokens"]]
     assert len(names) == len(set(names))
 
 
 def test_every_token_has_a_usage_note():
     tokens = build_tokens.load_tokens()
-    for family in ("color", "spacing", "radius", "shadow"):
+    for family in ("color", "spacing", "radius", "shadow", "layer"):
         for token in tokens[family]["tokens"]:
             assert token.get("usage"), f"{token['name']} has no usage note"
 
