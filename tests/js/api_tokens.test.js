@@ -92,7 +92,8 @@ describe('API tokens on the profile page', () => {
         await settle();
         assert.deepEqual(requests[1], ['DELETE', '/api/auth/tokens/2', null]);
         assert.equal(rows(window)[0][4], 'Revoked');
-        assert.deepEqual(flashes.at(-1), ['success', 'Token revoked']);
+        // The row says Revoked: no toast repeats it
+        assert.deepEqual(flashes, []);
     });
 
     test('cancelling the dialog keeps the token', async () => {

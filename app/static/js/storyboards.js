@@ -38,7 +38,7 @@ async function loadStoryboards() {
         }
     } catch (error) {
         console.error('Failed to load storyboards:', error);
-        showFlashMessage('Failed to load projects', 'danger');
+        showFlashMessage("Couldn't load your projects. Check your connection and try again.", 'danger');
         loadingEl.style.display = 'none';
     }
 }
@@ -144,7 +144,6 @@ document.getElementById('create-storyboard-form')?.addEventListener('submit', as
             body: JSON.stringify(data)
         });
         
-        showFlashMessage('Project created', 'success');
         
         // Close modal
         const modal = bootstrap.Modal.getInstance(document.getElementById('createStoryboardModal'));
@@ -157,7 +156,7 @@ document.getElementById('create-storyboard-form')?.addEventListener('submit', as
         
     } catch (error) {
         console.error('Failed to create storyboard:', error);
-        showFlashMessage('Failed to create project', 'danger');
+        showFlashMessage("Couldn't create the project. Check your connection and try again.", 'danger');
     }
 });
 

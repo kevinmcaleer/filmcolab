@@ -11,7 +11,7 @@
 
         <div id="billing-loading" class="text-center my-5">
             <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Loading...</span>
+                <span class="visually-hidden">Loading…</span>
             </div>
         </div>
 
@@ -19,12 +19,12 @@
             <!-- Current Plan Card -->
             <div class="card mb-4">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="bi bi-star"></i> Current Plan</h5>
+                    <h5 class="mb-0"><i class="bi bi-star"></i> Your plan</h5>
                 </div>
                 <div class="card-body">
                     <div class="row align-items-center">
                         <div class="col-md-8">
-                            <h3 id="current-plan-name">Free Plan</h3>
+                            <h3 id="current-plan-name">Free plan</h3>
                             <p class="text-muted mb-0" id="current-plan-description">Basic features for personal projects</p>
                             <div class="mt-2" id="subscription-status"></div>
                         </div>
@@ -38,7 +38,7 @@
             <!-- Plan Comparison -->
             <div class="card mb-4">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="bi bi-grid"></i> Available Plans</h5>
+                    <h5 class="mb-0"><i class="bi bi-grid"></i> Plans</h5>
                 </div>
                 <div class="card-body">
                     <div class="row">
@@ -55,14 +55,14 @@
                                     </div>
                                     <ul class="list-unstyled">
                                         <li><i class="bi bi-check-circle text-success"></i> 1 project</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> 100 Cards</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> Basic Export (JSON)</li>
-                                        <li><i class="bi bi-x-circle text-muted"></i> No FCPXML Export</li>
-                                        <li><i class="bi bi-x-circle text-muted"></i> No Collaboration</li>
+                                        <li><i class="bi bi-check-circle text-success"></i> 100 shots</li>
+                                        <li><i class="bi bi-check-circle text-success"></i> JSON export</li>
+                                        <li><i class="bi bi-x-circle text-muted"></i> No Final Cut Pro export</li>
+                                        <li><i class="bi bi-x-circle text-muted"></i> No collaboration</li>
                                     </ul>
                                 </div>
                                 <div class="card-footer text-center">
-                                    <button class="btn btn-light w-100" id="btn-free" disabled>Current Plan</button>
+                                    <button class="btn btn-light w-100" id="btn-free" disabled>Your plan</button>
                                 </div>
                             </div>
                         </div>
@@ -80,10 +80,10 @@
                                     </div>
                                     <ul class="list-unstyled">
                                         <li><i class="bi bi-check-circle text-success"></i> 10 projects</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> 1,000 Cards each</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> All Export Formats</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> FCPXML Export</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> 3 Collaborators</li>
+                                        <li><i class="bi bi-check-circle text-success"></i> 1,000 shots in each</li>
+                                        <li><i class="bi bi-check-circle text-success"></i> All export formats</li>
+                                        <li><i class="bi bi-check-circle text-success"></i> Final Cut Pro export</li>
+                                        <li><i class="bi bi-check-circle text-success"></i> 3 collaborators</li>
                                     </ul>
                                 </div>
                                 <div class="card-footer text-center">
@@ -105,10 +105,10 @@
                                     </div>
                                     <ul class="list-unstyled">
                                         <li><i class="bi bi-check-circle text-success"></i> Unlimited projects</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> Unlimited Cards</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> All Export Formats</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> Priority Support</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> Unlimited Collaborators</li>
+                                        <li><i class="bi bi-check-circle text-success"></i> Unlimited shots</li>
+                                        <li><i class="bi bi-check-circle text-success"></i> All export formats</li>
+                                        <li><i class="bi bi-check-circle text-success"></i> Priority support</li>
+                                        <li><i class="bi bi-check-circle text-success"></i> Unlimited collaborators</li>
                                     </ul>
                                 </div>
                                 <div class="card-footer text-center">
@@ -123,12 +123,12 @@
             <!-- Payment History -->
             <div class="card">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="bi bi-receipt"></i> Payment History</h5>
+                    <h5 class="mb-0"><i class="bi bi-receipt"></i> Payments</h5>
                 </div>
                 <div class="card-body">
                     <div id="payment-history-empty" class="text-center text-muted py-4">
                         <i class="bi bi-inbox" style="font-size: 2rem;"></i>
-                        <p class="mt-2">No payment history yet</p>
+                        <p class="mt-2">No payments yet</p>
                     </div>
                     <table class="table" id="payment-history-table" style="display: none;">
                         <thead>
@@ -181,7 +181,7 @@ async function loadBilling() {
 
     } catch (error) {
         console.error('Failed to load billing:', error);
-        showFlashMessage('Failed to load billing information', 'danger');
+        showFlashMessage("Couldn't load your billing details. Check your connection and try again.", 'danger');
     }
 }
 
@@ -265,7 +265,7 @@ function loadPaymentHistory() {
 
 async function upgradePlan(planType) {
     // In production, this would redirect to Stripe Checkout
-    showFlashMessage(`Plan upgrade to ${planType} coming soon! Stripe integration required.`, 'info');
+    showFlashMessage('Upgrades are not available yet.', 'info');
 
     // For demo purposes, show what would happen:
     // window.location.href = `/api/billing/checkout?plan=${planType}`;

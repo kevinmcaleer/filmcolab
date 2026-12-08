@@ -26,7 +26,6 @@ function openEditProjectModal(storyboard, onSaved) {
                 })
             });
             bootstrap.Modal.getOrCreateInstance(modalEl).hide();
-            showFlashMessage('Project updated', 'success');
             await onSaved(updated);
         } catch (error) {
             errorEl.textContent = error.message;
@@ -60,7 +59,6 @@ function openDeleteProjectModal(storyboard, onDeleted, onArchived) {
         try {
             await apiRequest(`/api/storyboards/${storyboard.id}`, { method: 'DELETE' });
             bootstrap.Modal.getOrCreateInstance(modalEl).hide();
-            showFlashMessage('Project deleted', 'success');
             await onDeleted();
         } catch (error) {
             errorEl.textContent = error.message;

@@ -22,7 +22,7 @@ document.getElementById('login-form')?.addEventListener('submit', async (e) => {
         const result = await response.json();
         
         if (!response.ok) {
-            showFlashMessage(result.detail || 'Login failed', 'danger');
+            showFlashMessage(result.detail || "Couldn't log you in. Check your username and password.", 'danger');
             return;
         }
         
@@ -30,7 +30,6 @@ document.getElementById('login-form')?.addEventListener('submit', async (e) => {
         setAuthToken(result.access_token);
         setCurrentUser({ username: data.username });
         
-        showFlashMessage('Login successful!', 'success');
         
         // Redirect to storyboards
         setTimeout(() => {
@@ -39,7 +38,7 @@ document.getElementById('login-form')?.addEventListener('submit', async (e) => {
         
     } catch (error) {
         console.error('Login error:', error);
-        showFlashMessage('Login failed. Please try again.', 'danger');
+        showFlashMessage("Couldn't log you in. Check your connection and try again.", 'danger');
     }
 });
 
@@ -53,7 +52,7 @@ document.getElementById('register-form')?.addEventListener('submit', async (e) =
     
     // Validate passwords match
     if (password !== confirmPassword) {
-        showFlashMessage('Passwords do not match', 'danger');
+        showFlashMessage("The two passwords don't match. Type them again.", 'danger');
         return;
     }
     
@@ -75,11 +74,11 @@ document.getElementById('register-form')?.addEventListener('submit', async (e) =
         const result = await response.json();
         
         if (!response.ok) {
-            showFlashMessage(result.detail || 'Registration failed', 'danger');
+            showFlashMessage(result.detail || "Couldn't create the account. Check the form and try again.", 'danger');
             return;
         }
         
-        showFlashMessage('Registration successful! Please log in.', 'success');
+        showFlashMessage('Account created. Log in to start.', 'success');
         
         // Redirect to login
         setTimeout(() => {
@@ -88,7 +87,7 @@ document.getElementById('register-form')?.addEventListener('submit', async (e) =
         
     } catch (error) {
         console.error('Registration error:', error);
-        showFlashMessage('Registration failed. Please try again.', 'danger');
+        showFlashMessage("Couldn't create the account. Check your connection and try again.", 'danger');
     }
 });
 

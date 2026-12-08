@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Verify Email - FilmColab{% endblock %}
+{% block title %}Verify email - FilmColab{% endblock %}
 
 {% block content %}
 <div class="container">
@@ -11,37 +11,37 @@
                     <!-- Loading state -->
                     <div id="loading-state">
                         <div class="spinner-border text-primary mb-3" role="status">
-                            <span class="visually-hidden">Loading...</span>
+                            <span class="visually-hidden">Loading…</span>
                         </div>
-                        <h4>Verifying your email...</h4>
-                        <p class="text-muted">Please wait while we verify your email address.</p>
+                        <h4>Checking your link…</h4>
+                        <p class="text-muted">This takes a moment.</p>
                     </div>
 
                     <!-- Success state -->
                     <div id="success-state" style="display: none;">
                         <i class="bi bi-check-circle-fill text-success" style="font-size: 4rem;"></i>
-                        <h3 class="mt-3">Email Verified!</h3>
-                        <p class="text-muted mb-4">Your email has been successfully verified. You can now access all features of your account.</p>
-                        <a href="/login" class="btn btn-primary">Continue to Login</a>
+                        <h3 class="mt-3">Email verified</h3>
+                        <p class="text-muted mb-4">Your email address is confirmed.</p>
+                        <a href="/login" class="btn btn-primary">Log in</a>
                     </div>
 
                     <!-- Error state -->
                     <div id="error-state" style="display: none;">
                         <i class="bi bi-x-circle-fill text-danger" style="font-size: 4rem;"></i>
-                        <h3 class="mt-3">Verification Failed</h3>
+                        <h3 class="mt-3">Couldn't verify your email</h3>
                         <p class="text-muted mb-2" id="error-message">The verification link is invalid or has expired.</p>
                         <div class="mt-4">
-                            <a href="/login" class="btn btn-light me-2">Login</a>
-                            <button class="btn btn-primary" onclick="requestNewVerification()">Request New Link</button>
+                            <a href="/login" class="btn btn-light me-2">Log in</a>
+                            <button class="btn btn-primary" onclick="requestNewVerification()">Send a new link</button>
                         </div>
                     </div>
 
                     <!-- No token state -->
                     <div id="no-token-state" style="display: none;">
                         <i class="bi bi-envelope-exclamation text-warning" style="font-size: 4rem;"></i>
-                        <h3 class="mt-3">No Verification Token</h3>
-                        <p class="text-muted mb-4">Please use the verification link sent to your email address.</p>
-                        <a href="/" class="btn btn-primary">Go to Home</a>
+                        <h3 class="mt-3">This link is missing its code</h3>
+                        <p class="text-muted mb-4">Open the link in the email we sent you.</p>
+                        <a href="/" class="btn btn-primary">Go to the home page</a>
                     </div>
                 </div>
             </div>

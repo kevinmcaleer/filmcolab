@@ -11,7 +11,7 @@
 
         <div id="profile-loading" class="text-center my-5">
             <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Loading...</span>
+                <span class="visually-hidden">Loading…</span>
             </div>
         </div>
 
@@ -19,7 +19,7 @@
             <!-- Account Info Card -->
             <div class="card mb-4">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="bi bi-person-badge"></i> Account Information</h5>
+                    <h5 class="mb-0"><i class="bi bi-person-badge"></i> Account</h5>
                 </div>
                 <div class="card-body">
                     <div class="row mb-3">
@@ -31,11 +31,11 @@
                         <div class="col-sm-9" id="profile-email">-</div>
                     </div>
                     <div class="row mb-3">
-                        <div class="col-sm-3"><strong>Full Name</strong></div>
+                        <div class="col-sm-3"><strong>Full name</strong></div>
                         <div class="col-sm-9" id="profile-fullname">-</div>
                     </div>
                     <div class="row mb-3">
-                        <div class="col-sm-3"><strong>Member Since</strong></div>
+                        <div class="col-sm-3"><strong>Member since</strong></div>
                         <div class="col-sm-9" id="profile-created">-</div>
                     </div>
                     <div class="row">
@@ -66,7 +66,7 @@
                     </div>
                     <div class="mt-3">
                         <a href="/billing" class="btn btn-light">
-                            <i class="bi bi-arrow-up-circle"></i> Upgrade Plan
+                            <i class="bi bi-arrow-up-circle"></i> Upgrade plan
                         </a>
                     </div>
                 </div>
@@ -75,21 +75,21 @@
             <!-- Edit Profile Card -->
             <div class="card">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="bi bi-pencil"></i> Edit Profile</h5>
+                    <h5 class="mb-0"><i class="bi bi-pencil"></i> Edit profile</h5>
                 </div>
                 <div class="card-body">
                     <form id="profile-form" onsubmit="updateProfile(event)">
                         <div class="mb-3">
-                            <label for="edit-fullname" class="form-label">Full Name</label>
+                            <label for="edit-fullname" class="form-label">Full name</label>
                             <input type="text" class="form-control" id="edit-fullname" placeholder="Enter your full name">
                         </div>
                         <div class="mb-3">
                             <label for="edit-email" class="form-label">Email</label>
                             <input type="email" class="form-control" id="edit-email" placeholder="Enter your email" disabled>
-                            <div class="form-text">Email cannot be changed at this time.</div>
+                            <div class="form-text">Your email address can't be changed yet.</div>
                         </div>
                         <button type="submit" class="btn btn-primary">
-                            <i class="bi bi-check-lg"></i> Save Changes
+                            <i class="bi bi-check-lg"></i> Save changes
                         </button>
                     </form>
                 </div>
@@ -97,7 +97,7 @@
             <!-- API Tokens Card (Issue #80) -->
             <div class="card mt-4" id="api-tokens-card">
                 <div class="card-header">
-                    <h5 class="mb-0"><i class="bi bi-key"></i> API Tokens</h5>
+                    <h5 class="mb-0"><i class="bi bi-key"></i> API tokens</h5>
                 </div>
                 <div class="card-body">
                     <p class="text-muted small">
@@ -208,7 +208,7 @@ async function loadProfile() {
 
     } catch (error) {
         console.error('Failed to load profile:', error);
-        showFlashMessage('Failed to load profile', 'danger');
+        showFlashMessage("Couldn't load your profile. Check your connection and try again.", 'danger');
     }
 }
 
@@ -223,13 +223,13 @@ async function updateProfile(event) {
             body: JSON.stringify({ full_name: fullName || null })
         });
 
-        showFlashMessage('Profile updated successfully', 'success');
+        showFlashMessage('Profile saved.', 'success');
         setCurrentUser(updated);
         loadProfile();
 
     } catch (error) {
         console.error('Failed to update profile:', error);
-        showFlashMessage('Failed to update profile', 'danger');
+        showFlashMessage("Couldn't save your profile. Check your connection and try again.", 'danger');
     }
 }
 </script>

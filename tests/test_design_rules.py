@@ -230,7 +230,7 @@ def test_storyboard_page_has_one_primary_in_its_header_and_panes():
 def page_text(path):
     """A template's visible text: no scripts, tags or Jinja."""
     html = path.read_text(encoding="utf-8")
-    html = re.sub(r"<script\b.*?</script>", " ", html, flags=re.S)
+    html = re.sub(r"<script\b.*?</script>|<kbd>.*?</kbd>", " ", html, flags=re.S)
     html = re.sub(r"<!--.*?-->|{#.*?#}|{%.*?%}|{{.*?}}", " ", html, flags=re.S)
     return re.sub(r"<[^>]+>", " ", html)
 
@@ -313,3 +313,42 @@ def test_no_browser_alert_confirm_or_prompt(path):
 def test_every_page_loads_the_dialogs():
     html = (TEMPLATES / "base.html").read_text(encoding="utf-8")
     assert html.index("/js/app.js") < html.index("/js/dialogs.js")
+
+
+# --- Writing UI text (#185) --------------------------------------------------
+
+FLASH_CALL = re.compile(r"showFlashMessage\(\s*(.+?),\s*'(?:success|info|warning|danger)'\)", re.S)
+BANNED_WORDS = re.compile(r"successfully|\bFailed to\b|\bPlease\b|Oops|\.\.\.|\(s\)|!(?=['\"`\s]|$)")
+TITLE_CASE = re.compile(r"\b[A-Z][a-z]+ [A-Z][a-z]+")
+# Names, and script syntax shown as an example
+PROPER = re.compile(r"Final Cut Pro|FilmColab|Raspberry Pi|[!#@/]+ ?[A-Z][A-Z .\-]+")
+
+
+def script_files():
+    return sorted((STATIC / "js").glob("*.js")) + sorted(
+        p for p in TEMPLATES.rglob("*.html") if "email" not in p.parts
+    )
+
+
+@pytest.mark.parametrize("path", script_files(), ids=lambda p: p.name)
+def test_toasts_follow_the_writing_rules(path):
+    messages = [m.group(1) for m in FLASH_CALL.finditer(path.read_text(encoding="utf-8"))]
+    wrong = [m for m in messages if BANNED_WORDS.search(m)]
+    assert wrong == [], f"{path.name}: see Writing UI text in claude.md: {wrong}"
+
+
+@pytest.mark.parametrize(
+    "path", sorted(p for p in TEMPLATES.rglob("*.html") if "email" not in p.parts), ids=lambda p: p.name
+)
+def test_page_text_is_sentence_case_and_plain(path):
+    text = PROPER.sub(" ", page_text(path))
+    lines = [" ".join(line.split()) for line in text.splitlines()]
+    wrong = [line for line in lines if TITLE_CASE.search(line) or BANNED_WORDS.search(line)]
+    assert wrong == [], f"{path.name}: see Writing UI text in claude.md: {wrong}"
+
+
+def test_toasts_are_plain_text_and_errors_stay():
+    script = (STATIC / "js" / "app.js").read_text(encoding="utf-8")
+    body = script[script.index("function showFlashMessage"):script.index("// API request wrapper")]
+    assert "innerHTML" not in body
+    assert "if (type !== 'danger')" in body
