@@ -23,6 +23,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (teleprompterLink) {
         teleprompterLink.href = `/storyboards/${storyboardId}/teleprompter`;
     }
+    const narrowTeleprompterLink = document.getElementById('teleprompter-link-narrow');
+    if (narrowTeleprompterLink) narrowTeleprompterLink.href = `/storyboards/${storyboardId}/teleprompter`;
+    // On this page the brand leads back to the list of projects
+    document.querySelector('.navbar-brand')?.setAttribute('href', '/storyboards');
+    restoreWorkspacePrefs();
 
     await loadStoryboard();
     await loadCharacters(false); // Load characters first (for Resources section)
@@ -1753,56 +1758,24 @@ function handleCardReordered(cardId, newPosition, userId) {
     loadCards();
 }
 
+// Live status on the top bar: a small dot and a word, never colour alone
 function updateConnectionStatus(connected, refusal = null) {
-    // Update UI to show connection status
-    let statusEl = document.getElementById('ws-status');
-    if (!statusEl) {
-        // Create status indicator if it doesn't exist
-        const headerEl = document.querySelector('.d-flex.justify-content-between');
-        if (headerEl) {
-            statusEl = document.createElement('span');
-            statusEl.id = 'ws-status';
-            statusEl.className = 'badge ms-2';
-            statusEl.style.fontSize = '0.7rem';
-            const titleEl = document.getElementById('storyboard-title');
-            if (titleEl) {
-                titleEl.parentNode.insertBefore(statusEl, titleEl.nextSibling);
-            }
-        }
-    }
-
-    if (statusEl) {
-        if (connected) {
-            statusEl.className = 'badge bg-success ms-2';
-            statusEl.innerHTML = '<i class="bi bi-wifi"></i> Live';
-        } else if (refusal) {
-            statusEl.className = 'badge bg-danger ms-2';
-            statusEl.innerHTML = '<i class="bi bi-wifi-off"></i> ';
-            statusEl.append(refusal);
-        } else {
-            statusEl.className = 'badge bg-secondary ms-2';
-            statusEl.innerHTML = '<i class="bi bi-wifi-off"></i> Offline';
-        }
-    }
+    const statusEl = document.getElementById('ws-status');
+    if (!statusEl) return;
+    const state = connected ? 'live' : (refusal ? 'refused' : 'offline');
+    statusEl.hidden = false;
+    statusEl.className = `live-status is-${state}`;
+    statusEl.textContent = connected ? 'Live' : (refusal || 'Offline');
+    statusEl.title = connected ? 'Changes show for everyone as they happen'
+        : (refusal ? '' : 'Not connected. Changes from other people will show when it reconnects.');
 }
 
 function updateActiveUsers(count) {
-    let usersEl = document.getElementById('active-users');
-    if (!usersEl) {
-        const statusEl = document.getElementById('ws-status');
-        if (statusEl) {
-            usersEl = document.createElement('span');
-            usersEl.id = 'active-users';
-            usersEl.className = 'badge bg-info ms-2';
-            usersEl.style.fontSize = '0.7rem';
-            statusEl.parentNode.insertBefore(usersEl, statusEl.nextSibling);
-        }
-    }
-
-    if (usersEl) {
-        usersEl.innerHTML = `<i class="bi bi-people"></i> ${count}`;
-        usersEl.title = count === 1 ? 'Only you are here' : `${count} people are here`;
-    }
+    const usersEl = document.getElementById('active-users');
+    if (!usersEl) return;
+    usersEl.hidden = count <= 1;
+    usersEl.innerHTML = `<i class="bi bi-people" aria-hidden="true"></i> ${count}`;
+    usersEl.title = count === 1 ? 'Only you are here' : `${count} people are here`;
 }
 
 // Cleanup WebSocket on page unload
@@ -1948,23 +1921,63 @@ function fitTimelineIfOverflowing() {
     }
 }
 
-// Toggle timeline visibility
+// Show or hide the timeline strip, and remember the choice on this device
 function toggleTimeline() {
+    setTimelineVisible(!timelineVisible);
+    saveWorkspacePrefs();
+}
+
+function setTimelineVisible(visible) {
     const timeline = document.getElementById('mini-timeline');
     const btn = document.getElementById('timeline-toggle-btn');
+    timelineVisible = visible;
+    timeline.hidden = !visible;
+    btn.classList.toggle('active', visible);
+    btn.setAttribute('aria-pressed', String(visible));
+    if (visible) updateTimeline();
+}
 
-    timelineVisible = !timelineVisible;
+// ============================================
+// Workspace: what is on show, remembered on this device
+// ============================================
 
-    if (timelineVisible) {
-        timeline.style.display = 'flex';
-        btn.classList.add('active');
-        btn.setAttribute('aria-pressed', 'true');
-        updateTimeline();
-    } else {
-        timeline.style.display = 'none';
-        btn.classList.remove('active');
-        btn.setAttribute('aria-pressed', 'false');
+const WORKSPACE_PREFS_KEY = 'filmcolab.workspace';
+const WORKSPACE_VIEWS = ['script', 'storyboard', 'timeline', 'panels'];
+
+function saveWorkspacePrefs() {
+    try {
+        localStorage.setItem(WORKSPACE_PREFS_KEY, JSON.stringify({ timeline: timelineVisible }));
+    } catch (error) {
+        // Private windows can refuse storage; the page still works
     }
+}
+
+function restoreWorkspacePrefs() {
+    try {
+        const prefs = JSON.parse(localStorage.getItem(WORKSPACE_PREFS_KEY) || '{}');
+        if (prefs.timeline === false) setTimelineVisible(false);
+    } catch (error) {
+        // Unreadable: keep the defaults
+    }
+}
+
+function currentWorkspaceView() {
+    return document.getElementById('workspace')?.dataset.view || 'storyboard';
+}
+
+// A narrow window shows one of Script, Storyboard, Timeline or Panels at a
+// time. A wide window shows them together and ignores the view.
+function showWorkspaceView(view, { fromSidebar = false } = {}) {
+    const workspace = document.getElementById('workspace');
+    if (!workspace || !WORKSPACE_VIEWS.includes(view)) return;
+    workspace.dataset.view = view;
+    workspace.querySelectorAll('.workspace-view-tab').forEach(tab => {
+        tab.setAttribute('aria-selected', String(tab.dataset.view === view));
+    });
+    if (view === 'panels' && !fromSidebar && !sidebarState.open) openSidebarTab(sidebarState.tab);
+    if (view === 'timeline') updateTimeline();
+    // The current-line band is measured from the editor, which was hidden until now
+    if (view === 'script' && typeof updateEditorCueLine === 'function') updateEditorCueLine();
 }
 
 // Timeline zoom control

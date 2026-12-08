@@ -1100,3 +1100,17 @@ count reads "1 of 1 on the Free plan"; at the limit a `warn-soft` notice with
 projects the page is one sentence and the primary button. The folder panel is
 a `rail` list of 32px rows with `accent-soft` selection, and no longer repeats
 the projects.
+
+**Project page layout (#186).** Agreed with Kev from a mockup first. The one
+46px top bar now carries the project name, the Live status (a dot and a word
+in `muted`) and the tools: Script, Timeline and Panel toggles, Teleprompter,
+Share, Export and a "..." menu. The page is a flex column that fills the
+window with no page scroll and no magic-number heights; each pane scrolls
+itself. The timeline is a slim strip with its zoom buttons in one row, and
+hiding it is remembered on the device. Pane heads are `panel-title` with 32px
+controls ("Script", "Storyboard"), the format hint is behind a "?" button, and
+the counts sit under the script. The side panel's rail is 72px with a name
+under each icon. At 992px and below the page shows one view at a time (Script,
+Storyboard, Timeline or Panels) from tabs under the bar, and the tools move
+into the "..." menu. At 1440 by 900 the script shows 31 lines (about 15
+before).
