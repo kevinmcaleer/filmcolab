@@ -1114,3 +1114,19 @@ under each icon. At 992px and below the page shows one view at a time (Script,
 Storyboard, Timeline or Panels) from tabs under the bar, and the tools move
 into the "..." menu. At 1440 by 900 the script shows 31 lines (about 15
 before).
+
+**Storyboard sheet on phones (#233, epic #227).** Kev asked for the storyboard
+to be a sheet like the console in Snakie. Below 768px the script is always on
+show and the storyboard sits under it in a sheet whose bar can be dragged, or
+its grip tapped, to rest minimised (the bar alone), at 45% or at 78% of the
+column. A drag is freeform and is drawn onto a stop only within 40px of it.
+The snap rules are a port of Snakie's `sheet-snap.ts` and `CompactSheet.tsx`
+into `app/static/js/storyboard_sheet.js`, with the size and the timeline
+choice kept in `localStorage` under `filmcolab.sheet`. The sheet's bar takes
+over from the view tabs at this size: Storyboard and Panels pick what the
+sheet holds (through `showWorkspaceView`), and the timeline is a strip above
+the script that is off until asked for. Focusing the script folds the sheet
+for the on-screen keyboard without changing the remembered size, and a tab
+pick raises a folded sheet to half. Because the sheet scrolls itself, the
+playhead's shot is scrolled into view on phones again. Upright tablets keep
+the one-view-at-a-time layout.

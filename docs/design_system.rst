@@ -189,6 +189,14 @@ never scrolls.
   Script, Storyboard, Timeline and Panels and ``data-view`` on ``.workspace``
   picks the one on show (``showWorkspaceView``). The bar keeps the name, the
   status and a "..." menu that holds Teleprompter, Share and Export.
+- **Phones.** Below 768px the script fills the column and the storyboard is
+  a pull-up sheet under it (``storyboard_sheet.js``, ported from the console
+  sheet in Snakie). ``.sheet-bar`` is the sheet's rounded top: a grip, the
+  Storyboard and Panels tabs, a timeline button and Add scene. ``--sheet-size``
+  on ``.workspace`` is the sheet's share of the column in percent. The stops
+  are the bar alone, 45% and 78%; a drag rests where it is let go unless a
+  stop is within 40px. The bar has ``touch-action: none`` and uses pointer
+  events, and the grip is a ``slider`` that the arrow keys step.
 
 Projects page
 -------------

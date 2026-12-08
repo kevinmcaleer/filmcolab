@@ -28,6 +28,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // On this page the brand leads back to the list of projects
     document.querySelector('.navbar-brand')?.setAttribute('href', '/storyboards');
     restoreWorkspacePrefs();
+    initStoryboardSheet();
 
     await loadStoryboard();
     await loadCharacters(false); // Load characters first (for Resources section)
@@ -1974,6 +1975,7 @@ function showWorkspaceView(view, { fromSidebar = false } = {}) {
     workspace.querySelectorAll('.workspace-view-tab').forEach(tab => {
         tab.setAttribute('aria-selected', String(tab.dataset.view === view));
     });
+    syncSheetTabs(view);
     if (view === 'panels' && !fromSidebar && !sidebarState.open) openSidebarTab(sidebarState.tab);
     if (view === 'timeline') updateTimeline();
     // The current-line band is measured from the editor, which was hidden until now
@@ -2209,8 +2211,9 @@ function scrollEditorToLine(editor, lineIndex) {
     editor.scrollTop = Math.max(0, pixelTop - (editorHeight / 3));
 
     if (isStackedLayout()) {
-        // Focusing would open the phone's keyboard; just bring the editor on screen
-        editor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        // Focusing would open the phone's keyboard; just bring the editor on screen.
+        // With the sheet the script is always on screen above it.
+        if (!isSheetLayout()) editor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } else {
         editor.focus();
         editor.setSelectionRange(charOffset, lineEnd);
@@ -2486,9 +2489,9 @@ function updateTimelinePlayhead() {
     }
 }
 
-// Phones and tablets stack the editor above the storyboard (storyboard.css,
-// max-width: 992px). The page itself scrolls there, so scrolling a shot into
-// view would scroll the whole page away from the editor.
+// Phones and upright tablets show one view at a time (storyboard.css,
+// max-width: 992px), so the editor is not focused there (it would open the
+// keyboard) and a hidden storyboard is not scrolled.
 function isStackedLayout() {
     return typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 992px)').matches;
 }
@@ -2504,7 +2507,7 @@ function updateStoryboardShotHighlight(autoScroll = false) {
         || document.querySelector(`.scene-marker[data-scene-id="${cue.card_id}"]`);
     if (!el) return;
     el.classList.add('playhead-current');
-    if (autoScroll && !isStackedLayout() && highlightedShotCardId !== cue.card_id && el.scrollIntoView) {
+    if (autoScroll && (!isStackedLayout() || isSheetLayout()) && highlightedShotCardId !== cue.card_id && el.scrollIntoView) {
         el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
     }
     highlightedShotCardId = cue.card_id;
