@@ -123,19 +123,11 @@
 }
 
 .project-strip-scene {
+    background: var(--scene);
     flex: 1 1 0;
     min-width: 2px;
     border-radius: var(--fc-radius-sm);
 }
-
-.scene-colour-1 { background: var(--fc-color-scene-1); }
-.scene-colour-2 { background: var(--fc-color-scene-2); }
-.scene-colour-3 { background: var(--fc-color-scene-3); }
-.scene-colour-4 { background: var(--fc-color-scene-4); }
-.scene-colour-5 { background: var(--fc-color-scene-5); }
-.scene-colour-6 { background: var(--fc-color-scene-6); }
-.scene-colour-7 { background: var(--fc-color-scene-7); }
-.scene-colour-8 { background: var(--fc-color-scene-8); }
 
 .project-tile-body {
     padding: var(--fc-space-5) var(--fc-space-6) var(--fc-space-6);

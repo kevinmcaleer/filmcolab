@@ -373,15 +373,11 @@
 
 .scene-marker-line {
     flex: 1;
-    width: 2px;
-    background: var(--fc-color-line);
+    width: 3px;
+    background: var(--scene, var(--fc-color-line));
+    cursor: pointer;
     border-radius: var(--fc-radius-pill);
     min-height: 20px;
-}
-
-.scene-marker:first-child .scene-marker-line {
-    background: var(--fc-color-accent);
-    opacity: 0.5;
 }
 
 /* Scene marker actions (overlay on marker) */
@@ -438,12 +434,16 @@
 }
 
 /* Scene Shots Group (wraps inline with scene markers) */
+/* A scene's shots sit on a light tint of its colour */
 .scene-shots-group {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--fc-space-4);
     min-height: 40px;
     min-width: 0;
+    padding: var(--fc-space-3);
+    border-radius: var(--fc-radius-md);
+    background: color-mix(in srgb, var(--scene, transparent) 12%, transparent);
 }
 
 .scene-shots-group.sortable-drag-over {
@@ -479,17 +479,16 @@
     min-width: 170px;
     background: var(--fc-color-bar);
     border: 1px solid var(--fc-color-line);
-    border-radius: var(--fc-radius-sm);
+    border-radius: var(--fc-radius-md);
     padding: 0.5rem;
     padding-top: 0;
     cursor: grab;
-    transition: all 0.15s;
     position: relative;
 }
 
+/* No lift on hover: the border says which card the pointer is on */
 .shot-card:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--fc-shadow-pop);
+    border-color: var(--fc-color-accent);
 }
 
 .shot-card.sortable-ghost {
@@ -508,7 +507,7 @@
     overflow: hidden;
     aspect-ratio: 16 / 9;
     position: relative;
-    border-radius: var(--fc-radius-sm) var(--fc-radius-sm) 0 0;
+    border-radius: var(--fc-radius-md) var(--fc-radius-md) 0 0;
 }
 
 .shot-card-image img {
@@ -518,34 +517,58 @@
     display: block;
 }
 
+/* Over the picture: only the missing-shot-type warning */
 .shot-card-overlay {
     position: absolute;
     inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.25rem;
-    background: var(--fc-color-scrim);
-    opacity: 0;
-    transition: opacity 0.15s;
-}
-
-.shot-card:hover .shot-card-overlay {
-    opacity: 1;
-}
-
-.shot-card-overlay .btn {
-    padding: 0.2rem 0.4rem;
-    font-size: var(--fc-type-small-size);
+    pointer-events: none;
 }
 
 .shot-card-overlay .shot-warning-badge {
     position: absolute;
     top: 4px;
     left: 4px;
+    pointer-events: auto;
     color: var(--fc-color-warn);
     font-size: var(--fc-type-small-size);
     filter: drop-shadow(0 1px 2px var(--fc-color-scrim));
+}
+
+/* Title and the card's "..." menu, which is always there */
+.shot-card-head {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+    margin-bottom: 0.25rem;
+}
+
+.shot-card-head .shot-card-title {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0;
+}
+
+.shot-card-menu {
+    flex: none;
+    margin-right: calc(-1 * var(--fc-space-2));
+}
+
+.shot-card-menu-button {
+    min-height: 24px;
+    width: 24px;
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+    color: var(--fc-color-muted);
+}
+
+.shot-card-menu .dropdown-item .bi {
+    margin-right: var(--fc-space-3);
+}
+
+/* A card with its menu open sits above the cards after it */
+.shot-card:has(.dropdown-menu.show) {
+    z-index: var(--fc-layer-panel);
 }
 
 /* Insert shot buttons (left/right edges) */
@@ -594,8 +617,8 @@
 }
 
 .shot-card-title {
-    font-weight: 500;
-    font-size: var(--fc-type-ui-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+    font-size: var(--fc-type-ui-strong-size);
     margin-bottom: 0.25rem;
     white-space: nowrap;
     overflow: hidden;
@@ -619,7 +642,8 @@
     margin-top: 0.5rem;
     padding-top: 0.5rem;
     border-top: 1px solid var(--fc-color-line);
-    font-size: var(--fc-type-small-size);
+    font-size: var(--fc-type-micro-size);
+    font-variant-numeric: tabular-nums;
     color: var(--fc-color-muted);
 }
 
@@ -1673,6 +1697,7 @@
     cursor: pointer;
     transition: opacity 0.15s;
     overflow: hidden;
+    background: var(--scene, var(--fc-color-scene-1));
     color: var(--fc-color-on-scene);
 }
 

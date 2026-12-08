@@ -510,3 +510,15 @@ body {
 .inline-rename {
     font-size: var(--fc-type-ui-size);
 }
+
+/* --- Scene colours -----------------------------------------------------------
+   A scene wears one of the eight scene tokens, by its position. The class sets
+   --scene; the timeline block, scene marker, shot tint and project strip read it. */
+.scene-colour-1 { --scene: var(--fc-color-scene-1); }
+.scene-colour-2 { --scene: var(--fc-color-scene-2); }
+.scene-colour-3 { --scene: var(--fc-color-scene-3); }
+.scene-colour-4 { --scene: var(--fc-color-scene-4); }
+.scene-colour-5 { --scene: var(--fc-color-scene-5); }
+.scene-colour-6 { --scene: var(--fc-color-scene-6); }
+.scene-colour-7 { --scene: var(--fc-color-scene-7); }
+.scene-colour-8 { --scene: var(--fc-color-scene-8); }
