@@ -173,6 +173,18 @@ body {
     font-weight: var(--fc-type-page-title-weight);
 }
 
+/* Theme picker in the account menu: the current choice is ticked */
+.theme-choice[aria-checked="true"] {
+    color: var(--fc-color-accent);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.theme-choice[aria-checked="true"]::after {
+    content: "\2713";
+    float: right;
+    margin-left: var(--fc-space-4);
+}
+
 @media (max-width: 640px) {
     .app-bar-label {
         display: none;

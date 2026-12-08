@@ -109,6 +109,23 @@ test with the number of literals they still hold. That number may only go
 down: when you move a file onto the tokens, lower its allowance, and take it
 off the list at zero. A new file starts at zero.
 
+Themes
+------
+
+There are two themes, Light and Dark, from the same tokens.
+``app/static/js/theme.js`` is loaded in ``<head>`` before the stylesheets and
+sets ``data-theme`` on ``<html>`` (with Bootstrap's ``data-bs-theme``), so a
+dark page never flashes light. The account menu offers **Light**, **Dark** and
+**System**; System follows the device's ``prefers-color-scheme``, also while
+the page is open. The choice is stored in ``localStorage`` under
+``filmcolab.theme`` and on the profile (``users.theme``, through
+``PUT /api/auth/me``). A browser that has no choice yet takes the profile's.
+
+A style that reads its colours from tokens works in both themes with no extra
+rules. Do not write ``[data-theme="dark"]`` overrides in page stylesheets: add
+or change a token instead. The teleprompter does not load ``theme.js`` and
+keeps its own dark surface in both themes.
+
 App shell and names
 -------------------
 

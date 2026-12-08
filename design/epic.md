@@ -1046,6 +1046,16 @@ keeps it that way.
 and `btn-sm`/`btn-lg` are gone from templates and JS, icon-only buttons are
 named, and `tests/test_design_rules.py` enforces all three.
 
+**Dark theme (#181).** `app/static/js/theme.js` loads in `<head>` and sets
+`data-theme` (and Bootstrap's `data-bs-theme`) on `<html>` before first paint:
+the saved choice, else the device's `prefers-color-scheme`. The account menu
+offers Light, Dark and System; the choice is kept in `localStorage`
+(`filmcolab.theme`) and on the profile (`users.theme`, set through
+`PUT /api/auth/me`), and a browser with no choice adopts the profile's.
+`storyboard.css` now holds no literal colours, so the project page follows the
+theme; the playhead and current script line use the accent. The teleprompter
+does not load `theme.js` and keeps its own dark surface.
+
 **App shell and naming (#183).** One 46px top bar on every page (`.app-bar`:
 brand, Projects, account menu) with `<header>`, `<nav>`, `<main id="main">` and
 a skip link; it no longer collapses, so there is no hamburger. The footer is

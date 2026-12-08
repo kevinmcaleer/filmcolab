@@ -25,7 +25,6 @@ INLINE_STYLE = re.compile(r"\bstyle\s*=\s*[\"']")
 
 # Literal colours still in each stylesheet. Lower these as files move onto the tokens.
 COLOUR_ALLOWANCE = {
-    "storyboard.css": 87,
     "teleprompter.css": 53,
 }
 
@@ -274,3 +273,23 @@ def test_messages_say_project(name):
     messages = re.findall(r"show(?:FlashMessage|Toast|Alert)\(\s*([`'\"])(.*?)\1", script, flags=re.S)
     wrong = [m[1] for m in messages if re.search(r"storyboard", m[1], flags=re.I)]
     assert wrong == [], f"{name}: say project in messages: {wrong}"
+
+
+# --- Themes (#181) ----------------------------------------------------------
+
+def test_theme_is_set_before_the_stylesheets_load():
+    html = (TEMPLATES / "base.html").read_text(encoding="utf-8")
+    assert html.index("/js/theme.js") < html.index("bootstrap.min.css")
+    head = html[:html.index("</head>")]
+    script = re.search(r"<script[^>]*theme\.js[^>]*>", head).group(0)
+    assert "defer" not in script and "async" not in script
+
+
+def test_account_menu_offers_light_dark_and_system():
+    html = (TEMPLATES / "base.html").read_text(encoding="utf-8")
+    assert re.findall(r'data-theme-choice="(\w+)"', html) == ["light", "dark", "system"]
+
+
+def test_teleprompter_keeps_its_own_dark_surface():
+    html = (TEMPLATES / "teleprompter.html").read_text(encoding="utf-8")
+    assert "theme.js" not in html and "data-theme" not in html
