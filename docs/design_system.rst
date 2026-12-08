@@ -49,9 +49,13 @@ take the design system's colours, radius, shadows and 32px control height.
 page's own stylesheets.
 
 - ``btn-primary`` is the one primary action of a view (an ``accent`` fill).
-- ``btn-outline-secondary``, ``btn-secondary`` and ``btn-light`` are quiet
-  buttons; with ``.active`` they are pressed (``accent-soft``).
-- ``btn-danger`` and ``btn-outline-danger`` are for deleting.
+- ``btn-light`` is every other button: quiet, with a hover fill. A toggle that
+  is on has ``.active`` and ``aria-pressed="true"`` and shows ``accent-soft``.
+- ``btn-danger`` and ``btn-outline-danger`` are for deleting; ``btn-link`` for
+  a link that must be a button.
+- One size: 32px. There is no ``btn-sm`` or ``btn-lg``, and no other variant;
+  a test fails on one.
+- An icon-only button has an ``aria-label`` (and a ``title`` for the tooltip).
 - Scripts and styles from the CDN are pinned to an exact version; a test
   fails on an unpinned one.
 
@@ -104,6 +108,71 @@ Stylesheets and templates written before the design system are listed in the
 test with the number of literals they still hold. That number may only go
 down: when you move a file onto the tokens, lower its allowance, and take it
 off the list at zero. A new file starts at zero.
+
+Themes
+------
+
+There are two themes, Light and Dark, from the same tokens.
+``app/static/js/theme.js`` is loaded in ``<head>`` before the stylesheets and
+sets ``data-theme`` on ``<html>`` (with Bootstrap's ``data-bs-theme``), so a
+dark page never flashes light. The account menu offers **Light**, **Dark** and
+**System**; System follows the device's ``prefers-color-scheme``, also while
+the page is open. The choice is stored in ``localStorage`` under
+``filmcolab.theme`` and on the profile (``users.theme``, through
+``PUT /api/auth/me``). A browser that has no choice yet takes the profile's.
+
+A style that reads its colours from tokens works in both themes with no extra
+rules. Do not write ``[data-theme="dark"]`` overrides in page stylesheets: add
+or change a token instead. The teleprompter does not load ``theme.js`` and
+keeps its own dark surface in both themes.
+
+App shell and names
+-------------------
+
+``base.html`` gives every page the same shell: a skip link, a 46px top bar
+(``.app-bar``) with the brand, **Projects** and the account menu, the page in
+``<main id="main">``, and a one-line footer (``.app-footer``). A page that
+fills the window, such as the project page, sets ``class="app-workspace"`` on
+``<body>`` through the ``body_attrs`` block; the footer is hidden there and
+**What's new** is in the account menu.
+
+The product is **FilmColab**. One piece of work is a **project** in every
+label, message and page title. **Storyboard** is the name of the pane that
+shows a project's shots. Code, routes and tables keep ``storyboard``. Labels
+are sentence case ("New project", "Log in"). Tests in
+``tests/test_design_rules.py`` check the shell and the names.
+
+Dialogs and Undo
+----------------
+
+Scripts never call the browser's ``alert``, ``confirm`` or ``prompt``: those
+boxes ignore the theme and block the page. ``app/static/js/dialogs.js``, loaded
+on every page, has three helpers instead:
+
+``askConfirm({ title, body, confirmLabel })``
+    A yes or no dialog; resolves ``true`` or ``false``. The title says what
+    will happen ("Delete scene 2 and its 3 shots?"), the button names the
+    action ("Delete scene"), and focus starts on Cancel.
+
+``askText({ title, label, value, multiline })``
+    A dialog with one field; resolves the trimmed text, or ``null``.
+
+``showUndoToast(message, { undo, commit })``
+    Says what was done and offers Undo for six seconds. ``commit`` runs when
+    the time is up or the page closes; ``undo`` runs instead if Undo is
+    pressed.
+
+Which to use:
+
+- **Naming** a new thing happens in place, on the thing itself, with a
+  starting name already saved (``renameInPlace`` on the project page).
+- **Deleting** something small and easy to make again (a shot, an empty scene,
+  a comment, an unused character) happens at once with an Undo toast. Hide it
+  locally, keep its id in a pending set that the loader filters out, and
+  delete on the server in ``commit``.
+- **Deleting** something that takes other things with it, or that cannot be
+  brought back (a scene with shots, a character who speaks in the script, an
+  API token), asks with ``askConfirm`` first.
 
 Changing a token
 ----------------

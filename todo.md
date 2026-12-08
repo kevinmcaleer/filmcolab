@@ -119,8 +119,10 @@
 - [x] #179 Tokens-only and contrast tests
 - [x] #180 Type, spacing, radius and shadow scales
 - [ ] #181 Dark theme and theme picker
-- [ ] #182 Buttons
-- [ ] #183 App shell and naming
+- [x] #181 Dark theme and theme picker
+- [x] #182 Buttons
+- [x] #183 App shell and naming
+- [x] #184 Dialogs, in-place naming and Undo for deletes
 - [ ] #184 Dialogs in place of browser prompt and confirm
 - [ ] #185 UI text pass
 - [ ] #186 Storyboard page layout

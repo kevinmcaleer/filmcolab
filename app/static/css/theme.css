@@ -107,45 +107,93 @@ body {
     text-decoration-color: var(--fc-color-muted) !important;
 }
 
-/* --- Top bar and footer --------------------------------------------------- */
-.navbar {
+/* --- App shell: top bar, skip link, footer ---------------------------------
+   One 46px bar on every page: brand, Projects, and the account menu. */
+.skip-link {
+    position: absolute;
+    top: var(--fc-space-2);
+    left: var(--fc-space-2);
+    z-index: var(--fc-layer-top);
+    padding: var(--fc-space-2) var(--fc-space-4);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-accent);
+    color: var(--fc-color-on-accent);
+    font-size: var(--fc-type-ui-size);
+    transform: translateY(-200%);
+}
+
+.skip-link:focus {
+    transform: none;
+    color: var(--fc-color-on-accent);
+}
+
+.app-bar {
     --bs-navbar-color: var(--fc-color-ink);
     --bs-navbar-hover-color: var(--fc-color-accent);
     --bs-navbar-active-color: var(--fc-color-accent);
     --bs-navbar-brand-color: var(--fc-color-ink);
     --bs-navbar-brand-hover-color: var(--fc-color-ink);
     --bs-navbar-brand-font-size: var(--fc-type-page-body-size);
-    --bs-navbar-toggler-border-color: var(--fc-color-line);
-    --bs-navbar-padding-y: var(--fc-space-2);
-    min-height: var(--fc-bar-height);
-    background: var(--fc-color-bar) !important;
+    --bs-navbar-brand-margin-end: var(--fc-space-5);
+    --bs-navbar-padding-y: 0;
+    --bs-navbar-nav-link-padding-x: var(--fc-space-3);
+    height: var(--fc-bar-height);
+    background: var(--fc-color-bar);
     border-bottom: 1px solid var(--fc-color-line);
     font-size: var(--fc-type-ui-size);
 }
 
-.navbar-brand {
+.app-bar .navbar-brand {
     font-weight: var(--fc-type-ui-strong-weight);
 }
 
-/* Bootstrap draws the toggler in white for a dark bar: draw it from ink instead */
-.navbar .navbar-toggler-icon {
-    background-image: none;
-    background-color: var(--fc-color-ink);
-    -webkit-mask: linear-gradient(var(--fc-color-ink) 0 0) 50% 30% / 60% 2px no-repeat,
-        linear-gradient(var(--fc-color-ink) 0 0) 50% 50% / 60% 2px no-repeat,
-        linear-gradient(var(--fc-color-ink) 0 0) 50% 70% / 60% 2px no-repeat;
-    mask: linear-gradient(var(--fc-color-ink) 0 0) 50% 30% / 60% 2px no-repeat,
-        linear-gradient(var(--fc-color-ink) 0 0) 50% 50% / 60% 2px no-repeat,
-        linear-gradient(var(--fc-color-ink) 0 0) 50% 70% / 60% 2px no-repeat;
+.app-bar [hidden] {
+    display: none !important;
 }
 
-.footer {
-    background: var(--fc-color-rail) !important;
+.app-footer {
+    display: flex;
+    justify-content: center;
+    gap: var(--fc-space-4);
+    padding: var(--fc-space-3) var(--fc-space-4);
     border-top: 1px solid var(--fc-color-line);
+    color: var(--fc-color-muted);
     font-size: var(--fc-type-small-size);
 }
 
-/* --- Buttons --------------------------------------------------------------- */
+/* The project workspace fills the window: What's new is in the account menu */
+.app-workspace .app-footer {
+    display: none;
+}
+
+.page-title {
+    margin: 0;
+    font-size: var(--fc-type-page-title-size);
+    line-height: var(--fc-type-page-title-line);
+    font-weight: var(--fc-type-page-title-weight);
+}
+
+/* Theme picker in the account menu: the current choice is ticked */
+.theme-choice[aria-checked="true"] {
+    color: var(--fc-color-accent);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.theme-choice[aria-checked="true"]::after {
+    content: "\2713";
+    float: right;
+    margin-left: var(--fc-space-4);
+}
+
+@media (max-width: 640px) {
+    .app-bar-label {
+        display: none;
+    }
+}
+
+/* --- Buttons ---------------------------------------------------------------
+   Four kinds, one size: btn-primary (one per view), btn-light (quiet),
+   btn-danger and btn-outline-danger (deleting), btn-link. */
 .btn {
     --bs-btn-font-size: var(--fc-type-ui-size);
     --bs-btn-font-weight: var(--fc-type-ui-weight);
@@ -162,24 +210,8 @@ body {
     min-height: var(--fc-control);
 }
 
-.btn-sm {
-    --bs-btn-font-size: var(--fc-type-ui-size);
-    --bs-btn-padding-x: var(--fc-space-4);
-    --bs-btn-border-radius: var(--fc-radius-sm);
-    min-height: 28px;
-}
-
-.btn-lg {
-    --bs-btn-font-size: var(--fc-type-page-body-size);
-    --bs-btn-padding-x: var(--fc-space-8);
-    --bs-btn-border-radius: var(--fc-radius-md);
-    min-height: 38px;
-}
-
 /* The primary action: an accent fill */
-.btn-primary,
-.btn-success,
-.btn-warning {
+.btn-primary {
     --bs-btn-color: var(--fc-color-on-accent);
     --bs-btn-bg: var(--fc-color-accent);
     --bs-btn-border-color: var(--fc-color-accent);
@@ -196,28 +228,12 @@ body {
 }
 
 .btn-primary:hover,
-.btn-success:hover,
-.btn-warning:hover,
 .btn-danger:hover {
     filter: brightness(0.88);
 }
 
-.btn-outline-primary {
-    --bs-btn-color: var(--fc-color-accent);
-    --bs-btn-border-color: var(--fc-color-line);
-    --bs-btn-hover-color: var(--fc-color-accent);
-    --bs-btn-hover-bg: var(--fc-color-accent-soft);
-    --bs-btn-hover-border-color: var(--fc-color-accent-soft);
-    --bs-btn-active-color: var(--fc-color-accent);
-    --bs-btn-active-bg: var(--fc-color-accent-soft);
-    --bs-btn-active-border-color: var(--fc-color-accent-soft);
-    --bs-btn-disabled-color: var(--fc-color-accent);
-    --bs-btn-disabled-border-color: var(--fc-color-line);
-}
-
-/* Quiet buttons: ink on the surface, a hover fill; pressed is accent-soft */
-.btn-secondary,
-.btn-outline-secondary,
+/* Quiet buttons: ink on the surface, a hover fill. A pressed toggle
+   (.active with aria-pressed="true") is accent-soft with accent text. */
 .btn-light {
     --bs-btn-color: var(--fc-color-ink);
     --bs-btn-bg: var(--fc-color-bar);
@@ -231,6 +247,12 @@ body {
     --bs-btn-disabled-color: var(--fc-color-ink);
     --bs-btn-disabled-bg: var(--fc-color-bar);
     --bs-btn-disabled-border-color: var(--fc-color-line);
+}
+
+.btn-light[aria-pressed="true"] {
+    color: var(--fc-color-accent);
+    background-color: var(--fc-color-accent-soft);
+    border-color: var(--fc-color-accent-soft);
 }
 
 .btn-danger {
@@ -429,4 +451,53 @@ body {
 
 .spinner-border {
     color: var(--fc-color-accent);
+}
+
+/* --- Dialogs and Undo toasts (dialogs.js) ---------------------------------- */
+.app-dialog .modal-dialog {
+    max-width: 420px;
+}
+
+.app-dialog .modal-body {
+    padding-bottom: var(--fc-space-4);
+}
+
+.app-dialog .modal-footer {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.app-dialog-title {
+    margin: 0;
+    font-size: var(--fc-type-ui-strong-size);
+    line-height: var(--fc-type-ui-strong-line);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.app-dialog-text {
+    margin: var(--fc-space-3) 0 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
+}
+
+.app-dialog-field {
+    margin-top: var(--fc-space-6);
+}
+
+.undo-toast {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--fc-space-6);
+}
+
+.undo-toast-action {
+    padding: 0;
+    min-height: 0;
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+/* Naming a scene or shot in place */
+.inline-rename {
+    font-size: var(--fc-type-ui-size);
 }

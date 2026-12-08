@@ -264,12 +264,12 @@ describe('comments in the storyboard page', () => {
     test('with no pin a comment is on the whole storyboard', async () => {
         const { window, store } = await pageWithComments([]);
         const doc = window.document;
-        assert.match(doc.getElementById('comment-pin').textContent, /whole storyboard/);
+        assert.match(doc.getElementById('comment-pin').textContent, /whole project/);
         doc.getElementById('new-comment-content').value = 'Great pacing';
         doc.getElementById('comment-form').dispatchEvent(new window.Event('submit', { cancelable: true }));
         await new Promise(r => setTimeout(r, 0));
         assert.deepEqual(store.requests.find(r => r.method === 'POST').body, { content: 'Great pacing' });
-        assert.match(doc.querySelector('.comment-thread').textContent, /Whole storyboard/);
+        assert.match(doc.querySelector('.comment-thread').textContent, /Whole project/);
     });
 
     test('putting the cursor in highlighted text makes its thread active', async () => {

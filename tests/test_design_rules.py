@@ -25,14 +25,12 @@ INLINE_STYLE = re.compile(r"\bstyle\s*=\s*[\"']")
 
 # Literal colours still in each stylesheet. Lower these as files move onto the tokens.
 COLOUR_ALLOWANCE = {
-    "storyboard.css": 87,
     "teleprompter.css": 53,
 }
 
 # Inline style attributes still in each template. The email is sent as one
 # self-contained file, so its styles stay inline.
 INLINE_STYLE_ALLOWANCE = {
-    "base.html": 2,
     "billing.html": 3,
     "index.html": 3,
     "profile.html": 1,
@@ -181,3 +179,137 @@ def test_text_pairs_hold_contrast(theme, text, ground):
     values = {t["name"]: build_tokens.value_for(t["value"], theme, first) for t in tokens["color"]["tokens"]}
     ratio = contrast(values[text], values[ground])
     assert ratio >= 4.5, f"{text} on {ground} is {ratio:.2f}:1 in {theme}: fix the token in the design system"
+
+
+# --- Buttons (#182) ---------------------------------------------------------
+
+RETIRED_BUTTON = re.compile(
+    r"\bbtn-(?:outline-)?(?:secondary|success|warning|info|dark)\b|\bbtn-outline-(?:primary|light)\b|\bbtn-(?:sm|lg)\b"
+)
+ICON_ONLY = re.compile(r"<(button|a)\b([^>]*)>\s*<i class=\"bi[^\"]*\"></i>\s*</\1>")
+# The teleprompter has its own controls until #191.
+BUTTON_RULES_EXEMPT = {"teleprompter.html", "teleprompter.js"}
+
+
+def markup_files():
+    files = templates() + sorted((STATIC / "js").glob("*.js"))
+    return [p for p in files if p.name not in BUTTON_RULES_EXEMPT and "email" not in p.parts]
+
+
+@pytest.mark.parametrize("path", markup_files(), ids=lambda p: p.name)
+def test_only_the_four_button_kinds_and_one_size(path):
+    found = RETIRED_BUTTON.findall(path.read_text(encoding="utf-8"))
+    assert found == [], f"{path.name}: use btn-primary, btn-light, btn-danger, btn-outline-danger or btn-link, at one size"
+
+
+@pytest.mark.parametrize("path", markup_files(), ids=lambda p: p.name)
+def test_icon_only_buttons_have_a_name(path):
+    unnamed = [m.group(2).strip() for m in ICON_ONLY.finditer(path.read_text(encoding="utf-8"))
+               if "aria-label" not in m.group(2)]
+    assert unnamed == [], f"{path.name}: icon-only buttons need an aria-label: {unnamed}"
+
+
+def test_storyboard_view_toggles_say_they_are_pressed():
+    html = (TEMPLATES / "storyboard_detail.html").read_text(encoding="utf-8")
+    for toggle in ("editor-toggle-btn", "timeline-toggle-btn"):
+        tag = re.search(r"<button[^>]*id=\"%s\"[^>]*>" % toggle, html).group(0)
+        assert 'aria-pressed="true"' in tag
+    script = (STATIC / "js" / "storyboard_detail.js").read_text(encoding="utf-8")
+    assert script.count("setAttribute('aria-pressed', 'true')") >= 2
+    assert script.count("setAttribute('aria-pressed', 'false')") >= 2
+
+
+def test_storyboard_page_has_one_primary_in_its_header_and_panes():
+    html = (TEMPLATES / "storyboard_detail.html").read_text(encoding="utf-8")
+    top = html[:html.index('id="cards-empty"')]
+    assert top.count("btn-primary") == 1  # Add scene
+
+
+# --- App shell and naming (#183) ------------------------------------------
+
+def page_text(path):
+    """A template's visible text: no scripts, tags or Jinja."""
+    html = path.read_text(encoding="utf-8")
+    html = re.sub(r"<script\b.*?</script>", " ", html, flags=re.S)
+    html = re.sub(r"<!--.*?-->|{#.*?#}|{%.*?%}|{{.*?}}", " ", html, flags=re.S)
+    return re.sub(r"<[^>]+>", " ", html)
+
+
+def test_shell_has_landmarks_and_a_skip_link():
+    html = (TEMPLATES / "base.html").read_text(encoding="utf-8")
+    assert html.index('class="skip-link" href="#main"') < html.index("<header")
+    for landmark in ('<header class="navbar navbar-expand app-bar">', '<nav aria-label="Main">',
+                     '<main class="container-fluid my-4" id="main"', "<footer"):
+        assert landmark in html
+    assert "navbar-toggler" not in html  # the bar has few enough items to never collapse
+    assert "bg-primary" not in html
+
+
+def test_whats_new_is_reachable_where_the_footer_is_hidden():
+    html = (TEMPLATES / "base.html").read_text(encoding="utf-8")
+    assert 'id="whats-new-menu-link"' in html
+    script = (STATIC / "js" / "whats_new.js").read_text(encoding="utf-8")
+    assert "whats-new-menu-link" in script
+    css = (STATIC / "css" / "theme.css").read_text(encoding="utf-8")
+    assert ".app-workspace .app-footer" in css
+    detail = (TEMPLATES / "storyboard_detail.html").read_text(encoding="utf-8")
+    assert 'class="app-workspace"' in detail
+
+
+@pytest.mark.parametrize("path", sorted(p for p in TEMPLATES.rglob("*.html")), ids=lambda p: p.name)
+def test_pages_use_one_product_name_and_say_project(path):
+    raw = path.read_text(encoding="utf-8")
+    assert "FilmColab.net" not in raw and "MarkdownFilm" not in raw
+    text = page_text(path)
+    assert not re.search(r"\bstoryboards\b", text, flags=re.I), (
+        f"{path.name}: a piece of work is a project; Storyboard is the name of the shots pane"
+    )
+
+
+@pytest.mark.parametrize("name", ["storyboards.js", "storyboard_detail.js", "app.js", "project_actions.js",
+                                  "project_folders.js", "teleprompter.js"])
+def test_messages_say_project(name):
+    script = (STATIC / "js" / name).read_text(encoding="utf-8")
+    messages = re.findall(r"show(?:FlashMessage|Toast|Alert)\(\s*([`'\"])(.*?)\1", script, flags=re.S)
+    wrong = [m[1] for m in messages if re.search(r"storyboard", m[1], flags=re.I)]
+    assert wrong == [], f"{name}: say project in messages: {wrong}"
+
+
+# --- Themes (#181) ----------------------------------------------------------
+
+def test_theme_is_set_before_the_stylesheets_load():
+    html = (TEMPLATES / "base.html").read_text(encoding="utf-8")
+    assert html.index("/js/theme.js") < html.index("bootstrap.min.css")
+    head = html[:html.index("</head>")]
+    script = re.search(r"<script[^>]*theme\.js[^>]*>", head).group(0)
+    assert "defer" not in script and "async" not in script
+
+
+def test_account_menu_offers_light_dark_and_system():
+    html = (TEMPLATES / "base.html").read_text(encoding="utf-8")
+    assert re.findall(r'data-theme-choice="(\w+)"', html) == ["light", "dark", "system"]
+
+
+def test_teleprompter_keeps_its_own_dark_surface():
+    html = (TEMPLATES / "teleprompter.html").read_text(encoding="utf-8")
+    assert "theme.js" not in html and "data-theme" not in html
+
+
+# --- Dialogs (#184) ---------------------------------------------------------
+
+BROWSER_BOX = re.compile(r"(?:^|[^.\w])(alert|confirm|prompt)\(")
+
+
+@pytest.mark.parametrize(
+    "path",
+    sorted([*(STATIC / "js").glob("*.js"), *TEMPLATES.rglob("*.html")]),
+    ids=lambda p: p.name,
+)
+def test_no_browser_alert_confirm_or_prompt(path):
+    found = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if BROWSER_BOX.search(line)]
+    assert found == [], f"{path.name}: use askConfirm, askText or showUndoToast (dialogs.js): {found}"
+
+
+def test_every_page_loads_the_dialogs():
+    html = (TEMPLATES / "base.html").read_text(encoding="utf-8")
+    assert html.index("/js/app.js") < html.index("/js/dialogs.js")

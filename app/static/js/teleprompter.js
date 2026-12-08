@@ -183,7 +183,7 @@ async function loadDialogue(keepShotId = null) {
         if (scenes.length === 0) {
             document.getElementById('teleprompter-content').innerHTML = `
                 <div class="dialogue-line">
-                    <div class="dialogue-text">No dialogue found in this storyboard.</div>
+                    <div class="dialogue-text">No dialogue found in this project.</div>
                 </div>
             `;
             return;

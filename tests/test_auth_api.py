@@ -190,6 +190,29 @@ class TestCurrentUser:
         assert data["full_name"] == "Updated Name"
         assert data["email"] == "updated@example.com"
     
+    def test_theme_is_unset_until_chosen(self, client, auth_headers):
+        """A new account has no theme: the page follows the device."""
+        response = client.get("/api/auth/me", headers=auth_headers)
+
+        assert response.json()["theme"] is None
+
+    @pytest.mark.parametrize("theme", ["light", "dark", "system"])
+    def test_update_theme(self, client, auth_headers, theme):
+        """The theme picked in the account menu is saved on the profile."""
+        response = client.put("/api/auth/me", headers=auth_headers, json={"theme": theme})
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["theme"] == theme
+        me = client.get("/api/auth/me", headers=auth_headers).json()
+        assert me["theme"] == theme
+        assert me["full_name"] == "Test User"
+
+    def test_update_theme_rejects_unknown_values(self, client, auth_headers):
+        """Only light, dark and system are themes."""
+        response = client.put("/api/auth/me", headers=auth_headers, json={"theme": "sepia"})
+
+        assert response.status_code == 422
+
     def test_update_user_duplicate_email(self, client, auth_headers, db):
         """Test updating user with duplicate email."""
         # Create another user

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Profile - FilmColab.net{% endblock %}
+{% block title %}Profile - FilmColab{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
@@ -61,11 +61,11 @@
                         </div>
                     </div>
                     <div class="row mb-3">
-                        <div class="col-sm-3"><strong>Storyboards</strong></div>
+                        <div class="col-sm-3"><strong>Projects</strong></div>
                         <div class="col-sm-9" id="profile-storyboard-limit">1 of 1 used</div>
                     </div>
                     <div class="mt-3">
-                        <a href="/billing" class="btn btn-outline-primary">
+                        <a href="/billing" class="btn btn-light">
                             <i class="bi bi-arrow-up-circle"></i> Upgrade Plan
                         </a>
                     </div>
@@ -102,7 +102,7 @@
                 <div class="card-body">
                     <p class="text-muted small">
                         Tokens let tools such as the FilmColab MCP server for Claude work with your
-                        storyboards without your password. A token can do anything you can, except
+                        projects without your password. A token can do anything you can, except
                         manage tokens.
                     </p>
                     <form id="api-token-form" class="row g-2 align-items-end mb-3">
@@ -122,7 +122,7 @@
                         <div class="input-group">
                             <input type="text" class="form-control font-monospace" id="api-token-value" readonly
                                    aria-label="New API token">
-                            <button type="button" class="btn btn-outline-secondary" id="api-token-copy">
+                            <button type="button" class="btn btn-light" id="api-token-copy">
                                 <i class="bi bi-clipboard"></i> Copy
                             </button>
                         </div>
@@ -191,10 +191,13 @@ async function loadProfile() {
         planBadge.textContent = planType.charAt(0).toUpperCase() + planType.slice(1);
         planBadge.className = `badge ${planColors[planType] || 'bg-secondary'}`;
 
-        // Storyboard limits
+        // Project limits
+        const planLimitText = (limit) => limit === 'Unlimited'
+            ? 'Unlimited projects'
+            : `${limit} ${limit === 1 ? 'project' : 'projects'}`;
         const limits = { free: 1, premium: 10, pro: 'Unlimited' };
         document.getElementById('profile-storyboard-limit').textContent =
-            `Limit: ${limits[planType] || 1} storyboard(s)`;
+            planLimitText(limits[planType] || 1);
 
         // Edit form
         document.getElementById('edit-fullname').value = user.full_name || '';

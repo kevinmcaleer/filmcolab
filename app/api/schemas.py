@@ -2,7 +2,7 @@
 Pydantic schemas for API request/response validation.
 """
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -31,6 +31,7 @@ class UserResponse(UserBase):
     is_active: bool
     is_verified: bool
     created_at: datetime
+    theme: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -41,6 +42,7 @@ class UserUpdate(BaseModel):
     email: Optional[EmailStr] = None
     full_name: Optional[str] = None
     password: Optional[str] = Field(None, min_length=8, max_length=100)
+    theme: Optional[Literal["light", "dark", "system"]] = None
 
 
 # Token Schemas

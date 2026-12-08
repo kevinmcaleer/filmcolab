@@ -54,15 +54,20 @@ async def check_storyboard_limit(user: User, db: Session) -> None:
         if storyboard_count >= settings.FREE_STORYBOARD_LIMIT:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Free account limited to {settings.FREE_STORYBOARD_LIMIT} storyboard(s). Upgrade to create more."
+                detail=f"Free account limited to {plural_projects(settings.FREE_STORYBOARD_LIMIT)}. Upgrade to create more."
             )
     elif account.account_type == AccountType.PREMIUM:
         if settings.PREMIUM_STORYBOARD_LIMIT > 0 and storyboard_count >= settings.PREMIUM_STORYBOARD_LIMIT:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Premium account limited to {settings.PREMIUM_STORYBOARD_LIMIT} storyboards. Upgrade to Pro for unlimited."
+                detail=f"Premium account limited to {plural_projects(settings.PREMIUM_STORYBOARD_LIMIT)}. Upgrade to Pro for unlimited."
             )
     # Pro account has unlimited storyboards
+
+
+def plural_projects(count: int) -> str:
+    """'1 project' or '10 projects', for messages about plan limits."""
+    return f"{count} {'project' if count == 1 else 'projects'}"
 
 
 def get_storyboard_role(
@@ -136,7 +141,7 @@ async def get_user_storyboard(
     if not storyboard:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Storyboard not found"
+            detail="Project not found"
         )
     
     role = get_storyboard_role(storyboard, user, db)
@@ -257,11 +262,11 @@ async def list_storyboards(
     if account and account.account_type == AccountType.FREE:
         limit = settings.FREE_STORYBOARD_LIMIT
         can_create = owned_count < limit
-        upgrade_message = "Upgrade to Premium for more storyboards" if not can_create else None
+        upgrade_message = "Upgrade to Premium for more projects" if not can_create else None
     elif account and account.account_type == AccountType.PREMIUM:
         limit = settings.PREMIUM_STORYBOARD_LIMIT if settings.PREMIUM_STORYBOARD_LIMIT > 0 else -1
         can_create = limit == -1 or owned_count < limit
-        upgrade_message = "Upgrade to Pro for unlimited storyboards" if not can_create else None
+        upgrade_message = "Upgrade to Pro for unlimited projects" if not can_create else None
     else:  # PRO or no account
         limit = -1  # Unlimited
         can_create = True

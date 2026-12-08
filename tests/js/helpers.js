@@ -56,4 +56,38 @@ async function loadPage({ template, context = {}, scripts, stubs = {}, setup = (
     return window;
 }
 
-module.exports = { loadPage, renderTemplate, readStaticScript };
+// A stand-in for Bootstrap's modal: show and hide happen at once and fire the
+// events the page listens for.
+function fakeBootstrap(window) {
+    const instances = new Map();
+    const instanceFor = (element) => {
+        if (!instances.has(element)) {
+            instances.set(element, {
+                show() {
+                    element.classList.add('show');
+                    element.dispatchEvent(new window.Event('shown.bs.modal'));
+                },
+                hide() {
+                    element.classList.remove('show');
+                    element.dispatchEvent(new window.Event('hidden.bs.modal'));
+                },
+            });
+        }
+        return instances.get(element);
+    };
+    window.document.addEventListener('click', (event) => {
+        const dismiss = event.target.closest('[data-bs-dismiss="modal"]');
+        if (dismiss) instanceFor(dismiss.closest('.modal')).hide();
+    });
+    return {
+        Modal: {
+            getOrCreateInstance: instanceFor,
+            getInstance: (element) => instances.get(element) || null,
+        },
+    };
+}
+
+// Lets promise chains and zero-delay timers run
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+module.exports = { loadPage, renderTemplate, readStaticScript, fakeBootstrap, settle };

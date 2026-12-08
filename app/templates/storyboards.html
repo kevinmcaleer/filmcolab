@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}My Storyboards - FilmColab.net{% endblock %}
+{% block title %}Projects - FilmColab{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', path='/css/storyboards.css') }}?v={{ app_version }}">
@@ -9,7 +9,7 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
-        <h1><i class="bi bi-collection"></i> My Storyboards</h1>
+        <h1 class="page-title">Projects</h1>
         <div id="plan-info" class="text-muted small" style="display: none;">
             <span id="plan-count"></span>
         </div>
@@ -20,7 +20,7 @@
             <label class="form-check-label small" for="show-archived">Show archived</label>
         </div>
         <a href="/storyboards/new" class="btn btn-primary" id="new-storyboard-btn">
-            <i class="bi bi-plus-circle"></i> New Storyboard
+            <i class="bi bi-plus-circle"></i> New project
         </a>
         <div id="plan-limit-message" class="text-warning small mt-1" style="display: none;"></div>
     </div>
@@ -30,10 +30,10 @@
     <!-- Folder tree: folders with their projects, beside the card grid -->
     <aside class="folder-panel" id="folder-panel" aria-label="Folders">
         <div class="folder-panel-header">
-            <button class="btn btn-sm btn-outline-secondary" id="folder-panel-toggle" onclick="toggleFolderPanel()" title="Show or hide folders" aria-expanded="true">
+            <button class="btn btn-light" id="folder-panel-toggle" onclick="toggleFolderPanel()" title="Show or hide folders" aria-expanded="true" aria-label="Show or hide folders">
                 <i class="bi bi-layout-sidebar"></i>
             </button>
-            <button class="btn btn-sm btn-outline-primary folder-panel-body" id="new-folder-btn" onclick="startNewFolder()">
+            <button class="btn btn-light folder-panel-body" id="new-folder-btn" onclick="startNewFolder()">
                 <i class="bi bi-folder-plus"></i> New folder
             </button>
         </div>
@@ -55,8 +55,8 @@
 
         <div id="storyboards-empty" class="text-center my-5" style="display: none;">
             <i class="bi bi-inbox" style="font-size: 4rem; color: #ccc;"></i>
-            <p class="text-muted mt-3">You don't have any storyboards yet.</p>
-            <a href="/storyboards/new" class="btn btn-primary">Create Your First Storyboard</a>
+            <p class="text-muted mt-3">You don't have any projects yet.</p>
+            <a href="/storyboards/new" class="btn btn-primary">Create your first project</a>
         </div>
 
         <p class="text-muted my-5 text-center" id="folder-empty" style="display: none;">
@@ -78,7 +78,7 @@
                 <select class="form-select" id="move-project-folder"></select>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-primary" id="move-project-confirm">Move</button>
             </div>
         </div>
@@ -98,7 +98,7 @@
                 No projects are deleted: the projects inside move back to <em>All projects</em>.</p>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-danger" id="delete-folder-confirm"><i class="bi bi-trash"></i> Delete folder</button>
             </div>
         </div>
@@ -110,7 +110,7 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Create New Storyboard</h5>
+                <h5 class="modal-title">New project</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form id="create-storyboard-form">
@@ -125,7 +125,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary">Create</button>
                 </div>
             </form>

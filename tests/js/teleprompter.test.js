@@ -207,7 +207,7 @@ describe('connection', () => {
         assert.equal(FakeWebSocket.last.url, 'ws://localhost/ws/teleprompter/42?token=test-token');
     });
 
-    for (const [code, reason] of [[4001, 'Not signed in'], [4003, 'Access denied'], [4004, 'Storyboard not found']]) {
+    for (const [code, reason] of [[4001, 'Not signed in'], [4003, 'Access denied'], [4004, 'Project not found']]) {
         test(`stops reconnecting and shows "${reason}" after close code ${code}`, () => {
             window.connectWebSocket();
             FakeWebSocket.last.onclose({ code, reason: '' });

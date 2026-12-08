@@ -1039,3 +1039,38 @@ may only shrink; new files start at zero.
 six type styles; nothing is under 11px), page-level `z-index` values use the new
 `--fc-layer-*` tokens, and the phone breakpoint is 767.98px throughout. A test
 keeps it that way.
+
+**Buttons (#182).** Four kinds at one size: `btn-primary` (one per view),
+`btn-light` (quiet; pressed toggles add `.active` and `aria-pressed`),
+`btn-danger`/`btn-outline-danger` and `btn-link`. The other Bootstrap variants
+and `btn-sm`/`btn-lg` are gone from templates and JS, icon-only buttons are
+named, and `tests/test_design_rules.py` enforces all three.
+
+**Dark theme (#181).** `app/static/js/theme.js` loads in `<head>` and sets
+`data-theme` (and Bootstrap's `data-bs-theme`) on `<html>` before first paint:
+the saved choice, else the device's `prefers-color-scheme`. The account menu
+offers Light, Dark and System; the choice is kept in `localStorage`
+(`filmcolab.theme`) and on the profile (`users.theme`, set through
+`PUT /api/auth/me`), and a browser with no choice adopts the profile's.
+`storyboard.css` now holds no literal colours, so the project page follows the
+theme; the playhead and current script line use the accent. The teleprompter
+does not load `theme.js` and keeps its own dark surface.
+
+**App shell and naming (#183).** One 46px top bar on every page (`.app-bar`:
+brand, Projects, account menu) with `<header>`, `<nav>`, `<main id="main">` and
+a skip link; it no longer collapses, so there is no hamburger. The footer is
+one quiet line (`.app-footer`) and is hidden on the project page
+(`body.app-workspace`), where What's new sits in the account menu. The product
+is "FilmColab" everywhere, and a piece of work is a "project" in every label
+and message ("Storyboard" names the shots pane only); code, routes and the
+database keep `storyboard`.
+
+**Dialogs and Undo (#184).** No script calls the browser's `alert`, `confirm`
+or `prompt` any more (a test guards it). `app/static/js/dialogs.js` gives
+`askConfirm`, `askText` and `showUndoToast`. A new scene or shot is created at
+once with a starting title and named in place (`renameInPlace`); a rename in
+progress survives the cards being redrawn. Deleting a shot, an empty scene, a
+comment or an unused character hides it at once and shows an Undo toast; the
+server delete runs when the toast times out or the page closes. A scene with
+shots, a character who speaks in the script and an API token ask first, and
+the dialog says what will go ("Delete scene 2 and its 3 shots?").

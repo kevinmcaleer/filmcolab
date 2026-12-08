@@ -49,7 +49,7 @@ async function loadStoryboard() {
         if (sidebarState.open && sidebarState.tab === 'notes') loadNotes();
     } catch (error) {
         console.error('Failed to load storyboard:', error);
-        showFlashMessage('Failed to load storyboard', 'danger');
+        showFlashMessage('Failed to load project', 'danger');
     }
 }
 
@@ -86,7 +86,7 @@ async function loadCards(forceUpdateMarkdown = false) {
     try {
         // Load hierarchical structure (scenes with shots)
         const response = await apiRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
-        scenes = response.scenes || [];
+        scenes = withoutPendingCardDeletes(response.scenes || []);
 
         cards = flattenScenes(scenes);
 
@@ -138,6 +138,7 @@ function getSceneBoldColor(sceneIndex) {
 // Render swimlanes (continuous flow: shots wrap freely, scene markers inline)
 function renderSwimlanes() {
     const container = document.getElementById('scenes-container');
+    const rename = suspendRename();
     container.innerHTML = '';
 
     // Destroy existing Sortable instances
@@ -179,6 +180,7 @@ function renderSwimlanes() {
     // Initialize Sortable for shots within each scene group
     initializeSwimlanesSortable();
     updateStoryboardShotHighlight();
+    resumeRename(rename);
 }
 
 // Create a scene marker element (vertical line with title above)
@@ -193,8 +195,8 @@ function createSceneMarkerElement(scene, number) {
         </span>
         <div class="scene-marker-line" onclick="scrollMarkdownToScene(${scene.id})" style="cursor:pointer" title="Scroll to scene in editor"></div>
         <div class="scene-marker-actions">
-            <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); editCard(${scene.id})" title="Edit scene"><i class="bi bi-pencil"></i></button>
-            <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); deleteScene(${scene.id})" title="Delete scene"><i class="bi bi-trash"></i></button>
+            <button class="btn btn-light" onclick="event.stopPropagation(); editCard(${scene.id})" title="Edit scene" aria-label="Edit scene"><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-light" onclick="event.stopPropagation(); deleteScene(${scene.id})" title="Delete scene" aria-label="Delete scene"><i class="bi bi-trash"></i></button>
         </div>
     `;
 
@@ -217,9 +219,9 @@ function createShotCardHTML(shot, number) {
                 <img src="${placeholderUrl}" alt="Shot ${number}" loading="lazy">
                 <div class="shot-card-overlay">
                     ${missingCameraDir ? '<span class="shot-warning-badge" title="Missing ! marker"><i class="bi bi-exclamation-triangle"></i></span>' : ''}
-                    <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); editCard(${shot.id})" title="Edit"><i class="bi bi-pencil"></i></button>
-                    <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); editCardThumbnail(${shot.id})" title="Edit thumbnail" aria-label="Edit thumbnail"><i class="bi bi-image"></i></button>
-                    <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); deleteCardDirect(${shot.id})" title="Delete"><i class="bi bi-trash"></i></button>
+                    <button class="btn btn-light" onclick="event.stopPropagation(); editCard(${shot.id})" title="Edit" aria-label="Edit"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-light" onclick="event.stopPropagation(); editCardThumbnail(${shot.id})" title="Edit thumbnail" aria-label="Edit thumbnail"><i class="bi bi-image"></i></button>
+                    <button class="btn btn-light" onclick="event.stopPropagation(); deleteCardDirect(${shot.id})" title="Delete" aria-label="Delete"><i class="bi bi-trash"></i></button>
                 </div>
             </div>
             <div class="shot-card-title">${escapeHtml(shot.title)}</div>
@@ -243,15 +245,90 @@ function shotDurationHTML(shot) {
         + `<i class="bi bi-clock"></i> ${formatDuration(DEFAULT_SHOT_SECONDS)}</span>`;
 }
 
-// Edit scene title inline
+// Name a scene or shot where it sits: a field over its label. Enter, or
+// leaving the field, saves; Esc keeps the old name.
+function renameInPlace(anchor, currentTitle, label, onSave) {
+    if (!anchor || anchor.querySelector('.inline-rename')) return null;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'form-control inline-rename';
+    input.value = currentTitle;
+    input.setAttribute('aria-label', label);
+
+    let done = false;
+    const finish = (save) => {
+        // A re-render took the field away to put it back (suspendRename)
+        if (done || input.dataset.suspended) return;
+        done = true;
+        const title = input.value.trim();
+        input.remove();
+        anchor.classList.remove('renaming');
+        if (save && title && title !== currentTitle) onSave(title);
+    };
+    input.addEventListener('keydown', (event) => {
+        event.stopPropagation();
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            finish(true);
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            finish(false);
+        }
+    });
+    input.addEventListener('blur', () => finish(true));
+    // The card under the field opens or drags on a click: keep those away from it
+    for (const type of ['click', 'mousedown', 'pointerdown', 'touchstart']) {
+        input.addEventListener(type, (event) => event.stopPropagation());
+    }
+
+    anchor.classList.add('renaming');
+    anchor.appendChild(input);
+    input.focus();
+    input.select();
+    return input;
+}
+
+// Edit a scene's title on its marker
 function editSceneTitle(sceneId) {
     const scene = scenes.find(s => s.id === sceneId);
-    if (!scene) return;
+    if (!scene) return null;
+    const marker = document.querySelector(`.scene-marker[data-scene-id="${sceneId}"]`);
+    const input = renameInPlace(marker, scene.title, 'Scene title', (title) => updateCardTitle(sceneId, title));
+    if (input) Object.assign(input.dataset, { renameKind: 'scene', renameId: sceneId });
+    return input;
+}
 
-    const newTitle = prompt('Scene title:', scene.title);
-    if (newTitle === null || newTitle.trim() === '' || newTitle === scene.title) return;
+// Edit a shot's title on its card
+function editShotTitle(shotId) {
+    const shot = cards.find(c => c.id === shotId);
+    if (!shot) return null;
+    const titleEl = document.querySelector(`.shot-card[data-card-id="${shotId}"] .shot-card-title`);
+    const input = renameInPlace(titleEl, shot.title, 'Shot title', (title) => updateCardTitle(shotId, title));
+    if (input) Object.assign(input.dataset, { renameKind: 'shot', renameId: shotId });
+    return input;
+}
 
-    updateCardTitle(sceneId, newTitle.trim());
+// The cards are redrawn whenever they reload (a collaborator's change, or the
+// echo of your own). A title being typed is lifted out first and put back after.
+function suspendRename() {
+    const input = document.querySelector('#scenes-container .inline-rename');
+    if (!input) return null;
+    input.dataset.suspended = 'true';
+    return {
+        kind: input.dataset.renameKind,
+        id: Number(input.dataset.renameId),
+        value: input.value,
+        start: input.selectionStart,
+        end: input.selectionEnd,
+    };
+}
+
+function resumeRename(rename) {
+    if (!rename) return;
+    const input = rename.kind === 'scene' ? editSceneTitle(rename.id) : editShotTitle(rename.id);
+    if (!input) return;
+    input.value = rename.value;
+    input.setSelectionRange(rename.start, rename.end);
 }
 
 // Update card title via API
@@ -268,21 +345,23 @@ async function updateCardTitle(cardId, newTitle) {
     }
 }
 
-// Add new scene from button
-async function addSceneFromButton() {
-    const title = prompt('Scene title:', 'INT. NEW SCENE - DAY');
-    if (title === null || title.trim() === '') return;
+// What a new scene or shot is called until it is renamed
+const NEW_SCENE_TITLE = 'INT. NEW SCENE - DAY';
+const NEW_SHOT_TITLE = 'WIDE SHOT';
 
+// Add new scene from button
+// The scene appears at once with a starting title, ready to be renamed in place
+async function addSceneFromButton() {
     try {
-        await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
+        const created = await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
             method: 'POST',
             body: JSON.stringify({
-                title: title.trim(),
+                title: NEW_SCENE_TITLE,
                 card_type: 'scene'
             })
         });
         await loadCards(true);
-        showFlashMessage('Scene created', 'success');
+        if (created && created.id) editSceneTitle(created.id);
     } catch (error) {
         console.error('Failed to create scene:', error);
         showFlashMessage('Failed to create scene', 'danger');
@@ -291,52 +370,90 @@ async function addSceneFromButton() {
 
 // Add shot to a specific scene
 async function addShotToScene(sceneId) {
-    const title = prompt('Shot title:', 'WIDE SHOT');
-    if (title === null || title.trim() === '') return;
-
     try {
-        await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
+        const created = await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
             method: 'POST',
             body: JSON.stringify({
-                title: title.trim(),
+                title: NEW_SHOT_TITLE,
                 card_type: 'shot',
                 parent_card_id: sceneId
             })
         });
         await loadCards(true);
-        showFlashMessage('Shot created', 'success');
+        if (created && created.id) editShotTitle(created.id);
     } catch (error) {
         console.error('Failed to create shot:', error);
         showFlashMessage('Failed to create shot', 'danger');
     }
 }
 
-// Delete scene and all its shots
+// Cards being deleted behind an Undo toast: hidden here, still on the server
+const pendingCardDeletes = new Set();
+
+function withoutPendingCardDeletes(sceneList) {
+    if (!pendingCardDeletes.size) return sceneList;
+    return sceneList
+        .filter(scene => !pendingCardDeletes.has(scene.id))
+        .map(scene => ({ ...scene, shots: (scene.shots || []).filter(shot => !pendingCardDeletes.has(shot.id)) }));
+}
+
+async function deleteCardsNow(cardIds) {
+    for (const cardId of cardIds) {
+        await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}`, {
+            method: 'DELETE',
+            keepalive: true
+        });
+    }
+}
+
+// The cards go at once, with Undo for a few seconds. They are deleted on the
+// server when the toast times out; Undo only has to show them again.
+async function deleteCardsWithUndo(cardIds, message) {
+    cardIds.forEach(id => pendingCardDeletes.add(id));
+    const forget = () => cardIds.forEach(id => pendingCardDeletes.delete(id));
+    showUndoToast(message, {
+        undo: async () => {
+            forget();
+            await loadCards(true);
+        },
+        commit: async () => {
+            try {
+                await deleteCardsNow(cardIds);
+            } catch (error) {
+                console.error('Failed to delete card:', error);
+                showFlashMessage('Failed to delete card', 'danger');
+            }
+            forget();
+            await loadCards(true);
+        },
+    });
+    await loadCards(true);
+}
+
+// Delete a scene. One with shots asks first, and says how many go with it.
 async function deleteScene(sceneId) {
     const scene = scenes.find(s => s.id === sceneId);
     if (!scene) return;
 
-    const shotCount = (scene.shots || []).length;
-    const message = shotCount > 0
-        ? `Delete scene "${scene.title}" and its ${shotCount} shot(s)? This cannot be undone.`
-        : `Delete scene "${scene.title}"? This cannot be undone.`;
+    const shotIds = (scene.shots || []).map(shot => shot.id);
+    if (shotIds.length === 0) {
+        await deleteCardsWithUndo([sceneId], 'Scene deleted');
+        return;
+    }
 
-    if (!confirm(message)) return;
+    const number = scenes.indexOf(scene) + 1;
+    const shots = shotIds.length === 1 ? '1 shot' : `${shotIds.length} shots`;
+    const confirmed = await askConfirm({
+        title: `Delete scene ${number} and its ${shots}?`,
+        body: scene.title,
+        confirmLabel: 'Delete scene',
+    });
+    if (!confirmed) return;
 
     try {
-        // Delete all shots first
-        for (const shot of (scene.shots || [])) {
-            await apiRequest(`/api/storyboards/${storyboardId}/cards/${shot.id}`, {
-                method: 'DELETE'
-            });
-        }
-        // Then delete the scene
-        await apiRequest(`/api/storyboards/${storyboardId}/cards/${sceneId}`, {
-            method: 'DELETE'
-        });
-
+        // Shots first, then the scene
+        await deleteCardsNow([...shotIds, sceneId]);
         await loadCards(true);
-        showFlashMessage('Scene deleted', 'success');
     } catch (error) {
         console.error('Failed to delete scene:', error);
         showFlashMessage('Failed to delete scene', 'danger');
@@ -420,24 +537,9 @@ async function handleShotReorder(evt, originalSceneId) {
     }
 }
 
-// Delete card directly from card view with confirmation
-async function deleteCardDirect(cardId) {
-    if (!confirm('Are you sure you want to delete this card? This action cannot be undone.')) {
-        return;
-    }
-
-    try {
-        await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}`, {
-            method: 'DELETE'
-        });
-
-        // Reload full hierarchical structure and update markdown
-        await loadCards(true);
-        showFlashMessage('Card deleted', 'success');
-    } catch (error) {
-        console.error('Failed to delete card:', error);
-        showFlashMessage('Failed to delete card', 'danger');
-    }
+// Delete a shot from its card: it goes at once, with Undo
+function deleteCardDirect(cardId) {
+    return deleteCardsWithUndo([cardId], 'Shot deleted');
 }
 
 // Shot types cache
@@ -592,30 +694,19 @@ document.getElementById('card-editor-form')?.addEventListener('submit', async (e
     }
 });
 
-// Delete card
+// Delete the card open in the editor. A scene with shots asks first (deleteScene).
 async function deleteCard() {
-    const cardId = document.getElementById('card-id').value;
+    const cardId = Number(document.getElementById('card-id').value);
     if (!cardId) return;
-    
-    if (!confirm('Are you sure you want to delete this card?')) {
+
+    await closeModalFirst(document.getElementById('cardEditorModal'));
+
+    const scene = scenes.find(s => s.id === cardId);
+    if (scene) {
+        await deleteScene(cardId);
         return;
     }
-    
-    try {
-        await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}`, {
-            method: 'DELETE'
-        });
-        
-        showFlashMessage('Card deleted successfully', 'success');
-        
-        const modal = bootstrap.Modal.getInstance(document.getElementById('cardEditorModal'));
-        modal.hide();
-        
-        await loadCards();
-    } catch (error) {
-        console.error('Failed to delete card:', error);
-        showFlashMessage('Failed to delete card', 'danger');
-    }
+    await deleteCardsWithUndo([cardId], 'Shot deleted');
 }
 
 // Storyboard actions
@@ -1226,7 +1317,7 @@ async function syncMarkdownToCardsRealtime() {
 
         // Reload cards in hierarchical format but don't update markdown (to avoid cursor jump)
         const response = await apiRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
-        scenes = response.scenes || [];
+        scenes = withoutPendingCardDeletes(response.scenes || []);
 
         cards = flattenScenes(scenes);
 
@@ -1276,7 +1367,7 @@ function highlightNewCards(startIndex) {
 // Convert cards to markdown format
 function cardsToMarkdown() {
     if (!cards || cards.length === 0) {
-        let markdown = `// Title: ${storyboard?.title || 'Untitled Storyboard'}\n`;
+        let markdown = `// Title: ${storyboard?.title || 'Untitled project'}\n`;
         // Include Resources section if characters exist
         if (characters && characters.length > 0) {
             markdown += generateResourcesSection();
@@ -1739,10 +1830,12 @@ function toggleEditorPane() {
         pane.style.width = '';
         divider.classList.remove('hidden');
         btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
     } else {
         pane.classList.add('hidden');
         divider.classList.add('hidden');
         btn.classList.remove('active');
+        btn.setAttribute('aria-pressed', 'false');
     }
 }
 
@@ -1863,10 +1956,12 @@ function toggleTimeline() {
     if (timelineVisible) {
         timeline.style.display = 'flex';
         btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
         updateTimeline();
     } else {
         timeline.style.display = 'none';
         btn.classList.remove('active');
+        btn.setAttribute('aria-pressed', 'false');
     }
 }
 
@@ -2472,7 +2567,7 @@ let lastMarkdownEditTime = 0; // Timestamp of last markdown edit
 async function loadCharacters(updateMarkdown = true) {
     try {
         const response = await apiRequest(`/api/storyboards/${storyboardId}/characters`);
-        characters = response.characters || [];
+        characters = (response.characters || []).filter(c => !pendingCharacterDeletes.has(c.id));
         renderCharacters();
 
         // Update Resources section in markdown
@@ -2611,30 +2706,68 @@ async function updateCharacter(event) {
     }
 }
 
-// Delete character
-async function deleteCharacter() {
-    const characterId = document.getElementById('edit-character-id').value;
-    if (!characterId) return;
+// Characters being deleted behind an Undo toast
+const pendingCharacterDeletes = new Set();
 
-    if (!confirm('Are you sure you want to delete this character?')) {
+// How many shots a character speaks in (an @NAME line in the shot's text)
+function characterShotCount(name) {
+    const cue = new RegExp(`^@${name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'im');
+    return cards.filter(card => card.card_type === 'shot' && cue.test(card.markdown_content || '')).length;
+}
+
+async function deleteCharacterNow(characterId) {
+    await apiRequest(`/api/storyboards/${storyboardId}/characters/${characterId}`, {
+        method: 'DELETE',
+        keepalive: true
+    });
+}
+
+// Delete the character open in the editor. One who speaks in the script asks
+// first; any other goes at once, with Undo.
+async function deleteCharacter() {
+    const characterId = Number(document.getElementById('edit-character-id').value);
+    if (!characterId) return;
+    const character = characters.find(c => c.id === characterId);
+    const name = character ? character.name : 'this character';
+
+    await closeModalFirst(document.getElementById('characterEditorModal'));
+
+    const uses = character ? characterShotCount(character.name) : 0;
+    if (uses > 0) {
+        const confirmed = await askConfirm({
+            title: `Delete ${name}?`,
+            body: `${name} speaks in ${uses === 1 ? '1 shot' : `${uses} shots`}. Those lines stay in the script.`,
+            confirmLabel: 'Delete character',
+        });
+        if (!confirmed) return;
+        try {
+            await deleteCharacterNow(characterId);
+        } catch (error) {
+            console.error('Failed to delete character:', error);
+            showFlashMessage('Failed to delete character', 'danger');
+        }
+        await loadCharacters();
         return;
     }
 
-    try {
-        await apiRequest(`/api/storyboards/${storyboardId}/characters/${characterId}`, {
-            method: 'DELETE'
-        });
-
-        showFlashMessage('Character deleted', 'success');
-
-        const modal = bootstrap.Modal.getInstance(document.getElementById('characterEditorModal'));
-        modal.hide();
-
-        await loadCharacters();
-    } catch (error) {
-        console.error('Failed to delete character:', error);
-        showFlashMessage('Failed to delete character', 'danger');
-    }
+    pendingCharacterDeletes.add(characterId);
+    showUndoToast('Character deleted', {
+        undo: async () => {
+            pendingCharacterDeletes.delete(characterId);
+            await loadCharacters();
+        },
+        commit: async () => {
+            try {
+                await deleteCharacterNow(characterId);
+            } catch (error) {
+                console.error('Failed to delete character:', error);
+                showFlashMessage('Failed to delete character', 'danger');
+            }
+            pendingCharacterDeletes.delete(characterId);
+            await loadCharacters();
+        },
+    });
+    await loadCharacters();
 }
 
 // ============================================
@@ -3432,7 +3565,7 @@ const COMMENT_STATUS_NOTES = {
 async function loadComments() {
     try {
         const response = await apiRequest(`/api/storyboards/${storyboardId}/comments`);
-        comments = (response && response.comments) || [];
+        comments = withoutPendingCommentDeletes((response && response.comments) || []);
     } catch (error) {
         console.error('Failed to load comments:', error);
         showFlashMessage('Failed to load comments', 'danger');
@@ -3585,14 +3718,14 @@ function renderCommentPin() {
     if (!el || !input) return;
     const pin = currentCommentPin();
     if (!pin) {
-        el.innerHTML = '<p class="comment-pin-hint small text-muted mb-2">Put the cursor on a word or line in the script, or select some text, to pin your comment to it. Otherwise it\'s on the whole storyboard.</p>';
+        el.innerHTML = '<p class="comment-pin-hint small text-muted mb-2">Put the cursor on a word or line in the script, or select some text, to pin your comment to it. Otherwise it\'s on the whole project.</p>';
         input.placeholder = 'Write a comment...';
         return;
     }
     const label = COMMENT_PIN_LABELS[pin.kind].toLowerCase();
     const kinds = commentPins.length > 1
         ? `<div class="btn-group btn-group-sm" role="group" aria-label="Pin the comment to">${commentPins.map(p => `
-            <button type="button" class="btn btn-outline-secondary${p === pin ? ' active' : ''}" aria-pressed="${p === pin}" data-pin-kind="${p.kind}" onclick="pickCommentPin('${p.kind}')">${COMMENT_PIN_LABELS[p.kind]}</button>`).join('')}
+            <button type="button" class="btn btn-light${p === pin ? ' active' : ''}" aria-pressed="${p === pin}" data-pin-kind="${p.kind}" onclick="pickCommentPin('${p.kind}')">${COMMENT_PIN_LABELS[p.kind]}</button>`).join('')}
            </div>`
         : `<span class="small text-muted">${label}</span>`;
     el.innerHTML = `
@@ -3667,7 +3800,7 @@ function createCommentThreadHTML(thread) {
         ? `<button type="button" class="comment-quote ${placed.status}" onclick="focusCommentThread(${thread.id})" title="${COMMENT_STATUS_NOTES[placed.status]}">
                ${escapeHtml(thread.quote)}${placed.status !== 'ok' ? ` <span class="badge text-bg-warning">${placed.status}</span>` : ''}
            </button>`
-        : '<div class="comment-scope small text-muted"><i class="bi bi-film"></i> Whole storyboard</div>';
+        : '<div class="comment-scope small text-muted"><i class="bi bi-film"></i> Whole project</div>';
     const replies = (thread.replies || []).map(createCommentItemHTML).join('');
     const resolvedNote = thread.resolved
         ? `<p class="small text-muted mb-1">Resolved${thread.resolved_by ? ` by ${escapeHtml(thread.resolved_by)}` : ''}</p>`
@@ -3685,7 +3818,7 @@ function createCommentThreadHTML(thread) {
             ${resolvedNote}
             <div class="comment-thread-actions">
                 ${replyForm}
-                <button type="button" class="btn btn-sm btn-link p-0" onclick="${thread.resolved ? 'reopenComment' : 'resolveComment'}(${thread.id})">
+                <button type="button" class="btn btn-link p-0" onclick="${thread.resolved ? 'reopenComment' : 'resolveComment'}(${thread.id})">
                     ${thread.resolved ? 'Reopen' : '<i class="bi bi-check2"></i> Resolve'}
                 </button>
             </div>
@@ -3707,10 +3840,10 @@ function createCommentItemHTML(comment) {
             </div>
             <div class="comment-content">${escapeHtml(comment.content)}</div>
             <div class="comment-actions">
-                <button class="btn btn-sm btn-link text-muted p-0 me-2" onclick="editComment(${comment.id})" title="Edit">
+                <button class="btn btn-link text-muted p-0 me-2" onclick="editComment(${comment.id})" title="Edit" aria-label="Edit">
                     <i class="bi bi-pencil"></i>
                 </button>
-                <button class="btn btn-sm btn-link text-muted p-0" onclick="deleteComment(${comment.id})" title="Delete">
+                <button class="btn btn-link text-muted p-0" onclick="deleteComment(${comment.id})" title="Delete" aria-label="Delete">
                     <i class="bi bi-trash"></i>
                 </button>
             </div>
@@ -3874,14 +4007,18 @@ async function editComment(commentId) {
     if (!found) return;
     const { comment } = found;
 
-    const newContent = prompt('Edit your comment:', comment.content);
-    if (newContent === null || !newContent.trim()) return;
-    if (newContent.trim() === comment.content) return;
+    const newContent = await askText({
+        title: 'Edit comment',
+        label: 'Comment',
+        value: comment.content,
+        multiline: true,
+    });
+    if (newContent === null || newContent === comment.content) return;
 
     try {
         const updated = await apiRequest(`/api/storyboards/${storyboardId}/comments/${commentId}`, {
             method: 'PUT',
-            body: JSON.stringify({ content: newContent.trim() })
+            body: JSON.stringify({ content: newContent })
         });
         if (updated) {
             comment.content = updated.content;
@@ -3894,29 +4031,47 @@ async function editComment(commentId) {
     }
 }
 
-// Delete comment; deleting a thread's first comment deletes the thread
-async function deleteComment(commentId) {
-    const found = findComment(commentId);
-    const what = found && !found.thread && (found.comment.replies || []).length
-        ? 'this comment and its replies' : 'this comment';
-    if (!confirm(`Are you sure you want to delete ${what}?`)) {
-        return;
-    }
+// Comments being deleted behind an Undo toast
+const pendingCommentDeletes = new Set();
 
-    try {
-        await apiRequest(`/api/storyboards/${storyboardId}/comments/${commentId}`, {
-            method: 'DELETE'
-        });
-        if (found && found.thread) {
-            found.thread.replies = found.thread.replies.filter(r => r.id !== commentId);
-        } else {
-            comments = comments.filter(t => t.id !== commentId);
-            commentPlacements.delete(commentId);
-        }
-        renderComments();
-        updateHighlight();
-    } catch (error) {
-        console.error('Failed to delete comment:', error);
-        showFlashMessage(error.message || 'Failed to delete comment', 'danger');
-    }
+function withoutPendingCommentDeletes(threads) {
+    if (!pendingCommentDeletes.size) return threads;
+    return threads
+        .filter(thread => !pendingCommentDeletes.has(thread.id))
+        .map(thread => ({ ...thread, replies: (thread.replies || []).filter(r => !pendingCommentDeletes.has(r.id)) }));
+}
+
+// Delete a comment: it goes at once, with Undo. Deleting a thread's first
+// comment deletes the thread.
+function deleteComment(commentId) {
+    const found = findComment(commentId);
+    if (!found) return;
+    const withReplies = !found.thread && (found.comment.replies || []).length > 0;
+
+    pendingCommentDeletes.add(commentId);
+    comments = withoutPendingCommentDeletes(comments);
+    commentPlacements.delete(commentId);
+    renderComments();
+    updateHighlight();
+
+    showUndoToast(withReplies ? 'Comment and its replies deleted' : 'Comment deleted', {
+        undo: async () => {
+            pendingCommentDeletes.delete(commentId);
+            await loadComments();
+        },
+        commit: async () => {
+            try {
+                await apiRequest(`/api/storyboards/${storyboardId}/comments/${commentId}`, {
+                    method: 'DELETE',
+                    keepalive: true
+                });
+                pendingCommentDeletes.delete(commentId);
+            } catch (error) {
+                console.error('Failed to delete comment:', error);
+                showFlashMessage(error.message || 'Failed to delete comment', 'danger');
+                pendingCommentDeletes.delete(commentId);
+                await loadComments();
+            }
+        },
+    });
 }
