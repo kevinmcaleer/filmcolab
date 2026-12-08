@@ -62,7 +62,7 @@
                                     </ul>
                                 </div>
                                 <div class="card-footer text-center">
-                                    <button class="btn btn-outline-secondary w-100" id="btn-free" disabled>Current Plan</button>
+                                    <button class="btn btn-light w-100" id="btn-free" disabled>Current Plan</button>
                                 </div>
                             </div>
                         </div>
@@ -112,7 +112,7 @@
                                     </ul>
                                 </div>
                                 <div class="card-footer text-center">
-                                    <button class="btn btn-warning w-100" id="btn-pro" onclick="upgradePlan('pro')">Upgrade</button>
+                                    <button class="btn btn-light w-100" id="btn-pro" onclick="upgradePlan('pro')">Upgrade</button>
                                 </div>
                             </div>
                         </div>
@@ -225,13 +225,13 @@ function updatePlanButtons(currentPlan) {
         if (plan === currentPlan) {
             btn.textContent = 'Current Plan';
             btn.disabled = true;
-            btn.className = 'btn btn-outline-secondary w-100';
+            btn.className = 'btn btn-light w-100';
             card.classList.add('border-2');
         } else if (plans.indexOf(plan) < plans.indexOf(currentPlan)) {
             // Downgrade
             btn.textContent = 'Downgrade';
             btn.disabled = false;
-            btn.className = 'btn btn-outline-secondary w-100';
+            btn.className = 'btn btn-light w-100';
         } else {
             // Upgrade
             btn.textContent = 'Upgrade';

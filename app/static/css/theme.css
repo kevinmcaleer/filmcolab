@@ -145,7 +145,9 @@ body {
     font-size: var(--fc-type-small-size);
 }
 
-/* --- Buttons --------------------------------------------------------------- */
+/* --- Buttons ---------------------------------------------------------------
+   Four kinds, one size: btn-primary (one per view), btn-light (quiet),
+   btn-danger and btn-outline-danger (deleting), btn-link. */
 .btn {
     --bs-btn-font-size: var(--fc-type-ui-size);
     --bs-btn-font-weight: var(--fc-type-ui-weight);
@@ -162,24 +164,8 @@ body {
     min-height: var(--fc-control);
 }
 
-.btn-sm {
-    --bs-btn-font-size: var(--fc-type-ui-size);
-    --bs-btn-padding-x: var(--fc-space-4);
-    --bs-btn-border-radius: var(--fc-radius-sm);
-    min-height: 28px;
-}
-
-.btn-lg {
-    --bs-btn-font-size: var(--fc-type-page-body-size);
-    --bs-btn-padding-x: var(--fc-space-8);
-    --bs-btn-border-radius: var(--fc-radius-md);
-    min-height: 38px;
-}
-
 /* The primary action: an accent fill */
-.btn-primary,
-.btn-success,
-.btn-warning {
+.btn-primary {
     --bs-btn-color: var(--fc-color-on-accent);
     --bs-btn-bg: var(--fc-color-accent);
     --bs-btn-border-color: var(--fc-color-accent);
@@ -196,28 +182,12 @@ body {
 }
 
 .btn-primary:hover,
-.btn-success:hover,
-.btn-warning:hover,
 .btn-danger:hover {
     filter: brightness(0.88);
 }
 
-.btn-outline-primary {
-    --bs-btn-color: var(--fc-color-accent);
-    --bs-btn-border-color: var(--fc-color-line);
-    --bs-btn-hover-color: var(--fc-color-accent);
-    --bs-btn-hover-bg: var(--fc-color-accent-soft);
-    --bs-btn-hover-border-color: var(--fc-color-accent-soft);
-    --bs-btn-active-color: var(--fc-color-accent);
-    --bs-btn-active-bg: var(--fc-color-accent-soft);
-    --bs-btn-active-border-color: var(--fc-color-accent-soft);
-    --bs-btn-disabled-color: var(--fc-color-accent);
-    --bs-btn-disabled-border-color: var(--fc-color-line);
-}
-
-/* Quiet buttons: ink on the surface, a hover fill; pressed is accent-soft */
-.btn-secondary,
-.btn-outline-secondary,
+/* Quiet buttons: ink on the surface, a hover fill. A pressed toggle
+   (.active with aria-pressed="true") is accent-soft with accent text. */
 .btn-light {
     --bs-btn-color: var(--fc-color-ink);
     --bs-btn-bg: var(--fc-color-bar);
@@ -231,6 +201,12 @@ body {
     --bs-btn-disabled-color: var(--fc-color-ink);
     --bs-btn-disabled-bg: var(--fc-color-bar);
     --bs-btn-disabled-border-color: var(--fc-color-line);
+}
+
+.btn-light[aria-pressed="true"] {
+    color: var(--fc-color-accent);
+    background-color: var(--fc-color-accent-soft);
+    border-color: var(--fc-color-accent-soft);
 }
 
 .btn-danger {

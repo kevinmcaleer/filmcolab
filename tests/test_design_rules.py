@@ -181,3 +181,47 @@ def test_text_pairs_hold_contrast(theme, text, ground):
     values = {t["name"]: build_tokens.value_for(t["value"], theme, first) for t in tokens["color"]["tokens"]}
     ratio = contrast(values[text], values[ground])
     assert ratio >= 4.5, f"{text} on {ground} is {ratio:.2f}:1 in {theme}: fix the token in the design system"
+
+
+# --- Buttons (#182) ---------------------------------------------------------
+
+RETIRED_BUTTON = re.compile(
+    r"\bbtn-(?:outline-)?(?:secondary|success|warning|info|dark)\b|\bbtn-outline-(?:primary|light)\b|\bbtn-(?:sm|lg)\b"
+)
+ICON_ONLY = re.compile(r"<(button|a)\b([^>]*)>\s*<i class=\"bi[^\"]*\"></i>\s*</\1>")
+# The teleprompter has its own controls until #191.
+BUTTON_RULES_EXEMPT = {"teleprompter.html", "teleprompter.js"}
+
+
+def markup_files():
+    files = templates() + sorted((STATIC / "js").glob("*.js"))
+    return [p for p in files if p.name not in BUTTON_RULES_EXEMPT and "email" not in p.parts]
+
+
+@pytest.mark.parametrize("path", markup_files(), ids=lambda p: p.name)
+def test_only_the_four_button_kinds_and_one_size(path):
+    found = RETIRED_BUTTON.findall(path.read_text(encoding="utf-8"))
+    assert found == [], f"{path.name}: use btn-primary, btn-light, btn-danger, btn-outline-danger or btn-link, at one size"
+
+
+@pytest.mark.parametrize("path", markup_files(), ids=lambda p: p.name)
+def test_icon_only_buttons_have_a_name(path):
+    unnamed = [m.group(2).strip() for m in ICON_ONLY.finditer(path.read_text(encoding="utf-8"))
+               if "aria-label" not in m.group(2)]
+    assert unnamed == [], f"{path.name}: icon-only buttons need an aria-label: {unnamed}"
+
+
+def test_storyboard_view_toggles_say_they_are_pressed():
+    html = (TEMPLATES / "storyboard_detail.html").read_text(encoding="utf-8")
+    for toggle in ("editor-toggle-btn", "timeline-toggle-btn"):
+        tag = re.search(r"<button[^>]*id=\"%s\"[^>]*>" % toggle, html).group(0)
+        assert 'aria-pressed="true"' in tag
+    script = (STATIC / "js" / "storyboard_detail.js").read_text(encoding="utf-8")
+    assert script.count("setAttribute('aria-pressed', 'true')") >= 2
+    assert script.count("setAttribute('aria-pressed', 'false')") >= 2
+
+
+def test_storyboard_page_has_one_primary_in_its_header_and_panes():
+    html = (TEMPLATES / "storyboard_detail.html").read_text(encoding="utf-8")
+    top = html[:html.index('id="cards-empty"')]
+    assert top.count("btn-primary") == 1  # Add scene

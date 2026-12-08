@@ -119,7 +119,7 @@
 - [x] #179 Tokens-only and contrast tests
 - [x] #180 Type, spacing, radius and shadow scales
 - [ ] #181 Dark theme and theme picker
-- [ ] #182 Buttons
+- [x] #182 Buttons
 - [ ] #183 App shell and naming
 - [ ] #184 Dialogs in place of browser prompt and confirm
 - [ ] #185 UI text pass

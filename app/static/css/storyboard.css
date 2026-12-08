@@ -974,18 +974,6 @@
     opacity: 1;
 }
 
-/* Toggle button active states */
-#characters-toggle-btn.active,
-#editor-toggle-btn.active,
-#script-toggle-btn.active,
-#lists-toggle-btn.active,
-#notes-toggle-btn.active,
-#comments-toggle-btn.active {
-    background-color: var(--fc-color-accent-soft);
-    border-color: var(--fc-color-accent-soft);
-    color: var(--fc-color-accent);
-}
-
 .script-container {
     flex: 1;
     display: flex;
@@ -1535,13 +1523,6 @@
     white-space: nowrap;
 }
 
-/* Timeline toggle button active state */
-#timeline-toggle-btn.active {
-    background-color: var(--fc-color-accent-soft);
-    border-color: var(--fc-color-accent-soft);
-    color: var(--fc-color-accent);
-}
-
 /* Responsive timeline */
 @media (max-width: 767.98px) {
     .mini-timeline {
@@ -1767,3 +1748,8 @@
 .slash-menu-item[aria-selected="true"] { background: #f1f3f5; }
 .slash-menu-divider { height: 1px; margin: 0.3rem 0.6rem; background: #dee2e6; }
 .slash-menu-empty { padding: 0.45rem 0.6rem; color: #6c757d; }
+
+/* Timeline zoom buttons sit in a dense column: 28px, as inside a row */
+.timeline-controls .btn {
+    min-height: calc(var(--fc-control) - var(--fc-space-2));
+}

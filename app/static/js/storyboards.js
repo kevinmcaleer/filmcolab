@@ -63,7 +63,7 @@ function updatePlanInfo(plan) {
     // Handle create button state
     if (!plan.can_create && newBtn) {
         newBtn.classList.remove('btn-primary');
-        newBtn.classList.add('btn-secondary', 'disabled');
+        newBtn.classList.add('btn-light', 'disabled');
         newBtn.removeAttribute('href');
         newBtn.style.pointerEvents = 'none';
 
@@ -100,16 +100,16 @@ function renderStoryboards() {
                             <i class="bi bi-calendar"></i> ${formatDate(sb.created_at)}
                         </small>
                         ${canManageProject(sb) ? `<div class="btn-group storyboard-actions">
-                            <button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); editStoryboardModal(${sb.id})" title="Rename" aria-label="Rename ${escapeHtml(sb.title)}">
+                            <button class="btn btn-light" onclick="event.stopPropagation(); editStoryboardModal(${sb.id})" title="Rename" aria-label="Rename ${escapeHtml(sb.title)}">
                                 <i class="bi bi-pencil"></i>
                             </button>
-                            <button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); openMoveProjectModal(${sb.id})" title="Move to folder" aria-label="Move ${escapeHtml(sb.title)} to a folder">
+                            <button class="btn btn-light" onclick="event.stopPropagation(); openMoveProjectModal(${sb.id})" title="Move to folder" aria-label="Move ${escapeHtml(sb.title)} to a folder">
                                 <i class="bi bi-folder-symlink"></i>
                             </button>
                             ${sb.archived_at
-                                ? `<button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); archiveStoryboard(${sb.id}, false)" title="Unarchive" aria-label="Unarchive ${escapeHtml(sb.title)}"><i class="bi bi-box-arrow-up"></i></button>`
-                                : `<button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); archiveStoryboard(${sb.id}, true)" title="Archive" aria-label="Archive ${escapeHtml(sb.title)}"><i class="bi bi-archive"></i></button>`}
-                            <button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation(); deleteStoryboardConfirm(${sb.id})" title="Delete" aria-label="Delete ${escapeHtml(sb.title)}">
+                                ? `<button class="btn btn-light" onclick="event.stopPropagation(); archiveStoryboard(${sb.id}, false)" title="Unarchive" aria-label="Unarchive ${escapeHtml(sb.title)}"><i class="bi bi-box-arrow-up"></i></button>`
+                                : `<button class="btn btn-light" onclick="event.stopPropagation(); archiveStoryboard(${sb.id}, true)" title="Archive" aria-label="Archive ${escapeHtml(sb.title)}"><i class="bi bi-archive"></i></button>`}
+                            <button class="btn btn-outline-danger" onclick="event.stopPropagation(); deleteStoryboardConfirm(${sb.id})" title="Delete" aria-label="Delete ${escapeHtml(sb.title)}">
                                 <i class="bi bi-trash"></i>
                             </button>
                         </div>` : `<span class="badge text-bg-light" title="Shared with you">${escapeHtml(sb.role || 'shared')}</span>`}

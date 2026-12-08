@@ -193,8 +193,8 @@ function createSceneMarkerElement(scene, number) {
         </span>
         <div class="scene-marker-line" onclick="scrollMarkdownToScene(${scene.id})" style="cursor:pointer" title="Scroll to scene in editor"></div>
         <div class="scene-marker-actions">
-            <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); editCard(${scene.id})" title="Edit scene"><i class="bi bi-pencil"></i></button>
-            <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); deleteScene(${scene.id})" title="Delete scene"><i class="bi bi-trash"></i></button>
+            <button class="btn btn-light" onclick="event.stopPropagation(); editCard(${scene.id})" title="Edit scene" aria-label="Edit scene"><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-light" onclick="event.stopPropagation(); deleteScene(${scene.id})" title="Delete scene" aria-label="Delete scene"><i class="bi bi-trash"></i></button>
         </div>
     `;
 
@@ -217,9 +217,9 @@ function createShotCardHTML(shot, number) {
                 <img src="${placeholderUrl}" alt="Shot ${number}" loading="lazy">
                 <div class="shot-card-overlay">
                     ${missingCameraDir ? '<span class="shot-warning-badge" title="Missing ! marker"><i class="bi bi-exclamation-triangle"></i></span>' : ''}
-                    <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); editCard(${shot.id})" title="Edit"><i class="bi bi-pencil"></i></button>
-                    <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); editCardThumbnail(${shot.id})" title="Edit thumbnail" aria-label="Edit thumbnail"><i class="bi bi-image"></i></button>
-                    <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); deleteCardDirect(${shot.id})" title="Delete"><i class="bi bi-trash"></i></button>
+                    <button class="btn btn-light" onclick="event.stopPropagation(); editCard(${shot.id})" title="Edit" aria-label="Edit"><i class="bi bi-pencil"></i></button>
+                    <button class="btn btn-light" onclick="event.stopPropagation(); editCardThumbnail(${shot.id})" title="Edit thumbnail" aria-label="Edit thumbnail"><i class="bi bi-image"></i></button>
+                    <button class="btn btn-light" onclick="event.stopPropagation(); deleteCardDirect(${shot.id})" title="Delete" aria-label="Delete"><i class="bi bi-trash"></i></button>
                 </div>
             </div>
             <div class="shot-card-title">${escapeHtml(shot.title)}</div>
@@ -1739,10 +1739,12 @@ function toggleEditorPane() {
         pane.style.width = '';
         divider.classList.remove('hidden');
         btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
     } else {
         pane.classList.add('hidden');
         divider.classList.add('hidden');
         btn.classList.remove('active');
+        btn.setAttribute('aria-pressed', 'false');
     }
 }
 
@@ -1863,10 +1865,12 @@ function toggleTimeline() {
     if (timelineVisible) {
         timeline.style.display = 'flex';
         btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
         updateTimeline();
     } else {
         timeline.style.display = 'none';
         btn.classList.remove('active');
+        btn.setAttribute('aria-pressed', 'false');
     }
 }
 
@@ -3592,7 +3596,7 @@ function renderCommentPin() {
     const label = COMMENT_PIN_LABELS[pin.kind].toLowerCase();
     const kinds = commentPins.length > 1
         ? `<div class="btn-group btn-group-sm" role="group" aria-label="Pin the comment to">${commentPins.map(p => `
-            <button type="button" class="btn btn-outline-secondary${p === pin ? ' active' : ''}" aria-pressed="${p === pin}" data-pin-kind="${p.kind}" onclick="pickCommentPin('${p.kind}')">${COMMENT_PIN_LABELS[p.kind]}</button>`).join('')}
+            <button type="button" class="btn btn-light${p === pin ? ' active' : ''}" aria-pressed="${p === pin}" data-pin-kind="${p.kind}" onclick="pickCommentPin('${p.kind}')">${COMMENT_PIN_LABELS[p.kind]}</button>`).join('')}
            </div>`
         : `<span class="small text-muted">${label}</span>`;
     el.innerHTML = `
@@ -3685,7 +3689,7 @@ function createCommentThreadHTML(thread) {
             ${resolvedNote}
             <div class="comment-thread-actions">
                 ${replyForm}
-                <button type="button" class="btn btn-sm btn-link p-0" onclick="${thread.resolved ? 'reopenComment' : 'resolveComment'}(${thread.id})">
+                <button type="button" class="btn btn-link p-0" onclick="${thread.resolved ? 'reopenComment' : 'resolveComment'}(${thread.id})">
                     ${thread.resolved ? 'Reopen' : '<i class="bi bi-check2"></i> Resolve'}
                 </button>
             </div>
@@ -3707,10 +3711,10 @@ function createCommentItemHTML(comment) {
             </div>
             <div class="comment-content">${escapeHtml(comment.content)}</div>
             <div class="comment-actions">
-                <button class="btn btn-sm btn-link text-muted p-0 me-2" onclick="editComment(${comment.id})" title="Edit">
+                <button class="btn btn-link text-muted p-0 me-2" onclick="editComment(${comment.id})" title="Edit" aria-label="Edit">
                     <i class="bi bi-pencil"></i>
                 </button>
-                <button class="btn btn-sm btn-link text-muted p-0" onclick="deleteComment(${comment.id})" title="Delete">
+                <button class="btn btn-link text-muted p-0" onclick="deleteComment(${comment.id})" title="Delete" aria-label="Delete">
                     <i class="bi bi-trash"></i>
                 </button>
             </div>

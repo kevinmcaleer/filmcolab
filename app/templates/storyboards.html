@@ -30,10 +30,10 @@
     <!-- Folder tree: folders with their projects, beside the card grid -->
     <aside class="folder-panel" id="folder-panel" aria-label="Folders">
         <div class="folder-panel-header">
-            <button class="btn btn-sm btn-outline-secondary" id="folder-panel-toggle" onclick="toggleFolderPanel()" title="Show or hide folders" aria-expanded="true">
+            <button class="btn btn-light" id="folder-panel-toggle" onclick="toggleFolderPanel()" title="Show or hide folders" aria-expanded="true" aria-label="Show or hide folders">
                 <i class="bi bi-layout-sidebar"></i>
             </button>
-            <button class="btn btn-sm btn-outline-primary folder-panel-body" id="new-folder-btn" onclick="startNewFolder()">
+            <button class="btn btn-light folder-panel-body" id="new-folder-btn" onclick="startNewFolder()">
                 <i class="bi bi-folder-plus"></i> New folder
             </button>
         </div>
@@ -78,7 +78,7 @@
                 <select class="form-select" id="move-project-folder"></select>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-primary" id="move-project-confirm">Move</button>
             </div>
         </div>
@@ -98,7 +98,7 @@
                 No projects are deleted: the projects inside move back to <em>All projects</em>.</p>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-danger" id="delete-folder-confirm"><i class="bi bi-trash"></i> Delete folder</button>
             </div>
         </div>
@@ -125,7 +125,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary">Create</button>
                 </div>
             </form>

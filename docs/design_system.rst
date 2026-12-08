@@ -49,9 +49,13 @@ take the design system's colours, radius, shadows and 32px control height.
 page's own stylesheets.
 
 - ``btn-primary`` is the one primary action of a view (an ``accent`` fill).
-- ``btn-outline-secondary``, ``btn-secondary`` and ``btn-light`` are quiet
-  buttons; with ``.active`` they are pressed (``accent-soft``).
-- ``btn-danger`` and ``btn-outline-danger`` are for deleting.
+- ``btn-light`` is every other button: quiet, with a hover fill. A toggle that
+  is on has ``.active`` and ``aria-pressed="true"`` and shows ``accent-soft``.
+- ``btn-danger`` and ``btn-outline-danger`` are for deleting; ``btn-link`` for
+  a link that must be a button.
+- One size: 32px. There is no ``btn-sm`` or ``btn-lg``, and no other variant;
+  a test fails on one.
+- An icon-only button has an ``aria-label`` (and a ``title`` for the tooltip).
 - Scripts and styles from the CDN are pinned to an exact version; a test
   fails on an unpinned one.
 

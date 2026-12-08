@@ -137,7 +137,7 @@ function showWhatsNewCard(notes, fresh) {
                 <button type="button" class="btn-close" data-whats-new="dismiss" aria-label="Dismiss"></button>
             </div>
             <ul class="mb-2"></ul>
-            <button type="button" class="btn btn-sm btn-primary" data-whats-new="open">See what's new</button>
+            <button type="button" class="btn btn-primary" data-whats-new="open">See what's new</button>
         </div>`;
     const list = card.querySelector('ul');
     const more = titles.length - WHATS_NEW_CARD_TITLES;

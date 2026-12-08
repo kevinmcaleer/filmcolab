@@ -129,8 +129,8 @@ function folderRowHTML({ key, icon, name, count, dropTarget = false, folder = nu
             <span class="folder-name">${escapeHtml(name)}</span>
             <span class="folder-count">${count}</span>
             ${folder ? `<span class="folder-actions">
-                <button class="btn btn-link btn-sm p-0" onclick="event.stopPropagation(); startRenameFolder(${folder.id})" title="Rename folder" aria-label="Rename ${escapeHtml(folder.name)}"><i class="bi bi-pencil"></i></button>
-                <button class="btn btn-link btn-sm p-0 text-danger" onclick="event.stopPropagation(); confirmDeleteFolder(${folder.id})" title="Delete folder" aria-label="Delete ${escapeHtml(folder.name)}"><i class="bi bi-trash"></i></button>
+                <button class="btn btn-link p-0" onclick="event.stopPropagation(); startRenameFolder(${folder.id})" title="Rename folder" aria-label="Rename ${escapeHtml(folder.name)}"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-link p-0 text-danger" onclick="event.stopPropagation(); confirmDeleteFolder(${folder.id})" title="Delete folder" aria-label="Delete ${escapeHtml(folder.name)}"><i class="bi bi-trash"></i></button>
             </span>` : ''}
         </div>
     `;

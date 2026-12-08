@@ -1039,3 +1039,9 @@ may only shrink; new files start at zero.
 six type styles; nothing is under 11px), page-level `z-index` values use the new
 `--fc-layer-*` tokens, and the phone breakpoint is 767.98px throughout. A test
 keeps it that way.
+
+**Buttons (#182).** Four kinds at one size: `btn-primary` (one per view),
+`btn-light` (quiet; pressed toggles add `.active` and `aria-pressed`),
+`btn-danger`/`btn-outline-danger` and `btn-link`. The other Bootstrap variants
+and `btn-sm`/`btn-lg` are gone from templates and JS, icon-only buttons are
+named, and `tests/test_design_rules.py` enforces all three.

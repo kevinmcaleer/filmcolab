@@ -34,7 +34,7 @@ function renderApiTokens(tokens) {
         } else {
             const revoke = document.createElement('button');
             revoke.type = 'button';
-            revoke.className = 'btn btn-sm btn-outline-danger';
+            revoke.className = 'btn btn-outline-danger';
             revoke.textContent = 'Revoke';
             revoke.setAttribute('aria-label', `Revoke token ${token.name}`);
             revoke.addEventListener('click', () => revokeApiToken(token));

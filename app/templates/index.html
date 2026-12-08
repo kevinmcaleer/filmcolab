@@ -14,13 +14,13 @@
         
         {% if not user %}
         <div class="d-grid gap-2 d-sm-flex justify-content-sm-center">
-            <a href="/register" class="btn btn-primary btn-lg px-4 gap-3">Get Started</a>
-            <a href="/login" class="btn btn-outline-secondary btn-lg px-4">Login</a>
+            <a href="/register" class="btn btn-primary px-4 gap-3">Get Started</a>
+            <a href="/login" class="btn btn-light px-4">Login</a>
         </div>
         {% else %}
         <div class="d-grid gap-2 d-sm-flex justify-content-sm-center">
-            <a href="/storyboards" class="btn btn-primary btn-lg px-4 gap-3">My Storyboards</a>
-            <a href="/storyboards/new" class="btn btn-outline-primary btn-lg px-4">Create New</a>
+            <a href="/storyboards" class="btn btn-primary px-4 gap-3">My Storyboards</a>
+            <a href="/storyboards/new" class="btn btn-light px-4">Create New</a>
         </div>
         {% endif %}
     </div>
