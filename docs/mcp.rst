@@ -81,9 +81,12 @@ Tools
    * - Tool
      - What it does
    * - ``list_storyboards``, ``get_storyboard``
-     - Your storyboards (owned or shared) and their details
+     - Your storyboards (owned or shared) and their details; list by
+       ``video_format`` or ``series``
    * - ``create_storyboard``, ``update_storyboard``
-     - Create one, or change its title, description or notes
+     - Create one, or change its title, description, notes or video
+       attributes (``video_format``, ``series``, ``tags``, ``target_seconds``,
+       ``hook_style``, ``target_publish_date``)
    * - ``get_script``
      - The whole script as md2script markdown, as the editor shows it
    * - ``set_script``

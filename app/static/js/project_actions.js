@@ -6,6 +6,54 @@ function canManageProject(storyboard) {
     return storyboard?.role === 'owner';
 }
 
+// The video formats a project can have, as the UI names them
+const VIDEO_FORMAT_NAMES = {
+    tutorial: 'Tutorial', review: 'Review', build: 'Build', explainer: 'Explainer',
+    walkthrough: 'Walkthrough', showcase: 'Showcase', other: 'Other',
+};
+
+// "8:00" or "8" (minutes) as seconds; blank is null. Throws a message to show on anything else.
+function parseTargetLength(text) {
+    const value = String(text ?? '').trim();
+    if (!value) return null;
+    const match = value.match(/^(\d+)(?::([0-5]\d))?$/);
+    const seconds = match ? Number(match[1]) * 60 + Number(match[2] || 0) : 0;
+    if (!seconds) throw new Error('Type the target length as minutes:seconds, for example 8:00.');
+    return seconds;
+}
+
+// Seconds as "8:00" for the target length field
+function formatTargetLength(seconds) {
+    return seconds ? formatTimecode(seconds) : '';
+}
+
+// "micropython, robots" as ["micropython", "robots"]
+function parseTags(text) {
+    return String(text ?? '').split(',').map(tag => tag.trim()).filter(Boolean);
+}
+
+// Offer the series already in use as suggestions in the Series field
+function fillSeriesOptions(storyboards) {
+    const list = document.getElementById('project-series-options');
+    if (!list) return;
+    const series = [...new Set((storyboards || []).map(sb => sb.series).filter(Boolean))].sort();
+    list.replaceChildren(...series.map(name => Object.assign(document.createElement('option'), { value: name })));
+}
+
+// What the Edit project form says, as the body of a PUT
+function editProjectBody(form) {
+    return {
+        title: form.elements.title.value.trim(),
+        description: form.elements.description.value.trim(),
+        video_format: form.elements.video_format.value || null,
+        series: form.elements.series.value.trim() || null,
+        tags: parseTags(form.elements.tags.value),
+        target_seconds: parseTargetLength(form.elements.target_length.value),
+        hook_style: form.elements.hook_style.value.trim() || null,
+        target_publish_date: form.elements.target_publish_date.value || null,
+    };
+}
+
 // Open the Edit project modal; onSaved(updated) runs after a successful save
 function openEditProjectModal(storyboard, onSaved) {
     const modalEl = document.getElementById('editProjectModal');
@@ -13,6 +61,12 @@ function openEditProjectModal(storyboard, onSaved) {
     const errorEl = document.getElementById('edit-project-error');
     form.elements.title.value = storyboard.title;
     form.elements.description.value = storyboard.description || '';
+    form.elements.video_format.value = storyboard.video_format || '';
+    form.elements.series.value = storyboard.series || '';
+    form.elements.tags.value = (storyboard.tags || []).join(', ');
+    form.elements.target_length.value = formatTargetLength(storyboard.target_seconds);
+    form.elements.hook_style.value = storyboard.hook_style || '';
+    form.elements.target_publish_date.value = storyboard.target_publish_date || '';
     errorEl.textContent = '';
 
     form.onsubmit = async (event) => {
@@ -20,10 +74,7 @@ function openEditProjectModal(storyboard, onSaved) {
         try {
             const updated = await apiRequest(`/api/storyboards/${storyboard.id}`, {
                 method: 'PUT',
-                body: JSON.stringify({
-                    title: form.elements.title.value.trim(),
-                    description: form.elements.description.value.trim()
-                })
+                body: JSON.stringify(editProjectBody(form))
             });
             bootstrap.Modal.getOrCreateInstance(modalEl).hide();
             await onSaved(updated);
