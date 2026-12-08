@@ -1,6 +1,7 @@
 """
 Email service for sending verification and notification emails.
 """
+import json
 import logging
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -124,6 +125,29 @@ def verify_email_token(db: Session, token: str) -> tuple[bool, str, Optional[Use
     return True, "Email verified successfully", user
 
 
+TOKENS_FILE = Path(__file__).parent.parent / "static" / "design" / "tokens.json"
+
+
+def email_theme() -> dict:
+    """The app's Light theme for an email template.
+
+    Mail clients read neither the app's stylesheets nor CSS variables, so an
+    email takes the token values themselves and writes them inline.
+
+    Returns:
+        ``color`` (token name with underscores to its Light value) and ``font``
+        (the sans family, safe inside a style attribute)
+    """
+    tokens = json.loads(TOKENS_FILE.read_text())
+    return {
+        "color": {
+            token["name"].replace("-", "_"): token["value"]["light"]
+            for token in tokens["color"]["tokens"]
+        },
+        "font": tokens["type"]["families"]["sans"].replace('"', "'"),
+    }
+
+
 def get_verification_url(token: str) -> str:
     """Generate the full verification URL."""
     return f"{settings.APP_BASE_URL}/verify-email?token={token}"
@@ -148,7 +172,7 @@ async def send_verification_email(user: User, token: EmailVerificationToken) -> 
 
     # Load and render email template
     template_dir = Path(__file__).parent.parent / "templates" / "email"
-    env = Environment(loader=FileSystemLoader(template_dir))
+    env = Environment(loader=FileSystemLoader(template_dir), autoescape=True)
 
     try:
         template = env.get_template("verification.html")
@@ -156,7 +180,8 @@ async def send_verification_email(user: User, token: EmailVerificationToken) -> 
             username=user.username,
             verification_url=verification_url,
             app_name=settings.APP_NAME,
-            expire_days=settings.EMAIL_VERIFICATION_EXPIRE_DAYS
+            expire_days=settings.EMAIL_VERIFICATION_EXPIRE_DAYS,
+            **email_theme()
         )
     except Exception as e:
         logger.error(f"Failed to render email template: {e}")

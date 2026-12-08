@@ -2,118 +2,42 @@
 
 {% block title %}Verify email - FilmColab{% endblock %}
 
+{% block body_attrs %} class="app-page"{% endblock %}
+
 {% block content %}
-<div class="container">
-    <div class="row justify-content-center mt-5">
-        <div class="col-md-6">
-            <div class="card shadow">
-                <div class="card-body text-center p-5">
-                    <!-- Loading state -->
-                    <div id="loading-state">
-                        <div class="spinner-border text-primary mb-3" role="status">
-                            <span class="visually-hidden">Loading…</span>
-                        </div>
-                        <h4>Checking your link…</h4>
-                        <p class="text-muted">This takes a moment.</p>
-                    </div>
+<div class="page page-form" id="verify-email" data-token="{{ token }}">
+    <div id="loading-state" role="status">
+        <h1 class="page-title">Checking your link…</h1>
+        <p class="page-body">This takes a moment.</p>
+    </div>
 
-                    <!-- Success state -->
-                    <div id="success-state" style="display: none;">
-                        <i class="bi bi-check-circle-fill text-success" style="font-size: 4rem;"></i>
-                        <h3 class="mt-3">Email verified</h3>
-                        <p class="text-muted mb-4">Your email address is confirmed.</p>
-                        <a href="/login" class="btn btn-primary">Log in</a>
-                    </div>
+    <div id="success-state" hidden>
+        <h1 class="page-title">Email verified</h1>
+        <p class="page-body">Your email address is confirmed.</p>
+        <div class="page-actions">
+            <a href="/login" class="btn btn-primary">Log in</a>
+        </div>
+    </div>
 
-                    <!-- Error state -->
-                    <div id="error-state" style="display: none;">
-                        <i class="bi bi-x-circle-fill text-danger" style="font-size: 4rem;"></i>
-                        <h3 class="mt-3">Couldn't verify your email</h3>
-                        <p class="text-muted mb-2" id="error-message">The verification link is invalid or has expired.</p>
-                        <div class="mt-4">
-                            <a href="/login" class="btn btn-light me-2">Log in</a>
-                            <button class="btn btn-primary" onclick="requestNewVerification()">Send a new link</button>
-                        </div>
-                    </div>
+    <div id="error-state" hidden>
+        <h1 class="page-title">Couldn't verify your email</h1>
+        <p class="page-body" id="error-message">This link is wrong or has run out. Send a new one.</p>
+        <div class="page-actions">
+            <button type="button" class="btn btn-primary" id="resend-verification">Send a new link</button>
+            <a href="/login" class="btn btn-light">Log in</a>
+        </div>
+    </div>
 
-                    <!-- No token state -->
-                    <div id="no-token-state" style="display: none;">
-                        <i class="bi bi-envelope-exclamation text-warning" style="font-size: 4rem;"></i>
-                        <h3 class="mt-3">This link is missing its code</h3>
-                        <p class="text-muted mb-4">Open the link in the email we sent you.</p>
-                        <a href="/" class="btn btn-primary">Go to the home page</a>
-                    </div>
-                </div>
-            </div>
+    <div id="no-token-state" hidden>
+        <h1 class="page-title">This link is missing its code</h1>
+        <p class="page-body">Open the link in the email we sent you.</p>
+        <div class="page-actions">
+            <a href="/" class="btn btn-primary">Go to the home page</a>
         </div>
     </div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
-<script>
-    const token = "{{ token }}";
-
-    document.addEventListener('DOMContentLoaded', function() {
-        if (!token || token === "None") {
-            showState('no-token');
-            return;
-        }
-        verifyEmail();
-    });
-
-    function showState(state) {
-        document.getElementById('loading-state').style.display = 'none';
-        document.getElementById('success-state').style.display = 'none';
-        document.getElementById('error-state').style.display = 'none';
-        document.getElementById('no-token-state').style.display = 'none';
-
-        document.getElementById(state + '-state').style.display = 'block';
-    }
-
-    async function verifyEmail() {
-        try {
-            const response = await fetch('/api/auth/verify-email?token=' + encodeURIComponent(token));
-            const data = await response.json();
-
-            if (response.ok) {
-                showState('success');
-            } else {
-                document.getElementById('error-message').textContent = data.detail || 'Verification failed';
-                showState('error');
-            }
-        } catch (error) {
-            console.error('Verification error:', error);
-            document.getElementById('error-message').textContent = 'An error occurred during verification';
-            showState('error');
-        }
-    }
-
-    function requestNewVerification() {
-        const authToken = getAuthToken();
-        if (!authToken) {
-            window.location.href = '/login';
-            return;
-        }
-
-        fetch('/api/auth/resend-verification', {
-            method: 'POST',
-            headers: {
-                'Authorization': 'Bearer ' + authToken
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.message) {
-                showFlashMessage('Verification email sent. Check your inbox.', 'success');
-            } else {
-                showFlashMessage(data.detail || "Couldn't send the verification email. Try again in a minute.", 'danger');
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            showFlashMessage("Couldn't send the verification email. Check your connection and try again.", 'danger');
-        });
-    }
-</script>
+<script src="{{ url_for('static', path='/js/verify_email.js') }}?v={{ app_version }}"></script>
 {% endblock %}

@@ -129,7 +129,7 @@
 - [x] #186 Project page layout: tools on the top bar, panes fill the window, views on phones
 - [x] #187 Scene colours from the tokens, calmer shot cards with a menu
 - [x] #233 Phones: the storyboard is a pull-up sheet that snaps to sizes (epic #227)
-- [ ] #190 Account pages
+- [x] #190 Account pages: one page pattern, errors under the field, plan cards, email from the tokens
 - [ ] #191 Teleprompter
 - [ ] #192 Accessibility
 - [ ] #193 Component gallery and written rules

@@ -522,3 +522,191 @@ body {
 .scene-colour-6 { --scene: var(--fc-color-scene-6); }
 .scene-colour-7 { --scene: var(--fc-color-scene-7); }
 .scene-colour-8 { --scene: var(--fc-color-scene-8); }
+
+/* --- Pages: sign in, register, verify, profile, billing ---------------------
+   A page sits on `stage` with a title, body text no wider than 65ch and its
+   content on `bar` panels. A form is 360px wide with labels above the fields. */
+.app-page {
+    background-color: var(--fc-color-stage);
+}
+
+.page {
+    max-width: 640px;
+    margin: var(--fc-space-8) auto;
+}
+
+.page-form {
+    max-width: 360px;
+}
+
+.page-wide {
+    max-width: 880px;
+}
+
+.page > .page-title {
+    margin-bottom: var(--fc-space-8);
+}
+
+.page-body {
+    max-width: 65ch;
+    margin: 0 0 var(--fc-space-8);
+    font-size: var(--fc-type-page-body-size);
+    line-height: var(--fc-type-page-body-line);
+}
+
+.page-note {
+    margin: var(--fc-space-8) 0 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
+}
+
+.page-panel {
+    padding: var(--fc-space-8);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-bar);
+}
+
+.page-panel > :last-child {
+    margin-bottom: 0;
+}
+
+/* Sections of one panel, separated by a line */
+.page-section + .page-section {
+    margin-top: var(--fc-space-8);
+    padding-top: var(--fc-space-8);
+    border-top: 1px solid var(--fc-color-line);
+}
+
+.page-section > :last-child {
+    margin-bottom: 0;
+}
+
+.page-section-title {
+    margin: 0 0 var(--fc-space-6);
+    font-size: var(--fc-type-panel-title-size);
+    line-height: var(--fc-type-panel-title-line);
+    font-weight: var(--fc-type-panel-title-weight);
+}
+
+.page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-4);
+    margin-top: var(--fc-space-8);
+}
+
+.page [hidden] {
+    display: none;
+}
+
+.form-field {
+    max-width: 360px;
+    margin-bottom: var(--fc-space-8);
+}
+
+.page-form .btn[type="submit"] {
+    width: 100%;
+}
+
+/* A field's error sits under it, in words, and the field is marked invalid */
+.form-error {
+    margin: var(--fc-space-2) 0 0;
+    color: var(--fc-color-danger);
+    font-size: var(--fc-type-small-size);
+}
+
+.form-control[aria-invalid="true"] {
+    border-color: var(--fc-color-danger);
+}
+
+/* Facts about the account: a name and its value on each row */
+.fact-list {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--fc-space-3) var(--fc-space-8);
+    margin: 0 0 var(--fc-space-8);
+    font-size: var(--fc-type-ui-size);
+}
+
+.fact-list dt {
+    color: var(--fc-color-muted);
+    font-weight: var(--fc-type-ui-weight);
+}
+
+.fact-list dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Billing: the three plans side by side, the current one outlined */
+.plan-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--fc-space-8);
+    margin-bottom: var(--fc-space-8);
+}
+
+.plan-card {
+    display: flex;
+    flex-direction: column;
+    padding: var(--fc-space-8);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-bar);
+}
+
+.plan-card.is-current {
+    border-color: var(--fc-color-accent);
+    outline: 1px solid var(--fc-color-accent);
+}
+
+.plan-card-name {
+    margin: 0;
+    font-size: var(--fc-type-panel-title-size);
+    font-weight: var(--fc-type-panel-title-weight);
+}
+
+.plan-card-price {
+    margin: var(--fc-space-2) 0 var(--fc-space-6);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
+    font-variant-numeric: tabular-nums;
+}
+
+.plan-card-price strong {
+    color: var(--fc-color-ink);
+    font-size: var(--fc-type-page-title-size);
+    font-weight: var(--fc-type-page-title-weight);
+}
+
+.plan-card-features {
+    flex: 1;
+    margin: 0 0 var(--fc-space-8);
+    padding: 0;
+    list-style: none;
+    font-size: var(--fc-type-ui-size);
+}
+
+.plan-card-features li {
+    padding: var(--fc-space-1) 0;
+}
+
+.plan-card-features .is-missing {
+    color: var(--fc-color-muted);
+}
+
+.plan-card-current {
+    margin: 0;
+    min-height: var(--fc-control);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--fc-color-accent);
+    font-size: var(--fc-type-ui-strong-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.plan-card .btn {
+    width: 100%;
+}

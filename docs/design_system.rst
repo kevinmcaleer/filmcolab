@@ -299,3 +299,35 @@ Changing a token
    stay in step).
 2. Run ``python scripts/build_tokens.py``.
 3. Run the tests.
+
+Pages and forms
+---------------
+
+Log in, Create account, Verify email, Profile and Billing share one page
+pattern, in ``theme.css``:
+
+- The page sets ``class="app-page"`` on ``body`` (the ``body_attrs`` block), so
+  it sits on ``stage``. Its content is in ``.page`` (640px), ``.page.page-form``
+  (360px, for one form) or ``.page.page-wide`` (880px), under an
+  ``h1.page-title``. Body text is ``.page-body``, no wider than 65ch.
+- Content sits on a ``.page-panel`` (a ``bar`` surface with a ``line`` border).
+  Sections of a panel are ``.page-section`` with a ``.page-section-title``; a
+  ``line`` separates them. There are no cards, drop shadows or badges.
+- A field is a ``.form-field``: the label above a 32px input, then any hint.
+  ``setFieldError(input, message)`` in ``app.js`` puts the error under the field
+  in ``danger``, sets ``aria-invalid`` and links it with ``aria-describedby``;
+  an empty message clears it. ``checkRequiredFields(form, messages)`` marks the
+  empty required fields. A toast is only for a failure no field explains.
+- Status is said in words ("Active", "(not verified)", "A payment is overdue."),
+  not with a coloured badge.
+- Billing shows the plans as ``.plan-card``. The current one has
+  ``.is-current`` (an ``accent`` outline) and says "Your plan" in place of a
+  button; the next plan up is the page's one primary button. Prices use tabular
+  figures.
+- Parts of a page are shown and hidden with the ``hidden`` attribute, not an
+  inline ``display`` style.
+
+The verification email cannot read stylesheets or CSS variables, so
+``email_theme()`` in ``app/services/email.py`` passes the Light token values
+from ``tokens.json`` to the template, which writes them inline. A test fails if
+the email holds a literal colour.
