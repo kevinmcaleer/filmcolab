@@ -49,7 +49,7 @@ async function loadStoryboard() {
         if (sidebarState.open && sidebarState.tab === 'notes') loadNotes();
     } catch (error) {
         console.error('Failed to load storyboard:', error);
-        showFlashMessage('Failed to load storyboard', 'danger');
+        showFlashMessage('Failed to load project', 'danger');
     }
 }
 
@@ -1276,7 +1276,7 @@ function highlightNewCards(startIndex) {
 // Convert cards to markdown format
 function cardsToMarkdown() {
     if (!cards || cards.length === 0) {
-        let markdown = `// Title: ${storyboard?.title || 'Untitled Storyboard'}\n`;
+        let markdown = `// Title: ${storyboard?.title || 'Untitled project'}\n`;
         // Include Resources section if characters exist
         if (characters && characters.length > 0) {
             markdown += generateResourcesSection();
@@ -3589,7 +3589,7 @@ function renderCommentPin() {
     if (!el || !input) return;
     const pin = currentCommentPin();
     if (!pin) {
-        el.innerHTML = '<p class="comment-pin-hint small text-muted mb-2">Put the cursor on a word or line in the script, or select some text, to pin your comment to it. Otherwise it\'s on the whole storyboard.</p>';
+        el.innerHTML = '<p class="comment-pin-hint small text-muted mb-2">Put the cursor on a word or line in the script, or select some text, to pin your comment to it. Otherwise it\'s on the whole project.</p>';
         input.placeholder = 'Write a comment...';
         return;
     }
@@ -3671,7 +3671,7 @@ function createCommentThreadHTML(thread) {
         ? `<button type="button" class="comment-quote ${placed.status}" onclick="focusCommentThread(${thread.id})" title="${COMMENT_STATUS_NOTES[placed.status]}">
                ${escapeHtml(thread.quote)}${placed.status !== 'ok' ? ` <span class="badge text-bg-warning">${placed.status}</span>` : ''}
            </button>`
-        : '<div class="comment-scope small text-muted"><i class="bi bi-film"></i> Whole storyboard</div>';
+        : '<div class="comment-scope small text-muted"><i class="bi bi-film"></i> Whole project</div>';
     const replies = (thread.replies || []).map(createCommentItemHTML).join('');
     const resolvedNote = thread.resolved
         ? `<p class="small text-muted mb-1">Resolved${thread.resolved_by ? ` by ${escapeHtml(thread.resolved_by)}` : ''}</p>`

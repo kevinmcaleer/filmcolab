@@ -290,7 +290,7 @@ def cards_to_markdown(title: str, description: str, scenes: List[dict], characte
     The editor's markdown for a storyboard: front matter, then each scene and
     its shots. `scenes` are hierarchy dicts (as GET .../cards/hierarchy returns).
     """
-    out = f"// Title: {title or 'Untitled Storyboard'}\n"
+    out = f"// Title: {title or 'Untitled project'}\n"
     if description:
         out += f"// Description: {description}\n"
     if characters:

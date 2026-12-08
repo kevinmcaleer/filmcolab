@@ -133,7 +133,7 @@ function formatDuration(seconds) {
 const WS_REFUSAL_REASONS = {
     4001: 'Not signed in',
     4003: 'Access denied',
-    4004: 'Storyboard not found'
+    4004: 'Project not found'
 };
 
 // Human-readable reason for a refused WebSocket, or null if reconnecting may help
@@ -171,24 +171,11 @@ function updateNavbar() {
     const navRegister = document.getElementById('nav-register');
     const navStoryboards = document.getElementById('nav-storyboards');
 
-    if (isLoggedIn) {
-        // Show logged-in menu
-        if (navUserMenu) navUserMenu.style.display = 'block';
-        if (navUsername && user) navUsername.textContent = user.username;
-        if (navStoryboards) navStoryboards.style.display = 'block';
-
-        // Hide guest menu
-        if (navLogin) navLogin.style.display = 'none';
-        if (navRegister) navRegister.style.display = 'none';
-    } else {
-        // Hide logged-in menu
-        if (navUserMenu) navUserMenu.style.display = 'none';
-        if (navStoryboards) navStoryboards.style.display = 'none';
-
-        // Show guest menu
-        if (navLogin) navLogin.style.display = 'block';
-        if (navRegister) navRegister.style.display = 'block';
-    }
+    if (navUsername && isLoggedIn && user) navUsername.textContent = user.username;
+    if (navUserMenu) navUserMenu.hidden = !isLoggedIn;
+    if (navStoryboards) navStoryboards.hidden = !isLoggedIn;
+    if (navLogin) navLogin.hidden = isLoggedIn;
+    if (navRegister) navRegister.hidden = isLoggedIn;
 }
 
 // Run navbar update on page load

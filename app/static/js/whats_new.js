@@ -186,6 +186,7 @@ async function checkWhatsNew() {
 
 function initWhatsNew(delay = WHATS_NEW_DELAY_MS) {
     document.getElementById('whats-new-link')?.addEventListener('click', openWhatsNew);
+    document.getElementById('whats-new-menu-link')?.addEventListener('click', openWhatsNew);
     setTimeout(checkWhatsNew, delay);
 }
 

@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 
-{% block title %}Storyboard - FilmColab.net{% endblock %}
+{% block title %}Project - FilmColab{% endblock %}
+
+{% block body_attrs %} class="app-workspace"{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', path='/css/storyboard.css') }}?v={{ app_version }}">
@@ -98,7 +100,7 @@
 
         <div id="cards-loading" class="text-center my-5">
             <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Loading storyboard...</span>
+                <span class="visually-hidden">Loading project...</span>
             </div>
         </div>
 

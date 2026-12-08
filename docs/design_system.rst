@@ -109,6 +109,22 @@ test with the number of literals they still hold. That number may only go
 down: when you move a file onto the tokens, lower its allowance, and take it
 off the list at zero. A new file starts at zero.
 
+App shell and names
+-------------------
+
+``base.html`` gives every page the same shell: a skip link, a 46px top bar
+(``.app-bar``) with the brand, **Projects** and the account menu, the page in
+``<main id="main">``, and a one-line footer (``.app-footer``). A page that
+fills the window, such as the project page, sets ``class="app-workspace"`` on
+``<body>`` through the ``body_attrs`` block; the footer is hidden there and
+**What's new** is in the account menu.
+
+The product is **FilmColab**. One piece of work is a **project** in every
+label, message and page title. **Storyboard** is the name of the pane that
+shows a project's shots. Code, routes and tables keep ``storyboard``. Labels
+are sentence case ("New project", "Log in"). Tests in
+``tests/test_design_rules.py`` check the shell and the names.
+
 Changing a token
 ----------------
 

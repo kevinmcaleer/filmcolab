@@ -38,7 +38,7 @@ async function loadStoryboards() {
         }
     } catch (error) {
         console.error('Failed to load storyboards:', error);
-        showFlashMessage('Failed to load storyboards', 'danger');
+        showFlashMessage('Failed to load projects', 'danger');
         loadingEl.style.display = 'none';
     }
 }
@@ -52,12 +52,13 @@ function updatePlanInfo(plan) {
 
     if (!planInfoEl || !planCountEl) return;
 
-    // Show storyboard count
+    // Show project count
+    const countProjects = (n) => `${n} ${n === 1 ? 'project' : 'projects'}`;
     planInfoEl.style.display = 'block';
     if (plan.storyboard_limit === -1) {
-        planCountEl.textContent = `${plan.storyboard_count} storyboard(s) (unlimited)`;
+        planCountEl.textContent = `${countProjects(plan.storyboard_count)} (unlimited)`;
     } else {
-        planCountEl.textContent = `${plan.storyboard_count} of ${plan.storyboard_limit} storyboard(s)`;
+        planCountEl.textContent = `${plan.storyboard_count} of ${countProjects(plan.storyboard_limit)}`;
     }
 
     // Handle create button state
@@ -143,7 +144,7 @@ document.getElementById('create-storyboard-form')?.addEventListener('submit', as
             body: JSON.stringify(data)
         });
         
-        showFlashMessage('Storyboard created successfully!', 'success');
+        showFlashMessage('Project created', 'success');
         
         // Close modal
         const modal = bootstrap.Modal.getInstance(document.getElementById('createStoryboardModal'));
@@ -156,7 +157,7 @@ document.getElementById('create-storyboard-form')?.addEventListener('submit', as
         
     } catch (error) {
         console.error('Failed to create storyboard:', error);
-        showFlashMessage('Failed to create storyboard', 'danger');
+        showFlashMessage('Failed to create project', 'danger');
     }
 });
 

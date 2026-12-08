@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}My Storyboards - FilmColab.net{% endblock %}
+{% block title %}Projects - FilmColab{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', path='/css/storyboards.css') }}?v={{ app_version }}">
@@ -9,7 +9,7 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
-        <h1><i class="bi bi-collection"></i> My Storyboards</h1>
+        <h1 class="page-title">Projects</h1>
         <div id="plan-info" class="text-muted small" style="display: none;">
             <span id="plan-count"></span>
         </div>
@@ -20,7 +20,7 @@
             <label class="form-check-label small" for="show-archived">Show archived</label>
         </div>
         <a href="/storyboards/new" class="btn btn-primary" id="new-storyboard-btn">
-            <i class="bi bi-plus-circle"></i> New Storyboard
+            <i class="bi bi-plus-circle"></i> New project
         </a>
         <div id="plan-limit-message" class="text-warning small mt-1" style="display: none;"></div>
     </div>
@@ -55,8 +55,8 @@
 
         <div id="storyboards-empty" class="text-center my-5" style="display: none;">
             <i class="bi bi-inbox" style="font-size: 4rem; color: #ccc;"></i>
-            <p class="text-muted mt-3">You don't have any storyboards yet.</p>
-            <a href="/storyboards/new" class="btn btn-primary">Create Your First Storyboard</a>
+            <p class="text-muted mt-3">You don't have any projects yet.</p>
+            <a href="/storyboards/new" class="btn btn-primary">Create your first project</a>
         </div>
 
         <p class="text-muted my-5 text-center" id="folder-empty" style="display: none;">
@@ -110,7 +110,7 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Create New Storyboard</h5>
+                <h5 class="modal-title">New project</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <form id="create-storyboard-form">

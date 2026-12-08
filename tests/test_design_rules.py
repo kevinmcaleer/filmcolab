@@ -32,7 +32,6 @@ COLOUR_ALLOWANCE = {
 # Inline style attributes still in each template. The email is sent as one
 # self-contained file, so its styles stay inline.
 INLINE_STYLE_ALLOWANCE = {
-    "base.html": 2,
     "billing.html": 3,
     "index.html": 3,
     "profile.html": 1,
@@ -225,3 +224,53 @@ def test_storyboard_page_has_one_primary_in_its_header_and_panes():
     html = (TEMPLATES / "storyboard_detail.html").read_text(encoding="utf-8")
     top = html[:html.index('id="cards-empty"')]
     assert top.count("btn-primary") == 1  # Add scene
+
+
+# --- App shell and naming (#183) ------------------------------------------
+
+def page_text(path):
+    """A template's visible text: no scripts, tags or Jinja."""
+    html = path.read_text(encoding="utf-8")
+    html = re.sub(r"<script\b.*?</script>", " ", html, flags=re.S)
+    html = re.sub(r"<!--.*?-->|{#.*?#}|{%.*?%}|{{.*?}}", " ", html, flags=re.S)
+    return re.sub(r"<[^>]+>", " ", html)
+
+
+def test_shell_has_landmarks_and_a_skip_link():
+    html = (TEMPLATES / "base.html").read_text(encoding="utf-8")
+    assert html.index('class="skip-link" href="#main"') < html.index("<header")
+    for landmark in ('<header class="navbar navbar-expand app-bar">', '<nav aria-label="Main">',
+                     '<main class="container-fluid my-4" id="main"', "<footer"):
+        assert landmark in html
+    assert "navbar-toggler" not in html  # the bar has few enough items to never collapse
+    assert "bg-primary" not in html
+
+
+def test_whats_new_is_reachable_where_the_footer_is_hidden():
+    html = (TEMPLATES / "base.html").read_text(encoding="utf-8")
+    assert 'id="whats-new-menu-link"' in html
+    script = (STATIC / "js" / "whats_new.js").read_text(encoding="utf-8")
+    assert "whats-new-menu-link" in script
+    css = (STATIC / "css" / "theme.css").read_text(encoding="utf-8")
+    assert ".app-workspace .app-footer" in css
+    detail = (TEMPLATES / "storyboard_detail.html").read_text(encoding="utf-8")
+    assert 'class="app-workspace"' in detail
+
+
+@pytest.mark.parametrize("path", sorted(p for p in TEMPLATES.rglob("*.html")), ids=lambda p: p.name)
+def test_pages_use_one_product_name_and_say_project(path):
+    raw = path.read_text(encoding="utf-8")
+    assert "FilmColab.net" not in raw and "MarkdownFilm" not in raw
+    text = page_text(path)
+    assert not re.search(r"\bstoryboards\b", text, flags=re.I), (
+        f"{path.name}: a piece of work is a project; Storyboard is the name of the shots pane"
+    )
+
+
+@pytest.mark.parametrize("name", ["storyboards.js", "storyboard_detail.js", "app.js", "project_actions.js",
+                                  "project_folders.js", "teleprompter.js"])
+def test_messages_say_project(name):
+    script = (STATIC / "js" / name).read_text(encoding="utf-8")
+    messages = re.findall(r"show(?:FlashMessage|Toast|Alert)\(\s*([`'\"])(.*?)\1", script, flags=re.S)
+    wrong = [m[1] for m in messages if re.search(r"storyboard", m[1], flags=re.I)]
+    assert wrong == [], f"{name}: say project in messages: {wrong}"

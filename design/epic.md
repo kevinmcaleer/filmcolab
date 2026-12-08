@@ -1045,3 +1045,12 @@ keeps it that way.
 `btn-danger`/`btn-outline-danger` and `btn-link`. The other Bootstrap variants
 and `btn-sm`/`btn-lg` are gone from templates and JS, icon-only buttons are
 named, and `tests/test_design_rules.py` enforces all three.
+
+**App shell and naming (#183).** One 46px top bar on every page (`.app-bar`:
+brand, Projects, account menu) with `<header>`, `<nav>`, `<main id="main">` and
+a skip link; it no longer collapses, so there is no hamburger. The footer is
+one quiet line (`.app-footer`) and is hidden on the project page
+(`body.app-workspace`), where What's new sits in the account menu. The product
+is "FilmColab" everywhere, and a piece of work is a "project" in every label
+and message ("Storyboard" names the shots pane only); code, routes and the
+database keep `storyboard`.
