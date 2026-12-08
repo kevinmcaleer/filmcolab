@@ -87,6 +87,8 @@ function applySidebarState() {
         maximise.setAttribute('aria-pressed', String(open && maximised));
         maximise.title = maximised ? 'Restore panel' : 'Maximise panel';
         maximise.querySelector('i').className = maximised ? 'bi bi-fullscreen-exit' : 'bi bi-arrows-fullscreen';
+        const maximiseLabel = maximise.querySelector('.sidebar-tab-label');
+        if (maximiseLabel) maximiseLabel.textContent = maximised ? 'Restore' : 'Maximise';
         maximise.disabled = !open;
     }
 }
@@ -116,6 +118,8 @@ function openSidebarTab(name, { toggle = false } = {}) {
     applySidebarState();
     saveSidebarState();
     onSidebarTabShown(name);
+    // A narrow window shows one view at a time: bring the panel forward
+    if (typeof showWorkspaceView === 'function') showWorkspaceView('panels', { fromSidebar: true });
 }
 
 function closeSidebar() {
@@ -123,6 +127,9 @@ function closeSidebar() {
     sidebarState.maximised = false;
     applySidebarState();
     saveSidebarState();
+    if (typeof showWorkspaceView === 'function' && currentWorkspaceView() === 'panels') {
+        showWorkspaceView('storyboard', { fromSidebar: true });
+    }
 }
 
 // The header button: open the last tab, or collapse

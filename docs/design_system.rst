@@ -165,6 +165,31 @@ Selected text sits on ``script-selection``; the current line's band is
 ``accent-soft`` with a ``playhead`` edge. Every text token is in the contrast
 test on ``bar`` and on ``accent-soft``, in both themes.
 
+Project page layout
+-------------------
+
+The project page (``storyboard_detail.html``, ``body.app-workspace``) fills the
+window: nothing on it is sized from a viewport sum, and the window itself
+never scrolls.
+
+- **Top bar.** ``base.html`` has two blocks, ``bar_context`` and ``bar_tools``.
+  The project page fills them with the project name, the live status
+  (``.live-status``: a dot and a word in ``muted``) and its tools. Script,
+  Timeline and Panel are toggles that wear ``accent-soft`` when on.
+- **Workspace.** ``.workspace`` is a flex column: the timeline strip, then
+  ``.split-pane-container`` with the Script pane, the Storyboard pane and the
+  side panel. Each pane scrolls its own content.
+- **Pane heads.** ``.editor-header`` holds an ``h2.panel-title`` and 32px
+  controls. Add scene is the one primary button.
+- **Timeline.** A slim strip with its zoom buttons in one row. Hiding it is
+  saved in ``localStorage`` under ``filmcolab.workspace``.
+- **Rail.** The side panel's rail is 72px wide with a name under each icon;
+  the tooltips keep the Alt+1 to Alt+5 shortcuts.
+- **Narrow windows.** At 992px and below, ``.workspace-views`` shows tabs for
+  Script, Storyboard, Timeline and Panels and ``data-view`` on ``.workspace``
+  picks the one on show (``showWorkspaceView``). The bar keeps the name, the
+  status and a "..." menu that holds Teleprompter, Share and Export.
+
 Projects page
 -------------
 

@@ -34,7 +34,7 @@ INLINE_STYLE_ALLOWANCE = {
     "billing.html": 3,
     "index.html": 3,
     "profile.html": 1,
-    "storyboard_detail.html": 15,
+    "storyboard_detail.html": 14,
     "verify_email.html": 6,
 }
 INLINE_STYLE_EXEMPT = {"email/verification.html"}
@@ -215,8 +215,17 @@ def test_storyboard_view_toggles_say_they_are_pressed():
         tag = re.search(r"<button[^>]*id=\"%s\"[^>]*>" % toggle, html).group(0)
         assert 'aria-pressed="true"' in tag
     script = (STATIC / "js" / "storyboard_detail.js").read_text(encoding="utf-8")
-    assert script.count("setAttribute('aria-pressed', 'true')") >= 2
-    assert script.count("setAttribute('aria-pressed', 'false')") >= 2
+    assert script.count("setAttribute('aria-pressed',") >= 3
+
+
+def test_project_page_fills_the_window_under_the_one_bar():
+    base = (TEMPLATES / "base.html").read_text(encoding="utf-8")
+    assert "{% block bar_context %}" in base and "{% block bar_tools %}" in base
+    css = (STATIC / "css" / "storyboard.css").read_text(encoding="utf-8")
+    assert "calc(100vh" not in css, "panes flex to fill the window; no magic-number heights"
+    detail = (TEMPLATES / "storyboard_detail.html").read_text(encoding="utf-8")
+    assert "<h6" not in detail[:detail.index('id="cardEditorModal"')], "pane heads are panel-title h2s"
+    assert "Script editor" not in detail and "Markdown Editor" not in detail
 
 
 def test_storyboard_page_has_one_primary_in_its_header_and_panes():

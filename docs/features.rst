@@ -27,10 +27,10 @@ The **My Storyboards** page lists every project you own or collaborate on.
 - **Archive** (box) hides a project from the list without deleting it. Turn
   on **Show archived** to list archived projects, dimmed, each with an
   **Unarchive** button. The delete dialog offers **Archive instead**, and the
-  editor's Options menu has Archive/Unarchive too. Archived projects still
+  project page's "..." menu has Archive/Unarchive too. Archived projects still
   open from a link and still count towards your plan's storyboard limit.
-- **Folders** sit in a panel on the left: a tree of your folders with their
-  projects, plus *Shared with me* for projects other people own. Click a
+- **Folders** sit in a panel on the left: a tree of your folders with a
+  count of the projects in each, plus *Shared with me* for projects other people own. Click a
   folder to show its projects; *All projects* shows everything. **New
   folder** creates one inside the selected folder; hover a folder to rename
   it inline or delete it (its projects move back to *All projects*, nothing is

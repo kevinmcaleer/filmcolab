@@ -30,8 +30,9 @@
     <header class="navbar navbar-expand app-bar">
         <div class="container-fluid">
             <a class="navbar-brand" href="/">
-                <i class="bi bi-film" aria-hidden="true"></i> FilmColab
+                <i class="bi bi-film" aria-hidden="true"></i> <span class="app-bar-brand-name">FilmColab</span>
             </a>
+            {% block bar_context %}{% endblock %}
             <nav aria-label="Main">
                 <ul class="navbar-nav">
                     <li class="nav-item" id="nav-storyboards" hidden>
@@ -39,7 +40,8 @@
                     </li>
                 </ul>
             </nav>
-            <ul class="navbar-nav ms-auto">
+            {% block bar_tools %}{% endblock %}
+            <ul class="navbar-nav ms-auto app-bar-account">
                 <!-- Signed-in account menu (shown by app.js) -->
                 <li class="nav-item dropdown" id="nav-user-menu" hidden>
                     <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu">

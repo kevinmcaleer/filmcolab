@@ -1,12 +1,154 @@
-/* Storyboard Detail Styles */
+/* Project page: the work fills the window under the one top bar */
 
-/* Split Pane Layout */
-.split-pane-container {
+/* The window never scrolls: each pane scrolls its own content */
+.app-workspace {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+}
+
+.app-workspace main {
     display: flex;
-    height: calc(100vh - 310px);
+    flex-direction: column;
+    min-height: 0;
+    margin: 0 !important;
+    padding: 0;
+}
+
+.workspace {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* --- Top bar: project name, live status and tools --- */
+.app-workspace #nav-storyboards {
+    display: none;
+}
+
+.bar-project {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-4);
+    min-width: 0;
+    flex: 0 1 auto;
+}
+
+.bar-project-sep {
+    color: var(--fc-color-muted);
+}
+
+.bar-project-name {
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--fc-type-ui-strong-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+    line-height: var(--fc-type-ui-strong-line);
+}
+
+.live-status,
+.live-people {
+    flex: none;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+    white-space: nowrap;
+}
+
+.live-status::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: var(--fc-space-2);
+    border-radius: 50%;
+    background: var(--fc-color-muted);
+}
+
+.live-status.is-live::before {
+    background: var(--fc-color-ok);
+}
+
+.live-status.is-refused {
+    color: var(--fc-color-danger);
+}
+
+.live-status.is-refused::before {
+    background: var(--fc-color-danger);
+}
+
+.bar-tools {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-4);
+    margin-left: auto;
+    padding-left: var(--fc-space-6);
+}
+
+.bar-toggles,
+.bar-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+}
+
+.bar-tools-sep {
+    align-self: stretch;
+    width: 1px;
+    margin: var(--fc-space-3) 0;
+    background: var(--fc-color-line);
+}
+
+/* A pressed toggle wears the soft accent */
+.bar-toggles .btn {
+    border-color: transparent;
+    background: transparent;
+}
+
+.bar-toggles .btn.active,
+.bar-toggles .btn[aria-expanded="true"] {
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-accent);
+}
+
+.app-workspace .app-bar-account {
+    margin-left: var(--fc-space-4) !important;
+}
+
+.bar-more-narrow {
+    display: none;
+}
+
+/* Narrow windows pick one view at a time from these tabs */
+.workspace-views {
+    display: none;
+}
+
+.workspace-view-tab {
+    flex: 1;
+    height: 40px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
+}
+
+.workspace-view-tab[aria-selected="true"] {
+    border-bottom-color: var(--fc-color-accent);
+    color: var(--fc-color-accent);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+/* --- Panes --- */
+.split-pane-container {
+    flex: 1;
+    display: flex;
+    min-height: 0;
     gap: 0;
-    border: 1px solid var(--fc-color-line);
-    border-radius: var(--fc-radius-md) var(--fc-radius-md) 0 0;
     overflow: hidden;
     position: relative;
 }
@@ -31,13 +173,36 @@
     overflow-y: auto;
 }
 
+/* A pane's head: its name at panel-title and 32px controls */
 .editor-header {
+    flex: none;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 1rem;
+    gap: var(--fc-space-4);
+    min-height: 40px;
+    padding: var(--fc-space-2) var(--fc-space-4) var(--fc-space-2) var(--fc-space-8);
     border-bottom: 1px solid var(--fc-color-line);
-    background: var(--fc-color-rail);
+    background: var(--fc-color-bar);
+}
+
+.panel-title {
+    margin: 0;
+    font-size: var(--fc-type-panel-title-size);
+    line-height: var(--fc-type-panel-title-line);
+    font-weight: var(--fc-type-panel-title-weight);
+}
+
+/* The "?" beside Script: how to write one */
+.script-help {
+    width: 320px;
+    max-width: 90vw;
+    padding: var(--fc-space-6) var(--fc-space-8);
+    font-size: var(--fc-type-small-size);
+}
+
+.script-help p {
+    margin-bottom: var(--fc-space-4);
 }
 
 .editor-content {
@@ -131,12 +296,6 @@
 #markdown-editor:focus {
     outline: none;
     box-shadow: none;
-}
-
-.editor-footer {
-    padding: 0.75rem 1rem;
-    border-top: 1px solid var(--fc-color-line);
-    background: var(--fc-color-rail);
 }
 
 .pane-divider {
@@ -845,22 +1004,35 @@
     gap: 0.25rem;
 }
 
+/* The rail: 72px, an icon with its name under it */
 .sidebar-tabs {
-    padding: 0.5rem 0.25rem;
+    width: 72px;
+    padding: var(--fc-space-4) var(--fc-space-3);
     background: var(--fc-color-rail);
 }
 
+.sidebar-tablist {
+    width: 100%;
+}
+
 .sidebar-tab {
-    width: 36px;
-    height: 36px;
+    width: 100%;
+    min-height: 46px;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: var(--fc-space-1);
     border: 0;
     border-radius: var(--fc-radius-sm);
     background: transparent;
     color: var(--fc-color-muted);
     font-size: var(--fc-type-panel-title-size);
+}
+
+.sidebar-tab-label {
+    font-size: var(--fc-type-micro-size);
+    line-height: var(--fc-type-micro-line);
 }
 
 .sidebar-tab:hover {
@@ -1257,18 +1429,63 @@
     pointer-events: none;
 }
 
-/* Responsive */
+/* Narrow windows (phones and upright tablets): one view at a time, chosen
+   from the tabs under the bar. The bar keeps the name, status and a menu. */
 @media (max-width: 992px) {
-    .split-pane-container {
-        flex-direction: column;
-        height: auto;
+    .app-bar-brand-name,
+    .bar-project-sep,
+    .bar-toggles,
+    .bar-tools-sep,
+    .bar-actions {
+        display: none;
     }
 
-    .editor-pane {
-        min-height: 300px;
+    .bar-more-narrow {
+        display: block;
     }
 
-    .pane-divider {
+    .bar-tools {
+        padding-left: var(--fc-space-4);
+    }
+
+    .workspace-views {
+        flex: none;
+        display: flex;
+        background: var(--fc-color-bar);
+        border-bottom: 1px solid var(--fc-color-line);
+    }
+
+    /* Only the chosen view shows, whatever the wide-window toggles say */
+    .workspace .editor-pane,
+    .workspace .cards-pane,
+    .workspace .side-panel,
+    .workspace .mini-timeline {
+        display: none;
+    }
+
+    .workspace[data-view="script"] .editor-pane,
+    .workspace[data-view="storyboard"] .cards-pane,
+    .workspace[data-view="timeline"] .cards-pane,
+    .workspace[data-view="timeline"] .mini-timeline,
+    .workspace[data-view="panels"] .side-panel {
+        display: flex;
+    }
+
+    .workspace .editor-pane,
+    .workspace .editor-pane.hidden {
+        flex: 1 !important;
+        width: auto !important;
+        min-width: 0 !important;
+        pointer-events: auto;
+    }
+
+    .cards-pane {
+        min-width: 0;
+    }
+
+    .pane-divider,
+    .sidebar-divider,
+    .timeline-hide {
         display: none;
     }
 
@@ -1276,17 +1493,26 @@
         grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
     }
 
-    /* Stacked layout: the sidebar sits below, tabs in a row above its content */
+    /* Panels: the rail becomes a row of tabs above the panel */
     .side-panel {
+        flex: 1;
         flex-direction: column-reverse;
+        min-width: 0;
         border-left: none;
-        border-top: 1px solid var(--fc-color-line);
     }
 
-    .side-panel-content {
+    .side-panel-content,
+    .side-panel.collapsed .side-panel-content {
+        display: flex;
+        flex: 1;
         width: 100%;
-        min-height: 400px;
+        min-height: 0;
         border-right: none;
+    }
+
+    .sidebar-tabs {
+        width: 100%;
+        border-bottom: 1px solid var(--fc-color-line);
     }
 
     .sidebar-tabs,
@@ -1295,7 +1521,16 @@
         justify-content: flex-start;
     }
 
-    .sidebar-divider {
+    .sidebar-tablist {
+        flex: 1;
+    }
+
+    .sidebar-tab {
+        flex: 1;
+    }
+
+    #sidebar-maximise-btn,
+    .sidebar-tabs-spacer {
         display: none;
     }
 }
@@ -1345,15 +1580,18 @@
 
 /* Timeline */
 .mini-timeline {
+    flex: none;
     display: flex;
     align-items: stretch;
     gap: 0;
     padding: 0;
     background: var(--fc-color-rail);
-    border: 1px solid var(--fc-color-line);
-    border-radius: var(--fc-radius-md);
-    margin-bottom: 0.5rem;
+    border-bottom: 1px solid var(--fc-color-line);
     overflow: hidden;
+}
+
+.mini-timeline[hidden] {
+    display: none !important;
 }
 
 .timeline-container {
@@ -1512,22 +1750,17 @@
 /* Timeline controls (right side) */
 .timeline-controls {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 2px;
-    padding: 0.25rem;
+    gap: var(--fc-space-2);
+    padding: 0 var(--fc-space-4);
     border-left: 1px solid var(--fc-color-line);
     background: var(--fc-color-rail);
 }
 
-.timeline-controls .btn {
-    padding: 0.1rem 0.3rem;
-    font-size: var(--fc-type-micro-size);
-}
-
-.timeline-controls .small {
-    font-size: var(--fc-type-micro-size);
+.timeline-total {
+    margin-right: var(--fc-space-2);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
     white-space: nowrap;
 }
 
@@ -1538,7 +1771,8 @@
     }
 
     .timeline-controls {
-        flex-direction: row;
+        justify-content: flex-end;
+        padding: var(--fc-space-2) var(--fc-space-4);
         border-left: none;
         border-top: 1px solid var(--fc-color-line);
     }
@@ -1687,14 +1921,14 @@
 }
 
 /* Status Bar */
+/* Under the script: counts, or the first warning or error */
 .status-bar {
+    flex: none;
     display: flex;
     align-items: center;
-    padding: 0.25rem 0.75rem;
-    background: var(--fc-color-rail);
-    border: 1px solid var(--fc-color-line);
-    border-radius: 0 0 var(--fc-radius-md) var(--fc-radius-md);
-    border-top: none;
+    padding: 0 var(--fc-space-8);
+    background: var(--fc-color-bar);
+    border-top: 1px solid var(--fc-color-line);
     min-height: 28px;
     font-size: var(--fc-type-small-size);
     color: var(--fc-color-muted);
@@ -1766,11 +2000,6 @@
 .slash-menu-item[aria-selected="true"] { background: var(--fc-color-hover); }
 .slash-menu-divider { height: 1px; margin: 0.3rem 0.6rem; background: var(--fc-color-line); }
 .slash-menu-empty { padding: 0.45rem 0.6rem; color: var(--fc-color-muted); }
-
-/* Timeline zoom buttons sit in a dense column: 28px, as inside a row */
-.timeline-controls .btn {
-    min-height: calc(var(--fc-control) - var(--fc-space-2));
-}
 
 /* Naming a scene or shot in place (renameInPlace) */
 .scene-marker .inline-rename {

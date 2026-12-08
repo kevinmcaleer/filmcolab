@@ -35,8 +35,8 @@ describe('sidebar tabs', () => {
         for (const id of ['characters-toggle-btn', 'script-toggle-btn', 'lists-toggle-btn', 'notes-toggle-btn', 'comments-toggle-btn', 'script-expand-btn']) {
             assert.equal(doc.getElementById(id), null, id);
         }
-        const header = Array.from(doc.getElementById('editor-toggle-btn').parentElement.querySelectorAll(':scope > .btn, :scope > .btn-group'), el => el.textContent.trim().split(/\s+/)[0]);
-        assert.deepEqual([...header], ['Editor', 'Timeline', 'Characters', 'Teleprompter', 'Options']);
+        const toggles = Array.from(doc.getElementById('editor-toggle-btn').parentElement.querySelectorAll(':scope > .btn'), el => el.textContent.trim());
+        assert.deepEqual([...toggles], ['Script', 'Timeline', 'Panel']);
     });
 
     test('starts collapsed, with every tab hidden', async () => {
@@ -55,7 +55,6 @@ describe('sidebar tabs', () => {
         assert.deepEqual(visibleTabs(doc), ['comments-pane']);
         assert.equal(doc.getElementById('sidebar-tab-comments').getAttribute('aria-selected'), 'true');
         assert.equal(doc.getElementById('sidebar-tab-characters').getAttribute('aria-selected'), 'false');
-        assert.equal(doc.getElementById('sidebar-toggle-label').textContent, 'Comments');
 
         window.openSidebarTab('notes');
         window.openSidebarTab('notes');

@@ -8,44 +8,72 @@
 <link rel="stylesheet" href="{{ url_for('static', path='/css/storyboard.css') }}?v={{ app_version }}">
 {% endblock %}
 
-{% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div>
-        <h1 class="h3" id="storyboard-title">Loading…</h1>
+{# The top bar carries the project's name, its live status and its tools #}
+{% block bar_context %}
+<div class="bar-project">
+    <span class="bar-project-sep" aria-hidden="true">/</span>
+    <h1 class="bar-project-name" id="storyboard-title">Loading…</h1>
+    <span class="live-status" id="ws-status" role="status" hidden></span>
+    <span class="live-people" id="active-users" hidden></span>
+</div>
+{% endblock %}
+
+{% block bar_tools %}
+<div class="bar-tools" role="toolbar" aria-label="Project tools">
+    <div class="bar-toggles">
+        <button class="btn btn-light active" onclick="toggleEditorPane()" id="editor-toggle-btn" aria-pressed="true" title="Show or hide the script">
+            Script
+        </button>
+        <button class="btn btn-light active" onclick="toggleTimeline()" id="timeline-toggle-btn" aria-pressed="true" aria-controls="mini-timeline" title="Show or hide the timeline">
+            Timeline
+        </button>
+        <button class="btn btn-light" onclick="toggleSidebar()" id="sidebar-toggle-btn" aria-controls="side-panel" aria-expanded="false" title="Show or hide the side panel">
+            Panel
+        </button>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-        <button class="btn btn-light active" onclick="toggleEditorPane()" id="editor-toggle-btn" aria-pressed="true">
-            <i class="bi bi-code-slash"></i> Editor
-        </button>
-        <button class="btn btn-light active" onclick="toggleTimeline()" id="timeline-toggle-btn" aria-pressed="true" title="Show or hide the timeline">
-            <i class="bi bi-segmented-nav"></i> Timeline
-        </button>
-        <button class="btn btn-light" onclick="toggleSidebar()" id="sidebar-toggle-btn" aria-controls="side-panel" aria-expanded="false" title="Toggle sidebar">
-            <i class="bi bi-layout-sidebar-reverse"></i> <span id="sidebar-toggle-label">Characters</span>
-        </button>
-        <a href="" id="teleprompter-link" class="btn btn-light" target="_blank">
-            <i class="bi bi-tv"></i> Teleprompter
-        </a>
-        <div class="btn-group">
-            <button class="btn btn-light dropdown-toggle" data-bs-toggle="dropdown">
-                <i class="bi bi-gear"></i> Options
-            </button>
+    <span class="bar-tools-sep" aria-hidden="true"></span>
+    <div class="bar-actions">
+        <a href="" id="teleprompter-link" class="btn btn-light" target="_blank">Teleprompter</a>
+        <button class="btn btn-light" type="button" onclick="shareStoryboard()">Share</button>
+        <div class="dropdown">
+            <button class="btn btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Export</button>
             <ul class="dropdown-menu dropdown-menu-end">
-                <li><a class="dropdown-item owner-only" href="#" id="edit-project-item" onclick="editStoryboard()"><i class="bi bi-pencil"></i> Edit details</a></li>
-                <li><a class="dropdown-item" href="#" onclick="shareStoryboard()"><i class="bi bi-share"></i> Share</a></li>
-                <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Export to Final Cut Pro</a></li>
-                <li><a class="dropdown-item" href="#" onclick="exportJSON()"><i class="bi bi-filetype-json"></i> Export to JSON</a></li>
-                <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item owner-only" href="#" id="archive-project-item" onclick="toggleArchiveStoryboard()"><i class="bi bi-archive"></i> <span>Archive</span></a></li>
-                <li><a class="dropdown-item text-danger owner-only" href="#" id="delete-project-item" onclick="deleteStoryboard()"><i class="bi bi-trash"></i> Delete</a></li>
+                <li><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Final Cut Pro</a></li>
+                <li><a class="dropdown-item" href="#" onclick="exportJSON()"><i class="bi bi-filetype-json"></i> JSON</a></li>
             </ul>
         </div>
     </div>
+    <div class="dropdown">
+        <button class="btn btn-light bar-more" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="More" aria-label="More">
+            <i class="bi bi-three-dots"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <!-- Narrow windows: the tools that do not fit on the bar -->
+            <li class="bar-more-narrow"><a class="dropdown-item" href="" id="teleprompter-link-narrow" target="_blank"><i class="bi bi-tv"></i> Teleprompter</a></li>
+            <li class="bar-more-narrow"><a class="dropdown-item" href="#" onclick="shareStoryboard()"><i class="bi bi-share"></i> Share</a></li>
+            <li class="bar-more-narrow"><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Export to Final Cut Pro</a></li>
+            <li class="bar-more-narrow"><a class="dropdown-item" href="#" onclick="exportJSON()"><i class="bi bi-filetype-json"></i> Export to JSON</a></li>
+            <li class="bar-more-narrow owner-only"><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item owner-only" href="#" id="edit-project-item" onclick="editStoryboard()"><i class="bi bi-pencil"></i> Edit details</a></li>
+            <li><a class="dropdown-item owner-only" href="#" id="archive-project-item" onclick="toggleArchiveStoryboard()"><i class="bi bi-archive"></i> <span>Archive</span></a></li>
+            <li><a class="dropdown-item text-danger owner-only" href="#" id="delete-project-item" onclick="deleteStoryboard()"><i class="bi bi-trash"></i> Delete</a></li>
+        </ul>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="workspace" id="workspace" data-view="storyboard">
+<!-- Narrow windows show one view at a time, chosen here -->
+<div class="workspace-views" role="tablist" aria-label="View">
+    <button type="button" class="workspace-view-tab" role="tab" data-view="script" aria-selected="false" onclick="showWorkspaceView('script')">Script</button>
+    <button type="button" class="workspace-view-tab" role="tab" data-view="storyboard" aria-selected="true" onclick="showWorkspaceView('storyboard')">Storyboard</button>
+    <button type="button" class="workspace-view-tab" role="tab" data-view="timeline" aria-selected="false" onclick="showWorkspaceView('timeline')">Timeline</button>
+    <button type="button" class="workspace-view-tab" role="tab" data-view="panels" aria-selected="false" onclick="showWorkspaceView('panels')">Panels</button>
 </div>
 
-<!-- Timeline -->
-<div id="mini-timeline" class="mini-timeline" style="display: flex;">
+<!-- Timeline: a slim strip that can be hidden -->
+<div id="mini-timeline" class="mini-timeline">
     <div class="timeline-container" id="timeline-container">
         <div class="timeline-ruler" id="timeline-ruler">
             <!-- Time markers populated via JS -->
@@ -55,20 +83,33 @@
         </div>
     </div>
     <div class="timeline-controls">
-        <span id="timeline-total-duration" class="text-muted small">0:00</span>
+        <span class="timeline-total" id="timeline-total-duration">0:00</span>
         <button class="btn btn-light" onclick="timelineZoom(-1)" title="Zoom out" aria-label="Zoom out"><i class="bi bi-dash"></i></button>
-        <button class="btn btn-light" onclick="timelineZoom('fit')" title="Fit all to width" aria-label="Fit all to width"><i class="bi bi-arrows-angle-expand"></i></button>
+        <button class="btn btn-light" onclick="timelineZoom('fit')" title="Fit all to width">Fit</button>
         <button class="btn btn-light" onclick="timelineZoom('reset')" title="Readable zoom" aria-label="Readable zoom"><i class="bi bi-arrow-counterclockwise"></i></button>
         <button class="btn btn-light" onclick="timelineZoom(1)" title="Zoom in" aria-label="Zoom in"><i class="bi bi-plus"></i></button>
+        <button class="btn btn-light timeline-hide" onclick="toggleTimeline()" title="Hide the timeline" aria-label="Hide the timeline"><i class="bi bi-chevron-up"></i></button>
     </div>
 </div>
 
 <!-- Split Pane Layout -->
 <div class="split-pane-container">
-    <!-- Left Pane: Markdown Editor -->
+    <!-- Left pane: the script -->
     <div class="editor-pane">
         <div class="editor-header">
-            <h6 class="mb-0"><i class="bi bi-code-slash"></i> Script editor</h6>
+            <h2 class="panel-title">Script</h2>
+            <div class="dropdown">
+                <button class="btn btn-light" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="How to write the script" aria-label="How to write the script">
+                    <i class="bi bi-question-circle"></i>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end script-help">
+                    <p><code>### INT. PLACE - DAY</code> starts a scene.</p>
+                    <p><code>! WIDE SHOT</code> starts a shot and <code>## Title</code> names it.</p>
+                    <p><code>@NAME</code> is who speaks next, and <code>(to camera)</code> is how.</p>
+                    <p>Type <code>/</code> on an empty line to pick from a menu.</p>
+                    <p class="mb-0">A missing <code>! SHOT</code> after a scene heading is added for you.</p>
+                </div>
+            </div>
         </div>
         <div class="editor-content">
             <div class="editor-highlight-wrapper">
@@ -76,11 +117,9 @@
                 <textarea id="markdown-editor" class="form-control font-monospace" placeholder="### INT. KITCHEN - DAY&#10;&#10;! WIDE SHOT&#10;&#10;@KEV&#10;Hello there." spellcheck="false"></textarea>
             </div>
         </div>
-        <div class="editor-footer">
-            <small class="text-muted">
-                <code>### INT. PLACE - DAY</code> starts a scene, <code>! WIDE SHOT</code> a shot and <code>## Title</code> names it.
-                A missing <code>! SHOT</code> after a scene heading is added for you.
-            </small>
+        <!-- Counts, or the first warning or error from the script -->
+        <div id="status-bar" class="status-bar">
+            <span id="status-bar-text" class="status-bar-text"></span>
         </div>
     </div>
 
@@ -90,12 +129,10 @@
     <!-- Right Pane: Visual Cards (Swimlane View) -->
     <div class="cards-pane">
         <div class="editor-header">
-            <h6 class="mb-0"><i class="bi bi-grid-3x3"></i> Storyboard</h6>
-            <div class="d-flex gap-2">
-                <button class="btn btn-primary" onclick="addSceneFromButton()">
-                    <i class="bi bi-plus-circle"></i> Add scene
-                </button>
-            </div>
+            <h2 class="panel-title">Storyboard</h2>
+            <button class="btn btn-primary" onclick="addSceneFromButton()">
+                <i class="bi bi-plus-lg"></i> Add scene
+            </button>
         </div>
 
         <div id="cards-loading" class="text-center my-5">
@@ -111,8 +148,8 @@
         <div id="cards-empty" class="text-center my-5" style="display: none;">
             <i class="bi bi-grid" style="font-size: 3rem; color: #ccc;"></i>
             <p class="text-muted mt-3">No scenes yet. Add one to start.</p>
-            <button class="btn btn-primary" onclick="addSceneFromButton()">
-                <i class="bi bi-plus-circle"></i> Add scene
+            <button class="btn btn-light" onclick="addSceneFromButton()">
+                <i class="bi bi-plus-lg"></i> Add scene
             </button>
         </div>
     </div>
@@ -124,7 +161,7 @@
             <!-- Characters tab -->
             <section class="sidebar-tab-panel" id="characters-pane" role="tabpanel" aria-labelledby="sidebar-tab-characters" hidden>
                 <div class="editor-header">
-                    <h6 class="mb-0"><i class="bi bi-people"></i> Characters</h6>
+                    <h2 class="panel-title">Characters</h2>
                     <div class="d-flex gap-1">
                         <button class="btn btn-light" onclick="harvestCharacters()" title="Find @mentions in markdown" aria-label="Find @mentions in markdown">
                             <i class="bi bi-search"></i>
@@ -165,7 +202,7 @@
             <!-- Script PDF tab -->
             <section class="sidebar-tab-panel" id="script-pane" role="tabpanel" aria-labelledby="sidebar-tab-script" hidden>
                 <div class="editor-header">
-                    <h6 class="mb-0"><i class="bi bi-file-pdf"></i> Script PDF</h6>
+                    <h2 class="panel-title">Script PDF</h2>
                     <div class="d-flex gap-1">
                         <button class="btn btn-light" onclick="renderScript()" id="render-script-btn">
                             <i class="bi bi-arrow-clockwise"></i> Render
@@ -195,7 +232,7 @@
             <!-- Lists tab -->
             <section class="sidebar-tab-panel" id="lists-pane" role="tabpanel" aria-labelledby="sidebar-tab-lists" hidden>
                 <div class="editor-header">
-                    <h6 class="mb-0"><i class="bi bi-list-check"></i> Production lists</h6>
+                    <h2 class="panel-title">Production lists</h2>
                     <div class="d-flex gap-1">
                         <button class="btn btn-light" onclick="downloadCurrentList()" id="download-list-btn" disabled>
                             <i class="bi bi-download"></i> CSV
@@ -231,7 +268,7 @@
             <!-- Notes tab -->
             <section class="sidebar-tab-panel" id="notes-pane" role="tabpanel" aria-labelledby="sidebar-tab-notes" hidden>
                 <div class="editor-header">
-                    <h6 class="mb-0"><i class="bi bi-journal-text"></i> Notes</h6>
+                    <h2 class="panel-title">Notes</h2>
                 </div>
                 <div class="notes-body">
                     <textarea class="form-control font-monospace" id="notes-textarea" rows="10" placeholder="Notes for this project. They are saved in the script as // Note: lines."></textarea>
@@ -246,7 +283,7 @@
             <!-- Comments tab -->
             <section class="sidebar-tab-panel" id="comments-pane" role="tabpanel" aria-labelledby="sidebar-tab-comments" hidden>
                 <div class="editor-header">
-                    <h6 class="mb-0"><i class="bi bi-chat-dots"></i> Comments</h6>
+                    <h2 class="panel-title">Comments</h2>
                     <div class="form-check form-switch small mb-0" id="comments-show-resolved" hidden>
                         <input class="form-check-input" type="checkbox" id="comments-show-resolved-input" onchange="toggleResolvedComments(this.checked)">
                         <label class="form-check-label" for="comments-show-resolved-input" id="comments-show-resolved-label">Show resolved</label>
@@ -279,21 +316,18 @@
         </div>
         <nav class="sidebar-tabs" aria-label="Sidebar">
             <div class="sidebar-tablist" role="tablist" aria-orientation="vertical">
-                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-characters" data-tab="characters" aria-controls="characters-pane" aria-selected="false" title="Characters (Alt+1)" onclick="openSidebarTab('characters', { toggle: true })"><i class="bi bi-people"></i><span class="visually-hidden">Characters</span></button>
-                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-script" data-tab="script" aria-controls="script-pane" aria-selected="false" title="Script (Alt+2)" onclick="openSidebarTab('script', { toggle: true })"><i class="bi bi-file-pdf"></i><span class="visually-hidden">Script</span></button>
-                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-lists" data-tab="lists" aria-controls="lists-pane" aria-selected="false" title="Lists (Alt+3)" onclick="openSidebarTab('lists', { toggle: true })"><i class="bi bi-list-check"></i><span class="visually-hidden">Lists</span></button>
-                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-notes" data-tab="notes" aria-controls="notes-pane" aria-selected="false" title="Notes (Alt+4)" onclick="openSidebarTab('notes', { toggle: true })"><i class="bi bi-journal-text"></i><span class="visually-hidden">Notes</span></button>
-                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-comments" data-tab="comments" aria-controls="comments-pane" aria-selected="false" title="Comments (Alt+5)" onclick="openSidebarTab('comments', { toggle: true })"><i class="bi bi-chat-dots"></i><span class="visually-hidden">Comments</span></button>
+                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-characters" data-tab="characters" aria-controls="characters-pane" aria-selected="false" title="Characters (Alt+1)" onclick="openSidebarTab('characters', { toggle: true })"><i class="bi bi-people"></i><span class="sidebar-tab-label">Characters</span></button>
+                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-script" data-tab="script" aria-controls="script-pane" aria-selected="false" title="Script (Alt+2)" onclick="openSidebarTab('script', { toggle: true })"><i class="bi bi-file-pdf"></i><span class="sidebar-tab-label">PDF</span></button>
+                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-lists" data-tab="lists" aria-controls="lists-pane" aria-selected="false" title="Lists (Alt+3)" onclick="openSidebarTab('lists', { toggle: true })"><i class="bi bi-list-check"></i><span class="sidebar-tab-label">Lists</span></button>
+                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-notes" data-tab="notes" aria-controls="notes-pane" aria-selected="false" title="Notes (Alt+4)" onclick="openSidebarTab('notes', { toggle: true })"><i class="bi bi-journal-text"></i><span class="sidebar-tab-label">Notes</span></button>
+                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-comments" data-tab="comments" aria-controls="comments-pane" aria-selected="false" title="Comments (Alt+5)" onclick="openSidebarTab('comments', { toggle: true })"><i class="bi bi-chat-dots"></i><span class="sidebar-tab-label">Comments</span></button>
             </div>
             <span class="sidebar-tabs-spacer"></span>
-            <button type="button" class="sidebar-tab" id="sidebar-maximise-btn" title="Maximise panel" aria-pressed="false" onclick="toggleSidebarMaximise()"><i class="bi bi-arrows-fullscreen"></i><span class="visually-hidden">Maximise panel</span></button>
+            <button type="button" class="sidebar-tab" id="sidebar-maximise-btn" title="Maximise panel" aria-pressed="false" onclick="toggleSidebarMaximise()"><i class="bi bi-arrows-fullscreen"></i><span class="sidebar-tab-label">Maximise</span></button>
         </nav>
     </aside>
 </div>
 
-<!-- Status Bar -->
-<div id="status-bar" class="status-bar">
-    <span id="status-bar-text" class="status-bar-text"></span>
 </div>
 
 <!-- Card Quick Edit Modal -->
