@@ -51,6 +51,7 @@ async function loadStoryboard() {
         storyboard = await apiRequest(`/api/storyboards/${storyboardId}`);
         document.getElementById('storyboard-title').textContent = storyboard.title;
         showOwnerActions();
+        if (typeof loadProjectVideos === 'function') loadProjectVideos();
         // A Notes tab restored on page load opened before the notes arrived
         if (sidebarState.open && sidebarState.tab === 'notes') loadNotes();
     } catch (error) {

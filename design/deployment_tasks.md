@@ -70,3 +70,12 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
   `docs/deployment.rst`, "Updating on its own".
 - `/api/health` now returns `{"status": "healthy", "version": "main-<commit>"}`.
 - No new Python dependencies and no migrations.
+
+## Published videos (#201)
+
+- The `d8a3c6e1f4b2` migration adds the `published_videos` table; it runs with
+  the normal `alembic upgrade head` on start. No new Python dependencies.
+- Optional: set `YOUTUBE_API_KEY` (a YouTube Data API v3 key from Google
+  Cloud, no OAuth) in `.env` so linked videos get their publish date and
+  length. Without it, titles and thumbnails come from oEmbed. The server needs
+  outbound HTTPS to www.youtube.com (and www.googleapis.com with a key).

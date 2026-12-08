@@ -80,6 +80,14 @@ class StoryboardUpdate(VideoAttributes):
     folder_id: Optional[int] = None
 
 
+class TileVideo(BaseModel):
+    """The main published video, as a project tile shows it."""
+    video_id: str
+    title: Optional[str] = None
+    thumbnail_url: Optional[str] = None
+    url: str
+
+
 class StoryboardResponse(StoryboardBase):
     """Storyboard response schema."""
     id: int
@@ -98,6 +106,8 @@ class StoryboardResponse(StoryboardBase):
     scene_shots: Optional[List[int]] = None
     duration_seconds: Optional[int] = None
     edited_at: Optional[datetime] = None
+    # The project's main published video, for the tile (only the list fills it in)
+    main_video: Optional[TileVideo] = None
 
     class Config:
         from_attributes = True

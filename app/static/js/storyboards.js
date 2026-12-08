@@ -183,6 +183,16 @@ function projectAttributesHTML(sb) {
     return (attributes ? `<div class="project-tile-tags">${attributes}</div>` : '')
         + (plan.length ? `<p class="project-tile-meta">${escapeHtml(plan.join(', ').replace(/^./, c => c.toUpperCase()))}</p>` : '')
         + (topics ? `<div class="project-topics">${topics}</div>` : '');
+// The main published video: its thumbnail and a link to watch it on YouTube
+function mainVideoHTML(sb) {
+    const video = sb.main_video;
+    if (!video) return '';
+    const label = `Watch "${video.title || video.video_id}" on YouTube`;
+    return `
+        <a class="project-tile-video" href="${escapeHtml(video.url)}" target="_blank" rel="noopener" title="${escapeHtml(label)}">
+            ${video.thumbnail_url ? `<img src="${escapeHtml(video.thumbnail_url)}" alt="">` : ''}
+            <span><i class="bi bi-youtube" aria-hidden="true"></i> ${escapeHtml(video.title || 'Watch on YouTube')}</span>
+        </a>`;
 }
 
 // Render the selected folder's projects as tiles
@@ -216,6 +226,7 @@ function renderStoryboards() {
                 </div>
                 ${sb.archived_at ? '<span class="project-tile-tag">Archived</span>' : ''}
                 ${projectAttributesHTML(sb)}
+                ${mainVideoHTML(sb)}
                 <p class="project-tile-meta">${projectSummary(sb)}</p>
                 <p class="project-tile-meta">Edited ${formatRelativeTime(sb.edited_at || sb.updated_at || sb.created_at)}</p>
             </div>

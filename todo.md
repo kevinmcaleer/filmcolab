@@ -140,7 +140,7 @@
 - [ ] #198 Workflow map per video from an editable template
 - [ ] #199 Shot status and a phone shoot list
 - [ ] #200 MCP tools for stage, steps and shot status
-- [ ] #201 Link published YouTube videos to a project
+- [x] #201 Link published YouTube videos to a project
 - [ ] #202 Connect a YouTube channel read-only and suggest matches
 - [ ] #203 Daily video stats, manual or CSV entry for impressions and click-through rate
 - [ ] #204 Audience retention over the scenes on the timeline

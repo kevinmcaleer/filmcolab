@@ -106,6 +106,9 @@ Tools
        direction's picture
    * - ``export_fcpxml``
      - The Final Cut Pro export ZIP: saved to disk over stdio, base64 over HTTP
+   * - ``link_video``, ``list_videos``
+     - Link a published YouTube video (URL or id) to a storyboard, or list
+       its linked videos with their YouTube links
    * - ``get_shot_list``, ``get_call_sheet``
      - The production lists as JSON
 
