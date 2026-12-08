@@ -35,7 +35,6 @@ INLINE_STYLE_ALLOWANCE = {
     "index.html": 3,
     "profile.html": 1,
     "storyboard_detail.html": 15,
-    "storyboards.html": 6,
     "verify_email.html": 6,
 }
 INLINE_STYLE_EXEMPT = {"email/verification.html"}

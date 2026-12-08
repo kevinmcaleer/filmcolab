@@ -7,27 +7,43 @@
 {% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="projects-header">
     <div>
         <h1 class="page-title">Projects</h1>
-        <div id="plan-info" class="text-muted small" style="display: none;">
-            <span id="plan-count"></span>
-        </div>
+        <p class="projects-count" id="plan-count" hidden></p>
     </div>
-    <div class="text-end">
-        <div class="form-check form-switch d-inline-block me-3 align-middle">
+    <div class="projects-header-actions">
+        <div class="form-check form-switch">
             <input class="form-check-input" type="checkbox" role="switch" id="show-archived" onchange="toggleShowArchived(this.checked)">
-            <label class="form-check-label small" for="show-archived">Show archived</label>
+            <label class="form-check-label" for="show-archived">Show archived</label>
         </div>
         <a href="/storyboards/new" class="btn btn-primary" id="new-storyboard-btn">
-            <i class="bi bi-plus-circle"></i> New project
+            <i class="bi bi-plus-lg"></i> New project
         </a>
-        <div id="plan-limit-message" class="text-warning small mt-1" style="display: none;"></div>
     </div>
 </div>
 
-<div class="chooser-layout" id="chooser-layout">
-    <!-- Folder tree: folders with their projects, beside the card grid -->
+<!-- Shown when the plan has no room for another project -->
+<div class="plan-notice" id="plan-limit-message" role="status" hidden>
+    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+    <span id="plan-limit-text"></span>
+    <a href="/billing" class="plan-notice-link">Upgrade</a>
+</div>
+
+<div id="storyboards-loading" class="text-center my-5">
+    <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Loading…</span>
+    </div>
+</div>
+
+<div id="storyboards-empty" class="empty-state" hidden>
+    <i class="bi bi-film" aria-hidden="true"></i>
+    <p>Start a project to write a script and plan its shots.</p>
+    <a href="/storyboards/new" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New project</a>
+</div>
+
+<div class="chooser-layout" id="chooser-layout" hidden>
+    <!-- Folders, beside the project tiles -->
     <aside class="folder-panel" id="folder-panel" aria-label="Folders">
         <div class="folder-panel-header">
             <button class="btn btn-light" id="folder-panel-toggle" onclick="toggleFolderPanel()" title="Show or hide folders" aria-expanded="true" aria-label="Show or hide folders">
@@ -41,26 +57,14 @@
     </aside>
 
     <div class="chooser-projects">
-        <h2 class="h5 mb-3" id="folder-heading">All projects</h2>
+        <h2 class="chooser-heading" id="folder-heading">All projects</h2>
 
-        <div id="storyboards-loading" class="text-center my-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Loading…</span>
-            </div>
+        <div id="storyboards-container" class="project-grid" hidden>
+            <!-- Project tiles are added here by storyboards.js -->
         </div>
 
-        <div id="storyboards-container" class="row g-4 flex-wrap" style="display: none;">
-            <!-- Storyboards will be loaded here via JavaScript -->
-        </div>
-
-        <div id="storyboards-empty" class="text-center my-5" style="display: none;">
-            <i class="bi bi-inbox" style="font-size: 4rem; color: #ccc;"></i>
-            <p class="text-muted mt-3">You don't have any projects yet.</p>
-            <a href="/storyboards/new" class="btn btn-primary">Create your first project</a>
-        </div>
-
-        <p class="text-muted my-5 text-center" id="folder-empty" style="display: none;">
-            This folder is empty. Drag a project card onto it, or use <i class="bi bi-folder-symlink"></i> Move to folder.
+        <p class="empty-state" id="folder-empty" hidden>
+            This folder is empty. Drag a project onto it, or choose Move to folder from a project's menu.
         </p>
     </div>
 </div>

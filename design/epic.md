@@ -1089,3 +1089,14 @@ editor surface and on the current-line band in both themes (in the contrast
 test). A whole line in brackets is highlighted as a parenthetical. Selected
 text uses the selection token, and the slash menu's icons wear the colour
 their line gets in the script.
+
+**Projects page (#189).** Each project is a tile on `bar`: a strip with one
+block per scene in the scene colours (as wide as its share of the shots), the
+name, "3 scenes, 5 shots, 0:59" and "Edited 2 days ago", with Rename, Move to
+folder, Archive and Delete in one "..." menu. The list API fills in
+`scene_shots`, `duration_seconds` and `edited_at` for this in one query. The
+count reads "1 of 1 on the Free plan"; at the limit a `warn-soft` notice with
+`warn-ink` text explains why New project is off and links to Upgrade. With no
+projects the page is one sentence and the primary button. The folder panel is
+a `rail` list of 32px rows with `accent-soft` selection, and no longer repeats
+the projects.

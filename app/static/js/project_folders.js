@@ -1,6 +1,6 @@
-// Folders on the project chooser: a tree of the user's folders and projects in
-// a left-hand panel. Selecting a node filters the card grid. Projects move by
-// dragging a card (or a tree entry) onto a folder, or with Move to folder.
+// Folders on the project chooser: a tree of the user's folders in a left-hand
+// panel. Selecting one filters the project tiles. Projects move by dragging a
+// tile onto a folder, or with Move to folder.
 //
 // Folders belong to the user; only projects they own can be filed. Projects
 // shared with them are listed under "Shared with me".
@@ -91,13 +91,11 @@ function renderFolderTree() {
             ${folderRowHTML({ key: ALL_PROJECTS, icon: 'bi-collection', name: 'All projects', count: storyboards.length, dropTarget: true })}
             <ul role="group" class="folder-group" data-parent="">
                 ${folderBranchHTML(null)}
-                ${ownedProjectsIn(null).map(projectLeafHTML).join('')}
             </ul>
         </li>
         ${shared.length ? `
         <li role="treeitem" aria-expanded="true">
             ${folderRowHTML({ key: SHARED_PROJECTS, icon: 'bi-people', name: 'Shared with me', count: shared.length })}
-            <ul role="group" class="folder-group">${shared.map(projectLeafHTML).join('')}</ul>
         </li>` : ''}
     `;
 }
@@ -111,7 +109,6 @@ function folderBranchHTML(parentId) {
             })}
             <ul role="group" class="folder-group" data-parent="${folder.id}">
                 ${folderBranchHTML(folder.id)}
-                ${ownedProjectsIn(folder.id).map(projectLeafHTML).join('')}
             </ul>
         </li>
     `).join('');
@@ -133,15 +130,6 @@ function folderRowHTML({ key, icon, name, count, dropTarget = false, folder = nu
                 <button class="btn btn-link p-0 text-danger" onclick="event.stopPropagation(); confirmDeleteFolder(${folder.id})" title="Delete folder" aria-label="Delete ${escapeHtml(folder.name)}"><i class="bi bi-trash"></i></button>
             </span>` : ''}
         </div>
-    `;
-}
-
-function projectLeafHTML(sb) {
-    const drag = canManageProject(sb) ? ` draggable="true" data-project-id="${sb.id}"` : '';
-    return `
-        <li role="treeitem" class="project-leaf${sb.archived_at ? ' archived' : ''}">
-            <a href="/storyboards/${sb.id}"${drag}><i class="bi bi-file-earmark-text"></i> ${escapeHtml(sb.title)}</a>
-        </li>
     `;
 }
 
@@ -282,7 +270,7 @@ function openMoveProjectModal(projectId) {
     bootstrap.Modal.getOrCreateInstance(modalEl).show();
 }
 
-// Drag a project (card or tree entry) or a folder onto a folder row; dropping
+// Drag a project tile or a folder onto a folder row; dropping
 // on All projects moves it to the top level
 function setupFolderDragAndDrop() {
     document.addEventListener('dragstart', (event) => {

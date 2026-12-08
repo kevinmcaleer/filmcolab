@@ -160,6 +160,26 @@ function formatDuration(seconds) {
     return `${mins}m ${secs}s`;
 }
 
+// Running time as "0:59" or "12:05"
+function formatTimecode(seconds) {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+// "just now", "5 minutes ago", "2 days ago", then the date after a week
+function formatRelativeTime(dateString, now = new Date()) {
+    const date = new Date(dateString);
+    const minutes = Math.floor((now - date) / 60000);
+    const hours = Math.floor(minutes / 60);
+    const days = Math.floor(hours / 24);
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return `${countOf(minutes, 'minute')} ago`;
+    if (hours < 24) return `${countOf(hours, 'hour')} ago`;
+    if (days < 7) return `${countOf(days, 'day')} ago`;
+    return formatDate(dateString);
+}
+
 // Close codes the server uses to refuse a WebSocket; reconnecting cannot succeed
 const WS_REFUSAL_REASONS = {
     4001: 'Not signed in',

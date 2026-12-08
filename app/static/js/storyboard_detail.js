@@ -2001,12 +2001,6 @@ function getTimeInterval(totalSeconds) {
     return 600;
 }
 
-function formatTimecode(seconds) {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m}:${s.toString().padStart(2, '0')}`;
-}
-
 // Update timeline with current cards (scenes only)
 function updateTimeline() {
     const track = document.getElementById('timeline-track');
@@ -3849,30 +3843,6 @@ function createCommentItemHTML(comment) {
             </div>
         </div>
     `;
-}
-
-// Format relative time (e.g., "2 hours ago", "just now")
-function formatRelativeTime(dateString) {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now - date;
-    const diffSeconds = Math.floor(diffMs / 1000);
-    const diffMinutes = Math.floor(diffSeconds / 60);
-    const diffHours = Math.floor(diffMinutes / 60);
-    const diffDays = Math.floor(diffHours / 24);
-
-    if (diffSeconds < 60) {
-        return 'just now';
-    } else if (diffMinutes < 60) {
-        return `${diffMinutes} minute${diffMinutes !== 1 ? 's' : ''} ago`;
-    } else if (diffHours < 24) {
-        return `${diffHours} hour${diffHours !== 1 ? 's' : ''} ago`;
-    } else if (diffDays < 7) {
-        return `${diffDays} day${diffDays !== 1 ? 's' : ''} ago`;
-    } else {
-        // Format as date for older comments
-        return date.toLocaleDateString();
-    }
 }
 
 // The new comment's body: its text, and its pin if there is one

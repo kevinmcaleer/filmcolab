@@ -90,16 +90,16 @@ const cardIds = (doc) => [...doc.querySelectorAll('#storyboards-container .story
 const row = (doc, key) => doc.querySelector(typeof key === 'number' ? `.folder-row[data-folder-id="${key}"]` : `.folder-row[onclick="selectFolder('${key}')"]`);
 
 describe('folder tree', () => {
-    test('shows folders nested with their projects, and shared projects apart', async () => {
+    test('shows folders nested with their counts, and shared projects apart', async () => {
         const { doc } = await loadChooser();
         const youtube = doc.querySelector('[data-folder-node="10"]');
         assert.match(youtube.querySelector('.folder-name').textContent, /YouTube/);
         const robots = youtube.querySelector('[data-folder-node="11"]');
         assert.ok(robots, 'Robots is nested inside YouTube');
-        assert.match(robots.textContent, /Arm tutorial/);
-        assert.match(youtube.querySelector(':scope > ul > .project-leaf').textContent, /Robot build/);
-        assert.match(row(doc, 'shared').parentElement.textContent, /Guest edit/);
-        assert.doesNotMatch(youtube.textContent, /Guest edit/);
+        assert.equal(row(doc, 11).querySelector('.folder-count').textContent, '1');
+        assert.equal(row(doc, 10).querySelector('.folder-count').textContent, '1');
+        assert.equal(row(doc, 'shared').querySelector('.folder-count').textContent, '1');
+        assert.doesNotMatch(doc.getElementById('folder-tree').textContent, /Robot build|Guest edit/, 'projects are on the tiles only');
     });
 
     test('All projects shows every card; a folder shows only its own projects', async () => {
@@ -135,8 +135,8 @@ describe('folder tree', () => {
         api.storyboards.find(s => s.id === 1).folder_id = null;
         await window.loadStoryboards();
         window.selectFolder(10);
-        assert.equal(doc.getElementById('folder-empty').style.display, 'block');
-        assert.equal(doc.getElementById('storyboards-container').style.display, 'none');
+        assert.equal(doc.getElementById('folder-empty').hidden, false);
+        assert.equal(doc.getElementById('storyboards-container').hidden, true);
     });
 
     test('folder and project names are escaped', async () => {
