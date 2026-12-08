@@ -190,6 +190,21 @@ never scrolls.
   picks the one on show (``showWorkspaceView``). The bar keeps the name, the
   status and a "..." menu that holds Teleprompter, Share and Export.
 
+Scenes and shot cards
+---------------------
+
+- **Scene colour.** A scene wears one of ``scene-1`` to ``scene-8`` by its
+  position, repeating after eight. ``.scene-colour-N`` (in ``theme.css``) sets
+  ``--scene``; the timeline block, the scene marker's line, the tint behind
+  the scene's shots (12% of the colour) and the strip on a project tile read
+  it. Text on a scene colour is ``on-scene``. Never build a colour in script.
+- **Shot card.** On ``bar`` with a 1px ``line`` border and ``radius-md``. No
+  lift on hover: the border turns ``accent``. Title in ``ui-strong``, text in
+  ``small``, length in ``micro`` with tabular numerals. The card under the
+  playhead gets the ``playhead`` ring.
+- **Card actions.** Edit, Edit thumbnail and Delete are in a "..." menu that
+  is always on the card. Nothing is reachable by hover alone.
+
 Projects page
 -------------
 

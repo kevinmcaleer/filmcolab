@@ -45,16 +45,6 @@ main {
     }
 }
 
-/* Card Styles */
-.card {
-    transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.card:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--fc-shadow-pop);
-}
-
 /* Loading States */
 .spinner-border {
     width: 3rem;

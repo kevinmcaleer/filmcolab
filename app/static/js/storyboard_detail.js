@@ -127,17 +127,13 @@ async function loadCards(forceUpdateMarkdown = false) {
     }
 }
 
-// Scene colour palette — evenly spaced hues, pastel for backgrounds, bolder for timeline
-const SCENE_HUES = [210, 150, 30, 330, 270, 60, 180, 0, 120, 300, 90, 240];
+// A scene's colour is one of the eight scene tokens, by its position; they
+// repeat after eight. The class sets --scene for the marker, the tint behind
+// the scene's shots and its timeline block.
+const SCENE_COLOURS = 8;
 
-function getSceneColor(sceneIndex, alpha) {
-    const hue = SCENE_HUES[sceneIndex % SCENE_HUES.length];
-    return `hsla(${hue}, 55%, 75%, ${alpha})`;
-}
-
-function getSceneBoldColor(sceneIndex) {
-    const hue = SCENE_HUES[sceneIndex % SCENE_HUES.length];
-    return `hsl(${hue}, 55%, 55%)`;
+function sceneColourClass(sceneIndex) {
+    return `scene-colour-${(sceneIndex % SCENE_COLOURS) + 1}`;
 }
 
 // Render swimlanes (continuous flow: shots wrap freely, scene markers inline)
@@ -153,11 +149,10 @@ function renderSwimlanes() {
     scenes.forEach((scene, sceneIndex) => {
         // Wrap marker + shots together so the marker never orphans at end of row
         const sceneGroup = document.createElement('div');
-        sceneGroup.className = 'scene-group';
+        sceneGroup.className = `scene-group ${sceneColourClass(sceneIndex)}`;
 
         // Scene marker (narrow vertical divider)
         const marker = createSceneMarkerElement(scene, sceneIndex + 1);
-        marker.querySelector('.scene-marker-line').style.background = getSceneBoldColor(sceneIndex);
         sceneGroup.appendChild(marker);
 
         // Shot cards
@@ -165,9 +160,6 @@ function renderSwimlanes() {
         const shotsWrapper = document.createElement('div');
         shotsWrapper.className = 'scene-shots-group';
         shotsWrapper.dataset.sceneId = scene.id;
-        shotsWrapper.style.background = getSceneColor(sceneIndex, 0.15);
-        shotsWrapper.style.borderRadius = '6px';
-        shotsWrapper.style.padding = '0.4rem';
         shotsWrapper.innerHTML = shots.map((shot, i) => createShotCardHTML(shot, i + 1)).join('')
             + `<div class="add-shot-card" onclick="addShotToScene(${scene.id})" title="Add shot"><i class="bi bi-plus-lg"></i></div>`;
         sceneGroup.appendChild(shotsWrapper);
@@ -198,7 +190,7 @@ function createSceneMarkerElement(scene, number) {
         <span class="scene-marker-label" title="${escapeHtml(scene.title)}" onclick="editSceneTitle(${scene.id})">
             ${number}. ${escapeHtml(scene.title)}
         </span>
-        <div class="scene-marker-line" onclick="scrollMarkdownToScene(${scene.id})" style="cursor:pointer" title="Scroll to scene in editor"></div>
+        <div class="scene-marker-line" onclick="scrollMarkdownToScene(${scene.id})" title="Show this scene in the script"></div>
         <div class="scene-marker-actions">
             <button class="btn btn-light" onclick="event.stopPropagation(); editCard(${scene.id})" title="Edit scene" aria-label="Edit scene"><i class="bi bi-pencil"></i></button>
             <button class="btn btn-light" onclick="event.stopPropagation(); deleteScene(${scene.id})" title="Delete scene" aria-label="Delete scene"><i class="bi bi-trash"></i></button>
@@ -224,12 +216,12 @@ function createShotCardHTML(shot, number) {
                 <img src="${placeholderUrl}" alt="Shot ${number}" loading="lazy">
                 <div class="shot-card-overlay">
                     ${missingCameraDir ? '<span class="shot-warning-badge" title="No camera direction: start the shot with a line such as ! WIDE SHOT"><i class="bi bi-exclamation-triangle"></i></span>' : ''}
-                    <button class="btn btn-light" onclick="event.stopPropagation(); editCard(${shot.id})" title="Edit" aria-label="Edit"><i class="bi bi-pencil"></i></button>
-                    <button class="btn btn-light" onclick="event.stopPropagation(); editCardThumbnail(${shot.id})" title="Edit thumbnail" aria-label="Edit thumbnail"><i class="bi bi-image"></i></button>
-                    <button class="btn btn-light" onclick="event.stopPropagation(); deleteCardDirect(${shot.id})" title="Delete" aria-label="Delete"><i class="bi bi-trash"></i></button>
                 </div>
             </div>
-            <div class="shot-card-title">${escapeHtml(shot.title)}</div>
+            <div class="shot-card-head">
+                <div class="shot-card-title">${escapeHtml(shot.title)}</div>
+                ${shotMenuHTML(shot)}
+            </div>
             <div class="shot-card-content">${contentPreview || '&nbsp;'}</div>
             <div class="shot-card-meta">${shotDurationHTML(shot)}</div>
             <div class="shot-card-insert shot-card-insert-right" onclick="event.stopPropagation(); addShotToScene(${sceneId})" title="Insert shot after">
@@ -239,6 +231,25 @@ function createShotCardHTML(shot, number) {
     `;
 }
 
+
+// The "..." menu on a shot card: always there, for touch and keyboard too
+function shotMenuHTML(shot) {
+    const item = (action, icon, label, extra = '') =>
+        `<li><button type="button" class="dropdown-item${extra}" onclick="event.stopPropagation(); ${action}"><i class="bi ${icon}"></i> ${label}</button></li>`;
+    return `
+        <div class="dropdown shot-card-menu" onclick="event.stopPropagation()">
+            <button type="button" class="btn btn-light shot-card-menu-button" data-bs-toggle="dropdown" aria-expanded="false"
+                    title="More" aria-label="More for ${escapeHtml(shot.title)}">
+                <i class="bi bi-three-dots"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                ${item(`editCard(${shot.id})`, 'bi-pencil', 'Edit')}
+                ${item(`editCardThumbnail(${shot.id})`, 'bi-image', 'Edit thumbnail')}
+                <li><hr class="dropdown-divider"></li>
+                ${item(`deleteCardDirect(${shot.id})`, 'bi-trash', 'Delete', ' text-danger')}
+            </ul>
+        </div>`;
+}
 
 // The card footer shows only the shot's length. A shot with no duration shows
 // the default the timeline uses, muted, so the two always agree.
@@ -477,6 +488,9 @@ function initializeSwimlanesSortable() {
             animation: 150,
             group: 'shots',
             draggable: '.shot-card',
+            // The card's menu is for pressing, not for starting a drag
+            filter: '.shot-card-menu',
+            preventOnFilter: false,
             ghostClass: 'sortable-ghost',
             onEnd: (evt) => handleShotReorder(evt, sceneId)
         });
@@ -2080,11 +2094,10 @@ function updateTimeline() {
         const widthPct = (duration / totalSeconds) * 100;
         const title = scene.title || 'Untitled';
         const shotCount = (scene.shots || []).length;
-        const bgColor = getSceneBoldColor(index);
 
         segmentsHtml += `
-            <div class="timeline-segment"
-                 style="width: ${widthPct}%; background: ${bgColor};"
+            <div class="timeline-segment ${sceneColourClass(index)}"
+                 style="width: ${widthPct}%;"
                  title="${escapeHtml(title)} (${formatTimecode(duration)}, ${shotCount} shot${shotCount !== 1 ? 's' : ''})"
                  onclick="scrollToCard(${scene.id})">
                 <div class="timeline-segment-title">${escapeHtml(title)}</div>

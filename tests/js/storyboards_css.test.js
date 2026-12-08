@@ -23,10 +23,12 @@ test('the tile menu is always there, so touch and keyboard users can find it', (
     assert.doesNotMatch(rule('.project-tile .storyboard-actions'), /opacity|display|visibility/);
 });
 
-test('there is a colour class for each of the eight scene colours', () => {
+test('there is a colour class for each of the eight scene colours, and the strip reads it', () => {
+    const theme = fs.readFileSync(path.join(__dirname, '../../app/static/css/theme.css'), 'utf8');
     for (let n = 1; n <= 8; n++) {
-        assert.match(rule(`.scene-colour-${n}`), new RegExp(`var\\(--fc-color-scene-${n}\\)`));
+        assert.match(theme, new RegExp(`\\.scene-colour-${n} \\{ --scene: var\\(--fc-color-scene-${n}\\); \\}`));
     }
+    assert.match(rule('.project-strip-scene'), /background:\s*var\(--scene\)/);
 });
 
 test('folder rows are 32px with the soft accent on the selected one', () => {

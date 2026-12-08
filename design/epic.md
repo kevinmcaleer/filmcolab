@@ -1114,3 +1114,13 @@ under each icon. At 992px and below the page shows one view at a time (Script,
 Storyboard, Timeline or Panels) from tabs under the bar, and the tools move
 into the "..." menu. At 1440 by 900 the script shows 31 lines (about 15
 before).
+
+**Shot cards, scene markers and timeline (#187).** A scene's colour is one of
+the eight `scene-*` tokens by its position: `.scene-colour-N` sets `--scene`,
+and the timeline block, the scene marker, the tint behind the scene's shots
+(12% of the colour) and the project tile's strip all read it. The script no
+longer builds `hsl()` colours. Cards do not lift on hover; a shot card is on
+`bar` with a 1px `line` border and `radius-md`, its title in `ui-strong` and
+its length in `micro` with tabular numerals. Edit, Edit thumbnail and Delete
+are in a "..." menu that is always on the card, so touch and keyboard users
+can reach them.

@@ -75,9 +75,51 @@ describe('shot card footer', () => {
         assert.equal(span.textContent.trim(), window.formatDuration(window.eval('DEFAULT_SHOT_SECONDS')));
     });
 
+    test('the actions are in one menu that is always on the card', () => {
+        const el = card({ title: 'WIDE SHOT', camera_direction: 'WIDE SHOT' });
+        const button = el.querySelector('.shot-card-menu-button');
+        assert.equal(button.getAttribute('aria-label'), 'More for WIDE SHOT');
+        const labels = [...el.querySelectorAll('.shot-card-menu .dropdown-item')].map(b => b.textContent.trim());
+        assert.deepEqual(labels, ['Edit', 'Edit thumbnail', 'Delete']);
+        assert.equal(el.querySelector('.shot-card-overlay .btn'), null, 'no buttons that only show on hover');
+    });
+
+    test('a scene takes one of the eight scene colours by its position', () => {
+        assert.equal(window.sceneColourClass(0), 'scene-colour-1');
+        assert.equal(window.sceneColourClass(7), 'scene-colour-8');
+        assert.equal(window.sceneColourClass(8), 'scene-colour-1');
+    });
+
     test('the missing ! marker badge stays on the image, not in the footer', () => {
         const el = card({ title: 'Untitled' });
         assert.ok(el.querySelector('.shot-card-overlay .shot-warning-badge'));
         assert.equal(el.querySelector('.shot-card-meta .shot-warning-badge'), null);
+    });
+});
+
+describe('scene and card styles', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const read = (file) => fs.readFileSync(path.join(__dirname, '../../app/static', file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = read('css/storyboard.css');
+    const script = read('js/storyboard_detail.js');
+    const rule = (selector) => (css.match(new RegExp(`(?:^|\\})\\s*${selector.replace(/[.:]/g, '\\$&')}\\s*\\{([^}]*)\\}`)) || [])[1];
+
+    test('scene colours come from the tokens, never from hsl in the script', () => {
+        assert.doesNotMatch(script, /hsla?\(/);
+        assert.match(rule('.scene-marker-line'), /var\(--scene/);
+        assert.match(rule('.scene-shots-group'), /color-mix\(in srgb, var\(--scene/);
+        assert.match(rule('.timeline-segment'), /background:\s*var\(--scene/);
+        assert.match(rule('.timeline-segment'), /color:\s*var\(--fc-color-on-scene\)/);
+    });
+
+    test('cards do not lift on hover', () => {
+        assert.doesNotMatch(rule('.shot-card:hover'), /transform|box-shadow/);
+        assert.doesNotMatch(read('css/style.css'), /\.card:hover/);
+    });
+
+    test('the shot length is small with tabular numerals', () => {
+        assert.match(rule('.shot-card-meta'), /font-variant-numeric:\s*tabular-nums/);
+        assert.match(rule('.shot-card-meta'), /var\(--fc-type-micro-size\)/);
     });
 });
