@@ -87,6 +87,19 @@
     font-weight: var(--fc-type-ui-strong-weight);
 }
 
+/* Format, series and tag filters above the tiles */
+.project-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-4);
+    margin-bottom: var(--fc-space-6);
+}
+
+.project-filters .form-select {
+    width: auto;
+    max-width: 220px;
+}
+
 .project-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -181,6 +194,31 @@
     background: var(--fc-color-hover);
     color: var(--fc-color-muted);
     font-size: var(--fc-type-micro-size);
+}
+
+/* Format and series under the name */
+.project-tile-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-2);
+    margin-top: var(--fc-space-2);
+}
+
+/* Topic tags at the foot of the tile */
+.project-topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-2);
+    margin-top: var(--fc-space-3);
+}
+
+.project-topic {
+    color: var(--fc-color-accent);
+    font-size: var(--fc-type-micro-size);
+}
+
+.project-topic::before {
+    content: "#";
 }
 
 .project-tile-meta {

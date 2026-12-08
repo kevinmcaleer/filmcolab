@@ -10,6 +10,7 @@
 - [Phase 5: Testing & Deployment](https://github.com/kevinmcaleer/filmcolab/issues/5) - Epic
 - [Epic #55: Project organiser & Enhancements](https://github.com/kevinmcaleer/filmcolab/issues/55) - Epic
 - [Epic #194: Adopt the BetterCAD design system](https://github.com/kevinmcaleer/filmcolab/issues/194) - Epic
+- [Epic #212: Run the whole YouTube workflow in FilmColab](https://github.com/kevinmcaleer/filmcolab/issues/212) - Epic
 
 ---
 
@@ -118,7 +119,6 @@
 - [x] #178 Theme Bootstrap from the tokens and pin it
 - [x] #179 Tokens-only and contrast tests
 - [x] #180 Type, spacing, radius and shadow scales
-- [ ] #181 Dark theme and theme picker
 - [x] #181 Dark theme and theme picker
 - [x] #182 Buttons
 - [x] #183 App shell and naming
@@ -133,3 +133,21 @@
 - [ ] #191 Teleprompter
 - [ ] #192 Accessibility
 - [ ] #193 Component gallery and written rules
+
+## Epic #212: Run the whole YouTube workflow in FilmColab
+- [x] #196 Format, series, tags, target length, hook style and publish date on a project
+- [ ] #197 Shoot and Learn stages and a workflow board
+- [ ] #198 Workflow map per video from an editable template
+- [ ] #199 Shot status and a phone shoot list
+- [ ] #200 MCP tools for stage, steps and shot status
+- [ ] #201 Link published YouTube videos to a project
+- [ ] #202 Connect a YouTube channel read-only and suggest matches
+- [ ] #203 Daily video stats, manual or CSV entry for impressions and click-through rate
+- [ ] #204 Audience retention over the scenes on the timeline
+- [ ] #205 Performance dashboard by format, length and hook
+- [ ] #206 Channel learnings for agents
+- [ ] #207 Title and thumbnail change log
+- [ ] #208 Edit companion page (Script, Notes, Timeline, Comments)
+- [ ] #209 Production notes, cast, props and locations for the current shot
+- [ ] #210 Timeline tab that follows the Final Cut playhead
+- [ ] #211 Comments at the playhead, dragged to the timeline as markers

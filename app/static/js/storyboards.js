@@ -7,6 +7,8 @@ if (!requireAuth()) {
 
 let storyboards = [];
 let showArchived = false;
+// The chooser's filters; an empty value lets every project through
+const projectFilter = { format: '', series: '', tag: '' };
 
 // Load storyboards on page load
 document.addEventListener('DOMContentLoaded', async () => {
@@ -29,6 +31,8 @@ async function loadStoryboards() {
         storyboards = response.storyboards || [];
 
         loadingEl.hidden = true;
+        fillSeriesOptions(storyboards);
+        renderProjectFilters();
         renderFolderTree();
         renderStoryboards();
 
@@ -120,7 +124,7 @@ function projectMenuHTML(sb) {
                 <i class="bi bi-three-dots"></i>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
-                ${item(`editStoryboardModal(${sb.id})`, 'bi-pencil', 'Rename')}
+                ${item(`editStoryboardModal(${sb.id})`, 'bi-pencil', 'Edit details')}
                 ${item(`openMoveProjectModal(${sb.id})`, 'bi-folder-symlink', 'Move to folder')}
                 ${sb.archived_at
                     ? item(`archiveStoryboard(${sb.id}, false)`, 'bi-box-arrow-up', 'Unarchive')
@@ -133,16 +137,66 @@ function projectMenuHTML(sb) {
 
 const ROLE_NAMES = { editor: 'Can edit', viewer: 'Can view' };
 
+// Does the project pass the chooser's format, series and tag filters?
+function matchesProjectFilter(sb) {
+    return (!projectFilter.format || sb.video_format === projectFilter.format)
+        && (!projectFilter.series || sb.series === projectFilter.series)
+        && (!projectFilter.tag || (sb.tags || []).includes(projectFilter.tag));
+}
+
+function setProjectFilter(key, value) {
+    projectFilter[key] = value;
+    renderStoryboards();
+}
+
+// Fill one filter's options, keeping its choice while that choice still exists
+function fillFilter(select, key, allLabel, values) {
+    if (!values.some(([value]) => value === projectFilter[key])) projectFilter[key] = '';
+    const option = (value, label) => Object.assign(document.createElement('option'), { value, textContent: label });
+    select.replaceChildren(option('', allLabel), ...values.map(([value, label]) => option(value, label)));
+    select.value = projectFilter[key];
+    select.hidden = values.length === 0;
+}
+
+// Offer only the formats, series and tags the loaded projects use
+function renderProjectFilters() {
+    const distinct = (values) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const formats = distinct(storyboards.map(sb => sb.video_format)).map(f => [f, VIDEO_FORMAT_NAMES[f] || f]);
+    const series = distinct(storyboards.map(sb => sb.series)).map(name => [name, name]);
+    const tags = distinct(storyboards.flatMap(sb => sb.tags || [])).map(tag => [tag, tag]);
+    fillFilter(document.getElementById('filter-format'), 'format', 'All formats', formats);
+    fillFilter(document.getElementById('filter-series'), 'series', 'All series', series);
+    fillFilter(document.getElementById('filter-tag'), 'tag', 'All tags', tags);
+    document.getElementById('project-filters').hidden = formats.length + series.length + tags.length === 0;
+}
+
+// The tile's format, series and publish date as small tags, and its topic tags
+function projectAttributesHTML(sb) {
+    const tags = [];
+    if (sb.video_format) tags.push(VIDEO_FORMAT_NAMES[sb.video_format] || sb.video_format);
+    if (sb.series) tags.push(sb.series);
+    const attributes = tags.map(text => `<span class="project-tile-tag">${escapeHtml(text)}</span>`).join('');
+    const topics = (sb.tags || []).map(tag => `<span class="project-topic">${escapeHtml(tag)}</span>`).join('');
+    const plan = [];
+    if (sb.target_seconds) plan.push(`${formatDuration(sb.target_seconds)} planned`);
+    if (sb.target_publish_date) plan.push(`publish by ${formatDate(`${sb.target_publish_date}T00:00:00`)}`);
+    return (attributes ? `<div class="project-tile-tags">${attributes}</div>` : '')
+        + (plan.length ? `<p class="project-tile-meta">${escapeHtml(plan.join(', ').replace(/^./, c => c.toUpperCase()))}</p>` : '')
+        + (topics ? `<div class="project-topics">${topics}</div>` : '');
+}
+
 // Render the selected folder's projects as tiles
 function renderStoryboards() {
     const container = document.getElementById('storyboards-container');
-    const visible = visibleStoryboards();
+    const inFolder = visibleStoryboards();
+    const visible = inFolder.filter(matchesProjectFilter);
     const none = storyboards.length === 0;
     container.innerHTML = '';
     document.getElementById('folder-heading').textContent = selectedFolderName();
     document.getElementById('storyboards-empty').hidden = !none;
     document.getElementById('chooser-layout').hidden = none;
-    document.getElementById('folder-empty').hidden = none || visible.length > 0;
+    document.getElementById('folder-empty').hidden = none || inFolder.length > 0;
+    document.getElementById('filter-empty').hidden = inFolder.length === 0 || visible.length > 0;
     container.hidden = visible.length === 0;
 
     visible.forEach(sb => {
@@ -161,6 +215,7 @@ function renderStoryboards() {
                         : `<span class="project-tile-tag">${ROLE_NAMES[sb.role] || 'Shared'}</span>`}
                 </div>
                 ${sb.archived_at ? '<span class="project-tile-tag">Archived</span>' : ''}
+                ${projectAttributesHTML(sb)}
                 <p class="project-tile-meta">${projectSummary(sb)}</p>
                 <p class="project-tile-meta">Edited ${formatRelativeTime(sb.edited_at || sb.updated_at || sb.created_at)}</p>
             </div>
@@ -221,6 +276,8 @@ function findStoryboard(id) {
 function editStoryboardModal(id) {
     openEditProjectModal(findStoryboard(id), (updated) => {
         Object.assign(findStoryboard(id), updated);
+        fillSeriesOptions(storyboards);
+        renderProjectFilters();
         renderFolderTree();
         renderStoryboards();
     });

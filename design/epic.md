@@ -1140,3 +1140,34 @@ for the on-screen keyboard without changing the remembered size, and a tab
 pick raises a folded sheet to half. Because the sheet scrolls itself, the
 playhead's shot is scrolled into view on phones again. Upright tablets keep
 the one-view-at-a-time layout.
+
+# YouTube workflow (epic #212)
+
+## What kind of video a project is (issue #196)
+
+A project (`storyboards` row) can say what kind of video it is, so videos can
+be grouped and later compared by performance. All six fields are optional and
+existing projects are unchanged (migration `c5f1a8d2e7b3`):
+
+- `video_format`: tutorial, review, build, explainer, walkthrough, showcase or
+  other (`VideoFormat` in `app/api/storyboard_schemas.py`)
+- `series` (free text, up to 120 characters)
+- `tags` (JSON list; trimmed, blanks and case-insensitive repeats dropped, at
+  most 20 of 40 characters each)
+- `target_seconds` (1 to 36000), `hook_style` (free text; the dialog suggests
+  Question, Result first, Demo first, Problem and fix, Story, Bold claim) and
+  `target_publish_date`
+
+`POST /api/storyboards` and `PUT /api/storyboards/{id}` take them; on PUT a
+field that is sent is set, so `null` (or a blank string) clears it.
+`GET /api/storyboards` filters by `video_format` and `series`. The MCP tools
+`create_storyboard`, `update_storyboard` and `list_storyboards` take the same
+fields, so the outline agent can fill them in.
+
+The *Edit project* dialog (Edit details, on the tile menu and the project
+page) has a "The video" section; the target length is typed as minutes:seconds
+and the Series field suggests series already in use. Tiles show the format and
+series as tags, "8m 0s planned, publish by Dec 20, 2026", and the topic tags.
+Above the tiles, Format, Series and Tag filters list only the values the loaded
+projects use and narrow the tiles in the selected folder.
+

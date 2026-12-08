@@ -1,4 +1,4 @@
-<!-- Edit project: rename and describe (owner only) -->
+<!-- Edit project: rename, describe and say what kind of video it is (owner only) -->
 <div class="modal fade" id="editProjectModal" tabindex="-1" aria-labelledby="editProjectModalLabel">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -16,6 +16,57 @@
                         <label for="edit-project-description" class="form-label">Description (optional)</label>
                         <textarea class="form-control" id="edit-project-description" name="description" rows="3"></textarea>
                     </div>
+                    <fieldset class="project-video-fields">
+                        <legend class="form-label">The video</legend>
+                        <div class="row g-2 mb-2">
+                            <div class="col-sm-6">
+                                <label for="edit-project-format" class="form-label">Format</label>
+                                <select class="form-select" id="edit-project-format" name="video_format">
+                                    <option value="">Not set</option>
+                                    <option value="tutorial">Tutorial</option>
+                                    <option value="review">Review</option>
+                                    <option value="build">Build</option>
+                                    <option value="explainer">Explainer</option>
+                                    <option value="walkthrough">Walkthrough</option>
+                                    <option value="showcase">Showcase</option>
+                                    <option value="other">Other</option>
+                                </select>
+                            </div>
+                            <div class="col-sm-6">
+                                <label for="edit-project-series" class="form-label">Series</label>
+                                <input type="text" class="form-control" id="edit-project-series" name="series" maxlength="120" list="project-series-options">
+                                <datalist id="project-series-options"></datalist>
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label for="edit-project-tags" class="form-label">Tags</label>
+                            <input type="text" class="form-control" id="edit-project-tags" name="tags" aria-describedby="edit-project-tags-help">
+                            <div class="form-text" id="edit-project-tags-help">Separate tags with commas, for example: micropython, robots</div>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-sm-4">
+                                <label for="edit-project-length" class="form-label">Target length</label>
+                                <input type="text" class="form-control" id="edit-project-length" name="target_length" placeholder="8:00" inputmode="numeric" aria-describedby="edit-project-length-help">
+                                <div class="form-text" id="edit-project-length-help">Minutes:seconds</div>
+                            </div>
+                            <div class="col-sm-4">
+                                <label for="edit-project-hook" class="form-label">Hook style</label>
+                                <input type="text" class="form-control" id="edit-project-hook" name="hook_style" maxlength="120" list="project-hook-options">
+                                <datalist id="project-hook-options">
+                                    <option value="Question">
+                                    <option value="Result first">
+                                    <option value="Demo first">
+                                    <option value="Problem and fix">
+                                    <option value="Story">
+                                    <option value="Bold claim">
+                                </datalist>
+                            </div>
+                            <div class="col-sm-4">
+                                <label for="edit-project-publish" class="form-label">Publish by</label>
+                                <input type="date" class="form-control" id="edit-project-publish" name="target_publish_date">
+                            </div>
+                        </div>
+                    </fieldset>
                     <div class="text-danger small" id="edit-project-error"></div>
                 </div>
                 <div class="modal-footer">
