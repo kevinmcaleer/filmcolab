@@ -1064,3 +1064,13 @@ one quiet line (`.app-footer`) and is hidden on the project page
 is "FilmColab" everywhere, and a piece of work is a "project" in every label
 and message ("Storyboard" names the shots pane only); code, routes and the
 database keep `storyboard`.
+
+**Dialogs and Undo (#184).** No script calls the browser's `alert`, `confirm`
+or `prompt` any more (a test guards it). `app/static/js/dialogs.js` gives
+`askConfirm`, `askText` and `showUndoToast`. A new scene or shot is created at
+once with a starting title and named in place (`renameInPlace`); a rename in
+progress survives the cards being redrawn. Deleting a shot, an empty scene, a
+comment or an unused character hides it at once and shows an Undo toast; the
+server delete runs when the toast times out or the page closes. A scene with
+shots, a character who speaks in the script and an API token ask first, and
+the dialog says what will go ("Delete scene 2 and its 3 shots?").

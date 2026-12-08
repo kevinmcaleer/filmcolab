@@ -142,6 +142,38 @@ shows a project's shots. Code, routes and tables keep ``storyboard``. Labels
 are sentence case ("New project", "Log in"). Tests in
 ``tests/test_design_rules.py`` check the shell and the names.
 
+Dialogs and Undo
+----------------
+
+Scripts never call the browser's ``alert``, ``confirm`` or ``prompt``: those
+boxes ignore the theme and block the page. ``app/static/js/dialogs.js``, loaded
+on every page, has three helpers instead:
+
+``askConfirm({ title, body, confirmLabel })``
+    A yes or no dialog; resolves ``true`` or ``false``. The title says what
+    will happen ("Delete scene 2 and its 3 shots?"), the button names the
+    action ("Delete scene"), and focus starts on Cancel.
+
+``askText({ title, label, value, multiline })``
+    A dialog with one field; resolves the trimmed text, or ``null``.
+
+``showUndoToast(message, { undo, commit })``
+    Says what was done and offers Undo for six seconds. ``commit`` runs when
+    the time is up or the page closes; ``undo`` runs instead if Undo is
+    pressed.
+
+Which to use:
+
+- **Naming** a new thing happens in place, on the thing itself, with a
+  starting name already saved (``renameInPlace`` on the project page).
+- **Deleting** something small and easy to make again (a shot, an empty scene,
+  a comment, an unused character) happens at once with an Undo toast. Hide it
+  locally, keep its id in a pending set that the loader filters out, and
+  delete on the server in ``commit``.
+- **Deleting** something that takes other things with it, or that cannot be
+  brought back (a scene with shots, a character who speaks in the script, an
+  API token), asks with ``askConfirm`` first.
+
 Changing a token
 ----------------
 

@@ -452,3 +452,52 @@ body {
 .spinner-border {
     color: var(--fc-color-accent);
 }
+
+/* --- Dialogs and Undo toasts (dialogs.js) ---------------------------------- */
+.app-dialog .modal-dialog {
+    max-width: 420px;
+}
+
+.app-dialog .modal-body {
+    padding-bottom: var(--fc-space-4);
+}
+
+.app-dialog .modal-footer {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.app-dialog-title {
+    margin: 0;
+    font-size: var(--fc-type-ui-strong-size);
+    line-height: var(--fc-type-ui-strong-line);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.app-dialog-text {
+    margin: var(--fc-space-3) 0 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
+}
+
+.app-dialog-field {
+    margin-top: var(--fc-space-6);
+}
+
+.undo-toast {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--fc-space-6);
+}
+
+.undo-toast-action {
+    padding: 0;
+    min-height: 0;
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+/* Naming a scene or shot in place */
+.inline-rename {
+    font-size: var(--fc-type-ui-size);
+}

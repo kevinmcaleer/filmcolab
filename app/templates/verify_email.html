@@ -90,9 +90,8 @@
     }
 
     function requestNewVerification() {
-        const authToken = localStorage.getItem('token');
+        const authToken = getAuthToken();
         if (!authToken) {
-            alert('Please log in first to request a new verification email.');
             window.location.href = '/login';
             return;
         }
@@ -106,14 +105,14 @@
         .then(response => response.json())
         .then(data => {
             if (data.message) {
-                alert('Verification email sent! Please check your inbox.');
+                showFlashMessage('Verification email sent. Check your inbox.', 'success');
             } else {
-                alert(data.detail || 'Failed to send verification email');
+                showFlashMessage(data.detail || "Couldn't send the verification email. Try again in a minute.", 'danger');
             }
         })
         .catch(error => {
             console.error('Error:', error);
-            alert('An error occurred. Please try again.');
+            showFlashMessage("Couldn't send the verification email. Check your connection and try again.", 'danger');
         });
     }
 </script>

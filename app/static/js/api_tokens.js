@@ -82,7 +82,12 @@ async function createApiToken(event) {
 }
 
 async function revokeApiToken(token) {
-    if (!confirm(`Revoke "${token.name}"? Anything using it will stop working.`)) return;
+    const confirmed = await askConfirm({
+        title: `Revoke "${token.name}"?`,
+        body: 'Anything using it will stop working.',
+        confirmLabel: 'Revoke',
+    });
+    if (!confirmed) return;
     try {
         await apiRequest(`/api/auth/tokens/${token.id}`, { method: 'DELETE' });
         showFlashMessage('Token revoked', 'success');

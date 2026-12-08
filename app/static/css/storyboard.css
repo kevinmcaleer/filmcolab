@@ -1753,3 +1753,21 @@
 .timeline-controls .btn {
     min-height: calc(var(--fc-control) - var(--fc-space-2));
 }
+
+/* Naming a scene or shot in place (renameInPlace) */
+.scene-marker .inline-rename {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 260px;
+    z-index: var(--fc-layer-float);
+}
+
+.shot-card-title.renaming {
+    overflow: visible;
+    font-size: 0; /* hides the old title under the field */
+}
+
+.shot-card-title .inline-rename {
+    width: 100%;
+}

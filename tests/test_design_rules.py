@@ -293,3 +293,23 @@ def test_account_menu_offers_light_dark_and_system():
 def test_teleprompter_keeps_its_own_dark_surface():
     html = (TEMPLATES / "teleprompter.html").read_text(encoding="utf-8")
     assert "theme.js" not in html and "data-theme" not in html
+
+
+# --- Dialogs (#184) ---------------------------------------------------------
+
+BROWSER_BOX = re.compile(r"(?:^|[^.\w])(alert|confirm|prompt)\(")
+
+
+@pytest.mark.parametrize(
+    "path",
+    sorted([*(STATIC / "js").glob("*.js"), *TEMPLATES.rglob("*.html")]),
+    ids=lambda p: p.name,
+)
+def test_no_browser_alert_confirm_or_prompt(path):
+    found = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if BROWSER_BOX.search(line)]
+    assert found == [], f"{path.name}: use askConfirm, askText or showUndoToast (dialogs.js): {found}"
+
+
+def test_every_page_loads_the_dialogs():
+    html = (TEMPLATES / "base.html").read_text(encoding="utf-8")
+    assert html.index("/js/app.js") < html.index("/js/dialogs.js")
