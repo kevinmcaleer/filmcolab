@@ -10,6 +10,9 @@
     <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     
+    <!-- Design tokens (generated: see scripts/build_tokens.py) -->
+    <link rel="stylesheet" href="{{ url_for('static', path='/css/tokens.css') }}?v={{ app_version }}">
+
     <!-- Custom CSS -->
     <link rel="stylesheet" href="{{ url_for('static', path='/css/style.css') }}?v={{ app_version }}">
     

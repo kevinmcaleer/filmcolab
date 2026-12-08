@@ -1009,3 +1009,15 @@ parses them (heading, paragraphs, `- ` lists, `**bold**`, `` `code` ``) and
 changes; **See what's new** and the footer link open a dialog of every note by
 day. First visits mark everything seen without a card. Rules for writing notes:
 `docs/whats_new.rst`.
+
+## Design system (epic #194)
+
+FilmColab is moving onto the design system BetterCad uses. Rules and the token
+table: `docs/design_system.rst`.
+
+**Tokens (#177).** `app/static/design/tokens.json` holds the colours (Light and
+Dark), type styles, spacing, radius and shadows, each with a usage note.
+`scripts/build_tokens.py` generates `app/static/css/tokens.css` (`--fc-*`
+variables, `[data-theme]` blocks and `.fc-type-*` classes); `--check` fails when
+it is stale, and so does `tests/test_design_tokens.py`. `base.html` and
+`teleprompter.html` load it before every other stylesheet.

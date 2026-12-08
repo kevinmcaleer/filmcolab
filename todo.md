@@ -9,6 +9,7 @@
 - [Phase 4: Advanced Features](https://github.com/kevinmcaleer/filmcolab/issues/4) - Epic
 - [Phase 5: Testing & Deployment](https://github.com/kevinmcaleer/filmcolab/issues/5) - Epic
 - [Epic #55: Project organiser & Enhancements](https://github.com/kevinmcaleer/filmcolab/issues/55) - Epic
+- [Epic #194: Adopt the BetterCAD design system](https://github.com/kevinmcaleer/filmcolab/issues/194) - Epic
 
 ---
 
@@ -111,3 +112,22 @@
 - Environment variables for configuration
 - Logging module (no print statements)
 - Backend API is source of truth for state
+
+## Epic #194: Adopt the BetterCAD design system
+- [x] #177 Design tokens: tokens.json, generator, tokens.css
+- [ ] #178 Theme Bootstrap from the tokens and pin it
+- [ ] #179 Tokens-only and contrast tests
+- [ ] #180 Type, spacing, radius and shadow scales
+- [ ] #181 Dark theme and theme picker
+- [ ] #182 Buttons
+- [ ] #183 App shell and naming
+- [ ] #184 Dialogs in place of browser prompt and confirm
+- [ ] #185 UI text pass
+- [ ] #186 Storyboard page layout
+- [ ] #187 Shot cards, scene markers and timeline
+- [ ] #188 Script editor syntax colours
+- [ ] #189 Projects page
+- [ ] #190 Account pages
+- [ ] #191 Teleprompter
+- [ ] #192 Accessibility
+- [ ] #193 Component gallery and written rules
