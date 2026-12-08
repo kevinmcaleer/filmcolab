@@ -16,6 +16,8 @@ class Settings:
     # Application
     APP_NAME: str = os.getenv("APP_NAME", "MarkdownFilm")
     APP_VERSION: str = os.getenv("APP_VERSION", "0.3.0")
+    # The image build, such as main-1a2b3c4 (the Dockerfile sets it); "dev" outside an image
+    BUILD_VERSION: str = os.getenv("BUILD_VERSION", "dev")
     DEBUG: bool = os.getenv("DEBUG", "False").lower() == "true"
     SECRET_KEY: str = os.getenv("SECRET_KEY", "")
     

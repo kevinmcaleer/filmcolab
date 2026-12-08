@@ -1,0 +1,52 @@
+# Builds the image after CI passes on main (every merged pull request) and publishes it as
+# ghcr.io/kevinmcaleer/filmcolab:main and :main-<commit>. The server pulls :main on its own within a few
+# minutes when Watchtower is on (docs/deployment.rst, "Updating on its own").
+name: Main image
+
+on:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# A newer merge replaces a build still running: only the latest main is worth shipping.
+concurrency:
+  group: main-image
+  cancel-in-progress: true
+
+jobs:
+  image:
+    # Only ship a main that passed CI (a manual run builds whatever main is now).
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - id: v
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: echo "version=main-${SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: VERSION=${{ steps.v.outputs.version }}
+          tags: |
+            ghcr.io/kevinmcaleer/filmcolab:main
+            ghcr.io/kevinmcaleer/filmcolab:${{ steps.v.outputs.version }}
+          cache-from: type=gha,scope=main-image
+          cache-to: type=gha,mode=max,scope=main-image

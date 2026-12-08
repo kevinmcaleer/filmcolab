@@ -1,7 +1,13 @@
 services:
   app:
+    # Built and published by .github/workflows/image.yml after every merge to main that passes CI.
+    # FILMCOLAB_TAG=main-<commit> in .env pins one build; `docker compose up -d --build` still builds locally.
+    image: ghcr.io/kevinmcaleer/filmcolab:${FILMCOLAB_TAG:-main}
     build: .
     restart: unless-stopped
+    labels:
+      # Only this container is updated by the watchtower service below, never cloudflared or anything else on the host.
+      com.centurylinklabs.watchtower.enable: "true"
     environment:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set}
       APP_NAME: ${APP_NAME:-FilmColab}
@@ -52,6 +58,21 @@ services:
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+
+  # Pulls a new FilmColab image when one is published and restarts the app on it. Off unless .env has
+  # COMPOSE_PROFILES=autoupdate. Checks every 5 minutes and removes the old image. The image is private, so it
+  # uses the host's `docker login ghcr.io` (docs/deployment.rst, "Updating on its own").
+  watchtower:
+    image: nickfedor/watchtower:1.24.1
+    profiles: [autoupdate]
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${DOCKER_CONFIG_FILE:-~/.docker/config.json}:/config.json:ro
+    environment:
+      WATCHTOWER_LABEL_ENABLE: "true"
+      WATCHTOWER_POLL_INTERVAL: "300"
+      WATCHTOWER_CLEANUP: "true"
 
 volumes:
   uploads_data:
