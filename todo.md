@@ -125,12 +125,9 @@
 - [x] #184 Dialogs, in-place naming and Undo for deletes
 - [x] #185 UI text pass and quieter toasts
 - [x] #188 Script editor colours as tokens
-- [ ] #184 Dialogs in place of browser prompt and confirm
-- [ ] #185 UI text pass
+- [x] #189 Projects page: tiles, plan notice, empty state and folder rail
 - [ ] #186 Storyboard page layout
 - [ ] #187 Shot cards, scene markers and timeline
-- [ ] #188 Script editor syntax colours
-- [ ] #189 Projects page
 - [ ] #190 Account pages
 - [ ] #191 Teleprompter
 - [ ] #192 Accessibility

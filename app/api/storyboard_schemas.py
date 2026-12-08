@@ -41,7 +41,13 @@ class StoryboardResponse(StoryboardBase):
     archived_at: Optional[datetime] = None
     # The owner's folder, or None at the root (always None for shared storyboards)
     folder_id: Optional[int] = None
-    
+    # What the project chooser shows on a tile (only the list fills these in):
+    # shots in each scene, in scene order; the running time in seconds; and
+    # when the project or any of its shots was last changed
+    scene_shots: Optional[List[int]] = None
+    duration_seconds: Optional[int] = None
+    edited_at: Optional[datetime] = None
+
     class Config:
         from_attributes = True
 

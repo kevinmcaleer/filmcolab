@@ -165,6 +165,28 @@ Selected text sits on ``script-selection``; the current line's band is
 ``accent-soft`` with a ``playhead`` edge. Every text token is in the contrast
 test on ``bar`` and on ``accent-soft``, in both themes.
 
+Projects page
+-------------
+
+``storyboards.css`` styles the page from the tokens only.
+
+- A **project tile** (``.project-tile``) sits on ``bar``. Its strip
+  (``.project-strip``) has one block per scene, coloured ``scene-1`` to
+  ``scene-8`` in order (``.scene-colour-N``, repeating after eight) and as wide
+  as that scene's share of the shots. Under it are the name in ``ui-strong``
+  and two ``small`` ``muted`` lines: "3 scenes, 5 shots, 0:59" and
+  "Edited 2 days ago". The name is the link; the whole tile opens it.
+- A tile's actions are in one "..." menu that is always visible.
+- ``GET /api/storyboards`` returns ``scene_shots`` (shots in each scene, in
+  order), ``duration_seconds`` (a shot with no duration counts as 3 seconds)
+  and ``edited_at`` for each project.
+- The **plan notice** (``.plan-notice``) is ``warn-ink`` on ``warn-soft``. It
+  shows only when the plan is full, and New project points to it with
+  ``aria-describedby``.
+- The **empty state** (``.empty-state``) is one sentence and the primary button.
+- The **folder panel** is on ``rail`` with 32px rows; the selected row is
+  ``accent-soft``. It lists folders only.
+
 Writing UI text
 ---------------
 
