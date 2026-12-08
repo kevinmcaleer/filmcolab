@@ -1081,3 +1081,11 @@ exclamation marks or "successfully", and errors that say what to do next.
 Toasts for results already on screen are gone. `showFlashMessage` now takes
 plain text, shows its kind as an icon with a spoken word, and keeps errors
 until dismissed. `countOf(n, noun)` replaces "(s)".
+
+**Script colours (#188).** The editor's highlight classes read only `script-*`
+tokens, now including `script-parenthetical`, `script-separator`,
+`script-error` and `script-selection`; each text colour holds 4.5:1 on the
+editor surface and on the current-line band in both themes (in the contrast
+test). A whole line in brackets is highlighted as a parenthetical. Selected
+text uses the selection token, and the slash menu's icons wear the colour
+their line gets in the script.

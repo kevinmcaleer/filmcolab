@@ -85,7 +85,7 @@ const SLASH_COMMANDS = [
         label: 'Parenthetical',
         keywords: ['()', 'parenthesis', 'wryly', 'aside'],
         group: 'script',
-        icon: 'parentheses',
+        icon: 'braces',
         block: true,
         insert: () => ({ before: '(', placeholder: 'quietly', after: ')\n' }),
     },
@@ -297,6 +297,7 @@ function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS, getChar
             }
             const item = document.createElement('div');
             item.className = 'slash-menu-item';
+            item.dataset.command = command.id;
             item.setAttribute('role', 'option');
             item.setAttribute('aria-selected', String(i === menu.selected));
             const icon = document.createElement('i');
