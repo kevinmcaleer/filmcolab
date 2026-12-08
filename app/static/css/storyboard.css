@@ -2018,3 +2018,169 @@
 .shot-card-title .inline-rename {
     width: 100%;
 }
+
+/* --- Phones: the storyboard is a pull-up sheet under the script (#233) ---
+   The script and the sheet share the column. The sheet's bar is its rounded
+   top edge: drag it, or tap the grip, to rest at minimised, half or full.
+   --sheet-size is the sheet's share of the column in percent (storyboard_sheet.js). */
+.sheet-bar {
+    display: none;
+}
+
+@media (max-width: 767.98px) {
+    .workspace {
+        --sheet-bar-height: 54px;
+    }
+
+    /* The sheet's tabs replace the row of view tabs */
+    .workspace-views {
+        display: none;
+    }
+
+    .split-pane-container {
+        flex-direction: column;
+        background: var(--fc-color-bar);
+    }
+
+    /* The script is always on show above the sheet */
+    .workspace[data-view] .editor-pane,
+    .workspace[data-view] .editor-pane.hidden {
+        display: flex;
+        flex: 1 1 0 !important;
+        min-height: 0;
+        opacity: 1;
+    }
+
+    .sheet-bar {
+        position: relative;
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: var(--fc-space-2);
+        height: var(--sheet-bar-height);
+        /* The grip takes the top 14px; the tabs and buttons centre under it */
+        padding: 14px var(--fc-space-4) 0;
+        background: var(--fc-color-rail);
+        border: 1px solid var(--fc-color-line);
+        border-bottom: none;
+        border-radius: var(--fc-radius-xl) var(--fc-radius-xl) 0 0;
+        box-shadow: var(--fc-shadow-pop);
+        z-index: var(--fc-layer-panel);
+        /* Dragging the bar resizes the sheet, so the browser must not scroll or
+           pull to refresh on the same gesture */
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        cursor: grab;
+    }
+
+    .sheet-bar:active {
+        cursor: grabbing;
+    }
+
+    /* The grip: a wide, thumb-sized target with a short bar in the middle */
+    .sheet-grip {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 96px;
+        height: 20px;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: transparent;
+        border: none;
+        cursor: pointer;
+    }
+
+    .sheet-grip span {
+        width: 40px;
+        height: 4px;
+        border-radius: var(--fc-radius-pill);
+        background: var(--fc-color-muted);
+        opacity: 0.6;
+    }
+
+    .sheet-grip:hover span,
+    .sheet-grip:focus-visible span {
+        opacity: 1;
+    }
+
+    .sheet-tabs {
+        display: flex;
+        gap: var(--fc-space-1);
+        min-width: 0;
+        margin-right: auto;
+    }
+
+    .sheet-tab {
+        min-height: 36px;
+        padding: 0 var(--fc-space-5);
+        border: 0;
+        border-radius: var(--fc-radius-md);
+        background: transparent;
+        color: var(--fc-color-muted);
+        font-size: var(--fc-type-ui-size);
+    }
+
+    .sheet-tab[aria-selected="true"] {
+        background: var(--fc-color-accent-soft);
+        color: var(--fc-color-accent);
+        font-weight: var(--fc-type-ui-strong-weight);
+    }
+
+    .sheet-action {
+        flex: none;
+        width: 36px;
+        height: 36px;
+        padding: 0;
+    }
+
+    .workspace[data-view="panels"] .sheet-add-scene {
+        display: none;
+    }
+
+    /* The sheet's content: the storyboard, or the panels in its place */
+    .workspace[data-view] .cards-pane,
+    .workspace[data-view="panels"] .side-panel {
+        display: flex;
+        flex: 0 0 calc(var(--sheet-size, 45) * 1% - var(--sheet-bar-height));
+        min-height: 0;
+        border-left: 1px solid var(--fc-color-line);
+        border-right: 1px solid var(--fc-color-line);
+    }
+
+    .workspace[data-view="panels"] .cards-pane,
+    .workspace[data-view]:not([data-view="panels"]) .side-panel {
+        display: none;
+    }
+
+    /* The bar already says Storyboard and carries Add scene */
+    .cards-pane > .editor-header {
+        display: none;
+    }
+
+    /* Ease into a stop once the finger lifts */
+    .workspace[data-sheet-settling] .cards-pane,
+    .workspace[data-sheet-settling] .side-panel {
+        transition: flex-basis 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    /* The timeline is a strip above the script, off until asked for */
+    .workspace[data-view] .mini-timeline {
+        display: none;
+    }
+
+    .workspace[data-view][data-sheet-timeline="true"] .mini-timeline:not([hidden]) {
+        display: flex;
+    }
+}
+
+@media (max-width: 767.98px) and (prefers-reduced-motion: reduce) {
+    .workspace[data-sheet-settling] .cards-pane,
+    .workspace[data-sheet-settling] .side-panel {
+        transition: none;
+    }
+}

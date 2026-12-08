@@ -1,0 +1,226 @@
+const { test, describe } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { loadStoryboardPage } = require('./storyboard_page');
+
+const read = (file) => fs.readFileSync(path.join(__dirname, '../../app', file), 'utf8');
+const css = read('static/css/storyboard.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const sheetCss = css.slice(css.lastIndexOf('.sheet-bar {\n    display: none'));
+
+const COLUMN = { top: 46, height: 798 };
+
+// A phone: the sheet's media query matches and the column has a real height
+async function loadSheet({ phone = true, prefs } = {}) {
+    const { window } = await loadStoryboardPage();
+    window.matchMedia = (query) => ({ matches: phone && query === '(max-width: 767.98px)' });
+    const column = window.document.querySelector('.split-pane-container');
+    column.getBoundingClientRect = () => ({ top: COLUMN.top, height: COLUMN.height });
+    const bar = window.document.getElementById('sheet-bar');
+    bar.getBoundingClientRect = () => ({ top: COLUMN.top + COLUMN.height * (1 - window.eval('sheetSize') / 100) });
+    window.loadCharacters = () => {};
+    window.loadNotes = () => {};
+    window.loadComments = () => {};
+    if (prefs) window.localStorage.setItem('filmcolab.sheet', JSON.stringify(prefs));
+    window.initSidebar();
+    window.initStoryboardSheet();
+    return { window, doc: window.document, bar };
+}
+
+const size = (window) => Number(window.document.getElementById('workspace').style.getPropertyValue('--sheet-size'));
+
+function pointer(window, target, type, clientY, extra = {}) {
+    const event = new window.Event(type, { bubbles: true, cancelable: true });
+    Object.assign(event, { pointerId: 1, pointerType: 'touch', button: 0, clientY, ...extra });
+    target.dispatchEvent(event);
+}
+
+function drag(window, bar, fromY, toY) {
+    pointer(window, bar, 'pointerdown', fromY);
+    for (let step = 1; step <= 5; step++) pointer(window, bar, 'pointermove', fromY + ((toY - fromY) * step) / 5);
+    pointer(window, bar, 'pointerup', toY);
+}
+
+describe('the sheet stops', () => {
+    test('minimised is the bar, then half, then nearly full', async () => {
+        const { window } = await loadSheet();
+        const [min, mid, top] = window.sheetSnaps(798);
+        assert.ok(Math.abs(min - (54 / 798) * 100) < 0.001);
+        assert.equal(mid, 45);
+        assert.equal(top, 78);
+    });
+
+    test('on a short column the bar never reaches the half stop', async () => {
+        const { window } = await loadSheet();
+        assert.equal(window.sheetSnaps(120)[0], 35);
+        assert.equal(window.sheetSnaps(0)[0], 10);
+    });
+
+    test('the size follows the finger and is held between the first and last stop', async () => {
+        const { window } = await loadSheet();
+        const snaps = window.sheetSnaps(800);
+        const column = { top: 0, height: 800 };
+        assert.equal(window.sheetSizeAt(400, 0, column, snaps), 50);
+        assert.equal(window.sheetSizeAt(420, 20, column, snaps), 50);
+        assert.equal(window.sheetSizeAt(0, 0, column, snaps), 78);
+        assert.equal(window.sheetSizeAt(800, 0, column, snaps), snaps[0]);
+    });
+
+    test('a released sheet stays where it was left, unless a stop is within 40px', async () => {
+        const { window } = await loadSheet();
+        const snaps = window.sheetSnaps(800);
+        assert.equal(window.sheetRestAt(60, snaps, 800), 60);
+        assert.equal(window.sheetRestAt(48, snaps, 800), 45);
+        assert.equal(window.sheetRestAt(75, snaps, 800), 78);
+        assert.equal(window.sheetRestAt(9, snaps, 800), snaps[0]);
+    });
+
+    test('tapping the grip steps up, and from the top back to minimised', async () => {
+        const { window } = await loadSheet();
+        const snaps = window.sheetSnaps(800);
+        assert.equal(window.nextSheetSnap(snaps[0], snaps), 45);
+        assert.equal(window.nextSheetSnap(45, snaps), 78);
+        assert.equal(window.nextSheetSnap(60, snaps), 78);
+        assert.equal(window.nextSheetSnap(78, snaps), snaps[0]);
+    });
+
+    test('folded means little more than the bar is showing', async () => {
+        const { window } = await loadSheet();
+        const snaps = window.sheetSnaps(800);
+        assert.equal(window.isSheetFolded(snaps[0], snaps, 800), true);
+        assert.equal(window.isSheetFolded(snaps[0] + 5, snaps, 800), true);
+        assert.equal(window.isSheetFolded(45, snaps, 800), false);
+    });
+});
+
+describe('the sheet on a phone', () => {
+    test('opens at half, with the storyboard tab chosen and the timeline off', async () => {
+        const { window, doc } = await loadSheet();
+        assert.equal(size(window), 45);
+        assert.equal(doc.getElementById('workspace').dataset.sheet, 'open');
+        assert.equal(doc.getElementById('workspace').dataset.sheetTimeline, 'false');
+        assert.equal(doc.querySelector('.sheet-tab[data-view="storyboard"]').getAttribute('aria-selected'), 'true');
+    });
+
+    test('the grip steps through the stops and the size is remembered', async () => {
+        const { window, doc } = await loadSheet();
+        const grip = doc.getElementById('sheet-grip');
+        grip.click();
+        assert.equal(size(window), 78);
+        assert.equal(grip.getAttribute('aria-valuetext'), 'Full');
+        grip.click();
+        assert.equal(doc.getElementById('workspace').dataset.sheet, 'min');
+        assert.equal(grip.getAttribute('aria-valuetext'), 'Minimised');
+        grip.click();
+        assert.equal(size(window), 45);
+        assert.equal(JSON.parse(window.localStorage.getItem('filmcolab.sheet')).size, 45);
+    });
+
+    test('the remembered size comes back', async () => {
+        const { window } = await loadSheet({ prefs: { size: 78, timeline: true } });
+        assert.equal(size(window), 78);
+        assert.equal(window.document.getElementById('workspace').dataset.sheetTimeline, 'true');
+    });
+
+    test('dragging the bar moves the sheet and it rests on a nearby stop', async () => {
+        const { window, bar } = await loadSheet();
+        const barTop = COLUMN.top + COLUMN.height * 0.55;
+        // Up to 30px short of the top stop: drawn onto it
+        drag(window, bar, barTop + 20, COLUMN.top + COLUMN.height * 0.22 + 30 + 20);
+        assert.equal(size(window), 78);
+    });
+
+    test('a drag that ends between stops stays there', async () => {
+        const { window, bar } = await loadSheet();
+        const barTop = COLUMN.top + COLUMN.height * 0.55;
+        drag(window, bar, barTop + 20, COLUMN.top + COLUMN.height * 0.4 + 20);
+        assert.ok(Math.abs(size(window) - 60) < 0.5, String(size(window)));
+    });
+
+    test('a press that barely moves is a tap, not a drag', async () => {
+        const { window, bar } = await loadSheet();
+        pointer(window, bar, 'pointerdown', 500);
+        pointer(window, bar, 'pointermove', 503);
+        pointer(window, bar, 'pointerup', 503);
+        assert.equal(size(window), 45);
+    });
+
+    test('a drag that ends on a tab does not switch tabs', async () => {
+        const { window, doc, bar } = await loadSheet();
+        const barTop = COLUMN.top + COLUMN.height * 0.55;
+        drag(window, bar, barTop + 20, barTop - 100);
+        doc.querySelector('.sheet-tab[data-view="panels"]').click();
+        assert.equal(doc.getElementById('workspace').dataset.view, 'storyboard');
+    });
+
+    test('picking Panels shows the panels in the sheet and raises a folded sheet', async () => {
+        const { window, doc } = await loadSheet();
+        window.setSheetSize(window.sheetSnaps(COLUMN.height)[0]);
+        doc.querySelector('.sheet-tab[data-view="panels"]').click();
+        assert.equal(doc.getElementById('workspace').dataset.view, 'panels');
+        assert.equal(doc.querySelector('.sheet-tab[data-view="panels"]').getAttribute('aria-selected'), 'true');
+        assert.equal(doc.querySelector('.sheet-tab[data-view="storyboard"]').getAttribute('aria-selected'), 'false');
+        assert.equal(size(window), 45);
+    });
+
+    test('tapping the script folds the sheet for the keyboard without forgetting its size', async () => {
+        const { window, doc } = await loadSheet();
+        doc.getElementById('sheet-grip').click();
+        doc.getElementById('markdown-editor').dispatchEvent(new window.Event('focus'));
+        assert.equal(doc.getElementById('workspace').dataset.sheet, 'min');
+        assert.equal(JSON.parse(window.localStorage.getItem('filmcolab.sheet')).size, 78);
+    });
+
+    test('the arrow keys on the grip step it and stop at the ends', async () => {
+        const { window, doc } = await loadSheet();
+        const grip = doc.getElementById('sheet-grip');
+        const key = (name) => grip.dispatchEvent(new window.KeyboardEvent('keydown', { key: name, bubbles: true }));
+        key('ArrowUp');
+        key('ArrowUp');
+        assert.equal(size(window), 78);
+        key('ArrowDown');
+        assert.equal(size(window), 45);
+        key('Home');
+        assert.equal(doc.getElementById('workspace').dataset.sheet, 'min');
+        key('ArrowDown');
+        assert.equal(doc.getElementById('workspace').dataset.sheet, 'min');
+    });
+
+    test('the timeline button shows the strip and remembers it', async () => {
+        const { window, doc } = await loadSheet();
+        doc.getElementById('sheet-timeline-btn').click();
+        assert.equal(doc.getElementById('workspace').dataset.sheetTimeline, 'true');
+        assert.equal(doc.getElementById('sheet-timeline-btn').getAttribute('aria-pressed'), 'true');
+        assert.equal(JSON.parse(window.localStorage.getItem('filmcolab.sheet')).timeline, true);
+    });
+});
+
+describe('wide windows have no sheet', () => {
+    test('the bar is hidden outside the phone layout', () => {
+        const before = css.slice(0, css.lastIndexOf('@media (max-width: 767.98px) {\n    .workspace {\n        --sheet-bar-height'));
+        assert.match(before, /\.sheet-bar\s*\{\s*display:\s*none/);
+    });
+
+    test('typing in the script does not move anything', async () => {
+        const { window, doc } = await loadSheet({ phone: false });
+        doc.getElementById('markdown-editor').dispatchEvent(new window.Event('focus'));
+        assert.equal(size(window), 45);
+        assert.equal(window.localStorage.getItem('filmcolab.sheet'), null);
+    });
+});
+
+describe('sheet styles', () => {
+    test('the bar takes the drag gesture from the browser', () => {
+        assert.match(sheetCss, /\.sheet-bar\s*\{[^}]*touch-action:\s*none/);
+    });
+
+    test('the script stays on show and the sheet takes its share of the column', () => {
+        assert.match(sheetCss, /\.workspace\[data-view\] \.editor-pane[^{]*\{[^}]*display:\s*flex/);
+        assert.match(sheetCss, /flex:\s*0 0 calc\(var\(--sheet-size, 45\) \* 1% - var\(--sheet-bar-height\)\)/);
+    });
+
+    test('settling is eased, and not for people who ask for less motion', () => {
+        assert.match(sheetCss, /\[data-sheet-settling\] \.cards-pane[^{]*\{[^}]*transition:\s*flex-basis/);
+        assert.match(sheetCss, /prefers-reduced-motion: reduce\)\s*\{[^}]*\{[^}]*transition:\s*none/);
+    });
+});
