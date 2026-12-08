@@ -1101,6 +1101,15 @@ projects the page is one sentence and the primary button. The folder panel is
 a `rail` list of 32px rows with `accent-soft` selection, and no longer repeats
 the projects.
 
+**Account pages (#190).** Log in, Create account, Verify email, Profile and
+Billing share one page pattern: `body.app-page` on `stage`, a `.page` with an
+`h1.page-title`, content on a `.page-panel`, sections separated by a `line`.
+A form is 360px wide with labels above its fields, and an error is said under
+its field (`setFieldError`, `aria-invalid`). Status is words, not badges.
+Billing outlines the current plan in `accent` and has one primary button. The
+verification email takes the Light token values from `tokens.json`
+(`email_theme()`), so it matches the app.
+
 **Project page layout (#186).** Agreed with Kev from a mockup first. The one
 46px top bar now carries the project name, the Live status (a dot and a word
 in `muted`) and the tools: Script, Timeline and Panel toggles, Teleprompter,

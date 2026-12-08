@@ -46,6 +46,49 @@ function countOf(count, noun) {
     return `${count} ${count === 1 ? noun : `${noun}s`}`;
 }
 
+// A form field's error: words under the field, and the field marked invalid.
+// An empty message clears it.
+function setFieldError(input, message) {
+    const id = `${input.id}-error`;
+    let error = document.getElementById(id);
+    const described = (input.getAttribute('aria-describedby') || '').split(' ').filter(part => part && part !== id);
+    if (!message) {
+        error?.remove();
+        input.removeAttribute('aria-invalid');
+    } else {
+        if (!error) {
+            error = document.createElement('p');
+            error.id = id;
+            error.className = 'form-error';
+            // Under the field and any hint it has
+            const field = input.closest('.form-field');
+            if (field) field.appendChild(error);
+            else input.insertAdjacentElement('afterend', error);
+        }
+        error.textContent = message;
+        input.setAttribute('aria-invalid', 'true');
+        described.push(id);
+    }
+    if (described.length) {
+        input.setAttribute('aria-describedby', described.join(' '));
+    } else {
+        input.removeAttribute('aria-describedby');
+    }
+}
+
+// Clears a form's errors, then marks each empty required field with `messages[name]`.
+// Returns true when nothing is missing, and puts the cursor in the first field that is.
+function checkRequiredFields(form, messages) {
+    let first = null;
+    for (const input of form.querySelectorAll('.form-control')) {
+        const missing = input.required && !input.value.trim();
+        setFieldError(input, missing ? (messages[input.name] || 'Fill this in.') : '');
+        if (missing && !first) first = input;
+    }
+    first?.focus();
+    return !first;
+}
+
 // A toast's icon and the word a screen reader hears before the message
 const FLASH_KINDS = {
     success: { icon: 'bi-check-circle', word: 'Done' },

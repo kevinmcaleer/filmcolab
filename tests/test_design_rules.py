@@ -7,6 +7,7 @@ The design system's rules, enforced.
   go down, and a file leaves the list when it reaches zero (epic #194).
 - Text pairs hold 4.5:1 in every theme.
 """
+import json
 import re
 
 import pytest
@@ -31,11 +32,8 @@ COLOUR_ALLOWANCE = {
 # Inline style attributes still in each template. The email is sent as one
 # self-contained file, so its styles stay inline.
 INLINE_STYLE_ALLOWANCE = {
-    "billing.html": 3,
     "index.html": 3,
-    "profile.html": 1,
     "storyboard_detail.html": 14,
-    "verify_email.html": 6,
 }
 INLINE_STYLE_EXEMPT = {"email/verification.html"}
 
@@ -376,3 +374,51 @@ def test_script_highlight_reads_only_script_tokens():
     # Structure reads without colour
     assert re.search(r"\.hl-scene\s*\{[^}]*font-weight:\s*600", css)
     assert "#markdown-editor::selection" in css
+
+
+ACCOUNT_PAGES = ["login.html", "register.html", "verify_email.html", "profile.html", "billing.html"]
+
+
+@pytest.mark.parametrize("name", ACCOUNT_PAGES)
+def test_account_pages_share_the_page_pattern(name):
+    html = (TEMPLATES / name).read_text(encoding="utf-8")
+    assert 'class="app-page"' in html, f"{name}: a page sits on stage"
+    assert re.search(r'<div class="page[ "]', html), f"{name}: wrap the content in .page"
+    assert '<h1 class="page-title"' in html
+    assert "<style" not in html and not INLINE_STYLE.search(html)
+    # Status is said in words, and one look means no cards, badges or drop shadows
+    assert not re.search(r'class="(?:[^"]* )?(card|badge|shadow)[ "]', html)
+
+
+def test_verification_email_takes_its_colours_from_the_light_tokens():
+    from app.services.email import email_theme
+
+    theme = email_theme()
+    tokens = json.loads((STATIC / "design" / "tokens.json").read_text(encoding="utf-8"))
+    light = {t["name"]: t["value"]["light"] for t in tokens["color"]["tokens"]}
+    assert theme["color"]["accent"] == light["accent"]
+    assert theme["color"]["on_accent"] == light["on-accent"]
+    assert '"' not in theme["font"]
+
+    source = (TEMPLATES / "email" / "verification.html").read_text(encoding="utf-8")
+    assert "<style" not in source
+    assert not LITERAL_COLOUR.search(source), "the email's colours are token values passed in"
+    used = set(re.findall(r"\{\{ color\.(\w+) \}\}", source))
+    assert used and used <= set(theme["color"])
+
+
+def test_verification_email_renders_with_the_app_colours():
+    from jinja2 import Environment, FileSystemLoader
+
+    from app.services.email import email_theme
+
+    theme = email_theme()
+    html = Environment(loader=FileSystemLoader(TEMPLATES / "email"), autoescape=True).get_template(
+        "verification.html"
+    ).render(username="kev", verification_url="https://example.com/verify-email?token=abc&x=1",
+             app_name="FilmColab", expire_days=7, **theme)
+    assert f"background-color: {theme['color']['accent']}" in html
+    assert f"background-color: {theme['color']['stage']}" in html
+    assert 'href="https://example.com/verify-email?token=abc&amp;x=1"' in html
+    assert "The link works for 7 days." in html
+    assert "{{" not in html and "color." not in html
