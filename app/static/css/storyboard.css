@@ -1,19 +1,11 @@
 /* Storyboard Detail Styles */
 
-/* CSS Variables */
-:root {
-    --card-bg: #ffffff;
-    --card-border: #dee2e6;
-    --secondary-color: #6c757d;
-    --primary-color: #0d6efd;
-}
-
 /* Split Pane Layout */
 .split-pane-container {
     display: flex;
     height: calc(100vh - 310px);
     gap: 0;
-    border: 1px solid var(--card-border);
+    border: 1px solid var(--fc-color-line);
     border-radius: 8px 8px 0 0;
     overflow: hidden;
     position: relative;
@@ -24,7 +16,7 @@
     display: flex;
     flex-direction: column;
     min-width: 300px;
-    background: var(--card-bg);
+    background: var(--fc-color-bar);
     transition: flex 0.3s ease, min-width 0.3s ease, opacity 0.3s ease;
     overflow: hidden;
 }
@@ -44,7 +36,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 1rem;
-    border-bottom: 1px solid var(--card-border);
+    border-bottom: 1px solid var(--fc-color-line);
     background: #f8f9fa;
 }
 
@@ -135,19 +127,19 @@
 
 .editor-footer {
     padding: 0.75rem 1rem;
-    border-top: 1px solid var(--card-border);
+    border-top: 1px solid var(--fc-color-line);
     background: #f8f9fa;
 }
 
 .pane-divider {
     width: 5px;
-    background: var(--card-border);
+    background: var(--fc-color-line);
     cursor: col-resize;
     position: relative;
 }
 
 .pane-divider:hover {
-    background: var(--primary-color);
+    background: var(--fc-color-accent);
 }
 
 .pane-divider.hidden {
@@ -196,7 +188,7 @@
 .scene-marker-label {
     font-size: 0.65rem;
     font-weight: 600;
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
     white-space: nowrap;
     writing-mode: vertical-rl;
     text-orientation: mixed;
@@ -209,19 +201,19 @@
 }
 
 .scene-marker-label:hover {
-    color: var(--primary-color);
+    color: var(--fc-color-accent);
 }
 
 .scene-marker-line {
     flex: 1;
     width: 2px;
-    background: var(--card-border);
+    background: var(--fc-color-line);
     border-radius: 1px;
     min-height: 20px;
 }
 
 .scene-marker:first-child .scene-marker-line {
-    background: var(--primary-color);
+    background: var(--fc-color-accent);
     opacity: 0.5;
 }
 
@@ -269,11 +261,11 @@
 }
 
 .scene-marker-add .scene-marker-label {
-    color: var(--primary-color);
+    color: var(--fc-color-accent);
 }
 
 .scene-marker-add .scene-marker-line {
-    border: 1px dashed var(--card-border);
+    border: 1px dashed var(--fc-color-line);
     background: transparent;
     width: 0;
 }
@@ -300,17 +292,17 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 2px dashed var(--card-border);
+    border: 2px dashed var(--fc-color-line);
     border-radius: 6px;
     cursor: pointer;
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
     font-size: 0.85rem;
     transition: all 0.15s;
 }
 
 .add-shot-card:hover {
-    border-color: var(--primary-color);
-    color: var(--primary-color);
+    border-color: var(--fc-color-accent);
+    color: var(--fc-color-accent);
     background: rgba(13, 110, 253, 0.05);
 }
 
@@ -318,8 +310,8 @@
 .shot-card {
     width: 170px;
     min-width: 170px;
-    background: var(--card-bg);
-    border: 1px solid var(--card-border);
+    background: var(--fc-color-bar);
+    border: 1px solid var(--fc-color-line);
     border-radius: 6px;
     padding: 0.5rem;
     padding-top: 0;
@@ -420,7 +412,7 @@
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: var(--primary-color);
+    background: var(--fc-color-accent);
     color: white;
     display: flex;
     align-items: center;
@@ -445,7 +437,7 @@
 
 .shot-card-content {
     font-size: 0.8rem;
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
     line-height: 1.4;
     min-height: 2.8em;
     display: -webkit-box;
@@ -459,9 +451,9 @@
     gap: 0.5rem;
     margin-top: 0.5rem;
     padding-top: 0.5rem;
-    border-top: 1px solid var(--card-border);
+    border-top: 1px solid var(--fc-color-line);
     font-size: 0.75rem;
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
 }
 
 .shot-card-meta span {
@@ -538,7 +530,7 @@
     top: 0;
     bottom: 0;
     width: 3px;
-    background: var(--primary-color);
+    background: var(--fc-color-accent);
     transform: translateX(-50%);
     border-radius: 2px;
     opacity: 0;
@@ -553,7 +545,7 @@
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    background: var(--primary-color);
+    background: var(--fc-color-accent);
     color: white;
     border: none;
     display: flex;
@@ -578,7 +570,7 @@
     align-items: center;
     justify-content: center;
     min-height: 150px;
-    border: 2px dashed var(--card-border);
+    border: 2px dashed var(--fc-color-line);
     border-radius: 8px;
     cursor: pointer;
     transition: all 0.2s;
@@ -586,7 +578,7 @@
 }
 
 .card-add-wrapper:hover {
-    border-color: var(--primary-color);
+    border-color: var(--fc-color-accent);
     background: rgba(13, 110, 253, 0.05);
 }
 
@@ -595,12 +587,12 @@
     flex-direction: column;
     align-items: center;
     gap: 0.5rem;
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
     transition: color 0.2s;
 }
 
 .card-add-wrapper:hover .card-add-btn {
-    color: var(--primary-color);
+    color: var(--fc-color-accent);
 }
 
 .card-add-btn i {
@@ -613,8 +605,8 @@
 
 /* Storyboard Card */
 .storyboard-card {
-    background: var(--card-bg);
-    border: 1px solid var(--card-border);
+    background: var(--fc-color-bar);
+    border: 1px solid var(--fc-color-line);
     border-radius: 8px;
     padding: 1rem;
     cursor: move;
@@ -644,7 +636,7 @@
     align-items: center;
     margin-bottom: 0.75rem;
     padding-bottom: 0.5rem;
-    border-bottom: 1px solid var(--card-border);
+    border-bottom: 1px solid var(--fc-color-line);
 }
 
 .card-header-right {
@@ -655,7 +647,7 @@
 
 .card-number {
     font-weight: bold;
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
     font-size: 0.875rem;
 }
 
@@ -732,12 +724,12 @@
     font-size: 0.7rem;
     font-weight: 600;
     text-transform: uppercase;
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
     margin-bottom: 0.25rem;
 }
 
 .card-script-content {
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
     font-size: 0.85rem;
     line-height: 1.4;
     display: -webkit-box;
@@ -781,9 +773,9 @@
     gap: 1rem;
     margin-top: auto;
     padding-top: 0.75rem;
-    border-top: 1px solid var(--card-border);
+    border-top: 1px solid var(--fc-color-line);
     font-size: 0.85rem;
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
 }
 
 .card-meta-item {
@@ -797,7 +789,7 @@
 .drag-handle {
     cursor: grab;
     padding: 0.25rem;
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
 }
 
 .drag-handle:active {
@@ -809,8 +801,8 @@
 .side-panel {
     display: flex;
     flex: none;
-    background: var(--card-bg);
-    border-left: 1px solid var(--card-border);
+    background: var(--fc-color-bar);
+    border-left: 1px solid var(--fc-color-line);
 }
 
 .side-panel-content {
@@ -818,7 +810,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    border-right: 1px solid var(--card-border);
+    border-right: 1px solid var(--fc-color-line);
 }
 
 .side-panel.collapsed .side-panel-content {
@@ -859,7 +851,7 @@
     border: 0;
     border-radius: 6px;
     background: transparent;
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
     font-size: 1.1rem;
 }
 
@@ -869,12 +861,12 @@
 }
 
 .sidebar-tab:focus-visible {
-    outline: 2px solid var(--primary-color);
+    outline: 2px solid var(--fc-color-accent);
     outline-offset: 1px;
 }
 
 .sidebar-tab[aria-selected="true"] {
-    color: var(--primary-color);
+    color: var(--fc-color-accent);
     background: #e7f1ff;
 }
 
@@ -909,7 +901,7 @@
 
 .sidebar-divider:hover,
 .sidebar-divider.dragging {
-    background: var(--primary-color);
+    background: var(--fc-color-accent);
 }
 
 .sidebar-divider.hidden {
@@ -926,7 +918,7 @@
     display: flex;
     align-items: flex-start;
     padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--card-border);
+    border-bottom: 1px solid var(--fc-color-line);
     cursor: pointer;
     transition: background 0.15s;
 }
@@ -939,7 +931,7 @@
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: var(--primary-color);
+    background: var(--fc-color-accent);
     color: white;
     display: flex;
     align-items: center;
@@ -966,7 +958,7 @@
 
 .character-description {
     font-size: 0.8rem;
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -989,9 +981,9 @@
 #lists-toggle-btn.active,
 #notes-toggle-btn.active,
 #comments-toggle-btn.active {
-    background-color: var(--primary-color);
-    border-color: var(--primary-color);
-    color: white;
+    background-color: var(--fc-color-accent-soft);
+    border-color: var(--fc-color-accent-soft);
+    color: var(--fc-color-accent);
 }
 
 .script-container {
@@ -1027,7 +1019,7 @@
 
 .notes-footer {
     padding: 0.5rem 0.75rem;
-    border-top: 1px solid var(--card-border);
+    border-top: 1px solid var(--fc-color-line);
     background: #f8f9fa;
 }
 
@@ -1048,8 +1040,8 @@
 
 .comments-input {
     padding: 0.75rem;
-    border-top: 1px solid var(--card-border);
-    background: var(--card-bg);
+    border-top: 1px solid var(--fc-color-line);
+    background: var(--fc-color-bar);
 }
 
 .comments-input textarea {
@@ -1073,7 +1065,7 @@
 
 .comment-item {
     padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--card-border);
+    border-bottom: 1px solid var(--fc-color-line);
 }
 
 .comment-header {
@@ -1090,7 +1082,7 @@
 
 .comment-time {
     font-size: 0.75rem;
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
 }
 
 .comment-content {
@@ -1126,7 +1118,7 @@
 /* A thread: its pinned passage, comments, replies and actions */
 .comment-thread {
     padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--card-border);
+    border-bottom: 1px solid var(--fc-color-line);
     border-left: 3px solid transparent;
 }
 
@@ -1186,7 +1178,7 @@
 .comment-replies {
     margin: 0.5rem 0 0 0.75rem;
     padding-left: 0.75rem;
-    border-left: 2px solid var(--card-border);
+    border-left: 2px solid var(--fc-color-line);
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
@@ -1292,7 +1284,7 @@
     .side-panel {
         flex-direction: column-reverse;
         border-left: none;
-        border-top: 1px solid var(--card-border);
+        border-top: 1px solid var(--fc-color-line);
     }
 
     .side-panel-content {
@@ -1362,7 +1354,7 @@
     gap: 0;
     padding: 0;
     background: #f8f9fa;
-    border: 1px solid var(--card-border);
+    border: 1px solid var(--fc-color-line);
     border-radius: 8px;
     margin-bottom: 0.5rem;
     overflow: hidden;
@@ -1399,7 +1391,7 @@
 .timeline-ruler {
     position: relative;
     height: 18px;
-    border-bottom: 1px solid var(--card-border);
+    border-bottom: 1px solid var(--fc-color-line);
     margin-bottom: 2px;
 }
 
@@ -1416,7 +1408,7 @@
     top: 1px;
     left: 3px;
     font-size: 0.6rem;
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
     white-space: nowrap;
     line-height: 1;
 }
@@ -1529,7 +1521,7 @@
     justify-content: center;
     gap: 2px;
     padding: 0.25rem;
-    border-left: 1px solid var(--card-border);
+    border-left: 1px solid var(--fc-color-line);
     background: #f0f1f3;
 }
 
@@ -1545,9 +1537,9 @@
 
 /* Timeline toggle button active state */
 #timeline-toggle-btn.active {
-    background-color: var(--primary-color);
-    border-color: var(--primary-color);
-    color: white;
+    background-color: var(--fc-color-accent-soft);
+    border-color: var(--fc-color-accent-soft);
+    color: var(--fc-color-accent);
 }
 
 /* Responsive timeline */
@@ -1559,7 +1551,7 @@
     .timeline-controls {
         flex-direction: row;
         border-left: none;
-        border-top: 1px solid var(--card-border);
+        border-top: 1px solid var(--fc-color-line);
     }
 }
 
@@ -1597,7 +1589,7 @@
     border-radius: 6px;
     overflow: hidden;
     aspect-ratio: 16 / 9;
-    border: 1px solid var(--card-border);
+    border: 1px solid var(--fc-color-line);
 }
 
 .card-thumbnail-preview img {
@@ -1646,7 +1638,7 @@
     display: flex;
     flex-direction: column;
     background: var(--bs-body-bg, #fff);
-    border-left: 1px solid var(--card-border);
+    border-left: 1px solid var(--fc-color-line);
     box-shadow: -4px 0 12px rgba(0, 0, 0, 0.15);
     transform: translateX(100%);
     visibility: hidden;
@@ -1666,11 +1658,11 @@
     justify-content: space-between;
     gap: 0.5rem;
     padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--card-border);
+    border-bottom: 1px solid var(--fc-color-line);
 }
 
 .thumbnail-panel-footer {
-    border-top: 1px solid var(--card-border);
+    border-top: 1px solid var(--fc-color-line);
     border-bottom: 0;
     flex-wrap: wrap;
 }
@@ -1711,12 +1703,12 @@
     align-items: center;
     padding: 0.25rem 0.75rem;
     background: #f8f9fa;
-    border: 1px solid var(--card-border);
+    border: 1px solid var(--fc-color-line);
     border-radius: 0 0 8px 8px;
     border-top: none;
     min-height: 28px;
     font-size: 0.75rem;
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
 }
 
 .status-bar:empty,

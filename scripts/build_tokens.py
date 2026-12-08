@@ -33,6 +33,13 @@ def value_for(value, theme: str, first: str) -> str:
     return value.get(theme, value[first])
 
 
+def rgb_triplet(value: str):
+    """'#7c3aed' as '124, 58, 237', for Bootstrap's rgba(var(--bs-*-rgb), a); None unless #rrggbb."""
+    if len(value) != 7 or not value.startswith("#"):
+        return None
+    return ", ".join(str(int(value[i:i + 2], 16)) for i in (1, 3, 5))
+
+
 def comment(usage) -> str:
     return f"  /* {usage.replace('*/', '* /')} */\n" if usage else ""
 
@@ -65,7 +72,10 @@ def theme_block(tokens: dict, selector: str, theme: str) -> str:
     for token in tokens["color"]["tokens"]:
         if theme == first:
             out += comment(token.get("usage"))
-        out += f"  {PREFIX}-color-{token['name']}: {value_for(token['value'], theme, first)};\n"
+        value = value_for(token["value"], theme, first)
+        out += f"  {PREFIX}-color-{token['name']}: {value};\n"
+        if rgb_triplet(value):
+            out += f"  {PREFIX}-rgb-{token['name']}: {rgb_triplet(value)};\n"
     for token in tokens["shadow"]["tokens"]:
         if theme == first:
             out += comment(token.get("usage"))

@@ -1021,3 +1021,10 @@ Dark), type styles, spacing, radius and shadows, each with a usage note.
 variables, `[data-theme]` blocks and `.fc-type-*` classes); `--check` fails when
 it is stale, and so does `tests/test_design_tokens.py`. `base.html` and
 `teleprompter.html` load it before every other stylesheet.
+
+**Bootstrap theme (#178).** `app/static/css/theme.css` maps Bootstrap's CSS
+variables (root, buttons, forms, cards, menus, dialogs, tables, badges, alerts,
+the top bar) onto the tokens; `base.html` loads it after `tokens.css`. The
+generator also writes `--fc-rgb-<name>` triplets for Bootstrap's
+`rgba(var(--bs-*-rgb), a)` utilities. The old `:root` variables in `style.css`
+and `storyboard.css` are gone. `marked` and `sortablejs` are pinned.

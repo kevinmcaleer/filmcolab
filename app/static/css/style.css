@@ -1,13 +1,4 @@
 /* Global Styles */
-:root {
-    --primary-color: #0d6efd;
-    --secondary-color: #6c757d;
-    --success-color: #198754;
-    --danger-color: #dc3545;
-    --card-bg: #fff;
-    --card-border: #dee2e6;
-}
-
 body {
     min-height: 100vh;
     display: flex;
@@ -70,7 +61,7 @@ main {
 }
 
 .storyboard-card:hover {
-    border-color: var(--primary-color);
+    border-color: var(--fc-color-accent);
 }
 
 /* Card actions appear on hover or keyboard focus. They keep their space while
@@ -107,11 +98,11 @@ main {
 
 /* Form Validation */
 .was-validated .form-control:invalid {
-    border-color: var(--danger-color);
+    border-color: var(--fc-color-danger);
 }
 
 .was-validated .form-control:valid {
-    border-color: var(--success-color);
+    border-color: var(--fc-color-ok);
 }
 
 /* Responsive */

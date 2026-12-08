@@ -66,3 +66,33 @@ def test_pages_load_tokens_before_other_styles():
         assert "/css/tokens.css" in html, f"{name} does not load tokens.css"
     base = (templates / "base.html").read_text(encoding="utf-8")
     assert base.index("/css/tokens.css") < base.index("/css/style.css")
+
+
+def test_rgb_triplets_for_opaque_hex_only():
+    assert build_tokens.rgb_triplet("#7c3aed") == "124, 58, 237"
+    assert build_tokens.rgb_triplet("#14161a73") is None
+    assert build_tokens.rgb_triplet("rgb(0, 0, 0)") is None
+    css = build_tokens.build_css(build_tokens.load_tokens())
+    assert "--fc-rgb-accent: 124, 58, 237;" in css
+    assert "--fc-rgb-scrim" not in css
+
+
+def test_base_loads_the_theme_after_tokens_and_before_page_styles():
+    base = (build_tokens.ROOT / "app" / "templates" / "base.html").read_text(encoding="utf-8")
+    assert base.index("bootstrap.min.css") < base.index("/css/tokens.css") < base.index("/css/theme.css")
+    assert base.index("/css/theme.css") < base.index("/css/style.css")
+
+
+def test_cdn_scripts_and_styles_are_pinned_to_a_version():
+    templates = build_tokens.ROOT / "app" / "templates"
+    for path in templates.rglob("*.html"):
+        for url in re.findall(r"https://cdn\.jsdelivr\.net/npm/[^\"' ]+", path.read_text(encoding="utf-8")):
+            package = url.split("/npm/")[1].split("/")[0]
+            assert re.search(r"@\d+\.\d+\.\d+$", package), f"{path.name}: {url} is not pinned"
+
+
+def test_old_css_variables_are_gone():
+    static = build_tokens.ROOT / "app" / "static"
+    old = re.compile(r"--(card-border|card-bg|primary-color|secondary-color|success-color|danger-color)\b")
+    for path in list(static.rglob("*.css")) + list(static.rglob("*.js")):
+        assert not old.search(path.read_text(encoding="utf-8")), f"{path.name} still uses an old variable"

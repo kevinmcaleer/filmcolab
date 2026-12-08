@@ -26,7 +26,7 @@ The test suite fails when ``tokens.css`` is stale.
    * - Token family
      - CSS variable
    * - Colour
-     - ``--fc-color-<name>``, per theme under ``[data-theme="light|dark"]``
+     - ``--fc-color-<name>`` (and ``--fc-rgb-<name>`` as ``r, g, b``), per theme under ``[data-theme="light|dark"]``
    * - Spacing
      - ``--fc-space-1`` to ``--fc-space-8``, ``--fc-control``, ``--fc-bar-height``
    * - Radius
@@ -35,6 +35,23 @@ The test suite fails when ``tokens.css`` is stale.
      - ``--fc-shadow-float/pop/dialog``
    * - Type
      - ``--fc-type-<name>-size/-line/-weight`` and a ``.fc-type-<name>`` class
+
+Bootstrap
+---------
+
+Bootstrap stays for layout, dialogs and menus. ``app/static/css/theme.css``
+points Bootstrap's own CSS variables at the tokens, so ``.btn``, ``.card``,
+``.modal``, ``.dropdown-menu``, ``.form-control``, ``.badge`` and ``.alert``
+take the design system's colours, radius, shadows and 32px control height.
+``base.html`` loads Bootstrap, then ``tokens.css``, then ``theme.css``, then the
+page's own stylesheets.
+
+- ``btn-primary`` is the one primary action of a view (an ``accent`` fill).
+- ``btn-outline-secondary``, ``btn-secondary`` and ``btn-light`` are quiet
+  buttons; with ``.active`` they are pressed (``accent-soft``).
+- ``btn-danger`` and ``btn-outline-danger`` are for deleting.
+- Scripts and styles from the CDN are pinned to an exact version; a test
+  fails on an unpinned one.
 
 Colour rules
 ------------
