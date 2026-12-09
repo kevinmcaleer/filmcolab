@@ -42,6 +42,7 @@ class FCPXMLGenerator:
     """Generates FCPXML files from storyboard data."""
 
     # Frame rate settings (25fps for simplicity)
+    VERSION = "1.11"
     FRAME_RATE = 25
     FRAME_DURATION = "100/2500s"  # 1/25 second
 
@@ -127,33 +128,7 @@ class FCPXMLGenerator:
 
     def generate(self, cards: List[FCPXMLCard]) -> str:
         """Generate FCPXML document from cards."""
-        # Create root element
-        fcpxml = ET.Element('fcpxml', version="1.11")
-
-        # Create resources section
-        resources = ET.SubElement(fcpxml, 'resources')
-
-        # Add format resource
-        format_id = self._next_resource_id()
-        ET.SubElement(resources, 'format',
-            id=format_id,
-            name="FFVideoFormat1080p25",
-            frameDuration=self.FRAME_DURATION,
-            width=str(self.WIDTH),
-            height=str(self.HEIGHT),
-            colorSpace="1-1-1 (Rec. 709)"
-        )
-
-        # Add effect resource for Basic Title
-        title_effect_id = self._next_resource_id()
-        ET.SubElement(resources, 'effect',
-            id=title_effect_id,
-            name="Basic Title",
-            uid=".../Titles.localized/Bumper:Opener.localized/Basic Title.localized/Basic Title.moti"
-        )
-
-        # Note: Placeholder images are included in the ZIP but not embedded in the FCPXML
-        # They can be imported manually into FCP and placed on the timeline
+        fcpxml, resources, format_id, title_effect_id = self._document()
 
         # Create library structure
         library = ET.SubElement(fcpxml, 'library',
@@ -176,8 +151,35 @@ class FCPXMLGenerator:
         # Calculate total duration
         total_duration = sum(card.duration for card in cards) if cards else 10
 
-        # Create sequence
-        sequence = ET.SubElement(project, 'sequence',
+        sequence = self._sequence(project, format_id, total_duration)
+        self._fill_spine(ET.SubElement(sequence, 'spine'), cards, title_effect_id)
+
+        # Convert to string with pretty printing
+        return self._prettify(fcpxml)
+
+    def _document(self):
+        """The root element and the resources every export shares: the video format and the title effect."""
+        fcpxml = ET.Element('fcpxml', version=self.VERSION)
+        resources = ET.SubElement(fcpxml, 'resources')
+        format_id = self._next_resource_id()
+        ET.SubElement(resources, 'format',
+            id=format_id,
+            name="FFVideoFormat1080p25",
+            frameDuration=self.FRAME_DURATION,
+            width=str(self.WIDTH),
+            height=str(self.HEIGHT),
+            colorSpace="1-1-1 (Rec. 709)"
+        )
+        title_effect_id = self._next_resource_id()
+        ET.SubElement(resources, 'effect',
+            id=title_effect_id,
+            name="Basic Title",
+            uid=".../Titles.localized/Bumper:Opener.localized/Basic Title.localized/Basic Title.moti"
+        )
+        return fcpxml, resources, format_id, title_effect_id
+
+    def _sequence(self, parent: ET.Element, format_id: str, total_duration: int) -> ET.Element:
+        return ET.SubElement(parent, 'sequence',
             format=format_id,
             duration=self._seconds_to_fcptime(total_duration),
             tcStart="0s",
@@ -186,9 +188,30 @@ class FCPXMLGenerator:
             audioRate="48k"
         )
 
-        # Create spine (main timeline)
-        spine = ET.SubElement(sequence, 'spine')
+    def generate_clip(self, cards: List[FCPXMLCard], name: str) -> str:
+        """
+        FCPXML for dragging onto a Final Cut timeline: the cards as one compound
+        clip (a ref-clip of a media sequence), with no library, event or project,
+        so Final Cut inserts it where it is dropped.
+        """
+        fcpxml, resources, format_id, title_effect_id = self._document()
+        total_duration = sum(card.duration for card in cards) or 1
+        media = ET.SubElement(resources, 'media',
+            id=self._next_resource_id(),
+            name=name,
+            uid=self._generate_uid()
+        )
+        sequence = self._sequence(media, format_id, total_duration)
+        self._fill_spine(ET.SubElement(sequence, 'spine'), cards, title_effect_id)
+        ET.SubElement(fcpxml, 'ref-clip',
+            ref=media.get('id'),
+            name=name,
+            duration=self._seconds_to_fcptime(total_duration)
+        )
+        return self._prettify(fcpxml)
 
+    def _fill_spine(self, spine: ET.Element, cards: List[FCPXMLCard], title_effect_id: str) -> None:
+        """Each card as a gap with its note, captions, header title and marker."""
         # Track current offset and scene info
         current_offset = 0
         current_scene_number = 0
@@ -348,8 +371,6 @@ class FCPXMLGenerator:
 
             current_offset += card_duration
 
-        # Convert to string with pretty printing
-        return self._prettify(fcpxml)
 
     def _prettify(self, elem: ET.Element) -> str:
         """Return a pretty-printed XML string."""

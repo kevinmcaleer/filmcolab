@@ -4,12 +4,14 @@ Export API - Handles storyboard exports to various formats.
 import logging
 import io
 import zipfile
+from typing import List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from app.models import get_db, User, Storyboard, Card, CollaborationRole, ExportHistory
-from app.api.storyboards import get_storyboard_role
+from app.models import get_db, User, Storyboard, Card, CardType, CollaborationRole, ExportHistory
+from app.api.storyboards import get_storyboard_role, DEFAULT_SHOT_SECONDS
 from app.services.workflow_steps import complete_auto_steps
 from app.api.dependencies import get_current_user
 from app.services.fcpxml_generator import FCPXMLGenerator, FCPXMLCard
@@ -50,6 +52,126 @@ async def get_user_storyboard(
     return storyboard
 
 
+def fcpxml_card(card: Card, seconds: int, placeholder_filename: Optional[str] = None) -> FCPXMLCard:
+    """A card as the FCPXML generator takes it, with its production notes."""
+    return FCPXMLCard(
+        id=card.id,
+        title=card.title,
+        card_type=card.card_type.value if hasattr(card.card_type, 'value') else str(card.card_type),
+        duration=seconds,
+        markdown_content=card.markdown_content,
+        camera_direction=card.camera_direction,
+        position=card.position,
+        placeholder_filename=placeholder_filename,
+        shot_status=card.shot_status or "planned",
+        shoot_note=card.shoot_note,
+        cast=sorted({c.character.name for c in card.cast if c.character}),
+        props=[f"{p.prop.name} ({p.quantity})" if (p.quantity or 1) > 1 else p.prop.name
+               for p in card.props if p.prop],
+        locations=sorted({loc.location.name for loc in card.locations if loc.location}),
+    )
+
+
+EXPORT_DEFAULT_SECONDS = 5
+
+
+def export_cards(storyboard_id: int, db: Session) -> List[Card]:
+    """The cards the full FCPXML export puts on the timeline, in timeline order."""
+    return db.query(Card).filter(
+        Card.storyboard_id == storyboard_id
+    ).order_by(Card.position).all()
+
+
+def export_seconds(card: Card) -> int:
+    """How long a card runs in the full FCPXML export."""
+    return card.duration or EXPORT_DEFAULT_SECONDS
+
+
+@router.get("/storyboards/{storyboard_id}/fcpxml/timeline")
+async def export_fcpxml_timeline(
+    storyboard_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Where each card sits in the full FCPXML export's project, in seconds from
+    its start. The Final Cut panel maps the playhead to a shot with this
+    (issues #147, #151), so it always agrees with the export.
+    """
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+    entries = []
+    offset = 0
+    for card in export_cards(storyboard_id, db):
+        seconds = export_seconds(card)
+        entries.append({
+            "card_id": card.id,
+            "card_type": card.card_type.value if hasattr(card.card_type, "value") else str(card.card_type),
+            "title": card.title,
+            "start": offset,
+            "duration": seconds,
+        })
+        offset += seconds
+    return {"project_name": storyboard.title, "duration": offset, "cards": entries}
+
+
+@router.get("/storyboards/{storyboard_id}/fcpxml/project")
+async def export_fcpxml_project(
+    storyboard_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    The full export as one FCPXML document rather than a ZIP, for dragging the
+    whole project out of the Final Cut panel (issue #150).
+    """
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+    cards = export_cards(storyboard_id, db)
+    if not cards:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This project has no scenes or shots yet")
+    generator = FCPXMLGenerator(storyboard_title=storyboard.title, storyboard_description=storyboard.description)
+    content = generator.generate([fcpxml_card(card, export_seconds(card)) for card in cards])
+    return Response(content=content, media_type="application/xml")
+
+
+def shots_for_drag(card: Card, db: Session) -> List[Card]:
+    """A scene's shots in order, or the shot itself."""
+    if card.card_type == CardType.SCENE:
+        return db.query(Card).filter(
+            Card.parent_card_id == card.id,
+            Card.card_type == CardType.SHOT
+        ).order_by(Card.position).all()
+    return [card]
+
+
+@router.get("/storyboards/{storyboard_id}/fcpxml/cards/{card_id}")
+async def export_card_fcpxml(
+    storyboard_id: int,
+    card_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    FCPXML for one scene (its shots) or one shot, as a compound clip to drop on
+    a Final Cut timeline. The Final Cut panel drags this (issues #147, #150).
+    Shots without a length run DEFAULT_SHOT_SECONDS, as on the storyboard page.
+    """
+    await get_user_storyboard(storyboard_id, current_user, db)
+    card = db.query(Card).filter(Card.id == card_id, Card.storyboard_id == storyboard_id).first()
+    if not card or card.card_type == CardType.NOTE:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Scene or shot not found")
+
+    shots = shots_for_drag(card, db)
+    if not shots:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This scene has no shots yet")
+
+    generator = FCPXMLGenerator(storyboard_title=card.title)
+    content = generator.generate_clip(
+        [fcpxml_card(shot, shot.duration or DEFAULT_SHOT_SECONDS) for shot in shots],
+        name=card.title
+    )
+    return Response(content=content, media_type="application/xml")
+
+
 @router.get("/storyboards/{storyboard_id}/fcpxml")
 async def export_fcpxml(
     storyboard_id: int,
@@ -78,10 +200,7 @@ async def export_fcpxml(
     # Get storyboard with access check
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
 
-    # Get cards ordered by position
-    cards = db.query(Card).filter(
-        Card.storyboard_id == storyboard_id
-    ).order_by(Card.position).all()
+    cards = export_cards(storyboard_id, db)
 
     if not cards:
         raise HTTPException(
@@ -108,23 +227,7 @@ async def export_fcpxml(
                 # Add placeholder to ZIP
                 zip_file.writestr(f"Media/{placeholder_filename}", placeholder_bytes)
 
-                # Create FCPXMLCard with placeholder filename
-                fcpxml_cards.append(FCPXMLCard(
-                    id=card.id,
-                    title=card.title,
-                    card_type=card.card_type.value if hasattr(card.card_type, 'value') else str(card.card_type),
-                    duration=card.duration or 5,
-                    markdown_content=card.markdown_content,
-                    camera_direction=card.camera_direction,
-                    position=card.position,
-                    placeholder_filename=placeholder_filename,
-                    shot_status=card.shot_status or "planned",
-                    shoot_note=card.shoot_note,
-                    cast=sorted({c.character.name for c in card.cast if c.character}),
-                    props=[f"{p.prop.name} ({p.quantity})" if (p.quantity or 1) > 1 else p.prop.name
-                           for p in card.props if p.prop],
-                    locations=sorted({loc.location.name for loc in card.locations if loc.location}),
-                ))
+                fcpxml_cards.append(fcpxml_card(card, export_seconds(card), placeholder_filename))
 
             # Generate FCPXML
             generator = FCPXMLGenerator(
