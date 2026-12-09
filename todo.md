@@ -155,7 +155,7 @@
 - [ ] #202 Connect a YouTube channel read-only and suggest matches
 - [x] #203 Daily video stats, manual or CSV entry for impressions and click-through rate
 - [ ] #204 Audience retention over the scenes on the timeline
-- [ ] #205 Performance dashboard by format, length and hook
+- [x] #205 Performance dashboard by format, length and hook
 - [ ] #206 Channel learnings for agents
 - [ ] #207 Title and thumbnail change log
 - [x] #208 Edit companion page (Script, Notes, Timeline, Comments)

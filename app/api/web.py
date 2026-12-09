@@ -158,6 +158,12 @@ async def workflow(request: Request):
     return templates.TemplateResponse(request, "workflow.html", {"user": None})
 
 
+@router.get("/performance", response_class=HTMLResponse)
+async def performance_page(request: Request):
+    """The performance dashboard: published videos compared by format, length and hook."""
+    return templates.TemplateResponse(request, "performance.html", {"user": None})
+
+
 @router.get("/storyboards/{storyboard_id}/shoot", response_class=HTMLResponse)
 async def shoot(request: Request, storyboard_id: int):
     """The shoot list for a phone on set: tap a shot to mark it filmed."""
