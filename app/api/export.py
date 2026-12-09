@@ -115,7 +115,9 @@ async def export_fcpxml(
                     markdown_content=card.markdown_content,
                     camera_direction=card.camera_direction,
                     position=card.position,
-                    placeholder_filename=placeholder_filename
+                    placeholder_filename=placeholder_filename,
+                    shot_status=card.shot_status or "planned",
+                    shoot_note=card.shoot_note
                 ))
 
             # Generate FCPXML

@@ -80,7 +80,7 @@ describe('shot card footer', () => {
         const button = el.querySelector('.shot-card-menu-button');
         assert.equal(button.getAttribute('aria-label'), 'More for WIDE SHOT');
         const labels = [...el.querySelectorAll('.shot-card-menu .dropdown-item')].map(b => b.textContent.trim());
-        assert.deepEqual(labels, ['Edit', 'Edit thumbnail', 'Delete']);
+        assert.equal(labels.join('|'), 'Edit|Edit thumbnail|Mark as filmed|Mark as edited|Delete');
         assert.equal(el.querySelector('.shot-card-overlay .btn'), null, 'no buttons that only show on hover');
     });
 
@@ -94,6 +94,73 @@ describe('shot card footer', () => {
         const el = card({ title: 'Untitled' });
         assert.ok(el.querySelector('.shot-card-overlay .shot-warning-badge'));
         assert.equal(el.querySelector('.shot-card-meta .shot-warning-badge'), null);
+    });
+});
+
+describe('shot status', () => {
+    let window;
+    let api;
+    let doc;
+    beforeEach(async () => {
+        ({ window, api } = await loadStoryboardPage());
+        doc = window.document;
+    });
+
+    function card(shot) {
+        const el = doc.createElement('div');
+        el.innerHTML = window.createShotCardHTML({ id: 9, card_type: 'shot', parent_card_id: 1, title: 'WIDE', ...shot }, 1);
+        return el;
+    }
+
+    test('a planned shot has no badge; filmed and edited do, with the note as a tip', () => {
+        assert.equal(card({ shot_status: 'planned' }).querySelector('.shot-status-badge'), null);
+        const filmed = card({ shot_status: 'filmed', shoot_note: 'Take 3 <best>' }).querySelector('.shot-status-badge');
+        assert.ok(filmed.classList.contains('is-filmed'));
+        assert.equal(filmed.textContent.trim(), 'Filmed');
+        assert.equal(filmed.getAttribute('title'), 'Take 3 <best>');
+        assert.equal(card({ shot_status: 'edited' }).querySelector('.shot-status-badge').textContent.trim(), 'Edited');
+    });
+
+    test('the menu offers the other two statuses', () => {
+        const labels = [...card({ shot_status: 'filmed' }).querySelectorAll('.shot-card-menu .dropdown-item')].map(b => b.textContent.trim());
+        assert.ok(labels.includes('Mark as planned'));
+        assert.ok(labels.includes('Mark as edited'));
+        assert.ok(!labels.includes('Mark as filmed'));
+    });
+
+    test('progress counts edited shots as filmed and is empty while nothing is filmed', () => {
+        const shots = [{ shot_status: 'filmed' }, { shot_status: 'edited' }, { shot_status: 'planned' }];
+        assert.equal(window.filmedCount(shots), 2);
+        assert.equal(window.filmedProgress(shots), '2 of 3 filmed');
+        assert.equal(window.filmedProgress([{ shot_status: 'planned' }]), '');
+    });
+
+    test('the scene marker shows how many shots are filmed', () => {
+        const marker = window.createSceneMarkerElement({ id: 1, title: 'Intro', shots: [{ shot_status: 'filmed' }, {}] }, 1);
+        assert.match(marker.querySelector('.scene-marker-label').textContent, /1\. Intro · 1 of 2 filmed/);
+        const none = window.createSceneMarkerElement({ id: 2, title: 'Outro', shots: [{}] }, 2);
+        assert.doesNotMatch(none.textContent, /filmed/);
+    });
+
+    test('setShotStatus saves the status and reloads the cards', async () => {
+        api.cards.push({ id: 1, card_type: 'scene', title: 'A' }, { id: 2, card_type: 'shot', parent_card_id: 1, title: 'B' });
+        await window.setShotStatus(2, 'filmed');
+        const put = api.requests.find(r => r.method === 'PUT');
+        assert.equal(put.endpoint, '/api/storyboards/7/cards/2');
+        assert.equal(put.body.shot_status, 'filmed');
+        assert.ok(api.requests.at(-1).endpoint.endsWith('/hierarchy'));
+    });
+
+    test('a refused change says so', async () => {
+        const flashes = [];
+        window.showFlashMessage = (message) => flashes.push(message);
+        window.apiRequest = async () => { throw new Error('Viewers cannot modify this storyboard'); };
+        await window.setShotStatus(2, 'filmed');
+        assert.equal(flashes[0], "Couldn't change the shot. Viewers cannot modify this storyboard");
+    });
+
+    test('the project menu links to the shoot list', () => {
+        assert.match(doc.getElementById('shoot-link').textContent, /Shoot list/);
     });
 });
 

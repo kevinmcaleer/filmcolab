@@ -106,10 +106,11 @@ function workflowStrip(project) {
     return `<div class="workflow-strip" aria-hidden="true">${blocks.join('')}</div>`;
 }
 
-// "5 shots, 0:59" or "No shots yet"
+// "4 of 9 shots filmed", "5 shots, 0:59" before filming, or "No shots yet"
 function workflowProgress(project) {
     const shots = (project.scene_shots || []).reduce((sum, n) => sum + n, 0);
     if (!shots) return 'No shots yet';
+    if (project.shots_filmed) return `${project.shots_filmed} of ${countOf(shots, 'shot')} filmed`;
     return `${countOf(shots, 'shot')}, ${formatTimecode(project.duration_seconds || 0)}`;
 }
 

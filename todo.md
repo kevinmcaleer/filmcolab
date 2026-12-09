@@ -149,7 +149,7 @@
 - [x] #196 Format, series, tags, target length, hook style and publish date on a project
 - [x] #197 Shoot and Learn stages and a workflow board
 - [ ] #198 Workflow map per video from an editable template
-- [ ] #199 Shot status and a phone shoot list
+- [x] #199 Shot status and a phone shoot list
 - [ ] #200 MCP tools for stage, steps and shot status
 - [x] #201 Link published YouTube videos to a project
 - [ ] #202 Connect a YouTube channel read-only and suggest matches

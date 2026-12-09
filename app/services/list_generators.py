@@ -35,6 +35,8 @@ class ShotListItem:
     cast: List[str] = field(default_factory=list)
     locations: List[str] = field(default_factory=list)
     props: List[Dict[str, Any]] = field(default_factory=list)
+    status: str = "planned"
+    shoot_note: Optional[str] = None
 
 
 @dataclass
@@ -164,7 +166,9 @@ class ShotListGenerator:
                 dialogue=card.dialogue,
                 cast=sorted(cast_names),
                 locations=location_names,
-                props=props_list
+                props=props_list,
+                status=card.shot_status or "planned",
+                shoot_note=card.shoot_note
             ))
 
         return shot_list
@@ -189,7 +193,9 @@ class ShotListGenerator:
                     "dialogue": shot.dialogue,
                     "cast": shot.cast,
                     "locations": shot.locations,
-                    "props": shot.props
+                    "props": shot.props,
+                    "status": shot.status,
+                    "shoot_note": shot.shoot_note
                 }
                 for i, shot in enumerate(shot_list)
             ]
@@ -211,6 +217,7 @@ class ShotListGenerator:
                 <td>{i + 1}</td>
                 <td><span class="badge bg-secondary">{shot.card_type.upper()}</span></td>
                 <td>{escape(shot.title or '')}</td>
+                <td>{escape(shot.status.capitalize()) if shot.card_type == 'shot' else '-'}</td>
                 <td>{escape(shot.camera_direction or '-')}</td>
                 <td>{shot.duration or 0}s</td>
                 <td>{cast_str}</td>
@@ -231,6 +238,7 @@ class ShotListGenerator:
                         <th>#</th>
                         <th>Type</th>
                         <th>Title</th>
+                        <th>Status</th>
                         <th>Camera</th>
                         <th>Duration</th>
                         <th>Cast</th>
@@ -253,7 +261,7 @@ class ShotListGenerator:
         writer = csv.writer(output)
 
         # Header row
-        writer.writerow(['#', 'Type', 'Title', 'Description', 'Camera', 'Duration (s)', 'Cast', 'Locations', 'Props'])
+        writer.writerow(['#', 'Type', 'Title', 'Status', 'Description', 'Camera', 'Duration (s)', 'Cast', 'Locations', 'Props'])
 
         # Data rows
         for i, shot in enumerate(shot_list):
@@ -265,6 +273,7 @@ class ShotListGenerator:
                 i + 1,
                 shot.card_type.upper(),
                 shot.title,
+                shot.status if shot.card_type == "shot" else "",
                 shot.description or "",
                 shot.camera_direction or "",
                 shot.duration or 0,

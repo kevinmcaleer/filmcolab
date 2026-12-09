@@ -135,3 +135,12 @@ describe('workflow board', () => {
         assert.equal(doc.querySelector('.workflow-board img'), null);
     });
 });
+
+describe('workflow progress', () => {
+    test('says how many shots are filmed once any are', async () => {
+        const { window } = await loadBoard();
+        assert.equal(window.workflowProgress({ scene_shots: [2, 1], shots_filmed: 1, duration_seconds: 13 }), '1 of 3 shots filmed');
+        assert.equal(window.workflowProgress({ scene_shots: [2, 1], shots_filmed: 0, duration_seconds: 13 }), '3 shots, 0:13');
+        assert.equal(window.workflowProgress({ scene_shots: [] }), 'No shots yet');
+    });
+});

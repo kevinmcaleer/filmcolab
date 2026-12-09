@@ -88,6 +88,24 @@ me*), format and series. On a phone the board is a list grouped by stage,
 without the empty stages. Each move is logged with who made it and when, so
 time spent in each stage can be shown later.
 
+Shot status and the shoot list
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Each shot is **Planned**, **Filmed** or **Edited**, with an optional note
+such as "take 3 is the one". Change it from the shot's "..." menu; filmed and
+edited shots get a badge, and scene markers and the status bar count how many
+shots are filmed. The workflow board shows the same count.
+
+**Shoot list** in the project's "..." menu opens a page made for a phone on
+set: every shot with its camera direction, script, cast and props. Tap the
+circle to mark a shot filmed (tap again to undo) and type a note under it.
+Group the list by scene or by location, and hide what is filmed. Changes show
+up on everyone's screen at once. Viewers can read the list but not mark it.
+
+In Final Cut Pro exports, a filmed shot's marker is a to-do and an edited
+shot's marker is a completed to-do, with the note. The shot list exports add a
+Status column.
+
 Hierarchical Scene/Shot Model
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

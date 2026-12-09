@@ -28,7 +28,7 @@ Storyboards
 Cards
 ~~~~~
 
-- **cards**: Scenes, shots, and notes with markdown content, duration, and camera direction. Uses ``parent_card_id`` for scene/shot hierarchy.
+- **cards**: Scenes, shots, and notes with markdown content, duration, camera direction, and for shots a ``shot_status`` (planned, filmed, edited) and ``shoot_note``. Uses ``parent_card_id`` for scene/shot hierarchy.
 - **card_images**: Images attached to cards (placeholder or uploaded)
 - **card_versions**: Version history for premium/pro users
 

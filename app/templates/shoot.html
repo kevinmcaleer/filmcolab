@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Shoot list - FilmColab{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='/css/shoot.css') }}?v={{ app_version }}">
+{% endblock %}
+
+{% block content %}
+<!-- The shoot list for a phone on set (issue #199): tap a shot to mark it filmed -->
+<div class="shoot" data-storyboard-id="{{ storyboard_id }}" id="shoot">
+    <div class="shoot-header">
+        <div>
+            <a class="shoot-project" id="shoot-project" href="/storyboards/{{ storyboard_id }}">Loading…</a>
+            <p class="shoot-progress" id="shoot-progress" role="status"></p>
+        </div>
+        <span class="shoot-live" id="shoot-live" role="status"></span>
+    </div>
+
+    <div class="shoot-controls">
+        <div class="btn-group" role="group" aria-label="Group shots">
+            <button type="button" class="btn btn-light active" id="group-scene" aria-pressed="true" onclick="setShootGrouping('scene')">By scene</button>
+            <button type="button" class="btn btn-light" id="group-location" aria-pressed="false" onclick="setShootGrouping('location')">By location</button>
+        </div>
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" role="switch" id="hide-filmed" onchange="setHideFilmed(this.checked)">
+            <label class="form-check-label" for="hide-filmed">Hide filmed</label>
+        </div>
+    </div>
+
+    <p class="shoot-readonly" id="shoot-readonly" hidden>You can view this project but not mark shots.</p>
+    <div id="shoot-groups"></div>
+    <p class="shoot-empty" id="shoot-empty" hidden></p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/shoot.js') }}?v={{ app_version }}"></script>
+{% endblock %}

@@ -1958,6 +1958,24 @@
     border-color: var(--fc-color-warn);
 }
 
+/* Shot status on the card footer (issue #199) */
+.shot-status-badge {
+    margin-left: auto;
+    padding: 0 var(--fc-space-2);
+    border-radius: var(--fc-radius-sm);
+    font-size: var(--fc-type-micro-size);
+}
+
+.shot-status-badge.is-filmed {
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-accent);
+}
+
+.shot-status-badge.is-edited {
+    background: var(--fc-color-hover);
+    color: var(--fc-color-ok);
+}
+
 .shot-warning-badge {
     color: var(--fc-color-warn);
     font-size: var(--fc-type-micro-size);

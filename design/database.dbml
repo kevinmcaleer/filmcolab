@@ -237,6 +237,8 @@ Table cards {
   camera_direction text
   dialogue text
   placeholder_config json [note: 'Thumbnail layers (framing, people, background...); null = drawn from camera_direction']
+  shot_status varchar(10) [not null, default: 'planned', note: 'planned, filmed or edited (shots only)']
+  shoot_note text [note: 'Note from the shoot, e.g. the good take']
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
   
