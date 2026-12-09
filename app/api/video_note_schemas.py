@@ -2,7 +2,7 @@
 Schemas for notes on a cut (issue #239), and the video anchor other features reuse.
 """
 from datetime import datetime
-from typing import Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -46,6 +46,14 @@ class VideoNoteCreate(VideoAnchor, FramePoint):
     content: str = Field(..., min_length=1, max_length=5000)
 
 
+class VideoNoteReply(BaseModel):
+    content: str = Field(..., min_length=1, max_length=5000)
+
+
+class VideoNoteResolve(BaseModel):
+    resolution: Literal["done", "wont_do"]
+
+
 class VideoNoteResponse(BaseModel):
     id: int
     cut_id: int
@@ -61,3 +69,11 @@ class VideoNoteResponse(BaseModel):
     author_kind: str  # "member" or "guest"
     mine: bool = False
     created_at: Optional[datetime] = None
+    # Replies and status (#243)
+    parent_id: Optional[int] = None
+    status: str = "open"  # open, done or wont_do
+    resolved_at: Optional[datetime] = None
+    resolved_by: Optional[str] = None
+    confirmed_at: Optional[datetime] = None
+    confirmed_by: Optional[str] = None
+    replies: List["VideoNoteResponse"] = []

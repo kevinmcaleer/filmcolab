@@ -13,13 +13,20 @@ A note's author is a project member (``user_id``) or a guest reviewer from a
 review link (``guest_reviewer_id``). The name and email are copied onto the
 note, so notes keep their author if a link is deleted.
 
+**Replies and status (#243).** A reply is a note with ``parent_id`` set to
+its thread's first note; it shares that note's anchor and isn't listed on
+its own. Owners and editors mark a thread done or won't do
+(``resolution``, ``resolved_at``, ``resolved_by``, as script comments do) or
+reopen it. ``confirmed_at``/``confirmed_by`` record a client agreeing with
+the outcome (#272).
+
 A note may also point at a spot on the picture (``pos_x``, ``pos_y``: 0 to
 1 across and down), where the player draws it as a callout on the frame.
 """
 import enum
 
 from sqlalchemy import Column, DateTime, Enum, Float, ForeignKey, Integer, String, Text
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import backref, relationship
 from sqlalchemy.sql import func
 
 from app.models.database import Base
@@ -33,6 +40,12 @@ class VideoNoteType(str, enum.Enum):
     COLOUR = "colour"
     TEXT = "text"
     GENERAL = "general"
+
+
+class VideoNoteResolution(str, enum.Enum):
+    """How a thread was closed. An open thread has no resolution."""
+    DONE = "done"
+    WONT_DO = "wont_do"
 
 
 class VideoNote(Base):
@@ -52,9 +65,26 @@ class VideoNote(Base):
     guest_reviewer_id = Column(Integer, ForeignKey("guest_reviewers.id", ondelete="SET NULL"), nullable=True, index=True)
     author_name = Column(String(100), nullable=False)
     author_email = Column(String(255), nullable=False, default="", server_default="")
+    parent_id = Column(Integer, ForeignKey("video_notes.id", ondelete="CASCADE"), nullable=True, index=True)
+    resolution = Column(Enum(VideoNoteResolution), nullable=True)
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+    resolved_by = Column(String(100), nullable=True)
+    confirmed_at = Column(DateTime(timezone=True), nullable=True)
+    confirmed_by = Column(String(100), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     cut = relationship("Cut", back_populates="notes")
     user = relationship("User")
     guest_reviewer = relationship("GuestReviewer")
+    replies = relationship(
+        "VideoNote",
+        cascade="all, delete-orphan",
+        order_by="VideoNote.created_at, VideoNote.id",
+        backref=backref("parent", remote_side=[id]),
+    )
+
+    @property
+    def status(self) -> str:
+        """open, done or wont_do"""
+        return self.resolution.value if self.resolution else "open"

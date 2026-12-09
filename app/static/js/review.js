@@ -58,7 +58,9 @@ const guestNotesApi = {
         .then((response) => {
             if (!response.ok) throw new Error("You can only delete your own notes.");
         }),
+    reply: (id, content) => reviewRequest(`/notes/${id}/replies`, { method: 'POST', body: JSON.stringify({ content }) }),
 };
+let reviewWatch = null;
 
 function startReviewPlayer(session) {
     reviewPlayer?.destroy();
@@ -66,6 +68,8 @@ function startReviewPlayer(session) {
     reviewPlayer = createReviewPlayer(document.getElementById('review-player'), session.cut);
     reviewNotes = createVideoNotes(document.getElementById('review-notes'), reviewPlayer, guestNotesApi);
     reviewNotes.load().catch((error) => showFlashMessage(`Couldn't load the notes. ${error.message}`, 'danger'));
+    reviewWatch?.close();
+    reviewWatch = watchNotes(notesSocketUrl(`/ws/review/${reviewToken}/notes`), () => reviewNotes.load().catch(() => {}));
     return reviewPlayer;
 }
 

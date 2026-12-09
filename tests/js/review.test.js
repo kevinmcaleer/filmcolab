@@ -18,6 +18,8 @@ async function loadReviewPage(routes) {
         context: { review_token: 'tok' },
         url: 'http://localhost/review/tok',
         scripts: ['app.js', 'review_player.js', 'video_notes.js', 'review.js'],
+        // Live notes would open a real socket; watchNotes has its own tests
+        setup: (w) => { w.WebSocket = undefined; },
     });
     const requests = [];
     window.fetch = async (url, options = {}) => {

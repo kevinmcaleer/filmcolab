@@ -446,6 +446,14 @@ colour; click one to go to it. Clients see everyone's notes by name, and the
 project's members also see each reviewer's email. Anyone can delete their
 own notes; owners and editors can delete any.
 
+**Replies and done notes.** Anyone who can see a note can reply to it:
+press **Reply** under the note. Owners and editors press **Done** when a note
+is dealt with, or **Won't do** with a reply to say why, and **Reopen** to open
+it again. Clients see each note's status. The list shows open notes; choose
+Done, Won't do or All above it to see the others. Notes, replies and status
+changes appear straight away for everyone looking at the cut, editor and
+clients alike.
+
 **Notes on the picture.** Pause and click the picture where something
 needs changing. A bubble opens on that spot with the note types; pick one,
 type the note and press **Enter**. While the video plays, a click pauses it

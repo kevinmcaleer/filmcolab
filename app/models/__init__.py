@@ -17,7 +17,7 @@ from app.models.invitation import StoryboardInvitation
 from app.models.published_video import PublishedVideo
 from app.models.cut import Cut, CutStatus
 from app.models.review import ReviewLink, GuestReviewer
-from app.models.video_note import VideoNote, VideoNoteType
+from app.models.video_note import VideoNote, VideoNoteResolution, VideoNoteType
 from app.models.cut_chapter import CutSceneMarker
 from app.models.stage import ProjectStageChange
 
@@ -75,5 +75,6 @@ __all__ = [
     "GuestReviewer",
     "VideoNote",
     "VideoNoteType",
+    "VideoNoteResolution",
     "CutSceneMarker",
 ]

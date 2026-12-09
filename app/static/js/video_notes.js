@@ -1,9 +1,14 @@
 // Notes on a cut at a frame or over a range (issue #239), beside the review player.
 // The client review page and the editor's cut page both use it, each with its own API:
 //
-//   createVideoNotes(container, player, { list, create, remove, canDelete }, { sceneAt });
+//   createVideoNotes(container, player, { list, create, remove, canDelete, reply, resolve, reopen, canResolve }, { sceneAt });
 //
 // sceneAt(frame), when given, names the scene a note starts in (#250).
+//
+// Replies and status (#243): each note is a thread. Anyone can reply (when
+// the API has reply); owners and editors (canResolve) mark it Done or Won't do,
+// or reopen it. The list shows open notes by default; a filter shows done,
+// won't do or all. watchNotes() reloads the list when someone else changes it.
 //
 // C (or the note box) starts a note at the paused frame. I and O set in and
 // out points; with either set, the note covers the range between them (or
@@ -22,6 +27,23 @@ const NOTE_TYPES = [
     { value: 'colour', label: 'Colour', icon: 'bi-palette' },
     { value: 'text', label: 'Text', icon: 'bi-fonts' },
 ];
+
+const NOTE_FILTERS = [
+    { value: 'open', label: 'Open' },
+    { value: 'done', label: 'Done' },
+    { value: 'wont_do', label: "Won't do" },
+    { value: 'all', label: 'All' },
+];
+
+const STATUS_LABELS = { done: 'Done', wont_do: "Won't do" };
+
+function noteStatus(note) {
+    return note.status || 'open';
+}
+
+function noteShown(note, filter) {
+    return filter === 'all' || noteStatus(note) === filter;
+}
 
 function noteType(value) {
     return NOTE_TYPES.find((type) => type.value === value) || NOTE_TYPES[0];
@@ -97,7 +119,13 @@ function buildNotesDom(container) {
                 <button type="submit" class="btn btn-primary">Add note</button>
             </div>
         </form>
-        <h2 class="note-list-title">Notes <span class="note-count"></span></h2>
+        <div class="note-list-head">
+            <h2 class="note-list-title">Notes <span class="note-count"></span></h2>
+            <label class="visually-hidden" for="note-filter">Show</label>
+            <select class="form-select note-filter" id="note-filter">
+                ${NOTE_FILTERS.map((f) => `<option value="${f.value}">${f.label}</option>`).join('')}
+            </select>
+        </div>
         <p class="note-empty">No notes yet. Pause on a frame and press C to add one.</p>
         <ol class="note-list" aria-label="Notes"></ol>`;
     return {
@@ -108,6 +136,7 @@ function buildNotesDom(container) {
         content: container.querySelector('.note-content'),
         list: container.querySelector('.note-list'),
         count: container.querySelector('.note-count'),
+        filter: container.querySelector('.note-filter'),
         empty: container.querySelector('.note-empty'),
     };
 }
@@ -115,6 +144,8 @@ function buildNotesDom(container) {
 function createVideoNotes(container, player, api, { keyTarget = document, sceneAt = null } = {}) {
     const els = buildNotesDom(container);
     let notes = [];
+    let filter = 'open';
+    const drafts = new Map(); // note id -> reply being written, kept across reloads
     let inFrame = null;
     let outFrame = null;
 
@@ -133,10 +164,20 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
             : 'Add a note on this range (C)';
     }
 
+    function shownNotes() {
+        return notes.filter((note) => noteShown(note, filter));
+    }
+
     function renderList() {
+        const shown = shownNotes();
+        const focused = document.activeElement?.closest?.('.note-reply-form')?.dataset.noteId;
         els.count.textContent = notes.length ? `(${notes.length})` : '';
-        els.empty.hidden = notes.length > 0;
-        els.list.replaceChildren(...notes.map(noteItem));
+        els.empty.hidden = shown.length > 0;
+        els.empty.textContent = !notes.length
+            ? 'No notes yet. Pause on a frame and press C to add one.'
+            : `No ${NOTE_FILTERS.find((f) => f.value === filter).label.toLowerCase()} notes. Choose All to see every note.`;
+        els.list.replaceChildren(...shown.map(noteItem));
+        if (focused) els.list.querySelector(`.note-reply-form[data-note-id="${focused}"] textarea`)?.focus();
         renderMarks();
         highlight(player.frame);
         renderPins();
@@ -172,28 +213,169 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
         const text = document.createElement('span');
         text.className = 'note-text';
         text.textContent = note.content;
+        const status = noteStatus(note);
+        if (status !== 'open') {
+            item.classList.add('is-resolved');
+            const chip = document.createElement('span');
+            chip.className = `note-status note-status-${status}`;
+            chip.textContent = note.resolved_by ? `${STATUS_LABELS[status]} · ${note.resolved_by}` : STATUS_LABELS[status];
+            head.append(chip);
+        }
         go.append(head, text, author);
         go.addEventListener('click', () => {
             player.pause();
             player.seekToFrame(note.start_frame);
         });
         item.append(go);
-
-        if (note.mine || (api.canDelete && api.canDelete(note))) {
-            const remove = document.createElement('button');
-            remove.type = 'button';
-            remove.className = 'btn btn-link note-delete';
-            remove.setAttribute('aria-label', 'Delete note');
-            remove.innerHTML = '<i class="bi bi-trash" aria-hidden="true"></i>';
-            remove.addEventListener('click', () => deleteNote(note));
-            item.append(remove);
-        }
+        const remove = deleteButton(note, 'Delete note');
+        if (remove) item.append(remove);
+        item.append(threadSection(note));
         return item;
+    }
+
+    function deleteButton(note, label) {
+        if (!(note.mine || (api.canDelete && api.canDelete(note)))) return null;
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'btn btn-link note-delete';
+        remove.setAttribute('aria-label', label);
+        remove.innerHTML = '<i class="bi bi-trash" aria-hidden="true"></i>';
+        remove.addEventListener('click', () => deleteNote(note));
+        return remove;
+    }
+
+    // Replies, a reply box and the status buttons under a note
+    function threadSection(note) {
+        const section = document.createElement('div');
+        section.className = 'note-thread';
+        const replies = note.replies || [];
+        if (replies.length) {
+            const list = document.createElement('ol');
+            list.className = 'note-replies';
+            list.setAttribute('aria-label', 'Replies');
+            for (const reply of replies) {
+                const row = document.createElement('li');
+                row.className = 'note-reply';
+                row.dataset.noteId = reply.id;
+                const author = document.createElement('span');
+                author.className = 'note-author';
+                author.textContent = reply.author_email ? `${reply.author_name} (${reply.author_email})` : reply.author_name;
+                const text = document.createElement('span');
+                text.className = 'note-text';
+                text.textContent = reply.content;
+                const body = document.createElement('div');
+                body.className = 'note-reply-body';
+                body.append(author, text);
+                row.append(body);
+                const remove = deleteButton(reply, 'Delete reply');
+                if (remove) row.append(remove);
+                list.append(row);
+            }
+            section.append(list);
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'note-actions';
+        const status = noteStatus(note);
+        if (api.reply) actions.append(actionButton('Reply', () => openReply(note.id)));
+        if (api.canResolve && api.canResolve()) {
+            if (status === 'open') {
+                actions.append(actionButton('Done', () => setStatus(note, 'done')));
+                actions.append(actionButton("Won't do", () => setStatus(note, 'wont_do')));
+            } else {
+                actions.append(actionButton('Reopen', () => setStatus(note, 'open')));
+            }
+        }
+        if (actions.children.length) section.append(actions);
+        if (drafts.has(note.id)) section.append(replyForm(note));
+        return section;
+    }
+
+    function actionButton(label, onClick) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-link note-action';
+        button.textContent = label;
+        button.addEventListener('click', onClick);
+        return button;
+    }
+
+    function replyForm(note) {
+        const form = document.createElement('form');
+        form.className = 'note-reply-form';
+        form.noValidate = true;
+        form.dataset.noteId = note.id;
+        const id = `note-reply-${note.id}`;
+        form.innerHTML = `
+            <label class="visually-hidden" for="${id}">Reply</label>
+            <textarea class="form-control" id="${id}" name="content" rows="2" maxlength="5000" placeholder="Write a reply"></textarea>
+            <div class="note-reply-actions">
+                <button type="button" class="btn btn-link" data-action="cancel">Cancel</button>
+                <button type="submit" class="btn btn-primary">Reply</button>
+            </div>`;
+        const box = form.querySelector('textarea');
+        box.value = drafts.get(note.id) || '';
+        box.addEventListener('input', () => drafts.set(note.id, box.value));
+        box.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) sendReply(note, box);
+            if (event.key === 'Escape') closeReply(note.id);
+        });
+        form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            sendReply(note, box);
+        });
+        form.querySelector('[data-action="cancel"]').addEventListener('click', () => closeReply(note.id));
+        return form;
+    }
+
+    function openReply(noteId) {
+        if (!drafts.has(noteId)) drafts.set(noteId, '');
+        renderList();
+        els.list.querySelector(`.note-reply-form[data-note-id="${noteId}"] textarea`)?.focus();
+    }
+
+    function closeReply(noteId) {
+        drafts.delete(noteId);
+        renderList();
+    }
+
+    function replaceThread(thread) {
+        notes = sortNotes(notes.map((n) => (n.id === thread.id ? thread : n)));
+        renderList();
+    }
+
+    async function sendReply(note, box) {
+        const content = box.value.trim();
+        if (!content) {
+            setFieldError(box, 'Write a reply first.');
+            box.focus();
+            return null;
+        }
+        try {
+            const thread = await api.reply(note.id, content);
+            drafts.delete(note.id);
+            replaceThread(thread);
+            return thread;
+        } catch (error) {
+            showFlashMessage(`Couldn't send the reply. ${error.message}`, 'danger');
+            return null;
+        }
+    }
+
+    async function setStatus(note, status) {
+        try {
+            const thread = status === 'open' ? await api.reopen(note.id) : await api.resolve(note.id, status);
+            replaceThread(thread);
+            return thread;
+        } catch (error) {
+            showFlashMessage(`Couldn't change the note. ${error.message}`, 'danger');
+            return null;
+        }
     }
 
     function renderMarks() {
         const last = Math.max(1, player.lastFrame());
-        const marks = notes.map((note) => {
+        const marks = shownNotes().map((note) => {
             const mark = document.createElement('span');
             mark.className = `note-mark note-type-${note.note_type}`;
             mark.style.left = `${(note.start_frame / last) * 100}%`;
@@ -349,7 +531,7 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
     function renderPins() {
         for (const old of player.frameLayer.querySelectorAll('.frame-note')) old.remove();
         if (player.playing) return;
-        const showing = notes.filter((note) => note.pos_x !== null && note.pos_x !== undefined && noteCovers(note, player.frame));
+        const showing = shownNotes().filter((note) => note.pos_x !== null && note.pos_x !== undefined && noteCovers(note, player.frame));
         for (const note of showing) {
             const type = noteType(note.note_type);
             const pin = document.createElement('span');
@@ -390,7 +572,9 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
     async function deleteNote(note) {
         try {
             await api.remove(note.id);
-            notes = notes.filter((n) => n.id !== note.id);
+            notes = notes
+                .filter((n) => n.id !== note.id)
+                .map((n) => (n.replies ? { ...n, replies: n.replies.filter((r) => r.id !== note.id) } : n));
             renderList();
         } catch (error) {
             showFlashMessage(`Couldn't delete the note. ${error.message}`, 'danger');
@@ -433,6 +617,10 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
     }
 
     els.form.addEventListener('submit', submit);
+    els.filter.addEventListener('change', () => {
+        filter = els.filter.value;
+        renderList();
+    });
     els.content.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) submit(event);
     });
@@ -463,6 +651,14 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
     return {
         load,
         refresh: renderList,
+        setFilter(value) {
+            filter = value;
+            els.filter.value = value;
+            renderList();
+        },
+        sendReply,
+        setStatus,
+        openReply,
         submit,
         setPoint,
         clearPoints,
@@ -474,4 +670,55 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
         get anchor() { return currentAnchor(); },
         destroy() { keyTarget.removeEventListener('keydown', onKey); },
     };
+}
+
+// Reload notes when someone else changes them (#243). `url` is the notes
+// socket for the page; `onChange` runs (at most once per 200ms) on each
+// change. Reconnects with a growing wait if the socket drops.
+function watchNotes(url, onChange, { WebSocketClass = typeof WebSocket !== 'undefined' ? WebSocket : null } = {}) {
+    if (!WebSocketClass) return { close() {} };
+    let socket = null;
+    let closed = false;
+    let wait = 1000;
+    let pending = null;
+    let ping = null;
+
+    function connect() {
+        socket = new WebSocketClass(url);
+        socket.onopen = () => {
+            wait = 1000;
+            ping = setInterval(() => {
+                if (socket.readyState === 1) socket.send(JSON.stringify({ type: 'ping' }));
+            }, 25000);
+        };
+        socket.onmessage = (event) => {
+            let message = {};
+            try { message = JSON.parse(event.data); } catch { return; }
+            if (message.type !== 'notes_changed') return;
+            clearTimeout(pending);
+            pending = setTimeout(onChange, 200);
+        };
+        socket.onclose = (event) => {
+            clearInterval(ping);
+            // 4001/4003/4004: not allowed, so don't keep trying
+            if (closed || (event && event.code >= 4000 && event.code < 4100)) return;
+            setTimeout(connect, wait);
+            wait = Math.min(wait * 2, 30000);
+        };
+    }
+
+    connect();
+    return {
+        close() {
+            closed = true;
+            clearTimeout(pending);
+            clearInterval(ping);
+            socket?.close();
+        },
+    };
+}
+
+function notesSocketUrl(path) {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${protocol}//${window.location.host}${path}`;
 }

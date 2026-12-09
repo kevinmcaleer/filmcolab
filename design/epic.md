@@ -1462,6 +1462,24 @@ covers the range between them (or between the point and the playhead).
 Ctrl or Cmd+Enter adds the note. The list is in time order, the notes under
 the playhead are highlighted, and clicking one pauses on its first frame.
 
+**Replies, done / won't do and live notes (#243).** A reply is a
+`video_notes` row with `parent_id` set to its thread's first note (a reply
+to a reply joins the same thread); it copies the thread's anchor and is
+listed only inside its thread. Owners and editors set `resolution` (done or
+wont_do) with `resolved_at` and `resolved_by`, or reopen (all cleared);
+the API returns `status` (open, done, wont_do). Resolving or reopening also
+clears `confirmed_at`/`confirmed_by`, which #272 uses for the client's
+"Looks good". Members reply at `/api/video-notes/{id}/replies`, guests at
+`/api/review/{token}/notes/{id}/replies`; both return the whole thread.
+Live updates: `app/services/notes_live.py` keeps a room per cut. Members join
+at `/ws/cuts/{id}/notes?token=` (checked like the storyboard socket), guests
+at `/ws/review/{token}/notes` with their link cookie. Every note change sends
+`{"type": "notes_changed"}` and each page reloads through its own API, so
+guests never receive members-only fields. `watchNotes()` in `video_notes.js`
+debounces, pings every 25s and reconnects with a growing wait (not after a
+4xxx refusal). The notes list filters by status (open by default) and keeps
+a half-written reply across reloads.
+
 **Notes on the picture.** A note may point at a spot on the frame:
 `video_notes.pos_x` and `pos_y`, fractions of the picture's width and height
 from the top left (0 to 1, both or neither; `FramePoint` in
