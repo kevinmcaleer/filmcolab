@@ -161,6 +161,14 @@
     font-size: var(--fc-type-small-size);
 }
 
+.note-scene {
+    color: var(--fc-color-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+}
+
 .note-type-badge {
     color: var(--note);
     font-weight: var(--fc-type-small-strong-weight);

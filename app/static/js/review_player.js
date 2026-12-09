@@ -5,6 +5,7 @@
 //   const player = createReviewPlayer(container, cut);
 //   player.on('frame', (frame) => ...);   // the frame on screen changed
 //   player.seekToFrame(120);
+//   player.setFrameLabel((frame) => 'Scene 2');  // named on the hover preview
 //
 // Frames are counted from 0 at the start of the cut; timecode adds the file's
 // start timecode, in drop-frame when that timecode is written with ";".
@@ -155,10 +156,12 @@ function buildPlayerDom(container, cut) {
     scrub.setAttribute('aria-valuemax', String(lastFrame(cut)));
     scrub.innerHTML = `
         <div class="player-scrub-track"><div class="player-scrub-fill"></div></div>
+        <div class="player-scrub-chapters"></div>
         <div class="player-scrub-marks"></div>
         <div class="player-scrub-head"></div>
         <div class="player-preview" hidden>
             <div class="player-preview-frame"></div>
+            <div class="player-preview-chapter" hidden></div>
             <div class="player-preview-time"></div>
         </div>`;
     const preview = scrub.querySelector('.player-preview-frame');
@@ -227,6 +230,7 @@ function createReviewPlayer(container, cut, { keyTarget = document } = {}) {
     let frame = 0;
     let shuttle = 0; // >0 forward speed, <0 reverse speed, 0 not shuttling
     let reverseTimer = null;
+    let frameLabel = null; // (frame) => text shown over the hover preview, such as a scene name
 
     const emit = (name, ...args) => (listeners[name] || []).forEach((fn) => fn(...args));
 
@@ -417,6 +421,9 @@ function createReviewPlayer(container, cut, { keyTarget = document } = {}) {
         box.querySelector('.player-preview-frame').style.backgroundPosition =
             `${frames > 1 ? (tile / (frames - 1)) * 100 : 0}% 0`;
         box.querySelector('.player-preview-time').textContent = cutTimecode(cut, hovered);
+        const label = box.querySelector('.player-preview-chapter');
+        label.textContent = frameLabel ? frameLabel(hovered) || '' : '';
+        label.hidden = !label.textContent;
     }
 
     function hidePreview() {
@@ -429,6 +436,8 @@ function createReviewPlayer(container, cut, { keyTarget = document } = {}) {
         video,
         element: container,
         scrubMarks: scrub.querySelector('.player-scrub-marks'),
+        scrubChapters: scrub.querySelector('.player-scrub-chapters'),
+        setFrameLabel(fn) { frameLabel = fn; },
         get frame() { return frame; },
         get playing() { return !video.paused || reverseTimer !== null; },
         fps,

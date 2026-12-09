@@ -1,7 +1,9 @@
 // Notes on a cut at a frame or over a range (issue #239), beside the review player.
 // The client review page and the editor's cut page both use it, each with its own API:
 //
-//   createVideoNotes(container, player, { list, create, remove, canDelete });
+//   createVideoNotes(container, player, { list, create, remove, canDelete }, { sceneAt });
+//
+// sceneAt(frame), when given, names the scene a note starts in (#250).
 //
 // C (or the note box) starts a note at the paused frame. I and O set in and
 // out points; with either set, the note covers the range between them (or
@@ -92,7 +94,7 @@ function buildNotesDom(container) {
     };
 }
 
-function createVideoNotes(container, player, api, { keyTarget = document } = {}) {
+function createVideoNotes(container, player, api, { keyTarget = document, sceneAt = null } = {}) {
     const els = buildNotesDom(container);
     let notes = [];
     let inFrame = null;
@@ -138,6 +140,13 @@ function createVideoNotes(container, player, api, { keyTarget = document } = {})
         time.className = 'note-time';
         time.textContent = anchorText(player, note);
         head.append(time);
+        const scene = sceneAt ? sceneAt(note.start_frame) : '';
+        if (scene) {
+            const sceneName = document.createElement('span');
+            sceneName.className = 'note-scene';
+            sceneName.textContent = scene;
+            head.append(sceneName);
+        }
         const author = document.createElement('span');
         author.className = 'note-author';
         author.textContent = note.author_email ? `${note.author_name} (${note.author_email})` : note.author_name;
@@ -289,6 +298,7 @@ function createVideoNotes(container, player, api, { keyTarget = document } = {})
 
     return {
         load,
+        refresh: renderList,
         submit,
         setPoint,
         clearPoints,

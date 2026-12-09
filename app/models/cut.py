@@ -60,3 +60,4 @@ class Cut(Base):
     uploader = relationship("User")
     review_links = relationship("ReviewLink", back_populates="cut", cascade="all, delete-orphan")
     notes = relationship("VideoNote", back_populates="cut", cascade="all, delete-orphan")
+    scene_markers = relationship("CutSceneMarker", back_populates="cut", cascade="all, delete-orphan")

@@ -563,6 +563,21 @@ Table video_notes {
   }
 }
 
+// Where a scene starts in a cut, placed by an editor (issue #250).
+// Scenes without a row are estimated from the storyboard's planned lengths.
+Table cut_scene_markers {
+  id integer [primary key, increment]
+  cut_id integer [ref: > cuts.id, not null, note: 'Deleted with the cut']
+  card_id integer [ref: > cards.id, not null, note: 'A SCENE card of the cut\'s project; deleted with it']
+  start_frame integer [not null, note: 'Frames from 0 at the cut start']
+  updated_at timestamp [default: `now()`]
+
+  Indexes {
+    cut_id
+    (cut_id, card_id) [unique]
+  }
+}
+
 Enum videonotetype {
   BLUR
   CUT

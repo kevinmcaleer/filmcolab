@@ -1461,3 +1461,26 @@ the note box; I and O set in and out points, and with either set the note
 covers the range between them (or between the point and the playhead).
 Ctrl or Cmd+Enter adds the note. The list is in time order, the notes under
 the playhead are highlighted, and clicking one pauses on its first frame.
+
+**Scene chapters on a cut (part of #250).** The project's scenes show as
+chapters on the editor's cut page (`/cuts/{id}`), never on a guest's review
+page, since scene names are project data. `app/services/cut_chapters.py`
+works them out: every scene of the cut's project in storyboard order, each
+planned as long as the timeline shows it (`max(scene.duration or 5, sum of
+its shots' duration or 3)`, as in `storyboard_detail.js`), stretched or
+squeezed to the cut's frames. A scene placed by hand (`cut_scene_markers`:
+`cut_id`, `card_id`, `start_frame`, one per scene per cut) overrides the
+estimate. Chapters are sorted by start (storyboard order on a tie), each ends
+the frame before the next starts, and colour is `index % 8 + 1`, the scene
+colour. `GET /api/cuts/{id}/chapters` is for anyone on the project;
+`PUT`/`DELETE /api/cuts/{id}/chapters/{scene id}` (owners and editors) place a
+scene at a frame or send it back to its estimate, and return every chapter,
+because placing one moves its neighbours' ends.
+
+`app/static/js/cut_chapters.js` draws the band in the player's
+`scrubChapters` layer (separate from `scrubMarks`, which notes redraw),
+names the scene on the hover preview through `player.setFrameLabel`, lists
+the scenes with Start here and Reset, and jumps with [ and ]. Notes take a
+`sceneAt(frame)` option and show the scene each one starts in. Still to do
+for #250: shots on the scrub bar, notes per shot on the storyboard page, and
+reading scene starts from Final Cut's metadata (#144).

@@ -113,3 +113,5 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
   Cloud, no OAuth) in `.env` so linked videos get their publish date and
   length. Without it, titles and thumbnails come from oEmbed. The server needs
   outbound HTTPS to www.youtube.com (and www.googleapis.com with a key).
+- Migration `a3d5f7b9c2e4` adds `cut_scene_markers` (#250, scene chapters on a
+  cut). No new settings.

@@ -168,4 +168,5 @@
 - [x] #237 Review link for a client: expiry, password, revoke, name and email
 - [x] #238 Review player with frame stepping, timecode and J/K/L
 - [x] #239 Notes at a frame or over a range, with a type
+- [ ] #250 Scene chapters on the cut workspace (done); shots on the scrub bar and notes per shot still to do
 - [ ] #240–#251 Drawing, markers, editor overlay, replies, email, versions, approvals, reviewers, watermark, views, storyboard markers, storage

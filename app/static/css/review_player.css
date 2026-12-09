@@ -88,6 +88,40 @@
     pointer-events: none;
 }
 
+/* Scene chapters (#250): a coloured band under the track, one segment a scene */
+.player-scrub-chapters {
+    position: absolute;
+    top: 19px;
+    left: 0;
+    right: 0;
+    height: 5px;
+    pointer-events: none;
+}
+
+.player-chapter {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 1px solid var(--fc-color-bar);
+    border-radius: var(--fc-radius-sm);
+    background: var(--scene);
+    opacity: 0.85;
+}
+
+.player-chapter.is-current {
+    opacity: 1;
+}
+
+.player-preview-chapter {
+    margin-top: var(--fc-space-2);
+    overflow: hidden;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--fc-type-micro-size);
+    font-weight: 600;
+}
+
 /* Hovering the scrub bar shows the filmstrip frame and its timecode */
 .player-preview {
     --preview-x: 0%;
@@ -197,6 +231,10 @@
 
     .player-scrub-track {
         top: 16px;
+    }
+
+    .player-scrub-chapters {
+        top: 24px;
     }
 
     .player-scrub-head {

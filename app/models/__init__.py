@@ -18,6 +18,7 @@ from app.models.published_video import PublishedVideo
 from app.models.cut import Cut, CutStatus
 from app.models.review import ReviewLink, GuestReviewer
 from app.models.video_note import VideoNote, VideoNoteType
+from app.models.cut_chapter import CutSceneMarker
 
 __all__ = [
     # Database
@@ -72,4 +73,5 @@ __all__ = [
     "GuestReviewer",
     "VideoNote",
     "VideoNoteType",
+    "CutSceneMarker",
 ]
