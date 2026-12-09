@@ -61,7 +61,7 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
 ## Sharing (epic #132)
 
 - Two migrations run with the normal `alembic upgrade head` on start:
-  `b7e2c9d4a1f6` (after `f2c6d8e0b4a5`) turns any collaborator row with role `OWNER` into `EDITOR`,
+  `b7e2c9d4a1f6` (after `d8a3c6e1f4b2`) turns any collaborator row with role `OWNER` into `EDITOR`,
   drops duplicate and self collaborator rows and adds a unique
   `(storyboard_id, user_id)` constraint; `c8f3d0e5b2a7` creates
   `storyboard_invitations`.
@@ -104,3 +104,12 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
   only offers Copy. Set `APP_BASE_URL` to the public address, because links
   are built from it.
 - Migration `f2c6d8e0b4a5` adds `video_notes` (#239). No new settings.
+
+## Published videos (#201)
+
+- The `d8a3c6e1f4b2` migration (after `f2c6d8e0b4a5`) adds the `published_videos` table; it runs with
+  the normal `alembic upgrade head` on start. No new Python dependencies.
+- Optional: set `YOUTUBE_API_KEY` (a YouTube Data API v3 key from Google
+  Cloud, no OAuth) in `.env` so linked videos get their publish date and
+  length. Without it, titles and thumbnails come from oEmbed. The server needs
+  outbound HTTPS to www.youtube.com (and www.googleapis.com with a key).

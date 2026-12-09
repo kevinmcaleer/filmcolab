@@ -468,3 +468,20 @@ def test_editor_status_is_a_live_region():
     assert re.search(r'id="status-bar"[^>]*role="status"', html)
     assert re.search(r'id="ws-status"[^>]*role="status"', html)
     assert 'id="flash-messages" aria-live="polite"' in (TEMPLATES / "base.html").read_text(encoding="utf-8")
+
+
+def test_project_instructions_point_at_the_design_system():
+    rules = (build_tokens.ROOT / "claude.md").read_text()
+    assert "## Building UI" in rules
+    assert "https://claude.ai/artifact/BGseJhXsWUREnRejWW8aQM" in rules
+    assert "/gallery" in rules
+    assert rules.count("?\n") >= 6  # the six questions
+
+
+def test_gallery_stylesheet_styles_no_component():
+    css = re.sub(r"/\*.*?\*/", "", (STATIC / "css" / "gallery.css").read_text(), flags=re.S)
+    selectors = re.findall(r"^([^{}@\n][^{}]*)\{", css, re.M)
+    assert selectors
+    for selector in selectors:
+        for part in selector.split(","):
+            assert part.strip().startswith(".gallery"), part

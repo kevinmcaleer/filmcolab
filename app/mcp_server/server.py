@@ -91,6 +91,25 @@ def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServe
             tags=tags, target_seconds=target_seconds, hook_style=hook_style,
             target_publish_date=target_publish_date))
 
+    # ---- published videos ----
+
+    @server.tool()
+    async def link_video(ctx: Context, storyboard_id: int, url: str,
+                         kind: Optional[Literal["main", "short", "live"]] = None,
+                         is_main: Optional[bool] = None, title: Optional[str] = None) -> dict:
+        """
+        Link a published YouTube video (URL or 11-character id) to a storyboard.
+        Title and thumbnail are looked up; pass title to set it by hand. The
+        first video linked becomes the main video; a /shorts/ link is a short.
+        """
+        return await api_for(ctx).post(f"/storyboards/{storyboard_id}/videos", _fields(
+            url=url, kind=kind, is_main=is_main, title=title))
+
+    @server.tool()
+    async def list_videos(ctx: Context, storyboard_id: int) -> dict:
+        """The published videos linked to a storyboard, main video first, with their YouTube links."""
+        return await api_for(ctx).get(f"/storyboards/{storyboard_id}/videos")
+
     # ---- script ----
 
     @server.tool()

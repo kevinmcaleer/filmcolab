@@ -52,6 +52,7 @@ class Storyboard(Base):
     comments = relationship("Comment", back_populates="storyboard", cascade="all, delete-orphan")
     teleprompter_pairings = relationship("TeleprompterPairing", back_populates="storyboard", cascade="all, delete-orphan")
     invitations = relationship("StoryboardInvitation", back_populates="storyboard", cascade="all, delete-orphan")
+    published_videos = relationship("PublishedVideo", back_populates="storyboard", cascade="all, delete-orphan")
     cuts = relationship("Cut", back_populates="storyboard", cascade="all, delete-orphan")
 
 

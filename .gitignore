@@ -49,3 +49,4 @@ dist/
 build/
 *.egg-info/
 node_modules
+tests/visual/baselines/

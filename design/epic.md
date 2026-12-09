@@ -1198,6 +1198,14 @@ runs on every template in `npm test`, and `npm run a11y` runs it in a real
 browser on every page in Light and Dark. Conventions are in
 `docs/accessibility.rst`.
 
+**Gallery and written rules (#193).** `/gallery` (only when `DEBUG=true`)
+shows every component on one page in either theme, built from the classes the
+pages use. `npm run a11y` checks it with the other pages, and `npm run visual`
+compares screenshots of it and of the main pages with ones saved on the same
+machine. The design system has its own page, https://claude.ai/artifact/BGseJhXsWUREnRejWW8aQM,
+with the tokens, the rules and each component; `claude.md` links it under
+"Building UI" with the six questions to answer before a bigger change.
+
 **Project page layout (#186).** Agreed with Kev from a mockup first. The one
 46px top bar now carries the project name, the Live status (a dot and a word
 in `muted`) and the tools: Script, Timeline and Panel toggles, Teleprompter,
@@ -1267,6 +1275,44 @@ and the Series field suggests series already in use. Tiles show the format and
 series as tags, "8m 0s planned, publish by Dec 20, 2026", and the topic tags.
 Above the tiles, Format, Series and Tag filters list only the values the loaded
 projects use and narrow the tiles in the selected folder.
+## Published videos (issue #201)
+
+A project can be linked to the YouTube videos it became, so each video can be
+traced back to its script and storyboard (and, later, its stats, #203).
+
+**Table.** `published_videos` (migration `d8a3c6e1f4b2`, model
+`app/models/published_video.py`): project, platform (`youtube`), video id,
+kind (main, short, live), `is_main`, title, thumbnail URL, published at,
+length in seconds, linked by. Unique per project and video; deleted with the
+project.
+
+**Lookup without sign-in.** `app/services/youtube.py`: `parse_video_ref`
+accepts watch, `youtu.be`, `/shorts/`, `/live/` and `/embed/` URLs (also
+`m.` and `music.`) or a bare 11-character id, and refuses anything else with a
+message that shows a valid example. A `/shorts/` link makes the video a short
+and `/live/` a live video unless a kind is given. `fetch_video_details` uses
+the Data API (`videos?part=snippet,contentDetails`) when `YOUTUBE_API_KEY` is
+set, otherwise oEmbed; a failed lookup returns empty details and the link is
+still made, so the details can be typed.
+
+**API** (`app/api/videos.py`): `GET/POST /api/storyboards/{id}/videos`,
+`PUT/DELETE /api/storyboards/{id}/videos/{video}`. Listing needs access;
+changes need editor or owner. Typed details win over looked-up ones. The first
+video becomes main; `is_main: true` moves it. A repeat link is a 409. The
+project list adds `main_video` (id, title, thumbnail, link) to each project in
+one query. MCP: `link_video`, `list_videos`.
+
+**UI** (`app/static/js/published_videos.js`,
+`partials/videos_modal.html`): "..." menu, **Published videos** dialog with a
+link field and kind, one row per video (thumbnail, title, kind, date, length,
+Main tag) with Make main, Edit (title, kind, publish date, length in place)
+and Unlink (asks first). An untitled video opens Edit straight after linking.
+The main video's thumbnail sits beside the project name on the top bar, and on
+the project tile with its title.
+
+Not yet: offering to move the project to Learn when the main video is linked
+waits for project stages (#161, #197), and recording the publish pack's
+title, description and thumbnail waits for #172.
 
 # Client video reviewer (epic #252)
 

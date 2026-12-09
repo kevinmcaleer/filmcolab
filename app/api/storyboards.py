@@ -10,12 +10,13 @@ from sqlalchemy import func, or_
 
 from app.models import (
     get_db, User, Account, AccountType, Storyboard,
-    StoryboardCollaborator, CollaborationRole, Card, CardType
+    StoryboardCollaborator, CollaborationRole, Card, CardType, PublishedVideo
 )
+from app.services.youtube import watch_url
 from app.api.storyboard_schemas import (
     StoryboardCreate, StoryboardUpdate, StoryboardResponse,
     StoryboardListResponse,
-    PlanLimits, VIDEO_ATTRIBUTES
+    PlanLimits, TileVideo, VIDEO_ATTRIBUTES
 )
 from app.api.dependencies import get_current_user
 from app.api.folders import get_user_folder
@@ -158,6 +159,19 @@ def add_tile_summaries(responses: List[StoryboardResponse], db: Session) -> None
             scenes[("loose", card.id)] = 1
     for response in responses:
         response.scene_shots = list(scene_shots[response.id].values())
+    add_main_videos(by_id, db)
+
+
+def add_main_videos(by_id: dict, db: Session) -> None:
+    """Each project's main published video, in one query."""
+    videos = db.query(PublishedVideo).filter(
+        PublishedVideo.storyboard_id.in_(by_id), PublishedVideo.is_main.is_(True)
+    ).all()
+    for video in videos:
+        by_id[video.storyboard_id].main_video = TileVideo(
+            video_id=video.video_id, title=video.title, thumbnail_url=video.thumbnail_url,
+            url=watch_url(video.video_id, video.kind),
+        )
 
 
 async def get_user_storyboard(

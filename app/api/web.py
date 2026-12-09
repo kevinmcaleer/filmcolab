@@ -4,7 +4,7 @@ Web page routes for serving HTML templates.
 import hashlib
 from pathlib import Path
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
@@ -38,6 +38,14 @@ templates.env.globals["app_version"] = static_asset_version()
 async def index(request: Request):
     """Home page."""
     return templates.TemplateResponse(request, "index.html", {"user": None})
+
+
+@router.get("/gallery", response_class=HTMLResponse)
+async def gallery(request: Request):
+    """Component gallery: every UI component on one page. Development only."""
+    if not settings.DEBUG:
+        raise HTTPException(status_code=404)
+    return templates.TemplateResponse(request, "gallery.html", {"user": None})
 
 
 @router.get("/login", response_class=HTMLResponse)

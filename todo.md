@@ -143,7 +143,7 @@
 - [x] #190 Account pages: one page pattern, errors under the field, plan cards, email from the tokens
 - [x] #191 Teleprompter: one control bar of app buttons, prompter tokens, shortcuts sheet, serif or sans
 - [x] #192 Accessibility: focus ring, names, reduced motion, live status, axe checks
-- [ ] #193 Component gallery and written rules
+- [x] #193 Component gallery (`/gallery`), screenshot check (`npm run visual`), design system page and "Building UI" rules
 
 ## Epic #212: Run the whole YouTube workflow in FilmColab
 - [x] #196 Format, series, tags, target length, hook style and publish date on a project
@@ -151,7 +151,7 @@
 - [ ] #198 Workflow map per video from an editable template
 - [ ] #199 Shot status and a phone shoot list
 - [ ] #200 MCP tools for stage, steps and shot status
-- [ ] #201 Link published YouTube videos to a project
+- [x] #201 Link published YouTube videos to a project
 - [ ] #202 Connect a YouTube channel read-only and suggest matches
 - [ ] #203 Daily video stats, manual or CSV entry for impressions and click-through rate
 - [ ] #204 Audience retention over the scenes on the timeline

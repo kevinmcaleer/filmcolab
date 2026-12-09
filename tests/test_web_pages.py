@@ -35,3 +35,17 @@ def test_invite_page_escapes_the_token():
     response = client.get('/invite/"><img src=x onerror=alert(1)>')
     assert response.status_code == 200
     assert "<img src=x" not in response.text
+
+
+def test_gallery_is_hidden_outside_development(client):
+    """The component gallery is a development page"""
+    assert client.get("/gallery").status_code == 404
+
+
+def test_gallery_shows_every_component_in_development(client, monkeypatch):
+    from config.settings import settings
+    monkeypatch.setattr(settings, "DEBUG", True)
+    response = client.get("/gallery")
+    assert response.status_code == 200
+    for section in ("buttons", "fields", "messages", "storyboard", "timeline", "panel", "tiles", "type"):
+        assert f'id="gallery-{section}"' in response.text

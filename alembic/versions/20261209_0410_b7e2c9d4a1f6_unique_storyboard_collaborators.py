@@ -1,7 +1,7 @@
 """unique_storyboard_collaborators
 
 Revision ID: b7e2c9d4a1f6
-Revises: f2c6d8e0b4a5
+Revises: d8a3c6e1f4b2
 Create Date: 2026-11-10 09:00:00.000000
 
 """
@@ -12,7 +12,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = 'b7e2c9d4a1f6'
-down_revision: Union[str, None] = 'f2c6d8e0b4a5'
+down_revision: Union[str, None] = 'd8a3c6e1f4b2'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

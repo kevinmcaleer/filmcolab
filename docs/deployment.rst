@@ -96,6 +96,10 @@ Configure the following environment variables for production:
    * - ``UVICORN_WORKERS``
      - Number of uvicorn worker processes. Keep at ``1`` (the default):
        WebSocket rooms are in process memory
+   * - ``YOUTUBE_API_KEY``
+     - Optional YouTube Data API key (no sign-in scopes). Without it a linked
+       video's title and thumbnail come from YouTube's oEmbed; with it the
+       publish date and length are filled in too
    * - ``STRIPE_SECRET_KEY``
      - Stripe API secret key for payments
    * - ``STRIPE_WEBHOOK_SECRET``

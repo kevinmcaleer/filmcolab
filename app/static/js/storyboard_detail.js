@@ -57,6 +57,7 @@ async function loadStoryboard() {
         document.getElementById('storyboard-title').textContent = storyboard.title;
         showOwnerActions();
         applyViewOnly();
+        if (typeof loadProjectVideos === 'function') loadProjectVideos();
         // A Notes tab restored on page load opened before the notes arrived
         if (sidebarState.open && sidebarState.tab === 'notes') loadNotes();
     } catch (error) {

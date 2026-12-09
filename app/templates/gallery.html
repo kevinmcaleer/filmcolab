@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+
+{% block title %}Component gallery - FilmColab{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='/css/storyboard.css') }}?v={{ app_version }}">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/storyboards.css') }}?v={{ app_version }}">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/gallery.css') }}?v={{ app_version }}">
+{% endblock %}
+
+{% block body_attrs %} class="app-page"{% endblock %}
+
+{# Every component, built from the same classes the pages use. Copy from here
+   when you build a new screen. Shown only when DEBUG is on. #}
+{% block content %}
+<div class="page page-wide gallery">
+    <div class="gallery-head">
+        <div>
+            <h1 class="page-title">Component gallery</h1>
+            <p class="page-body">Every part of FilmColab's interface, made from the classes the pages use. Copy the markup from this page's template when you build a new screen.</p>
+        </div>
+        <div class="gallery-theme" role="radiogroup" aria-label="Theme">
+            <button type="button" class="btn btn-light" role="radio" aria-checked="false" data-theme-choice="light"><i class="bi bi-sun" aria-hidden="true"></i> Light</button>
+            <button type="button" class="btn btn-light" role="radio" aria-checked="false" data-theme-choice="dark"><i class="bi bi-moon" aria-hidden="true"></i> Dark</button>
+        </div>
+    </div>
+
+    <section class="page-panel gallery-section" id="gallery-buttons" aria-labelledby="gallery-buttons-title">
+        <h2 class="page-section-title" id="gallery-buttons-title">Buttons</h2>
+        <p class="gallery-note">Four kinds, one size (32px). One primary in a view. A toggle that is on has <code>aria-pressed="true"</code>. An icon-only button has an <code>aria-label</code> and a <code>title</code>.</p>
+        <div class="gallery-row">
+            <button type="button" class="btn btn-primary">Save changes</button>
+            <button type="button" class="btn btn-light">Cancel</button>
+            <button type="button" class="btn btn-light"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add scene</button>
+            <button type="button" class="btn btn-light active" aria-pressed="true">Timeline</button>
+            <button type="button" class="btn btn-light" title="More" aria-label="More"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+            <button type="button" class="btn btn-danger">Delete</button>
+            <button type="button" class="btn btn-outline-danger">Delete project</button>
+            <button type="button" class="btn btn-link">Learn more</button>
+            <button type="button" class="btn btn-light" disabled>Off</button>
+        </div>
+    </section>
+
+    <section class="page-panel gallery-section" id="gallery-fields" aria-labelledby="gallery-fields-title">
+        <h2 class="page-section-title" id="gallery-fields-title">Fields</h2>
+        <p class="gallery-note">A <code>.form-field</code> is a label above a 32px input, then any hint. <code>setFieldError(input, message)</code> puts the error under it.</p>
+        <div class="gallery-columns">
+            <div>
+                <div class="form-field">
+                    <label for="gallery-name" class="form-label">Project name</label>
+                    <input type="text" class="form-control" id="gallery-name" value="Build a robot arm">
+                </div>
+                <div class="form-field">
+                    <label for="gallery-password" class="form-label">Password</label>
+                    <input type="password" class="form-control" id="gallery-password" value="short"
+                           aria-invalid="true" aria-describedby="gallery-password-hint gallery-password-error">
+                    <div class="form-text" id="gallery-password-hint">At least 8 characters</div>
+                    <p class="form-error" id="gallery-password-error">Use at least 8 characters.</p>
+                </div>
+            </div>
+            <div>
+                <div class="form-field">
+                    <label for="gallery-format" class="form-label">Format</label>
+                    <select class="form-select" id="gallery-format">
+                        <option>Tutorial</option>
+                        <option>Review</option>
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label for="gallery-size" class="form-label">Text size</label>
+                    <input type="range" class="form-range" id="gallery-size" min="24" max="120" value="48">
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="gallery-archived" checked>
+                    <label class="form-check-label" for="gallery-archived">Show archived</label>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="page-panel gallery-section" id="gallery-messages" aria-labelledby="gallery-messages-title">
+        <h2 class="page-section-title" id="gallery-messages-title">Dialogs and toasts</h2>
+        <p class="gallery-note">Ask with <code>askConfirm</code> or <code>askText</code>, never a browser box. Say what cannot be seen with <code>showFlashMessage</code>; a delete offers Undo with <code>showUndoToast</code>.</p>
+        <div class="gallery-row">
+            <button type="button" class="btn btn-light" id="gallery-confirm">Show a confirm dialog</button>
+            <button type="button" class="btn btn-light" id="gallery-ask">Show a text dialog</button>
+            <button type="button" class="btn btn-light" id="gallery-toast">Show a toast</button>
+            <button type="button" class="btn btn-light" id="gallery-error">Show an error</button>
+            <button type="button" class="btn btn-light" id="gallery-undo">Show an Undo toast</button>
+        </div>
+        <div class="gallery-row">
+            <div class="plan-notice gallery-fill" role="status">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                <span>Your plan has room for 1 project.</span>
+                <a href="/billing" class="plan-notice-link">Upgrade</a>
+            </div>
+        </div>
+        <div class="empty-state">
+            <i class="bi bi-film" aria-hidden="true"></i>
+            <p>No projects yet. Start one to plan your first video.</p>
+            <button type="button" class="btn btn-primary">New project</button>
+        </div>
+    </section>
+
+    <section class="page-panel gallery-section" id="gallery-storyboard" aria-labelledby="gallery-storyboard-title">
+        <h2 class="page-section-title" id="gallery-storyboard-title">Scene marker and shot cards</h2>
+        <p class="gallery-note">A scene keeps one colour: <code>.scene-colour-1</code> to <code>-8</code> set <code>--scene</code> for its shots, its timeline block and its strip on a project tile.</p>
+        <div class="swimlanes-container gallery-well">
+            <div class="scene-group scene-colour-1">
+                <div class="scene-marker">
+                    <span class="scene-marker-label" title="INT. WORKSHOP - DAY">1. INT. WORKSHOP - DAY</span>
+                    <div class="scene-marker-line"></div>
+                    <div class="scene-marker-actions">
+                        <button type="button" class="btn btn-light" title="Edit scene" aria-label="Edit scene"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                        <button type="button" class="btn btn-light" title="Delete scene" aria-label="Delete scene"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                    </div>
+                </div>
+                <div class="scene-shots-group">
+                    <div class="shot-card">
+                        <div class="shot-card-image">
+                            <img src="/api/placeholders/image?camera_direction=WIDE%20SHOT" alt="Shot 1" loading="lazy">
+                        </div>
+                        <div class="shot-card-head">
+                            <div class="shot-card-title">Cold open</div>
+                            <div class="dropdown shot-card-menu">
+                                <button type="button" class="btn btn-light shot-card-menu-button" data-bs-toggle="dropdown" aria-expanded="false" title="More" aria-label="More for Cold open">
+                                    <i class="bi bi-three-dots" aria-hidden="true"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li><button type="button" class="dropdown-item"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</button></li>
+                                    <li><button type="button" class="dropdown-item"><i class="bi bi-image" aria-hidden="true"></i> Edit thumbnail</button></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><button type="button" class="dropdown-item text-danger"><i class="bi bi-trash" aria-hidden="true"></i> Delete</button></li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="shot-card-content"><p>Kev sits at the bench with a finished robot arm.</p></div>
+                        <div class="shot-card-meta"><span><i class="bi bi-clock" aria-hidden="true"></i> 14s</span></div>
+                    </div>
+                    <div class="shot-card shot-card-warning">
+                        <div class="shot-card-image">
+                            <img src="/api/placeholders/image" alt="Shot 2" loading="lazy">
+                            <div class="shot-card-overlay">
+                                <span class="shot-warning-badge" title="No camera direction: start the shot with a line such as ! WIDE SHOT"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></span>
+                            </div>
+                        </div>
+                        <div class="shot-card-head">
+                            <div class="shot-card-title">Parts on the bench</div>
+                        </div>
+                        <div class="shot-card-content"><p>Servos and a Pico in a row.</p></div>
+                        <div class="shot-card-meta"><span class="shot-duration-default"><i class="bi bi-clock" aria-hidden="true"></i> 5s</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="page-panel gallery-section" id="gallery-timeline" aria-labelledby="gallery-timeline-title">
+        <h2 class="page-section-title" id="gallery-timeline-title">Timeline blocks</h2>
+        <p class="gallery-note">One block for each scene, in its scene colour with <code>on-scene</code> text. The eight colours hold 4.5:1 in both themes.</p>
+        <div class="timeline-track gallery-track">
+            {% for name in ["Workshop", "Bench", "Assembly", "First move", "Garden", "Kitchen", "Street", "Outro"] %}
+            <div class="timeline-segment scene-colour-{{ loop.index }}">
+                <div class="timeline-segment-title">{{ name }}</div>
+                <div class="timeline-segment-meta">0:{{ "%02d" | format(loop.index * 7) }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="page-panel gallery-section" id="gallery-panel" aria-labelledby="gallery-panel-title">
+        <h2 class="page-section-title" id="gallery-panel-title">Panel head and rail</h2>
+        <p class="gallery-note">A pane starts with an <code>.editor-header</code>: an <code>h2.panel-title</code> and 32px quiet buttons. The rail is a <code>tablist</code>, 72px wide, with a name under each icon.</p>
+        <div class="gallery-pane">
+            <div class="gallery-pane-main">
+                <div class="editor-header">
+                    <h2 class="panel-title">Script</h2>
+                    <button type="button" class="btn btn-light" title="How to write the script" aria-label="How to write the script"><i class="bi bi-question-circle" aria-hidden="true"></i></button>
+                </div>
+                <div class="status-bar" role="status">
+                    <span class="status-bar-text">3 scenes, 5 shots, 0:59</span>
+                </div>
+            </div>
+            <nav class="sidebar-tabs" aria-label="Sidebar example">
+                <div class="sidebar-tablist" role="tablist" aria-orientation="vertical">
+                    <button type="button" class="sidebar-tab active" role="tab" aria-selected="true"><i class="bi bi-people" aria-hidden="true"></i><span class="sidebar-tab-label">Characters</span></button>
+                    <button type="button" class="sidebar-tab" role="tab" aria-selected="false" tabindex="-1"><i class="bi bi-list-check" aria-hidden="true"></i><span class="sidebar-tab-label">Lists</span></button>
+                    <button type="button" class="sidebar-tab" role="tab" aria-selected="false" tabindex="-1"><i class="bi bi-chat-dots" aria-hidden="true"></i><span class="sidebar-tab-label">Comments</span></button>
+                </div>
+            </nav>
+        </div>
+    </section>
+
+    <section class="page-panel gallery-section" id="gallery-tiles" aria-labelledby="gallery-tiles-title">
+        <h2 class="page-section-title" id="gallery-tiles-title">Project tile and plan card</h2>
+        <div class="gallery-columns">
+            <article class="project-tile">
+                <div class="project-strip" aria-hidden="true">
+                    <span class="project-strip-scene scene-colour-1 gallery-grow-2"></span>
+                    <span class="project-strip-scene scene-colour-2 gallery-grow-2"></span>
+                    <span class="project-strip-scene scene-colour-3"></span>
+                </div>
+                <div class="project-tile-body">
+                    <div class="project-tile-head">
+                        <a class="project-tile-name" href="#gallery-tiles">Build a robot arm</a>
+                        <span class="project-tile-tag">Editor</span>
+                    </div>
+                    <p class="project-tile-meta">3 scenes, 5 shots, 0:59</p>
+                    <p class="project-tile-meta">Edited 2 hours ago</p>
+                </div>
+            </article>
+            <section class="plan-card is-current" aria-labelledby="gallery-plan-name">
+                <h3 class="plan-card-name" id="gallery-plan-name">Premium</h3>
+                <p class="plan-card-price"><strong>$9.99</strong> a month</p>
+                <ul class="plan-card-features">
+                    <li><i class="bi bi-check-lg" aria-hidden="true"></i> 10 projects</li>
+                    <li class="is-missing"><i class="bi bi-x-lg" aria-hidden="true"></i> No priority support</li>
+                </ul>
+                <p class="plan-card-current">Your plan</p>
+            </section>
+        </div>
+    </section>
+
+    <section class="page-panel gallery-section" id="gallery-type" aria-labelledby="gallery-type-title">
+        <h2 class="page-section-title" id="gallery-type-title">Type and colour</h2>
+        <div class="gallery-columns">
+            <div>
+                <p class="page-title">Page title, 20px</p>
+                <p class="page-body">Page body, 15px. Text is no wider than 65 characters.</p>
+                <p class="fc-type-panel-title">Panel title, 14px</p>
+                <p class="fc-type-ui">Interface text, 13px</p>
+                <p class="fc-type-small text-muted">Small, 12px, here in muted</p>
+                <p class="fc-type-micro">Micro, 11px, the smallest text anywhere</p>
+            </div>
+            <div class="gallery-swatches">
+                {% for name in ["bar", "rail", "stage", "hover", "line", "ink", "muted", "accent", "accent-soft", "danger", "warn", "ok"] %}
+                <div class="gallery-swatch"><span class="gallery-chip gallery-chip-{{ name }}"></span>{{ name }}</div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/gallery.js') }}?v={{ app_version }}"></script>
+{% endblock %}

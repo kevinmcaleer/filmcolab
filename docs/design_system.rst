@@ -5,6 +5,48 @@ FilmColab shares its design system with BetterCad: one purple accent, quiet
 neutral surfaces, a small type scale and 32px controls. The work to move every
 page onto it is epic #194.
 
+The reference
+-------------
+
+The design system has its own page, https://claude.ai/artifact/BGseJhXsWUREnRejWW8aQM:
+the tokens, the written rules (how FilmColab talks, colour, type, spacing,
+icons, motion and the six questions to answer before a bigger change) and each
+component with its guidance. ``claude.md`` holds the short form of the rules
+under "Building UI".
+
+Component gallery
+-----------------
+
+``/gallery`` shows every component on one page, built from the classes the
+pages use: buttons, fields, dialogs and toasts, the scene marker and shot
+cards, timeline blocks, the panel head and rail, the project tile and the plan
+card, type and colour. It has its own Light and Dark buttons. It is served only
+when ``DEBUG=true``; otherwise the address answers 404.
+
+- Copy markup from ``app/templates/gallery.html`` when you build a screen.
+- A new component goes in the gallery in the pull request that adds it.
+  ``app/static/css/gallery.css`` lays the page out and styles no component.
+- The gallery is one of the pages ``npm run a11y`` checks, so a component that
+  fails contrast or lacks a name fails there before it reaches a page.
+
+Screenshot check
+----------------
+
+``npm run visual`` (``tests/visual/screenshots.js``) takes a screenshot of the
+gallery and of the main pages in Light and Dark and compares each with a saved
+one. It needs what ``npm run a11y`` needs (see :doc:`accessibility`), with the
+server started with ``DEBUG=true``.
+
+The saved screenshots are in ``tests/visual/baselines/`` and are not in the
+repository: fonts differ between machines, so each machine makes its own. To
+check a change, run it once on ``main`` to save them, then on your branch::
+
+    npm run visual               # compare; a missing screenshot is saved
+    npm run visual -- --update   # accept the pages as they look now
+
+A page that has drifted fails the run and is written beside its baseline as
+``<name>.actual.png``. Text that changes with the clock is hidden first.
+
 Tokens
 ------
 
