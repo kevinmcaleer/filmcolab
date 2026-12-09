@@ -1127,6 +1127,14 @@ runs on every template in `npm test`, and `npm run a11y` runs it in a real
 browser on every page in Light and Dark. Conventions are in
 `docs/accessibility.rst`.
 
+**Gallery and written rules (#193).** `/gallery` (only when `DEBUG=true`)
+shows every component on one page in either theme, built from the classes the
+pages use. `npm run a11y` checks it with the other pages, and `npm run visual`
+compares screenshots of it and of the main pages with ones saved on the same
+machine. The design system has its own page, https://claude.ai/artifact/BGseJhXsWUREnRejWW8aQM,
+with the tokens, the rules and each component; `claude.md` links it under
+"Building UI" with the six questions to answer before a bigger change.
+
 **Project page layout (#186).** Agreed with Kev from a mockup first. The one
 46px top bar now carries the project name, the Live status (a dot and a word
 in `muted`) and the tools: Script, Timeline and Panel toggles, Teleprompter,

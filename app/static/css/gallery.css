@@ -1,0 +1,149 @@
+/* The component gallery (/gallery, DEBUG only): layout for the samples.
+   The components themselves take their styles from the app's own sheets. */
+.gallery-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--fc-space-8);
+}
+
+.gallery-theme {
+    display: flex;
+    gap: var(--fc-space-2);
+}
+
+.gallery-theme [aria-checked="true"] {
+    color: var(--fc-color-accent);
+    background-color: var(--fc-color-accent-soft);
+    border-color: var(--fc-color-accent-soft);
+}
+
+.gallery-section {
+    margin-bottom: var(--fc-space-8);
+}
+
+.gallery-note {
+    max-width: 65ch;
+    margin: 0 0 var(--fc-space-6);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
+}
+
+.gallery-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--fc-space-4);
+    margin-bottom: var(--fc-space-6);
+}
+
+.gallery-fill {
+    flex: 1;
+    margin-bottom: 0;
+}
+
+.gallery-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--fc-space-8);
+    align-items: start;
+}
+
+/* Samples that sit on the stage in the app */
+.gallery-well {
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-stage);
+}
+
+.gallery-track .timeline-segment {
+    flex: 1;
+}
+
+.gallery-pane {
+    display: flex;
+    min-height: 220px;
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    overflow: hidden;
+}
+
+.gallery-pane-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-width: 0;
+}
+
+.gallery-grow-2 {
+    flex-grow: 2;
+}
+
+.gallery-swatches {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: var(--fc-space-4);
+    font-size: var(--fc-type-small-size);
+}
+
+.gallery-swatch {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-4);
+}
+
+.gallery-chip {
+    width: var(--fc-control);
+    height: var(--fc-control);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-sm);
+}
+
+.gallery-chip-bar {
+    background: var(--fc-color-bar);
+}
+
+.gallery-chip-rail {
+    background: var(--fc-color-rail);
+}
+
+.gallery-chip-stage {
+    background: var(--fc-color-stage);
+}
+
+.gallery-chip-hover {
+    background: var(--fc-color-hover);
+}
+
+.gallery-chip-line {
+    background: var(--fc-color-line);
+}
+
+.gallery-chip-ink {
+    background: var(--fc-color-ink);
+}
+
+.gallery-chip-muted {
+    background: var(--fc-color-muted);
+}
+
+.gallery-chip-accent {
+    background: var(--fc-color-accent);
+}
+
+.gallery-chip-accent-soft {
+    background: var(--fc-color-accent-soft);
+}
+
+.gallery-chip-danger {
+    background: var(--fc-color-danger);
+}
+
+.gallery-chip-warn {
+    background: var(--fc-color-warn);
+}
+
+.gallery-chip-ok {
+    background: var(--fc-color-ok);
+}
