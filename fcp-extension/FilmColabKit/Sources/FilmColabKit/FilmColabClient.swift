@@ -1,0 +1,132 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+/// Something that turns a request into data, so tests can stand in for the network.
+public protocol HTTPTransport: Sendable {
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
+}
+
+extension URLSession: HTTPTransport {
+    public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let (data, response) = try await data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw FilmColabError.unreachable
+        }
+        return (data, http)
+    }
+}
+
+public enum FilmColabError: Error, Equatable, LocalizedError {
+    case badToken
+    case noAccess
+    case notFound
+    case server(Int)
+    case unreachable
+    case unreadable
+
+    public var errorDescription: String? {
+        switch self {
+        case .badToken:
+            return "FilmColab didn't accept that token. Make a new one on your profile page and paste it here."
+        case .noAccess:
+            return "You don't have access to that project. Ask its owner to share it with you."
+        case .notFound:
+            return "Couldn't find that project. It may have been deleted. Refresh the list and try again."
+        case .server(let code):
+            return "FilmColab had a problem (error \(code)). Try again in a minute."
+        case .unreachable:
+            return "Couldn't reach FilmColab. Check the server address and your connection."
+        case .unreadable:
+            return "FilmColab sent something the panel couldn't read. Update the panel and try again."
+        }
+    }
+}
+
+/// Talks to a FilmColab server with a personal API token.
+public struct FilmColabClient: Sendable {
+    public let baseURL: URL
+    private let token: String
+    private let transport: HTTPTransport
+
+    public init(baseURL: URL, token: String, transport: HTTPTransport = URLSession.shared) {
+        self.baseURL = baseURL
+        self.token = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.transport = transport
+    }
+
+    /// Checks the token and says whose it is.
+    public func account() async throws -> Account {
+        try await get("api/auth/me")
+    }
+
+    /// Every project the token's owner can open, most recently used first.
+    public func storyboards() async throws -> [StoryboardSummary] {
+        var all: [StoryboardSummary] = []
+        var page = 1
+        while true {
+            let list: StoryboardList = try await get(
+                "api/storyboards",
+                query: [URLQueryItem(name: "page", value: String(page)),
+                        URLQueryItem(name: "page_size", value: "100")]
+            )
+            all += list.storyboards
+            if list.storyboards.isEmpty || all.count >= list.total { return all }
+            page += 1
+        }
+    }
+
+    /// A project's scenes with their shots.
+    public func outline(of storyboardID: Int) async throws -> StoryboardOutline {
+        try await get("api/storyboards/\(storyboardID)/cards/hierarchy")
+    }
+
+    /// The PNG frame the storyboard draws for a shot.
+    public func thumbnail(storyboardID: Int, cardID: Int) async throws -> Data {
+        try await fetch("api/storyboards/\(storyboardID)/cards/\(cardID)/thumbnail")
+    }
+
+    /// The web page for a project, to open in a browser.
+    public func webURL(of storyboardID: Int) -> URL {
+        baseURL.appendingPathComponent("storyboards/\(storyboardID)")
+    }
+
+    func request(_ path: String, query: [URLQueryItem] = []) -> URLRequest {
+        var parts = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        if !query.isEmpty { parts.queryItems = query }
+        var request = URLRequest(url: parts.url!)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.timeoutInterval = 20
+        return request
+    }
+
+    private func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
+        let data = try await fetch(path, query: query)
+        do {
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch {
+            throw FilmColabError.unreadable
+        }
+    }
+
+    private func fetch(_ path: String, query: [URLQueryItem] = []) async throws -> Data {
+        let data: Data
+        let response: HTTPURLResponse
+        do {
+            (data, response) = try await transport.send(request(path, query: query))
+        } catch let error as FilmColabError {
+            throw error
+        } catch {
+            throw FilmColabError.unreachable
+        }
+        switch response.statusCode {
+        case 200..<300: return data
+        case 401: throw FilmColabError.badToken
+        case 403: throw FilmColabError.noAccess
+        case 404: throw FilmColabError.notFound
+        default: throw FilmColabError.server(response.statusCode)
+        }
+    }
+}

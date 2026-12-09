@@ -1,0 +1,157 @@
+import XCTest
+@testable import FilmColabKit
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+final class StubTransport: HTTPTransport, @unchecked Sendable {
+    var responses: [String: (Int, String)] = [:]
+    private(set) var requests: [URLRequest] = []
+
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        requests.append(request)
+        let key = request.url!.path + (request.url!.query.map { "?\($0)" } ?? "")
+        guard let (status, body) = responses[key] ?? responses[request.url!.path] else {
+            throw URLError(.cannotConnectToHost)
+        }
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+        return (Data(body.utf8), response)
+    }
+}
+
+final class FormattingTests: XCTestCase {
+    func testLengths() {
+        XCTAssertEqual(formatLength(14), "14s")
+        XCTAssertEqual(formatLength(65), "1m 5s")
+        XCTAssertEqual(formatLength(120), "2m")
+        XCTAssertEqual(formatLength(-3), "0s")
+    }
+
+    func testPositions() {
+        XCTAssertEqual(formatPosition(14), "0:14")
+        XCTAssertEqual(formatPosition(65), "1:05")
+    }
+
+    func testCounts() {
+        XCTAssertEqual(countOf(1, "shot"), "1 shot")
+        XCTAssertEqual(countOf(3, "shot"), "3 shots")
+    }
+}
+
+final class ServerAddressTests: XCTestCase {
+    func testAddsHTTPS() {
+        XCTAssertEqual(serverURL(from: " filmcolab.net ")?.absoluteString, "https://filmcolab.net")
+    }
+
+    func testDropsPath() {
+        XCTAssertEqual(serverURL(from: "https://www.filmcolab.net/projects/")?.absoluteString,
+                       "https://www.filmcolab.net")
+    }
+
+    func testPlainHTTPOnlyForLocalServers() {
+        XCTAssertEqual(serverURL(from: "http://localhost:8000")?.absoluteString, "http://localhost:8000")
+        XCTAssertEqual(serverURL(from: "http://192.168.2.3:8000")?.absoluteString, "http://192.168.2.3:8000")
+        XCTAssertNil(serverURL(from: "http://filmcolab.net"))
+    }
+
+    func testRejectsEmpty() {
+        XCTAssertNil(serverURL(from: "  "))
+    }
+
+    func testTokenShape() {
+        XCTAssertTrue(looksLikeAPIToken("fc_abc"))
+        XCTAssertFalse(looksLikeAPIToken("fc_"))
+        XCTAssertFalse(looksLikeAPIToken("eyJhbGciOi"))
+    }
+}
+
+final class OutlineTests: XCTestCase {
+    func testDefaultsAndOffsets() {
+        let outline = StoryboardOutline(scenes: [
+            StoryboardScene(id: 1, title: "Intro", shots: [Shot(id: 10, title: "Wide", duration: 5),
+                                                  Shot(id: 11, title: "Close")]),
+            StoryboardScene(id: 2, title: "Build", shots: [Shot(id: 20, title: "Hands", duration: 8)])
+        ])
+        XCTAssertEqual(outline.scenes[0].seconds, 8)
+        XCTAssertEqual(outline.totalSeconds, 16)
+        XCTAssertEqual(outline.shotStarts, [10: 0, 11: 5, 20: 8])
+    }
+
+    func testScriptPrefersDialogue() {
+        XCTAssertEqual(Shot(id: 1, title: "A", dialogue: " Hello ", markdownContent: "notes").script, "Hello")
+        XCTAssertEqual(Shot(id: 1, title: "A", dialogue: "", markdownContent: "notes").script, "notes")
+        XCTAssertNil(Shot(id: 1, title: "A").script)
+    }
+}
+
+final class ClientTests: XCTestCase {
+    let base = URL(string: "https://filmcolab.test")!
+
+    func testSendsBearerToken() async throws {
+        let stub = StubTransport()
+        stub.responses["/api/auth/me"] = (200, #"{"username":"kev","email":"k@example.com","id":1}"#)
+        let client = FilmColabClient(baseURL: base, token: " fc_secret ", transport: stub)
+        let account = try await client.account()
+        XCTAssertEqual(account.displayName, "kev")
+        XCTAssertEqual(stub.requests.first?.value(forHTTPHeaderField: "Authorization"), "Bearer fc_secret")
+    }
+
+    func testPagesThroughStoryboards() async throws {
+        let stub = StubTransport()
+        stub.responses["/api/storyboards?page=1&page_size=100"] =
+            (200, #"{"storyboards":[{"id":1,"title":"One","duration_seconds":30}],"total":2,"page":1,"page_size":100}"#)
+        stub.responses["/api/storyboards?page=2&page_size=100"] =
+            (200, #"{"storyboards":[{"id":2,"title":"Two"}],"total":2,"page":2,"page_size":100}"#)
+        let client = FilmColabClient(baseURL: base, token: "fc_x", transport: stub)
+        let boards = try await client.storyboards()
+        XCTAssertEqual(boards.map(\.title), ["One", "Two"])
+        XCTAssertEqual(boards.first?.durationSeconds, 30)
+    }
+
+    func testDecodesHierarchy() async throws {
+        let stub = StubTransport()
+        stub.responses["/api/storyboards/7/cards/hierarchy"] = (200, """
+        {"scenes":[{"id":1,"storyboard_id":7,"card_type":"scene","title":"Intro","position":0,
+          "created_at":"2026-12-01T10:00:00","updated_at":"2026-12-01T10:00:00","is_collapsed":false,
+          "shots":[{"id":2,"storyboard_id":7,"card_type":"shot","title":"Wide","position":0,
+            "duration":4,"camera_direction":"Wide shot","dialogue":"Hi","shot_status":"planned",
+            "created_at":"2026-12-01T10:00:00","updated_at":"2026-12-01T10:00:00"}]}],
+         "total_scenes":1,"total_shots":1}
+        """)
+        let client = FilmColabClient(baseURL: base, token: "fc_x", transport: stub)
+        let outline = try await client.outline(of: 7)
+        XCTAssertEqual(outline.scenes.first?.shots.first?.cameraDirection, "Wide shot")
+        XCTAssertEqual(outline.totalSeconds, 4)
+    }
+
+    func testMapsStatusCodes() async {
+        let stub = StubTransport()
+        stub.responses["/api/auth/me"] = (401, #"{"detail":"Invalid token"}"#)
+        stub.responses["/api/storyboards/1/cards/hierarchy"] = (403, "{}")
+        stub.responses["/api/storyboards/2/cards/hierarchy"] = (404, "{}")
+        stub.responses["/api/storyboards/3/cards/hierarchy"] = (500, "{}")
+        stub.responses["/api/storyboards/4/cards/hierarchy"] = (200, "not json")
+        let client = FilmColabClient(baseURL: base, token: "fc_x", transport: stub)
+        await assertThrows(.badToken) { _ = try await client.account() }
+        await assertThrows(.noAccess) { _ = try await client.outline(of: 1) }
+        await assertThrows(.notFound) { _ = try await client.outline(of: 2) }
+        await assertThrows(.server(500)) { _ = try await client.outline(of: 3) }
+        await assertThrows(.unreadable) { _ = try await client.outline(of: 4) }
+        await assertThrows(.unreachable) { _ = try await client.outline(of: 5) }
+    }
+
+    func testWebURL() {
+        let client = FilmColabClient(baseURL: base, token: "fc_x", transport: StubTransport())
+        XCTAssertEqual(client.webURL(of: 9).absoluteString, "https://filmcolab.test/storyboards/9")
+    }
+
+    private func assertThrows(_ expected: FilmColabError, _ body: () async throws -> Void,
+                              file: StaticString = #filePath, line: UInt = #line) async {
+        do {
+            try await body()
+            XCTFail("Expected \(expected)", file: file, line: line)
+        } catch {
+            XCTAssertEqual(error as? FilmColabError, expected, file: file, line: line)
+        }
+    }
+}

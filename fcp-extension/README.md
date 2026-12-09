@@ -1,0 +1,93 @@
+# FilmColab for Final Cut Pro
+
+A Final Cut Pro workflow extension: a FilmColab panel inside Final Cut
+(Window > Extensions > FilmColab) that lists your projects and, for the one
+you pick, its scenes and shots with frame thumbnail, length, timeline
+position, camera direction and script. Epic #153, issues #148 and #149.
+
+It is a small Mac app (`FilmColab`) that carries the extension
+(`FilmColabExtension.appex`). Final Cut finds the extension once the app is in
+`/Applications` and has been opened once.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `project.yml` | XcodeGen spec; generates `FilmColab.xcodeproj` (not committed) |
+| `FilmColab/` | The host app: one window that says how to open the panel |
+| `FilmColabExtension/` | The extension: `FilmColabViewController` (the principal class), the SwiftUI panel, keychain storage |
+| `FilmColabKit/` | Swift package with the API client, models and formatting; unit tested with `swift test` |
+
+## What you need
+
+- macOS 14.6 or later with Final Cut Pro 10.4.1 or later (11.x is fine).
+- Xcode 15 or later.
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`.
+- An Apple developer team for signing. Developer ID is only needed to hand the
+  app to other people (#152); your personal team is enough to run it yourself.
+- The Workflow Extension SDK from
+  [Apple's downloads](https://developer.apple.com/download/all/?q=WorkflowExtensions)
+  is not needed yet: the panel doesn't use the timeline API until drag and
+  drop (#150) and playhead following (#151). Install it before those.
+
+## Build and try it
+
+```sh
+cd fcp-extension
+DEVELOPMENT_TEAM=ABCDE12345 xcodegen      # your team id, from developer.apple.com > Membership
+open FilmColab.xcodeproj
+```
+
+In Xcode, pick the **FilmColab** scheme and Product > Archive, or for a quick
+loop build to a folder and copy the app:
+
+```sh
+xcodebuild -project FilmColab.xcodeproj -scheme FilmColab -configuration Debug \
+  -derivedDataPath build build
+rm -rf /Applications/FilmColab.app
+cp -R build/Build/Products/Debug/FilmColab.app /Applications/
+open /Applications/FilmColab.app          # registers the extension; quit it after
+pluginkit -m -i net.filmcolab.FilmColab.FCPExtension   # "+" or nothing = registered
+```
+
+Then in Final Cut Pro choose Window > Extensions > FilmColab (restart Final
+Cut if it was already open). Log in with your server address (for example
+`https://www.filmcolab.net`, or `http://localhost:8000` for a development
+server) and an API token made under API tokens on your FilmColab profile page.
+The token is kept in your login keychain; Log out in the account menu removes it.
+
+To debug, run the extension, then in Xcode choose Debug > Attach to Process
+and pick `FilmColabExtension`.
+
+### If the panel only says "Loading"
+
+That is Final Cut refusing to load the extension's code. Check that the
+extension target has **Disable Library Validation** (it's in
+`FilmColabExtension.entitlements`) and that the app and extension are signed
+with the same team.
+
+## Tests
+
+```sh
+cd fcp-extension/FilmColabKit
+swift test
+```
+
+The `fcp-extension` GitHub workflow runs these and an unsigned build of the
+app on a macOS runner whenever anything in this folder changes. The Python and
+JavaScript jobs in `ci.yml` don't look at this folder.
+
+## How it talks to FilmColab
+
+Every request sends `Authorization: Bearer fc_…`. It uses existing endpoints:
+
+- `GET /api/auth/me` to check the token at log in
+- `GET /api/storyboards?page=N&page_size=100` for the project list
+- `GET /api/storyboards/{id}/cards/hierarchy` for scenes and shots
+- `GET /api/storyboards/{id}/cards/{card_id}/thumbnail` for each frame (PNG)
+
+Shots with no length set count as 3 seconds, as on the storyboard page. Each
+shot's timeline position is the sum of the shots before it.
+
+The panel refreshes when you press Refresh (Command-R) and each time Final Cut
+shows it again, and it reopens the project you last looked at.
