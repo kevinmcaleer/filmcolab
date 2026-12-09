@@ -75,6 +75,70 @@ describe('the notes panel', () => {
         assert.equal(window.document.querySelectorAll('.note-mark-range').length, 1);
     });
 
+    test('notes show as Final Cut markers coloured by status, and a marker goes to its note', async () => {
+        const replies = [{ id: 9, content: 'Done', author_name: 'Kev' }];
+        const { window, player } = await loadNotes({
+            notes: [
+                { ...NOTES[0], status: 'done', replies },
+                NOTES[1],
+                { id: 3, start_frame: 200, end_frame: null, note_type: 'fix', content: 'Skip', author_name: 'Sam', status: 'wont_do' },
+            ],
+        });
+        const marks = [...window.document.querySelectorAll('.player-scrub-marks .note-mark[data-note-id]')];
+        const kinds = Object.fromEntries(marks.map((m) => [m.dataset.noteId,
+            ['todo', 'done', 'standard'].find((k) => m.classList.contains(`marker-${k}`))]));
+        assert.deepEqual(JSON.parse(JSON.stringify(kinds)), { 1: 'todo', 2: 'done', 3: 'standard' });
+        assert.equal(window.markerKind({}), 'todo');
+        const done = marks.find((m) => m.dataset.noteId === '2');
+        assert.match(done.getAttribute('aria-label'), /^Cut \(Done\): Remove this section · 1 reply$/);
+        done.click();
+        assert.equal(player.frame, 120);
+        assert.ok(done.classList.contains('is-current'));
+        // The done note was filtered out of the list, so the list shows all
+        assert.equal(window.document.querySelector('.note-filter').value, 'all');
+    });
+
+    test('pointing at a marker shows its note; on a touch screen the first tap does', async () => {
+        const { window, player } = await loadNotes();
+        const doc = window.document;
+        const pointer = (el, type, pointerType) => {
+            const event = new window.MouseEvent(type, { bubbles: type !== 'pointerenter' && type !== 'pointerleave' });
+            Object.defineProperty(event, 'pointerType', { value: pointerType });
+            el.dispatchEvent(event);
+        };
+        const pop = doc.querySelector('.player-scrub .marker-pop');
+        const mark = doc.querySelector('.note-mark[data-note-id="2"]');
+        assert.equal(pop.hidden, true);
+        pointer(mark, 'pointerenter', 'mouse');
+        assert.equal(pop.hidden, false);
+        assert.ok(pop.classList.contains('marker-todo'));
+        assert.equal(pop.querySelector('.marker-pop-type').textContent, 'Cut');
+        assert.equal(pop.querySelector('.marker-pop-time').textContent, '01:00:04:20 – 01:00:07:05');
+        assert.equal(pop.querySelector('.marker-pop-text').textContent, 'Remove this section');
+        assert.equal(pop.querySelector('.marker-pop-foot').textContent, 'Sam');
+        assert.ok(doc.querySelector('.player-scrub').classList.contains('is-showing-marker'));
+        pointer(mark, 'pointerleave', 'mouse');
+        assert.equal(pop.hidden, true);
+
+        // Touch: the first tap shows the note, the second goes to it
+        const blur = doc.querySelector('.note-mark[data-note-id="1"]');
+        pointer(blur, 'pointerdown', 'touch');
+        blur.click();
+        assert.equal(pop.hidden, false);
+        assert.equal(pop.querySelector('.marker-pop-text').textContent, 'Blur this person');
+        assert.equal(player.frame, 0);
+        pointer(blur, 'pointerdown', 'touch');
+        blur.click();
+        assert.equal(player.frame, 25);
+        assert.equal(pop.hidden, true);
+
+        // A tap elsewhere puts it away
+        pointer(blur, 'pointerdown', 'touch');
+        blur.click();
+        pointer(doc.body, 'pointerdown', 'touch');
+        assert.equal(pop.hidden, true);
+    });
+
     test('only your own notes can be deleted, unless you can delete any', async () => {
         const own = await loadNotes();
         assert.equal(own.window.document.querySelectorAll('.note-delete').length, 1);
@@ -318,7 +382,8 @@ describe('replies and status', () => {
     test('open notes show by default; the filter shows done, won\'t do or all', async () => {
         const { window, notes } = await loadThreads();
         assert.deepEqual(names(window), ['Too dark']);
-        assert.equal(window.document.querySelectorAll('.note-mark').length, 1);
+        // The timeline keeps a marker for every note; only the list filters
+        assert.equal(window.document.querySelectorAll('.note-mark').length, 2);
         notes.setFilter('done');
         assert.deepEqual(names(window), ['Trim']);
         assert.equal(window.document.querySelector('.note-status').textContent, 'Done · Kev');

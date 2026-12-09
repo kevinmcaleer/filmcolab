@@ -29,6 +29,28 @@ function chaptersApi(cutId) {
     };
 }
 
+// The cut's notes as Final Cut markers: an .fcpxml file to import (#211)
+async function downloadFinalCutMarkers(cut) {
+    const response = await fetch(`/api/cuts/${cut.id}/notes/fcpxml`, {
+        headers: { Authorization: `Bearer ${getAuthToken() || ''}` },
+    });
+    if (!response.ok) {
+        let detail = 'Try again.';
+        try { detail = (await response.json()).detail || detail; } catch (error) { /* not JSON */ }
+        throw new Error(detail);
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${cut.title} notes.fcpxml`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showFlashMessage('Markers downloaded. In Final Cut Pro, choose File > Import > XML, then relink the clip to your media if asked.', 'success');
+}
+
 async function initCutReview() {
     const cutId = Number(document.body.dataset.cutId);
     const cut = await apiRequest(`/api/cuts/${cutId}`);
@@ -41,6 +63,12 @@ async function initCutReview() {
     }
     document.getElementById('cut-facts').textContent =
         `${+(cut.fps_num / cut.fps_den).toFixed(3)} fps · starts at ${cut.start_timecode}`;
+    const markersButton = document.getElementById('cut-fcp-markers');
+    if (markersButton) {
+        markersButton.hidden = false;
+        markersButton.onclick = () => downloadFinalCutMarkers(cut)
+            .catch((error) => showFlashMessage(`Couldn't download the markers. ${error.message}`, 'danger'));
+    }
     cutReviewPlayer = createReviewPlayer(document.getElementById('review-player'), cut);
     const project = await apiRequest(`/api/storyboards/${cut.storyboard_id}`);
     const canEdit = project.role === 'owner' || project.role === 'editor';
