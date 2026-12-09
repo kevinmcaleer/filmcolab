@@ -183,6 +183,8 @@ function projectAttributesHTML(sb) {
     return (attributes ? `<div class="project-tile-tags">${attributes}</div>` : '')
         + (plan.length ? `<p class="project-tile-meta">${escapeHtml(plan.join(', ').replace(/^./, c => c.toUpperCase()))}</p>` : '')
         + (topics ? `<div class="project-topics">${topics}</div>` : '');
+}
+
 // The main published video: its thumbnail and a link to watch it on YouTube
 function mainVideoHTML(sb) {
     const video = sb.main_video;

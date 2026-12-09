@@ -219,6 +219,8 @@
 
 .project-topic::before {
     content: "#";
+}
+
 /* The main published video, above the tile's cover link so it can be clicked */
 .project-tile-video {
     position: relative;
