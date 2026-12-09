@@ -28,5 +28,16 @@ The Swift API client is in the ``FilmColabKit`` package and is tested with
 ``swift test`` on a macOS GitHub runner (``.github/workflows/fcp-extension.yml``),
 which also builds the app without the SDK.
 
-Still to come: dragging scenes and shots onto the timeline (#150), following
-the playhead (#151) and a signed, notarised download (#152).
+Dragging and following the playhead:
+
+- Drag a shot, or a scene's header, onto the Final Cut timeline: it goes in
+  as a compound clip built by ``GET /api/export/storyboards/{id}/fcpxml/cards/{card_id}``
+  (FCPXML 1.11 with a ``ref-clip`` and no library, so Final Cut inserts it at
+  the drop point). The film icon drags the whole project
+  (``.../fcpxml/project``) onto a library.
+- When the project open in Final Cut has the storyboard's name (the full
+  export names it so), the panel highlights the shot under the playhead and
+  clicking a shot moves the playhead there, using the offsets from
+  ``.../fcpxml/timeline``. Retiming clips in Final Cut makes it drift.
+
+Still to come: a signed, notarised download (#152).

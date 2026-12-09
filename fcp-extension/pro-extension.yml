@@ -10,6 +10,8 @@ targets:
       base:
         WORKFLOW_EXTENSION_SDK: /Library/Developer/SDKs/WorkflowExtensionSDK.sdk
         LIBRARY_SEARCH_PATHS: $(WORKFLOW_EXTENSION_SDK)/usr/lib
-        OTHER_LDFLAGS: -lProExtension
+        # ProExtensionHost gives the timeline API (playhead, active project)
+        FRAMEWORK_SEARCH_PATHS: $(WORKFLOW_EXTENSION_SDK)/System/Library/Frameworks $(WORKFLOW_EXTENSION_SDK)/Library/Frameworks
+        OTHER_LDFLAGS: -lProExtension -framework ProExtensionHost
         LD_ENTRY_POINT: _ProExtensionMain
         ENABLE_DEBUG_DYLIB: NO

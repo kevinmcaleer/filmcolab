@@ -155,3 +155,59 @@ final class ClientTests: XCTestCase {
         }
     }
 }
+
+final class TimelineMapTests: XCTestCase {
+    let map = TimelineMap(projectName: "Factory tour", cards: [
+        .init(cardID: 1, cardType: "scene", start: 0, duration: 5),
+        .init(cardID: 2, start: 5, duration: 4),
+        .init(cardID: 3, start: 9, duration: 5)
+    ])
+
+    func testMatchesTheExportedProjectName() {
+        XCTAssertTrue(map.matches(sequenceName: "Factory tour"))
+        XCTAssertTrue(map.matches(sequenceName: "factory TOUR"))
+        XCTAssertTrue(map.matches(sequenceName: "Factory tour 2"))
+        XCTAssertFalse(map.matches(sequenceName: "Factory tour cut"))
+        XCTAssertFalse(map.matches(sequenceName: "SECO Day"))
+        XCTAssertFalse(map.matches(sequenceName: nil))
+    }
+
+    func testCardUnderThePlayhead() {
+        XCTAssertEqual(map.card(at: 0)?.cardID, 1)
+        XCTAssertEqual(map.card(at: 8.9)?.cardID, 2)
+        XCTAssertEqual(map.card(at: 9)?.cardID, 3)
+        XCTAssertNil(map.card(at: 14))
+        XCTAssertNil(map.card(at: -1))
+        XCTAssertEqual(map.duration, 14)
+    }
+
+    func testStartOfACard() {
+        XCTAssertEqual(map.start(of: 3), 9)
+        XCTAssertNil(map.start(of: 99))
+    }
+}
+
+final class ExportClientTests: XCTestCase {
+    let base = URL(string: "https://filmcolab.test")!
+
+    func testFetchesDragAndTimelineDocuments() async throws {
+        let stub = StubTransport()
+        stub.responses["/api/export/storyboards/7/fcpxml/cards/3"] = (200, "<fcpxml/>")
+        stub.responses["/api/export/storyboards/7/fcpxml/project"] = (200, "<fcpxml version=\"1.11\"/>")
+        stub.responses["/api/export/storyboards/7/fcpxml/timeline"] =
+            (200, #"{"project_name":"Tour","duration":5,"cards":[{"card_id":3,"card_type":"shot","title":"Wide","start":0,"duration":5}]}"#)
+        stub.responses["/api/export/storyboards/7/fcpxml/cards/4"] = (400, "{}")
+        let client = FilmColabClient(baseURL: base, token: "fc_x", transport: stub)
+        let clip = try await client.clipFCPXML(storyboardID: 7, cardID: 3)
+        XCTAssertEqual(String(decoding: clip, as: UTF8.self), "<fcpxml/>")
+        _ = try await client.projectFCPXML(storyboardID: 7)
+        let map = try await client.timeline(of: 7)
+        XCTAssertEqual(map.cards.first?.title, "Wide")
+        do {
+            _ = try await client.clipFCPXML(storyboardID: 7, cardID: 4)
+            XCTFail("Expected an error")
+        } catch {
+            XCTAssertEqual(error as? FilmColabError, .empty)
+        }
+    }
+}

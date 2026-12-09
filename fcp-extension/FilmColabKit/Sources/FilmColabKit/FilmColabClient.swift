@@ -22,6 +22,7 @@ public enum FilmColabError: Error, Equatable, LocalizedError {
     case badToken
     case noAccess
     case notFound
+    case empty
     case server(Int)
     case unreachable
     case unreadable
@@ -34,6 +35,8 @@ public enum FilmColabError: Error, Equatable, LocalizedError {
             return "You don't have access to that project. Ask its owner to share it with you."
         case .notFound:
             return "Couldn't find that project. It may have been deleted. Refresh the list and try again."
+        case .empty:
+            return "There's nothing to drag yet. Add shots on the storyboard, then refresh."
         case .server(let code):
             return "FilmColab had a problem (error \(code)). Try again in a minute."
         case .unreachable:
@@ -87,6 +90,21 @@ public struct FilmColabClient: Sendable {
         try await fetch("api/storyboards/\(storyboardID)/cards/\(cardID)/thumbnail")
     }
 
+    /// One scene (its shots) or one shot as a compound clip, to drop on a timeline.
+    public func clipFCPXML(storyboardID: Int, cardID: Int) async throws -> Data {
+        try await fetch("api/export/storyboards/\(storyboardID)/fcpxml/cards/\(cardID)")
+    }
+
+    /// The whole project as one FCPXML document, to drop on a library.
+    public func projectFCPXML(storyboardID: Int) async throws -> Data {
+        try await fetch("api/export/storyboards/\(storyboardID)/fcpxml/project")
+    }
+
+    /// Where each card sits in the exported project, for following the playhead.
+    public func timeline(of storyboardID: Int) async throws -> TimelineMap {
+        try await get("api/export/storyboards/\(storyboardID)/fcpxml/timeline")
+    }
+
     /// The web page for a project, to open in a browser.
     public func webURL(of storyboardID: Int) -> URL {
         baseURL.appendingPathComponent("storyboards/\(storyboardID)")
@@ -125,6 +143,7 @@ public struct FilmColabClient: Sendable {
         case 200..<300: return data
         case 401: throw FilmColabError.badToken
         case 403: throw FilmColabError.noAccess
+        case 400: throw FilmColabError.empty
         case 404: throw FilmColabError.notFound
         default: throw FilmColabError.server(response.statusCode)
         }

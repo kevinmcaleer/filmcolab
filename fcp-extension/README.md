@@ -3,7 +3,18 @@
 A Final Cut Pro workflow extension: a FilmColab panel inside Final Cut
 (Window > Extensions > FilmColab) that lists your projects and, for the one
 you pick, its scenes and shots with frame thumbnail, length, timeline
-position, camera direction and script. Epic #153, issues #148 and #149.
+position, camera direction and script. Epic #153, issues #148 to #151.
+
+- **Drag into Final Cut** (#150): drag a shot, or a scene's header, onto the
+  timeline to insert it as a compound clip with the shot's note, captions,
+  header title and marker. Drag the film icon in the header onto a library in
+  the sidebar to add the whole project.
+- **Follow the playhead** (#151): when the project open in Final Cut is this
+  project's FCPXML export (same name, or with Final Cut's number after it),
+  the shot under the playhead is highlighted and scrolled into view, and
+  clicking a shot or scene moves the playhead to its start. Offsets come from
+  the export, so the match drifts if clips are retimed in Final Cut. The panel
+  says when it can't follow.
 
 It is a small Mac app (`FilmColab`) that carries the extension
 (`FilmColabExtension.appex`). Final Cut finds the extension once the app is in
@@ -100,9 +111,21 @@ Every request sends `Authorization: Bearer fc_…`. It uses existing endpoints:
 - `GET /api/storyboards?page=N&page_size=100` for the project list
 - `GET /api/storyboards/{id}/cards/hierarchy` for scenes and shots
 - `GET /api/storyboards/{id}/cards/{card_id}/thumbnail` for each frame (PNG)
+- `GET /api/export/storyboards/{id}/fcpxml/cards/{card_id}`: FCPXML for one
+  scene (its shots) or one shot as a compound clip, for a drag (#147)
+- `GET /api/export/storyboards/{id}/fcpxml/project`: the full export as one
+  FCPXML document, for dragging the whole project
+- `GET /api/export/storyboards/{id}/fcpxml/timeline`: where each card starts
+  in the full export, for following the playhead
 
-Shots with no length set count as 3 seconds, as on the storyboard page. Each
-shot's timeline position is the sum of the shots before it.
+Drags offer `com.apple.finalcutpro.xml.v1-11` and the generic
+`com.apple.finalcutpro.xml` pasteboard types and fetch the FCPXML only when
+Final Cut asks for it on drop. Frames aren't in the dragged FCPXML yet (#142).
+
+Shots with no length set count as 3 seconds in the list, as on the storyboard
+page, and in a dragged scene or shot. The full export still uses 5 seconds and
+puts each scene in as a card of its own, so following the playhead reads the
+export's own offsets from the timeline endpoint rather than the list's.
 
 The panel refreshes when you press Refresh (Command-R) and each time Final Cut
 shows it again, and it reopens the project you last looked at.
