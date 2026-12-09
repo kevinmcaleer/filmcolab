@@ -140,16 +140,18 @@ Rules the tests enforce
 - a template holds a ``style="..."`` attribute (the verification email is
   exempt: it is sent as one self-contained file);
 - a text pair listed in ``TEXT_PAIRS`` drops under 4.5:1 in either theme.
+- a script under ``app/static/js`` holds a literal colour or writes
+  ``.style.display``. Show and hide with the ``hidden`` attribute (one rule in
+  ``theme.css`` makes it win over any class) and give looks to a class; a
+  script sets only what it has to work out, such as a position or a width.
 
 It also fails when a ``font-size``, ``border-radius``, ``box-shadow`` or
 ``font-family`` in a stylesheet is not a token. The exceptions are resets
 (``0``, ``none``, ``inherit``), circles (``50%``), sizes in ``em`` (relative to
 their parent) and the teleprompter's reading size and face.
 
-Stylesheets and templates written before the design system are listed in the
-test with the number of literals they still hold. That number may only go
-down: when you move a file onto the tokens, lower its allowance, and take it
-off the list at zero. A new file starts at zero.
+Every stylesheet and template is at zero literals now, and a new file starts
+there. The allowance lists in the test are empty and should stay empty.
 
 Themes
 ------

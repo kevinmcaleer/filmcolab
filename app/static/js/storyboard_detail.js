@@ -102,14 +102,14 @@ async function loadCards(forceUpdateMarkdown = false) {
 
         cards = flattenScenes(scenes);
 
-        loadingEl.style.display = 'none';
+        loadingEl.hidden = true;
 
         if (scenes.length === 0) {
-            emptyEl.style.display = 'block';
-            containerEl.style.display = 'none';
+            emptyEl.hidden = false;
+            containerEl.hidden = true;
         } else {
-            emptyEl.style.display = 'none';
-            containerEl.style.display = 'flex';
+            emptyEl.hidden = true;
+            containerEl.hidden = false;
             renderSwimlanes();
         }
 
@@ -130,7 +130,7 @@ async function loadCards(forceUpdateMarkdown = false) {
     } catch (error) {
         console.error('Failed to load cards:', error);
         showFlashMessage("Couldn't load the shots. Check your connection and try again.", 'danger');
-        loadingEl.style.display = 'none';
+        loadingEl.hidden = true;
     }
 }
 
@@ -661,7 +661,7 @@ async function editCard(cardId, { openThumbnail = false } = {}) {
     document.getElementById('card-content').value = card.markdown_content || '';
     document.getElementById('card-duration').value = card.duration || '';
     document.getElementById('card-camera').value = card.camera_direction || '';
-    document.getElementById('delete-card-btn').style.display = 'block';
+    document.getElementById('delete-card-btn').hidden = false;
 
     await populateShotTypeDropdown(card.camera_direction);
     resetThumbnailEditor(card);
@@ -1357,11 +1357,11 @@ async function syncMarkdownToCardsRealtime() {
         const emptyEl = document.getElementById('cards-empty');
 
         if (scenes.length === 0) {
-            emptyEl.style.display = 'block';
-            containerEl.style.display = 'none';
+            emptyEl.hidden = false;
+            containerEl.hidden = true;
         } else {
-            emptyEl.style.display = 'none';
-            containerEl.style.display = 'flex';
+            emptyEl.hidden = true;
+            containerEl.hidden = false;
             renderSwimlanes();
 
             // Highlight new cards briefly
@@ -1385,14 +1385,8 @@ function highlightNewCards(startIndex) {
     const allCards = container.querySelectorAll('.scene-marker, .shot-card');
     for (let i = startIndex; i < allCards.length; i++) {
         const card = allCards[i];
-        card.style.transition = 'box-shadow 0.3s, transform 0.3s';
-        card.style.boxShadow = '0 0 15px rgba(13, 110, 253, 0.5)';
-        card.style.transform = 'scale(1.02)';
-
-        setTimeout(() => {
-            card.style.boxShadow = '';
-            card.style.transform = '';
-        }, 1500);
+        card.classList.add('just-added');
+        setTimeout(() => card.classList.remove('just-added'), 1500);
     }
 }
 
@@ -1852,8 +1846,7 @@ function toggleEditorPane() {
     divider.addEventListener('mousedown', (e) => {
         e.preventDefault();
         isDragging = true;
-        document.body.style.cursor = 'col-resize';
-        document.body.style.userSelect = 'none';
+        document.body.classList.add('is-resizing');
     });
 
     document.addEventListener('mousemove', (e) => {
@@ -1876,8 +1869,7 @@ function toggleEditorPane() {
     document.addEventListener('mouseup', () => {
         if (!isDragging) return;
         isDragging = false;
-        document.body.style.cursor = '';
-        document.body.style.userSelect = '';
+        document.body.classList.remove('is-resizing');
     });
 })();
 
@@ -2256,12 +2248,7 @@ function measureEditorLineTop(editor, charOffset) {
     if (!mirror) {
         mirror = document.createElement('div');
         mirror.id = 'editor-measure-mirror';
-        mirror.style.position = 'absolute';
-        mirror.style.visibility = 'hidden';
-        mirror.style.pointerEvents = 'none';
-        mirror.style.whiteSpace = 'pre-wrap';
-        mirror.style.wordWrap = 'break-word';
-        mirror.style.overflow = 'hidden';
+        mirror.className = 'editor-measure-mirror';
         document.body.appendChild(mirror);
     }
 
@@ -2303,13 +2290,8 @@ function flashEditorLine(editor, topOffset, lineHeight) {
 
     const flash = document.createElement('div');
     flash.className = 'editor-line-flash';
-    flash.style.position = 'absolute';
     flash.style.top = topOffset + 'px';
-    flash.style.left = '0';
-    flash.style.width = '100%';
     flash.style.height = lineHeight + 'px';
-    flash.style.pointerEvents = 'none';
-    flash.style.zIndex = '2';
 
     wrapper.appendChild(flash);
     setTimeout(() => flash.remove(), 1500);
@@ -2622,11 +2604,11 @@ function renderCharacters() {
 
     if (characters.length === 0) {
         listEl.innerHTML = '';
-        emptyEl.style.display = 'block';
+        emptyEl.hidden = false;
         return;
     }
 
-    emptyEl.style.display = 'none';
+    emptyEl.hidden = true;
     listEl.innerHTML = characters.map(char => createCharacterItemHTML(char)).join('');
 }
 
@@ -2649,14 +2631,14 @@ function createCharacterItemHTML(character) {
 // Show add character form
 function showAddCharacterForm() {
     const form = document.getElementById('add-character-form');
-    form.style.display = 'block';
+    form.hidden = false;
     document.getElementById('new-character-name').focus();
 }
 
 // Hide add character form
 function hideAddCharacterForm() {
     const form = document.getElementById('add-character-form');
-    form.style.display = 'none';
+    form.hidden = true;
     document.getElementById('new-character-name').value = '';
     document.getElementById('new-character-description').value = '';
 }
@@ -3228,9 +3210,9 @@ async function renderScript() {
     const downloadBtn = document.getElementById('download-script-btn');
 
     // Show loading state
-    loadingEl.style.display = 'block';
-    emptyEl.style.display = 'none';
-    frameEl.style.display = 'none';
+    loadingEl.hidden = false;
+    emptyEl.hidden = true;
+    frameEl.hidden = true;
     renderBtn.disabled = true;
 
     try {
@@ -3240,8 +3222,8 @@ async function renderScript() {
 
         if (!markdown.trim()) {
             showFlashMessage('The script is empty. Write a scene first, then render.', 'warning');
-            loadingEl.style.display = 'none';
-            emptyEl.style.display = 'block';
+            loadingEl.hidden = true;
+            emptyEl.hidden = false;
             renderBtn.disabled = false;
             return;
         }
@@ -3274,15 +3256,15 @@ async function renderScript() {
         frameEl.src = pdfUrl;
 
         // Show the PDF frame
-        loadingEl.style.display = 'none';
-        frameEl.style.display = 'block';
+        loadingEl.hidden = true;
+        frameEl.hidden = false;
         downloadBtn.disabled = false;
 
     } catch (error) {
         console.error('Failed to render script:', error);
         showFlashMessage("Couldn't render the script. Check your connection and try again.", 'danger');
-        loadingEl.style.display = 'none';
-        emptyEl.style.display = 'block';
+        loadingEl.hidden = true;
+        emptyEl.hidden = false;
     } finally {
         renderBtn.disabled = false;
     }
@@ -3441,7 +3423,7 @@ async function loadSelectedList() {
     if (!listType) {
         document.getElementById('lists-content').innerHTML = `
             <div id="lists-empty" class="text-center my-4 px-3">
-                <i class="bi bi-list-ul" style="font-size: 2rem; color: #ccc;"></i>
+                <i class="bi bi-list-ul empty-icon" aria-hidden="true"></i>
                 <p class="text-muted mt-2 mb-0 small">Choose a list above</p>
             </div>
         `;
@@ -3455,7 +3437,7 @@ async function loadSelectedList() {
     const contentEl = document.getElementById('lists-content');
     const downloadBtn = document.getElementById('download-list-btn');
 
-    loadingEl.style.display = 'block';
+    loadingEl.hidden = false;
     contentEl.innerHTML = '';
     downloadBtn.disabled = true;
 
@@ -3472,14 +3454,14 @@ async function loadSelectedList() {
             throw new Error(error.detail || "Couldn't load the list. Check your connection and try again.");
         }
 
-        loadingEl.style.display = 'none';
+        loadingEl.hidden = true;
         const htmlContent = await response.text();
         contentEl.innerHTML = htmlContent;
         downloadBtn.disabled = false;
 
     } catch (error) {
         console.error('Failed to load list:', error);
-        loadingEl.style.display = 'none';
+        loadingEl.hidden = true;
         contentEl.innerHTML = `
             <div class="alert alert-danger m-2">
                 <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> ${escapeHtml(error.message)}
@@ -3820,8 +3802,8 @@ function renderComments() {
 
     const visible = commentsInDocumentOrder(
         comments.filter(t => showResolvedComments || !t.resolved), commentPlacements);
-    emptyEl.style.display = visible.length ? 'none' : 'block';
-    listEl.style.display = visible.length ? 'flex' : 'none';
+    emptyEl.hidden = visible.length > 0;
+    listEl.hidden = visible.length === 0;
     listEl.innerHTML = visible.map(createCommentThreadHTML).join('');
 }
 

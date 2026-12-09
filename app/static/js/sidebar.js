@@ -194,8 +194,7 @@ function initSidebarResize() {
         event.preventDefault();
         dragging = true;
         divider.classList.add('dragging');
-        document.body.style.cursor = 'col-resize';
-        document.body.style.userSelect = 'none';
+        document.body.classList.add('is-resizing');
     });
     document.addEventListener('mousemove', (event) => {
         if (!dragging) return;
@@ -208,8 +207,7 @@ function initSidebarResize() {
         if (!dragging) return;
         dragging = false;
         divider.classList.remove('dragging');
-        document.body.style.cursor = '';
-        document.body.style.userSelect = '';
+        document.body.classList.remove('is-resizing');
         saveSidebarState();
     });
 }
