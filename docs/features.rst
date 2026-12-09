@@ -74,6 +74,20 @@ Sharing
 - Ownership can't be given away: only the person who created a storyboard can
   rename, archive, delete or share it.
 
+Workflow board
+~~~~~~~~~~~~~~
+
+**Workflow** in the top bar shows every project you can open (archived ones
+are left out) in a column for its stage: Develop, Script, Storyboard,
+Rehearse, Shoot, Edit, Publish and Learn. New projects start in Script. A tile
+shows the scene strip, the format, the publish-by date and how many shots the
+project has. Owners and editors drag a tile to another column, or choose
+**Move to** from its "..." menu (the keyboard and touch way); viewers see the
+board only. Filter by folder (folders inside it count too, plus *Shared with
+me*), format and series. On a phone the board is a list grouped by stage,
+without the empty stages. Each move is logged with who made it and when, so
+time spent in each stage can be shown later.
+
 Hierarchical Scene/Shot Model
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

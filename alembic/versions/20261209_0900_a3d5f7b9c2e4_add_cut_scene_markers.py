@@ -3,7 +3,7 @@
 Where an editor placed each scene's start in a cut (issue #250).
 
 Revision ID: a3d5f7b9c2e4
-Revises: c8f3d0e5b2a7
+Revises: e2b7d5a9c3f1
 Create Date: 2026-12-09 09:00:00.000000
 
 """
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 
 
 revision: str = 'a3d5f7b9c2e4'
-down_revision: Union[str, None] = 'c8f3d0e5b2a7'
+down_revision: Union[str, None] = 'e2b7d5a9c3f1'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

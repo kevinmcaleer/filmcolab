@@ -2,8 +2,12 @@
 Storyboard schemas for API validation.
 """
 from datetime import date, datetime
-from typing import Literal, Optional, List
+from typing import Literal, Optional, List, get_args
 from pydantic import BaseModel, Field, field_validator
+
+# The workflow stages, in order (issue #197; #161 lists the first six)
+ProjectStage = Literal["develop", "script", "storyboard", "rehearse", "shoot", "edit", "publish", "learn"]
+STAGES = get_args(ProjectStage)
 
 VideoFormat = Literal["tutorial", "review", "build", "explainer", "walkthrough", "showcase", "other"]
 
@@ -66,8 +70,8 @@ class StoryboardBase(VideoAttributes):
 
 
 class StoryboardCreate(StoryboardBase):
-    """Storyboard creation schema."""
-    pass
+    """Storyboard creation schema. A new project starts in Script unless a stage is given."""
+    stage: Optional[ProjectStage] = None
 
 
 class StoryboardUpdate(VideoAttributes):
@@ -97,6 +101,7 @@ class StoryboardResponse(StoryboardBase):
     # The current user's role on it (owner, editor or viewer), so the client
     # knows whether to offer owner-only actions such as rename and delete
     role: Optional[str] = None
+    stage: str = "script"
     archived_at: Optional[datetime] = None
     # The owner's folder, or None at the root (always None for shared storyboards)
     folder_id: Optional[int] = None
@@ -111,6 +116,28 @@ class StoryboardResponse(StoryboardBase):
 
     class Config:
         from_attributes = True
+
+
+class StageChange(BaseModel):
+    """Move a project to another workflow stage."""
+    stage: ProjectStage
+
+
+class StageChangeResponse(BaseModel):
+    """One move between stages, with who made it and when."""
+    id: int
+    storyboard_id: int
+    from_stage: Optional[str] = None
+    to_stage: str
+    changed_by: Optional[int] = None
+    changed_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class StageHistoryResponse(BaseModel):
+    changes: List[StageChangeResponse]
 
 
 class PlanLimits(BaseModel):

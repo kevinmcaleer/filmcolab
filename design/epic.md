@@ -1484,3 +1484,29 @@ the scenes with Start here and Reset, and jumps with [ and ]. Notes take a
 `sceneAt(frame)` option and show the scene each one starts in. Still to do
 for #250: shots on the scrub bar, notes per shot on the storyboard page, and
 reading scene starts from Final Cut's metadata (#144).
+
+## Stages and the workflow board (issue #197)
+
+**Stage.** `storyboards.stage` (not null, default `script`; migration
+`e2b7d5a9c3f1` puts existing projects in Script) holds one of eight stages,
+`ProjectStage`/`STAGES` in `app/api/storyboard_schemas.py`: develop, script,
+storyboard, rehearse, shoot, edit, publish, learn. #161's six stages plus Shoot
+and Learn. `POST /api/storyboards` takes an optional `stage`.
+
+**Log.** `project_stage_changes` (`app/models/stage.py`) records every move:
+from, to, by whom, when; creating a project logs `None -> stage`.
+`PUT /api/storyboards/{id}/stage` (owners and editors; same stage is a no-op)
+and `GET /api/storyboards/{id}/stage-history` (anyone with access, oldest
+first). `GET /api/storyboards?stage=` filters.
+
+**Board.** `/workflow` (`workflow.html`, `workflow.js`, `workflow.css`), linked
+as **Workflow** in the app bar. It loads up to 100 projects and the user's
+folders, and draws one column per stage. Tiles: scene strip, name (link),
+format tag, "Publish by", shots and running time. Owners' and editors' tiles
+are draggable (HTML5 drag and drop onto a column) and have a **Move to** menu
+listing the other stages; a move updates the board at once and goes back with
+a message if the API refuses. Filters: folder (with nested folders, and
+Shared with me), format, series. Below 768px the columns stack into a list and
+empty stages are hidden. Progress shows shots only until shot status (#199)
+and workflow steps (#198) exist.
+

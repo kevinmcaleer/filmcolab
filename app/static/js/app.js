@@ -282,6 +282,8 @@ function updateNavbar() {
     if (navUsername && isLoggedIn && user) navUsername.textContent = user.username;
     if (navUserMenu) navUserMenu.hidden = !isLoggedIn;
     if (navStoryboards) navStoryboards.hidden = !isLoggedIn;
+    const navWorkflow = document.getElementById('nav-workflow');
+    if (navWorkflow) navWorkflow.hidden = !isLoggedIn;
     if (navLogin) navLogin.hidden = isLoggedIn;
     if (navRegister) navRegister.hidden = isLoggedIn;
 }
