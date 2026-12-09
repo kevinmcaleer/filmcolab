@@ -16,11 +16,15 @@
         <select class="form-select" id="workflow-filter-folder" aria-label="Folder" onchange="setWorkflowFilter('folder', this.value)"></select>
         <select class="form-select" id="workflow-filter-format" aria-label="Format" onchange="setWorkflowFilter('format', this.value)"></select>
         <select class="form-select" id="workflow-filter-series" aria-label="Series" onchange="setWorkflowFilter('series', this.value)"></select>
+        <div class="form-check form-switch workflow-archived-switch">
+            <input class="form-check-input" type="checkbox" role="switch" id="workflow-show-archived" onchange="toggleWorkflowArchived(this.checked)">
+            <label class="form-check-label" for="workflow-show-archived">Show archived</label>
+        </div>
         <button type="button" class="btn btn-light" id="edit-steps-button" onclick="openStepTemplate()"><i class="bi bi-list-check" aria-hidden="true"></i> Steps</button>
     </div>
 </div>
 
-<p class="workflow-help" id="workflow-help">Drag a project to another stage, or choose Move to from its menu.</p>
+<p class="workflow-help" id="workflow-help">Drag a project to another stage, or choose Move to from its menu. Archive a finished project from the same menu.</p>
 
 <div id="workflow-loading" class="text-center my-5">
     <div class="spinner-border text-primary" role="status">

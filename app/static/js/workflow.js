@@ -22,13 +22,15 @@ const WORKFLOW_PAGE_SIZE = 100;
 let workflowProjects = [];
 let workflowFolders = [];
 const workflowFilter = { folder: '', format: '', series: '' };
+// Archived projects are hidden unless Show archived is on
+let workflowShowArchived = false;
 
 document.addEventListener('DOMContentLoaded', loadWorkflow);
 
 async function loadWorkflow() {
     try {
         const [list, folderList] = await Promise.all([
-            apiRequest(`/api/storyboards?page_size=${WORKFLOW_PAGE_SIZE}`),
+            apiRequest(`/api/storyboards?page_size=${WORKFLOW_PAGE_SIZE}${workflowShowArchived ? '&include_archived=true' : ''}`),
             apiRequest('/api/folders').catch(() => ({ folders: [] })),
         ]);
         workflowProjects = list.storyboards || [];
@@ -114,18 +116,25 @@ function workflowProgress(project) {
     return `${countOf(shots, 'shot')}, ${formatTimecode(project.duration_seconds || 0)}`;
 }
 
+// Move to (owners and editors), and Archive or Unarchive (owners)
 function moveMenuHTML(project) {
-    const items = WORKFLOW_STAGES.filter(([stage]) => stage !== project.stage).map(([stage, name]) =>
-        `<li><button type="button" class="dropdown-item" onclick="moveProject(${project.id}, '${stage}')">${name}</button></li>`);
+    const items = canMoveProject(project) ? WORKFLOW_STAGES.filter(([stage]) => stage !== project.stage).map(([stage, name]) =>
+        `<li><button type="button" class="dropdown-item" onclick="moveProject(${project.id}, '${stage}')">${name}</button></li>`) : [];
+    if (items.length) items.unshift('<li><h6 class="dropdown-header">Move to</h6></li>');
+    if (project.role === 'owner') {
+        if (items.length) items.push('<li><hr class="dropdown-divider"></li>');
+        items.push(project.archived_at
+            ? `<li><button type="button" class="dropdown-item" onclick="archiveProject(${project.id}, false)"><i class="bi bi-box-arrow-up" aria-hidden="true"></i> Unarchive</button></li>`
+            : `<li><button type="button" class="dropdown-item" onclick="archiveProject(${project.id}, true)"><i class="bi bi-archive" aria-hidden="true"></i> Archive</button></li>`);
+    }
     return `
         <div class="dropdown workflow-tile-menu">
             <button type="button" class="btn btn-light" data-bs-toggle="dropdown" aria-expanded="false"
                     data-bs-popper-config='{"strategy":"fixed"}'
-                    title="Move to" aria-label="Move ${workflowText(project.title)} to another stage">
+                    title="Project menu" aria-label="Menu for ${workflowText(project.title)}">
                 <i class="bi bi-three-dots"></i>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
-                <li><h6 class="dropdown-header">Move to</h6></li>
                 ${items.join('')}
             </ul>
         </div>`;
@@ -135,14 +144,16 @@ function workflowTileHTML(project) {
     const facts = [];
     if (project.video_format) facts.push(`<span class="workflow-tag">${workflowText(WORKFLOW_FORMAT_NAMES[project.video_format] || project.video_format)}</span>`);
     if (project.target_publish_date) facts.push(`<span class="workflow-date">Publish by ${workflowText(formatDate(`${project.target_publish_date}T00:00:00`))}</span>`);
-    const movable = canMoveProject(project);
+    if (project.archived_at) facts.unshift('<span class="workflow-tag">Archived</span>');
+    const movable = canMoveProject(project) && !project.archived_at;
+    const menu = canMoveProject(project) || project.role === 'owner';
     return `
-        <li class="workflow-tile" data-project-id="${project.id}" ${movable ? 'draggable="true"' : ''}>
+        <li class="workflow-tile${project.archived_at ? ' is-archived' : ''}" data-project-id="${project.id}" ${movable ? 'draggable="true"' : ''}>
             ${workflowStrip(project)}
             <div class="workflow-tile-body">
                 <div class="workflow-tile-head">
                     <a class="workflow-tile-name" href="/storyboards/${project.id}">${workflowText(project.title)}</a>
-                    ${movable ? moveMenuHTML(project) : ''}
+                    ${menu ? moveMenuHTML(project) : ''}
                 </div>
                 ${facts.length ? `<div class="workflow-facts">${facts.join('')}</div>` : ''}
                 <p class="workflow-progress">${workflowProgress(project)}</p>
@@ -190,6 +201,28 @@ async function moveProject(projectId, stage) {
         renderWorkflow();
         showFlashMessage(`Couldn't move "${project.title}" to ${STAGE_NAMES[stage]}. ${error.message}`, 'danger');
     }
+}
+
+// Archive hides a finished project from the board and the Projects page (it isn't deleted)
+async function archiveProject(projectId, archived) {
+    const project = workflowProjects.find(p => p.id === projectId);
+    if (!project) return;
+    try {
+        const updated = await apiRequest(`/api/storyboards/${projectId}/${archived ? 'archive' : 'unarchive'}`, { method: 'POST' });
+        project.archived_at = updated?.archived_at ?? (archived ? new Date().toISOString() : null);
+        if (archived && !workflowShowArchived) workflowProjects = workflowProjects.filter(p => p.id !== projectId);
+        renderWorkflow();
+        showFlashMessage(archived
+            ? `Archived "${project.title}". Turn on Show archived to see it or bring it back.`
+            : `"${project.title}" is back on the board.`, 'success');
+    } catch (error) {
+        showFlashMessage(`Couldn't ${archived ? 'archive' : 'unarchive'} "${project.title}". ${error.message}`, 'danger');
+    }
+}
+
+function toggleWorkflowArchived(show) {
+    workflowShowArchived = Boolean(show);
+    loadWorkflow();
 }
 
 // ---- dragging between columns ----
