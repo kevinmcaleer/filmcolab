@@ -58,3 +58,4 @@ class Cut(Base):
 
     storyboard = relationship("Storyboard", back_populates="cuts")
     uploader = relationship("User")
+    review_links = relationship("ReviewLink", back_populates="cut", cascade="all, delete-orphan")

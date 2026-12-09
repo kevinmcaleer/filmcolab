@@ -14,6 +14,7 @@ from app.models.teleprompter import TeleprompterPairing
 from app.models.folder import ProjectFolder
 from app.models.api_token import ApiToken
 from app.models.cut import Cut, CutStatus
+from app.models.review import ReviewLink, GuestReviewer
 
 __all__ = [
     # Database
@@ -62,4 +63,6 @@ __all__ = [
     # Review cuts
     "Cut",
     "CutStatus",
+    "ReviewLink",
+    "GuestReviewer",
 ]

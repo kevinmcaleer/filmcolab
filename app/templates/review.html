@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Review - FilmColab{% endblock %}
+
+{% block body_attrs %} class="app-page review-page" data-review-token="{{ review_token }}"{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='/css/review.css') }}?v={{ app_version }}">
+{% endblock %}
+
+{% block content %}
+<div class="page page-form" id="review-loading-page">
+    <div id="review-loading" class="text-center my-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading…</span>
+        </div>
+    </div>
+
+    <!-- The link can't be opened: revoked, expired or mistyped -->
+    <div class="page-panel" id="review-error" hidden>
+        <h1 class="page-section-title">Can't open this review</h1>
+        <p class="page-body" id="review-error-message"></p>
+    </div>
+
+    <!-- First visit: who is reviewing -->
+    <div id="review-join" hidden>
+        <h1 class="page-title" id="review-join-title">Review</h1>
+        <p class="page-body">You've been asked to review this cut. Give your name and email so the editor knows whose notes are whose.</p>
+        <form id="review-join-form" class="page-panel" novalidate>
+            <div class="form-field">
+                <label for="review-name" class="form-label">Your name</label>
+                <input type="text" class="form-control" id="review-name" name="name" autocomplete="name" maxlength="100" required>
+            </div>
+            <div class="form-field">
+                <label for="review-email" class="form-label">Email</label>
+                <input type="email" class="form-control" id="review-email" name="email" autocomplete="email" required>
+            </div>
+            <div class="form-field" id="review-password-field" hidden>
+                <label for="review-password" class="form-label">Password</label>
+                <input type="password" class="form-control" id="review-password" name="password" autocomplete="off">
+                <div class="form-text">The person who sent the link has the password.</div>
+            </div>
+            <button type="submit" class="btn btn-primary">Start reviewing</button>
+        </form>
+    </div>
+</div>
+
+<!-- Reviewing: the cut -->
+<div class="review" id="review-main" hidden>
+    <div class="review-head">
+        <h1 class="page-title" id="review-title"></h1>
+        <span class="review-who" id="review-who"></span>
+    </div>
+    <div class="review-stage" id="review-stage">
+        <video id="review-video" class="review-video" controls playsinline preload="metadata"></video>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/review.js') }}?v={{ app_version }}"></script>
+{% endblock %}
