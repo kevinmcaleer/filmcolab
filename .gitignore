@@ -50,3 +50,6 @@ build/
 *.egg-info/
 node_modules
 tests/visual/baselines/
+
+# Sphinx build output
+docs/_build/
