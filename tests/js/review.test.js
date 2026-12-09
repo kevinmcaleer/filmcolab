@@ -17,11 +17,12 @@ async function loadReviewPage(routes) {
         template: 'review.html',
         context: { review_token: 'tok' },
         url: 'http://localhost/review/tok',
-        scripts: ['app.js', 'review_player.js', 'review.js'],
+        scripts: ['app.js', 'review_player.js', 'video_notes.js', 'review.js'],
     });
     const requests = [];
     window.fetch = async (url, options = {}) => {
         const method = options.method || 'GET';
+        if (url.endsWith('/notes')) return respond(200, []);
         requests.push([method, url, options.body ? JSON.parse(options.body) : null]);
         return routes(method, url, options);
     };

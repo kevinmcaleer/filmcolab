@@ -345,6 +345,17 @@ Point at the scrub bar to see a frame from that moment. Speed goes from 0.5×
 to 2×. On phones and tablets the buttons are larger and you drag the scrub
 bar to move through the cut.
 
+**Notes.** Pause on a frame and press **C** (or click the note box) to leave
+a note there. To note a stretch, such as "remove this section", press **I**
+at its start and **O** at its end first; with only one of them set, the note
+runs from that point to where you are. Choose a type so the editor sees at a
+glance what is asked: Blur, Cut, Audio, Colour, Text or General. **Ctrl+Enter**
+(**Cmd+Enter** on a Mac) adds the note. Notes are listed beside the player in
+the order they come in the cut and marked on the scrub bar in their type's
+colour; click one to go to it. Clients see everyone's notes by name, and the
+project's members also see each reviewer's email. Anyone can delete their
+own notes; owners and editors can delete any.
+
 Placeholder Images
 ------------------
 

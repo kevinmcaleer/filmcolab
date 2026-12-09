@@ -16,6 +16,7 @@ from app.models.api_token import ApiToken
 from app.models.published_video import PublishedVideo
 from app.models.cut import Cut, CutStatus
 from app.models.review import ReviewLink, GuestReviewer
+from app.models.video_note import VideoNote, VideoNoteType
 
 __all__ = [
     # Database
@@ -67,4 +68,6 @@ __all__ = [
     "CutStatus",
     "ReviewLink",
     "GuestReviewer",
+    "VideoNote",
+    "VideoNoteType",
 ]

@@ -48,10 +48,24 @@ function showReview(session) {
 }
 
 let reviewPlayer = null;
+let reviewNotes = null;
+
+// Notes as a guest: through the review link, with the review cookie
+const guestNotesApi = {
+    list: () => reviewRequest('/notes'),
+    create: (body) => reviewRequest('/notes', { method: 'POST', body: JSON.stringify(body) }),
+    remove: (id) => fetch(`/api/review/${reviewToken}/notes/${id}`, { method: 'DELETE', credentials: 'same-origin' })
+        .then((response) => {
+            if (!response.ok) throw new Error("You can only delete your own notes.");
+        }),
+};
 
 function startReviewPlayer(session) {
     reviewPlayer?.destroy();
+    reviewNotes?.destroy();
     reviewPlayer = createReviewPlayer(document.getElementById('review-player'), session.cut);
+    reviewNotes = createVideoNotes(document.getElementById('review-notes'), reviewPlayer, guestNotesApi);
+    reviewNotes.load().catch((error) => showFlashMessage(`Couldn't load the notes. ${error.message}`, 'danger'));
     return reviewPlayer;
 }
 

@@ -1315,3 +1315,30 @@ Home/End, F full screen, M mute. Keys are ignored while typing in a field.
 Hovering the scrub bar with a mouse shows the filmstrip tile for that time
 (`floor(seconds / filmstrip_interval)`) and its timecode; on touch, dragging
 shows it. Below 768px buttons are 44px and the volume slider is hidden (#227).
+
+**Notes on a cut and the video anchor (#239).** A note (`video_notes`) is
+pinned by the *video anchor*: `cut_id`, `start_frame` and `end_frame`,
+frames from 0 at the start of the cut at its own frame rate, with
+`end_frame` inclusive or null for a single frame (a range of one frame is
+saved as a frame note). Timecode is never stored: it is the cut's start
+timecode plus the frame, so it can't drift. `VideoAnchor` in
+`app/api/video_note_schemas.py` validates it; anything else pinned to a
+moment in a cut (the Final Cut companion's playhead comments in #211,
+markers in #241) should use the same three fields.
+
+A note has a type (`general`, `blur`, `cut`, `audio`, `colour`, `text`), each
+with an icon and one of the scene colours, and an author: a project member
+(`user_id`) or a guest reviewer (`guest_reviewer_id`), with the name and
+email copied onto the note so it keeps its author if the reviewer row goes.
+Members use `/api/cuts/{id}/notes` (anyone on the project can read and add;
+the author, an owner or an editor can delete). Guests use
+`/api/review/{token}/notes` through `get_guest_reviewer`: they see every
+note on the cut with names but no emails, and delete only their own. A
+turned-off link stops a guest adding notes but keeps what they wrote.
+
+`app/static/js/video_notes.js` draws the composer, the list and the scrub
+bar marks beside the player on both pages. C pauses and puts the cursor in
+the note box; I and O set in and out points, and with either set the note
+covers the range between them (or between the point and the playhead).
+Ctrl or Cmd+Enter adds the note. The list is in time order, the notes under
+the playhead are highlighted, and clicking one pauses on its first frame.

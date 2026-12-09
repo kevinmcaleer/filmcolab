@@ -519,3 +519,33 @@ Table guest_reviewers {
     session_token [unique]
   }
 }
+
+// Notes on a cut (issue #239). The video anchor: cut_id + start_frame + end_frame
+Table video_notes {
+  id integer [primary key, increment]
+  cut_id integer [ref: > cuts.id, not null, note: 'Deleted with the cut']
+  start_frame integer [not null, note: 'Frames from 0 at the cut start, at its frame rate']
+  end_frame integer [note: 'Inclusive; null for a note on one frame']
+  note_type videonotetype [not null]
+  content text [not null]
+  user_id integer [ref: > users.id, note: 'A project member wrote it']
+  guest_reviewer_id integer [ref: > guest_reviewers.id, note: 'A client on a review link wrote it']
+  author_name varchar(100) [not null, note: 'Copied, so the note keeps its author']
+  author_email varchar(255) [not null, default: '', note: 'Shown to project members only']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+
+  Indexes {
+    cut_id
+    guest_reviewer_id
+  }
+}
+
+Enum videonotetype {
+  BLUR
+  CUT
+  AUDIO
+  COLOUR
+  TEXT
+  GENERAL
+}

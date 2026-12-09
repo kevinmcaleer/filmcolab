@@ -47,3 +47,17 @@
 .review-join-title {
     margin-bottom: var(--fc-space-8);
 }
+
+/* Player and notes side by side on wide windows, notes under the player below 992px */
+.review-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: var(--fc-space-8);
+    align-items: start;
+}
+
+@media (max-width: 991.98px) {
+    .review-body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
