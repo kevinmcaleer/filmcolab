@@ -9,6 +9,7 @@
 - [Phase 4: Advanced Features](https://github.com/kevinmcaleer/filmcolab/issues/4) - Epic
 - [Phase 5: Testing & Deployment](https://github.com/kevinmcaleer/filmcolab/issues/5) - Epic
 - [Epic #55: Project organiser & Enhancements](https://github.com/kevinmcaleer/filmcolab/issues/55) - Epic
+- [Epic #132: Share a storyboard](https://github.com/kevinmcaleer/filmcolab/issues/132) - Epic
 - [Epic #194: Adopt the BetterCAD design system](https://github.com/kevinmcaleer/filmcolab/issues/194) - Epic
 - [Epic #212: Run the whole YouTube workflow in FilmColab](https://github.com/kevinmcaleer/filmcolab/issues/212) - Epic
 - [Epic #252: Client video review links](https://github.com/kevinmcaleer/filmcolab/issues/252) - Epic
@@ -66,6 +67,15 @@
 - [x] #84 Mirrored display on the paired phone only
 - [x] #85 Teleprompter exit button overlap
 - [x] #86 Teleprompter remote control across devices (single worker)
+
+## Epic #132: Share a storyboard
+- [x] #133 Collaborator rows can't grant ownership; unique (storyboard, user)
+- [x] #134 Collaborator API: add by email, change role, remove, leave
+- [x] #135 Share dialog on the storyboard page
+- [x] #136 Invitations by email link for people without an account
+- [x] #137 Invitation page, ?next= through login, pending invites in the dialog
+- [x] #138 Read-only page for viewers; editors can save notes
+- [ ] #139 Enforce plan collaborator limits (waiting on the numbers)
 
 ## Script Editor
 - [x] `/` slash command menu of md2script elements (from Markdown Studio)

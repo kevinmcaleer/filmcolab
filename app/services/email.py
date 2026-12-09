@@ -232,6 +232,46 @@ async def resend_verification_email(db: Session, user: User) -> tuple[bool, str]
         return False, "Failed to send verification email"
 
 
+ROLE_LABELS = {"editor": "an editor", "viewer": "a viewer"}
+
+
+def render_invitation_email(storyboard_title: str, inviter: str, role: str, invite_url: str) -> str:
+    """The invitation email's HTML. Autoescaped: the title and names are user text."""
+    template_dir = Path(__file__).parent.parent / "templates" / "email"
+    env = Environment(loader=FileSystemLoader(template_dir), autoescape=True)
+    return env.get_template("invitation.html").render(
+        storyboard_title=storyboard_title,
+        inviter=inviter,
+        role_label=ROLE_LABELS.get(role, role),
+        invite_url=invite_url,
+        app_name=settings.APP_NAME,
+        expire_days=settings.INVITATION_EXPIRE_DAYS,
+    )
+
+
+async def send_invitation_email(
+    email: str, storyboard_title: str, inviter: str, role: str, invite_url: str
+) -> bool:
+    """Send a storyboard invitation link. Returns True when it was sent."""
+    if not is_email_configured():
+        logger.warning("Email not configured, skipping invitation email")
+        return False
+
+    message = MessageSchema(
+        subject=f"{inviter} invited you to {storyboard_title} on {settings.APP_NAME}",
+        recipients=[email],
+        body=render_invitation_email(storyboard_title, inviter, role, invite_url),
+        subtype=MessageType.html
+    )
+    try:
+        await FastMail(email_conf).send_message(message)
+        logger.info(f"Invitation email sent for storyboard '{storyboard_title}'")
+        return True
+    except Exception as e:
+        logger.error(f"Failed to send invitation email: {e}")
+        return False
+
+
 def render_review_link_email(
     cut_title: str, sender: str, review_url: str, message: str = "",
     expires: str = "", has_password: bool = False,

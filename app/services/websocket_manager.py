@@ -23,17 +23,20 @@ class ConnectionManager:
     def __init__(self):
         # Maps storyboard_id -> set of active WebSocket connections
         self.active_connections: Dict[int, Set[WebSocket]] = {}
+        # Maps each socket to its user, so a removed collaborator can be dropped
+        self.socket_users: Dict[WebSocket, int] = {}
         # Told when a storyboard's cards change, so open teleprompters reload
         self.teleprompters: Optional["TeleprompterManager"] = None
 
     async def connect(self, websocket: WebSocket, storyboard_id: int, user_id: int):
         """Accept a WebSocket connection and add to the storyboard room."""
         await websocket.accept()
+        await self.join(websocket, storyboard_id, user_id)
 
-        if storyboard_id not in self.active_connections:
-            self.active_connections[storyboard_id] = set()
-
-        self.active_connections[storyboard_id].add(websocket)
+    async def join(self, websocket: WebSocket, storyboard_id: int, user_id: int):
+        """Add an already accepted WebSocket to the storyboard room and tell the others."""
+        self.active_connections.setdefault(storyboard_id, set()).add(websocket)
+        self.socket_users[websocket] = user_id
         logger.info(f"User {user_id} connected to storyboard {storyboard_id}")
 
         # Notify others that a user joined
@@ -49,6 +52,7 @@ class ConnectionManager:
 
     def disconnect(self, websocket: WebSocket, storyboard_id: int, user_id: int):
         """Remove a WebSocket connection from the storyboard room."""
+        self.socket_users.pop(websocket, None)
         if storyboard_id in self.active_connections:
             self.active_connections[storyboard_id].discard(websocket)
 
@@ -92,6 +96,7 @@ class ConnectionManager:
         # Clean up disconnected clients
         for conn in disconnected:
             self.active_connections[storyboard_id].discard(conn)
+            self.socket_users.pop(conn, None)
 
     async def broadcast_card_created(self, storyboard_id: int, card: dict, user_id: int):
         """Broadcast that a new card was created."""
@@ -198,6 +203,8 @@ class TeleprompterManager:
     def __init__(self):
         # Maps storyboard_id -> set of active teleprompter WebSocket connections
         self.active_connections: Dict[int, Set[WebSocket]] = {}
+        # Maps each socket to its user, so a removed collaborator can be dropped
+        self.socket_users: Dict[WebSocket, int] = {}
         # Maps storyboard_id -> latest value of each control, sent to devices that join
         self.room_state: Dict[int, Dict[str, Any]] = {}
         # Maps storyboard_id -> the script line the reader is up to, for the editor
@@ -212,6 +219,7 @@ class TeleprompterManager:
             self.active_connections[storyboard_id] = set()
 
         self.active_connections[storyboard_id].add(websocket)
+        self.socket_users[websocket] = user_id
         logger.info(f"Teleprompter: User {user_id} connected to storyboard {storyboard_id}")
 
         # Bring the new device up to date; an empty state asks it to seed the room
@@ -226,6 +234,7 @@ class TeleprompterManager:
 
     def disconnect(self, websocket: WebSocket, storyboard_id: int, user_id: int):
         """Remove a teleprompter WebSocket connection."""
+        self.socket_users.pop(websocket, None)
         if storyboard_id in self.active_connections:
             self.active_connections[storyboard_id].discard(websocket)
             self._forget_room_if_empty(storyboard_id)
@@ -314,6 +323,7 @@ class TeleprompterManager:
 
         for conn in disconnected:
             self.active_connections[storyboard_id].discard(conn)
+            self.socket_users.pop(conn, None)
         if disconnected:
             self._forget_room_if_empty(storyboard_id)
 
@@ -363,6 +373,28 @@ class TeleprompterManager:
         if storyboard_id in self.active_connections:
             return len(self.active_connections[storyboard_id])
         return 0
+
+
+async def close_user_sockets(room_manager, storyboard_id: int, user_id: int) -> int:
+    """Close and forget one user's sockets in a manager's storyboard room. Returns how many."""
+    sockets = [
+        ws for ws in room_manager.active_connections.get(storyboard_id, set())
+        if room_manager.socket_users.get(ws) == user_id
+    ]
+    for ws in sockets:
+        room_manager.disconnect(ws, storyboard_id, user_id)
+        try:
+            await ws.close(code=4003, reason="Access removed")
+        except Exception as e:
+            logger.warning(f"Closing a removed user's socket failed: {e}")
+    return len(sockets)
+
+
+async def disconnect_user(storyboard_id: int, user_id: int):
+    """Drop a user who lost access from the storyboard's live rooms."""
+    await close_user_sockets(manager, storyboard_id, user_id)
+    if await close_user_sockets(teleprompter_manager, storyboard_id, user_id):
+        await teleprompter_manager.broadcast_connection_count(storyboard_id)
 
 
 # Global connection manager instance

@@ -13,6 +13,7 @@
 <div class="bar-project">
     <span class="bar-project-sep" aria-hidden="true">/</span>
     <h1 class="bar-project-name" id="storyboard-title">Loading…</h1>
+    <span class="badge text-bg-secondary d-none" id="view-only-badge" title="You were given view access; ask the owner to make you an editor to change it"><i class="bi bi-eye"></i> View only</span>
     <a class="bar-video" id="bar-video" target="_blank" rel="noopener" hidden>
         <img alt="" hidden><i class="bi bi-youtube" aria-hidden="true"></i>
     </a>
@@ -143,14 +144,14 @@
             <button type="button" class="sheet-tab" role="tab" data-view="panels" aria-selected="false" onclick="showSheetTab('panels')">Panels</button>
         </div>
         <button type="button" class="btn btn-light sheet-action" id="sheet-timeline-btn" aria-pressed="false" onclick="toggleSheetTimeline()" title="Show or hide the timeline" aria-label="Show or hide the timeline"><i class="bi bi-toggles2"></i></button>
-        <button type="button" class="btn btn-light sheet-action sheet-add-scene" onclick="raiseSheetIfFolded(); addSceneFromButton()" title="Add scene" aria-label="Add scene"><i class="bi bi-plus-lg"></i></button>
+        <button type="button" class="btn btn-light sheet-action sheet-add-scene editor-only" onclick="raiseSheetIfFolded(); addSceneFromButton()" title="Add scene" aria-label="Add scene"><i class="bi bi-plus-lg"></i></button>
     </div>
 
     <!-- Right Pane: Visual Cards (Swimlane View) -->
     <div class="cards-pane">
         <div class="editor-header">
             <h2 class="panel-title">Storyboard</h2>
-            <button class="btn btn-primary" onclick="addSceneFromButton()">
+            <button class="btn btn-primary editor-only" onclick="addSceneFromButton()">
                 <i class="bi bi-plus-lg"></i> Add scene
             </button>
         </div>
@@ -168,7 +169,7 @@
         <div id="cards-empty" class="text-center my-5" style="display: none;">
             <i class="bi bi-grid" style="font-size: 3rem; color: #ccc;"></i>
             <p class="text-muted mt-3">No scenes yet. Add one to start.</p>
-            <button class="btn btn-light" onclick="addSceneFromButton()">
+            <button class="btn btn-light editor-only" onclick="addSceneFromButton()">
                 <i class="bi bi-plus-lg"></i> Add scene
             </button>
         </div>
@@ -183,10 +184,10 @@
                 <div class="editor-header">
                     <h2 class="panel-title">Characters</h2>
                     <div class="d-flex gap-1">
-                        <button class="btn btn-light" onclick="harvestCharacters()" title="Find @mentions in markdown" aria-label="Find @mentions in markdown">
+                        <button class="btn btn-light editor-only" onclick="harvestCharacters()" title="Find @mentions in markdown" aria-label="Find @mentions in markdown">
                             <i class="bi bi-search"></i>
                         </button>
-                        <button class="btn btn-light" onclick="showAddCharacterForm()" title="Add a character" aria-label="Add a character">
+                        <button class="btn btn-light editor-only" onclick="showAddCharacterForm()" title="Add a character" aria-label="Add a character">
                             <i class="bi bi-plus-circle"></i>
                         </button>
                     </div>
@@ -481,6 +482,7 @@
 </div>
 
 {% include "partials/project_modals.html" %}
+{% include "partials/share_modal.html" %}
 {% include "partials/videos_modal.html" %}
 {% endblock %}
 
@@ -493,6 +495,7 @@
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
 
 <script src="{{ url_for('static', path='/js/project_actions.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/share_dialog.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/thumbnail_editor.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/sidebar.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/slash_menu.js') }}?v={{ app_version }}"></script>

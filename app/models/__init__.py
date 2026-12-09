@@ -13,6 +13,7 @@ from app.models.comment import Comment
 from app.models.teleprompter import TeleprompterPairing
 from app.models.folder import ProjectFolder
 from app.models.api_token import ApiToken
+from app.models.invitation import StoryboardInvitation
 from app.models.published_video import PublishedVideo
 from app.models.cut import Cut, CutStatus
 from app.models.review import ReviewLink, GuestReviewer
@@ -34,6 +35,7 @@ __all__ = [
     "PublishedVideo",
     "StoryboardCollaborator",
     "CollaborationRole",
+    "StoryboardInvitation",
     # Card
     "Card",
     "CardImage",

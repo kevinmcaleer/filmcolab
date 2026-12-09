@@ -6,6 +6,12 @@ function canManageProject(storyboard) {
     return storyboard?.role === 'owner';
 }
 
+// Viewers can read, comment, export and run the teleprompter, but not edit.
+// A storyboard not loaded yet counts as editable; the API still enforces roles.
+function isViewOnlyProject(storyboard) {
+    return storyboard?.role === 'viewer';
+}
+
 // The video formats a project can have, as the UI names them
 const VIDEO_FORMAT_NAMES = {
     tutorial: 'Tutorial', review: 'Review', build: 'Build', explainer: 'Explainer',

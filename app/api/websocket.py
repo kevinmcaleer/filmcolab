@@ -116,22 +116,8 @@ async def websocket_endpoint(
     finally:
         db.close()
 
-    # Add to the storyboard room
-    if storyboard_id not in manager.active_connections:
-        manager.active_connections[storyboard_id] = set()
-    manager.active_connections[storyboard_id].add(websocket)
-    logger.info(f"WebSocket connected: user {user_id} to storyboard {storyboard_id}")
-
-    # Notify others that a user joined
-    await manager.broadcast(
-        storyboard_id,
-        {
-            "type": "user_joined",
-            "user_id": user_id,
-            "active_users": len(manager.active_connections[storyboard_id])
-        },
-        exclude=websocket
-    )
+    # Add to the storyboard room and tell the others
+    await manager.join(websocket, storyboard_id, user_id)
 
     cue = teleprompter_manager.get_cue(storyboard_id)
     if cue:

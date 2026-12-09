@@ -1,7 +1,7 @@
 """
 Storyboard and collaboration models.
 """
-from sqlalchemy import Boolean, Column, Date, Integer, JSON, String, DateTime, Text, Enum, ForeignKey
+from sqlalchemy import UniqueConstraint, Boolean, Column, Date, Integer, JSON, String, DateTime, Text, Enum, ForeignKey
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
@@ -51,6 +51,7 @@ class Storyboard(Base):
     exports = relationship("ExportHistory", back_populates="storyboard", cascade="all, delete-orphan")
     comments = relationship("Comment", back_populates="storyboard", cascade="all, delete-orphan")
     teleprompter_pairings = relationship("TeleprompterPairing", back_populates="storyboard", cascade="all, delete-orphan")
+    invitations = relationship("StoryboardInvitation", back_populates="storyboard", cascade="all, delete-orphan")
     published_videos = relationship("PublishedVideo", back_populates="storyboard", cascade="all, delete-orphan")
     cuts = relationship("Cut", back_populates="storyboard", cascade="all, delete-orphan")
 
@@ -58,6 +59,9 @@ class Storyboard(Base):
 class StoryboardCollaborator(Base):
     """Storyboard collaborator model."""
     __tablename__ = "storyboard_collaborators"
+    __table_args__ = (
+        UniqueConstraint("storyboard_id", "user_id", name="uq_storyboard_collaborators_storyboard_user"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     storyboard_id = Column(Integer, ForeignKey("storyboards.id"), nullable=False)

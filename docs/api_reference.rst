@@ -30,6 +30,15 @@ Storyboards
 .. automodule:: app.api.storyboards
    :members:
 
+Collaborators and Invitations
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: app.api.collaborators
+   :members:
+
+.. automodule:: app.api.invitations
+   :members:
+
 Cards
 ~~~~~
 
@@ -118,6 +127,12 @@ Schemas
    :members:
 
 .. automodule:: app.api.storyboard_schemas
+   :members:
+
+.. automodule:: app.api.collaborator_schemas
+   :members:
+
+.. automodule:: app.api.invitation_schemas
    :members:
 
 .. automodule:: app.api.character_schemas

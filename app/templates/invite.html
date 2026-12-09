@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Invitation - FilmColab{% endblock %}
+
+{% block body_attrs %} class="app-page"{% endblock %}
+
+{% block content %}
+<div class="page page-form" id="invite-card" data-token="{{ token }}">
+    <div id="invite-loading" role="status">
+        <h1 class="page-title">Opening your invitation…</h1>
+        <p class="page-body">This takes a moment.</p>
+    </div>
+
+    <div id="invite-pending" class="d-none">
+        <h1 class="page-title" id="invite-heading"></h1>
+        <p class="page-body" id="invite-role"></p>
+        <div id="invite-logged-in" class="d-none">
+            <div class="page-actions">
+                <button type="button" class="btn btn-primary" id="invite-accept-btn">Accept and open</button>
+            </div>
+        </div>
+        <div id="invite-logged-out" class="d-none">
+            <p class="page-body">Create a free account, or log in, to accept.</p>
+            <div class="page-actions">
+                <a class="btn btn-primary" id="invite-register-link" href="/register">Create account</a>
+                <a class="btn btn-light" id="invite-login-link" href="/login">Log in</a>
+            </div>
+        </div>
+        <p class="form-error" id="invite-error" role="alert"></p>
+    </div>
+
+    <div id="invite-unavailable" class="d-none">
+        <h1 class="page-title">This invitation can't be used</h1>
+        <p class="page-body" id="invite-unavailable-message"></p>
+        <div class="page-actions">
+            <a class="btn btn-light" href="/storyboards">Go to my projects</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/invite.js') }}?v={{ app_version }}"></script>
+{% endblock %}

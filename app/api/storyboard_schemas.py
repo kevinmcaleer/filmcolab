@@ -129,29 +129,3 @@ class StoryboardListResponse(BaseModel):
     page: int
     page_size: int
     plan: PlanLimits
-
-
-# Collaborator schemas
-class CollaboratorBase(BaseModel):
-    """Base collaborator schema."""
-    user_id: int
-    role: str = Field(..., pattern="^(owner|editor|viewer)$")
-
-
-class CollaboratorCreate(BaseModel):
-    """Collaborator creation schema."""
-    username: str
-    role: str = Field(default="viewer", pattern="^(owner|editor|viewer)$")
-
-
-class CollaboratorResponse(BaseModel):
-    """Collaborator response schema."""
-    id: int
-    storyboard_id: int
-    user_id: int
-    role: str
-    invited_at: datetime
-    accepted_at: Optional[datetime] = None
-    
-    class Config:
-        from_attributes = True

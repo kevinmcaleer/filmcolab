@@ -21,6 +21,7 @@ PAGE_URLS = [
     "/verify-email?token=abc",
     "/storyboards/56/teleprompter",
     "/storyboards/56/companion",
+    "/invite/abc123",
 ]
 
 
@@ -29,6 +30,12 @@ def test_page_renders(url):
     response = client.get(url)
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
+
+
+def test_invite_page_escapes_the_token():
+    response = client.get('/invite/"><img src=x onerror=alert(1)>')
+    assert response.status_code == 200
+    assert "<img src=x" not in response.text
 
 
 def test_gallery_is_hidden_outside_development(client):
