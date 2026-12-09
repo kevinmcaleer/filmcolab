@@ -29,7 +29,14 @@ async function loadBoard({ projects = PROJECTS, refuse = false } = {}) {
     window.apiRequest = async (endpoint, options = {}) => {
         const method = options.method || 'GET';
         requests.push([method, endpoint, options.body ? JSON.parse(options.body) : null]);
-        if (endpoint.startsWith('/api/storyboards?')) return { storyboards: projects.map(p => ({ ...p })) };
+        if (endpoint.startsWith('/api/storyboards?')) {
+            const all = endpoint.includes('include_archived=true');
+            return { storyboards: projects.filter(p => all || !p.archived_at).map(p => ({ ...p })) };
+        }
+        if (method === 'POST' && /\/(un)?archive$/.test(endpoint)) {
+            if (refuse) throw new Error('Only the owner can do that');
+            return { archived_at: endpoint.endsWith('/archive') ? '2026-12-09T11:20:00Z' : null };
+        }
         if (endpoint === '/api/folders') return { folders: FOLDERS };
         if (endpoint === '/api/workflow-template') {
             if (method === 'GET') return { steps: TEMPLATE.map(s => ({ ...s })), is_default: true };
@@ -83,7 +90,7 @@ describe('workflow board', () => {
     test('Move to lists the other stages and moves the project', async () => {
         const { window, doc, requests } = await loadBoard();
         const menu = column(doc, 'script').querySelector('.workflow-tile-menu');
-        const options = [...menu.querySelectorAll('.dropdown-item')].map(b => b.textContent);
+        const options = [...menu.querySelectorAll('.dropdown-item[onclick^="moveProject"]')].map(b => b.textContent);
         assert.equal(options.length, 7);
         assert.ok(!options.includes('Script'));
         menu.querySelector('.dropdown-item').click();
@@ -239,5 +246,48 @@ describe('steps for new projects', () => {
         assert.equal(link.getAttribute('href'), '/storyboards/1/workflow');
         assert.equal(link.textContent, '2 of 8 steps done');
     });
-});
 
+    test('an owner archives a finished project: it leaves the board', async () => {
+        const { window, doc, requests, flashes } = await loadBoard();
+        const menu = column(doc, 'shoot').querySelector('.workflow-tile-menu');
+        const archive = [...menu.querySelectorAll('.dropdown-item')].find(b => b.textContent.trim() === 'Archive');
+        archive.click();
+        await settle();
+        assert.deepEqual(requests.at(-1).slice(0, 2), ['POST', '/api/storyboards/1/archive']);
+        assert.deepEqual(names(doc, 'shoot'), []);
+        assert.equal(doc.getElementById('workflow-count').textContent, '2 projects');
+        assert.match(flashes.at(-1), /Archived "Pico arm"\. Turn on Show archived/);
+        // Viewers never get Archive
+        assert.equal(column(doc, 'edit').querySelector('.workflow-tile-menu'), null);
+    });
+
+    test('Show archived lists archived projects dimmed, and Unarchive brings one back', async () => {
+        const projects = [...PROJECTS, { id: 4, title: 'Old build', role: 'owner', stage: 'learn', archived_at: '2026-11-01T00:00:00Z', scene_shots: [] }];
+        const { window, doc, requests, flashes } = await loadBoard({ projects });
+        assert.deepEqual(names(doc, 'learn'), []);
+        window.toggleWorkflowArchived(true);
+        await settle();
+        assert.match(requests.find(([, e]) => e.includes('include_archived=true'))[1], /include_archived=true/);
+        const tile = column(doc, 'learn').querySelector('.workflow-tile');
+        assert.ok(tile.classList.contains('is-archived'));
+        assert.equal(tile.getAttribute('draggable'), null, 'archived projects are not dragged');
+        assert.match(tile.textContent, /Archived/);
+        const items = [...tile.querySelectorAll('.dropdown-item')].map(b => b.textContent.trim());
+        assert.ok(items.includes('Unarchive') && !items.includes('Archive'));
+        await window.archiveProject(4, false);
+        assert.deepEqual(requests.at(-1).slice(0, 2), ['POST', '/api/storyboards/4/unarchive']);
+        assert.equal(column(doc, 'learn').querySelector('.workflow-tile').classList.contains('is-archived'), false);
+        assert.match(flashes.at(-1), /"Old build" is back on the board/);
+        // Archiving while Show archived is on keeps the tile, dimmed
+        await window.archiveProject(4, true);
+        assert.ok(column(doc, 'learn').querySelector('.workflow-tile').classList.contains('is-archived'));
+    });
+
+    test('a refused archive says why and changes nothing', async () => {
+        const { window, doc, flashes } = await loadBoard({ refuse: true });
+        await window.archiveProject(1, true);
+        assert.deepEqual(names(doc, 'shoot'), ['Pico arm']);
+        assert.match(flashes.at(-1), /Couldn't archive "Pico arm"\. Only the owner can do that/);
+        await window.archiveProject(99, true);
+    });
+});

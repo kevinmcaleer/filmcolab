@@ -1543,6 +1543,12 @@ Shared with me), format, series. Below 768px the columns stack into a list and
 empty stages are hidden. Progress shows shots and running time, or "n of m
 shots filmed" once shot status (#199) has any filmed.
 
+**Archiving from the board.** The tile's "..." menu has Archive (owners;
+Unarchive when archived) after Move to, using the existing
+`POST /api/storyboards/{id}/archive` and `/unarchive`. A **Show archived**
+switch reloads the board with `include_archived=true`; archived tiles are
+dimmed, tagged Archived and can't be dragged. No schema change.
+
 ## Shot status and the shoot list (issue #199)
 
 **Status.** `cards.shot_status` (`planned`, `filmed`, `edited`; not null,

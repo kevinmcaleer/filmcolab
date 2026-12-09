@@ -88,6 +88,12 @@ me*), format and series. On a phone the board is a list grouped by stage,
 without the empty stages. Each move is logged with who made it and when, so
 time spent in each stage can be shown later.
 
+When a video is finished, its owner chooses **Archive** from the tile's "..."
+menu. An archived project leaves the board and the Projects page but is not
+deleted: turn on **Show archived** to see archived projects (dimmed) and
+choose **Unarchive** to bring one back. The Projects page has the same
+Archive item and switch.
+
 Workflow map
 ~~~~~~~~~~~~
 
