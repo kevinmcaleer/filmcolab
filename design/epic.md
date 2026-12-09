@@ -1110,6 +1110,15 @@ Billing outlines the current plan in `accent` and has one primary button. The
 verification email takes the Light token values from `tokens.json`
 (`email_theme()`), so it matches the app.
 
+**Teleprompter (#191).** Always dark (`data-theme="dark"` on the page). The
+script is on `prompter-bg` in the `prompter-*` colours; the one control bar,
+More menu and sheets use the Dark theme's surfaces and the app's buttons, with
+Play the only primary and the Mirror toggles marked `aria-pressed`. Sliders
+show "1.0×" and "48 px". Keys are named in tooltips and listed in a Keyboard
+shortcuts sheet, which replaces the on-screen legend. The bar fades three
+seconds into play. The reading typeface is Serif or Sans, saved per device.
+`teleprompter.css` has no literal colours and the page has no inline handlers.
+
 **Project page layout (#186).** Agreed with Kev from a mockup first. The one
 46px top bar now carries the project name, the Live status (a dot and a word
 in `muted`) and the tools: Script, Timeline and Panel toggles, Teleprompter,

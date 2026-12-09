@@ -345,6 +345,22 @@ body {
     accent-color: var(--fc-color-accent);
 }
 
+.form-range::-webkit-slider-thumb {
+    background-color: var(--fc-color-accent);
+}
+
+.form-range::-moz-range-thumb {
+    background-color: var(--fc-color-accent);
+}
+
+.form-range::-webkit-slider-runnable-track {
+    background-color: var(--fc-color-line);
+}
+
+.form-range::-moz-range-track {
+    background-color: var(--fc-color-line);
+}
+
 /* Phones zoom the page when a focused field's text is under 16px */
 @media (hover: none) {
     .form-control,
