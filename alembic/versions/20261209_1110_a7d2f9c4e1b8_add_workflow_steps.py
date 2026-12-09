@@ -3,7 +3,7 @@
 Workflow templates and per-project workflow steps (issue #198).
 
 Revision ID: a7d2f9c4e1b8
-Revises: d6a8c0e2f4b5
+Revises: c5f7b9d1e3a2
 Create Date: 2026-12-09 03:00:00.000000
 
 """
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'a7d2f9c4e1b8'
-down_revision: Union[str, None] = 'd6a8c0e2f4b5'
+down_revision: Union[str, None] = 'c5f7b9d1e3a2'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
