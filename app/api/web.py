@@ -100,3 +100,13 @@ async def teleprompter(request: Request, storyboard_id: int):
         "teleprompter.html",
         {"user": None, "storyboard_id": storyboard_id}
     )
+
+
+@router.get("/storyboards/{storyboard_id}/cuts", response_class=HTMLResponse)
+async def cuts_page(request: Request, storyboard_id: int):
+    """A project's cuts: upload videos for client review (issue #236)."""
+    return templates.TemplateResponse(
+        request,
+        "cuts.html",
+        {"user": None, "storyboard_id": storyboard_id}
+    )

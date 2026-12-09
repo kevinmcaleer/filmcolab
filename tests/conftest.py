@@ -184,3 +184,61 @@ def socket_db(monkeypatch):
     """WebSocket handlers open their own sessions; point them at the test database."""
     from app.api import websocket as websocket_module
     monkeypatch.setattr(websocket_module, "SessionLocal", TestingSessionLocal)
+
+
+# --- Review cuts (epic #252) ---------------------------------------------
+
+@pytest.fixture
+def cut_storage(tmp_path, monkeypatch):
+    """Cut uploads and media in a temporary folder, processed inline (not on the worker thread)."""
+    from config.settings import settings
+    from app.services import cut_processing, media_storage
+
+    monkeypatch.setattr(settings, "CUT_WORK_DIR", str(tmp_path / "work"))
+    storage = media_storage.LocalStorage(tmp_path / "store")
+    media_storage.set_storage(storage)
+    monkeypatch.setattr(
+        cut_processing, "enqueue_cut",
+        lambda cut_id: cut_processing.process_cut(cut_id, TestingSessionLocal),
+    )
+    yield storage
+    media_storage.set_storage(None)
+
+
+@pytest.fixture(scope="session")
+def sample_video(tmp_path_factory):
+    """A 2-second 25 fps MOV with audio and a 01:00:00:00 start timecode, made with ffmpeg."""
+    import shutil
+    import subprocess
+    if shutil.which("ffmpeg") is None:
+        pytest.fail("ffmpeg is needed for the review cut tests: install it (apt-get install ffmpeg)")
+    path = tmp_path_factory.mktemp("video") / "sample cut.mov"
+    subprocess.run([
+        "ffmpeg", "-y", "-v", "error",
+        "-f", "lavfi", "-i", "testsrc=duration=2:size=320x240:rate=25",
+        "-f", "lavfi", "-i", "sine=duration=2",
+        "-timecode", "01:00:00:00", "-c:v", "libx264", "-c:a", "aac", "-shortest", str(path),
+    ], check=True)
+    return path
+
+
+def upload_cut(client, headers, storyboard_id, path, chunk_size=None):
+    """Upload a video in chunks through the API; returns the final cut JSON."""
+    data = path.read_bytes()
+    started = client.post(
+        f"/api/storyboards/{storyboard_id}/cuts",
+        json={"filename": path.name, "size": len(data), "content_type": "video/quicktime"},
+        headers=headers,
+    )
+    assert started.status_code == 201, started.text
+    cut = started.json()
+    step = chunk_size or len(data)
+    for offset in range(0, len(data), step):
+        response = client.put(
+            f"/api/cuts/{cut['id']}/chunks?offset={offset}",
+            content=data[offset:offset + step],
+            headers=headers,
+        )
+        assert response.status_code == 200, response.text
+        cut = response.json()
+    return cut

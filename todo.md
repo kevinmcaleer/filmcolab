@@ -11,6 +11,7 @@
 - [Epic #55: Project organiser & Enhancements](https://github.com/kevinmcaleer/filmcolab/issues/55) - Epic
 - [Epic #194: Adopt the BetterCAD design system](https://github.com/kevinmcaleer/filmcolab/issues/194) - Epic
 - [Epic #212: Run the whole YouTube workflow in FilmColab](https://github.com/kevinmcaleer/filmcolab/issues/212) - Epic
+- [Epic #252: Client video review links](https://github.com/kevinmcaleer/filmcolab/issues/252) - Epic
 
 ---
 
@@ -151,3 +152,10 @@
 - [ ] #209 Production notes, cast, props and locations for the current shot
 - [ ] #210 Timeline tab that follows the Final Cut playhead
 - [ ] #211 Comments at the playhead, dragged to the timeline as markers
+
+## Epic #252: Client video review links
+- [x] #236 Upload a cut and make a web proxy, poster and filmstrip
+- [ ] #237 Review link for a client: expiry, password, revoke, name and email
+- [ ] #238 Review player with frame stepping, timecode and J/K/L
+- [ ] #239 Notes at a frame or over a range, with a type
+- [ ] #240–#251 Drawing, markers, editor overlay, replies, email, versions, approvals, reviewers, watermark, views, storyboard markers, storage

@@ -291,6 +291,21 @@ Three subscription levels managed through Stripe:
 - **Premium**: Multiple storyboards, up to 1000 cards
 - **Pro**: Unlimited storyboards and cards, advanced features
 
+Review Cuts
+-----------
+
+Upload an edit to a project to send to a client for review (epic #252). Open
+**Cuts** on the project's bar and choose **Upload a cut**: MP4 and MOV files
+work, ProRes included, up to 20 GB. The file goes up in 50 MB parts; if the
+connection drops, pick the same file again and the upload carries on where it
+stopped.
+
+FilmColab then makes a copy that plays in any browser (H.264 at the original
+frame rate, at most 1080p), a poster frame and a filmstrip for the scrub bar,
+and reads the frame rate, length and start timecode. The cut shows its
+progress while this runs. Owners and editors upload, rename and delete cuts;
+viewers can watch them.
+
 Placeholder Images
 ------------------
 

@@ -37,3 +37,11 @@ def test_existing_database_is_upgraded(engine, alembic_calls):
 def test_alembic_config_points_at_the_project_ini():
     assert database_setup.alembic_config().config_file_name.endswith("alembic.ini")
     assert database_setup.ALEMBIC_INI.exists()
+
+
+def test_migrations_have_one_head():
+    """Two branches that each add a migration after the same revision leave two heads, and `upgrade head` fails."""
+    from alembic.script import ScriptDirectory
+    from app.services.database_setup import alembic_config
+    heads = ScriptDirectory.from_config(alembic_config()).get_heads()
+    assert len(heads) == 1, f"Alembic has several heads: {heads}. Point one migration's down_revision at the other."

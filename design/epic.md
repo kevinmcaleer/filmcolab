@@ -1189,3 +1189,38 @@ series as tags, "8m 0s planned, publish by Dec 20, 2026", and the topic tags.
 Above the tiles, Format, Series and Tag filters list only the values the loaded
 projects use and narrow the tiles in the selected folder.
 
+# Client video reviewer (epic #252)
+
+**Cuts (#236).** A cut is a video uploaded to a project (`cuts` table). The
+browser starts an upload with `POST /api/storyboards/{id}/cuts` (name and
+size), then sends the file in chunks of `CUT_CHUNK_SIZE` (50 MB, under the
+100 MB request limit of Cloudflare tunnels) with
+`PUT /api/cuts/{id}/chunks?offset=N`. A chunk must start at the cut's
+`received_bytes`; otherwise the answer is 409 with `received_bytes`, so a
+dropped upload carries on from there. The page remembers which cut a file
+belongs to in `localStorage` (`fc-cut-uploads`, keyed by project, name, size
+and date), so picking the same file again resumes it.
+
+When the last byte arrives the cut is `processing` and goes to one background
+thread (`app/services/cut_processing.py`), never the request loop, because the
+app runs one uvicorn worker. ffprobe reads the frame rate (as a fraction, such
+as 30000/1001), frame count, size and start timecode (from the timecode track
+or tags, else 00:00:00:00). ffmpeg then makes an H.264/AAC MP4 proxy at the
+source frame rate and at most 1080 lines, with `+faststart`, writing progress to
+the cut; a poster JPEG at 10% of the length; and a filmstrip JPEG, one row of
+up to 100 frames 160px wide spaced `filmstrip_interval` seconds apart. Cuts
+left `processing` when the app stopped are queued again at start-up. A file
+ffmpeg can't read is marked `failed` with a message to show.
+
+Files go to the media storage (`app/services/media_storage.py`) under
+`projects/{project}/cuts/{cut}/`: the uploads volume by default, or an S3
+bucket such as Cloudflare R2 with `MEDIA_STORAGE=s3`. Media URLs
+(`/api/cuts/{id}/media/proxy|poster|filmstrip`) carry a media token, a JWT
+scoped to one cut for `MEDIA_URL_HOURS`, because `<video>` can't send an
+Authorization header; full API endpoints refuse it. Local files are served
+with range requests; with a bucket the app redirects to a presigned URL, so
+the video comes straight from the bucket.
+
+Owners and editors upload, rename and delete cuts; viewers can list and play
+them. The page is `/storyboards/{id}/cuts`, linked as **Cuts** on the
+project's bar.

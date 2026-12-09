@@ -1,0 +1,78 @@
+/* A project's cuts (issue #236): a list of videos with their status */
+.cuts-back {
+    margin: 0 0 var(--fc-space-4);
+    font-size: var(--fc-type-ui-size);
+}
+
+.cuts-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--fc-space-8);
+    margin-bottom: var(--fc-space-8);
+}
+
+.cuts-head .page-title {
+    margin: 0;
+}
+
+.cut-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fc-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cut-row {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-8);
+    padding: var(--fc-space-6);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-bar);
+}
+
+.cut-thumb {
+    flex: none;
+    width: 128px;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--fc-radius-sm);
+    background: var(--fc-color-thumb-bg);
+    color: var(--fc-color-thumb-ink);
+    object-fit: cover;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--fc-type-page-title-size);
+}
+
+.cut-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.cut-title {
+    display: block;
+    font-weight: var(--fc-type-ui-strong-weight);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cut-status {
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.cut-status-failed {
+    color: var(--fc-color-danger);
+}
+
+@media (max-width: 575.98px) {
+    .cut-thumb {
+        width: 88px;
+    }
+}
