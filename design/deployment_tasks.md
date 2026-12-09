@@ -90,3 +90,4 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
   Review emails need the existing `MAIL_*` settings; without them the dialog
   only offers Copy. Set `APP_BASE_URL` to the public address, because links
   are built from it.
+- Migration `f2c6d8e0b4a5` adds `video_notes` (#239). No new settings.
