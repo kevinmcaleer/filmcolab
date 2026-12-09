@@ -27,6 +27,8 @@ from app.api.teleprompter import router as teleprompter_router
 from app.api.folders import router as folders_router
 from app.api.whats_new import router as whats_new_router
 from app.api.cuts import router as cuts_router
+from app.api.review_links import router as review_links_router
+from app.api.video_notes import router as video_notes_router
 from app.mcp_server.http import mcp_endpoint
 
 # Configure logging
@@ -98,6 +100,8 @@ app.include_router(teleprompter_router, prefix="/api")
 app.include_router(folders_router, prefix="/api")
 app.include_router(whats_new_router, prefix="/api")
 app.include_router(cuts_router, prefix="/api")
+app.include_router(review_links_router, prefix="/api")
+app.include_router(video_notes_router, prefix="/api")
 
 # MCP server for agents (Issue #80), ahead of the page routes
 mcp_endpoint.attach(app)

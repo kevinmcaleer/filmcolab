@@ -1240,3 +1240,75 @@ the video comes straight from the bucket.
 Owners and editors upload, rename and delete cuts; viewers can list and play
 them. The page is `/storyboards/{id}/cuts`, linked as **Cuts** on the
 project's bar.
+
+**Review links (#237).** A review link (`review_links`) opens one cut for
+people without an account. Its 43-character token is the credential, made
+the same way as account invitations in PR #140. Owners and editors make links
+from **Share for review** on a ready cut, with a label, an expiry (7, 30 or
+90 days, or none), and a password (bcrypt, like account passwords), and can
+copy, email (when SMTP is set) or turn off each one. Turning a link off keeps
+its notes.
+
+`/review/{token}` is the guest page. `GET /api/review/{token}` shows only the
+cut's title and whether a password is needed until the guest joins with
+`POST /api/review/{token}/join` (name, email, password). That makes or
+updates a `guest_reviewers` row for the link (one per email) and sets the
+`fc_review_{link id}` cookie (HttpOnly, SameSite=Lax, Secure on https) holding
+its session token. After that the same GET returns the cut with media URLs.
+`get_guest_reviewer` in `app/api/review_links.py` is the dependency for later
+guest endpoints. It answers 404 for an unknown token, 410 with a message for
+a turned-off or expired link, and 401 without the cookie. A guest has no
+login token, so every other API refuses them. Because the link is the
+credential, anyone with it who types a reviewer's email takes over that
+reviewer's session on that link. Guest endpoints are rate limited per client
+address in process memory (`app/services/rate_limit.py`): 120 a minute, and
+10 joins a minute against password guessing.
+
+**Review player (#238).** `app/static/js/review_player.js` is one module
+for the client page (`/review/{token}`) and the editor's cut page
+(`/cuts/{id}`, linked from each ready cut). `createReviewPlayer(container,
+cut)` builds the video, scrub bar and control bar from the cut's API
+response and returns an object with `frame`, `seekToFrame`, `pause`,
+`on('frame', fn)`, `scrubMarks` (a layer on the scrub bar for #239's notes)
+and `destroy`.
+
+Frames count from 0 at the start of the proxy, which has the source's frame
+rate, so frame N of the proxy is frame N of the original. The frame on
+screen is `floor(currentTime × fps)`, and seeking goes to the middle of a
+frame. Pausing settles on a whole frame. Timecode adds the file's start
+timecode and is drop-frame when that timecode has a ";" (2 frames a minute
+at 29.97, 4 at 59.94, none every tenth minute). Keys: Space play/pause, K
+pause, L forward and faster (1, 2, 4, 8×), J backwards and faster (browsers
+can't play backwards, so the player steps back on a timer with the sound
+off), Left/Right or , and . one frame, Shift with an arrow one second,
+Home/End, F full screen, M mute. Keys are ignored while typing in a field.
+Hovering the scrub bar with a mouse shows the filmstrip tile for that time
+(`floor(seconds / filmstrip_interval)`) and its timecode; on touch, dragging
+shows it. Below 768px buttons are 44px and the volume slider is hidden (#227).
+
+**Notes on a cut and the video anchor (#239).** A note (`video_notes`) is
+pinned by the *video anchor*: `cut_id`, `start_frame` and `end_frame`,
+frames from 0 at the start of the cut at its own frame rate, with
+`end_frame` inclusive or null for a single frame (a range of one frame is
+saved as a frame note). Timecode is never stored: it is the cut's start
+timecode plus the frame, so it can't drift. `VideoAnchor` in
+`app/api/video_note_schemas.py` validates it; anything else pinned to a
+moment in a cut (the Final Cut companion's playhead comments in #211,
+markers in #241) should use the same three fields.
+
+A note has a type (`general`, `blur`, `cut`, `audio`, `colour`, `text`), each
+with an icon and one of the scene colours, and an author: a project member
+(`user_id`) or a guest reviewer (`guest_reviewer_id`), with the name and
+email copied onto the note so it keeps its author if the reviewer row goes.
+Members use `/api/cuts/{id}/notes` (anyone on the project can read and add;
+the author, an owner or an editor can delete). Guests use
+`/api/review/{token}/notes` through `get_guest_reviewer`: they see every
+note on the cut with names but no emails, and delete only their own. A
+turned-off link stops a guest adding notes but keeps what they wrote.
+
+`app/static/js/video_notes.js` draws the composer, the list and the scrub
+bar marks beside the player on both pages. C pauses and puts the cursor in
+the note box; I and O set in and out points, and with either set the note
+covers the range between them (or between the point and the playhead).
+Ctrl or Cmd+Enter adds the note. The list is in time order, the notes under
+the playhead are highlighted, and clicking one pauses on its first frame.

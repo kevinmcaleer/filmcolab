@@ -155,7 +155,7 @@
 
 ## Epic #252: Client video review links
 - [x] #236 Upload a cut and make a web proxy, poster and filmstrip
-- [ ] #237 Review link for a client: expiry, password, revoke, name and email
-- [ ] #238 Review player with frame stepping, timecode and J/K/L
-- [ ] #239 Notes at a frame or over a range, with a type
+- [x] #237 Review link for a client: expiry, password, revoke, name and email
+- [x] #238 Review player with frame stepping, timecode and J/K/L
+- [x] #239 Notes at a frame or over a range, with a type
 - [ ] #240–#251 Drawing, markers, editor overlay, replies, email, versions, approvals, reviewers, watermark, views, storyboard markers, storage

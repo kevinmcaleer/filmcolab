@@ -306,6 +306,41 @@ and reads the frame rate, length and start timecode. The cut shows its
 progress while this runs. Owners and editors upload, rename and delete cuts;
 viewers can watch them.
 
+To send a cut to a client, choose **Share for review** from the cut's menu.
+Each link can say who it is for, work for 7, 30 or 90 days or until you turn
+it off, and have a password. Copy it, or email it when the server can send
+mail. The dialog shows who has opened each link. A client opens the link,
+gives their name and email once (and the password, if there is one), and is
+remembered on that browser. They see only that cut, nothing else in the
+project. **Turn off** stops a link at once; anyone who opens it afterwards is
+told it was turned off.
+
+Click a ready cut to watch it in the review player; clients get the same
+player. It shows timecode from the file's own start timecode (drop-frame for
+29.97 and 59.94 when the file uses it) and has these keys:
+
+- **Space** plays and pauses; **K** pauses.
+- **L** plays forward, faster with each press (1×, 2×, 4×, 8×); **J** plays
+  backwards the same way.
+- **Left** and **Right** arrows (or **,** and **.**) step one frame; with
+  **Shift** they jump one second. **Home** and **End** go to the start and end.
+- **F** is full screen and **M** mutes.
+
+Point at the scrub bar to see a frame from that moment. Speed goes from 0.5×
+to 2×. On phones and tablets the buttons are larger and you drag the scrub
+bar to move through the cut.
+
+**Notes.** Pause on a frame and press **C** (or click the note box) to leave
+a note there. To note a stretch, such as "remove this section", press **I**
+at its start and **O** at its end first; with only one of them set, the note
+runs from that point to where you are. Choose a type so the editor sees at a
+glance what is asked: Blur, Cut, Audio, Colour, Text or General. **Ctrl+Enter**
+(**Cmd+Enter** on a Mac) adds the note. Notes are listed beside the player in
+the order they come in the cut and marked on the scrub bar in their type's
+colour; click one to go to it. Clients see everyone's notes by name, and the
+project's members also see each reviewer's email. Anyone can delete their
+own notes; owners and editors can delete any.
+
 Placeholder Images
 ------------------
 

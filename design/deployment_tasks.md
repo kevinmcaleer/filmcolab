@@ -86,3 +86,8 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
   `FFMPEG_PATH`, `FFPROBE_PATH`, `MEDIA_URL_HOURS`, `MEDIA_STORAGE`,
   `MEDIA_S3_BUCKET`, `MEDIA_S3_ENDPOINT`, `MEDIA_S3_REGION`,
   `MEDIA_S3_ACCESS_KEY`, `MEDIA_S3_SECRET_KEY`.
+- Migration `e1b5c7d9a3f2` adds `review_links` and `guest_reviewers` (#237).
+  Review emails need the existing `MAIL_*` settings; without them the dialog
+  only offers Copy. Set `APP_BASE_URL` to the public address, because links
+  are built from it.
+- Migration `f2c6d8e0b4a5` adds `video_notes` (#239). No new settings.
