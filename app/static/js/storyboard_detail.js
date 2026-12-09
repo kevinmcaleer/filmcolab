@@ -25,6 +25,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     const narrowTeleprompterLink = document.getElementById('teleprompter-link-narrow');
     if (narrowTeleprompterLink) narrowTeleprompterLink.href = `/storyboards/${storyboardId}/teleprompter`;
+    // Cuts for client review (issue #236)
+    for (const id of ['cuts-link', 'cuts-link-narrow']) {
+        const link = document.getElementById(id);
+        if (link) link.href = `/storyboards/${storyboardId}/cuts`;
+    }
     // On this page the brand leads back to the list of projects
     document.querySelector('.navbar-brand')?.setAttribute('href', '/storyboards');
     restoreWorkspacePrefs();

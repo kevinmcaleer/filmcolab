@@ -43,6 +43,7 @@ class Storyboard(Base):
     exports = relationship("ExportHistory", back_populates="storyboard", cascade="all, delete-orphan")
     comments = relationship("Comment", back_populates="storyboard", cascade="all, delete-orphan")
     teleprompter_pairings = relationship("TeleprompterPairing", back_populates="storyboard", cascade="all, delete-orphan")
+    cuts = relationship("Cut", back_populates="storyboard", cascade="all, delete-orphan")
 
 
 class StoryboardCollaborator(Base):

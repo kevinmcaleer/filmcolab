@@ -70,3 +70,19 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
   `docs/deployment.rst`, "Updating on its own".
 - `/api/health` now returns `{"status": "healthy", "version": "main-<commit>"}`.
 - No new Python dependencies and no migrations.
+
+## Review cuts (epic #252, #236)
+
+- The image now installs `ffmpeg`; rebuild or pull it. `boto3` is a new Python
+  dependency (only used with `MEDIA_STORAGE=s3`).
+- Migration `d8a2f4c6b1e9` adds the `cuts` table; it runs on start.
+- Cuts are kept on the `uploads_data` volume under `cuts/` by default. Large
+  cuts need disk space: each keeps its source file and a proxy.
+- Through a Cloudflare tunnel on a Free, Pro or Business plan, serving lots of
+  video is against Cloudflare's CDN terms. For real client reviews set
+  `MEDIA_STORAGE=s3` with an R2 (or other S3) bucket, so playback comes from
+  presigned bucket URLs and not through the tunnel. See `docs/deployment.rst`.
+- New settings, all optional: `CUT_MAX_SIZE`, `CUT_CHUNK_SIZE`, `CUT_WORK_DIR`,
+  `FFMPEG_PATH`, `FFPROBE_PATH`, `MEDIA_URL_HOURS`, `MEDIA_STORAGE`,
+  `MEDIA_S3_BUCKET`, `MEDIA_S3_ENDPOINT`, `MEDIA_S3_REGION`,
+  `MEDIA_S3_ACCESS_KEY`, `MEDIA_S3_SECRET_KEY`.

@@ -116,6 +116,40 @@ The application connects to PostgreSQL at ``192.168.2.3:5433`` by default.
 
     alembic upgrade head
 
+Review cuts and video storage
+-----------------------------
+
+Cuts uploaded for client review (epic #252) are processed by ``ffmpeg`` in
+the image, on one background thread. They arrive in chunks of
+``CUT_CHUNK_SIZE`` (50 MB by default) because a Cloudflare tunnel refuses
+request bodies over 100 MB, up to ``CUT_MAX_SIZE`` (20 GB) per file.
+
+By default the source, proxy, poster and filmstrip are kept on the uploads
+volume under ``cuts/`` and the app streams the proxy with HTTP range
+requests. Set ``MEDIA_STORAGE=s3`` to keep them in an S3-compatible bucket
+instead; the app then answers each media request with a presigned URL valid
+for ``MEDIA_URL_HOURS``, so the browser plays the video straight from the
+bucket::
+
+    MEDIA_STORAGE=s3
+    MEDIA_S3_BUCKET=filmcolab-cuts
+    MEDIA_S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+    MEDIA_S3_REGION=auto
+    MEDIA_S3_ACCESS_KEY=...
+    MEDIA_S3_SECRET_KEY=...
+
+**Serving video through Cloudflare (checked December 2026).** Cloudflare's
+`Delivering videos with Cloudflare
+<https://developers.cloudflare.com/fundamentals/reference/policies-compliances/delivering-videos-with-cloudflare/>`_
+page says Free, Pro and Business sites may not stream video through the CDN,
+and that this covers Cloudflare Tunnel traffic too; a site that "appears to be
+serving videos or a disproportionate amount of large files" can be
+restricted. Video is allowed through paid products such as Stream, or from a
+grey-clouded (not proxied) host. So with the tunnel, local storage is fine for
+trying the feature, but real client reviews should use ``MEDIA_STORAGE=s3``
+with an R2 bucket (presigned R2 URLs go to ``r2.cloudflarestorage.com``, not
+through the tunnel or the CDN) or another S3 provider.
+
 Production Checklist
 --------------------
 

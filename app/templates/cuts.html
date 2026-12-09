@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Cuts - FilmColab{% endblock %}
+
+{% block body_attrs %} class="app-page" data-storyboard-id="{{ storyboard_id }}"{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='/css/cuts.css') }}?v={{ app_version }}">
+{% endblock %}
+
+{% block content %}
+<div class="page page-wide">
+    <p class="cuts-back"><a href="/storyboards/{{ storyboard_id }}" id="cuts-project-link"><i class="bi bi-arrow-left" aria-hidden="true"></i> <span id="cuts-project-name">Project</span></a></p>
+    <div class="cuts-head">
+        <h1 class="page-title">Cuts</h1>
+        <label class="btn btn-primary editor-only" id="cut-upload-button" hidden>
+            <i class="bi bi-upload" aria-hidden="true"></i> Upload a cut
+            <input type="file" id="cut-file" class="visually-hidden" accept=".mp4,.mov,.m4v,video/mp4,video/quicktime">
+        </label>
+    </div>
+    <p class="page-body">
+        Upload an edit to send to a client for review. FilmColab makes a copy that plays in any browser,
+        so a large ProRes file is fine. If the connection drops, pick the same file again to carry on.
+    </p>
+
+    <div id="cuts-loading" class="text-center my-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading…</span>
+        </div>
+    </div>
+
+    <div class="page-panel cuts-empty" id="cuts-empty" hidden>
+        <p class="page-body">No cuts yet. Upload an MP4 or MOV file to get started.</p>
+    </div>
+
+    <ul class="cut-list" id="cut-list" aria-label="Cuts"></ul>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/cuts.js') }}?v={{ app_version }}"></script>
+{% endblock %}

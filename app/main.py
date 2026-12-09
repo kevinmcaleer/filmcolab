@@ -26,6 +26,7 @@ from app.api.comments import router as comments_router
 from app.api.teleprompter import router as teleprompter_router
 from app.api.folders import router as folders_router
 from app.api.whats_new import router as whats_new_router
+from app.api.cuts import router as cuts_router
 from app.mcp_server.http import mcp_endpoint
 
 # Configure logging
@@ -41,8 +42,22 @@ settings.validate()
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI):
     # The MCP endpoint's session manager lives as long as the app
+    resume_cut_processing()
     async with mcp_endpoint.lifespan():
         yield
+
+
+def resume_cut_processing() -> None:
+    """Pick up review cuts that were being processed when the app stopped."""
+    from app.models import SessionLocal
+    from app.services.cut_processing import resume_unfinished
+    try:
+        with SessionLocal() as db:
+            resumed = resume_unfinished(db)
+        if resumed:
+            logger.info("Resumed processing %s cuts", resumed)
+    except Exception:  # noqa: BLE001 - the app must start even if the table is missing
+        logger.warning("Couldn't check for unfinished cuts", exc_info=True)
 
 
 # Create FastAPI application
@@ -82,6 +97,7 @@ app.include_router(comments_router, prefix="/api")
 app.include_router(teleprompter_router, prefix="/api")
 app.include_router(folders_router, prefix="/api")
 app.include_router(whats_new_router, prefix="/api")
+app.include_router(cuts_router, prefix="/api")
 
 # MCP server for agents (Issue #80), ahead of the page routes
 mcp_endpoint.attach(app)

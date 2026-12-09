@@ -10,6 +10,7 @@
 - [Phase 5: Testing & Deployment](https://github.com/kevinmcaleer/filmcolab/issues/5) - Epic
 - [Epic #55: Project organiser & Enhancements](https://github.com/kevinmcaleer/filmcolab/issues/55) - Epic
 - [Epic #194: Adopt the BetterCAD design system](https://github.com/kevinmcaleer/filmcolab/issues/194) - Epic
+- [Epic #252: Client video review links](https://github.com/kevinmcaleer/filmcolab/issues/252) - Epic
 
 ---
 
@@ -133,3 +134,11 @@
 - [ ] #191 Teleprompter
 - [ ] #192 Accessibility
 - [ ] #193 Component gallery and written rules
+
+
+## Epic #252: Client video review links
+- [x] #236 Upload a cut and make a web proxy, poster and filmstrip
+- [ ] #237 Review link for a client: expiry, password, revoke, name and email
+- [ ] #238 Review player with frame stepping, timecode and J/K/L
+- [ ] #239 Notes at a frame or over a range, with a type
+- [ ] #240–#251 Drawing, markers, editor overlay, replies, email, versions, approvals, reviewers, watermark, views, storyboard markers, storage
