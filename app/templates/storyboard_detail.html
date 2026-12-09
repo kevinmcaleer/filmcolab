@@ -37,6 +37,7 @@
     <span class="bar-tools-sep" aria-hidden="true"></span>
     <div class="bar-actions">
         <a href="" id="teleprompter-link" class="btn btn-light" target="_blank">Teleprompter</a>
+        <a href="" id="cuts-link" class="btn btn-light" title="Upload cuts for client review">Cuts</a>
         <button class="btn btn-light" type="button" onclick="shareStoryboard()">Share</button>
         <div class="dropdown">
             <button class="btn btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Export</button>
@@ -53,6 +54,7 @@
         <ul class="dropdown-menu dropdown-menu-end">
             <!-- Narrow windows: the tools that do not fit on the bar -->
             <li class="bar-more-narrow"><a class="dropdown-item" href="" id="teleprompter-link-narrow" target="_blank"><i class="bi bi-tv"></i> Teleprompter</a></li>
+            <li class="bar-more-narrow"><a class="dropdown-item" href="" id="cuts-link-narrow"><i class="bi bi-camera-reels"></i> Cuts</a></li>
             <li class="bar-more-narrow"><a class="dropdown-item" href="#" onclick="shareStoryboard()"><i class="bi bi-share"></i> Share</a></li>
             <li class="bar-more-narrow"><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Export to Final Cut Pro</a></li>
             <li class="bar-more-narrow"><a class="dropdown-item" href="#" onclick="exportJSON()"><i class="bi bi-filetype-json"></i> Export to JSON</a></li>
@@ -122,7 +124,7 @@
             </div>
         </div>
         <!-- Counts, or the first warning or error from the script -->
-        <div id="status-bar" class="status-bar">
+        <div id="status-bar" class="status-bar" role="status" aria-live="polite">
             <span id="status-bar-text" class="status-bar-text"></span>
         </div>
     </div>
@@ -353,7 +355,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">Edit shot</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form id="card-editor-form">
                 <div class="modal-body">
@@ -446,7 +448,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">Edit character</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form id="character-editor-form" onsubmit="updateCharacter(event)">
                 <div class="modal-body">

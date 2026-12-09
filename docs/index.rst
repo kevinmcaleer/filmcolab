@@ -19,6 +19,7 @@ collaboration through WebSockets and exports to Final Cut Pro XML format.
    database
    deployment
    design_system
+   accessibility
    whats_new
 
 

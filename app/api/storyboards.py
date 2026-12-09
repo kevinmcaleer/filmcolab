@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 from app.models import (
     get_db, User, Account, AccountType, Storyboard,
@@ -282,28 +282,21 @@ async def list_storyboards(
     Returns:
         List of storyboards
     """
-    # Get storyboards owned by user
-    owned_query = db.query(Storyboard).filter(Storyboard.user_id == current_user.id)
-
-    # Get storyboards user collaborates on
+    # Storyboards the user owns or collaborates on, in one query. Not a UNION:
+    # PostgreSQL can't compare json columns (tags), so UNION fails there.
     collab_ids = db.query(StoryboardCollaborator.storyboard_id).filter(
         StoryboardCollaborator.user_id == current_user.id
-    ).subquery()
-
-    collab_query = db.query(Storyboard).filter(Storyboard.id.in_(collab_ids))
+    )
+    all_storyboards = db.query(Storyboard).filter(
+        or_(Storyboard.user_id == current_user.id, Storyboard.id.in_(collab_ids))
+    )
 
     if not include_archived:
-        owned_query = owned_query.filter(Storyboard.archived_at.is_(None))
-        collab_query = collab_query.filter(Storyboard.archived_at.is_(None))
+        all_storyboards = all_storyboards.filter(Storyboard.archived_at.is_(None))
     if video_format:
-        owned_query = owned_query.filter(Storyboard.video_format == video_format)
-        collab_query = collab_query.filter(Storyboard.video_format == video_format)
+        all_storyboards = all_storyboards.filter(Storyboard.video_format == video_format)
     if series:
-        owned_query = owned_query.filter(Storyboard.series == series)
-        collab_query = collab_query.filter(Storyboard.series == series)
-
-    # Combine queries
-    all_storyboards = owned_query.union(collab_query)
+        all_storyboards = all_storyboards.filter(Storyboard.series == series)
 
     # Get total count
     total = all_storyboards.count()

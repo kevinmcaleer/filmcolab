@@ -65,6 +65,23 @@ class Settings:
     # File Upload
     MAX_UPLOAD_SIZE: int = int(os.getenv("MAX_UPLOAD_SIZE", "10485760"))
     UPLOAD_DIR: str = os.getenv("UPLOAD_DIR", "./uploads")
+
+    # Review cuts (epic #252): video uploads, proxies and where they are kept
+    CUT_MAX_SIZE: int = int(os.getenv("CUT_MAX_SIZE", str(20 * 1024 ** 3)))
+    # Chunks stay under the 100 MB request limit of Cloudflare tunnels
+    CUT_CHUNK_SIZE: int = int(os.getenv("CUT_CHUNK_SIZE", str(50 * 1024 ** 2)))
+    CUT_WORK_DIR: str = os.getenv("CUT_WORK_DIR", "")
+    FFMPEG_PATH: str = os.getenv("FFMPEG_PATH", "ffmpeg")
+    FFPROBE_PATH: str = os.getenv("FFPROBE_PATH", "ffprobe")
+    # How long a media URL handed to a browser stays usable
+    MEDIA_URL_HOURS: int = int(os.getenv("MEDIA_URL_HOURS", "6"))
+    # "local" (the uploads volume) or "s3" (S3, Cloudflare R2 or MinIO)
+    MEDIA_STORAGE: str = os.getenv("MEDIA_STORAGE", "local")
+    MEDIA_S3_BUCKET: str = os.getenv("MEDIA_S3_BUCKET", "")
+    MEDIA_S3_ENDPOINT: str = os.getenv("MEDIA_S3_ENDPOINT", "")
+    MEDIA_S3_REGION: str = os.getenv("MEDIA_S3_REGION", "")
+    MEDIA_S3_ACCESS_KEY: str = os.getenv("MEDIA_S3_ACCESS_KEY", "")
+    MEDIA_S3_SECRET_KEY: str = os.getenv("MEDIA_S3_SECRET_KEY", "")
     
     # Logging
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")

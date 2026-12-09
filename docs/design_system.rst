@@ -331,3 +331,28 @@ The verification email cannot read stylesheets or CSS variables, so
 ``email_theme()`` in ``app/services/email.py`` passes the Light token values
 from ``tokens.json`` to the template, which writes them inline. A test fails if
 the email holds a literal colour.
+
+Teleprompter
+------------
+
+The teleprompter is always dark: ``teleprompter.html`` sets
+``data-theme="dark"`` itself and does not follow the reader's theme choice.
+
+- The reading surface is ``prompter-bg`` with the ``prompter-*`` colours for
+  the script, character names, scene headings and the cue line.
+- The one control bar, the More menu and the sheets use the Dark theme's
+  ``bar``, ``line`` and ``ink``, and the app's own buttons from ``theme.css``.
+  Play is the only primary. Mirror and Mirror phones are toggles with
+  ``aria-pressed``. ``teleprompter.css`` holds no literal colour.
+- A slider shows its value with a unit in tabular figures: speed against the
+  usual pace ("1.0×") and size in pixels ("48 px").
+- A tooltip names the key, as "Play (Space)". The full list is the Keyboard
+  shortcuts sheet (the "?" button or the ``?`` key); there is no legend on
+  screen.
+- The bar fades three seconds into play and returns on a mouse move, a click
+  or a key. It stays while a control has keyboard focus, or the menu or a
+  sheet is open.
+- The reading typeface is a choice in the More menu, Serif or Sans, saved on
+  the device with its other preferences. Neither loads a web font.
+- The page has no inline handlers: ``setupControls()`` in ``teleprompter.js``
+  wires every control, and the page still loads no third-party script.

@@ -444,3 +444,44 @@ Table export_history {
     created_at
   }
 }
+
+// Review cuts (epic #252, issue #236): videos uploaded for client review
+Table cuts {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'Deleted with the project']
+  uploaded_by integer [ref: > users.id]
+  title varchar(255) [not null]
+  original_filename varchar(255) [not null]
+  content_type varchar(100) [not null, default: '']
+  status cutstatus [not null, note: 'uploading, processing, ready or failed']
+  progress integer [not null, default: 0, note: 'Percent of the proxy encoded']
+  error text [note: 'Why processing failed, shown to the user']
+  size_bytes bigint [not null]
+  received_bytes bigint [not null, default: 0, note: 'Chunks so far; the next chunk starts here']
+  fps_num integer [note: 'Frame rate as a fraction, e.g. 30000/1001']
+  fps_den integer
+  frame_count integer
+  duration_seconds float
+  start_timecode varchar(16) [note: 'From the file, e.g. 01:00:00:00']
+  width integer
+  height integer
+  source_key varchar(255) [note: 'Media storage keys']
+  proxy_key varchar(255)
+  poster_key varchar(255)
+  filmstrip_key varchar(255)
+  filmstrip_frames integer
+  filmstrip_interval float [note: 'Seconds between filmstrip frames']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+
+  Indexes {
+    storyboard_id
+  }
+}
+
+Enum cutstatus {
+  UPLOADING
+  PROCESSING
+  READY
+  FAILED
+}

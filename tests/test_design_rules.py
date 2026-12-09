@@ -25,9 +25,7 @@ LITERAL_COLOUR = re.compile(
 INLINE_STYLE = re.compile(r"\bstyle\s*=\s*[\"']")
 
 # Literal colours still in each stylesheet. Lower these as files move onto the tokens.
-COLOUR_ALLOWANCE = {
-    "teleprompter.css": 53,
-}
+COLOUR_ALLOWANCE = {}
 
 # Inline style attributes still in each template. The email is sent as one
 # self-contained file, so its styles stay inline.
@@ -184,9 +182,8 @@ def test_text_pairs_hold_contrast(theme, text, ground):
 RETIRED_BUTTON = re.compile(
     r"\bbtn-(?:outline-)?(?:secondary|success|warning|info|dark)\b|\bbtn-outline-(?:primary|light)\b|\bbtn-(?:sm|lg)\b"
 )
-ICON_ONLY = re.compile(r"<(button|a)\b([^>]*)>\s*<i class=\"bi[^\"]*\"></i>\s*</\1>")
-# The teleprompter has its own controls until #191.
-BUTTON_RULES_EXEMPT = {"teleprompter.html", "teleprompter.js"}
+ICON_ONLY = re.compile(r"<(button|a)\b([^>]*)>\s*<i class=\"bi[^\"]*\"[^>]*></i>\s*</\1>")
+BUTTON_RULES_EXEMPT = set()
 
 
 def markup_files():
@@ -297,9 +294,24 @@ def test_account_menu_offers_light_dark_and_system():
     assert re.findall(r'data-theme-choice="(\w+)"', html) == ["light", "dark", "system"]
 
 
-def test_teleprompter_keeps_its_own_dark_surface():
+def test_teleprompter_is_always_dark():
     html = (TEMPLATES / "teleprompter.html").read_text(encoding="utf-8")
-    assert "theme.js" not in html and "data-theme" not in html
+    assert "theme.js" not in html
+    assert '<html lang="en" data-theme="dark" data-bs-theme="dark">' in html
+    css = (STATIC / "css" / "teleprompter.css").read_text(encoding="utf-8")
+    assert "background: var(--fc-color-prompter-bg)" in css
+
+
+def test_teleprompter_has_one_bar_of_app_buttons_and_no_inline_handlers():
+    html = (TEMPLATES / "teleprompter.html").read_text(encoding="utf-8")
+    assert not re.search(r"\son[a-z]+=", html)
+    assert "btn-control" not in html and "shortcuts-hint" not in html
+    assert html.count("btn-primary") == 1
+    for toggle in ("btn-mirror", "btn-mirror-displays", "btn-display-mirror"):
+        assert re.search(rf'id="{toggle}" aria-pressed="(true|false)"', html)
+    # Tooltips name the key
+    for tip in ("Play (Space)", "Mirror this screen (M)", "Fullscreen (F)", "Exit (Esc)"):
+        assert f'title="{tip}"' in html
 
 
 # --- Dialogs (#184) ---------------------------------------------------------
@@ -422,3 +434,37 @@ def test_verification_email_renders_with_the_app_colours():
     assert 'href="https://example.com/verify-email?token=abc&amp;x=1"' in html
     assert "The link works for 7 days." in html
     assert "{{" not in html and "color." not in html
+
+
+# --- Accessibility (#192) -----------------------------------------------------
+
+def test_one_focus_ring_and_one_reduced_motion_rule():
+    css = strip_comments((STATIC / "css" / "theme.css").read_text(encoding="utf-8"))
+    ring = re.search(r":focus-visible\s*\{([^}]*)\}", css).group(1)
+    assert "outline: 2px solid var(--fc-color-accent)" in ring and "outline-offset: 1px" in ring
+    reduced = css[css.index("@media (prefers-reduced-motion: reduce)"):]
+    for rule in ("animation-duration", "transition-duration", "scroll-behavior: auto"):
+        assert rule in reduced[:400]
+
+
+@pytest.mark.parametrize("path", sorted((STATIC / "css").glob("*.css")), ids=lambda p: p.name)
+def test_no_stylesheet_removes_the_focus_ring(path):
+    css = strip_comments(path.read_text(encoding="utf-8"))
+    for selectors, body in re.findall(r"([^{}]+)\{([^}]*)\}", css):
+        if ":focus" in selectors and re.search(r"outline\s*:\s*(none|0)\b", body):
+            assert "border-color" in body or "box-shadow" in body, (
+                f"{path.name}: {selectors.strip()} removes the focus ring and shows nothing in its place"
+            )
+
+
+@pytest.mark.parametrize("path", templates(), ids=lambda p: str(p.relative_to(TEMPLATES)))
+def test_close_buttons_have_a_name(path):
+    for tag in re.findall(r"<button[^>]*\bbtn-close\b[^>]*>", path.read_text(encoding="utf-8")):
+        assert "aria-label=" in tag, f"{path.name}: {tag}"
+
+
+def test_editor_status_is_a_live_region():
+    html = (TEMPLATES / "storyboard_detail.html").read_text(encoding="utf-8")
+    assert re.search(r'id="status-bar"[^>]*role="status"', html)
+    assert re.search(r'id="ws-status"[^>]*role="status"', html)
+    assert 'id="flash-messages" aria-live="polite"' in (TEMPLATES / "base.html").read_text(encoding="utf-8")

@@ -219,11 +219,13 @@ Teleprompter
 
 Full-featured teleprompter mode for reading dialogue during filming:
 
-- White text on black background with Times New Roman font
+- White text on a black background, in a serif or a sans typeface (the **...**
+  menu), with one control bar that fades a few seconds into play
 - Mirror mode for teleprompter hardware, set per device: a phone paired by QR
-  code opens mirrored while the laptop stays unmirrored. **Mirror this screen**
-  flips the current device and **Mirror displays** flips the paired phones
-- Adjustable scroll speed (10-200 px/sec) and font size (24-120px)
+  code opens mirrored while the laptop stays unmirrored. **Mirror** flips the
+  current device and **Mirror phones** flips the paired phones
+- Adjustable scroll speed (0.2× to 4.0× the usual pace) and font size (24-120px)
+- Keys are named in each button's tooltip and listed under **?**
 - Shot selection and navigation
 - Remote control sync via WebSocket for multi-device control
 - Identical line wrapping on every device: the script is laid out in a
@@ -303,6 +305,21 @@ Three subscription levels managed through Stripe:
 - **Free**: Single storyboard, up to 100 cards
 - **Premium**: Multiple storyboards, up to 1000 cards
 - **Pro**: Unlimited storyboards and cards, advanced features
+
+Review Cuts
+-----------
+
+Upload an edit to a project to send to a client for review (epic #252). Open
+**Cuts** on the project's bar and choose **Upload a cut**: MP4 and MOV files
+work, ProRes included, up to 20 GB. The file goes up in 50 MB parts; if the
+connection drops, pick the same file again and the upload carries on where it
+stopped.
+
+FilmColab then makes a copy that plays in any browser (H.264 at the original
+frame rate, at most 1080p), a poster frame and a filmstrip for the scrub bar,
+and reads the frame rate, length and start timecode. The cut shows its
+progress while this runs. Owners and editors upload, rename and delete cuts;
+viewers can watch them.
 
 Placeholder Images
 ------------------

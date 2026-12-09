@@ -71,6 +71,33 @@ body {
     outline-offset: 1px;
 }
 
+/* Bootstrap draws its own focus shadow on fields and buttons: the ring replaces it */
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible,
+.form-range:focus-visible,
+.btn-close:focus-visible,
+.dropdown-item:focus-visible,
+.nav-link:focus-visible {
+    outline: 2px solid var(--fc-color-accent);
+    outline-offset: 1px;
+    box-shadow: none;
+}
+
+/* Reduced motion: nothing slides, fades or scrolls smoothly. The durations
+   are near zero, not none, so code waiting for a transition to end still runs. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
 /* --- Text and background utilities --------------------------------------- */
 .text-muted {
     color: var(--fc-color-muted) !important;
@@ -343,6 +370,22 @@ body {
 
 .form-range {
     accent-color: var(--fc-color-accent);
+}
+
+.form-range::-webkit-slider-thumb {
+    background-color: var(--fc-color-accent);
+}
+
+.form-range::-moz-range-thumb {
+    background-color: var(--fc-color-accent);
+}
+
+.form-range::-webkit-slider-runnable-track {
+    background-color: var(--fc-color-line);
+}
+
+.form-range::-moz-range-track {
+    background-color: var(--fc-color-line);
 }
 
 /* Phones zoom the page when a focused field's text is under 16px */

@@ -136,14 +136,14 @@ describe('applyRemoteControl', () => {
         window.applyRemoteControl('speed', 120);
         assert.equal(window.eval('scrollSpeed'), 120);
         assert.equal(doc.getElementById('speed-slider').value, '120');
-        assert.equal(doc.getElementById('speed-value').textContent, '120');
+        assert.equal(doc.getElementById('speed-value').textContent, '2.4×');
     });
 
     test('fontSize updates state, slider and CSS variable', () => {
         window.applyRemoteControl('fontSize', 72);
         assert.equal(window.eval('fontSize'), 72);
         assert.equal(doc.getElementById('font-slider').value, '72');
-        assert.equal(doc.getElementById('font-value').textContent, '72px');
+        assert.equal(doc.getElementById('font-value').textContent, '72 px');
         assert.equal(doc.documentElement.style.getPropertyValue('--font-size'), '72');
     });
 
@@ -509,7 +509,7 @@ describe('joining a room', () => {
         window.localStorage.setItem('teleprompter_prefs_42', JSON.stringify({ scrollSpeed: 30, fontSize: 40, selectedShotIndex: 0 }));
         await window.applyTeleprompterState({ speed: 90, fontSize: 72, shot: 'all' });
         const saved = JSON.parse(window.localStorage.getItem('teleprompter_prefs_42'));
-        assert.deepEqual(saved, { scrollSpeed: 90, fontSize: 72, selectedShotIndex: -1, mirror: false });
+        assert.deepEqual(saved, { scrollSpeed: 90, fontSize: 72, selectedShotIndex: -1, mirror: false, face: 'serif' });
     });
 
     test('the first device seeds an empty room with its own preferences', async () => {
@@ -1122,5 +1122,137 @@ describe('reloading the script after an edit', () => {
         const places = socket.sent.filter(m => m.type === 'place');
         assert.deepEqual(places.map(m => m.shot), [2]);
         assert.equal(places[0].cue, null, 'a reload keeps an offset, so there is no line to seek to');
+    });
+});
+
+describe('control bar', () => {
+    async function open() {
+        const window = await loadTeleprompter();
+        window.setupControls();
+        window.setupKeyboardShortcuts();
+        window.connectWebSocket();
+        return { window, doc: window.document, socket: FakeWebSocket.last };
+    }
+    const key = (window, name) =>
+        window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: name, bubbles: true }));
+
+    test('the page has no inline handlers and every button says what it is', async () => {
+        const html = fs.readFileSync(path.join(__dirname, '../../app/templates/teleprompter.html'), 'utf8');
+        assert.doesNotMatch(html, /\son[a-z]+=/);
+        const { doc } = await open();
+        for (const button of doc.querySelectorAll('button, a.btn')) {
+            assert.ok(button.textContent.trim() || button.getAttribute('aria-label'), button.id);
+        }
+        assert.equal(doc.querySelectorAll('.btn-primary').length, 1, 'Play is the only primary');
+        assert.equal(doc.querySelector('.btn-primary').id, 'btn-play');
+    });
+
+    test('Play is wired by script and names its shortcut', async () => {
+        const { window, doc, socket } = await open();
+        const play = doc.getElementById('btn-play');
+        assert.equal(play.title, 'Play (Space)');
+        play.click();
+        assert.equal(window.eval('isPlaying'), true);
+        assert.equal(play.title, 'Pause (Space)');
+        assert.equal(play.querySelector('span').textContent, 'Pause');
+        assert.deepEqual(socket.sent.map(m => [m.control, m.value]), [['play', true]]);
+        window.setPlaying(false);
+        window.clearTimeout(window.eval('mouseTimeout'));
+    });
+
+    test('sliders show their value with a unit', async () => {
+        const { window, doc } = await open();
+        const speed = doc.getElementById('speed-slider');
+        speed.value = '75';
+        speed.dispatchEvent(new window.Event('input', { bubbles: true }));
+        assert.equal(doc.getElementById('speed-value').textContent, '1.5×');
+        assert.equal(window.speedText(50), '1.0×');
+        assert.equal(window.fontSizeText(48), '48 px');
+    });
+
+    test('mirror toggles say whether they are pressed', async () => {
+        const { doc } = await open();
+        const mirror = doc.getElementById('btn-mirror');
+        const phones = doc.getElementById('btn-mirror-displays');
+        assert.equal(mirror.getAttribute('aria-pressed'), 'false');
+        assert.equal(phones.getAttribute('aria-pressed'), 'true');
+        mirror.click();
+        phones.click();
+        assert.equal(mirror.getAttribute('aria-pressed'), 'true');
+        assert.equal(phones.getAttribute('aria-pressed'), 'false');
+    });
+
+    test('the reading typeface is a saved choice between serif and sans', async () => {
+        const { window, doc } = await open();
+        assert.ok(doc.body.classList.contains('face-serif'));
+        doc.querySelector('[data-face="sans"]').click();
+        assert.ok(doc.body.classList.contains('face-sans'));
+        assert.ok(!doc.body.classList.contains('face-serif'));
+        assert.equal(doc.querySelector('[data-face="sans"]').getAttribute('aria-pressed'), 'true');
+        assert.equal(doc.querySelector('[data-face="serif"]').getAttribute('aria-pressed'), 'false');
+        assert.equal(JSON.parse(window.localStorage.getItem('teleprompter_prefs_42')).face, 'sans');
+
+        const again = await loadTeleprompter();
+        again.localStorage.setItem('teleprompter_prefs_42', JSON.stringify({ face: 'sans' }));
+        again.loadUserPreferences();
+        assert.ok(again.document.body.classList.contains('face-sans'));
+    });
+
+    test('the More menu opens, and Esc closes it without leaving the page', async () => {
+        const { window, doc } = await open();
+        const more = doc.getElementById('btn-more');
+        const menu = doc.getElementById('more-menu');
+        more.click();
+        assert.equal(menu.hidden, false);
+        assert.equal(more.getAttribute('aria-expanded'), 'true');
+        key(window, 'Escape');
+        assert.equal(menu.hidden, true);
+        assert.equal(more.getAttribute('aria-expanded'), 'false');
+        assert.equal(window.location.pathname, '/');
+    });
+
+    test('a click outside the More menu closes it', async () => {
+        const { doc } = await open();
+        doc.getElementById('btn-more').click();
+        doc.getElementById('teleprompter-container').click();
+        assert.equal(doc.getElementById('more-menu').hidden, true);
+    });
+
+    test('? opens the shortcuts sheet, which holds the keys until it is closed', async () => {
+        const { window, doc } = await open();
+        const sheet = doc.getElementById('shortcuts-sheet');
+        key(window, '?');
+        assert.ok(sheet.classList.contains('visible'));
+        key(window, ' ');
+        assert.equal(window.eval('isPlaying'), false, 'Space does not play behind the sheet');
+        key(window, 'Escape');
+        assert.ok(!sheet.classList.contains('visible'));
+        doc.getElementById('btn-shortcuts').click();
+        assert.ok(sheet.classList.contains('visible'));
+        doc.getElementById('btn-shortcuts-close').click();
+        assert.ok(!sheet.classList.contains('visible'));
+    });
+
+    test('the bar stays while playing if its menu is open, and fades otherwise', async () => {
+        const { window, doc } = await open();
+        const bar = doc.getElementById('controls-panel');
+        window.eval('isPlaying = true');
+        doc.getElementById('btn-more').click();
+        window.hideControls();
+        assert.ok(bar.classList.contains('visible'));
+        window.setMoreMenuOpen(false);
+        window.hideControls();
+        assert.ok(!bar.classList.contains('visible'));
+        assert.ok(!doc.body.classList.contains('show-cursor'));
+        window.showControls();
+        assert.ok(bar.classList.contains('visible'));
+    });
+
+    test('the first and last shot switch off Previous and Next', async () => {
+        const { window, doc } = await open();
+        window.eval(`allShots = [1, 2].map(n => ({ id: n, title: 'Shot ' + n, sceneTitle: 'S', markdown_content: '' }));
+            selectedShotIndex = 0; updateNavButtons();`);
+        assert.equal(doc.getElementById('btn-prev-shot').disabled, true);
+        assert.equal(doc.getElementById('btn-next-shot').disabled, false);
     });
 });
