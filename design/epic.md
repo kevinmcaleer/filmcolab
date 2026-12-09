@@ -1507,6 +1507,22 @@ line with a search box. A note being typed survives the playhead moving.
 `Props:` and `Locations:`, and its `Script:` preview leaves comments out.
 The shoot list shows notes under the script lines.
 
+## Companion timeline that follows Final Cut (issue #210)
+
+The companion's Timeline tab draws a strip with one button per shot,
+`flex-grow` set from its length (by script, so templates keep no inline
+styles), coloured with the scene colour classes and solid once filmed or
+edited; the current block is outlined and a playhead line is placed at
+`playhead / total` (`placeStripPlayhead`, also called from `renderTime`, so
+it follows `setPlayhead` from the host without a redraw). A click calls
+`seekToShot`, which reaches Final Cut through `onSeek` and the
+`webkit.messageHandlers.filmcolab` seek message (#208). Scenes show their
+planned length; planned against actual waits for FCPXML import (#154), and
+the tab says so. Each row has the shot's status: a select for owners and
+editors (`setCompanionShotStatus`, optimistic, back with a message on
+refusal), text for viewers. #170's timeline component is not built, so the
+strip is the companion's own.
+
 # Client video reviewer (epic #252)
 
 **Cuts (#236).** A cut is a video uploaded to a project (`cuts` table). The

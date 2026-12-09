@@ -329,3 +329,80 @@
     font-family: var(--fc-font-mono);
     font-size: var(--fc-type-small-size);
 }
+
+/* Timeline blocks (issue #210): one block per shot, sized by its length */
+.companion-strip {
+    position: relative;
+    display: flex;
+    gap: 1px;
+    height: 36px;
+    margin-bottom: var(--fc-space-2);
+}
+
+.companion-block {
+    flex: 1 1 0;
+    min-width: 2px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--fc-radius-sm);
+    background: color-mix(in srgb, var(--scene) 45%, transparent);
+}
+
+.companion-block.is-filmed,
+.companion-block.is-edited {
+    background: var(--scene);
+}
+
+.companion-block.current {
+    outline: 2px solid var(--fc-color-ink);
+    outline-offset: 1px;
+}
+
+.companion-strip-playhead {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 2px;
+    background: var(--fc-color-playhead);
+    pointer-events: none;
+}
+
+.companion-hint {
+    margin-bottom: var(--fc-space-4);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.companion-scene-length {
+    margin-left: var(--fc-space-2);
+    color: var(--fc-color-muted);
+    font-weight: var(--fc-type-ui-weight);
+}
+
+.companion-timeline-row {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+}
+
+.companion-timeline-row .companion-timeline-shot {
+    flex: 1;
+    min-width: 0;
+}
+
+.companion-status-select {
+    flex: none;
+    width: auto;
+    font-size: var(--fc-type-small-size);
+}
+
+.companion-status {
+    flex: none;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.companion-status.is-filmed,
+.companion-status.is-edited {
+    color: var(--fc-color-accent);
+}

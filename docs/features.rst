@@ -277,7 +277,13 @@ beside Final Cut Pro or an iPad on the desk.
   the shoot list), and any note cards in its scene; then the project notes,
   with a search box. Owners and editors add a note to the current shot from
   the panel: it is saved as a ``// Note:`` line, so the editor shows it too.
-  **Timeline** lists every shot with its start time; click one to go there.
+  **Timeline** draws every shot as a block sized by its length, coloured by
+  scene, with the playhead over it; filmed and edited shots are solid. Click a
+  block or a shot in the list below to move there (inside Final Cut Pro the
+  extension moves Final Cut's playhead too). Each scene shows its planned
+  length; actual lengths will show once an edited timeline can be imported.
+  Owners and editors change a shot's status (planned, filmed, edited) from
+  the list.
   **Comments** lists open comments, those quoting the current shot first.
 - It updates live as the project changes. Apart from adding notes it edits
   nothing, so it suits viewers too.
