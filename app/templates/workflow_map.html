@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Workflow map - FilmColab{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='/css/workflow_map.css') }}?v={{ app_version }}">
+{% endblock %}
+
+{% block content %}
+<!-- One project's workflow map (issue #198): every step, left to right by stage -->
+<div class="wmap" id="wmap" data-storyboard-id="{{ storyboard_id }}">
+    <div class="wmap-header">
+        <div>
+            <a class="wmap-project" id="wmap-project" href="/storyboards/{{ storyboard_id }}">Loading…</a>
+            <p class="wmap-summary" id="wmap-summary" role="status"></p>
+        </div>
+        <a class="btn btn-light" href="/workflow#steps"><i class="bi bi-list-check" aria-hidden="true"></i> Steps for new projects</a>
+    </div>
+    <p class="wmap-hint" id="wmap-hint" hidden></p>
+    <ol class="wmap-stages list-unstyled" id="wmap-stages"></ol>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/workflow_map.js') }}?v={{ app_version }}"></script>
+{% endblock %}

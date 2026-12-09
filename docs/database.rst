@@ -24,6 +24,8 @@ Storyboards
 - **storyboard_invitations**: Single-use, expiring invitation links for people without an account; accepting one creates a collaborator row
 - **published_videos**: The YouTube videos a project became (video id, kind, main flag, title, thumbnail, publish date, length)
 - **project_stage_changes**: Each move of a project between workflow stages, with who and when
+- **workflow_templates**: A user's own list of workflow steps for new projects (none: the default steps)
+- **project_steps**: Each project's workflow steps, copied from the template, with status, who did it, when, a link and a note
 
 Cards
 ~~~~~

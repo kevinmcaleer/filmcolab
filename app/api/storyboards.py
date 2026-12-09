@@ -10,9 +10,10 @@ from sqlalchemy import func, or_
 
 from app.models import (
     get_db, User, Account, AccountType, Storyboard,
-    StoryboardCollaborator, CollaborationRole, Card, CardType, PublishedVideo, ProjectStageChange
+    StoryboardCollaborator, CollaborationRole, Card, CardType, PublishedVideo, ProjectStageChange, ProjectStep
 )
 from app.services.youtube import watch_url
+from app.services.workflow_steps import FINISHED_STATUSES, ensure_project_steps, visible_steps
 from app.api.storyboard_schemas import (
     StoryboardCreate, StoryboardUpdate, StoryboardResponse,
     StoryboardListResponse,
@@ -167,6 +168,19 @@ def add_tile_summaries(responses: List[StoryboardResponse], db: Session) -> None
     for response in responses:
         response.scene_shots = list(scene_shots[response.id].values())
     add_main_videos(by_id, db)
+    add_step_progress(by_id, db)
+
+
+def add_step_progress(by_id: dict, db: Session) -> None:
+    """Steps finished and steps shown on each project's workflow map (issue #198), in one query."""
+    steps = {}
+    for row in db.query(ProjectStep.storyboard_id, ProjectStep.kind, ProjectStep.status).filter(
+            ProjectStep.storyboard_id.in_(by_id)):
+        steps.setdefault(row.storyboard_id, []).append(row)
+    for storyboard_id, rows in steps.items():
+        shown = visible_steps(rows)
+        by_id[storyboard_id].steps_total = len(shown)
+        by_id[storyboard_id].steps_done = sum(row.status in FINISHED_STATUSES for row in shown)
 
 
 def add_main_videos(by_id: dict, db: Session) -> None:
@@ -271,6 +285,8 @@ async def create_storyboard(
     db.flush()
     db.add(ProjectStageChange(storyboard_id=storyboard.id, from_stage=None, to_stage=storyboard.stage,
                               changed_by=current_user.id))
+    # The project keeps the steps of the template it started with (issue #198)
+    ensure_project_steps(storyboard, db)
     db.commit()
     db.refresh(storyboard)
     

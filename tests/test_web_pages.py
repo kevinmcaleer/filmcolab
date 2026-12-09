@@ -24,6 +24,7 @@ PAGE_URLS = [
     "/invite/abc123",
     "/workflow",
     "/storyboards/56/shoot",
+    "/storyboards/56/workflow",
 ]
 
 
