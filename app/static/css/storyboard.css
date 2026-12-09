@@ -851,7 +851,9 @@
 }
 
 .storyboard-card:hover .card-edit-btn,
-.storyboard-card:hover .card-delete-btn {
+.storyboard-card:hover .card-delete-btn,
+.storyboard-card:focus-within .card-edit-btn,
+.storyboard-card:focus-within .card-delete-btn {
     opacity: 1;
 }
 
@@ -1174,7 +1176,8 @@
     transition: opacity 0.15s;
 }
 
-.character-item:hover .character-actions {
+.character-item:hover .character-actions,
+.character-item:focus-within .character-actions {
     opacity: 1;
 }
 
@@ -1289,8 +1292,19 @@
     transition: opacity 0.15s;
 }
 
-.comment-item:hover .comment-actions {
+.comment-item:hover .comment-actions,
+.comment-item:focus-within .comment-actions {
     opacity: 1;
+}
+
+/* A touch screen has no hover, so actions that wait for one are always shown */
+@media (hover: none) {
+    .card-edit-btn,
+    .card-delete-btn,
+    .character-actions,
+    .comment-actions {
+        opacity: 1;
+    }
 }
 
 /* Commented passages in the script editor's highlight backdrop. Only colour:
@@ -1714,9 +1728,9 @@
     line-height: 1.2;
 }
 
+/* Full strength: faded text on a scene colour drops under 4.5:1 */
 .timeline-segment-meta {
     font-size: var(--fc-type-micro-size);
-    opacity: 0.8;
     white-space: nowrap;
 }
 
