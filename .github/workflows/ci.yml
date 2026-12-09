@@ -16,6 +16,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: uv venv && uv pip install -r requirements.txt
       - run: uv run --no-project pytest -q
+    timeout-minutes: 15
 
   javascript:
     runs-on: ubuntu-latest
@@ -27,6 +28,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+
   accessibility:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -34,6 +36,7 @@ jobs:
       DATABASE_URL: sqlite:////tmp/a11y.db
       SECRET_KEY: ci
       JWT_SECRET_KEY: ci
+      DEBUG: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
