@@ -9,6 +9,10 @@
 // out points; with either set, the note covers the range between them (or
 // between the point and the playhead). Notes are listed in the order they
 // come in the cut, marked on the scrub bar, and clicking one goes to it.
+//
+// Clicking the paused picture opens a callout at that spot with the note
+// types and a box for the note; the note then points at that spot, and shows
+// there as a pin and bubble whenever the player is paused on its frames.
 
 const NOTE_TYPES = [
     { value: 'general', label: 'General', icon: 'bi-chat-left-text' },
@@ -50,6 +54,26 @@ function anchorText(player, anchor) {
         : `${start} – ${player.timecode(anchor.end_frame)}`;
 }
 
+// Place a bubble beside a point (pixels in a box): right and below unless that
+// runs off the box, then left or above
+function calloutPlacement(pointX, pointY, boxWidth, boxHeight, bubbleWidth, bubbleHeight, gap = 12) {
+    const right = pointX + gap + bubbleWidth <= boxWidth || pointX < boxWidth / 2;
+    const below = pointY + gap + bubbleHeight <= boxHeight || pointY < boxHeight / 2;
+    return {
+        left: Math.max(0, Math.min(boxWidth - bubbleWidth, right ? pointX + gap : pointX - gap - bubbleWidth)),
+        top: Math.max(0, Math.min(boxHeight - bubbleHeight, below ? pointY + gap : pointY - gap - bubbleHeight)),
+        side: `${below ? 'below' : 'above'}-${right ? 'right' : 'left'}`,
+    };
+}
+
+function noteTypeChoices(name) {
+    return NOTE_TYPES.map((type) => `
+        <label class="note-type-choice note-type-${type.value}">
+            <input type="radio" name="${name}" value="${type.value}" class="visually-hidden" ${type.value === 'general' ? 'checked' : ''}>
+            <i class="bi ${type.icon}" aria-hidden="true"></i> ${type.label}
+        </label>`).join('');
+}
+
 function isTyping(target) {
     return Boolean(target && target.closest && target.closest('input, textarea, select, [contenteditable="true"]'));
 }
@@ -63,13 +87,7 @@ function buildNotesDom(container) {
                 <span class="note-anchor-time"></span>
                 <button type="button" class="btn btn-link note-clear-range" hidden>Clear range</button>
             </div>
-            <div class="note-types" role="radiogroup" aria-label="Note type">
-                ${NOTE_TYPES.map((type) => `
-                    <label class="note-type-choice note-type-${type.value}">
-                        <input type="radio" name="note_type" value="${type.value}" class="visually-hidden" ${type.value === 'general' ? 'checked' : ''}>
-                        <i class="bi ${type.icon}" aria-hidden="true"></i> ${type.label}
-                    </label>`).join('')}
-            </div>
+            <div class="note-types" role="radiogroup" aria-label="Note type">${noteTypeChoices('note_type')}</div>
             <label class="visually-hidden" for="note-content">Note</label>
             <textarea class="form-control note-content" id="note-content" name="content" rows="2" maxlength="5000"
                 placeholder="Add a note at this frame (C)"></textarea>
@@ -121,6 +139,7 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
         els.list.replaceChildren(...notes.map(noteItem));
         renderMarks();
         highlight(player.frame);
+        renderPins();
     }
 
     function noteItem(note) {
@@ -178,7 +197,10 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
             const mark = document.createElement('span');
             mark.className = `note-mark note-type-${note.note_type}`;
             mark.style.left = `${(note.start_frame / last) * 100}%`;
-            if (note.end_frame !== null && note.end_frame !== undefined) {
+            mark.title = `${noteType(note.note_type).label}: ${note.content}`;
+            if (note.end_frame === null || note.end_frame === undefined) {
+                mark.classList.add('note-mark-frame');
+            } else {
                 mark.classList.add('note-mark-range');
                 mark.style.width = `${((note.end_frame - note.start_frame) / last) * 100}%`;
             }
@@ -206,6 +228,11 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
         return notes;
     }
 
+    function reposition() {
+        if (composer) placeBubble(composer.bubble, composer.pin, composer.point);
+        renderPins();
+    }
+
     async function submit(event) {
         event?.preventDefault();
         const content = els.content.value.trim();
@@ -215,15 +242,16 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
             return null;
         }
         setFieldError(els.content, '');
-        const body = {
-            ...currentAnchor(),
-            note_type: els.form.elements.note_type.value,
-            content,
-        };
+        const note = await createNote({ note_type: els.form.elements.note_type.value, content });
+        if (note) els.content.value = '';
+        return note;
+    }
+
+    // Add a note at the current frame (or the in/out range), optionally at a point on the picture
+    async function createNote(fields) {
         try {
-            const note = await api.create(body);
+            const note = await api.create({ ...currentAnchor(), ...fields });
             notes = sortNotes([...notes, note]);
-            els.content.value = '';
             inFrame = null;
             outFrame = null;
             renderAnchor();
@@ -234,6 +262,130 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
             return null;
         }
     }
+
+    // --- Callouts on the picture ---------------------------------------------
+
+    let composer = null; // the open callout for a new note: { element, point }
+
+    function pixelPoint(point) {
+        const rect = player.pictureRect();
+        return { x: rect.left + point.x * rect.width, y: rect.top + point.y * rect.height };
+    }
+
+    function placeBubble(bubble, pin, point) {
+        const { x, y } = pixelPoint(point);
+        pin.style.left = `${x}px`;
+        pin.style.top = `${y}px`;
+        const screen = player.screen.getBoundingClientRect();
+        const place = calloutPlacement(x, y, screen.width, screen.height, bubble.offsetWidth || 260, bubble.offsetHeight || 160);
+        bubble.style.left = `${place.left}px`;
+        bubble.style.top = `${place.top}px`;
+        bubble.dataset.side = place.side;
+    }
+
+    function openComposer(point) {
+        closeComposer();
+        const pin = document.createElement('span');
+        pin.className = 'frame-pin frame-pin-new';
+        pin.setAttribute('aria-hidden', 'true');
+        const bubble = document.createElement('form');
+        bubble.className = 'frame-callout frame-composer';
+        bubble.noValidate = true;
+        bubble.setAttribute('aria-label', 'New note on the picture');
+        bubble.innerHTML = `
+            <div class="frame-composer-time">${anchorText(player, currentAnchor())}</div>
+            <div class="note-types" role="radiogroup" aria-label="Note type">${noteTypeChoices('frame_note_type')}</div>
+            <label class="visually-hidden" for="frame-note-content">Note</label>
+            <textarea class="form-control frame-composer-content" id="frame-note-content" name="content" rows="2" maxlength="5000"
+                placeholder="What should change here?"></textarea>
+            <div class="frame-composer-actions">
+                <button type="button" class="btn btn-link" data-action="cancel">Cancel</button>
+                <button type="submit" class="btn btn-primary">Add note</button>
+            </div>`;
+        const content = bubble.querySelector('textarea');
+        bubble.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const text = content.value.trim();
+            if (!text) {
+                setFieldError(content, 'Write what you would like changed.');
+                content.focus();
+                return;
+            }
+            setFieldError(content, '');
+            const note = await createNote({
+                note_type: bubble.elements.frame_note_type.value,
+                content: text,
+                pos_x: Math.round(point.x * 10000) / 10000,
+                pos_y: Math.round(point.y * 10000) / 10000,
+            });
+            if (note) closeComposer();
+        });
+        bubble.querySelector('[data-action="cancel"]').addEventListener('click', closeComposer);
+        content.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeComposer();
+            } else if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                bubble.requestSubmit ? bubble.requestSubmit() : bubble.dispatchEvent(new Event('submit', { cancelable: true }));
+            }
+        });
+        player.frameLayer.append(pin, bubble);
+        composer = { pin, bubble, point };
+        placeBubble(bubble, pin, point);
+        renderPins();
+        content.focus();
+    }
+
+    function closeComposer() {
+        if (!composer) return;
+        composer.pin.remove();
+        composer.bubble.remove();
+        composer = null;
+        renderPins();
+    }
+
+    // Pins and bubbles for the notes on the paused frame that point at a spot
+    function renderPins() {
+        for (const old of player.frameLayer.querySelectorAll('.frame-note')) old.remove();
+        if (player.playing) return;
+        const showing = notes.filter((note) => note.pos_x !== null && note.pos_x !== undefined && noteCovers(note, player.frame));
+        for (const note of showing) {
+            const type = noteType(note.note_type);
+            const pin = document.createElement('span');
+            pin.className = `frame-note frame-pin note-type-${type.value}`;
+            pin.innerHTML = `<i class="bi ${type.icon}" aria-hidden="true"></i>`;
+            const bubble = document.createElement('div');
+            bubble.className = `frame-note frame-callout frame-callout-note note-type-${type.value}`;
+            bubble.dataset.noteId = note.id;
+            const text = document.createElement('span');
+            text.className = 'frame-callout-text';
+            text.textContent = note.content;
+            const author = document.createElement('span');
+            author.className = 'frame-callout-author';
+            author.textContent = `${type.label} · ${note.author_name}`;
+            bubble.append(text, author);
+            // A note being written keeps its own spot; the others stay out of its way
+            if (composer) bubble.hidden = true;
+            pin.addEventListener('click', () => { bubble.hidden = !bubble.hidden; });
+            player.frameLayer.append(pin, bubble);
+            placeBubble(bubble, pin, { x: note.pos_x, y: note.pos_y });
+        }
+    }
+
+    player.setScreenClick((event) => {
+        if (player.playing) return false;
+        const point = player.pointOnPicture(event);
+        if (!point) {
+            if (composer) {
+                closeComposer();
+                return true;
+            }
+            return false;
+        }
+        openComposer(point);
+        return true;
+    });
 
     async function deleteNote(note) {
         try {
@@ -290,10 +442,22 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
         button.addEventListener('click', () => setPoint(button.dataset.point));
     }
     keyTarget.addEventListener('keydown', onKey);
+    let lastFrame = player.frame;
     player.on('frame', (frame) => {
         renderAnchor();
         highlight(frame);
+        if (frame !== lastFrame) {
+            lastFrame = frame;
+            closeComposer();
+        }
+        renderPins();
     });
+    player.on('resize', reposition);
+    player.video.addEventListener('play', () => {
+        closeComposer();
+        renderPins();
+    });
+    player.video.addEventListener('pause', renderPins);
     renderAnchor();
 
     return {
@@ -303,6 +467,9 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
         setPoint,
         clearPoints,
         startNote,
+        openComposer,
+        closeComposer,
+        get composer() { return composer; },
         get notes() { return notes; },
         get anchor() { return currentAnchor(); },
         destroy() { keyTarget.removeEventListener('keydown', onKey); },

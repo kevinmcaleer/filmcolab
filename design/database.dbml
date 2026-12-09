@@ -562,6 +562,8 @@ Table video_notes {
   cut_id integer [ref: > cuts.id, not null, note: 'Deleted with the cut']
   start_frame integer [not null, note: 'Frames from 0 at the cut start, at its frame rate']
   end_frame integer [note: 'Inclusive; null for a note on one frame']
+  pos_x float [note: 'Where on the picture, 0-1 from the left; null for no spot']
+  pos_y float [note: 'Where on the picture, 0-1 from the top; with pos_x']
   note_type videonotetype [not null]
   content text [not null]
   user_id integer [ref: > users.id, note: 'A project member wrote it']

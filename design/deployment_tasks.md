@@ -115,3 +115,5 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
   outbound HTTPS to www.youtube.com (and www.googleapis.com with a key).
 - Migration `a3d5f7b9c2e4` adds `cut_scene_markers` (#250, scene chapters on a
   cut). No new settings.
+- Migration `b4e6a8c0d2f1` adds `pos_x` and `pos_y` to `video_notes` (notes on
+  the picture). No new settings.

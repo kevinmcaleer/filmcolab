@@ -169,4 +169,6 @@
 - [x] #238 Review player with frame stepping, timecode and J/K/L
 - [x] #239 Notes at a frame or over a range, with a type
 - [ ] #250 Scene chapters on the cut workspace (done); shots on the scrub bar and notes per shot still to do
+- [x] Click the paused picture to add a note in a callout there; passcode on review links; portrait clips fit in full screen
+- [ ] Versions of a cut: design approved 2026-12-09, building from #243
 - [ ] #240–#251 Drawing, markers, editor overlay, replies, email, versions, approvals, reviewers, watermark, views, storyboard markers, storage

@@ -64,8 +64,12 @@
                             </select>
                         </div>
                         <div class="form-field">
-                            <label for="review-link-password" class="form-label">Password (optional)</label>
-                            <input type="text" class="form-control" id="review-link-password" name="password" maxlength="128" autocomplete="off">
+                            <label for="review-link-password" class="form-label">Passcode (optional)</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="review-link-password" name="password" maxlength="128" autocomplete="off" aria-describedby="review-link-password-help">
+                                <button type="button" class="btn btn-light" id="review-link-passcode-generate">Make one</button>
+                            </div>
+                            <div class="form-text" id="review-link-password-help">Only people with the passcode can watch. Send it separately from the link.</div>
                         </div>
                     </div>
                     <button type="submit" class="btn btn-primary">Make link</button>
