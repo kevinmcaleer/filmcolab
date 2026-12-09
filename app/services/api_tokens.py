@@ -62,7 +62,10 @@ def user_for_api_token(db: Session, token: str) -> Optional[User]:
         return None
     row.last_used_at = datetime.now(timezone.utc)
     db.commit()
-    return row.user
+    user = row.user
+    # Work done with a token is credited to its name, e.g. "Claude Code" (issue #200)
+    user.api_token_name = row.name
+    return user
 
 
 def revoke_api_token(db: Session, user: User, token_id: int) -> Optional[ApiToken]:
