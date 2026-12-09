@@ -37,6 +37,22 @@ const NOTE_FILTERS = [
 
 const STATUS_LABELS = { done: 'Done', wont_do: "Won't do" };
 
+// Markers as Final Cut colours them: an open note is a to-do, a done note a
+// completed to-do and a won't do note a plain marker. The Final Cut download
+// (/api/cuts/{id}/notes/fcpxml) makes the same kinds.
+const MARKER_KINDS = { open: 'todo', done: 'done', wont_do: 'standard' };
+
+function markerKind(note) {
+    return MARKER_KINDS[note.status || 'open'] || 'todo';
+}
+
+function markerTitle(note) {
+    const status = note.status && note.status !== 'open' ? ` (${STATUS_LABELS[note.status]})` : '';
+    const replies = (note.replies || []).length;
+    const more = replies ? ` · ${replies === 1 ? '1 reply' : `${replies} replies`}` : '';
+    return `${noteType(note.note_type).label}${status}: ${note.content}${more}`;
+}
+
 function noteStatus(note) {
     return note.status || 'open';
 }
@@ -222,10 +238,7 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
             head.append(chip);
         }
         go.append(head, text, author);
-        go.addEventListener('click', () => {
-            player.pause();
-            player.seekToFrame(note.start_frame);
-        });
+        go.addEventListener('click', () => goToNote(note));
         item.append(go);
         const remove = deleteButton(note, 'Delete note');
         if (remove) item.append(remove);
@@ -373,19 +386,46 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
         }
     }
 
+    // Markers on the scrub bar, as Final Cut shows them (see MARKER_KINDS).
+    // Every note has one, whatever the list's filter: the colour says its status.
     function renderMarks() {
         const last = Math.max(1, player.lastFrame());
-        const marks = shownNotes().map((note) => {
+        const marks = notes.map((note) => {
+            const kind = markerKind(note);
             const mark = document.createElement('span');
-            mark.className = `note-mark note-type-${note.note_type}`;
+            mark.className = `note-mark marker-${kind} note-type-${note.note_type}`;
+            mark.dataset.noteId = note.id;
             mark.style.left = `${(note.start_frame / last) * 100}%`;
-            mark.title = `${noteType(note.note_type).label}: ${note.content}`;
+            mark.setAttribute('aria-label', markerTitle(note));
             if (note.end_frame === null || note.end_frame === undefined) {
                 mark.classList.add('note-mark-frame');
             } else {
                 mark.classList.add('note-mark-range');
                 mark.style.width = `${((note.end_frame - note.start_frame) / last) * 100}%`;
             }
+            // Pointing at a marker shows its note. A click goes to the note,
+            // rather than seeking under it; on a touch screen the first tap
+            // shows the note and a second tap goes to it.
+            let touched = false;
+            mark.addEventListener('pointerenter', (event) => {
+                if (event.pointerType !== 'touch') showMarkerPop(note, mark);
+            });
+            mark.addEventListener('pointerleave', (event) => {
+                if (event.pointerType !== 'touch') hideMarkerPop();
+            });
+            mark.addEventListener('pointerdown', (event) => {
+                event.stopPropagation();
+                touched = event.pointerType === 'touch' || event.pointerType === 'pen';
+            });
+            mark.addEventListener('click', (event) => {
+                event.stopPropagation();
+                if (touched && popNoteId !== note.id) {
+                    showMarkerPop(note, mark);
+                    return;
+                }
+                hideMarkerPop();
+                goToNote(note);
+            });
             return mark;
         });
         const points = [inFrame, outFrame].filter((point) => point !== null).map((point) => {
@@ -397,11 +437,66 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
         player.scrubMarks.replaceChildren(...marks, ...points);
     }
 
+    // The note under a marker, in a bubble above the scrub bar
+    const markerPop = document.createElement('div');
+    markerPop.className = 'marker-pop';
+    markerPop.hidden = true;
+    markerPop.setAttribute('role', 'tooltip');
+    markerPop.innerHTML = `
+        <div class="marker-pop-head"><span class="marker-pop-kind" aria-hidden="true"></span><span class="marker-pop-type"></span><span class="marker-pop-time"></span></div>
+        <p class="marker-pop-text"></p>
+        <div class="marker-pop-foot"></div>`;
+    (player.scrubMarks.parentElement || player.scrubMarks).append(markerPop);
+    let popNoteId = null;
+
+    function showMarkerPop(note, mark) {
+        popNoteId = note.id;
+        const kind = markerKind(note);
+        markerPop.className = `marker-pop marker-${kind}`;
+        const status = note.status && note.status !== 'open' ? ` · ${STATUS_LABELS[note.status]}` : '';
+        markerPop.querySelector('.marker-pop-type').textContent = `${noteType(note.note_type).label}${status}`;
+        markerPop.querySelector('.marker-pop-time').textContent = anchorText(player, note);
+        markerPop.querySelector('.marker-pop-text').textContent = note.content;
+        const replies = (note.replies || []).length;
+        markerPop.querySelector('.marker-pop-foot').textContent =
+            `${note.author_name}${replies ? ` · ${replies === 1 ? '1 reply' : `${replies} replies`}` : ''}`;
+        markerPop.style.setProperty('--pop-x', mark.style.left);
+        markerPop.hidden = false;
+        player.scrubMarks.parentElement?.classList.add('is-showing-marker');
+    }
+
+    function hideMarkerPop() {
+        popNoteId = null;
+        markerPop.hidden = true;
+        player.scrubMarks.parentElement?.classList.remove('is-showing-marker');
+    }
+
+    // A tap anywhere else puts the bubble away
+    document.addEventListener('pointerdown', (event) => {
+        if (popNoteId !== null && !event.target.closest?.('.note-mark')) hideMarkerPop();
+    });
+
     function highlight(frame) {
         for (const item of els.list.children) {
             const note = notes.find((n) => String(n.id) === item.dataset.noteId);
             item.classList.toggle('is-current', Boolean(note && noteCovers(note, frame)));
         }
+        for (const mark of player.scrubMarks.querySelectorAll('.note-mark[data-note-id]')) {
+            const note = notes.find((n) => String(n.id) === mark.dataset.noteId);
+            mark.classList.toggle('is-current', Boolean(note && noteCovers(note, frame)));
+        }
+    }
+
+    function goToNote(note) {
+        player.pause();
+        player.seekToFrame(note.start_frame);
+        if (!noteShown(note, filter)) {
+            filter = 'all';
+            els.filter.value = filter;
+            renderList();
+        }
+        const item = els.list.querySelector(`.note-item[data-note-id="${note.id}"]`);
+        item?.scrollIntoView?.({ block: 'nearest' });
     }
 
     async function load() {

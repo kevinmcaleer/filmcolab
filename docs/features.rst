@@ -489,6 +489,25 @@ stops on its frames; click the pin to hide or show its bubble. A note on one
 frame is a marker above the scrub bar; a range is a bar along it. In full
 screen the picture fits both ways, so a portrait clip shows its whole height.
 
+**Markers like Final Cut.** Every note is a marker on the scrub bar, coloured
+the way Final Cut colours its markers: red for an open note (a to-do), green
+for a done one (a completed to-do) and blue for won't do. A range note
+carries a bar across its frames. Scenes start with an orange chapter marker.
+Point at a marker and a bubble above the scrub bar shows the note: its type
+and status, its time, the text, who wrote it and how many replies it has. On
+a touch screen, tap a marker to see the bubble and tap it again to go to the
+note; tap anywhere else to put the bubble away. Clicking a marker goes to its
+note; if the note is filtered out of the list, the list switches to All.
+
+**Markers in Final Cut.** On a cut's own page, **Download markers for Final
+Cut Pro** saves an `.fcpxml` file. In Final Cut choose **File > Import > XML**:
+it makes a project holding the cut with each note as a marker (open notes as
+to-dos, done notes as completed to-dos, won't do notes as plain markers, with
+replies in the marker's note) and each scene as a chapter marker. Final Cut
+asks you to relink the clip to your copy of the media the first time. Markers
+don't yet sync back into a project you're already editing; that needs the
+Final Cut workflow extension (#149).
+
 **Passcodes.** When you make a review link, type a passcode or press
 **Make one** for a six-digit code. Clients enter it once, along with their name
 and email. Send it separately from the link.

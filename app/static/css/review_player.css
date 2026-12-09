@@ -130,6 +130,18 @@
     opacity: 1;
 }
 
+/* Final Cut's chapter marker: an orange pin where each scene starts */
+.player-chapter::before {
+    content: "";
+    position: absolute;
+    top: -4px;
+    left: -4px;
+    width: 8px;
+    height: 13px;
+    background: var(--fc-color-marker-chapter);
+    clip-path: polygon(50% 0, 100% 35%, 50% 100%, 0 35%);
+}
+
 .player-preview-chapter {
     margin-top: var(--fc-space-2);
     overflow: hidden;

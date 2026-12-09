@@ -172,4 +172,5 @@
 - [x] Click the paused picture to add a note in a callout there; passcode on review links; portrait clips fit in full screen
 - [ ] Versions of a cut: design approved 2026-12-09, building from #243
 - [x] #243 Replies, done / won't do and live notes
+- [x] Notes as Final Cut style markers on the scrub bar, and a Download markers for Final Cut (.fcpxml) button; live sync waits for #149
 - [ ] #240–#251 Drawing, markers, editor overlay, replies, email, versions, approvals, reviewers, watermark, views, storyboard markers, storage

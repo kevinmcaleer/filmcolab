@@ -17,14 +17,18 @@ import logging
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.cuts import find_cut
 from app.api.dependencies import get_current_user
 from app.api.review_links import get_guest_reviewer
 from app.api.video_note_schemas import VideoNoteCreate, VideoNoteReply, VideoNoteResolve, VideoNoteResponse
-from app.models import CollaborationRole, Cut, GuestReviewer, User, VideoNote, VideoNoteResolution, get_db
+from app.models import CollaborationRole, Cut, CutStatus, GuestReviewer, User, VideoNote, VideoNoteResolution, get_db
+from app.services.cut_chapters import cut_chapters
+from app.services.fcpxml_markers import cut_markers_fcpxml
 from app.services.notes_live import notes_rooms
 
 logger = logging.getLogger(__name__)
@@ -141,6 +145,24 @@ async def list_notes(cut_id: int, current_user: User = Depends(get_current_user)
     """Every note on the cut, in the order they come in the cut."""
     cut = await find_cut(cut_id, current_user, db)
     return [note_response(note, user=current_user) for note in cut_notes(db, cut.id)]
+
+
+@router.get("/cuts/{cut_id}/notes/fcpxml")
+async def notes_for_final_cut(cut_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """
+    The cut's notes as Final Cut Pro markers: open notes as to-dos, done notes
+    as completed to-dos, won't do as plain markers, and scenes as chapter markers.
+    """
+    cut = await find_cut(cut_id, current_user, db)
+    if cut.status != CutStatus.READY:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This cut is still being processed.")
+    text = cut_markers_fcpxml(cut, cut_notes(db, cut.id), cut_chapters(db, cut))
+    filename = f"{cut.title} notes.fcpxml"
+    return Response(
+        content=text,
+        media_type="application/xml",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"},
+    )
 
 
 @router.post("/cuts/{cut_id}/notes", response_model=VideoNoteResponse, status_code=status.HTTP_201_CREATED)

@@ -1635,3 +1635,21 @@ the scenes with Start here and Reset, and jumps with [ and ]. Notes take a
 `sceneAt(frame)` option and show the scene each one starts in. Still to do
 for #250: shots on the scrub bar, notes per shot on the storyboard page, and
 reading scene starts from Final Cut's metadata (#144).
+
+**Notes as Final Cut markers.** On the scrub bar every note thread is a
+marker whatever the list's filter, in Final Cut's colours from
+`--fc-color-marker-*` tokens (`MARKER_KINDS` in `video_notes.js`: open is
+`todo`, done is `done`, won't do is `standard`); chapters get an orange
+`marker-chapter` pin. Pointing at a marker shows the note in one
+`.marker-pop` bubble in the scrub (it hides the frame preview through
+`.is-showing-marker`); a touch or pen tap shows it first and a second tap on
+the same marker goes to the note. `app/services/fcpxml_markers.py` writes the same notes
+as FCPXML 1.10 (`GET /api/cuts/{id}/notes/fcpxml`, members only, 409 until
+the cut is ready): a project holding one asset clip of the cut, at its own
+frame rate and start timecode (drop-frame aware), with `<marker
+completed="0|1">` per note (no `completed` for won't do), the range as its
+duration, replies in `note`, and `<chapter-marker>` per scene. The clip's
+media-rep is `file:///<original file name>`, so Final Cut asks to relink on
+import. #211 (playhead comments) and the #149 workflow extension should reuse
+`note_marker` rather than write their own; live sync into an open Final Cut
+project waits for #149.
