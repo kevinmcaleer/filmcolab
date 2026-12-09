@@ -67,7 +67,7 @@ function roleControl(person) {
     const options = ROLE_OPTIONS.map(([value, label]) =>
         `<option value="${value}"${value === person.role ? ' selected' : ''}>${label}</option>`).join('');
     return `<select class="form-select form-select-sm w-auto" data-user-id="${person.user_id}" aria-label="Role for ${escapeHtml(person.username)}">${options}</select>
-        <button type="button" class="btn btn-sm btn-outline-danger" data-remove="${person.user_id}" title="Remove ${escapeHtml(person.username)}" aria-label="Remove ${escapeHtml(person.username)}"><i class="bi bi-x-lg"></i></button>`;
+        <button type="button" class="btn btn-outline-danger" data-remove="${person.user_id}" title="Remove ${escapeHtml(person.username)}" aria-label="Remove ${escapeHtml(person.username)}"><i class="bi bi-x-lg"></i></button>`;
 }
 
 function renderSharePeople() {
@@ -99,8 +99,8 @@ function renderShareInvites() {
                 <span class="small text-muted d-block"><span class="text-capitalize">${escapeHtml(invite.role)}</span> · ${formatInviteExpiry(invite)}</span>
             </span>
             <span class="d-flex gap-1 flex-shrink-0">
-                <button type="button" class="btn btn-sm btn-outline-secondary" data-copy="${escapeHtml(invite.invite_url)}" title="Copy invite link"><i class="bi bi-link-45deg"></i> Copy link</button>
-                <button type="button" class="btn btn-sm btn-outline-danger" data-revoke="${invite.id}" title="Revoke invitation" aria-label="Revoke invitation for ${escapeHtml(invite.email)}"><i class="bi bi-x-lg"></i></button>
+                <button type="button" class="btn btn-light" data-copy="${escapeHtml(invite.invite_url)}" title="Copy invite link"><i class="bi bi-link-45deg"></i> Copy link</button>
+                <button type="button" class="btn btn-outline-danger" data-revoke="${invite.id}" title="Revoke invitation" aria-label="Revoke invitation for ${escapeHtml(invite.email)}"><i class="bi bi-x-lg"></i></button>
             </span>
         </li>`).join('');
 }
@@ -156,11 +156,27 @@ async function handleSharePeopleChange(event) {
     await refreshShareDialog();
 }
 
+// Ask in the app's dialog, with the Share dialog put away while it shows
+// (one Bootstrap modal at a time); it comes back unless `keepHidden` says so.
+async function askOverShareDialog(options, keepHidden = () => false) {
+    const share = bootstrap.Modal.getOrCreateInstance(shareEl('shareModal'));
+    share.hide();
+    const ok = await askConfirm(options);
+    if (!keepHidden(ok)) share.show();
+    return ok;
+}
+
 async function handleSharePeopleClick(event) {
     const button = event.target.closest('[data-remove]');
     if (!button) return;
     const person = shareState.people.find(p => String(p.user_id) === button.dataset.remove);
-    if (!person || !confirm(`Remove ${person.username} from this project?`)) return;
+    if (!person) return;
+    const ok = await askOverShareDialog({
+        title: `Remove ${person.username} from this project?`,
+        body: 'They lose access at once. You can add them again later.',
+        confirmLabel: 'Remove',
+    });
+    if (!ok) return;
     setShareError('');
     try {
         await apiRequest(`/api/storyboards/${shareState.storyboard.id}/collaborators/${person.user_id}`, { method: 'DELETE' });
@@ -199,11 +215,18 @@ async function copyInviteLink(url) {
 
 async function leaveSharedProject() {
     const me = myShareEntry();
-    if (!me || !confirm(`Leave "${shareState.storyboard.title}"? You'll need a new invitation to get back in.`)) return;
+    if (!me) return;
+    const ok = await askOverShareDialog({
+        title: `Leave "${shareState.storyboard.title}"?`,
+        body: "You'll need a new invitation to get back in.",
+        confirmLabel: 'Leave',
+    }, confirmed => confirmed);
+    if (!ok) return;
     try {
         await apiRequest(`/api/storyboards/${shareState.storyboard.id}/collaborators/${me.user_id}`, { method: 'DELETE' });
         window.location.href = '/storyboards';
     } catch (error) {
+        bootstrap.Modal.getOrCreateInstance(shareEl('shareModal')).show();
         setShareError(error.message);
     }
 }

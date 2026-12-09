@@ -30,7 +30,7 @@ async def get_user_storyboard(
     if not storyboard:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Storyboard not found"
+            detail="Project not found"
         )
 
     # Check access - use user_id field from Storyboard model

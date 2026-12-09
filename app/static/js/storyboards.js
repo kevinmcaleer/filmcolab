@@ -7,6 +7,8 @@ if (!requireAuth()) {
 
 let storyboards = [];
 let showArchived = false;
+// The chooser's filters; an empty value lets every project through
+const projectFilter = { format: '', series: '', tag: '' };
 
 // Load storyboards on page load
 document.addEventListener('DOMContentLoaded', async () => {
@@ -28,7 +30,9 @@ async function loadStoryboards() {
         const [response] = await Promise.all([apiRequest(`/api/storyboards${query}`), loadFolders()]);
         storyboards = response.storyboards || [];
 
-        loadingEl.style.display = 'none';
+        loadingEl.hidden = true;
+        fillSeriesOptions(storyboards);
+        renderProjectFilters();
         renderFolderTree();
         renderStoryboards();
 
@@ -38,92 +42,186 @@ async function loadStoryboards() {
         }
     } catch (error) {
         console.error('Failed to load storyboards:', error);
-        showFlashMessage('Failed to load storyboards', 'danger');
-        loadingEl.style.display = 'none';
+        showFlashMessage("Couldn't load your projects. Check your connection and try again.", 'danger');
+        loadingEl.hidden = true;
     }
 }
 
-// Update plan info display
-function updatePlanInfo(plan) {
-    const planInfoEl = document.getElementById('plan-info');
-    const planCountEl = document.getElementById('plan-count');
-    const newBtn = document.getElementById('new-storyboard-btn');
-    const limitMsgEl = document.getElementById('plan-limit-message');
+const PLAN_NAMES = { free: 'Free', premium: 'Premium', pro: 'Pro' };
 
-    if (!planInfoEl || !planCountEl) return;
-
-    // Show storyboard count
-    planInfoEl.style.display = 'block';
+// "1 of 1 on the Free plan", or "12 projects on the Pro plan" when there is no limit
+function planCountText(plan) {
+    const planName = `on the ${PLAN_NAMES[plan.account_type] || 'Free'} plan`;
     if (plan.storyboard_limit === -1) {
-        planCountEl.textContent = `${plan.storyboard_count} storyboard(s) (unlimited)`;
-    } else {
-        planCountEl.textContent = `${plan.storyboard_count} of ${plan.storyboard_limit} storyboard(s)`;
+        return `${countOf(plan.storyboard_count, 'project')} ${planName}`;
     }
+    return `${plan.storyboard_count} of ${plan.storyboard_limit} ${planName}`;
+}
 
-    // Handle create button state
-    if (!plan.can_create && newBtn) {
-        newBtn.classList.remove('btn-primary');
-        newBtn.classList.add('btn-secondary', 'disabled');
-        newBtn.removeAttribute('href');
-        newBtn.style.pointerEvents = 'none';
+// Show how much of the plan is used. At the limit New project is switched off
+// and a notice beside it says why, with a link to upgrade.
+function updatePlanInfo(plan) {
+    const countEl = document.getElementById('plan-count');
+    const newBtn = document.getElementById('new-storyboard-btn');
+    const noticeEl = document.getElementById('plan-limit-message');
+    if (!countEl) return;
 
-        if (limitMsgEl && plan.upgrade_message) {
-            limitMsgEl.style.display = 'block';
-            limitMsgEl.innerHTML = `<i class="bi bi-exclamation-triangle"></i> ${plan.upgrade_message}`;
-        }
+    countEl.textContent = planCountText(plan);
+    countEl.hidden = false;
+
+    const full = !plan.can_create;
+    noticeEl.hidden = !full;
+    newBtn.classList.toggle('disabled', full);
+    if (full) {
+        document.getElementById('plan-limit-text').textContent =
+            `You have used every project on your plan. ${plan.upgrade_message || ''}`.trim();
+        newBtn.setAttribute('aria-disabled', 'true');
+        newBtn.setAttribute('aria-describedby', 'plan-limit-message');
+        newBtn.setAttribute('tabindex', '-1');
+    } else {
+        newBtn.removeAttribute('aria-disabled');
+        newBtn.removeAttribute('aria-describedby');
+        newBtn.removeAttribute('tabindex');
     }
 }
 
-// Render the selected folder's projects as cards
+// The scene colours repeat after eight scenes, as they do on the timeline
+const SCENE_COLOURS = 8;
+// A strip shows at most this many scenes, so a long project stays readable
+const STRIP_SCENES = 24;
+
+// A strip with one block per scene, as wide as its share of the shots
+function sceneStrip(sb) {
+    const strip = document.createElement('div');
+    strip.className = 'project-strip';
+    strip.setAttribute('aria-hidden', 'true');
+    (sb.scene_shots || []).slice(0, STRIP_SCENES).forEach((shots, index) => {
+        const block = document.createElement('span');
+        block.className = `project-strip-scene scene-colour-${(index % SCENE_COLOURS) + 1}`;
+        block.style.flexGrow = Math.max(shots, 1);
+        strip.appendChild(block);
+    });
+    return strip;
+}
+
+// "3 scenes, 5 shots, 0:59", or "No shots yet"
+function projectSummary(sb) {
+    const scenes = sb.scene_shots || [];
+    const shots = scenes.reduce((sum, n) => sum + n, 0);
+    if (shots === 0) return scenes.length ? `${countOf(scenes.length, 'scene')}, no shots yet` : 'No shots yet';
+    return `${countOf(scenes.length, 'scene')}, ${countOf(shots, 'shot')}, ${formatTimecode(sb.duration_seconds || 0)}`;
+}
+
+// The "..." menu on a tile the user owns
+function projectMenuHTML(sb) {
+    const name = escapeHtml(sb.title);
+    const item = (action, icon, label, extra = '') =>
+        `<li><button type="button" class="dropdown-item${extra}" onclick="${action}"><i class="bi ${icon}"></i> ${label}</button></li>`;
+    return `
+        <div class="dropdown storyboard-actions">
+            <button type="button" class="btn btn-light project-menu-button" data-bs-toggle="dropdown" aria-expanded="false"
+                    title="More" aria-label="More for ${name}">
+                <i class="bi bi-three-dots"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                ${item(`editStoryboardModal(${sb.id})`, 'bi-pencil', 'Edit details')}
+                ${item(`openMoveProjectModal(${sb.id})`, 'bi-folder-symlink', 'Move to folder')}
+                ${sb.archived_at
+                    ? item(`archiveStoryboard(${sb.id}, false)`, 'bi-box-arrow-up', 'Unarchive')
+                    : item(`archiveStoryboard(${sb.id}, true)`, 'bi-archive', 'Archive')}
+                <li><hr class="dropdown-divider"></li>
+                ${item(`deleteStoryboardConfirm(${sb.id})`, 'bi-trash', 'Delete', ' text-danger')}
+            </ul>
+        </div>`;
+}
+
+const ROLE_NAMES = { editor: 'Can edit', viewer: 'Can view' };
+
+// Does the project pass the chooser's format, series and tag filters?
+function matchesProjectFilter(sb) {
+    return (!projectFilter.format || sb.video_format === projectFilter.format)
+        && (!projectFilter.series || sb.series === projectFilter.series)
+        && (!projectFilter.tag || (sb.tags || []).includes(projectFilter.tag));
+}
+
+function setProjectFilter(key, value) {
+    projectFilter[key] = value;
+    renderStoryboards();
+}
+
+// Fill one filter's options, keeping its choice while that choice still exists
+function fillFilter(select, key, allLabel, values) {
+    if (!values.some(([value]) => value === projectFilter[key])) projectFilter[key] = '';
+    const option = (value, label) => Object.assign(document.createElement('option'), { value, textContent: label });
+    select.replaceChildren(option('', allLabel), ...values.map(([value, label]) => option(value, label)));
+    select.value = projectFilter[key];
+    select.hidden = values.length === 0;
+}
+
+// Offer only the formats, series and tags the loaded projects use
+function renderProjectFilters() {
+    const distinct = (values) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const formats = distinct(storyboards.map(sb => sb.video_format)).map(f => [f, VIDEO_FORMAT_NAMES[f] || f]);
+    const series = distinct(storyboards.map(sb => sb.series)).map(name => [name, name]);
+    const tags = distinct(storyboards.flatMap(sb => sb.tags || [])).map(tag => [tag, tag]);
+    fillFilter(document.getElementById('filter-format'), 'format', 'All formats', formats);
+    fillFilter(document.getElementById('filter-series'), 'series', 'All series', series);
+    fillFilter(document.getElementById('filter-tag'), 'tag', 'All tags', tags);
+    document.getElementById('project-filters').hidden = formats.length + series.length + tags.length === 0;
+}
+
+// The tile's format, series and publish date as small tags, and its topic tags
+function projectAttributesHTML(sb) {
+    const tags = [];
+    if (sb.video_format) tags.push(VIDEO_FORMAT_NAMES[sb.video_format] || sb.video_format);
+    if (sb.series) tags.push(sb.series);
+    const attributes = tags.map(text => `<span class="project-tile-tag">${escapeHtml(text)}</span>`).join('');
+    const topics = (sb.tags || []).map(tag => `<span class="project-topic">${escapeHtml(tag)}</span>`).join('');
+    const plan = [];
+    if (sb.target_seconds) plan.push(`${formatDuration(sb.target_seconds)} planned`);
+    if (sb.target_publish_date) plan.push(`publish by ${formatDate(`${sb.target_publish_date}T00:00:00`)}`);
+    return (attributes ? `<div class="project-tile-tags">${attributes}</div>` : '')
+        + (plan.length ? `<p class="project-tile-meta">${escapeHtml(plan.join(', ').replace(/^./, c => c.toUpperCase()))}</p>` : '')
+        + (topics ? `<div class="project-topics">${topics}</div>` : '');
+}
+
+// Render the selected folder's projects as tiles
 function renderStoryboards() {
     const container = document.getElementById('storyboards-container');
-    const visible = visibleStoryboards();
+    const inFolder = visibleStoryboards();
+    const visible = inFolder.filter(matchesProjectFilter);
+    const none = storyboards.length === 0;
     container.innerHTML = '';
     document.getElementById('folder-heading').textContent = selectedFolderName();
-    document.getElementById('storyboards-empty').style.display = storyboards.length === 0 ? 'block' : 'none';
-    document.getElementById('folder-empty').style.display = storyboards.length > 0 && visible.length === 0 ? 'block' : 'none';
-    container.style.display = visible.length === 0 ? 'none' : 'flex';
+    document.getElementById('storyboards-empty').hidden = !none;
+    document.getElementById('chooser-layout').hidden = none;
+    document.getElementById('folder-empty').hidden = none || inFolder.length > 0;
+    document.getElementById('filter-empty').hidden = inFolder.length === 0 || visible.length > 0;
+    container.hidden = visible.length === 0;
 
     visible.forEach(sb => {
-        const card = document.createElement('div');
-        card.className = 'col-sm-6 col-lg-4 col-xl-3';
-        card.innerHTML = `
-            <div class="card h-100 storyboard-card${sb.archived_at ? ' storyboard-archived' : ''}" role="button" data-storyboard-id="${sb.id}"
-                 ${canManageProject(sb) ? `draggable="true" data-project-id="${sb.id}" title="Drag onto a folder to move it"` : ''}>
-                <div class="card-body">
-                    <h5 class="card-title">${escapeHtml(sb.title)}${sb.archived_at ? ' <span class="badge text-bg-secondary align-middle">Archived</span>' : ''}</h5>
-                    ${sb.description ? `<p class="card-text text-muted small">${escapeHtml(sb.description)}</p>` : ''}
+        const tile = document.createElement('article');
+        tile.className = `project-tile storyboard-card${sb.archived_at ? ' storyboard-archived' : ''}`;
+        tile.dataset.storyboardId = sb.id;
+        if (canManageProject(sb)) {
+            tile.draggable = true;
+            tile.dataset.projectId = sb.id;
+        }
+        tile.innerHTML = `
+            <div class="project-tile-body">
+                <div class="project-tile-head">
+                    <a class="project-tile-name" href="/storyboards/${sb.id}">${escapeHtml(sb.title)}</a>
+                    ${canManageProject(sb) ? projectMenuHTML(sb)
+                        : `<span class="project-tile-tag">${ROLE_NAMES[sb.role] || 'Shared'}</span>`}
                 </div>
-                <div class="card-footer bg-transparent">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <small class="text-muted">
-                            <i class="bi bi-calendar"></i> ${formatDate(sb.created_at)}
-                        </small>
-                        ${canManageProject(sb) ? `<div class="btn-group storyboard-actions">
-                            <button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); editStoryboardModal(${sb.id})" title="Rename" aria-label="Rename ${escapeHtml(sb.title)}">
-                                <i class="bi bi-pencil"></i>
-                            </button>
-                            <button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); openMoveProjectModal(${sb.id})" title="Move to folder" aria-label="Move ${escapeHtml(sb.title)} to a folder">
-                                <i class="bi bi-folder-symlink"></i>
-                            </button>
-                            ${sb.archived_at
-                                ? `<button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); archiveStoryboard(${sb.id}, false)" title="Unarchive" aria-label="Unarchive ${escapeHtml(sb.title)}"><i class="bi bi-box-arrow-up"></i></button>`
-                                : `<button class="btn btn-sm btn-outline-secondary" onclick="event.stopPropagation(); archiveStoryboard(${sb.id}, true)" title="Archive" aria-label="Archive ${escapeHtml(sb.title)}"><i class="bi bi-archive"></i></button>`}
-                            <button class="btn btn-sm btn-outline-danger" onclick="event.stopPropagation(); deleteStoryboardConfirm(${sb.id})" title="Delete" aria-label="Delete ${escapeHtml(sb.title)}">
-                                <i class="bi bi-trash"></i>
-                            </button>
-                        </div>` : `<span class="badge text-bg-light" title="Shared with you">${escapeHtml(sb.role || 'shared')}</span>`}
-                    </div>
-                </div>
+                ${sb.archived_at ? '<span class="project-tile-tag">Archived</span>' : ''}
+                ${projectAttributesHTML(sb)}
+                <p class="project-tile-meta">${projectSummary(sb)}</p>
+                <p class="project-tile-meta">Edited ${formatRelativeTime(sb.edited_at || sb.updated_at || sb.created_at)}</p>
             </div>
         `;
-
-        // Make the whole card clickable
-        card.querySelector('.storyboard-card').addEventListener('click', () => {
-            window.location.href = `/storyboards/${sb.id}`;
-        });
-
-        container.appendChild(card);
+        tile.prepend(sceneStrip(sb));
+        container.appendChild(tile);
     });
 }
 
@@ -143,7 +241,6 @@ document.getElementById('create-storyboard-form')?.addEventListener('submit', as
             body: JSON.stringify(data)
         });
         
-        showFlashMessage('Storyboard created successfully!', 'success');
         
         // Close modal
         const modal = bootstrap.Modal.getInstance(document.getElementById('createStoryboardModal'));
@@ -156,7 +253,7 @@ document.getElementById('create-storyboard-form')?.addEventListener('submit', as
         
     } catch (error) {
         console.error('Failed to create storyboard:', error);
-        showFlashMessage('Failed to create storyboard', 'danger');
+        showFlashMessage("Couldn't create the project. Check your connection and try again.", 'danger');
     }
 });
 
@@ -179,6 +276,8 @@ function findStoryboard(id) {
 function editStoryboardModal(id) {
     openEditProjectModal(findStoryboard(id), (updated) => {
         Object.assign(findStoryboard(id), updated);
+        fillSeriesOptions(storyboards);
+        renderProjectFilters();
         renderFolderTree();
         renderStoryboards();
     });

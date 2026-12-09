@@ -5,13 +5,18 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     gcc \
+    ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-ARG CACHEBUST=1
 COPY . .
+
+# The build the image was made from, such as main-1a2b3c4 (set by .github/workflows/image.yml).
+# /api/health and the page footer show it, so you can tell which build is running.
+ARG VERSION=dev
+ENV BUILD_VERSION=$VERSION
 
 RUN mkdir -p uploads logs && chmod +x scripts/docker-entrypoint.sh
 

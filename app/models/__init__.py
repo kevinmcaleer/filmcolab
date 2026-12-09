@@ -14,6 +14,9 @@ from app.models.teleprompter import TeleprompterPairing
 from app.models.folder import ProjectFolder
 from app.models.api_token import ApiToken
 from app.models.invitation import StoryboardInvitation
+from app.models.cut import Cut, CutStatus
+from app.models.review import ReviewLink, GuestReviewer
+from app.models.video_note import VideoNote, VideoNoteType
 
 __all__ = [
     # Database
@@ -60,4 +63,11 @@ __all__ = [
     "ProjectFolder",
     # API tokens
     "ApiToken",
+    # Review cuts
+    "Cut",
+    "CutStatus",
+    "ReviewLink",
+    "GuestReviewer",
+    "VideoNote",
+    "VideoNoteType",
 ]

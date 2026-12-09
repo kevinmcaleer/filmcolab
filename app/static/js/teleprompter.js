@@ -73,6 +73,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (pairingCode && !(await completePairing(pairingCode))) {
         return;
     }
+    setupControls();
     setupDisplayMode();
     loadUserPreferences();
     setupMirror();
@@ -151,7 +152,7 @@ async function showPairingCode() {
     const qrEl = document.getElementById('pair-qr');
     const linkEl = document.getElementById('pair-link');
     qrEl.innerHTML = '';
-    linkEl.textContent = 'Creating a pairing code...';
+    linkEl.textContent = 'Making a pairing code…';
     linkEl.removeAttribute('href');
     modal.classList.add('visible');
 
@@ -183,7 +184,7 @@ async function loadDialogue(keepShotId = null) {
         if (scenes.length === 0) {
             document.getElementById('teleprompter-content').innerHTML = `
                 <div class="dialogue-line">
-                    <div class="dialogue-text">No dialogue found in this storyboard.</div>
+                    <div class="dialogue-text">No dialogue found in this project.</div>
                 </div>
             `;
             return;
@@ -217,7 +218,7 @@ async function loadDialogue(keepShotId = null) {
         console.error('Failed to load dialogue:', error);
         document.getElementById('teleprompter-content').innerHTML = `
             <div class="dialogue-line">
-                <div class="dialogue-text" style="color: #ff6b6b;">Failed to load dialogue. Please try again.</div>
+                <div class="dialogue-text dialogue-error">Couldn't load the script. Check your connection and reload the page.</div>
             </div>
         `;
     }
@@ -226,7 +227,7 @@ async function loadDialogue(keepShotId = null) {
 // Populate the shot selector dropdown
 function populateShotSelector() {
     const selector = document.getElementById('shot-selector');
-    selector.innerHTML = '<option value="all">All Shots</option>';
+    selector.innerHTML = '<option value="all">All shots</option>';
 
     allShots.forEach((shot, index) => {
         const option = document.createElement('option');
@@ -248,21 +249,8 @@ function updateNavButtons() {
     const prevBtn = document.getElementById('btn-prev-shot');
     const nextBtn = document.getElementById('btn-next-shot');
 
-    if (selectedShotIndex <= 0) {
-        prevBtn.style.opacity = '0.5';
-        prevBtn.disabled = true;
-    } else {
-        prevBtn.style.opacity = '1';
-        prevBtn.disabled = false;
-    }
-
-    if (selectedShotIndex < 0 || selectedShotIndex >= allShots.length - 1) {
-        nextBtn.style.opacity = '0.5';
-        nextBtn.disabled = true;
-    } else {
-        nextBtn.style.opacity = '1';
-        nextBtn.disabled = false;
-    }
+    prevBtn.disabled = selectedShotIndex <= 0;
+    nextBtn.disabled = selectedShotIndex < 0 || selectedShotIndex >= allShots.length - 1;
 }
 
 // Render content based on selected shot
@@ -455,15 +443,16 @@ function setPlaying(playing) {
     isPlaying = playing;
     const btn = document.getElementById('btn-play');
 
+    btn.classList.toggle('playing', isPlaying);
+    btn.title = isPlaying ? 'Pause (Space)' : 'Play (Space)';
+    btn.querySelector('.bi').className = isPlaying ? 'bi bi-pause-fill' : 'bi bi-play-fill';
+    btn.querySelector('span').textContent = isPlaying ? 'Pause' : 'Play';
+
     if (isPlaying) {
-        btn.classList.add('playing');
-        btn.innerHTML = '<i class="bi bi-pause-fill"></i><span>Pause</span>';
         startScrolling();
-        hideControls();
+        scheduleHideControls();
         requestWakeLock();
     } else {
-        btn.classList.remove('playing');
-        btn.innerHTML = '<i class="bi bi-play-fill"></i><span>Play</span>';
         stopScrolling();
         releaseWakeLock();
     }
@@ -544,7 +533,7 @@ function wheelPixels(event) {
 
 // Gestures over the control bar or exit button belong to those controls
 function isOnControls(target) {
-    return Boolean(target.closest && target.closest('.controls-panel, .btn-exit'));
+    return Boolean(target.closest && target.closest('.controls-panel, .prompter-sheet'));
 }
 
 // Scroll wheel, trackpad and touch drag move through the script
@@ -797,10 +786,32 @@ function restart() {
     }
 }
 
+// A slider's value as the reader sees it: speed against the usual pace, size in pixels
+const DEFAULT_SPEED = 50;
+
+function speedText(speed) {
+    return `${(speed / DEFAULT_SPEED).toFixed(1)}×`;
+}
+
+function fontSizeText(size) {
+    return `${size} px`;
+}
+
+function showSpeed() {
+    document.getElementById('speed-slider').value = scrollSpeed;
+    document.getElementById('speed-value').textContent = speedText(scrollSpeed);
+}
+
+function showFontSize() {
+    document.getElementById('font-slider').value = fontSize;
+    document.getElementById('font-value').textContent = fontSizeText(fontSize);
+    document.documentElement.style.setProperty('--font-size', fontSize);
+}
+
 // Update scroll speed
 function updateSpeed(value) {
     scrollSpeed = parseInt(value);
-    document.getElementById('speed-value').textContent = value;
+    showSpeed();
     saveUserPreferences();
     broadcastControl('speed', scrollSpeed);
 }
@@ -808,8 +819,7 @@ function updateSpeed(value) {
 // Update font size
 function updateFontSize(value) {
     fontSize = parseInt(value);
-    document.getElementById('font-value').textContent = value + 'px';
-    document.documentElement.style.setProperty('--font-size', value);
+    showFontSize();
     saveUserPreferences();
     broadcastControl('fontSize', fontSize);
 }
@@ -820,7 +830,8 @@ function saveUserPreferences() {
         scrollSpeed: scrollSpeed,
         fontSize: fontSize,
         selectedShotIndex: selectedShotIndex,
-        mirror: isMirrored
+        mirror: isMirrored,
+        face: readingFace
     };
     try {
         localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
@@ -854,15 +865,12 @@ function loadUserPreferences() {
 
             if (prefs.scrollSpeed !== undefined) {
                 scrollSpeed = prefs.scrollSpeed;
-                document.getElementById('speed-slider').value = scrollSpeed;
-                document.getElementById('speed-value').textContent = scrollSpeed;
+                showSpeed();
             }
 
             if (prefs.fontSize !== undefined) {
                 fontSize = prefs.fontSize;
-                document.getElementById('font-slider').value = fontSize;
-                document.getElementById('font-value').textContent = fontSize + 'px';
-                document.documentElement.style.setProperty('--font-size', fontSize);
+                showFontSize();
             }
 
             if (prefs.selectedShotIndex !== undefined) {
@@ -872,10 +880,41 @@ function loadUserPreferences() {
             if (typeof prefs.mirror === 'boolean') {
                 savedMirror = prefs.mirror;
             }
+
+            if (READING_FACES.includes(prefs.face)) {
+                setReadingFace(prefs.face);
+            }
         }
     } catch (e) {
         console.warn('Could not load preferences:', e);
     }
+}
+
+// A toggle that is on has the pressed style and says so to a screen reader
+function setPressed(button, pressed) {
+    if (!button) return;
+    button.classList.toggle('active', pressed);
+    button.setAttribute('aria-pressed', String(pressed));
+}
+
+// The reading face is this device's own choice: a serif or the app's sans
+const READING_FACES = ['serif', 'sans'];
+let readingFace = 'serif';
+
+function setReadingFace(face) {
+    readingFace = face;
+    for (const name of READING_FACES) {
+        document.body.classList.toggle(`face-${name}`, name === face);
+    }
+    for (const item of document.querySelectorAll('[data-face]')) {
+        item.setAttribute('aria-pressed', String(item.dataset.face === face));
+    }
+    layoutStage();
+}
+
+function chooseReadingFace(face) {
+    setReadingFace(face);
+    saveUserPreferences();
 }
 
 // Mirror or unmirror this screen only; other devices keep their own setting
@@ -883,7 +922,7 @@ function setMirrored(mirrored) {
     isMirrored = mirrored;
     document.getElementById('teleprompter-content').classList.toggle('mirrored', mirrored);
     for (const id of ['btn-mirror', 'btn-display-mirror']) {
-        document.getElementById(id)?.classList.toggle('active', mirrored);
+        setPressed(document.getElementById(id), mirrored);
     }
     layoutStage();
 }
@@ -896,7 +935,7 @@ function toggleMirror() {
 // From the controller: flip every paired display-mode device
 function toggleDisplaysMirror() {
     displaysMirrored = !displaysMirrored;
-    document.getElementById('btn-mirror-displays').classList.toggle('active', displaysMirrored);
+    setPressed(document.getElementById('btn-mirror-displays'), displaysMirrored);
     sendControl('display_mirror', displaysMirrored);
 }
 
@@ -915,28 +954,87 @@ function showControls() {
     document.body.classList.add('show-cursor');
 }
 
+// The More menu: the reading typeface, display mode and pairing
+function setMoreMenuOpen(open) {
+    document.getElementById('more-menu').hidden = !open;
+    document.getElementById('btn-more').setAttribute('aria-expanded', String(open));
+}
+
+function isMoreMenuOpen() {
+    return !document.getElementById('more-menu').hidden;
+}
+
+// A sheet covers the script: Pair a phone or Keyboard shortcuts
+function openSheet() {
+    return document.querySelector('.prompter-sheet.visible');
+}
+
+function setShortcutsOpen(open) {
+    document.getElementById('shortcuts-sheet').classList.toggle('visible', open);
+    if (open) document.getElementById('btn-shortcuts-close').focus();
+}
+
+// Every control is wired here; the page has no inline handlers
+function setupControls() {
+    const on = (id, handler, type = 'click') => document.getElementById(id).addEventListener(type, handler);
+    on('shot-selector', (e) => selectShot(e.target.value), 'change');
+    on('btn-prev-shot', prevShot);
+    on('btn-next-shot', nextShot);
+    on('btn-play', togglePlay);
+    on('btn-restart', restart);
+    on('speed-slider', (e) => updateSpeed(e.target.value), 'input');
+    on('font-slider', (e) => updateFontSize(e.target.value), 'input');
+    on('btn-mirror', toggleMirror);
+    on('btn-display-mirror', toggleMirror);
+    on('btn-mirror-displays', toggleDisplaysMirror);
+    on('btn-fullscreen', toggleFullscreen);
+    on('btn-show-controls', () => setDisplayMode(false));
+    on('btn-display', () => setDisplayMode(true));
+    on('btn-pair', () => { setMoreMenuOpen(false); showPairingCode(); });
+    on('btn-pair-close', hidePairingCode);
+    on('btn-shortcuts', () => setShortcutsOpen(true));
+    on('btn-shortcuts-close', () => setShortcutsOpen(false));
+    on('btn-more', () => setMoreMenuOpen(!isMoreMenuOpen()));
+    for (const item of document.querySelectorAll('[data-face]')) {
+        item.addEventListener('click', () => chooseReadingFace(item.dataset.face));
+    }
+    // A click on the dimmed surround closes a sheet; a click elsewhere closes the menu
+    for (const sheet of document.querySelectorAll('.prompter-sheet')) {
+        sheet.addEventListener('click', (e) => {
+            if (e.target === sheet) sheet.classList.remove('visible');
+        });
+    }
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.prompter-menu-anchor')) setMoreMenuOpen(false);
+    });
+}
+
 // Hide controls panel
 function hideControls() {
-    if (isPlaying) {
+    // The bar stays while its menu or a sheet is open
+    if (isPlaying && !isMoreMenuOpen() && !openSheet()) {
         document.getElementById('controls-panel').classList.remove('visible');
         document.body.classList.remove('show-cursor');
     }
 }
 
-// Setup mouse hiding behavior
+// The bar fades a few seconds into play and returns when the reader moves
+// the mouse, clicks or presses a key
+const CONTROLS_FADE_MS = 3000;
+
+function scheduleHideControls() {
+    clearTimeout(mouseTimeout);
+    mouseTimeout = setTimeout(hideControls, CONTROLS_FADE_MS);
+}
+
 function setupMouseHiding() {
     if (isDisplayMode) return;
-    document.addEventListener('mousemove', () => {
-        showControls();
-        clearTimeout(mouseTimeout);
-        mouseTimeout = setTimeout(hideControls, 3000);
-    });
-
-    document.addEventListener('click', () => {
-        showControls();
-        clearTimeout(mouseTimeout);
-        mouseTimeout = setTimeout(hideControls, 3000);
-    });
+    for (const type of ['mousemove', 'click', 'keydown']) {
+        document.addEventListener(type, () => {
+            showControls();
+            scheduleHideControls();
+        });
+    }
 }
 
 // Setup keyboard shortcuts
@@ -944,7 +1042,22 @@ function setupKeyboardShortcuts() {
     document.addEventListener('keydown', (e) => {
         // The display is driven by the controller; only Esc works on it
         if (isDisplayMode && e.key !== 'Escape') return;
+        // Esc closes the menu or a sheet before it leaves the page, and the
+        // other keys wait until the sheet is closed
+        if (isMoreMenuOpen() || openSheet()) {
+            if (e.key === 'Escape') {
+                setMoreMenuOpen(false);
+                openSheet()?.classList.remove('visible');
+            }
+            if (e.key === 'Escape' || openSheet()) return;
+        }
+        // A key pressed with Ctrl or Cmd belongs to the browser
+        if (e.ctrlKey || e.metaKey) return;
         switch (e.key) {
+            case '?':
+                setShortcutsOpen(true);
+                showControls();
+                break;
             case ' ':
                 e.preventDefault();
                 togglePlay();
@@ -976,7 +1089,6 @@ function setupKeyboardShortcuts() {
                     break;
                 }
                 updateSpeed(Math.min(200, scrollSpeed + 10));
-                document.getElementById('speed-slider').value = scrollSpeed;
                 showControls();
                 break;
             case 'ArrowDown':
@@ -986,19 +1098,16 @@ function setupKeyboardShortcuts() {
                     break;
                 }
                 updateSpeed(Math.max(10, scrollSpeed - 10));
-                document.getElementById('speed-slider').value = scrollSpeed;
                 showControls();
                 break;
             case '+':
             case '=':
                 updateFontSize(Math.min(120, fontSize + 4));
-                document.getElementById('font-slider').value = fontSize;
                 showControls();
                 break;
             case '-':
             case '_':
                 updateFontSize(Math.max(24, fontSize - 4));
-                document.getElementById('font-slider').value = fontSize;
                 showControls();
                 break;
             case 'Escape':
@@ -1107,14 +1216,11 @@ function applyRemoteControl(control, value) {
     switch (control) {
         case 'speed':
             scrollSpeed = parseInt(value);
-            document.getElementById('speed-slider').value = scrollSpeed;
-            document.getElementById('speed-value').textContent = scrollSpeed;
+            showSpeed();
             break;
         case 'fontSize':
             fontSize = parseInt(value);
-            document.getElementById('font-slider').value = fontSize;
-            document.getElementById('font-value').textContent = fontSize + 'px';
-            document.documentElement.style.setProperty('--font-size', fontSize);
+            showFontSize();
             break;
         case 'shot':
             selectedShotIndex = value === 'all' ? -1 : parseInt(value);

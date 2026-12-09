@@ -1,13 +1,4 @@
 /* Global Styles */
-:root {
-    --primary-color: #0d6efd;
-    --secondary-color: #6c757d;
-    --success-color: #198754;
-    --danger-color: #dc3545;
-    --card-bg: #fff;
-    --card-border: #dee2e6;
-}
-
 body {
     min-height: 100vh;
     display: flex;
@@ -27,7 +18,7 @@ main {
     position: fixed;
     top: 4.5rem;
     right: 1rem;
-    z-index: 1090; /* above modals and the card editor */
+    z-index: var(--fc-layer-toast); /* above modals and the card editor */
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
@@ -38,8 +29,8 @@ main {
 #flash-messages .alert {
     margin: 0;
     pointer-events: auto;
-    border-radius: 0.75rem;
-    box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.18);
+    border-radius: var(--fc-radius-lg);
+    box-shadow: var(--fc-shadow-pop);
     animation: slideIn 0.3s ease-out;
 }
 
@@ -54,51 +45,6 @@ main {
     }
 }
 
-/* Card Styles */
-.card {
-    transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-}
-
-/* Clickable Storyboard Cards */
-.storyboard-card {
-    cursor: pointer;
-}
-
-.storyboard-card:hover {
-    border-color: var(--primary-color);
-}
-
-/* Card actions appear on hover or keyboard focus. They keep their space while
-   hidden, so the card does not jump when they appear. */
-.storyboard-card .storyboard-actions {
-    position: relative;
-    z-index: 10;
-    opacity: 0;
-    transition: opacity 0.15s;
-}
-
-.storyboard-card:hover .storyboard-actions,
-.storyboard-card:focus-within .storyboard-actions {
-    opacity: 1;
-}
-
-/* Touch screens have no hover: always show them */
-@media (hover: none) {
-    .storyboard-card .storyboard-actions {
-        opacity: 1;
-    }
-}
-
-/* Archived projects are listed dimmed when Show archived is on */
-.storyboard-card.storyboard-archived {
-    opacity: 0.6;
-}
-
 /* Loading States */
 .spinner-border {
     width: 3rem;
@@ -107,17 +53,56 @@ main {
 
 /* Form Validation */
 .was-validated .form-control:invalid {
-    border-color: var(--danger-color);
+    border-color: var(--fc-color-danger);
 }
 
 .was-validated .form-control:valid {
-    border-color: var(--success-color);
+    border-color: var(--fc-color-ok);
 }
 
 /* Responsive */
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
     .btn-group {
         flex-direction: column;
     }
 }
 
+
+/* What's new: the card after an update, bottom right, and the dialog's notes */
+#whats-new-card {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: var(--fc-layer-menu);
+    width: min(320px, calc(100vw - 2rem));
+    border-radius: var(--fc-radius-lg);
+    animation: slideIn 0.3s ease-out;
+}
+
+#whats-new-card ul {
+    padding-left: 1.1rem;
+    font-size: var(--fc-type-ui-size);
+}
+
+.whats-new-day {
+    font-size: var(--fc-type-small-size);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--bs-secondary-color);
+    margin: 1rem 0 0.5rem;
+}
+
+.whats-new-list section:first-child .whats-new-day {
+    margin-top: 0;
+}
+
+.whats-new-note {
+    margin-bottom: 0.75rem;
+}
+
+.whats-new-note p,
+.whats-new-note ul {
+    margin-bottom: 0.25rem;
+    font-size: var(--fc-type-ui-size);
+}

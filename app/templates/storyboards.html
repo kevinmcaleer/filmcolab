@@ -1,39 +1,55 @@
 {% extends "base.html" %}
 
-{% block title %}My Storyboards - FilmColab.net{% endblock %}
+{% block title %}Projects - FilmColab{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', path='/css/storyboards.css') }}?v={{ app_version }}">
 {% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="projects-header">
     <div>
-        <h1><i class="bi bi-collection"></i> My Storyboards</h1>
-        <div id="plan-info" class="text-muted small" style="display: none;">
-            <span id="plan-count"></span>
-        </div>
+        <h1 class="page-title">Projects</h1>
+        <p class="projects-count" id="plan-count" hidden></p>
     </div>
-    <div class="text-end">
-        <div class="form-check form-switch d-inline-block me-3 align-middle">
+    <div class="projects-header-actions">
+        <div class="form-check form-switch">
             <input class="form-check-input" type="checkbox" role="switch" id="show-archived" onchange="toggleShowArchived(this.checked)">
-            <label class="form-check-label small" for="show-archived">Show archived</label>
+            <label class="form-check-label" for="show-archived">Show archived</label>
         </div>
         <a href="/storyboards/new" class="btn btn-primary" id="new-storyboard-btn">
-            <i class="bi bi-plus-circle"></i> New Storyboard
+            <i class="bi bi-plus-lg"></i> New project
         </a>
-        <div id="plan-limit-message" class="text-warning small mt-1" style="display: none;"></div>
     </div>
 </div>
 
-<div class="chooser-layout" id="chooser-layout">
-    <!-- Folder tree: folders with their projects, beside the card grid -->
+<!-- Shown when the plan has no room for another project -->
+<div class="plan-notice" id="plan-limit-message" role="status" hidden>
+    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+    <span id="plan-limit-text"></span>
+    <a href="/billing" class="plan-notice-link">Upgrade</a>
+</div>
+
+<div id="storyboards-loading" class="text-center my-5">
+    <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Loading…</span>
+    </div>
+</div>
+
+<div id="storyboards-empty" class="empty-state" hidden>
+    <i class="bi bi-film" aria-hidden="true"></i>
+    <p>Start a project to write a script and plan its shots.</p>
+    <a href="/storyboards/new" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New project</a>
+</div>
+
+<div class="chooser-layout" id="chooser-layout" hidden>
+    <!-- Folders, beside the project tiles -->
     <aside class="folder-panel" id="folder-panel" aria-label="Folders">
         <div class="folder-panel-header">
-            <button class="btn btn-sm btn-outline-secondary" id="folder-panel-toggle" onclick="toggleFolderPanel()" title="Show or hide folders" aria-expanded="true">
+            <button class="btn btn-light" id="folder-panel-toggle" onclick="toggleFolderPanel()" title="Show or hide folders" aria-expanded="true" aria-label="Show or hide folders">
                 <i class="bi bi-layout-sidebar"></i>
             </button>
-            <button class="btn btn-sm btn-outline-primary folder-panel-body" id="new-folder-btn" onclick="startNewFolder()">
+            <button class="btn btn-light folder-panel-body" id="new-folder-btn" onclick="startNewFolder()">
                 <i class="bi bi-folder-plus"></i> New folder
             </button>
         </div>
@@ -41,26 +57,24 @@
     </aside>
 
     <div class="chooser-projects">
-        <h2 class="h5 mb-3" id="folder-heading">All projects</h2>
+        <h2 class="chooser-heading" id="folder-heading">All projects</h2>
 
-        <div id="storyboards-loading" class="text-center my-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Loading...</span>
-            </div>
+        <!-- Narrow the tiles to one kind of video; shown once a project has a format, series or tag -->
+        <div class="project-filters" id="project-filters" role="group" aria-label="Filter projects" hidden>
+            <select class="form-select form-select-sm" id="filter-format" aria-label="Format" onchange="setProjectFilter('format', this.value)"></select>
+            <select class="form-select form-select-sm" id="filter-series" aria-label="Series" onchange="setProjectFilter('series', this.value)"></select>
+            <select class="form-select form-select-sm" id="filter-tag" aria-label="Tag" onchange="setProjectFilter('tag', this.value)"></select>
         </div>
 
-        <div id="storyboards-container" class="row g-4 flex-wrap" style="display: none;">
-            <!-- Storyboards will be loaded here via JavaScript -->
+        <div id="storyboards-container" class="project-grid" hidden>
+            <!-- Project tiles are added here by storyboards.js -->
         </div>
 
-        <div id="storyboards-empty" class="text-center my-5" style="display: none;">
-            <i class="bi bi-inbox" style="font-size: 4rem; color: #ccc;"></i>
-            <p class="text-muted mt-3">You don't have any storyboards yet.</p>
-            <a href="/storyboards/new" class="btn btn-primary">Create Your First Storyboard</a>
-        </div>
-
-        <p class="text-muted my-5 text-center" id="folder-empty" style="display: none;">
-            This folder is empty. Drag a project card onto it, or use <i class="bi bi-folder-symlink"></i> Move to folder.
+        <p class="empty-state" id="folder-empty" hidden>
+            This folder is empty. Drag a project onto it, or choose Move to folder from a project's menu.
+        </p>
+        <p class="empty-state" id="filter-empty" hidden>
+            No projects here match these filters.
         </p>
     </div>
 </div>
@@ -78,7 +92,7 @@
                 <select class="form-select" id="move-project-folder"></select>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-primary" id="move-project-confirm">Move</button>
             </div>
         </div>
@@ -98,7 +112,7 @@
                 No projects are deleted: the projects inside move back to <em>All projects</em>.</p>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-danger" id="delete-folder-confirm"><i class="bi bi-trash"></i> Delete folder</button>
             </div>
         </div>
@@ -110,8 +124,8 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Create New Storyboard</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title">New project</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form id="create-storyboard-form">
                 <div class="modal-body">
@@ -125,7 +139,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary">Create</button>
                 </div>
             </form>

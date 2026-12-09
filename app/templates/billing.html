@@ -1,274 +1,83 @@
 {% extends "base.html" %}
 
-{% block title %}Billing - FilmColab.net{% endblock %}
+{% block title %}Billing - FilmColab{% endblock %}
+
+{% block body_attrs %} class="app-page"{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-md-10">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h1><i class="bi bi-credit-card"></i> Billing</h1>
+<div class="page page-wide">
+    <h1 class="page-title">Billing</h1>
+
+    <div id="billing-loading" class="text-center my-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading…</span>
+        </div>
+    </div>
+
+    <div id="billing-content" hidden>
+        <p class="page-body" id="current-plan-summary"></p>
+
+        <div class="plan-grid">
+            <section class="plan-card" id="plan-free" aria-labelledby="plan-free-name">
+                <h2 class="plan-card-name" id="plan-free-name">Free</h2>
+                <p class="plan-card-price"><strong>$0</strong> a month</p>
+                <ul class="plan-card-features">
+                    <li><i class="bi bi-check-lg" aria-hidden="true"></i> 1 project</li>
+                    <li><i class="bi bi-check-lg" aria-hidden="true"></i> 100 shots</li>
+                    <li><i class="bi bi-check-lg" aria-hidden="true"></i> JSON export</li>
+                    <li class="is-missing"><i class="bi bi-x-lg" aria-hidden="true"></i> No Final Cut Pro export</li>
+                    <li class="is-missing"><i class="bi bi-x-lg" aria-hidden="true"></i> No collaboration</li>
+                </ul>
+                <p class="plan-card-current" id="current-free" hidden>Your plan</p>
+                <button type="button" class="btn btn-light" id="btn-free" data-plan="free">Switch to Free</button>
+            </section>
+            <section class="plan-card" id="plan-premium" aria-labelledby="plan-premium-name">
+                <h2 class="plan-card-name" id="plan-premium-name">Premium</h2>
+                <p class="plan-card-price"><strong>$9.99</strong> a month</p>
+                <ul class="plan-card-features">
+                    <li><i class="bi bi-check-lg" aria-hidden="true"></i> 10 projects</li>
+                    <li><i class="bi bi-check-lg" aria-hidden="true"></i> 1,000 shots in each</li>
+                    <li><i class="bi bi-check-lg" aria-hidden="true"></i> All export formats</li>
+                    <li><i class="bi bi-check-lg" aria-hidden="true"></i> Final Cut Pro export</li>
+                    <li><i class="bi bi-check-lg" aria-hidden="true"></i> 3 collaborators</li>
+                </ul>
+                <p class="plan-card-current" id="current-premium" hidden>Your plan</p>
+                <button type="button" class="btn btn-light" id="btn-premium" data-plan="premium">Switch to Premium</button>
+            </section>
+            <section class="plan-card" id="plan-pro" aria-labelledby="plan-pro-name">
+                <h2 class="plan-card-name" id="plan-pro-name">Pro</h2>
+                <p class="plan-card-price"><strong>$24.99</strong> a month</p>
+                <ul class="plan-card-features">
+                    <li><i class="bi bi-check-lg" aria-hidden="true"></i> Unlimited projects</li>
+                    <li><i class="bi bi-check-lg" aria-hidden="true"></i> Unlimited shots</li>
+                    <li><i class="bi bi-check-lg" aria-hidden="true"></i> All export formats</li>
+                    <li><i class="bi bi-check-lg" aria-hidden="true"></i> Priority support</li>
+                    <li><i class="bi bi-check-lg" aria-hidden="true"></i> Unlimited collaborators</li>
+                </ul>
+                <p class="plan-card-current" id="current-pro" hidden>Your plan</p>
+                <button type="button" class="btn btn-light" id="btn-pro" data-plan="pro">Switch to Pro</button>
+            </section>
         </div>
 
-        <div id="billing-loading" class="text-center my-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Loading...</span>
-            </div>
-        </div>
-
-        <div id="billing-content" style="display: none;">
-            <!-- Current Plan Card -->
-            <div class="card mb-4">
-                <div class="card-header">
-                    <h5 class="mb-0"><i class="bi bi-star"></i> Current Plan</h5>
-                </div>
-                <div class="card-body">
-                    <div class="row align-items-center">
-                        <div class="col-md-8">
-                            <h3 id="current-plan-name">Free Plan</h3>
-                            <p class="text-muted mb-0" id="current-plan-description">Basic features for personal projects</p>
-                            <div class="mt-2" id="subscription-status"></div>
-                        </div>
-                        <div class="col-md-4 text-end">
-                            <div class="h2 mb-0" id="current-plan-price">$0<small class="text-muted fs-6">/month</small></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Plan Comparison -->
-            <div class="card mb-4">
-                <div class="card-header">
-                    <h5 class="mb-0"><i class="bi bi-grid"></i> Available Plans</h5>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <!-- Free Plan -->
-                        <div class="col-md-4 mb-3">
-                            <div class="card h-100" id="plan-free">
-                                <div class="card-header text-center bg-light">
-                                    <h5 class="mb-0">Free</h5>
-                                </div>
-                                <div class="card-body">
-                                    <div class="text-center mb-3">
-                                        <span class="h2">$0</span>
-                                        <span class="text-muted">/month</span>
-                                    </div>
-                                    <ul class="list-unstyled">
-                                        <li><i class="bi bi-check-circle text-success"></i> 1 Storyboard</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> 100 Cards</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> Basic Export (JSON)</li>
-                                        <li><i class="bi bi-x-circle text-muted"></i> No FCPXML Export</li>
-                                        <li><i class="bi bi-x-circle text-muted"></i> No Collaboration</li>
-                                    </ul>
-                                </div>
-                                <div class="card-footer text-center">
-                                    <button class="btn btn-outline-secondary w-100" id="btn-free" disabled>Current Plan</button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Premium Plan -->
-                        <div class="col-md-4 mb-3">
-                            <div class="card h-100 border-primary" id="plan-premium">
-                                <div class="card-header text-center bg-primary text-white">
-                                    <h5 class="mb-0">Premium</h5>
-                                </div>
-                                <div class="card-body">
-                                    <div class="text-center mb-3">
-                                        <span class="h2">$9.99</span>
-                                        <span class="text-muted">/month</span>
-                                    </div>
-                                    <ul class="list-unstyled">
-                                        <li><i class="bi bi-check-circle text-success"></i> 10 Storyboards</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> 1,000 Cards each</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> All Export Formats</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> FCPXML Export</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> 3 Collaborators</li>
-                                    </ul>
-                                </div>
-                                <div class="card-footer text-center">
-                                    <button class="btn btn-primary w-100" id="btn-premium" onclick="upgradePlan('premium')">Upgrade</button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Pro Plan -->
-                        <div class="col-md-4 mb-3">
-                            <div class="card h-100 border-warning" id="plan-pro">
-                                <div class="card-header text-center bg-warning">
-                                    <h5 class="mb-0">Pro</h5>
-                                </div>
-                                <div class="card-body">
-                                    <div class="text-center mb-3">
-                                        <span class="h2">$24.99</span>
-                                        <span class="text-muted">/month</span>
-                                    </div>
-                                    <ul class="list-unstyled">
-                                        <li><i class="bi bi-check-circle text-success"></i> Unlimited Storyboards</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> Unlimited Cards</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> All Export Formats</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> Priority Support</li>
-                                        <li><i class="bi bi-check-circle text-success"></i> Unlimited Collaborators</li>
-                                    </ul>
-                                </div>
-                                <div class="card-footer text-center">
-                                    <button class="btn btn-warning w-100" id="btn-pro" onclick="upgradePlan('pro')">Upgrade</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Payment History -->
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="mb-0"><i class="bi bi-receipt"></i> Payment History</h5>
-                </div>
-                <div class="card-body">
-                    <div id="payment-history-empty" class="text-center text-muted py-4">
-                        <i class="bi bi-inbox" style="font-size: 2rem;"></i>
-                        <p class="mt-2">No payment history yet</p>
-                    </div>
-                    <table class="table" id="payment-history-table" style="display: none;">
-                        <thead>
-                            <tr>
-                                <th>Date</th>
-                                <th>Description</th>
-                                <th>Amount</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody id="payment-history-body">
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+        <section class="page-panel" aria-labelledby="payments-title">
+            <h2 class="page-section-title" id="payments-title">Payments</h2>
+            <p class="text-muted" id="payment-history-empty">No payments yet</p>
+            <table class="table" id="payment-history-table" hidden>
+                <thead>
+                    <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Description</th>
+                        <th scope="col">Amount</th>
+                        <th scope="col">Status</th>
+                    </tr>
+                </thead>
+                <tbody id="payment-history-body"></tbody>
+            </table>
+        </section>
     </div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
-<script>
-// Check authentication
-if (!requireAuth()) {
-    throw new Error('Not authenticated');
-}
-
-let currentPlan = 'free';
-
-// Load billing data
-document.addEventListener('DOMContentLoaded', loadBilling);
-
-async function loadBilling() {
-    try {
-        const user = await apiRequest('/api/auth/me');
-
-        document.getElementById('billing-loading').style.display = 'none';
-        document.getElementById('billing-content').style.display = 'block';
-
-        currentPlan = user.account?.account_type || 'free';
-
-        // Update current plan display
-        updateCurrentPlanDisplay(currentPlan, user.account);
-
-        // Update plan buttons
-        updatePlanButtons(currentPlan);
-
-        // Load payment history (placeholder for now)
-        loadPaymentHistory();
-
-    } catch (error) {
-        console.error('Failed to load billing:', error);
-        showFlashMessage('Failed to load billing information', 'danger');
-    }
-}
-
-function updateCurrentPlanDisplay(planType, account) {
-    const planInfo = {
-        free: { name: 'Free Plan', description: 'Basic features for personal projects', price: '$0' },
-        premium: { name: 'Premium Plan', description: 'Enhanced features for serious creators', price: '$9.99' },
-        pro: { name: 'Pro Plan', description: 'Unlimited features for professionals', price: '$24.99' }
-    };
-
-    const plan = planInfo[planType] || planInfo.free;
-
-    document.getElementById('current-plan-name').textContent = plan.name;
-    document.getElementById('current-plan-description').textContent = plan.description;
-    document.getElementById('current-plan-price').innerHTML = `${plan.price}<small class="text-muted fs-6">/month</small>`;
-
-    // Subscription status
-    const statusEl = document.getElementById('subscription-status');
-    if (account?.subscription_status) {
-        const statusColors = { active: 'success', past_due: 'warning', canceled: 'danger' };
-        statusEl.innerHTML = `<span class="badge bg-${statusColors[account.subscription_status] || 'secondary'}">${account.subscription_status}</span>`;
-
-        if (account.subscription_end_date) {
-            const endDate = new Date(account.subscription_end_date);
-            statusEl.innerHTML += `<small class="text-muted ms-2">Renews ${formatDate(account.subscription_end_date)}</small>`;
-        }
-    } else if (planType !== 'free') {
-        statusEl.innerHTML = '<span class="badge bg-success">Active</span>';
-    } else {
-        statusEl.innerHTML = '';
-    }
-}
-
-function updatePlanButtons(currentPlan) {
-    const plans = ['free', 'premium', 'pro'];
-
-    plans.forEach(plan => {
-        const btn = document.getElementById(`btn-${plan}`);
-        const card = document.getElementById(`plan-${plan}`);
-
-        if (plan === currentPlan) {
-            btn.textContent = 'Current Plan';
-            btn.disabled = true;
-            btn.className = 'btn btn-outline-secondary w-100';
-            card.classList.add('border-2');
-        } else if (plans.indexOf(plan) < plans.indexOf(currentPlan)) {
-            // Downgrade
-            btn.textContent = 'Downgrade';
-            btn.disabled = false;
-            btn.className = 'btn btn-outline-secondary w-100';
-        } else {
-            // Upgrade
-            btn.textContent = 'Upgrade';
-            btn.disabled = false;
-        }
-    });
-}
-
-function loadPaymentHistory() {
-    // Placeholder - would fetch from Stripe API in production
-    const payments = []; // Empty for now
-
-    if (payments.length === 0) {
-        document.getElementById('payment-history-empty').style.display = 'block';
-        document.getElementById('payment-history-table').style.display = 'none';
-    } else {
-        document.getElementById('payment-history-empty').style.display = 'none';
-        document.getElementById('payment-history-table').style.display = 'table';
-
-        const tbody = document.getElementById('payment-history-body');
-        tbody.innerHTML = payments.map(p => `
-            <tr>
-                <td>${formatDate(p.date)}</td>
-                <td>${p.description}</td>
-                <td>${p.amount}</td>
-                <td><span class="badge bg-${p.status === 'paid' ? 'success' : 'warning'}">${p.status}</span></td>
-            </tr>
-        `).join('');
-    }
-}
-
-async function upgradePlan(planType) {
-    // In production, this would redirect to Stripe Checkout
-    showFlashMessage(`Plan upgrade to ${planType} coming soon! Stripe integration required.`, 'info');
-
-    // For demo purposes, show what would happen:
-    // window.location.href = `/api/billing/checkout?plan=${planType}`;
-}
-</script>
+<script src="{{ url_for('static', path='/js/account.js') }}?v={{ app_version }}"></script>
 {% endblock %}

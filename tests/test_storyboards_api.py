@@ -551,3 +551,61 @@ class TestStoryboardArchive:
         client.post(f"/api/storyboards/{board.id}/archive", headers=auth_headers)
         plan = client.get("/api/storyboards", headers=auth_headers).json()["plan"]
         assert plan["storyboard_count"] == 1
+
+
+class TestProjectTileSummaries:
+    """The list says what each project tile shows: scenes, shots, running time and last edit."""
+
+    def _project(self, db, user):
+        from app.models import Card, CardType
+        storyboard = Storyboard(user_id=user.id, title="Robot arm")
+        db.add(storyboard)
+        db.commit()
+        scenes = [Card(storyboard_id=storyboard.id, card_type=CardType.SCENE, title=f"Scene {n}", position=n)
+                  for n in range(2)]
+        db.add_all(scenes)
+        db.commit()
+        db.add_all([
+            Card(storyboard_id=storyboard.id, card_type=CardType.SHOT, title="A", position=0,
+                 parent_card_id=scenes[0].id, duration=14),
+            Card(storyboard_id=storyboard.id, card_type=CardType.SHOT, title="B", position=1,
+                 parent_card_id=scenes[0].id, duration=15),
+            Card(storyboard_id=storyboard.id, card_type=CardType.SHOT, title="C", position=0,
+                 parent_card_id=scenes[1].id),
+            Card(storyboard_id=storyboard.id, card_type=CardType.NOTE, title="Note", position=1,
+                 parent_card_id=scenes[1].id, duration=99),
+        ])
+        db.commit()
+        return storyboard
+
+    def test_list_counts_shots_per_scene_and_running_time(self, client, auth_headers, db, test_user):
+        self._project(db, test_user)
+        listed = client.get("/api/storyboards", headers=auth_headers).json()["storyboards"][0]
+        assert listed["scene_shots"] == [2, 1]
+        # A shot with no duration counts as 3 seconds; notes take no time
+        assert listed["duration_seconds"] == 14 + 15 + 3
+        assert listed["edited_at"] >= listed["updated_at"]
+
+    def test_an_empty_project_has_no_scenes(self, client, auth_headers, db, test_user):
+        db.add(Storyboard(user_id=test_user.id, title="Empty"))
+        db.commit()
+        listed = client.get("/api/storyboards", headers=auth_headers).json()["storyboards"][0]
+        assert listed["scene_shots"] == []
+        assert listed["duration_seconds"] == 0
+        assert listed["edited_at"] == listed["updated_at"]
+
+    def test_a_shot_outside_any_scene_still_counts(self, client, auth_headers, db, test_user):
+        from app.models import Card, CardType
+        storyboard = Storyboard(user_id=test_user.id, title="Loose")
+        db.add(storyboard)
+        db.commit()
+        db.add(Card(storyboard_id=storyboard.id, card_type=CardType.SHOT, title="A", position=0, duration=5))
+        db.commit()
+        listed = client.get("/api/storyboards", headers=auth_headers).json()["storyboards"][0]
+        assert listed["scene_shots"] == [1]
+        assert listed["duration_seconds"] == 5
+
+    def test_one_project_does_not_carry_the_summary(self, client, auth_headers, db, test_user):
+        storyboard = self._project(db, test_user)
+        fetched = client.get(f"/api/storyboards/{storyboard.id}", headers=auth_headers).json()
+        assert fetched["scene_shots"] is None

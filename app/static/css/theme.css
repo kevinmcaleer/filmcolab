@@ -1,0 +1,755 @@
+/* Bootstrap re-skinned from the design tokens. Colours come only from tokens.css.
+   Loaded after bootstrap.min.css and tokens.css, before the page's own sheets. */
+
+/* --- Root: surfaces, text, borders, radius, shadows ---------------------- */
+:root,
+[data-theme] {
+    --bs-body-font-family: var(--fc-font-sans);
+    --bs-body-font-size: var(--fc-type-page-body-size);
+    --bs-body-line-height: var(--fc-type-page-body-line);
+    --bs-body-color: var(--fc-color-ink);
+    --bs-body-color-rgb: var(--fc-rgb-ink);
+    --bs-body-bg: var(--fc-color-bar);
+    --bs-body-bg-rgb: var(--fc-rgb-bar);
+    --bs-emphasis-color: var(--fc-color-ink);
+    --bs-emphasis-color-rgb: var(--fc-rgb-ink);
+    --bs-secondary-color: var(--fc-color-muted);
+    --bs-secondary-color-rgb: var(--fc-rgb-muted);
+    --bs-tertiary-color: var(--fc-color-muted);
+    --bs-secondary-bg: var(--fc-color-hover);
+    --bs-secondary-bg-rgb: var(--fc-rgb-hover);
+    --bs-tertiary-bg: var(--fc-color-rail);
+    --bs-tertiary-bg-rgb: var(--fc-rgb-rail);
+    --bs-code-color: var(--fc-color-ink);
+    --bs-font-monospace: var(--fc-font-mono);
+
+    --bs-primary: var(--fc-color-accent);
+    --bs-primary-rgb: var(--fc-rgb-accent);
+    --bs-primary-bg-subtle: var(--fc-color-accent-soft);
+    --bs-primary-border-subtle: var(--fc-color-accent-soft);
+    --bs-primary-text-emphasis: var(--fc-color-accent);
+    --bs-secondary: var(--fc-color-muted);
+    --bs-secondary-rgb: var(--fc-rgb-muted);
+    --bs-success: var(--fc-color-ok);
+    --bs-success-rgb: var(--fc-rgb-ok);
+    --bs-danger: var(--fc-color-danger);
+    --bs-danger-rgb: var(--fc-rgb-danger);
+    --bs-warning: var(--fc-color-warn-soft);
+    --bs-warning-rgb: var(--fc-rgb-warn-soft);
+    --bs-light: var(--fc-color-rail);
+    --bs-light-rgb: var(--fc-rgb-rail);
+    --bs-dark: var(--fc-color-ink);
+    --bs-dark-rgb: var(--fc-rgb-ink);
+
+    --bs-link-color: var(--fc-color-accent);
+    --bs-link-color-rgb: var(--fc-rgb-accent);
+    --bs-link-hover-color: var(--fc-color-accent);
+    --bs-link-hover-color-rgb: var(--fc-rgb-accent);
+
+    --bs-border-color: var(--fc-color-line);
+    --bs-border-color-translucent: var(--fc-color-line);
+    --bs-border-radius: var(--fc-radius-sm);
+    --bs-border-radius-sm: var(--fc-radius-sm);
+    --bs-border-radius-lg: var(--fc-radius-md);
+    --bs-border-radius-xl: var(--fc-radius-lg);
+    --bs-border-radius-xxl: var(--fc-radius-xl);
+    --bs-border-radius-pill: var(--fc-radius-pill);
+    --bs-box-shadow: var(--fc-shadow-pop);
+    --bs-box-shadow-sm: var(--fc-shadow-float);
+    --bs-box-shadow-lg: var(--fc-shadow-dialog);
+    --bs-focus-ring-color: var(--fc-color-accent);
+    --bs-focus-ring-width: 2px;
+}
+
+body {
+    background: var(--fc-color-stage);
+}
+
+/* Focus: a 2px accent ring on every control */
+:focus-visible {
+    outline: 2px solid var(--fc-color-accent);
+    outline-offset: 1px;
+}
+
+/* Bootstrap draws its own focus shadow on fields and buttons: the ring replaces it */
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible,
+.form-range:focus-visible,
+.btn-close:focus-visible,
+.dropdown-item:focus-visible,
+.nav-link:focus-visible {
+    outline: 2px solid var(--fc-color-accent);
+    outline-offset: 1px;
+    box-shadow: none;
+}
+
+/* Reduced motion: nothing slides, fades or scrolls smoothly. The durations
+   are near zero, not none, so code waiting for a transition to end still runs. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* --- Text and background utilities --------------------------------------- */
+.text-muted {
+    color: var(--fc-color-muted) !important;
+}
+
+.text-warning {
+    color: var(--fc-color-warn) !important;
+}
+
+.bg-warning,
+.text-bg-warning {
+    color: var(--fc-color-warn-ink) !important;
+}
+
+.bg-primary,
+.text-bg-primary {
+    color: var(--fc-color-on-accent) !important;
+}
+
+.bg-success,
+.bg-secondary,
+.bg-danger,
+.text-bg-secondary {
+    color: var(--fc-color-bar) !important;
+}
+
+.bg-light,
+.text-bg-light {
+    color: var(--fc-color-ink) !important;
+}
+
+.link-secondary {
+    color: var(--fc-color-muted) !important;
+    text-decoration-color: var(--fc-color-muted) !important;
+}
+
+/* --- App shell: top bar, skip link, footer ---------------------------------
+   One 46px bar on every page: brand, Projects, and the account menu. */
+.skip-link {
+    position: absolute;
+    top: var(--fc-space-2);
+    left: var(--fc-space-2);
+    z-index: var(--fc-layer-top);
+    padding: var(--fc-space-2) var(--fc-space-4);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-accent);
+    color: var(--fc-color-on-accent);
+    font-size: var(--fc-type-ui-size);
+    transform: translateY(-200%);
+}
+
+.skip-link:focus {
+    transform: none;
+    color: var(--fc-color-on-accent);
+}
+
+.app-bar {
+    --bs-navbar-color: var(--fc-color-ink);
+    --bs-navbar-hover-color: var(--fc-color-accent);
+    --bs-navbar-active-color: var(--fc-color-accent);
+    --bs-navbar-brand-color: var(--fc-color-ink);
+    --bs-navbar-brand-hover-color: var(--fc-color-ink);
+    --bs-navbar-brand-font-size: var(--fc-type-page-body-size);
+    --bs-navbar-brand-margin-end: var(--fc-space-5);
+    --bs-navbar-padding-y: 0;
+    --bs-navbar-nav-link-padding-x: var(--fc-space-3);
+    height: var(--fc-bar-height);
+    background: var(--fc-color-bar);
+    border-bottom: 1px solid var(--fc-color-line);
+    font-size: var(--fc-type-ui-size);
+}
+
+.app-bar .navbar-brand {
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.app-bar [hidden] {
+    display: none !important;
+}
+
+.app-footer {
+    display: flex;
+    justify-content: center;
+    gap: var(--fc-space-4);
+    padding: var(--fc-space-3) var(--fc-space-4);
+    border-top: 1px solid var(--fc-color-line);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+/* The project workspace fills the window: What's new is in the account menu */
+.app-workspace .app-footer {
+    display: none;
+}
+
+.page-title {
+    margin: 0;
+    font-size: var(--fc-type-page-title-size);
+    line-height: var(--fc-type-page-title-line);
+    font-weight: var(--fc-type-page-title-weight);
+}
+
+/* Theme picker in the account menu: the current choice is ticked */
+.theme-choice[aria-checked="true"] {
+    color: var(--fc-color-accent);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.theme-choice[aria-checked="true"]::after {
+    content: "\2713";
+    float: right;
+    margin-left: var(--fc-space-4);
+}
+
+@media (max-width: 640px) {
+    .app-bar-label {
+        display: none;
+    }
+}
+
+/* --- Buttons ---------------------------------------------------------------
+   Four kinds, one size: btn-primary (one per view), btn-light (quiet),
+   btn-danger and btn-outline-danger (deleting), btn-link. */
+.btn {
+    --bs-btn-font-size: var(--fc-type-ui-size);
+    --bs-btn-font-weight: var(--fc-type-ui-weight);
+    --bs-btn-line-height: var(--fc-type-ui-line);
+    --bs-btn-padding-y: 0;
+    --bs-btn-padding-x: var(--fc-space-6);
+    --bs-btn-border-radius: var(--fc-radius-sm);
+    --bs-btn-disabled-opacity: 0.35;
+    --bs-btn-focus-box-shadow: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--fc-space-3);
+    min-height: var(--fc-control);
+}
+
+/* The primary action: an accent fill */
+.btn-primary {
+    --bs-btn-color: var(--fc-color-on-accent);
+    --bs-btn-bg: var(--fc-color-accent);
+    --bs-btn-border-color: var(--fc-color-accent);
+    --bs-btn-hover-color: var(--fc-color-on-accent);
+    --bs-btn-hover-bg: var(--fc-color-accent);
+    --bs-btn-hover-border-color: var(--fc-color-accent);
+    --bs-btn-active-color: var(--fc-color-on-accent);
+    --bs-btn-active-bg: var(--fc-color-accent);
+    --bs-btn-active-border-color: var(--fc-color-accent);
+    --bs-btn-disabled-color: var(--fc-color-on-accent);
+    --bs-btn-disabled-bg: var(--fc-color-accent);
+    --bs-btn-disabled-border-color: var(--fc-color-accent);
+    --bs-btn-font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.btn-primary:hover,
+.btn-danger:hover {
+    filter: brightness(0.88);
+}
+
+/* Quiet buttons: ink on the surface, a hover fill. A pressed toggle
+   (.active with aria-pressed="true") is accent-soft with accent text. */
+.btn-light {
+    --bs-btn-color: var(--fc-color-ink);
+    --bs-btn-bg: var(--fc-color-bar);
+    --bs-btn-border-color: var(--fc-color-line);
+    --bs-btn-hover-color: var(--fc-color-ink);
+    --bs-btn-hover-bg: var(--fc-color-hover);
+    --bs-btn-hover-border-color: var(--fc-color-line);
+    --bs-btn-active-color: var(--fc-color-accent);
+    --bs-btn-active-bg: var(--fc-color-accent-soft);
+    --bs-btn-active-border-color: var(--fc-color-accent-soft);
+    --bs-btn-disabled-color: var(--fc-color-ink);
+    --bs-btn-disabled-bg: var(--fc-color-bar);
+    --bs-btn-disabled-border-color: var(--fc-color-line);
+}
+
+.btn-light[aria-pressed="true"] {
+    color: var(--fc-color-accent);
+    background-color: var(--fc-color-accent-soft);
+    border-color: var(--fc-color-accent-soft);
+}
+
+.btn-danger {
+    --bs-btn-color: var(--fc-color-bar);
+    --bs-btn-bg: var(--fc-color-danger);
+    --bs-btn-border-color: var(--fc-color-danger);
+    --bs-btn-hover-color: var(--fc-color-bar);
+    --bs-btn-hover-bg: var(--fc-color-danger);
+    --bs-btn-hover-border-color: var(--fc-color-danger);
+    --bs-btn-active-color: var(--fc-color-bar);
+    --bs-btn-active-bg: var(--fc-color-danger);
+    --bs-btn-active-border-color: var(--fc-color-danger);
+    --bs-btn-disabled-color: var(--fc-color-bar);
+    --bs-btn-disabled-bg: var(--fc-color-danger);
+    --bs-btn-disabled-border-color: var(--fc-color-danger);
+}
+
+.btn-outline-danger {
+    --bs-btn-color: var(--fc-color-danger);
+    --bs-btn-border-color: var(--fc-color-line);
+    --bs-btn-hover-color: var(--fc-color-danger);
+    --bs-btn-hover-bg: var(--fc-color-hover);
+    --bs-btn-hover-border-color: var(--fc-color-line);
+    --bs-btn-active-color: var(--fc-color-danger);
+    --bs-btn-active-bg: var(--fc-color-hover);
+    --bs-btn-active-border-color: var(--fc-color-line);
+    --bs-btn-disabled-color: var(--fc-color-danger);
+    --bs-btn-disabled-border-color: var(--fc-color-line);
+}
+
+.btn-link {
+    --bs-btn-color: var(--fc-color-accent);
+    --bs-btn-hover-color: var(--fc-color-accent);
+    --bs-btn-active-color: var(--fc-color-accent);
+    --bs-btn-disabled-color: var(--fc-color-muted);
+}
+
+/* --- Forms ------------------------------------------------------------------ */
+.form-control,
+.form-select {
+    min-height: var(--fc-control);
+    padding-top: var(--fc-space-2);
+    padding-bottom: var(--fc-space-2);
+    font-size: var(--fc-type-ui-size);
+    color: var(--fc-color-ink);
+    background-color: var(--fc-color-bar);
+    border-color: var(--fc-color-line);
+    border-radius: var(--fc-radius-sm);
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+    border-color: var(--fc-color-accent);
+    box-shadow: none;
+}
+
+.form-control:disabled,
+.form-select:disabled {
+    color: var(--fc-color-muted);
+    background-color: var(--fc-color-rail);
+}
+
+.form-control::placeholder {
+    color: var(--fc-color-muted);
+}
+
+.form-label {
+    margin-bottom: var(--fc-space-2);
+    font-size: var(--fc-type-ui-size);
+    font-weight: 500;
+}
+
+.form-text {
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
+}
+
+.form-check-input {
+    border-color: var(--fc-color-muted);
+    background-color: var(--fc-color-bar);
+}
+
+.form-check-input:checked {
+    background-color: var(--fc-color-accent);
+    border-color: var(--fc-color-accent);
+}
+
+.form-range {
+    accent-color: var(--fc-color-accent);
+}
+
+.form-range::-webkit-slider-thumb {
+    background-color: var(--fc-color-accent);
+}
+
+.form-range::-moz-range-thumb {
+    background-color: var(--fc-color-accent);
+}
+
+.form-range::-webkit-slider-runnable-track {
+    background-color: var(--fc-color-line);
+}
+
+.form-range::-moz-range-track {
+    background-color: var(--fc-color-line);
+}
+
+/* Phones zoom the page when a focused field's text is under 16px */
+@media (hover: none) {
+    .form-control,
+    .form-select {
+        font-size: 16px;
+    }
+}
+
+/* --- Cards, menus, dialogs, tables ----------------------------------------- */
+.card {
+    --bs-card-bg: var(--fc-color-bar);
+    --bs-card-color: var(--fc-color-ink);
+    --bs-card-border-color: var(--fc-color-line);
+    --bs-card-border-radius: var(--fc-radius-md);
+    --bs-card-inner-border-radius: var(--fc-radius-md);
+    --bs-card-cap-bg: var(--fc-color-rail);
+    --bs-card-spacer-x: var(--fc-space-8);
+    --bs-card-spacer-y: var(--fc-space-8);
+    --bs-card-cap-padding-x: var(--fc-space-8);
+    --bs-card-cap-padding-y: var(--fc-space-5);
+}
+
+.dropdown-menu {
+    --bs-dropdown-bg: var(--fc-color-bar);
+    --bs-dropdown-color: var(--fc-color-ink);
+    --bs-dropdown-border-color: var(--fc-color-line);
+    --bs-dropdown-border-radius: var(--fc-radius-md);
+    --bs-dropdown-box-shadow: var(--fc-shadow-pop);
+    --bs-dropdown-divider-bg: var(--fc-color-line);
+    --bs-dropdown-font-size: var(--fc-type-ui-size);
+    --bs-dropdown-padding-x: var(--fc-space-3);
+    --bs-dropdown-padding-y: var(--fc-space-3);
+    --bs-dropdown-item-padding-x: var(--fc-space-4);
+    --bs-dropdown-item-padding-y: var(--fc-space-3);
+    --bs-dropdown-item-border-radius: var(--fc-radius-sm);
+    --bs-dropdown-link-color: var(--fc-color-ink);
+    --bs-dropdown-link-hover-color: var(--fc-color-ink);
+    --bs-dropdown-link-hover-bg: var(--fc-color-hover);
+    --bs-dropdown-link-active-color: var(--fc-color-accent);
+    --bs-dropdown-link-active-bg: var(--fc-color-accent-soft);
+    --bs-dropdown-link-disabled-color: var(--fc-color-muted);
+    box-shadow: var(--fc-shadow-pop);
+}
+
+.modal {
+    --bs-modal-bg: var(--fc-color-bar);
+    --bs-modal-color: var(--fc-color-ink);
+    --bs-modal-border-color: var(--fc-color-line);
+    --bs-modal-border-radius: var(--fc-radius-md);
+    --bs-modal-inner-border-radius: var(--fc-radius-md);
+    --bs-modal-box-shadow: var(--fc-shadow-dialog);
+    --bs-modal-header-border-color: var(--fc-color-line);
+    --bs-modal-footer-border-color: var(--fc-color-line);
+    --bs-modal-header-padding: var(--fc-space-6) var(--fc-space-8);
+    --bs-modal-padding: var(--fc-space-8);
+    --bs-modal-footer-gap: var(--fc-space-4);
+}
+
+.modal-content {
+    box-shadow: var(--fc-shadow-dialog);
+}
+
+.modal-title {
+    font-size: var(--fc-type-panel-title-size);
+    font-weight: var(--fc-type-panel-title-weight);
+}
+
+.modal-backdrop {
+    --bs-backdrop-bg: var(--fc-color-scrim);
+    --bs-backdrop-opacity: 1;
+}
+
+.table {
+    --bs-table-color: var(--fc-color-ink);
+    --bs-table-bg: transparent;
+    --bs-table-border-color: var(--fc-color-line);
+}
+
+.badge {
+    --bs-badge-font-size: var(--fc-type-micro-size);
+    --bs-badge-font-weight: var(--fc-type-micro-strong-weight);
+    --bs-badge-border-radius: var(--fc-radius-pill);
+    --bs-badge-padding-x: var(--fc-space-4);
+}
+
+/* --- Alerts (toasts) --------------------------------------------------------- */
+.alert {
+    --bs-alert-bg: var(--fc-color-bar);
+    --bs-alert-color: var(--fc-color-ink);
+    --bs-alert-border-color: var(--fc-color-line);
+    --bs-alert-border-radius: var(--fc-radius-md);
+    --bs-alert-link-color: var(--fc-color-accent);
+    font-size: var(--fc-type-ui-size);
+}
+
+/* A toast is one quiet surface: its kind shows in the icon, not a colour block */
+.flash-icon {
+    margin-right: var(--fc-space-4);
+    color: var(--fc-color-muted);
+}
+
+.alert-success .flash-icon {
+    color: var(--fc-color-ok);
+}
+
+.alert-warning .flash-icon {
+    color: var(--fc-color-warn);
+}
+
+.alert-danger .flash-icon {
+    color: var(--fc-color-danger);
+}
+
+.spinner-border {
+    color: var(--fc-color-accent);
+}
+
+/* --- Dialogs and Undo toasts (dialogs.js) ---------------------------------- */
+.app-dialog .modal-dialog {
+    max-width: 420px;
+}
+
+.app-dialog .modal-body {
+    padding-bottom: var(--fc-space-4);
+}
+
+.app-dialog .modal-footer {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.app-dialog-title {
+    margin: 0;
+    font-size: var(--fc-type-ui-strong-size);
+    line-height: var(--fc-type-ui-strong-line);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.app-dialog-text {
+    margin: var(--fc-space-3) 0 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
+}
+
+.app-dialog-field {
+    margin-top: var(--fc-space-6);
+}
+
+.undo-toast {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--fc-space-6);
+}
+
+.undo-toast-action {
+    padding: 0;
+    min-height: 0;
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+/* Naming a scene or shot in place */
+.inline-rename {
+    font-size: var(--fc-type-ui-size);
+}
+
+/* --- Scene colours -----------------------------------------------------------
+   A scene wears one of the eight scene tokens, by its position. The class sets
+   --scene; the timeline block, scene marker, shot tint and project strip read it. */
+.scene-colour-1 { --scene: var(--fc-color-scene-1); }
+.scene-colour-2 { --scene: var(--fc-color-scene-2); }
+.scene-colour-3 { --scene: var(--fc-color-scene-3); }
+.scene-colour-4 { --scene: var(--fc-color-scene-4); }
+.scene-colour-5 { --scene: var(--fc-color-scene-5); }
+.scene-colour-6 { --scene: var(--fc-color-scene-6); }
+.scene-colour-7 { --scene: var(--fc-color-scene-7); }
+.scene-colour-8 { --scene: var(--fc-color-scene-8); }
+
+/* --- Pages: sign in, register, verify, profile, billing ---------------------
+   A page sits on `stage` with a title, body text no wider than 65ch and its
+   content on `bar` panels. A form is 360px wide with labels above the fields. */
+.app-page {
+    background-color: var(--fc-color-stage);
+}
+
+.page {
+    max-width: 640px;
+    margin: var(--fc-space-8) auto;
+}
+
+.page-form {
+    max-width: 360px;
+}
+
+.page-wide {
+    max-width: 880px;
+}
+
+.page > .page-title {
+    margin-bottom: var(--fc-space-8);
+}
+
+.page-body {
+    max-width: 65ch;
+    margin: 0 0 var(--fc-space-8);
+    font-size: var(--fc-type-page-body-size);
+    line-height: var(--fc-type-page-body-line);
+}
+
+.page-note {
+    margin: var(--fc-space-8) 0 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
+}
+
+.page-panel {
+    padding: var(--fc-space-8);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-bar);
+}
+
+.page-panel > :last-child {
+    margin-bottom: 0;
+}
+
+/* Sections of one panel, separated by a line */
+.page-section + .page-section {
+    margin-top: var(--fc-space-8);
+    padding-top: var(--fc-space-8);
+    border-top: 1px solid var(--fc-color-line);
+}
+
+.page-section > :last-child {
+    margin-bottom: 0;
+}
+
+.page-section-title {
+    margin: 0 0 var(--fc-space-6);
+    font-size: var(--fc-type-panel-title-size);
+    line-height: var(--fc-type-panel-title-line);
+    font-weight: var(--fc-type-panel-title-weight);
+}
+
+.page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-4);
+    margin-top: var(--fc-space-8);
+}
+
+.page [hidden] {
+    display: none;
+}
+
+.form-field {
+    max-width: 360px;
+    margin-bottom: var(--fc-space-8);
+}
+
+.page-form .btn[type="submit"] {
+    width: 100%;
+}
+
+/* A field's error sits under it, in words, and the field is marked invalid */
+.form-error {
+    margin: var(--fc-space-2) 0 0;
+    color: var(--fc-color-danger);
+    font-size: var(--fc-type-small-size);
+}
+
+.form-control[aria-invalid="true"] {
+    border-color: var(--fc-color-danger);
+}
+
+/* Facts about the account: a name and its value on each row */
+.fact-list {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--fc-space-3) var(--fc-space-8);
+    margin: 0 0 var(--fc-space-8);
+    font-size: var(--fc-type-ui-size);
+}
+
+.fact-list dt {
+    color: var(--fc-color-muted);
+    font-weight: var(--fc-type-ui-weight);
+}
+
+.fact-list dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Billing: the three plans side by side, the current one outlined */
+.plan-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--fc-space-8);
+    margin-bottom: var(--fc-space-8);
+}
+
+.plan-card {
+    display: flex;
+    flex-direction: column;
+    padding: var(--fc-space-8);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-bar);
+}
+
+.plan-card.is-current {
+    border-color: var(--fc-color-accent);
+    outline: 1px solid var(--fc-color-accent);
+}
+
+.plan-card-name {
+    margin: 0;
+    font-size: var(--fc-type-panel-title-size);
+    font-weight: var(--fc-type-panel-title-weight);
+}
+
+.plan-card-price {
+    margin: var(--fc-space-2) 0 var(--fc-space-6);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
+    font-variant-numeric: tabular-nums;
+}
+
+.plan-card-price strong {
+    color: var(--fc-color-ink);
+    font-size: var(--fc-type-page-title-size);
+    font-weight: var(--fc-type-page-title-weight);
+}
+
+.plan-card-features {
+    flex: 1;
+    margin: 0 0 var(--fc-space-8);
+    padding: 0;
+    list-style: none;
+    font-size: var(--fc-type-ui-size);
+}
+
+.plan-card-features li {
+    padding: var(--fc-space-1) 0;
+}
+
+.plan-card-features .is-missing {
+    color: var(--fc-color-muted);
+}
+
+.plan-card-current {
+    margin: 0;
+    min-height: var(--fc-control);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--fc-color-accent);
+    font-size: var(--fc-type-ui-strong-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.plan-card .btn {
+    width: 100%;
+}

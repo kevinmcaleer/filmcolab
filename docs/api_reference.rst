@@ -57,6 +57,24 @@ Comments
 .. automodule:: app.api.comments
    :members:
 
+Review cuts
+~~~~~~~~~~~
+
+.. automodule:: app.api.cuts
+   :members:
+
+.. automodule:: app.services.cut_processing
+   :members:
+
+.. automodule:: app.services.media_storage
+   :members:
+
+.. automodule:: app.api.review_links
+   :members:
+
+.. automodule:: app.api.video_notes
+   :members:
+
 Export
 ~~~~~~
 

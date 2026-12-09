@@ -1,20 +1,154 @@
-/* Storyboard Detail Styles */
+/* Project page: the work fills the window under the one top bar */
 
-/* CSS Variables */
-:root {
-    --card-bg: #ffffff;
-    --card-border: #dee2e6;
-    --secondary-color: #6c757d;
-    --primary-color: #0d6efd;
+/* The window never scrolls: each pane scrolls its own content */
+.app-workspace {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
 }
 
-/* Split Pane Layout */
-.split-pane-container {
+.app-workspace main {
     display: flex;
-    height: calc(100vh - 310px);
+    flex-direction: column;
+    min-height: 0;
+    margin: 0 !important;
+    padding: 0;
+}
+
+.workspace {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* --- Top bar: project name, live status and tools --- */
+.app-workspace #nav-storyboards {
+    display: none;
+}
+
+.bar-project {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-4);
+    min-width: 0;
+    flex: 0 1 auto;
+}
+
+.bar-project-sep {
+    color: var(--fc-color-muted);
+}
+
+.bar-project-name {
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--fc-type-ui-strong-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+    line-height: var(--fc-type-ui-strong-line);
+}
+
+.live-status,
+.live-people {
+    flex: none;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+    white-space: nowrap;
+}
+
+.live-status::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: var(--fc-space-2);
+    border-radius: 50%;
+    background: var(--fc-color-muted);
+}
+
+.live-status.is-live::before {
+    background: var(--fc-color-ok);
+}
+
+.live-status.is-refused {
+    color: var(--fc-color-danger);
+}
+
+.live-status.is-refused::before {
+    background: var(--fc-color-danger);
+}
+
+.bar-tools {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-4);
+    margin-left: auto;
+    padding-left: var(--fc-space-6);
+}
+
+.bar-toggles,
+.bar-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+}
+
+.bar-tools-sep {
+    align-self: stretch;
+    width: 1px;
+    margin: var(--fc-space-3) 0;
+    background: var(--fc-color-line);
+}
+
+/* A pressed toggle wears the soft accent */
+.bar-toggles .btn {
+    border-color: transparent;
+    background: transparent;
+}
+
+.bar-toggles .btn.active,
+.bar-toggles .btn[aria-expanded="true"] {
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-accent);
+}
+
+.app-workspace .app-bar-account {
+    margin-left: var(--fc-space-4) !important;
+}
+
+.bar-more-narrow {
+    display: none;
+}
+
+/* Narrow windows pick one view at a time from these tabs */
+.workspace-views {
+    display: none;
+}
+
+.workspace-view-tab {
+    flex: 1;
+    height: 40px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
+}
+
+.workspace-view-tab[aria-selected="true"] {
+    border-bottom-color: var(--fc-color-accent);
+    color: var(--fc-color-accent);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+/* --- Panes --- */
+.split-pane-container {
+    flex: 1;
+    display: flex;
+    min-height: 0;
     gap: 0;
-    border: 1px solid var(--card-border);
-    border-radius: 8px 8px 0 0;
     overflow: hidden;
     position: relative;
 }
@@ -24,7 +158,7 @@
     display: flex;
     flex-direction: column;
     min-width: 300px;
-    background: var(--card-bg);
+    background: var(--fc-color-bar);
     transition: flex 0.3s ease, min-width 0.3s ease, opacity 0.3s ease;
     overflow: hidden;
 }
@@ -35,17 +169,40 @@
     display: flex;
     flex-direction: column;
     min-width: 300px;
-    background: #f8f9fa;
+    background: var(--fc-color-rail);
     overflow-y: auto;
 }
 
+/* A pane's head: its name at panel-title and 32px controls */
 .editor-header {
+    flex: none;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 1rem;
-    border-bottom: 1px solid var(--card-border);
-    background: #f8f9fa;
+    gap: var(--fc-space-4);
+    min-height: 40px;
+    padding: var(--fc-space-2) var(--fc-space-4) var(--fc-space-2) var(--fc-space-8);
+    border-bottom: 1px solid var(--fc-color-line);
+    background: var(--fc-color-bar);
+}
+
+.panel-title {
+    margin: 0;
+    font-size: var(--fc-type-panel-title-size);
+    line-height: var(--fc-type-panel-title-line);
+    font-weight: var(--fc-type-panel-title-weight);
+}
+
+/* The "?" beside Script: how to write one */
+.script-help {
+    width: 320px;
+    max-width: 90vw;
+    padding: var(--fc-space-6) var(--fc-space-8);
+    font-size: var(--fc-type-small-size);
+}
+
+.script-help p {
+    margin-bottom: var(--fc-space-4);
 }
 
 .editor-content {
@@ -69,13 +226,13 @@
     border: none;
     border-radius: 0;
     resize: none;
-    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
-    font-size: 14px;
+    font-family: var(--fc-font-mono);
+    font-size: var(--fc-type-script-size);
     line-height: 1.6;
     padding: 1rem;
     background: transparent;
     color: transparent;
-    caret-color: #333;
+    caret-color: var(--fc-color-ink);
     z-index: 1;
 }
 
@@ -85,46 +242,54 @@
     width: 100%;
     height: 100%;
     padding: 1rem;
-    font-size: 14px;
+    font-size: var(--fc-type-script-size);
     line-height: 1.6;
     overflow-y: auto;
     white-space: pre-wrap;
     word-wrap: break-word;
-    color: #333;
+    color: var(--fc-color-ink);
     pointer-events: none;
     z-index: 0;
 }
 
 /* Syntax highlight colours */
-.hl-scene { color: #0d6efd; font-weight: 600; }
-.hl-shot { color: #d63384; font-weight: 600; }
-.hl-shot-title { color: #6f42c1; font-weight: 500; }
-.hl-separator { color: #adb5bd; }
-.hl-comment { color: #6c757d; font-style: italic; }
-.hl-character { color: #e67700; font-weight: 500; }
-.hl-content { color: #333; }
-.hl-error { color: #dc3545; text-decoration: wavy underline #dc3545; text-underline-offset: 3px; }
+.hl-scene { color: var(--fc-color-script-scene); font-weight: 600; }
+.hl-shot { color: var(--fc-color-script-shot); font-weight: 600; }
+.hl-shot-title { color: var(--fc-color-script-shot-title); font-weight: 500; }
+.hl-separator { color: var(--fc-color-script-separator); }
+.hl-parenthetical { color: var(--fc-color-script-parenthetical); font-style: italic; }
+.hl-comment { color: var(--fc-color-script-comment); font-style: italic; }
+.hl-character { color: var(--fc-color-script-character); font-weight: 500; }
+.hl-content { color: var(--fc-color-ink); }
+.hl-error { color: var(--fc-color-script-error); text-decoration: wavy underline var(--fc-color-script-error); text-underline-offset: 3px; }
+
+/* The textarea's own text is transparent (the highlight layer shows through),
+   so selected text needs both its fill and its colour set. */
+#markdown-editor::selection {
+    background: var(--fc-color-script-selection);
+    color: var(--fc-color-ink);
+}
 
 /* Editor row under the playhead, drawn behind the text */
 .editor-teleprompter-line {
     position: absolute;
     left: 0;
     width: 100%;
-    background: rgba(220, 53, 69, 0.12);
-    border-left: 3px solid #dc3545;
+    background: var(--fc-color-accent-soft);
+    border-left: 3px solid var(--fc-color-playhead);
     pointer-events: none;
     z-index: 0;
 }
 
 /* Editor line flash highlight for card-to-markdown scroll */
 .editor-line-flash {
-    background-color: rgba(255, 213, 79, 0.5);
+    background-color: rgba(var(--fc-rgb-accent), 0.3);
     animation: editorLineFlash 1.5s ease-out forwards;
-    border-radius: 2px;
+    border-radius: var(--fc-radius-sm);
 }
 
 @keyframes editorLineFlash {
-    0% { background-color: rgba(255, 213, 79, 0.5); }
+    0% { background-color: rgba(var(--fc-rgb-accent), 0.3); }
     100% { background-color: transparent; }
 }
 
@@ -133,21 +298,15 @@
     box-shadow: none;
 }
 
-.editor-footer {
-    padding: 0.75rem 1rem;
-    border-top: 1px solid var(--card-border);
-    background: #f8f9fa;
-}
-
 .pane-divider {
     width: 5px;
-    background: var(--card-border);
+    background: var(--fc-color-line);
     cursor: col-resize;
     position: relative;
 }
 
 .pane-divider:hover {
-    background: var(--primary-color);
+    background: var(--fc-color-accent);
 }
 
 .pane-divider.hidden {
@@ -194,9 +353,9 @@
 }
 
 .scene-marker-label {
-    font-size: 0.65rem;
+    font-size: var(--fc-type-micro-size);
     font-weight: 600;
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
     white-space: nowrap;
     writing-mode: vertical-rl;
     text-orientation: mixed;
@@ -209,20 +368,16 @@
 }
 
 .scene-marker-label:hover {
-    color: var(--primary-color);
+    color: var(--fc-color-accent);
 }
 
 .scene-marker-line {
     flex: 1;
-    width: 2px;
-    background: var(--card-border);
-    border-radius: 1px;
+    width: 3px;
+    background: var(--scene, var(--fc-color-line));
+    cursor: pointer;
+    border-radius: var(--fc-radius-pill);
     min-height: 20px;
-}
-
-.scene-marker:first-child .scene-marker-line {
-    background: var(--primary-color);
-    opacity: 0.5;
 }
 
 /* Scene marker actions (overlay on marker) */
@@ -237,8 +392,8 @@
     opacity: 0;
     transition: opacity 0.15s;
     z-index: 10;
-    background: rgba(255, 255, 255, 0.9);
-    border-radius: 4px;
+    background: rgba(var(--fc-rgb-bar), 0.9);
+    border-radius: var(--fc-radius-sm);
 }
 
 .scene-marker:hover .scene-marker-actions {
@@ -247,7 +402,7 @@
 
 .scene-marker-actions .btn {
     padding: 0.15rem 0.3rem;
-    font-size: 0.65rem;
+    font-size: var(--fc-type-micro-size);
     width: 22px;
     height: 22px;
     display: flex;
@@ -269,27 +424,31 @@
 }
 
 .scene-marker-add .scene-marker-label {
-    color: var(--primary-color);
+    color: var(--fc-color-accent);
 }
 
 .scene-marker-add .scene-marker-line {
-    border: 1px dashed var(--card-border);
+    border: 1px dashed var(--fc-color-line);
     background: transparent;
     width: 0;
 }
 
 /* Scene Shots Group (wraps inline with scene markers) */
+/* A scene's shots sit on a light tint of its colour */
 .scene-shots-group {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--fc-space-4);
     min-height: 40px;
     min-width: 0;
+    padding: var(--fc-space-3);
+    border-radius: var(--fc-radius-md);
+    background: color-mix(in srgb, var(--scene, transparent) 12%, transparent);
 }
 
 .scene-shots-group.sortable-drag-over {
-    background: rgba(13, 110, 253, 0.03);
-    border-radius: 4px;
+    background: rgba(var(--fc-rgb-accent), 0.03);
+    border-radius: var(--fc-radius-sm);
 }
 
 /* Add shot card (dashed placeholder inside each scene group) */
@@ -300,37 +459,36 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 2px dashed var(--card-border);
-    border-radius: 6px;
+    border: 2px dashed var(--fc-color-line);
+    border-radius: var(--fc-radius-sm);
     cursor: pointer;
-    color: var(--secondary-color);
-    font-size: 0.85rem;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
     transition: all 0.15s;
 }
 
 .add-shot-card:hover {
-    border-color: var(--primary-color);
-    color: var(--primary-color);
-    background: rgba(13, 110, 253, 0.05);
+    border-color: var(--fc-color-accent);
+    color: var(--fc-color-accent);
+    background: rgba(var(--fc-rgb-accent), 0.05);
 }
 
 /* Shot Card */
 .shot-card {
     width: 170px;
     min-width: 170px;
-    background: var(--card-bg);
-    border: 1px solid var(--card-border);
-    border-radius: 6px;
+    background: var(--fc-color-bar);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
     padding: 0.5rem;
     padding-top: 0;
     cursor: grab;
-    transition: all 0.15s;
     position: relative;
 }
 
+/* No lift on hover: the border says which card the pointer is on */
 .shot-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    border-color: var(--fc-color-accent);
 }
 
 .shot-card.sortable-ghost {
@@ -339,17 +497,17 @@
 
 .shot-card.sortable-drag {
     cursor: grabbing;
-    z-index: 1000;
+    z-index: var(--fc-layer-float);
 }
 
 /* Shot thumbnail with hover overlay */
 .shot-card-image {
     margin: 0 -0.5rem 0.5rem -0.5rem;
-    background: #2d2d2d;
+    background: var(--fc-color-thumb-bg);
     overflow: hidden;
     aspect-ratio: 16 / 9;
     position: relative;
-    border-radius: 6px 6px 0 0;
+    border-radius: var(--fc-radius-md) var(--fc-radius-md) 0 0;
 }
 
 .shot-card-image img {
@@ -359,34 +517,58 @@
     display: block;
 }
 
+/* Over the picture: only the missing-shot-type warning */
 .shot-card-overlay {
     position: absolute;
     inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.25rem;
-    background: rgba(0, 0, 0, 0.5);
-    opacity: 0;
-    transition: opacity 0.15s;
-}
-
-.shot-card:hover .shot-card-overlay {
-    opacity: 1;
-}
-
-.shot-card-overlay .btn {
-    padding: 0.2rem 0.4rem;
-    font-size: 0.75rem;
+    pointer-events: none;
 }
 
 .shot-card-overlay .shot-warning-badge {
     position: absolute;
     top: 4px;
     left: 4px;
-    color: #ffc107;
-    font-size: 0.8rem;
-    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5));
+    pointer-events: auto;
+    color: var(--fc-color-warn);
+    font-size: var(--fc-type-small-size);
+    filter: drop-shadow(0 1px 2px var(--fc-color-scrim));
+}
+
+/* Title and the card's "..." menu, which is always there */
+.shot-card-head {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+    margin-bottom: 0.25rem;
+}
+
+.shot-card-head .shot-card-title {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0;
+}
+
+.shot-card-menu {
+    flex: none;
+    margin-right: calc(-1 * var(--fc-space-2));
+}
+
+.shot-card-menu-button {
+    min-height: 24px;
+    width: 24px;
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+    color: var(--fc-color-muted);
+}
+
+.shot-card-menu .dropdown-item .bi {
+    margin-right: var(--fc-space-3);
+}
+
+/* A card with its menu open sits above the cards after it */
+.shot-card:has(.dropdown-menu.show) {
+    z-index: var(--fc-layer-panel);
 }
 
 /* Insert shot buttons (left/right edges) */
@@ -420,13 +602,13 @@
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: var(--primary-color);
-    color: white;
+    background: var(--fc-color-accent);
+    color: var(--fc-color-on-accent);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 10px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    font-size: var(--fc-type-micro-size);
+    box-shadow: var(--fc-shadow-float);
     transition: transform 0.1s;
 }
 
@@ -435,8 +617,8 @@
 }
 
 .shot-card-title {
-    font-weight: 500;
-    font-size: 0.9rem;
+    font-weight: var(--fc-type-ui-strong-weight);
+    font-size: var(--fc-type-ui-strong-size);
     margin-bottom: 0.25rem;
     white-space: nowrap;
     overflow: hidden;
@@ -444,8 +626,8 @@
 }
 
 .shot-card-content {
-    font-size: 0.8rem;
-    color: var(--secondary-color);
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
     line-height: 1.4;
     min-height: 2.8em;
     display: -webkit-box;
@@ -459,9 +641,10 @@
     gap: 0.5rem;
     margin-top: 0.5rem;
     padding-top: 0.5rem;
-    border-top: 1px solid var(--card-border);
-    font-size: 0.75rem;
-    color: var(--secondary-color);
+    border-top: 1px solid var(--fc-color-line);
+    font-size: var(--fc-type-micro-size);
+    font-variant-numeric: tabular-nums;
+    color: var(--fc-color-muted);
 }
 
 .shot-card-meta span {
@@ -479,23 +662,23 @@
 /* Scene Type Badge */
 .scene-type-badge {
     padding: 0.2rem 0.4rem;
-    border-radius: 4px;
-    font-size: 0.7rem;
+    border-radius: var(--fc-radius-sm);
+    font-size: var(--fc-type-micro-size);
     font-weight: 600;
     text-transform: uppercase;
-    background-color: #d1ecf1;
-    color: #0c5460;
+    background-color: rgba(var(--fc-rgb-scene-1), 0.15);
+    color: var(--fc-color-scene-1);
 }
 
 /* Shot Type Badge */
 .shot-type-badge {
     padding: 0.2rem 0.4rem;
-    border-radius: 4px;
-    font-size: 0.65rem;
+    border-radius: var(--fc-radius-sm);
+    font-size: var(--fc-type-micro-size);
     font-weight: 600;
     text-transform: uppercase;
-    background-color: #d4edda;
-    color: #155724;
+    background-color: rgba(var(--fc-rgb-ok), 0.15);
+    color: var(--fc-color-ok);
 }
 
 /* Card Wrapper for insertion points */
@@ -538,9 +721,9 @@
     top: 0;
     bottom: 0;
     width: 3px;
-    background: var(--primary-color);
+    background: var(--fc-color-accent);
     transform: translateX(-50%);
-    border-radius: 2px;
+    border-radius: var(--fc-radius-sm);
     opacity: 0;
     transition: opacity 0.2s;
 }
@@ -553,23 +736,23 @@
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    background: var(--primary-color);
-    color: white;
+    background: var(--fc-color-accent);
+    color: var(--fc-color-on-accent);
     border: none;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 14px;
+    font-size: var(--fc-type-ui-size);
     font-weight: bold;
     cursor: pointer;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    box-shadow: var(--fc-shadow-float);
     transition: transform 0.2s, box-shadow 0.2s;
     z-index: 11;
 }
 
 .card-insert-btn:hover {
     transform: scale(1.1);
-    box-shadow: 0 3px 6px rgba(0,0,0,0.3);
+    box-shadow: var(--fc-shadow-pop);
 }
 
 /* Add card button (permanent, at the end) */
@@ -578,16 +761,16 @@
     align-items: center;
     justify-content: center;
     min-height: 150px;
-    border: 2px dashed var(--card-border);
-    border-radius: 8px;
+    border: 2px dashed var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
     cursor: pointer;
     transition: all 0.2s;
     background: transparent;
 }
 
 .card-add-wrapper:hover {
-    border-color: var(--primary-color);
-    background: rgba(13, 110, 253, 0.05);
+    border-color: var(--fc-color-accent);
+    background: rgba(var(--fc-rgb-accent), 0.05);
 }
 
 .card-add-btn {
@@ -595,27 +778,27 @@
     flex-direction: column;
     align-items: center;
     gap: 0.5rem;
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
     transition: color 0.2s;
 }
 
 .card-add-wrapper:hover .card-add-btn {
-    color: var(--primary-color);
+    color: var(--fc-color-accent);
 }
 
 .card-add-btn i {
-    font-size: 2rem;
+    font-size: var(--fc-control);
 }
 
 .card-add-btn span {
-    font-size: 0.9rem;
+    font-size: var(--fc-type-ui-size);
 }
 
 /* Storyboard Card */
 .storyboard-card {
-    background: var(--card-bg);
-    border: 1px solid var(--card-border);
-    border-radius: 8px;
+    background: var(--fc-color-bar);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
     padding: 1rem;
     cursor: move;
     transition: all 0.2s;
@@ -624,7 +807,7 @@
 
 .storyboard-card:hover {
     transform: translateY(-4px);
-    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+    box-shadow: var(--fc-shadow-pop);
 }
 
 .storyboard-card.sortable-ghost,
@@ -644,7 +827,7 @@
     align-items: center;
     margin-bottom: 0.75rem;
     padding-bottom: 0.5rem;
-    border-bottom: 1px solid var(--card-border);
+    border-bottom: 1px solid var(--fc-color-line);
 }
 
 .card-header-right {
@@ -655,51 +838,53 @@
 
 .card-number {
     font-weight: bold;
-    color: var(--secondary-color);
-    font-size: 0.875rem;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
 }
 
 .card-edit-btn,
 .card-delete-btn {
     padding: 0.15rem 0.4rem;
-    font-size: 0.75rem;
+    font-size: var(--fc-type-small-size);
     opacity: 0;
     transition: opacity 0.2s;
 }
 
 .storyboard-card:hover .card-edit-btn,
-.storyboard-card:hover .card-delete-btn {
+.storyboard-card:hover .card-delete-btn,
+.storyboard-card:focus-within .card-edit-btn,
+.storyboard-card:focus-within .card-delete-btn {
     opacity: 1;
 }
 
 /* Card Type Badges */
 .card-type-badge {
     padding: 0.25rem 0.5rem;
-    border-radius: 4px;
-    font-size: 0.75rem;
+    border-radius: var(--fc-radius-sm);
+    font-size: var(--fc-type-small-size);
     font-weight: 600;
     text-transform: uppercase;
 }
 
 .card-type-scene {
-    background-color: #d1ecf1;
-    color: #0c5460;
+    background-color: rgba(var(--fc-rgb-scene-1), 0.15);
+    color: var(--fc-color-scene-1);
 }
 
 .card-type-shot {
-    background-color: #d4edda;
-    color: #155724;
+    background-color: rgba(var(--fc-rgb-ok), 0.15);
+    color: var(--fc-color-ok);
 }
 
 .card-type-note {
-    background-color: #fff3cd;
-    color: #856404;
+    background-color: var(--fc-color-warn-soft);
+    color: var(--fc-color-warn-ink);
 }
 
 /* Placeholder Image */
 .card-placeholder-image {
     margin: 0 -1rem 0.75rem -1rem;
-    background: #2d2d2d;
+    background: var(--fc-color-thumb-bg);
     border-radius: 0;
     overflow: hidden;
     aspect-ratio: 16 / 9;
@@ -716,7 +901,7 @@
 .card-title-text {
     font-weight: 600;
     margin-bottom: 0.5rem;
-    font-size: 1.1rem;
+    font-size: var(--fc-type-panel-title-size);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -729,16 +914,16 @@
 }
 
 .card-script-label {
-    font-size: 0.7rem;
+    font-size: var(--fc-type-micro-size);
     font-weight: 600;
     text-transform: uppercase;
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
     margin-bottom: 0.25rem;
 }
 
 .card-script-content {
-    color: var(--secondary-color);
-    font-size: 0.85rem;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
     line-height: 1.4;
     display: -webkit-box;
     -webkit-line-clamp: 3;
@@ -753,7 +938,7 @@
 .card-script-content h1,
 .card-script-content h2,
 .card-script-content h3 {
-    font-size: 0.9rem;
+    font-size: var(--fc-type-ui-size);
     margin: 0.25rem 0;
 }
 
@@ -761,7 +946,7 @@
 .card-content h1,
 .card-content h2,
 .card-content h3 {
-    font-size: 1rem;
+    font-size: var(--fc-type-page-body-size);
     margin: 0.5rem 0;
 }
 
@@ -781,9 +966,9 @@
     gap: 1rem;
     margin-top: auto;
     padding-top: 0.75rem;
-    border-top: 1px solid var(--card-border);
-    font-size: 0.85rem;
-    color: var(--secondary-color);
+    border-top: 1px solid var(--fc-color-line);
+    font-size: var(--fc-type-ui-size);
+    color: var(--fc-color-muted);
 }
 
 .card-meta-item {
@@ -797,7 +982,7 @@
 .drag-handle {
     cursor: grab;
     padding: 0.25rem;
-    color: var(--secondary-color);
+    color: var(--fc-color-muted);
 }
 
 .drag-handle:active {
@@ -809,8 +994,8 @@
 .side-panel {
     display: flex;
     flex: none;
-    background: var(--card-bg);
-    border-left: 1px solid var(--card-border);
+    background: var(--fc-color-bar);
+    border-left: 1px solid var(--fc-color-line);
 }
 
 .side-panel-content {
@@ -818,7 +1003,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    border-right: 1px solid var(--card-border);
+    border-right: 1px solid var(--fc-color-line);
 }
 
 .side-panel.collapsed .side-panel-content {
@@ -845,37 +1030,50 @@
     gap: 0.25rem;
 }
 
+/* The rail: 72px, an icon with its name under it */
 .sidebar-tabs {
-    padding: 0.5rem 0.25rem;
-    background: #f8f9fa;
+    width: 72px;
+    padding: var(--fc-space-4) var(--fc-space-3);
+    background: var(--fc-color-rail);
+}
+
+.sidebar-tablist {
+    width: 100%;
 }
 
 .sidebar-tab {
-    width: 36px;
-    height: 36px;
+    width: 100%;
+    min-height: 46px;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: var(--fc-space-1);
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--fc-radius-sm);
     background: transparent;
-    color: var(--secondary-color);
-    font-size: 1.1rem;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-panel-title-size);
+}
+
+.sidebar-tab-label {
+    font-size: var(--fc-type-micro-size);
+    line-height: var(--fc-type-micro-line);
 }
 
 .sidebar-tab:hover {
-    background: #e9ecef;
-    color: #212529;
+    background: var(--fc-color-hover);
+    color: var(--fc-color-ink);
 }
 
 .sidebar-tab:focus-visible {
-    outline: 2px solid var(--primary-color);
+    outline: 2px solid var(--fc-color-accent);
     outline-offset: 1px;
 }
 
 .sidebar-tab[aria-selected="true"] {
-    color: var(--primary-color);
-    background: #e7f1ff;
+    color: var(--fc-color-accent);
+    background: var(--fc-color-accent-soft);
 }
 
 .side-panel.collapsed .sidebar-tab[aria-selected="true"] {
@@ -890,7 +1088,7 @@
 .side-panel.maximised {
     position: absolute;
     inset: 0;
-    z-index: 100;
+    z-index: var(--fc-layer-panel);
     border-left: none;
 }
 
@@ -909,7 +1107,7 @@
 
 .sidebar-divider:hover,
 .sidebar-divider.dragging {
-    background: var(--primary-color);
+    background: var(--fc-color-accent);
 }
 
 .sidebar-divider.hidden {
@@ -926,26 +1124,26 @@
     display: flex;
     align-items: flex-start;
     padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--card-border);
+    border-bottom: 1px solid var(--fc-color-line);
     cursor: pointer;
     transition: background 0.15s;
 }
 
 .character-item:hover {
-    background: #f8f9fa;
+    background: var(--fc-color-hover);
 }
 
 .character-avatar {
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: var(--primary-color);
-    color: white;
+    background: var(--fc-color-accent);
+    color: var(--fc-color-on-scene);
     display: flex;
     align-items: center;
     justify-content: center;
     font-weight: 600;
-    font-size: 0.875rem;
+    font-size: var(--fc-type-ui-size);
     margin-right: 0.75rem;
     flex-shrink: 0;
 }
@@ -957,7 +1155,7 @@
 
 .character-name {
     font-weight: 600;
-    font-size: 0.9rem;
+    font-size: var(--fc-type-ui-size);
     margin-bottom: 0.125rem;
     white-space: nowrap;
     overflow: hidden;
@@ -965,8 +1163,8 @@
 }
 
 .character-description {
-    font-size: 0.8rem;
-    color: var(--secondary-color);
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -978,20 +1176,9 @@
     transition: opacity 0.15s;
 }
 
-.character-item:hover .character-actions {
+.character-item:hover .character-actions,
+.character-item:focus-within .character-actions {
     opacity: 1;
-}
-
-/* Toggle button active states */
-#characters-toggle-btn.active,
-#editor-toggle-btn.active,
-#script-toggle-btn.active,
-#lists-toggle-btn.active,
-#notes-toggle-btn.active,
-#comments-toggle-btn.active {
-    background-color: var(--primary-color);
-    border-color: var(--primary-color);
-    color: white;
 }
 
 .script-container {
@@ -1005,7 +1192,7 @@
     flex: 1;
     width: 100%;
     border: none;
-    background: #525659;
+    background: var(--fc-color-stage);
 }
 
 .notes-body {
@@ -1019,16 +1206,16 @@
 .notes-body textarea {
     flex: 1;
     resize: none;
-    font-size: 0.9rem;
+    font-size: var(--fc-type-ui-size);
     line-height: 1.6;
-    border-radius: 6px;
+    border-radius: var(--fc-radius-sm);
     padding: 0.75rem;
 }
 
 .notes-footer {
     padding: 0.5rem 0.75rem;
-    border-top: 1px solid var(--card-border);
-    background: #f8f9fa;
+    border-top: 1px solid var(--fc-color-line);
+    background: var(--fc-color-rail);
 }
 
 .comments-body {
@@ -1048,15 +1235,15 @@
 
 .comments-input {
     padding: 0.75rem;
-    border-top: 1px solid var(--card-border);
-    background: var(--card-bg);
+    border-top: 1px solid var(--fc-color-line);
+    background: var(--fc-color-bar);
 }
 
 .comments-input textarea {
     flex: 1;
     resize: none;
     max-height: 100px;
-    border-radius: 18px;
+    border-radius: var(--fc-radius-xl);
     padding: 0.5rem 1rem;
 }
 
@@ -1073,7 +1260,7 @@
 
 .comment-item {
     padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--card-border);
+    border-bottom: 1px solid var(--fc-color-line);
 }
 
 .comment-header {
@@ -1085,18 +1272,18 @@
 
 .comment-author {
     font-weight: 600;
-    font-size: 0.9rem;
+    font-size: var(--fc-type-ui-size);
 }
 
 .comment-time {
-    font-size: 0.75rem;
-    color: var(--secondary-color);
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
 }
 
 .comment-content {
-    font-size: 0.9rem;
+    font-size: var(--fc-type-ui-size);
     line-height: 1.5;
-    color: #333;
+    color: var(--fc-color-ink);
 }
 
 .comment-actions {
@@ -1105,8 +1292,19 @@
     transition: opacity 0.15s;
 }
 
-.comment-item:hover .comment-actions {
+.comment-item:hover .comment-actions,
+.comment-item:focus-within .comment-actions {
     opacity: 1;
+}
+
+/* A touch screen has no hover, so actions that wait for one are always shown */
+@media (hover: none) {
+    .card-edit-btn,
+    .card-delete-btn,
+    .character-actions,
+    .comment-actions {
+        opacity: 1;
+    }
 }
 
 /* Commented passages in the script editor's highlight backdrop. Only colour:
@@ -1114,25 +1312,25 @@
 .editor-highlight .comment-mark {
     padding: 0;
     color: inherit;
-    background: rgba(255, 193, 7, 0.28);
-    box-shadow: inset 0 -2px 0 rgba(255, 193, 7, 0.8);
-    border-radius: 2px;
+    background: rgba(var(--fc-rgb-accent), 0.18);
+    box-shadow: inset 0 -2px 0 var(--fc-color-warn);
+    border-radius: var(--fc-radius-sm);
 }
 
 .editor-highlight .comment-mark.active {
-    background: rgba(255, 193, 7, 0.55);
+    background: rgba(var(--fc-rgb-accent), 0.38);
 }
 
 /* A thread: its pinned passage, comments, replies and actions */
 .comment-thread {
     padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--card-border);
+    border-bottom: 1px solid var(--fc-color-line);
     border-left: 3px solid transparent;
 }
 
 .comment-thread.active {
-    border-left-color: #ffc107;
-    background: #fffbea;
+    border-left-color: var(--fc-color-accent);
+    background: var(--fc-color-accent-soft);
 }
 
 .comment-thread.resolved {
@@ -1154,22 +1352,22 @@
     margin-bottom: 0.5rem;
     padding: 0.15rem 0.5rem;
     border: none;
-    border-left: 3px solid #ffc107;
-    background: #f8f9fa;
-    color: #495057;
-    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
-    font-size: 0.75rem;
+    border-left: 3px solid var(--fc-color-accent);
+    background: var(--fc-color-rail);
+    color: var(--fc-color-muted);
+    font-family: var(--fc-font-mono);
+    font-size: var(--fc-type-small-size);
     text-align: left;
     white-space: pre-wrap;
     cursor: pointer;
 }
 
 .comment-quote.edited {
-    border-left-color: #fd7e14;
+    border-left-color: var(--fc-color-warn);
 }
 
 .comment-quote.removed {
-    border-left-color: #adb5bd;
+    border-left-color: var(--fc-color-quiet-icon);
     text-decoration: line-through;
     cursor: default;
 }
@@ -1186,7 +1384,7 @@
 .comment-replies {
     margin: 0.5rem 0 0 0.75rem;
     padding-left: 0.75rem;
-    border-left: 2px solid var(--card-border);
+    border-left: 2px solid var(--fc-color-line);
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
@@ -1205,7 +1403,7 @@
 
 .comment-thread-actions .btn-link {
     white-space: nowrap;
-    font-size: 0.8rem;
+    font-size: var(--fc-type-small-size);
     text-decoration: none;
 }
 
@@ -1223,10 +1421,10 @@
     overflow: hidden;
     margin: 0 0 0.5rem;
     padding: 0.15rem 0.5rem;
-    border-left: 3px solid #ffc107;
-    background: #f8f9fa;
-    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
-    font-size: 0.75rem;
+    border-left: 3px solid var(--fc-color-accent);
+    background: var(--fc-color-rail);
+    font-family: var(--fc-font-mono);
+    font-size: var(--fc-type-small-size);
     white-space: pre-wrap;
 }
 
@@ -1237,15 +1435,15 @@
 }
 
 .lists-content .table {
-    font-size: 0.8rem;
+    font-size: var(--fc-type-small-size);
 }
 
 .lists-content .card {
-    font-size: 0.85rem;
+    font-size: var(--fc-type-ui-size);
 }
 
 .lists-content h4 {
-    font-size: 1rem;
+    font-size: var(--fc-type-page-body-size);
 }
 
 /* Editor pane hidden state */
@@ -1269,18 +1467,63 @@
     pointer-events: none;
 }
 
-/* Responsive */
+/* Narrow windows (phones and upright tablets): one view at a time, chosen
+   from the tabs under the bar. The bar keeps the name, status and a menu. */
 @media (max-width: 992px) {
-    .split-pane-container {
-        flex-direction: column;
-        height: auto;
+    .app-bar-brand-name,
+    .bar-project-sep,
+    .bar-toggles,
+    .bar-tools-sep,
+    .bar-actions {
+        display: none;
     }
 
-    .editor-pane {
-        min-height: 300px;
+    .bar-more-narrow {
+        display: block;
     }
 
-    .pane-divider {
+    .bar-tools {
+        padding-left: var(--fc-space-4);
+    }
+
+    .workspace-views {
+        flex: none;
+        display: flex;
+        background: var(--fc-color-bar);
+        border-bottom: 1px solid var(--fc-color-line);
+    }
+
+    /* Only the chosen view shows, whatever the wide-window toggles say */
+    .workspace .editor-pane,
+    .workspace .cards-pane,
+    .workspace .side-panel,
+    .workspace .mini-timeline {
+        display: none;
+    }
+
+    .workspace[data-view="script"] .editor-pane,
+    .workspace[data-view="storyboard"] .cards-pane,
+    .workspace[data-view="timeline"] .cards-pane,
+    .workspace[data-view="timeline"] .mini-timeline,
+    .workspace[data-view="panels"] .side-panel {
+        display: flex;
+    }
+
+    .workspace .editor-pane,
+    .workspace .editor-pane.hidden {
+        flex: 1 !important;
+        width: auto !important;
+        min-width: 0 !important;
+        pointer-events: auto;
+    }
+
+    .cards-pane {
+        min-width: 0;
+    }
+
+    .pane-divider,
+    .sidebar-divider,
+    .timeline-hide {
         display: none;
     }
 
@@ -1288,17 +1531,26 @@
         grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
     }
 
-    /* Stacked layout: the sidebar sits below, tabs in a row above its content */
+    /* Panels: the rail becomes a row of tabs above the panel */
     .side-panel {
+        flex: 1;
         flex-direction: column-reverse;
+        min-width: 0;
         border-left: none;
-        border-top: 1px solid var(--card-border);
     }
 
-    .side-panel-content {
+    .side-panel-content,
+    .side-panel.collapsed .side-panel-content {
+        display: flex;
+        flex: 1;
         width: 100%;
-        min-height: 400px;
+        min-height: 0;
         border-right: none;
+    }
+
+    .sidebar-tabs {
+        width: 100%;
+        border-bottom: 1px solid var(--fc-color-line);
     }
 
     .sidebar-tabs,
@@ -1307,12 +1559,21 @@
         justify-content: flex-start;
     }
 
-    .sidebar-divider {
+    .sidebar-tablist {
+        flex: 1;
+    }
+
+    .sidebar-tab {
+        flex: 1;
+    }
+
+    #sidebar-maximise-btn,
+    .sidebar-tabs-spacer {
         display: none;
     }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
     .cards-grid {
         grid-template-columns: 1fr;
     }
@@ -1338,7 +1599,7 @@
     }
 
     .shot-card-title {
-        font-size: 0.85rem;
+        font-size: var(--fc-type-ui-size);
         line-height: 1.3;
         margin-bottom: 0.15rem;
     }
@@ -1351,21 +1612,24 @@
     .shot-card-meta {
         margin-top: 0.25rem;
         padding-top: 0.25rem;
-        font-size: 0.7rem;
+        font-size: var(--fc-type-micro-size);
     }
 }
 
 /* Timeline */
 .mini-timeline {
+    flex: none;
     display: flex;
     align-items: stretch;
     gap: 0;
     padding: 0;
-    background: #f8f9fa;
-    border: 1px solid var(--card-border);
-    border-radius: 8px;
-    margin-bottom: 0.5rem;
+    background: var(--fc-color-rail);
+    border-bottom: 1px solid var(--fc-color-line);
     overflow: hidden;
+}
+
+.mini-timeline[hidden] {
+    display: none !important;
 }
 
 .timeline-container {
@@ -1382,24 +1646,24 @@
 }
 
 .timeline-container::-webkit-scrollbar-track {
-    background: #e9ecef;
-    border-radius: 3px;
+    background: var(--fc-color-hover);
+    border-radius: var(--fc-radius-pill);
 }
 
 .timeline-container::-webkit-scrollbar-thumb {
-    background: #adb5bd;
-    border-radius: 3px;
+    background: var(--fc-color-quiet-icon);
+    border-radius: var(--fc-radius-pill);
 }
 
 .timeline-container::-webkit-scrollbar-thumb:hover {
-    background: #6c757d;
+    background: var(--fc-color-muted);
 }
 
 /* Ruler (time markers) */
 .timeline-ruler {
     position: relative;
     height: 18px;
-    border-bottom: 1px solid var(--card-border);
+    border-bottom: 1px solid var(--fc-color-line);
     margin-bottom: 2px;
 }
 
@@ -1408,15 +1672,15 @@
     top: 0;
     bottom: 0;
     width: 0;
-    border-left: 1px solid #ccc;
+    border-left: 1px solid var(--fc-color-line);
 }
 
 .timeline-tick-label {
     position: absolute;
     top: 1px;
     left: 3px;
-    font-size: 0.6rem;
-    color: var(--secondary-color);
+    font-size: var(--fc-type-micro-size);
+    color: var(--fc-color-muted);
     white-space: nowrap;
     line-height: 1;
 }
@@ -1441,13 +1705,14 @@
     justify-content: center;
     min-width: 0;
     padding: 4px 8px;
-    border-radius: 3px;
+    border-radius: var(--fc-radius-sm);
     border: none;
     outline: none;
     cursor: pointer;
     transition: opacity 0.15s;
     overflow: hidden;
-    color: white;
+    background: var(--scene, var(--fc-color-scene-1));
+    color: var(--fc-color-on-scene);
 }
 
 .timeline-segment:hover {
@@ -1455,7 +1720,7 @@
 }
 
 .timeline-segment-title {
-    font-size: 0.7rem;
+    font-size: var(--fc-type-micro-size);
     font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
@@ -1463,20 +1728,20 @@
     line-height: 1.2;
 }
 
+/* Full strength: faded text on a scene colour drops under 4.5:1 */
 .timeline-segment-meta {
-    font-size: 0.6rem;
-    opacity: 0.8;
+    font-size: var(--fc-type-micro-size);
     white-space: nowrap;
 }
 
 /* The storyboard shot (or scene) under the playhead */
 .shot-card.playhead-current {
-    outline: 2px solid #dc3545;
+    outline: 2px solid var(--fc-color-playhead);
     outline-offset: 2px;
 }
 
 .scene-marker.playhead-current .scene-marker-label {
-    color: #dc3545;
+    color: var(--fc-color-playhead);
     font-weight: 600;
 }
 
@@ -1487,7 +1752,7 @@
     bottom: 0;
     width: 2px;
     margin-left: -1px;
-    background: #dc3545;
+    background: var(--fc-color-playhead);
     z-index: 2;
     cursor: ew-resize;
     touch-action: none;
@@ -1514,7 +1779,7 @@
     top: 0;
     left: -4px;
     border: 5px solid transparent;
-    border-top-color: #dc3545;
+    border-top-color: var(--fc-color-playhead);
 }
 
 .timeline-playhead[hidden] {
@@ -1524,42 +1789,31 @@
 /* Timeline controls (right side) */
 .timeline-controls {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 2px;
-    padding: 0.25rem;
-    border-left: 1px solid var(--card-border);
-    background: #f0f1f3;
+    gap: var(--fc-space-2);
+    padding: 0 var(--fc-space-4);
+    border-left: 1px solid var(--fc-color-line);
+    background: var(--fc-color-rail);
 }
 
-.timeline-controls .btn {
-    padding: 0.1rem 0.3rem;
-    font-size: 0.7rem;
-}
-
-.timeline-controls .small {
-    font-size: 0.65rem;
+.timeline-total {
+    margin-right: var(--fc-space-2);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
     white-space: nowrap;
 }
 
-/* Timeline toggle button active state */
-#timeline-toggle-btn.active {
-    background-color: var(--primary-color);
-    border-color: var(--primary-color);
-    color: white;
-}
-
 /* Responsive timeline */
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
     .mini-timeline {
         flex-direction: column;
     }
 
     .timeline-controls {
-        flex-direction: row;
+        justify-content: flex-end;
+        padding: var(--fc-space-2) var(--fc-space-4);
         border-left: none;
-        border-top: 1px solid var(--card-border);
+        border-top: 1px solid var(--fc-color-line);
     }
 }
 
@@ -1571,33 +1825,33 @@
 
 @keyframes highlightPulse {
     0% {
-        box-shadow: 0 0 0 0 rgba(13, 110, 253, 0.7);
+        box-shadow: 0 0 0 0 rgba(var(--fc-rgb-accent), 0.7);
     }
     50% {
-        box-shadow: 0 0 0 10px rgba(13, 110, 253, 0);
+        box-shadow: 0 0 0 10px rgba(var(--fc-rgb-accent), 0);
     }
     100% {
-        box-shadow: 0 0 0 0 rgba(13, 110, 253, 0);
+        box-shadow: 0 0 0 0 rgba(var(--fc-rgb-accent), 0);
     }
 }
 
 /* Shot card warning (missing camera direction) */
 .shot-card-warning {
-    border-color: #ffc107;
+    border-color: var(--fc-color-warn);
 }
 
 .shot-warning-badge {
-    color: #ffc107;
-    font-size: 0.7rem;
+    color: var(--fc-color-warn);
+    font-size: var(--fc-type-micro-size);
 }
 
 /* Card Editor Thumbnail Preview */
 .card-thumbnail-preview {
-    background: #2d2d2d;
-    border-radius: 6px;
+    background: var(--fc-color-thumb-bg);
+    border-radius: var(--fc-radius-sm);
     overflow: hidden;
     aspect-ratio: 16 / 9;
-    border: 1px solid var(--card-border);
+    border: 1px solid var(--fc-color-line);
 }
 
 .card-thumbnail-preview img {
@@ -1645,9 +1899,9 @@
     max-width: 100%;
     display: flex;
     flex-direction: column;
-    background: var(--bs-body-bg, #fff);
-    border-left: 1px solid var(--card-border);
-    box-shadow: -4px 0 12px rgba(0, 0, 0, 0.15);
+    background: var(--fc-color-bar);
+    border-left: 1px solid var(--fc-color-line);
+    box-shadow: var(--fc-shadow-pop);
     transform: translateX(100%);
     visibility: hidden;
     transition: transform 0.2s ease, visibility 0.2s;
@@ -1666,11 +1920,11 @@
     justify-content: space-between;
     gap: 0.5rem;
     padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--card-border);
+    border-bottom: 1px solid var(--fc-color-line);
 }
 
 .thumbnail-panel-footer {
-    border-top: 1px solid var(--card-border);
+    border-top: 1px solid var(--fc-color-line);
     border-bottom: 0;
     flex-wrap: wrap;
 }
@@ -1691,11 +1945,11 @@
 }
 
 .thumbnail-group legend {
-    font-size: 0.75rem;
+    font-size: var(--fc-type-small-size);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--bs-secondary-color, #6c757d);
+    color: var(--fc-color-muted);
     margin-bottom: 0.25rem;
 }
 
@@ -1706,17 +1960,17 @@
 }
 
 /* Status Bar */
+/* Under the script: counts, or the first warning or error */
 .status-bar {
+    flex: none;
     display: flex;
     align-items: center;
-    padding: 0.25rem 0.75rem;
-    background: #f8f9fa;
-    border: 1px solid var(--card-border);
-    border-radius: 0 0 8px 8px;
-    border-top: none;
+    padding: 0 var(--fc-space-8);
+    background: var(--fc-color-bar);
+    border-top: 1px solid var(--fc-color-line);
     min-height: 28px;
-    font-size: 0.75rem;
-    color: var(--secondary-color);
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
 }
 
 .status-bar:empty,
@@ -1725,13 +1979,13 @@
 }
 
 .status-bar.has-warnings {
-    color: #856404;
-    background: #fff8e1;
+    color: var(--fc-color-warn-ink);
+    background: var(--fc-color-warn-soft);
 }
 
 .status-bar.has-errors {
-    color: #721c24;
-    background: #fce4ec;
+    color: var(--fc-color-danger);
+    background: rgba(var(--fc-rgb-danger), 0.1);
 }
 
 .status-bar-text {
@@ -1748,18 +2002,18 @@
 /* "/" menu of md2script elements in the script editor */
 .slash-menu {
     position: fixed;
-    z-index: 1080; /* above Bootstrap modals, for the card editor */
+    z-index: var(--fc-layer-menu); /* above Bootstrap modals, for the card editor */
     width: 15rem;
     max-height: min(22rem, 50vh);
     overflow-y: auto;
     padding: 0.35rem;
-    border: 1px solid #dee2e6;
-    border-radius: 12px;
-    background: #fff;
-    box-shadow: 0 8px 28px rgb(0 0 0 / 0.12);
-    font-size: 14px;
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-bar);
+    box-shadow: var(--fc-shadow-pop);
+    font-size: var(--fc-type-ui-size);
     line-height: 1.4;
-    color: #212529;
+    color: var(--fc-color-ink);
 }
 
 .slash-menu-item {
@@ -1767,14 +2021,208 @@
     align-items: center;
     gap: 0.65rem;
     padding: 0.45rem 0.6rem;
-    border-radius: 8px;
+    border-radius: var(--fc-radius-md);
     cursor: pointer;
 }
 
-.slash-menu-item i { flex: none; color: #6c757d; }
-.slash-menu-item[aria-selected="true"] { background: #f1f3f5; }
-.slash-menu-divider { height: 1px; margin: 0.3rem 0.6rem; background: #dee2e6; }
-.slash-menu-empty { padding: 0.45rem 0.6rem; color: #6c757d; }
+.slash-menu-item i { flex: none; color: var(--fc-color-muted); }
+/* A command's icon wears the colour its line gets in the script */
+.slash-menu-item[data-command="scene"] i { color: var(--fc-color-script-scene); }
+.slash-menu-item[data-command="shot"] i { color: var(--fc-color-script-shot); }
+.slash-menu-item[data-command="shot-title"] i { color: var(--fc-color-script-shot-title); }
+.slash-menu-item[data-command="dialogue"] i { color: var(--fc-color-script-character); }
+.slash-menu-item[data-command="parenthetical"] i { color: var(--fc-color-script-parenthetical); }
+.slash-menu-item[data-command="comment"] i,
+.slash-menu-item[data-command="note"] i,
+.slash-menu-item[data-command="duration"] i { color: var(--fc-color-script-comment); }
+.slash-menu-item[data-command="separator"] i { color: var(--fc-color-script-separator); }
+.slash-menu-item[aria-selected="true"] { background: var(--fc-color-hover); }
+.slash-menu-divider { height: 1px; margin: 0.3rem 0.6rem; background: var(--fc-color-line); }
+.slash-menu-empty { padding: 0.45rem 0.6rem; color: var(--fc-color-muted); }
+
+/* Naming a scene or shot in place (renameInPlace) */
+.scene-marker .inline-rename {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 260px;
+    z-index: var(--fc-layer-float);
+}
+
+.shot-card-title.renaming {
+    overflow: visible;
+    font-size: 0; /* hides the old title under the field */
+}
+
+.shot-card-title .inline-rename {
+    width: 100%;
+}
+
+/* --- Phones: the storyboard is a pull-up sheet under the script (#233) ---
+   The script and the sheet share the column. The sheet's bar is its rounded
+   top edge: drag it, or tap the grip, to rest at minimised, half or full.
+   --sheet-size is the sheet's share of the column in percent (storyboard_sheet.js). */
+.sheet-bar {
+    display: none;
+}
+
+@media (max-width: 767.98px) {
+    .workspace {
+        --sheet-bar-height: 54px;
+    }
+
+    /* The sheet's tabs replace the row of view tabs */
+    .workspace-views {
+        display: none;
+    }
+
+    .split-pane-container {
+        flex-direction: column;
+        background: var(--fc-color-bar);
+    }
+
+    /* The script is always on show above the sheet */
+    .workspace[data-view] .editor-pane,
+    .workspace[data-view] .editor-pane.hidden {
+        display: flex;
+        flex: 1 1 0 !important;
+        min-height: 0;
+        opacity: 1;
+    }
+
+    .sheet-bar {
+        position: relative;
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: var(--fc-space-2);
+        height: var(--sheet-bar-height);
+        /* The grip takes the top 14px; the tabs and buttons centre under it */
+        padding: 14px var(--fc-space-4) 0;
+        background: var(--fc-color-rail);
+        border: 1px solid var(--fc-color-line);
+        border-bottom: none;
+        border-radius: var(--fc-radius-xl) var(--fc-radius-xl) 0 0;
+        box-shadow: var(--fc-shadow-pop);
+        z-index: var(--fc-layer-panel);
+        /* Dragging the bar resizes the sheet, so the browser must not scroll or
+           pull to refresh on the same gesture */
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        cursor: grab;
+    }
+
+    .sheet-bar:active {
+        cursor: grabbing;
+    }
+
+    /* The grip: a wide, thumb-sized target with a short bar in the middle */
+    .sheet-grip {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 96px;
+        height: 20px;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: transparent;
+        border: none;
+        cursor: pointer;
+    }
+
+    .sheet-grip span {
+        width: 40px;
+        height: 4px;
+        border-radius: var(--fc-radius-pill);
+        background: var(--fc-color-muted);
+        opacity: 0.6;
+    }
+
+    .sheet-grip:hover span,
+    .sheet-grip:focus-visible span {
+        opacity: 1;
+    }
+
+    .sheet-tabs {
+        display: flex;
+        gap: var(--fc-space-1);
+        min-width: 0;
+        margin-right: auto;
+    }
+
+    .sheet-tab {
+        min-height: 36px;
+        padding: 0 var(--fc-space-5);
+        border: 0;
+        border-radius: var(--fc-radius-md);
+        background: transparent;
+        color: var(--fc-color-muted);
+        font-size: var(--fc-type-ui-size);
+    }
+
+    .sheet-tab[aria-selected="true"] {
+        background: var(--fc-color-accent-soft);
+        color: var(--fc-color-accent);
+        font-weight: var(--fc-type-ui-strong-weight);
+    }
+
+    .sheet-action {
+        flex: none;
+        width: 36px;
+        height: 36px;
+        padding: 0;
+    }
+
+    .workspace[data-view="panels"] .sheet-add-scene {
+        display: none;
+    }
+
+    /* The sheet's content: the storyboard, or the panels in its place */
+    .workspace[data-view] .cards-pane,
+    .workspace[data-view="panels"] .side-panel {
+        display: flex;
+        flex: 0 0 calc(var(--sheet-size, 45) * 1% - var(--sheet-bar-height));
+        min-height: 0;
+        border-left: 1px solid var(--fc-color-line);
+        border-right: 1px solid var(--fc-color-line);
+    }
+
+    .workspace[data-view="panels"] .cards-pane,
+    .workspace[data-view]:not([data-view="panels"]) .side-panel {
+        display: none;
+    }
+
+    /* The bar already says Storyboard and carries Add scene */
+    .cards-pane > .editor-header {
+        display: none;
+    }
+
+    /* Ease into a stop once the finger lifts */
+    .workspace[data-sheet-settling] .cards-pane,
+    .workspace[data-sheet-settling] .side-panel {
+        transition: flex-basis 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    /* The timeline is a strip above the script, off until asked for */
+    .workspace[data-view] .mini-timeline {
+        display: none;
+    }
+
+    .workspace[data-view][data-sheet-timeline="true"] .mini-timeline:not([hidden]) {
+        display: flex;
+    }
+}
+
+@media (max-width: 767.98px) and (prefers-reduced-motion: reduce) {
+    .workspace[data-sheet-settling] .cards-pane,
+    .workspace[data-sheet-settling] .side-panel {
+        transition: none;
+    }
+}
 
 /* Viewers: hide the controls that change the storyboard (see applyViewOnly) */
 .view-only .editor-only,

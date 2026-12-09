@@ -41,15 +41,87 @@ async function logout() {
     window.location.href = '/login';
 }
 
-// Show flash message
+// "1 shot", "3 shots"
+function countOf(count, noun) {
+    return `${count} ${count === 1 ? noun : `${noun}s`}`;
+}
+
+// A form field's error: words under the field, and the field marked invalid.
+// An empty message clears it.
+function setFieldError(input, message) {
+    const id = `${input.id}-error`;
+    let error = document.getElementById(id);
+    const described = (input.getAttribute('aria-describedby') || '').split(' ').filter(part => part && part !== id);
+    if (!message) {
+        error?.remove();
+        input.removeAttribute('aria-invalid');
+    } else {
+        if (!error) {
+            error = document.createElement('p');
+            error.id = id;
+            error.className = 'form-error';
+            // Under the field and any hint it has
+            const field = input.closest('.form-field');
+            if (field) field.appendChild(error);
+            else input.insertAdjacentElement('afterend', error);
+        }
+        error.textContent = message;
+        input.setAttribute('aria-invalid', 'true');
+        described.push(id);
+    }
+    if (described.length) {
+        input.setAttribute('aria-describedby', described.join(' '));
+    } else {
+        input.removeAttribute('aria-describedby');
+    }
+}
+
+// Clears a form's errors, then marks each empty required field with `messages[name]`.
+// Returns true when nothing is missing, and puts the cursor in the first field that is.
+function checkRequiredFields(form, messages) {
+    let first = null;
+    for (const input of form.querySelectorAll('.form-control')) {
+        const missing = input.required && !input.value.trim();
+        setFieldError(input, missing ? (messages[input.name] || 'Fill this in.') : '');
+        if (missing && !first) first = input;
+    }
+    first?.focus();
+    return !first;
+}
+
+// A toast's icon and the word a screen reader hears before the message
+const FLASH_KINDS = {
+    success: { icon: 'bi-check-circle', word: 'Done' },
+    info: { icon: 'bi-info-circle', word: 'Note' },
+    warning: { icon: 'bi-exclamation-triangle', word: 'Warning' },
+    danger: { icon: 'bi-exclamation-circle', word: 'Error' },
+};
+const FLASH_SECONDS = 5;
+
+// Show a toast, top right. The message is plain text. An error stays until it
+// is dismissed; anything else goes after a few seconds.
 function showFlashMessage(message, type = 'info') {
     const container = document.getElementById('flash-messages');
+    const kind = FLASH_KINDS[type] || FLASH_KINDS.info;
     const alert = document.createElement('div');
     alert.className = `alert alert-${type} alert-dismissible fade show`;
-    alert.innerHTML = `
-        ${message}
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    `;
+    alert.setAttribute('role', type === 'danger' ? 'alert' : 'status');
+
+    const icon = document.createElement('i');
+    icon.className = `bi ${kind.icon} flash-icon`;
+    icon.setAttribute('aria-hidden', 'true');
+    const word = document.createElement('span');
+    word.className = 'visually-hidden';
+    word.textContent = `${kind.word}: `;
+    const text = document.createElement('span');
+    text.className = 'flash-text';
+    text.textContent = message;
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'btn-close';
+    close.setAttribute('data-bs-dismiss', 'alert');
+    close.setAttribute('aria-label', 'Dismiss');
+    alert.append(icon, word, text, close);
     container.appendChild(alert);
 
     // Keep the stack short: drop the oldest once more than four are showing
@@ -57,11 +129,13 @@ function showFlashMessage(message, type = 'info') {
         container.firstElementChild.remove();
     }
 
-    // Auto-dismiss after 5 seconds
-    setTimeout(() => {
-        alert.classList.remove('show');
-        setTimeout(() => alert.remove(), 150);
-    }, 5000);
+    if (type !== 'danger') {
+        setTimeout(() => {
+            alert.classList.remove('show');
+            setTimeout(() => alert.remove(), 150);
+        }, FLASH_SECONDS * 1000);
+    }
+    return alert;
 }
 
 // API request wrapper
@@ -99,7 +173,7 @@ async function apiRequest(endpoint, options = {}) {
         }
 
         if (!response.ok) {
-            throw new Error(data?.detail || 'Request failed');
+            throw new Error(data?.detail || 'Something went wrong. Try again.');
         }
 
         return data;
@@ -129,11 +203,31 @@ function formatDuration(seconds) {
     return `${mins}m ${secs}s`;
 }
 
+// Running time as "0:59" or "12:05"
+function formatTimecode(seconds) {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+// "just now", "5 minutes ago", "2 days ago", then the date after a week
+function formatRelativeTime(dateString, now = new Date()) {
+    const date = new Date(dateString);
+    const minutes = Math.floor((now - date) / 60000);
+    const hours = Math.floor(minutes / 60);
+    const days = Math.floor(hours / 24);
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return `${countOf(minutes, 'minute')} ago`;
+    if (hours < 24) return `${countOf(hours, 'hour')} ago`;
+    if (days < 7) return `${countOf(days, 'day')} ago`;
+    return formatDate(dateString);
+}
+
 // Close codes the server uses to refuse a WebSocket; reconnecting cannot succeed
 const WS_REFUSAL_REASONS = {
     4001: 'Not signed in',
     4003: 'Access denied',
-    4004: 'Storyboard not found'
+    4004: 'Project not found'
 };
 
 // Human-readable reason for a refused WebSocket, or null if reconnecting may help
@@ -185,24 +279,11 @@ function updateNavbar() {
     const navRegister = document.getElementById('nav-register');
     const navStoryboards = document.getElementById('nav-storyboards');
 
-    if (isLoggedIn) {
-        // Show logged-in menu
-        if (navUserMenu) navUserMenu.style.display = 'block';
-        if (navUsername && user) navUsername.textContent = user.username;
-        if (navStoryboards) navStoryboards.style.display = 'block';
-
-        // Hide guest menu
-        if (navLogin) navLogin.style.display = 'none';
-        if (navRegister) navRegister.style.display = 'none';
-    } else {
-        // Hide logged-in menu
-        if (navUserMenu) navUserMenu.style.display = 'none';
-        if (navStoryboards) navStoryboards.style.display = 'none';
-
-        // Show guest menu
-        if (navLogin) navLogin.style.display = 'block';
-        if (navRegister) navRegister.style.display = 'block';
-    }
+    if (navUsername && isLoggedIn && user) navUsername.textContent = user.username;
+    if (navUserMenu) navUserMenu.hidden = !isLoggedIn;
+    if (navStoryboards) navStoryboards.hidden = !isLoggedIn;
+    if (navLogin) navLogin.hidden = isLoggedIn;
+    if (navRegister) navRegister.hidden = isLoggedIn;
 }
 
 // Run navbar update on page load

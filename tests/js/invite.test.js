@@ -94,7 +94,7 @@ describe('?next= after login', () => {
         window = await loadPage({
             template: 'login.html', url: 'http://localhost/login?next=%2Finvite%2Fabc', scripts: ['app.js', 'auth.js'],
         });
-        const register = [...window.document.querySelectorAll('a')].find(a => a.textContent.includes('Register here'));
+        const register = [...window.document.querySelectorAll('a')].find(a => a.getAttribute('href').startsWith('/register'));
         assert.equal(register.getAttribute('href'), '/register?next=%2Finvite%2Fabc');
     });
 
@@ -102,7 +102,7 @@ describe('?next= after login', () => {
         window = await loadPage({
             template: 'login.html', url: 'http://localhost/login?next=%2F%2Fevil.example', scripts: ['app.js', 'auth.js'],
         });
-        const register = [...window.document.querySelectorAll('a')].find(a => a.textContent.includes('Register here'));
+        const register = [...window.document.querySelectorAll('a')].find(a => a.getAttribute('href').startsWith('/register'));
         assert.equal(register.getAttribute('href'), '/register');
     });
 });

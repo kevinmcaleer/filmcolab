@@ -3,79 +3,100 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}FilmColab.net{% endblock %}</title>
+    <title>{% block title %}FilmColab{% endblock %}</title>
     
+    <!-- Sets the theme before first paint -->
+    <script src="{{ url_for('static', path='/js/theme.js') }}?v={{ app_version }}"></script>
+
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     
+    <!-- Design tokens (generated: see scripts/build_tokens.py). They load after Bootstrap. -->
+    <link rel="stylesheet" href="{{ url_for('static', path='/css/tokens.css') }}?v={{ app_version }}">
+    <!-- Bootstrap re-skinned from the tokens -->
+    <link rel="stylesheet" href="{{ url_for('static', path='/css/theme.css') }}?v={{ app_version }}">
+
     <!-- Custom CSS -->
     <link rel="stylesheet" href="{{ url_for('static', path='/css/style.css') }}?v={{ app_version }}">
     
     {% block extra_css %}{% endblock %}
 </head>
-<body>
-    <!-- Navigation -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+<body{% block body_attrs %}{% endblock %}>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <!-- Top bar -->
+    <header class="navbar navbar-expand app-bar">
         <div class="container-fluid">
             <a class="navbar-brand" href="/">
-                <i class="bi bi-film"></i> FilmColab.net
+                <i class="bi bi-film" aria-hidden="true"></i> <span class="app-bar-brand-name">FilmColab</span>
             </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav me-auto">
-                    <li class="nav-item" id="nav-storyboards" style="display: none;">
-                        <a class="nav-link" href="/storyboards">My Storyboards</a>
-                    </li>
-                </ul>
+            {% block bar_context %}{% endblock %}
+            <nav aria-label="Main">
                 <ul class="navbar-nav">
-                    <!-- Logged-in user menu (hidden by default, shown via JS) -->
-                    <li class="nav-item dropdown" id="nav-user-menu" style="display: none;">
-                        <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
-                            <i class="bi bi-person-circle"></i> <span id="nav-username">Account</span>
-                        </a>
-                        <ul class="dropdown-menu dropdown-menu-end">
-                            <li><a class="dropdown-item" href="/profile"><i class="bi bi-person"></i> Profile</a></li>
-                            <li><a class="dropdown-item" href="/billing"><i class="bi bi-credit-card"></i> Billing</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="#" onclick="logout()"><i class="bi bi-box-arrow-right"></i> Logout</a></li>
-                        </ul>
-                    </li>
-                    <!-- Guest menu (shown by default, hidden via JS when logged in) -->
-                    <li class="nav-item" id="nav-login">
-                        <a class="nav-link" href="/login">Login</a>
-                    </li>
-                    <li class="nav-item" id="nav-register">
-                        <a class="nav-link" href="/register">Register</a>
+                    <li class="nav-item" id="nav-storyboards" hidden>
+                        <a class="nav-link" href="/storyboards">Projects</a>
                     </li>
                 </ul>
-            </div>
+            </nav>
+            {% block bar_tools %}{% endblock %}
+            <ul class="navbar-nav ms-auto app-bar-account">
+                <!-- Signed-in account menu (shown by app.js) -->
+                <li class="nav-item dropdown" id="nav-user-menu" hidden>
+                    <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu">
+                        <i class="bi bi-person-circle" aria-hidden="true"></i> <span id="nav-username" class="app-bar-label">Account</span>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" href="/profile"><i class="bi bi-person" aria-hidden="true"></i> Profile</a></li>
+                        <li><a class="dropdown-item" href="/billing"><i class="bi bi-credit-card" aria-hidden="true"></i> Billing</a></li>
+                        <li><a class="dropdown-item" href="#" id="whats-new-menu-link"><i class="bi bi-stars" aria-hidden="true"></i> What's new</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><h6 class="dropdown-header" id="theme-menu-label">Theme</h6></li>
+                        <li role="group" aria-labelledby="theme-menu-label">
+                            <button class="dropdown-item theme-choice" type="button" role="menuitemradio" aria-checked="false" data-theme-choice="light"><i class="bi bi-sun" aria-hidden="true"></i> Light</button>
+                            <button class="dropdown-item theme-choice" type="button" role="menuitemradio" aria-checked="false" data-theme-choice="dark"><i class="bi bi-moon" aria-hidden="true"></i> Dark</button>
+                            <button class="dropdown-item theme-choice" type="button" role="menuitemradio" aria-checked="false" data-theme-choice="system"><i class="bi bi-circle-half" aria-hidden="true"></i> System</button>
+                        </li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="#" onclick="logout()"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Log out</a></li>
+                    </ul>
+                </li>
+                <!-- Guest links (hidden by app.js once signed in) -->
+                <li class="nav-item" id="nav-login">
+                    <a class="nav-link" href="/login">Log in</a>
+                </li>
+                <li class="nav-item" id="nav-register">
+                    <a class="nav-link" href="/register">Create account</a>
+                </li>
+            </ul>
         </div>
-    </nav>
+    </header>
 
     <!-- Flash Messages: float over the page, top right -->
     <div id="flash-messages" aria-live="polite"></div>
 
     <!-- Main Content -->
-    <main class="container-fluid my-4">
+    <main class="container-fluid my-4" id="main" tabindex="-1">
         {% block content %}{% endblock %}
     </main>
 
-    <!-- Footer -->
-    <footer class="footer mt-auto py-3 bg-light">
-        <div class="container text-center">
-            <span class="text-muted">FilmColab &copy; 2026 | Collaborative Filmmaking</span>
-        </div>
+    <!-- Footer: one quiet line. The storyboard page hides it (What's new is in the account menu). -->
+    <footer class="footer app-footer">
+        <span>FilmColab &copy; 2026</span>
+        <a href="#" id="whats-new-link">What's new</a>
+        <span id="app-build" title="Running build"></span>
     </footer>
+
+    {% include "partials/whats_new.html" %}
 
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     
     <!-- Custom JS -->
     <script src="{{ url_for('static', path='/js/app.js') }}?v={{ app_version }}"></script>
+    <script src="{{ url_for('static', path='/js/dialogs.js') }}?v={{ app_version }}"></script>
+    <script src="{{ url_for('static', path='/js/whats_new.js') }}?v={{ app_version }}"></script>
     
     {% block extra_js %}{% endblock %}
 </body>

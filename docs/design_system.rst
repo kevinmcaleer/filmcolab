@@ -1,0 +1,358 @@
+Design system
+=============
+
+FilmColab shares its design system with BetterCad: one purple accent, quiet
+neutral surfaces, a small type scale and 32px controls. The work to move every
+page onto it is epic #194.
+
+Tokens
+------
+
+``app/static/design/tokens.json`` is FilmColab's copy of the design system's
+tokens: colours for the Light and Dark themes, type styles, spacing, radius and
+shadows. Every token has a usage note that says where it belongs.
+
+``app/static/css/tokens.css`` is generated from it and loaded before every other
+stylesheet. Never edit it by hand::
+
+    python scripts/build_tokens.py           # write tokens.css
+    python scripts/build_tokens.py --check   # fail if it is out of date
+
+The test suite fails when ``tokens.css`` is stale.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Token family
+     - CSS variable
+   * - Colour
+     - ``--fc-color-<name>`` (and ``--fc-rgb-<name>`` as ``r, g, b``), per theme under ``[data-theme="light|dark"]``
+   * - Spacing
+     - ``--fc-space-1`` to ``--fc-space-8``, ``--fc-control``, ``--fc-bar-height``
+   * - Radius
+     - ``--fc-radius-sm/md/lg/xl/pill``
+   * - Shadow
+     - ``--fc-shadow-float/pop/dialog``
+   * - Type
+     - ``--fc-type-<name>-size/-line/-weight`` and a ``.fc-type-<name>`` class
+   * - Layer
+     - ``--fc-layer-panel/float/overlay/menu/toast/top`` for ``z-index``
+
+Bootstrap
+---------
+
+Bootstrap stays for layout, dialogs and menus. ``app/static/css/theme.css``
+points Bootstrap's own CSS variables at the tokens, so ``.btn``, ``.card``,
+``.modal``, ``.dropdown-menu``, ``.form-control``, ``.badge`` and ``.alert``
+take the design system's colours, radius, shadows and 32px control height.
+``base.html`` loads Bootstrap, then ``tokens.css``, then ``theme.css``, then the
+page's own stylesheets.
+
+- ``btn-primary`` is the one primary action of a view (an ``accent`` fill).
+- ``btn-light`` is every other button: quiet, with a hover fill. A toggle that
+  is on has ``.active`` and ``aria-pressed="true"`` and shows ``accent-soft``.
+- ``btn-danger`` and ``btn-outline-danger`` are for deleting; ``btn-link`` for
+  a link that must be a button.
+- One size: 32px. There is no ``btn-sm`` or ``btn-lg``, and no other variant;
+  a test fails on one.
+- An icon-only button has an ``aria-label`` (and a ``title`` for the tooltip).
+- Scripts and styles from the CDN are pinned to an exact version; a test
+  fails on an unpinned one.
+
+Scales
+------
+
+- Type: ``micro`` (11px) is the smallest text anywhere. ``small`` (12px) for
+  notes and card text, ``ui`` (13px) for controls, ``panel-title`` (14px, 600)
+  for panel and dialog headings, ``page-body`` and ``page-title`` on pages,
+  ``script`` for the script editor. Weight carries the hierarchy, not size.
+- Radius by role: ``sm`` on controls and rows, ``md`` on cards, menus and
+  dialogs, ``lg`` on floating things such as toasts, ``pill`` on badges.
+- Shadows: ``float`` for a raised card, ``pop`` for menus, toasts and anything
+  being dragged, ``dialog`` for dialogs. Nothing else casts one.
+- Layers: local stacking inside a component uses small numbers; anything that
+  must sit over the page uses a ``layer-*`` token.
+
+Colour rules
+------------
+
+- ``accent`` is the only brand colour: the primary button of a view, a pressed
+  toggle, the selected row, links and the focus ring.
+- Surfaces step back by darkness: ``bar`` (cards, menus, inputs) in front of
+  ``rail`` (side panels) in front of ``stage`` (the page).
+- ``danger`` means an error or Delete, and always comes with a word or an icon.
+  The playhead is ``playhead``, never red.
+- A scene keeps one of the eight ``scene-*`` colours in both themes; text on it
+  is ``on-scene``.
+- The script editor highlights with the ``script-*`` colours and the
+  teleprompter reads from ``prompter-*``.
+- Text pairs hold 4.5:1 in both themes.
+
+Rules the tests enforce
+-----------------------
+
+``tests/test_design_rules.py`` fails when:
+
+- a stylesheet other than ``tokens.css`` holds a literal colour (a hex value,
+  ``rgb()``, ``hsl()``, ``white`` or ``black``);
+- a template holds a ``style="..."`` attribute (the verification email is
+  exempt: it is sent as one self-contained file);
+- a text pair listed in ``TEXT_PAIRS`` drops under 4.5:1 in either theme.
+
+It also fails when a ``font-size``, ``border-radius``, ``box-shadow`` or
+``font-family`` in a stylesheet is not a token. The exceptions are resets
+(``0``, ``none``, ``inherit``), circles (``50%``), sizes in ``em`` (relative to
+their parent) and the teleprompter's reading size and face.
+
+Stylesheets and templates written before the design system are listed in the
+test with the number of literals they still hold. That number may only go
+down: when you move a file onto the tokens, lower its allowance, and take it
+off the list at zero. A new file starts at zero.
+
+Themes
+------
+
+There are two themes, Light and Dark, from the same tokens.
+``app/static/js/theme.js`` is loaded in ``<head>`` before the stylesheets and
+sets ``data-theme`` on ``<html>`` (with Bootstrap's ``data-bs-theme``), so a
+dark page never flashes light. The account menu offers **Light**, **Dark** and
+**System**; System follows the device's ``prefers-color-scheme``, also while
+the page is open. The choice is stored in ``localStorage`` under
+``filmcolab.theme`` and on the profile (``users.theme``, through
+``PUT /api/auth/me``). A browser that has no choice yet takes the profile's.
+
+A style that reads its colours from tokens works in both themes with no extra
+rules. Do not write ``[data-theme="dark"]`` overrides in page stylesheets: add
+or change a token instead. The teleprompter does not load ``theme.js`` and
+keeps its own dark surface in both themes.
+
+App shell and names
+-------------------
+
+``base.html`` gives every page the same shell: a skip link, a 46px top bar
+(``.app-bar``) with the brand, **Projects** and the account menu, the page in
+``<main id="main">``, and a one-line footer (``.app-footer``). A page that
+fills the window, such as the project page, sets ``class="app-workspace"`` on
+``<body>`` through the ``body_attrs`` block; the footer is hidden there and
+**What's new** is in the account menu.
+
+The product is **FilmColab**. One piece of work is a **project** in every
+label, message and page title. **Storyboard** is the name of the pane that
+shows a project's shots. Code, routes and tables keep ``storyboard``. Labels
+are sentence case ("New project", "Log in"). Tests in
+``tests/test_design_rules.py`` check the shell and the names.
+
+Script colours
+--------------
+
+The script editor colours each kind of line from a ``script-*`` token, and the
+same token colours that command's icon in the slash menu:
+
+==========================  ==========================  =====================
+Line                        Class                       Token
+==========================  ==========================  =====================
+``### INT. LAB - DAY``      ``.hl-scene`` (weight 600)  ``script-scene``
+``! WIDE SHOT``             ``.hl-shot``                ``script-shot``
+``## Kettle boils``         ``.hl-shot-title``          ``script-shot-title``
+``@KEV``                    ``.hl-character``           ``script-character``
+``(to camera)``             ``.hl-parenthetical``       ``script-parenthetical``
+``// Duration: 14s``        ``.hl-comment``             ``script-comment``
+``---``                     ``.hl-separator``           ``script-separator``
+a line with no shot         ``.hl-error``               ``script-error``
+==========================  ==========================  =====================
+
+Selected text sits on ``script-selection``; the current line's band is
+``accent-soft`` with a ``playhead`` edge. Every text token is in the contrast
+test on ``bar`` and on ``accent-soft``, in both themes.
+
+Project page layout
+-------------------
+
+The project page (``storyboard_detail.html``, ``body.app-workspace``) fills the
+window: nothing on it is sized from a viewport sum, and the window itself
+never scrolls.
+
+- **Top bar.** ``base.html`` has two blocks, ``bar_context`` and ``bar_tools``.
+  The project page fills them with the project name, the live status
+  (``.live-status``: a dot and a word in ``muted``) and its tools. Script,
+  Timeline and Panel are toggles that wear ``accent-soft`` when on.
+- **Workspace.** ``.workspace`` is a flex column: the timeline strip, then
+  ``.split-pane-container`` with the Script pane, the Storyboard pane and the
+  side panel. Each pane scrolls its own content.
+- **Pane heads.** ``.editor-header`` holds an ``h2.panel-title`` and 32px
+  controls. Add scene is the one primary button.
+- **Timeline.** A slim strip with its zoom buttons in one row. Hiding it is
+  saved in ``localStorage`` under ``filmcolab.workspace``.
+- **Rail.** The side panel's rail is 72px wide with a name under each icon;
+  the tooltips keep the Alt+1 to Alt+5 shortcuts.
+- **Narrow windows.** At 992px and below, ``.workspace-views`` shows tabs for
+  Script, Storyboard, Timeline and Panels and ``data-view`` on ``.workspace``
+  picks the one on show (``showWorkspaceView``). The bar keeps the name, the
+  status and a "..." menu that holds Teleprompter, Share and Export.
+- **Phones.** Below 768px the script fills the column and the storyboard is
+  a pull-up sheet under it (``storyboard_sheet.js``, ported from the console
+  sheet in Snakie). ``.sheet-bar`` is the sheet's rounded top: a grip, the
+  Storyboard and Panels tabs, a timeline button and Add scene. ``--sheet-size``
+  on ``.workspace`` is the sheet's share of the column in percent. The stops
+  are the bar alone, 45% and 78%; a drag rests where it is let go unless a
+  stop is within 40px. The bar has ``touch-action: none`` and uses pointer
+  events, and the grip is a ``slider`` that the arrow keys step.
+
+Scenes and shot cards
+---------------------
+
+- **Scene colour.** A scene wears one of ``scene-1`` to ``scene-8`` by its
+  position, repeating after eight. ``.scene-colour-N`` (in ``theme.css``) sets
+  ``--scene``; the timeline block, the scene marker's line, the tint behind
+  the scene's shots (12% of the colour) and the strip on a project tile read
+  it. Text on a scene colour is ``on-scene``. Never build a colour in script.
+- **Shot card.** On ``bar`` with a 1px ``line`` border and ``radius-md``. No
+  lift on hover: the border turns ``accent``. Title in ``ui-strong``, text in
+  ``small``, length in ``micro`` with tabular numerals. The card under the
+  playhead gets the ``playhead`` ring.
+- **Card actions.** Edit, Edit thumbnail and Delete are in a "..." menu that
+  is always on the card. Nothing is reachable by hover alone.
+
+Projects page
+-------------
+
+``storyboards.css`` styles the page from the tokens only.
+
+- A **project tile** (``.project-tile``) sits on ``bar``. Its strip
+  (``.project-strip``) has one block per scene, coloured ``scene-1`` to
+  ``scene-8`` in order (``.scene-colour-N``, repeating after eight) and as wide
+  as that scene's share of the shots. Under it are the name in ``ui-strong``
+  and two ``small`` ``muted`` lines: "3 scenes, 5 shots, 0:59" and
+  "Edited 2 days ago". The name is the link; the whole tile opens it.
+- A tile's actions are in one "..." menu that is always visible.
+- ``GET /api/storyboards`` returns ``scene_shots`` (shots in each scene, in
+  order), ``duration_seconds`` (a shot with no duration counts as 3 seconds)
+  and ``edited_at`` for each project.
+- The **plan notice** (``.plan-notice``) is ``warn-ink`` on ``warn-soft``. It
+  shows only when the plan is full, and New project points to it with
+  ``aria-describedby``.
+- The **empty state** (``.empty-state``) is one sentence and the primary button.
+- The **folder panel** is on ``rail`` with 32px rows; the selected row is
+  ``accent-soft``. It lists folders only.
+
+Writing UI text
+---------------
+
+FilmColab talks like a helpful crew member at the next desk.
+
+- Short and in the second person: "Put the cursor on a line to comment on it."
+- Sentence case for everything, including buttons, headings and dialog
+  titles: "Add scene", "Save changes".
+- "Log in" is the verb, on buttons and links.
+- Lengths as "14s" under a minute and "1m 5s" above; timeline positions as
+  "0:14".
+- No exclamation marks, no emoji, no "Oops", no "successfully", no "Please".
+- An ellipsis is one character and only on something still happening:
+  "Loading…".
+- An error says what happened and what to do next: "Couldn't save the shot.
+  Check your connection and try again." Never a bare "Failed to …".
+- No toast for a result already on screen: a new shot appearing needs no
+  "Shot created". Toast what cannot be seen: "Token copied."
+- Counts say one or several, never "shot(s)": ``countOf(n, 'shot')``.
+
+Toasts come from ``showFlashMessage(message, type)`` in ``app.js``. The message
+is plain text. A toast is one quiet surface; its kind (``success``, ``info``,
+``warning``, ``danger``) shows as an icon, with a word for screen readers. An
+error stays until it is dismissed; the others go after five seconds.
+
+Dialogs and Undo
+----------------
+
+Scripts never call the browser's ``alert``, ``confirm`` or ``prompt``: those
+boxes ignore the theme and block the page. ``app/static/js/dialogs.js``, loaded
+on every page, has three helpers instead:
+
+``askConfirm({ title, body, confirmLabel })``
+    A yes or no dialog; resolves ``true`` or ``false``. The title says what
+    will happen ("Delete scene 2 and its 3 shots?"), the button names the
+    action ("Delete scene"), and focus starts on Cancel.
+
+``askText({ title, label, value, multiline })``
+    A dialog with one field; resolves the trimmed text, or ``null``.
+
+``showUndoToast(message, { undo, commit })``
+    Says what was done and offers Undo for six seconds. ``commit`` runs when
+    the time is up or the page closes; ``undo`` runs instead if Undo is
+    pressed.
+
+Which to use:
+
+- **Naming** a new thing happens in place, on the thing itself, with a
+  starting name already saved (``renameInPlace`` on the project page).
+- **Deleting** something small and easy to make again (a shot, an empty scene,
+  a comment, an unused character) happens at once with an Undo toast. Hide it
+  locally, keep its id in a pending set that the loader filters out, and
+  delete on the server in ``commit``.
+- **Deleting** something that takes other things with it, or that cannot be
+  brought back (a scene with shots, a character who speaks in the script, an
+  API token), asks with ``askConfirm`` first.
+
+Changing a token
+----------------
+
+1. Change the value in ``tokens.json`` (and in the design system, so the two
+   stay in step).
+2. Run ``python scripts/build_tokens.py``.
+3. Run the tests.
+
+Pages and forms
+---------------
+
+Log in, Create account, Verify email, Profile and Billing share one page
+pattern, in ``theme.css``:
+
+- The page sets ``class="app-page"`` on ``body`` (the ``body_attrs`` block), so
+  it sits on ``stage``. Its content is in ``.page`` (640px), ``.page.page-form``
+  (360px, for one form) or ``.page.page-wide`` (880px), under an
+  ``h1.page-title``. Body text is ``.page-body``, no wider than 65ch.
+- Content sits on a ``.page-panel`` (a ``bar`` surface with a ``line`` border).
+  Sections of a panel are ``.page-section`` with a ``.page-section-title``; a
+  ``line`` separates them. There are no cards, drop shadows or badges.
+- A field is a ``.form-field``: the label above a 32px input, then any hint.
+  ``setFieldError(input, message)`` in ``app.js`` puts the error under the field
+  in ``danger``, sets ``aria-invalid`` and links it with ``aria-describedby``;
+  an empty message clears it. ``checkRequiredFields(form, messages)`` marks the
+  empty required fields. A toast is only for a failure no field explains.
+- Status is said in words ("Active", "(not verified)", "A payment is overdue."),
+  not with a coloured badge.
+- Billing shows the plans as ``.plan-card``. The current one has
+  ``.is-current`` (an ``accent`` outline) and says "Your plan" in place of a
+  button; the next plan up is the page's one primary button. Prices use tabular
+  figures.
+- Parts of a page are shown and hidden with the ``hidden`` attribute, not an
+  inline ``display`` style.
+
+The verification email cannot read stylesheets or CSS variables, so
+``email_theme()`` in ``app/services/email.py`` passes the Light token values
+from ``tokens.json`` to the template, which writes them inline. A test fails if
+the email holds a literal colour.
+
+Teleprompter
+------------
+
+The teleprompter is always dark: ``teleprompter.html`` sets
+``data-theme="dark"`` itself and does not follow the reader's theme choice.
+
+- The reading surface is ``prompter-bg`` with the ``prompter-*`` colours for
+  the script, character names, scene headings and the cue line.
+- The one control bar, the More menu and the sheets use the Dark theme's
+  ``bar``, ``line`` and ``ink``, and the app's own buttons from ``theme.css``.
+  Play is the only primary. Mirror and Mirror phones are toggles with
+  ``aria-pressed``. ``teleprompter.css`` holds no literal colour.
+- A slider shows its value with a unit in tabular figures: speed against the
+  usual pace ("1.0×") and size in pixels ("48 px").
+- A tooltip names the key, as "Play (Space)". The full list is the Keyboard
+  shortcuts sheet (the "?" button or the ``?`` key); there is no legend on
+  screen.
+- The bar fades three seconds into play and returns on a mouse move, a click
+  or a key. It stays while a control has keyboard focus, or the menu or a
+  sheet is open.
+- The reading typeface is a choice in the More menu, Serif or Sans, saved on
+  the device with its other preferences. Neither loads a web font.
+- The page has no inline handlers: ``setupControls()`` in ``teleprompter.js``
+  wires every control, and the page still loads no third-party script.

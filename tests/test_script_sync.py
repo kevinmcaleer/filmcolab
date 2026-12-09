@@ -78,7 +78,7 @@ class TestCardsToMarkdown:
         assert [(s.title, s.duration) for s in parsed[0].shots] == [("Opening", 7), ("CU", 3)]
 
     def test_untitled(self):
-        assert cards_to_markdown("", None, []) == "// Title: Untitled Storyboard\n\n"
+        assert cards_to_markdown("", None, []) == "// Title: Untitled project\n\n"
 
 
 class TestMarkdownEndpoints:

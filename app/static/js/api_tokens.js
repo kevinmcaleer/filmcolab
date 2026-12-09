@@ -34,7 +34,7 @@ function renderApiTokens(tokens) {
         } else {
             const revoke = document.createElement('button');
             revoke.type = 'button';
-            revoke.className = 'btn btn-sm btn-outline-danger';
+            revoke.className = 'btn btn-outline-danger';
             revoke.textContent = 'Revoke';
             revoke.setAttribute('aria-label', `Revoke token ${token.name}`);
             revoke.addEventListener('click', () => revokeApiToken(token));
@@ -52,7 +52,7 @@ async function loadApiTokens() {
         renderApiTokens(response?.tokens || []);
     } catch (error) {
         console.error('Failed to load API tokens:', error);
-        showFlashMessage('Failed to load API tokens', 'danger');
+        showFlashMessage("Couldn't load your tokens. Check your connection and try again.", 'danger');
     }
 }
 
@@ -77,19 +77,23 @@ async function createApiToken(event) {
         await loadApiTokens();
     } catch (error) {
         console.error('Failed to create API token:', error);
-        showFlashMessage(error.message || 'Failed to create API token', 'danger');
+        showFlashMessage(error.message || "Couldn't create the token. Check your connection and try again.", 'danger');
     }
 }
 
 async function revokeApiToken(token) {
-    if (!confirm(`Revoke "${token.name}"? Anything using it will stop working.`)) return;
+    const confirmed = await askConfirm({
+        title: `Revoke "${token.name}"?`,
+        body: 'Anything using it will stop working.',
+        confirmLabel: 'Revoke',
+    });
+    if (!confirmed) return;
     try {
         await apiRequest(`/api/auth/tokens/${token.id}`, { method: 'DELETE' });
-        showFlashMessage('Token revoked', 'success');
         await loadApiTokens();
     } catch (error) {
         console.error('Failed to revoke API token:', error);
-        showFlashMessage('Failed to revoke token', 'danger');
+        showFlashMessage("Couldn't revoke the token. Check your connection and try again.", 'danger');
     }
 }
 
@@ -97,10 +101,10 @@ async function copyApiToken() {
     const value = document.getElementById('api-token-value');
     try {
         await navigator.clipboard.writeText(value.value);
-        showFlashMessage('Token copied', 'success');
+        showFlashMessage('Token copied.', 'success');
     } catch (error) {
         value.select();
-        showFlashMessage('Press Ctrl+C (⌘C) to copy the token', 'info');
+        showFlashMessage('Press Ctrl+C (⌘C on a Mac) to copy the token.', 'info');
     }
 }
 

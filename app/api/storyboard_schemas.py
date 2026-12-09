@@ -1,12 +1,63 @@
 """
 Storyboard schemas for API validation.
 """
-from datetime import datetime
-from typing import Optional, List
-from pydantic import BaseModel, Field
+from datetime import date, datetime
+from typing import Literal, Optional, List
+from pydantic import BaseModel, Field, field_validator
+
+VideoFormat = Literal["tutorial", "review", "build", "explainer", "walkthrough", "showcase", "other"]
+
+# A project holds at most this many tags, each at most TAG_LENGTH characters
+MAX_TAGS = 20
+TAG_LENGTH = 40
+
+# The fields that describe what kind of video a project is (issue #196)
+VIDEO_ATTRIBUTES = ("video_format", "series", "tags", "target_seconds", "hook_style", "target_publish_date")
 
 
-class StoryboardBase(BaseModel):
+def clean_tags(tags: Optional[List[str]]) -> Optional[List[str]]:
+    """Trimmed tags without blanks or repeats (ignoring case), in the order given."""
+    if tags is None:
+        return None
+    seen, cleaned = set(), []
+    for tag in tags:
+        tag = " ".join(str(tag).split())[:TAG_LENGTH]
+        if tag and tag.lower() not in seen:
+            seen.add(tag.lower())
+            cleaned.append(tag)
+    if len(cleaned) > MAX_TAGS:
+        raise ValueError(f"A project can have at most {MAX_TAGS} tags")
+    return cleaned
+
+
+class VideoAttributes(BaseModel):
+    """What kind of video a project is: all optional, and null clears one."""
+    video_format: Optional[VideoFormat] = None
+    series: Optional[str] = Field(None, max_length=120)
+    tags: Optional[List[str]] = None
+    target_seconds: Optional[int] = Field(None, ge=1, le=36000)
+    hook_style: Optional[str] = Field(None, max_length=120)
+    target_publish_date: Optional[date] = None
+
+    @field_validator("series", "hook_style", mode="before")
+    @classmethod
+    def blank_is_none(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+        return value or None
+
+    @field_validator("video_format", mode="before")
+    @classmethod
+    def blank_format_is_none(cls, value):
+        return value or None
+
+    @field_validator("tags")
+    @classmethod
+    def tidy_tags(cls, value):
+        return clean_tags(value)
+
+
+class StoryboardBase(VideoAttributes):
     """Base storyboard schema."""
     title: str = Field(..., min_length=1, max_length=255)
     description: Optional[str] = None
@@ -19,8 +70,8 @@ class StoryboardCreate(StoryboardBase):
     pass
 
 
-class StoryboardUpdate(BaseModel):
-    """Storyboard update schema."""
+class StoryboardUpdate(VideoAttributes):
+    """Storyboard update schema. Video attributes that are sent are set, so null clears one."""
     title: Optional[str] = Field(None, min_length=1, max_length=255)
     description: Optional[str] = None
     notes: Optional[str] = None
@@ -41,7 +92,13 @@ class StoryboardResponse(StoryboardBase):
     archived_at: Optional[datetime] = None
     # The owner's folder, or None at the root (always None for shared storyboards)
     folder_id: Optional[int] = None
-    
+    # What the project chooser shows on a tile (only the list fills these in):
+    # shots in each scene, in scene order; the running time in seconds; and
+    # when the project or any of its shots was last changed
+    scene_shots: Optional[List[int]] = None
+    duration_seconds: Optional[int] = None
+    edited_at: Optional[datetime] = None
+
     class Config:
         from_attributes = True
 

@@ -1,107 +1,150 @@
 <!DOCTYPE html>
-<html lang="en">
+{# The teleprompter is always dark: it takes the Dark theme's tokens and ignores the reader's theme choice #}
+<html lang="en" data-theme="dark" data-bs-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Teleprompter - FilmColab.net</title>
+    <title>Teleprompter - FilmColab</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="/static/css/tokens.css?v={{ app_version }}" rel="stylesheet">
+    <link href="/static/css/theme.css?v={{ app_version }}" rel="stylesheet">
     <link href="/static/css/teleprompter.css?v={{ app_version }}" rel="stylesheet">
 </head>
-<body class="show-cursor" data-storyboard-id="{{ storyboard_id }}">
+<body class="show-cursor face-serif" data-storyboard-id="{{ storyboard_id }}">
     <!-- Display mode: revealed by a tap -->
     <div class="display-overlay" id="display-overlay">
-        <button class="btn-control" id="btn-display-mirror" onclick="toggleMirror()">
-            <i class="bi bi-symmetry-horizontal"></i> Mirror
+        <button type="button" class="btn btn-light" id="btn-display-mirror" aria-pressed="false">
+            <i class="bi bi-symmetry-horizontal" aria-hidden="true"></i> Mirror
         </button>
-        <button class="btn-control" id="btn-show-controls" onclick="setDisplayMode(false)">
-            <i class="bi bi-sliders"></i> Controls
+        <button type="button" class="btn btn-light" id="btn-show-controls">
+            <i class="bi bi-sliders" aria-hidden="true"></i> Controls
         </button>
-        <a href="/storyboards/{{ storyboard_id }}" class="btn-control">
-            <i class="bi bi-x-lg"></i> Exit
+        <a href="/storyboards/{{ storyboard_id }}" class="btn btn-light">
+            <i class="bi bi-x-lg" aria-hidden="true"></i> Exit
         </a>
     </div>
 
-    <!-- Controls panel -->
-    <div class="controls-panel visible" id="controls-panel">
-        <!-- Shot selector (left side) -->
-        <div class="d-flex align-items-center gap-2">
-            <select class="shot-selector" id="shot-selector" onchange="selectShot(this.value)">
-                <option value="all">All Shots</option>
+    <!-- The one control bar. It fades while the script plays and returns on movement. -->
+    <div class="controls-panel visible" id="controls-panel" role="toolbar" aria-label="Teleprompter controls">
+        <div class="control-group">
+            <select class="form-select shot-selector" id="shot-selector" aria-label="Shot">
+                <option value="all">All shots</option>
             </select>
-            <button class="btn-control" id="btn-prev-shot" onclick="prevShot()" title="Previous Shot">
-                <i class="bi bi-chevron-left"></i>
+            <button type="button" class="btn btn-light btn-icon" id="btn-prev-shot" title="Previous shot (←)" aria-label="Previous shot">
+                <i class="bi bi-chevron-left" aria-hidden="true"></i>
             </button>
-            <button class="btn-control" id="btn-next-shot" onclick="nextShot()" title="Next Shot">
-                <i class="bi bi-chevron-right"></i>
+            <button type="button" class="btn btn-light btn-icon" id="btn-next-shot" title="Next shot (→)" aria-label="Next shot">
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
             </button>
         </div>
 
-        <div class="d-flex align-items-center gap-3">
-            <button class="btn-control btn-play" id="btn-play" onclick="togglePlay()">
-                <i class="bi bi-play-fill"></i>
+        <div class="control-group">
+            <button type="button" class="btn btn-primary btn-play" id="btn-play" title="Play (Space)">
+                <i class="bi bi-play-fill" aria-hidden="true"></i>
                 <span>Play</span>
             </button>
-
-            <button class="btn-control" id="btn-restart" onclick="restart()">
-                <i class="bi bi-skip-backward-fill"></i>
+            <button type="button" class="btn btn-light btn-icon" id="btn-restart" title="Start again (R)" aria-label="Start again">
+                <i class="bi bi-skip-backward-fill" aria-hidden="true"></i>
             </button>
         </div>
 
         <div class="control-group">
-            <label><i class="bi bi-speedometer2"></i> Speed</label>
-            <input type="range" id="speed-slider" min="10" max="200" value="50" oninput="updateSpeed(this.value)">
-            <span class="control-value" id="speed-value">50</span>
+            <label for="speed-slider">Speed</label>
+            <input type="range" class="form-range" id="speed-slider" min="10" max="200" value="50" title="Speed (↑ ↓)">
+            <output class="control-value" id="speed-value" for="speed-slider">1.0×</output>
         </div>
 
         <div class="control-group">
-            <label><i class="bi bi-fonts"></i> Size</label>
-            <input type="range" id="font-slider" min="24" max="120" value="48" oninput="updateFontSize(this.value)">
-            <span class="control-value" id="font-value">48px</span>
+            <label for="font-slider">Size</label>
+            <input type="range" class="form-range" id="font-slider" min="24" max="120" value="48" title="Text size (+ −)">
+            <output class="control-value" id="font-value" for="font-slider">48 px</output>
         </div>
 
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            <button class="btn-control" id="btn-mirror" onclick="toggleMirror()" title="Mirror this screen only">
-                <i class="bi bi-symmetry-horizontal"></i> Mirror this screen
+        <div class="control-group">
+            <button type="button" class="btn btn-light" id="btn-mirror" aria-pressed="false" title="Mirror this screen (M)">
+                <i class="bi bi-symmetry-horizontal" aria-hidden="true"></i> Mirror
             </button>
-
-            <button class="btn-control active" id="btn-mirror-displays" onclick="toggleDisplaysMirror()" title="Mirror or unmirror the paired phones in display mode">
-                <i class="bi bi-phone-flip"></i> Mirror displays
+            <button type="button" class="btn btn-light active" id="btn-mirror-displays" aria-pressed="true" title="Mirror the paired phones">
+                <i class="bi bi-phone-flip" aria-hidden="true"></i> Mirror phones
             </button>
+        </div>
 
-            <button class="btn-control" id="btn-fullscreen" onclick="toggleFullscreen()">
-                <i class="bi bi-fullscreen"></i>
-            </button>
-
-            <button class="btn-control" id="btn-display" onclick="setDisplayMode(true)" title="Show only the script on this device">
-                <i class="bi bi-phone"></i> Display
-            </button>
-
-            <button class="btn-control" id="btn-pair" onclick="showPairingCode()" title="Show a QR code to open the script on a phone">
-                <i class="bi bi-qr-code"></i> Pair phone
-            </button>
-
-            <div class="connection-indicator" id="connection-indicator" title="Remote connections">
-                <span class="connection-dot"></span>
+        <div class="control-group">
+            <div class="connection-indicator" id="connection-indicator" role="status" title="Not connected">
+                <span class="connection-dot" aria-hidden="true"></span>
                 <span id="connection-count">1</span>
             </div>
+            <button type="button" class="btn btn-light btn-icon" id="btn-fullscreen" title="Fullscreen (F)" aria-label="Fullscreen">
+                <i class="bi bi-fullscreen" aria-hidden="true"></i>
+            </button>
+            <div class="prompter-menu-anchor">
+                <button type="button" class="btn btn-light btn-icon" id="btn-more" title="More" aria-label="More"
+                        aria-haspopup="true" aria-expanded="false" aria-controls="more-menu">
+                    <i class="bi bi-three-dots" aria-hidden="true"></i>
+                </button>
+                <div class="prompter-menu" id="more-menu" hidden>
+                    <p class="prompter-menu-title" id="face-title">Reading typeface</p>
+                    <div role="group" aria-labelledby="face-title">
+                        <button type="button" class="prompter-menu-item" data-face="serif" aria-pressed="true">
+                            <i class="bi bi-check-lg" aria-hidden="true"></i> Serif
+                        </button>
+                        <button type="button" class="prompter-menu-item" data-face="sans" aria-pressed="false">
+                            <i class="bi bi-check-lg" aria-hidden="true"></i> Sans
+                        </button>
+                    </div>
+                    <hr class="prompter-menu-rule">
+                    <button type="button" class="prompter-menu-item" id="btn-display">
+                        <i class="bi bi-phone" aria-hidden="true"></i> Show only the script here
+                    </button>
+                    <button type="button" class="prompter-menu-item" id="btn-pair">
+                        <i class="bi bi-qr-code" aria-hidden="true"></i> Pair a phone
+                    </button>
+                </div>
+            </div>
+            <button type="button" class="btn btn-light btn-icon" id="btn-shortcuts" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
+                <i class="bi bi-question-lg" aria-hidden="true"></i>
+            </button>
         </div>
 
         <!-- Last in the bar, so it wraps with the controls instead of covering them -->
-        <a href="/storyboards/{{ storyboard_id }}" class="btn-exit btn-control" id="btn-exit">
-            <i class="bi bi-x-lg"></i> Exit
+        <a href="/storyboards/{{ storyboard_id }}" class="btn btn-light btn-exit" id="btn-exit" title="Exit (Esc)">
+            <i class="bi bi-x-lg" aria-hidden="true"></i> Exit
         </a>
     </div>
 
     <!-- Pair phone: QR code for the display URL -->
-    <div class="pair-modal" id="pair-modal" onclick="if (event.target === this) hidePairingCode()">
-        <div class="pair-dialog">
-            <h2>Pair a phone</h2>
+    <div class="prompter-sheet pair-modal" id="pair-modal">
+        <div class="prompter-sheet-body pair-dialog" role="dialog" aria-modal="true" aria-labelledby="pair-title">
+            <h2 id="pair-title">Pair a phone</h2>
             <p>Scan with the phone on the teleprompter. It opens this script in display mode, no login needed.</p>
             <div class="pair-qr" id="pair-qr"></div>
             <a class="pair-link" id="pair-link" target="_blank" rel="noopener"></a>
             <p class="pair-expiry" id="pair-expiry"></p>
-            <button class="btn-control" id="btn-pair-close" onclick="hidePairingCode()">Done</button>
+            <button type="button" class="btn btn-light" id="btn-pair-close">Done</button>
+        </div>
+    </div>
+
+    <!-- The full list of keys, in place of a legend that was always on screen -->
+    <div class="prompter-sheet" id="shortcuts-sheet">
+        <div class="prompter-sheet-body" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+            <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+            <dl class="shortcut-list">
+                <dt><kbd>Space</kbd></dt><dd>Play or pause</dd>
+                <dt><kbd>R</kbd></dt><dd>Start again</dd>
+                <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Previous or next shot</dd>
+                <dt><kbd>A</kbd></dt><dd>All shots</dd>
+                <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Speed</dd>
+                <dt><kbd>Shift</kbd> <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Back or forward one line</dd>
+                <dt><kbd>PgUp</kbd> <kbd>PgDn</kbd></dt><dd>Back or forward half a screen</dd>
+                <dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Font size</dd>
+                <dt><kbd>M</kbd></dt><dd>Mirror this screen</dd>
+                <dt><kbd>F</kbd></dt><dd>Fullscreen</dd>
+                <dt><kbd>?</kbd></dt><dd>This list</dd>
+                <dt><kbd>Esc</kbd></dt><dd>Exit</dd>
+            </dl>
+            <p class="shortcut-note">The mouse wheel, or a drag on a touch screen, also moves through the script.</p>
+            <button type="button" class="btn btn-light" id="btn-shortcuts-close">Done</button>
         </div>
     </div>
 
@@ -111,23 +154,8 @@
     <!-- Teleprompter content -->
     <div class="teleprompter-container" id="teleprompter-container">
         <div class="teleprompter-content" id="teleprompter-content">
-            <div class="loading">
-                <i class="bi bi-hourglass-split"></i>&nbsp; Loading dialogue...
-            </div>
+            <div class="loading">Loading the script…</div>
         </div>
-    </div>
-
-    <!-- Keyboard shortcuts hint -->
-    <div class="shortcuts-hint">
-        <kbd>Space</kbd> Play/Pause &nbsp;|&nbsp;
-        <kbd>&larr;</kbd><kbd>&rarr;</kbd> Prev/Next Shot &nbsp;|&nbsp;
-        <kbd>A</kbd> All Shots &nbsp;|&nbsp;
-        <kbd>&uarr;</kbd><kbd>&darr;</kbd> Speed &nbsp;|&nbsp;
-        Wheel / <kbd>PgUp</kbd><kbd>PgDn</kbd> / <kbd>Shift</kbd>+<kbd>&uarr;</kbd><kbd>&darr;</kbd> Rewind/Advance &nbsp;|&nbsp;
-        <kbd>+</kbd><kbd>-</kbd> Font &nbsp;|&nbsp;
-        <kbd>M</kbd> Mirror &nbsp;|&nbsp;
-        <kbd>F</kbd> Fullscreen &nbsp;|&nbsp;
-        <kbd>Esc</kbd> Exit
     </div>
 
     <script src="/static/js/app.js?v={{ app_version }}"></script>

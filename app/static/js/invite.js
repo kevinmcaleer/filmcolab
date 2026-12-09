@@ -8,7 +8,7 @@ const ROLE_DESCRIPTIONS = {
 };
 
 const UNAVAILABLE_MESSAGES = {
-    accepted: 'This invitation has already been used. If it was yours, the storyboard is in your list.',
+    accepted: 'This invitation has already been used. If it was yours, the project is in your list.',
     expired: 'This invitation has expired. Ask whoever invited you to send a new one.',
     missing: 'This invitation link is not valid. It may have been revoked or replaced by a newer one.',
 };

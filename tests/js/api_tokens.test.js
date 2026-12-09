@@ -1,23 +1,23 @@
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPage } = require('./helpers');
+const { loadPage, fakeBootstrap, settle } = require('./helpers');
 
 const TOKENS = [
     { id: 2, name: 'Claude MCP', prefix: 'fc_abcdefg', created_at: '2026-10-24T10:00:00Z', last_used_at: null, revoked_at: null },
     { id: 1, name: 'Old laptop', prefix: 'fc_zyxwvut', created_at: '2026-10-01T10:00:00Z', last_used_at: '2026-10-02T10:00:00Z', revoked_at: '2026-10-03T10:00:00Z' },
 ];
 
-async function loadProfile({ confirmAnswer = true } = {}) {
+async function loadProfile() {
     const window = await loadPage({
         template: 'profile.html',
         url: 'http://localhost/profile',
-        scripts: ['app.js', 'api_tokens.js'],
+        scripts: ['app.js', 'dialogs.js', 'api_tokens.js'],
         setup: (w) => w.localStorage.setItem('auth_token', 'test-token'),
     });
     const requests = [];
     const flashes = [];
     let tokens = TOKENS.map(t => ({ ...t }));
-    window.confirm = () => confirmAnswer;
+    window.bootstrap = fakeBootstrap(window);
     window.showFlashMessage = (message, type) => flashes.push([type, message]);
     window.apiRequest = async (endpoint, options = {}) => {
         const method = options.method || 'GET';
@@ -84,16 +84,24 @@ describe('API tokens on the profile page', () => {
     test('revoking asks first, then marks the token revoked', async () => {
         const { window, requests, flashes } = await loadProfile();
         window.document.querySelector('#api-token-list button').click();
-        await new Promise(r => setTimeout(r, 0));
+        await settle();
+        const dialog = window.document.getElementById('app-dialog');
+        assert.equal(dialog.querySelector('#app-dialog-title').textContent, 'Revoke "Claude MCP"?');
+        assert.equal(dialog.querySelector('#app-dialog-confirm').textContent, 'Revoke');
+        dialog.querySelector('#app-dialog-confirm').click();
+        await settle();
         assert.deepEqual(requests[1], ['DELETE', '/api/auth/tokens/2', null]);
         assert.equal(rows(window)[0][4], 'Revoked');
-        assert.deepEqual(flashes.at(-1), ['success', 'Token revoked']);
+        // The row says Revoked: no toast repeats it
+        assert.deepEqual(flashes, []);
     });
 
-    test('cancelling the confirm keeps the token', async () => {
-        const { window, requests } = await loadProfile({ confirmAnswer: false });
+    test('cancelling the dialog keeps the token', async () => {
+        const { window, requests } = await loadProfile();
         window.document.querySelector('#api-token-list button').click();
-        await new Promise(r => setTimeout(r, 0));
+        await settle();
+        window.document.querySelector('#app-dialog [data-bs-dismiss="modal"]').click();
+        await settle();
         assert.equal(requests.length, 1);
     });
 });

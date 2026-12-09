@@ -10,6 +10,9 @@
 - [Phase 5: Testing & Deployment](https://github.com/kevinmcaleer/filmcolab/issues/5) - Epic
 - [Epic #55: Project organiser & Enhancements](https://github.com/kevinmcaleer/filmcolab/issues/55) - Epic
 - [Epic #132: Share a storyboard](https://github.com/kevinmcaleer/filmcolab/issues/132) - Epic
+- [Epic #194: Adopt the BetterCAD design system](https://github.com/kevinmcaleer/filmcolab/issues/194) - Epic
+- [Epic #212: Run the whole YouTube workflow in FilmColab](https://github.com/kevinmcaleer/filmcolab/issues/212) - Epic
+- [Epic #252: Client video review links](https://github.com/kevinmcaleer/filmcolab/issues/252) - Epic
 
 ---
 
@@ -105,6 +108,8 @@
 2. **Bug Fix** - Issue #16: Remove manual duration
 3. **Deployment** - Create Docker deployment documentation
 
+- [x] Auto-update the Docker container from each merged PR (GHCR image + Watchtower) and show a What's new card after updates
+
 ---
 
 ## Notes
@@ -119,3 +124,48 @@
 - Environment variables for configuration
 - Logging module (no print statements)
 - Backend API is source of truth for state
+
+## Epic #194: Adopt the BetterCAD design system
+- [x] #177 Design tokens: tokens.json, generator, tokens.css
+- [x] #178 Theme Bootstrap from the tokens and pin it
+- [x] #179 Tokens-only and contrast tests
+- [x] #180 Type, spacing, radius and shadow scales
+- [x] #181 Dark theme and theme picker
+- [x] #182 Buttons
+- [x] #183 App shell and naming
+- [x] #184 Dialogs, in-place naming and Undo for deletes
+- [x] #185 UI text pass and quieter toasts
+- [x] #188 Script editor colours as tokens
+- [x] #189 Projects page: tiles, plan notice, empty state and folder rail
+- [x] #186 Project page layout: tools on the top bar, panes fill the window, views on phones
+- [x] #187 Scene colours from the tokens, calmer shot cards with a menu
+- [x] #233 Phones: the storyboard is a pull-up sheet that snaps to sizes (epic #227)
+- [x] #190 Account pages: one page pattern, errors under the field, plan cards, email from the tokens
+- [x] #191 Teleprompter: one control bar of app buttons, prompter tokens, shortcuts sheet, serif or sans
+- [x] #192 Accessibility: focus ring, names, reduced motion, live status, axe checks
+- [ ] #193 Component gallery and written rules
+
+## Epic #212: Run the whole YouTube workflow in FilmColab
+- [x] #196 Format, series, tags, target length, hook style and publish date on a project
+- [ ] #197 Shoot and Learn stages and a workflow board
+- [ ] #198 Workflow map per video from an editable template
+- [ ] #199 Shot status and a phone shoot list
+- [ ] #200 MCP tools for stage, steps and shot status
+- [ ] #201 Link published YouTube videos to a project
+- [ ] #202 Connect a YouTube channel read-only and suggest matches
+- [ ] #203 Daily video stats, manual or CSV entry for impressions and click-through rate
+- [ ] #204 Audience retention over the scenes on the timeline
+- [ ] #205 Performance dashboard by format, length and hook
+- [ ] #206 Channel learnings for agents
+- [ ] #207 Title and thumbnail change log
+- [ ] #208 Edit companion page (Script, Notes, Timeline, Comments)
+- [ ] #209 Production notes, cast, props and locations for the current shot
+- [ ] #210 Timeline tab that follows the Final Cut playhead
+- [ ] #211 Comments at the playhead, dragged to the timeline as markers
+
+## Epic #252: Client video review links
+- [x] #236 Upload a cut and make a web proxy, poster and filmstrip
+- [x] #237 Review link for a client: expiry, password, revoke, name and email
+- [x] #238 Review player with frame stepping, timecode and J/K/L
+- [x] #239 Notes at a frame or over a range, with a type
+- [ ] #240–#251 Drawing, markers, editor overlay, replies, email, versions, approvals, reviewers, watermark, views, storyboard markers, storage

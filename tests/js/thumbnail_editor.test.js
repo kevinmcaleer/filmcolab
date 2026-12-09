@@ -194,7 +194,7 @@ describe('saving a card with its thumbnail', () => {
         await window.loadCards();
         const img = doc.querySelector('.shot-card[data-card-id="2"] .shot-card-image img');
         assert.equal(decodeConfigFromUrl(window, img.getAttribute('src')).people, 2);
-        assert.ok(doc.querySelector('.shot-card[data-card-id="2"] [title="Edit thumbnail"]'));
+        assert.match(doc.querySelector('.shot-card[data-card-id="2"] .shot-card-menu .dropdown-menu').textContent, /Edit thumbnail/);
     });
 
     test('an untouched card saves a null config', async () => {

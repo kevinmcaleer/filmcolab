@@ -27,4 +27,25 @@
 use uv to install manage virtual environments over other tools
 - when testing, if any tests are skipped, add these as an github issue over leaving them untracked
 - when new features are added or changed, update the sphinx based documentation in docs/ over neglecting documentation
-- use sphinx for documentation generation over manual documentation
+- use sphinx for documentation generation over manual documentation- every pull request people would notice adds a release note in app/whatsnew/notes/YYYY-MM-DD-short-name.md ("# Feature name" then a sentence or two, see docs/whats_new.rst) over leaving it out; it shows in the What's new card after the update
+- colours, spacing, radius, shadows and type sizes come from the design tokens (`var(--fc-...)`, see docs/design_system.rst) over literal values
+- change app/static/design/tokens.json and run `python scripts/build_tokens.py` over editing app/static/css/tokens.css by hand
+- classes in a stylesheet over inline `style=` attributes in templates (tests/test_design_rules.py enforces both rules; lower a file's allowance when you clean it)
+
+## Writing UI text
+
+FilmColab talks like a helpful crew member at the next desk:
+
+- Short and in the second person: "Put the cursor on a line to comment on it."
+- Sentence case for everything, including buttons, headings and dialog titles: "Add scene", "Save changes".
+- A piece of work is a "project"; "Storyboard" is the pane of shots. The product is "FilmColab".
+- "Log in" is the verb, on buttons and links.
+- Lengths as "14s" under a minute and "1m 5s" above; timeline positions as "0:14".
+- No exclamation marks, no emoji, no "Oops", no "successfully", no "Please".
+- An ellipsis is one character (…) and only on something still happening: "Loading…".
+- An error says what happened and what to do next: "Couldn't save the shot. Check your connection and try again." Never a bare "Failed to …".
+- No toast for a result already on screen: a new shot appearing needs no "Shot created". Toast what can't be seen: "Token copied.", "JSON file downloaded."
+- Counts say one or several, never "shot(s)": use `countOf(n, 'shot')` in JS.
+- Messages are plain text: `showFlashMessage` does not take HTML.
+
+`tests/test_design_rules.py` checks the mechanical parts of this.

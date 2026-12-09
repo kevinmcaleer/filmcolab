@@ -23,6 +23,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (teleprompterLink) {
         teleprompterLink.href = `/storyboards/${storyboardId}/teleprompter`;
     }
+    const narrowTeleprompterLink = document.getElementById('teleprompter-link-narrow');
+    if (narrowTeleprompterLink) narrowTeleprompterLink.href = `/storyboards/${storyboardId}/teleprompter`;
+    // Cuts for client review (issue #236)
+    for (const id of ['cuts-link', 'cuts-link-narrow']) {
+        const link = document.getElementById(id);
+        if (link) link.href = `/storyboards/${storyboardId}/cuts`;
+    }
+    // On this page the brand leads back to the list of projects
+    document.querySelector('.navbar-brand')?.setAttribute('href', '/storyboards');
+    restoreWorkspacePrefs();
+    initStoryboardSheet();
 
     await loadStoryboard();
     await loadCharacters(false); // Load characters first (for Resources section)
@@ -50,7 +61,7 @@ async function loadStoryboard() {
         if (sidebarState.open && sidebarState.tab === 'notes') loadNotes();
     } catch (error) {
         console.error('Failed to load storyboard:', error);
-        showFlashMessage('Failed to load storyboard', 'danger');
+        showFlashMessage("Couldn't load the project. Check your connection and try again.", 'danger');
     }
 }
 
@@ -87,7 +98,7 @@ async function loadCards(forceUpdateMarkdown = false) {
     try {
         // Load hierarchical structure (scenes with shots)
         const response = await apiRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
-        scenes = response.scenes || [];
+        scenes = withoutPendingCardDeletes(response.scenes || []);
 
         cards = flattenScenes(scenes);
 
@@ -118,27 +129,24 @@ async function loadCards(forceUpdateMarkdown = false) {
         updateEditorCueLine();
     } catch (error) {
         console.error('Failed to load cards:', error);
-        showFlashMessage('Failed to load cards', 'danger');
+        showFlashMessage("Couldn't load the shots. Check your connection and try again.", 'danger');
         loadingEl.style.display = 'none';
     }
 }
 
-// Scene colour palette — evenly spaced hues, pastel for backgrounds, bolder for timeline
-const SCENE_HUES = [210, 150, 30, 330, 270, 60, 180, 0, 120, 300, 90, 240];
+// A scene's colour is one of the eight scene tokens, by its position; they
+// repeat after eight. The class sets --scene for the marker, the tint behind
+// the scene's shots and its timeline block.
+const SCENE_COLOURS = 8;
 
-function getSceneColor(sceneIndex, alpha) {
-    const hue = SCENE_HUES[sceneIndex % SCENE_HUES.length];
-    return `hsla(${hue}, 55%, 75%, ${alpha})`;
-}
-
-function getSceneBoldColor(sceneIndex) {
-    const hue = SCENE_HUES[sceneIndex % SCENE_HUES.length];
-    return `hsl(${hue}, 55%, 55%)`;
+function sceneColourClass(sceneIndex) {
+    return `scene-colour-${(sceneIndex % SCENE_COLOURS) + 1}`;
 }
 
 // Render swimlanes (continuous flow: shots wrap freely, scene markers inline)
 function renderSwimlanes() {
     const container = document.getElementById('scenes-container');
+    const rename = suspendRename();
     container.innerHTML = '';
 
     // Destroy existing Sortable instances
@@ -148,11 +156,10 @@ function renderSwimlanes() {
     scenes.forEach((scene, sceneIndex) => {
         // Wrap marker + shots together so the marker never orphans at end of row
         const sceneGroup = document.createElement('div');
-        sceneGroup.className = 'scene-group';
+        sceneGroup.className = `scene-group ${sceneColourClass(sceneIndex)}`;
 
         // Scene marker (narrow vertical divider)
         const marker = createSceneMarkerElement(scene, sceneIndex + 1);
-        marker.querySelector('.scene-marker-line').style.background = getSceneBoldColor(sceneIndex);
         sceneGroup.appendChild(marker);
 
         // Shot cards
@@ -160,9 +167,6 @@ function renderSwimlanes() {
         const shotsWrapper = document.createElement('div');
         shotsWrapper.className = 'scene-shots-group';
         shotsWrapper.dataset.sceneId = scene.id;
-        shotsWrapper.style.background = getSceneColor(sceneIndex, 0.15);
-        shotsWrapper.style.borderRadius = '6px';
-        shotsWrapper.style.padding = '0.4rem';
         shotsWrapper.innerHTML = shots.map((shot, i) => createShotCardHTML(shot, i + 1)).join('')
             + `<div class="add-shot-card" onclick="addShotToScene(${scene.id})" title="Add shot"><i class="bi bi-plus-lg"></i></div>`;
         sceneGroup.appendChild(shotsWrapper);
@@ -180,6 +184,7 @@ function renderSwimlanes() {
     // Initialize Sortable for shots within each scene group
     initializeSwimlanesSortable();
     updateStoryboardShotHighlight();
+    resumeRename(rename);
 }
 
 // Create a scene marker element (vertical line with title above)
@@ -192,10 +197,10 @@ function createSceneMarkerElement(scene, number) {
         <span class="scene-marker-label" title="${escapeHtml(scene.title)}" onclick="editSceneTitle(${scene.id})">
             ${number}. ${escapeHtml(scene.title)}
         </span>
-        <div class="scene-marker-line" onclick="scrollMarkdownToScene(${scene.id})" style="cursor:pointer" title="Scroll to scene in editor"></div>
+        <div class="scene-marker-line" onclick="scrollMarkdownToScene(${scene.id})" title="Show this scene in the script"></div>
         <div class="scene-marker-actions">
-            <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); editCard(${scene.id})" title="Edit scene"><i class="bi bi-pencil"></i></button>
-            <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); deleteScene(${scene.id})" title="Delete scene"><i class="bi bi-trash"></i></button>
+            <button class="btn btn-light" onclick="event.stopPropagation(); editCard(${scene.id})" title="Edit scene" aria-label="Edit scene"><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-light" onclick="event.stopPropagation(); deleteScene(${scene.id})" title="Delete scene" aria-label="Delete scene"><i class="bi bi-trash"></i></button>
         </div>
     `;
 
@@ -217,13 +222,13 @@ function createShotCardHTML(shot, number) {
             <div class="shot-card-image">
                 <img src="${placeholderUrl}" alt="Shot ${number}" loading="lazy">
                 <div class="shot-card-overlay">
-                    ${missingCameraDir ? '<span class="shot-warning-badge" title="Missing ! marker"><i class="bi bi-exclamation-triangle"></i></span>' : ''}
-                    <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); editCard(${shot.id})" title="Edit"><i class="bi bi-pencil"></i></button>
-                    <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); editCardThumbnail(${shot.id})" title="Edit thumbnail" aria-label="Edit thumbnail"><i class="bi bi-image"></i></button>
-                    <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); deleteCardDirect(${shot.id})" title="Delete"><i class="bi bi-trash"></i></button>
+                    ${missingCameraDir ? '<span class="shot-warning-badge" title="No camera direction: start the shot with a line such as ! WIDE SHOT"><i class="bi bi-exclamation-triangle"></i></span>' : ''}
                 </div>
             </div>
-            <div class="shot-card-title">${escapeHtml(shot.title)}</div>
+            <div class="shot-card-head">
+                <div class="shot-card-title">${escapeHtml(shot.title)}</div>
+                ${shotMenuHTML(shot)}
+            </div>
             <div class="shot-card-content">${contentPreview || '&nbsp;'}</div>
             <div class="shot-card-meta">${shotDurationHTML(shot)}</div>
             <div class="shot-card-insert shot-card-insert-right" onclick="event.stopPropagation(); addShotToScene(${sceneId})" title="Insert shot after">
@@ -233,6 +238,25 @@ function createShotCardHTML(shot, number) {
     `;
 }
 
+
+// The "..." menu on a shot card: always there, for touch and keyboard too
+function shotMenuHTML(shot) {
+    const item = (action, icon, label, extra = '') =>
+        `<li><button type="button" class="dropdown-item${extra}" onclick="event.stopPropagation(); ${action}"><i class="bi ${icon}"></i> ${label}</button></li>`;
+    return `
+        <div class="dropdown shot-card-menu" onclick="event.stopPropagation()">
+            <button type="button" class="btn btn-light shot-card-menu-button" data-bs-toggle="dropdown" aria-expanded="false"
+                    title="More" aria-label="More for ${escapeHtml(shot.title)}">
+                <i class="bi bi-three-dots"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                ${item(`editCard(${shot.id})`, 'bi-pencil', 'Edit')}
+                ${item(`editCardThumbnail(${shot.id})`, 'bi-image', 'Edit thumbnail')}
+                <li><hr class="dropdown-divider"></li>
+                ${item(`deleteCardDirect(${shot.id})`, 'bi-trash', 'Delete', ' text-danger')}
+            </ul>
+        </div>`;
+}
 
 // The card footer shows only the shot's length. A shot with no duration shows
 // the default the timeline uses, muted, so the two always agree.
@@ -244,16 +268,91 @@ function shotDurationHTML(shot) {
         + `<i class="bi bi-clock"></i> ${formatDuration(DEFAULT_SHOT_SECONDS)}</span>`;
 }
 
-// Edit scene title inline
+// Name a scene or shot where it sits: a field over its label. Enter, or
+// leaving the field, saves; Esc keeps the old name.
+function renameInPlace(anchor, currentTitle, label, onSave) {
+    if (!anchor || anchor.querySelector('.inline-rename')) return null;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'form-control inline-rename';
+    input.value = currentTitle;
+    input.setAttribute('aria-label', label);
+
+    let done = false;
+    const finish = (save) => {
+        // A re-render took the field away to put it back (suspendRename)
+        if (done || input.dataset.suspended) return;
+        done = true;
+        const title = input.value.trim();
+        input.remove();
+        anchor.classList.remove('renaming');
+        if (save && title && title !== currentTitle) onSave(title);
+    };
+    input.addEventListener('keydown', (event) => {
+        event.stopPropagation();
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            finish(true);
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            finish(false);
+        }
+    });
+    input.addEventListener('blur', () => finish(true));
+    // The card under the field opens or drags on a click: keep those away from it
+    for (const type of ['click', 'mousedown', 'pointerdown', 'touchstart']) {
+        input.addEventListener(type, (event) => event.stopPropagation());
+    }
+
+    anchor.classList.add('renaming');
+    anchor.appendChild(input);
+    input.focus();
+    input.select();
+    return input;
+}
+
+// Edit a scene's title on its marker
 function editSceneTitle(sceneId) {
     if (isViewOnlyProject(storyboard)) return;
     const scene = scenes.find(s => s.id === sceneId);
-    if (!scene) return;
+    if (!scene) return null;
+    const marker = document.querySelector(`.scene-marker[data-scene-id="${sceneId}"]`);
+    const input = renameInPlace(marker, scene.title, 'Scene title', (title) => updateCardTitle(sceneId, title));
+    if (input) Object.assign(input.dataset, { renameKind: 'scene', renameId: sceneId });
+    return input;
+}
 
-    const newTitle = prompt('Scene title:', scene.title);
-    if (newTitle === null || newTitle.trim() === '' || newTitle === scene.title) return;
+// Edit a shot's title on its card
+function editShotTitle(shotId) {
+    const shot = cards.find(c => c.id === shotId);
+    if (!shot) return null;
+    const titleEl = document.querySelector(`.shot-card[data-card-id="${shotId}"] .shot-card-title`);
+    const input = renameInPlace(titleEl, shot.title, 'Shot title', (title) => updateCardTitle(shotId, title));
+    if (input) Object.assign(input.dataset, { renameKind: 'shot', renameId: shotId });
+    return input;
+}
 
-    updateCardTitle(sceneId, newTitle.trim());
+// The cards are redrawn whenever they reload (a collaborator's change, or the
+// echo of your own). A title being typed is lifted out first and put back after.
+function suspendRename() {
+    const input = document.querySelector('#scenes-container .inline-rename');
+    if (!input) return null;
+    input.dataset.suspended = 'true';
+    return {
+        kind: input.dataset.renameKind,
+        id: Number(input.dataset.renameId),
+        value: input.value,
+        start: input.selectionStart,
+        end: input.selectionEnd,
+    };
+}
+
+function resumeRename(rename) {
+    if (!rename) return;
+    const input = rename.kind === 'scene' ? editSceneTitle(rename.id) : editShotTitle(rename.id);
+    if (!input) return;
+    input.value = rename.value;
+    input.setSelectionRange(rename.start, rename.end);
 }
 
 // Update card title via API
@@ -266,82 +365,122 @@ async function updateCardTitle(cardId, newTitle) {
         await loadCards(true);
     } catch (error) {
         console.error('Failed to update title:', error);
-        showFlashMessage('Failed to update title', 'danger');
+        showFlashMessage("Couldn't save the title. Check your connection and try again.", 'danger');
     }
 }
 
-// Add new scene from button
-async function addSceneFromButton() {
-    const title = prompt('Scene title:', 'INT. NEW SCENE - DAY');
-    if (title === null || title.trim() === '') return;
+// What a new scene or shot is called until it is renamed
+const NEW_SCENE_TITLE = 'INT. NEW SCENE - DAY';
+const NEW_SHOT_TITLE = 'WIDE SHOT';
 
+// Add new scene from button
+// The scene appears at once with a starting title, ready to be renamed in place
+async function addSceneFromButton() {
     try {
-        await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
+        const created = await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
             method: 'POST',
             body: JSON.stringify({
-                title: title.trim(),
+                title: NEW_SCENE_TITLE,
                 card_type: 'scene'
             })
         });
         await loadCards(true);
-        showFlashMessage('Scene created', 'success');
+        if (created && created.id) editSceneTitle(created.id);
     } catch (error) {
         console.error('Failed to create scene:', error);
-        showFlashMessage('Failed to create scene', 'danger');
+        showFlashMessage("Couldn't add the scene. Check your connection and try again.", 'danger');
     }
 }
 
 // Add shot to a specific scene
 async function addShotToScene(sceneId) {
-    const title = prompt('Shot title:', 'WIDE SHOT');
-    if (title === null || title.trim() === '') return;
-
     try {
-        await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
+        const created = await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
             method: 'POST',
             body: JSON.stringify({
-                title: title.trim(),
+                title: NEW_SHOT_TITLE,
                 card_type: 'shot',
                 parent_card_id: sceneId
             })
         });
         await loadCards(true);
-        showFlashMessage('Shot created', 'success');
+        if (created && created.id) editShotTitle(created.id);
     } catch (error) {
         console.error('Failed to create shot:', error);
-        showFlashMessage('Failed to create shot', 'danger');
+        showFlashMessage("Couldn't add the shot. Check your connection and try again.", 'danger');
     }
 }
 
-// Delete scene and all its shots
+// Cards being deleted behind an Undo toast: hidden here, still on the server
+const pendingCardDeletes = new Set();
+
+function withoutPendingCardDeletes(sceneList) {
+    if (!pendingCardDeletes.size) return sceneList;
+    return sceneList
+        .filter(scene => !pendingCardDeletes.has(scene.id))
+        .map(scene => ({ ...scene, shots: (scene.shots || []).filter(shot => !pendingCardDeletes.has(shot.id)) }));
+}
+
+async function deleteCardsNow(cardIds) {
+    for (const cardId of cardIds) {
+        await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}`, {
+            method: 'DELETE',
+            keepalive: true
+        });
+    }
+}
+
+// The cards go at once, with Undo for a few seconds. They are deleted on the
+// server when the toast times out; Undo only has to show them again.
+async function deleteCardsWithUndo(cardIds, message) {
+    cardIds.forEach(id => pendingCardDeletes.add(id));
+    const forget = () => cardIds.forEach(id => pendingCardDeletes.delete(id));
+    showUndoToast(message, {
+        undo: async () => {
+            forget();
+            await loadCards(true);
+        },
+        commit: async () => {
+            try {
+                await deleteCardsNow(cardIds);
+            } catch (error) {
+                console.error('Failed to delete card:', error);
+                showFlashMessage("Couldn't delete the shot. Check your connection and try again.", 'danger');
+            }
+            forget();
+            await loadCards(true);
+        },
+    });
+    await loadCards(true);
+}
+
+// Delete a scene. One with shots asks first, and says how many go with it.
 async function deleteScene(sceneId) {
     const scene = scenes.find(s => s.id === sceneId);
     if (!scene) return;
 
-    const shotCount = (scene.shots || []).length;
-    const message = shotCount > 0
-        ? `Delete scene "${scene.title}" and its ${shotCount} shot(s)? This cannot be undone.`
-        : `Delete scene "${scene.title}"? This cannot be undone.`;
+    const shotIds = (scene.shots || []).map(shot => shot.id);
+    if (shotIds.length === 0) {
+        await deleteCardsWithUndo([sceneId], 'Scene deleted');
+        return;
+    }
 
-    if (!confirm(message)) return;
+    const number = scenes.indexOf(scene) + 1;
+    const shots = shotIds.length === 1 ? '1 shot' : `${shotIds.length} shots`;
+    const confirmed = await askConfirm({
+        title: `Delete scene ${number} and its ${shots}?`,
+        body: scene.title,
+        confirmLabel: 'Delete scene',
+    });
+    if (!confirmed) return;
 
     try {
-        // Delete all shots first
-        for (const shot of (scene.shots || [])) {
-            await apiRequest(`/api/storyboards/${storyboardId}/cards/${shot.id}`, {
-                method: 'DELETE'
-            });
-        }
-        // Then delete the scene
-        await apiRequest(`/api/storyboards/${storyboardId}/cards/${sceneId}`, {
-            method: 'DELETE'
-        });
-
+        // Shots first, then the scene
+        await deleteCardsNow([...shotIds, sceneId]);
         await loadCards(true);
-        showFlashMessage('Scene deleted', 'success');
     } catch (error) {
         console.error('Failed to delete scene:', error);
-        showFlashMessage('Failed to delete scene', 'danger');
+        showFlashMessage("Couldn't delete the scene. Check your connection and try again.", 'danger');
     }
 }
 
@@ -357,6 +496,9 @@ function initializeSwimlanesSortable() {
             animation: 150,
             group: 'shots',
             draggable: '.shot-card',
+            // The card's menu is for pressing, not for starting a drag
+            filter: '.shot-card-menu',
+            preventOnFilter: false,
             ghostClass: 'sortable-ghost',
             onEnd: (evt) => handleShotReorder(evt, sceneId)
         });
@@ -377,7 +519,7 @@ async function handleSceneReorder(evt) {
         await loadCards();
     } catch (error) {
         console.error('Failed to reorder scenes:', error);
-        showFlashMessage('Failed to reorder scenes', 'danger');
+        showFlashMessage("Couldn't move the scene. Check your connection and try again.", 'danger');
         await loadCards();
     }
 }
@@ -403,7 +545,7 @@ async function handleShotReorder(evt, originalSceneId) {
             await loadCards();
         } catch (error) {
             console.error('Failed to move shot:', error);
-            showFlashMessage('Failed to move shot', 'danger');
+            showFlashMessage("Couldn't move the shot. Check your connection and try again.", 'danger');
             await loadCards();
         }
     } else {
@@ -416,30 +558,15 @@ async function handleShotReorder(evt, originalSceneId) {
             await loadCards();
         } catch (error) {
             console.error('Failed to reorder shot:', error);
-            showFlashMessage('Failed to reorder shot', 'danger');
+            showFlashMessage("Couldn't move the shot. Check your connection and try again.", 'danger');
             await loadCards();
         }
     }
 }
 
-// Delete card directly from card view with confirmation
-async function deleteCardDirect(cardId) {
-    if (!confirm('Are you sure you want to delete this card? This action cannot be undone.')) {
-        return;
-    }
-
-    try {
-        await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}`, {
-            method: 'DELETE'
-        });
-
-        // Reload full hierarchical structure and update markdown
-        await loadCards(true);
-        showFlashMessage('Card deleted', 'success');
-    } catch (error) {
-        console.error('Failed to delete card:', error);
-        showFlashMessage('Failed to delete card', 'danger');
-    }
+// Delete a shot from its card: it goes at once, with Undo
+function deleteCardDirect(cardId) {
+    return deleteCardsWithUndo([cardId], 'Shot deleted');
 }
 
 // Shot types cache
@@ -575,14 +702,12 @@ document.getElementById('card-editor-form')?.addEventListener('submit', async (e
                 method: 'PUT',
                 body: JSON.stringify(data)
             });
-            showFlashMessage('Card updated successfully', 'success');
         } else {
             // Create new card
             await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
                 method: 'POST',
                 body: JSON.stringify(data)
             });
-            showFlashMessage('Card created successfully', 'success');
         }
         
         const modal = bootstrap.Modal.getInstance(document.getElementById('cardEditorModal'));
@@ -591,39 +716,32 @@ document.getElementById('card-editor-form')?.addEventListener('submit', async (e
         await loadCards();
     } catch (error) {
         console.error('Failed to save card:', error);
-        showFlashMessage('Failed to save card', 'danger');
+        showFlashMessage("Couldn't save the shot. Check your connection and try again.", 'danger');
     }
 });
 
-// Delete card
+// Delete the card open in the editor. A scene with shots asks first (deleteScene).
 async function deleteCard() {
-    const cardId = document.getElementById('card-id').value;
+    const cardId = Number(document.getElementById('card-id').value);
     if (!cardId) return;
-    
-    if (!confirm('Are you sure you want to delete this card?')) {
+
+    await closeModalFirst(document.getElementById('cardEditorModal'));
+
+    const scene = scenes.find(s => s.id === cardId);
+    if (scene) {
+        await deleteScene(cardId);
         return;
     }
-    
-    try {
-        await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}`, {
-            method: 'DELETE'
-        });
-        
-        showFlashMessage('Card deleted successfully', 'success');
-        
-        const modal = bootstrap.Modal.getInstance(document.getElementById('cardEditorModal'));
-        modal.hide();
-        
-        await loadCards();
-    } catch (error) {
-        console.error('Failed to delete card:', error);
-        showFlashMessage('Failed to delete card', 'danger');
-    }
+    await deleteCardsWithUndo([cardId], 'Shot deleted');
 }
 
 // Storyboard actions
-// Rename the project; the page title follows without a reload
+// Edit the project's details; the page title follows without a reload
 function editStoryboard() {
+    // Suggest the series the user's other projects use; the dialog works without them
+    apiRequest('/api/storyboards?page_size=100&include_archived=true')
+        .then(list => fillSeriesOptions(list.storyboards))
+        .catch(() => {});
     openEditProjectModal(storyboard, (updated) => {
         storyboard = { ...storyboard, ...updated };
         document.getElementById('storyboard-title').textContent = storyboard.title;
@@ -677,7 +795,7 @@ async function shareStoryboard() {
 // Export to Final Cut Pro XML
 async function exportFCPXML() {
     try {
-        showFlashMessage('Generating Final Cut Pro XML...', 'info');
+        showFlashMessage('Building the Final Cut Pro file…', 'info');
 
         const token = getAuthToken();
         const response = await fetch(`/api/export/storyboards/${storyboardId}/fcpxml`, {
@@ -720,17 +838,17 @@ async function exportFCPXML() {
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
 
-        showFlashMessage('Final Cut Pro XML exported! Extract the ZIP and import the .fcpxml file.', 'success');
+        showFlashMessage('Final Cut Pro file downloaded. Unzip it and import the .fcpxml file.', 'success');
     } catch (error) {
         console.error('Failed to export FCPXML:', error);
-        showFlashMessage(`Export failed: ${error.message}`, 'danger');
+        showFlashMessage(`Couldn't export: ${error.message}. Try again.`, 'danger');
     }
 }
 
 // Export to JSON
 async function exportJSON() {
     try {
-        showFlashMessage('Generating JSON export...', 'info');
+        showFlashMessage('Building the JSON file…', 'info');
 
         const token = getAuthToken();
         const response = await fetch(`/api/export/storyboards/${storyboardId}/json`, {
@@ -773,10 +891,10 @@ async function exportJSON() {
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
 
-        showFlashMessage('JSON exported successfully!', 'success');
+        showFlashMessage('JSON file downloaded.', 'success');
     } catch (error) {
         console.error('Failed to export JSON:', error);
-        showFlashMessage(`Export failed: ${error.message}`, 'danger');
+        showFlashMessage(`Couldn't export: ${error.message}. Try again.`, 'danger');
     }
 }
 
@@ -961,6 +1079,10 @@ function highlightMarkdown(text, marks = []) {
         // Content after a scene heading without a shot marker
         if (needsShotMarker && trimmed.length > 0)
             return `<span class="hl-error">${line}</span>`;
+
+        // Parentheticals: a whole line in brackets, such as (to camera)
+        if (trimmed.startsWith('(') && trimmed.endsWith(')'))
+            return `<span class="hl-parenthetical">${line}</span>`;
 
         // Highlight @mentions inline
         if (line.includes('@'))
@@ -1246,7 +1368,7 @@ async function syncMarkdownToCardsRealtime() {
 
         // Reload cards in hierarchical format but don't update markdown (to avoid cursor jump)
         const response = await apiRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
-        scenes = response.scenes || [];
+        scenes = withoutPendingCardDeletes(response.scenes || []);
 
         cards = flattenScenes(scenes);
 
@@ -1296,7 +1418,7 @@ function highlightNewCards(startIndex) {
 // Convert cards to markdown format
 function cardsToMarkdown() {
     if (!cards || cards.length === 0) {
-        let markdown = `// Title: ${storyboard?.title || 'Untitled Storyboard'}\n`;
+        let markdown = `// Title: ${storyboard?.title || 'Untitled project'}\n`;
         // Include Resources section if characters exist
         if (characters && characters.length > 0) {
             markdown += generateResourcesSection();
@@ -1305,7 +1427,7 @@ function cardsToMarkdown() {
         if (locations && locations.length > 0) {
             markdown += generateLocationsSection();
         }
-        markdown += `\n### INT. SCENE - DAY\n\n! WIDE SHOT\n\nShot description here...`;
+        markdown += `\n### INT. SCENE - DAY\n\n! WIDE SHOT\n\nDescribe the shot here.`;
         return markdown;
     }
 
@@ -1438,7 +1560,7 @@ function parseMarkdownToScenes(markdown) {
                 missingMarker: true
             });
             const sceneCtx = lastSceneTitle ? ` in "${lastSceneTitle}"` : '';
-            warnings.push(`Missing ! marker${sceneCtx} — add a shot type (e.g. ! WIDE SHOT) before "${firstLine}"`);
+            warnings.push(`No camera direction: start the shot with a line such as ! WIDE SHOT${sceneCtx} — add a shot type (e.g. ! WIDE SHOT) before "${firstLine}"`);
             contentLines = [];
             contentLineNumbers = [];
         }
@@ -1623,7 +1745,7 @@ function handleWebSocketMessage(message) {
 
     switch (message.type) {
         case 'user_joined':
-            showFlashMessage(`Another user joined (${message.active_users} online)`, 'info');
+            showFlashMessage(`Someone joined. ${message.active_users} people are here now.`, 'info');
             updateActiveUsers(message.active_users);
             break;
 
@@ -1680,56 +1802,24 @@ function handleCardReordered(cardId, newPosition, userId) {
     loadCards();
 }
 
+// Live status on the top bar: a small dot and a word, never colour alone
 function updateConnectionStatus(connected, refusal = null) {
-    // Update UI to show connection status
-    let statusEl = document.getElementById('ws-status');
-    if (!statusEl) {
-        // Create status indicator if it doesn't exist
-        const headerEl = document.querySelector('.d-flex.justify-content-between');
-        if (headerEl) {
-            statusEl = document.createElement('span');
-            statusEl.id = 'ws-status';
-            statusEl.className = 'badge ms-2';
-            statusEl.style.fontSize = '0.7rem';
-            const titleEl = document.getElementById('storyboard-title');
-            if (titleEl) {
-                titleEl.parentNode.insertBefore(statusEl, titleEl.nextSibling);
-            }
-        }
-    }
-
-    if (statusEl) {
-        if (connected) {
-            statusEl.className = 'badge bg-success ms-2';
-            statusEl.innerHTML = '<i class="bi bi-wifi"></i> Live';
-        } else if (refusal) {
-            statusEl.className = 'badge bg-danger ms-2';
-            statusEl.innerHTML = '<i class="bi bi-wifi-off"></i> ';
-            statusEl.append(refusal);
-        } else {
-            statusEl.className = 'badge bg-secondary ms-2';
-            statusEl.innerHTML = '<i class="bi bi-wifi-off"></i> Offline';
-        }
-    }
+    const statusEl = document.getElementById('ws-status');
+    if (!statusEl) return;
+    const state = connected ? 'live' : (refusal ? 'refused' : 'offline');
+    statusEl.hidden = false;
+    statusEl.className = `live-status is-${state}`;
+    statusEl.textContent = connected ? 'Live' : (refusal || 'Offline');
+    statusEl.title = connected ? 'Changes show for everyone as they happen'
+        : (refusal ? '' : 'Not connected. Changes from other people will show when it reconnects.');
 }
 
 function updateActiveUsers(count) {
-    let usersEl = document.getElementById('active-users');
-    if (!usersEl) {
-        const statusEl = document.getElementById('ws-status');
-        if (statusEl) {
-            usersEl = document.createElement('span');
-            usersEl.id = 'active-users';
-            usersEl.className = 'badge bg-info ms-2';
-            usersEl.style.fontSize = '0.7rem';
-            statusEl.parentNode.insertBefore(usersEl, statusEl.nextSibling);
-        }
-    }
-
-    if (usersEl) {
-        usersEl.innerHTML = `<i class="bi bi-people"></i> ${count}`;
-        usersEl.title = `${count} user(s) online`;
-    }
+    const usersEl = document.getElementById('active-users');
+    if (!usersEl) return;
+    usersEl.hidden = count <= 1;
+    usersEl.innerHTML = `<i class="bi bi-people" aria-hidden="true"></i> ${count}`;
+    usersEl.title = count === 1 ? 'Only you are here' : `${count} people are here`;
 }
 
 // Cleanup WebSocket on page unload
@@ -1759,10 +1849,12 @@ function toggleEditorPane() {
         pane.style.width = '';
         divider.classList.remove('hidden');
         btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
     } else {
         pane.classList.add('hidden');
         divider.classList.add('hidden');
         btn.classList.remove('active');
+        btn.setAttribute('aria-pressed', 'false');
     }
 }
 
@@ -1873,21 +1965,64 @@ function fitTimelineIfOverflowing() {
     }
 }
 
-// Toggle timeline visibility
+// Show or hide the timeline strip, and remember the choice on this device
 function toggleTimeline() {
+    setTimelineVisible(!timelineVisible);
+    saveWorkspacePrefs();
+}
+
+function setTimelineVisible(visible) {
     const timeline = document.getElementById('mini-timeline');
     const btn = document.getElementById('timeline-toggle-btn');
+    timelineVisible = visible;
+    timeline.hidden = !visible;
+    btn.classList.toggle('active', visible);
+    btn.setAttribute('aria-pressed', String(visible));
+    if (visible) updateTimeline();
+}
 
-    timelineVisible = !timelineVisible;
+// ============================================
+// Workspace: what is on show, remembered on this device
+// ============================================
 
-    if (timelineVisible) {
-        timeline.style.display = 'flex';
-        btn.classList.add('active');
-        updateTimeline();
-    } else {
-        timeline.style.display = 'none';
-        btn.classList.remove('active');
+const WORKSPACE_PREFS_KEY = 'filmcolab.workspace';
+const WORKSPACE_VIEWS = ['script', 'storyboard', 'timeline', 'panels'];
+
+function saveWorkspacePrefs() {
+    try {
+        localStorage.setItem(WORKSPACE_PREFS_KEY, JSON.stringify({ timeline: timelineVisible }));
+    } catch (error) {
+        // Private windows can refuse storage; the page still works
     }
+}
+
+function restoreWorkspacePrefs() {
+    try {
+        const prefs = JSON.parse(localStorage.getItem(WORKSPACE_PREFS_KEY) || '{}');
+        if (prefs.timeline === false) setTimelineVisible(false);
+    } catch (error) {
+        // Unreadable: keep the defaults
+    }
+}
+
+function currentWorkspaceView() {
+    return document.getElementById('workspace')?.dataset.view || 'storyboard';
+}
+
+// A narrow window shows one of Script, Storyboard, Timeline or Panels at a
+// time. A wide window shows them together and ignores the view.
+function showWorkspaceView(view, { fromSidebar = false } = {}) {
+    const workspace = document.getElementById('workspace');
+    if (!workspace || !WORKSPACE_VIEWS.includes(view)) return;
+    workspace.dataset.view = view;
+    workspace.querySelectorAll('.workspace-view-tab').forEach(tab => {
+        tab.setAttribute('aria-selected', String(tab.dataset.view === view));
+    });
+    syncSheetTabs(view);
+    if (view === 'panels' && !fromSidebar && !sidebarState.open) openSidebarTab(sidebarState.tab);
+    if (view === 'timeline') updateTimeline();
+    // The current-line band is measured from the editor, which was hidden until now
+    if (view === 'script' && typeof updateEditorCueLine === 'function') updateEditorCueLine();
 }
 
 // Timeline zoom control
@@ -1922,12 +2057,6 @@ function getTimeInterval(totalSeconds) {
     if (totalSeconds <= 1800) return 120;
     if (totalSeconds <= 3600) return 300;
     return 600;
-}
-
-function formatTimecode(seconds) {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
 // Update timeline with current cards (scenes only)
@@ -1996,11 +2125,10 @@ function updateTimeline() {
         const widthPct = (duration / totalSeconds) * 100;
         const title = scene.title || 'Untitled';
         const shotCount = (scene.shots || []).length;
-        const bgColor = getSceneBoldColor(index);
 
         segmentsHtml += `
-            <div class="timeline-segment"
-                 style="width: ${widthPct}%; background: ${bgColor};"
+            <div class="timeline-segment ${sceneColourClass(index)}"
+                 style="width: ${widthPct}%;"
                  title="${escapeHtml(title)} (${formatTimecode(duration)}, ${shotCount} shot${shotCount !== 1 ? 's' : ''})"
                  onclick="scrollToCard(${scene.id})">
                 <div class="timeline-segment-title">${escapeHtml(title)}</div>
@@ -2125,8 +2253,9 @@ function scrollEditorToLine(editor, lineIndex) {
     editor.scrollTop = Math.max(0, pixelTop - (editorHeight / 3));
 
     if (isStackedLayout()) {
-        // Focusing would open the phone's keyboard; just bring the editor on screen
-        editor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        // Focusing would open the phone's keyboard; just bring the editor on screen.
+        // With the sheet the script is always on screen above it.
+        if (!isSheetLayout()) editor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } else {
         editor.focus();
         editor.setSelectionRange(charOffset, lineEnd);
@@ -2402,9 +2531,9 @@ function updateTimelinePlayhead() {
     }
 }
 
-// Phones and tablets stack the editor above the storyboard (storyboard.css,
-// max-width: 992px). The page itself scrolls there, so scrolling a shot into
-// view would scroll the whole page away from the editor.
+// Phones and upright tablets show one view at a time (storyboard.css,
+// max-width: 992px), so the editor is not focused there (it would open the
+// keyboard) and a hidden storyboard is not scrolled.
 function isStackedLayout() {
     return typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 992px)').matches;
 }
@@ -2420,7 +2549,7 @@ function updateStoryboardShotHighlight(autoScroll = false) {
         || document.querySelector(`.scene-marker[data-scene-id="${cue.card_id}"]`);
     if (!el) return;
     el.classList.add('playhead-current');
-    if (autoScroll && !isStackedLayout() && highlightedShotCardId !== cue.card_id && el.scrollIntoView) {
+    if (autoScroll && (!isStackedLayout() || isSheetLayout()) && highlightedShotCardId !== cue.card_id && el.scrollIntoView) {
         el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
     }
     highlightedShotCardId = cue.card_id;
@@ -2492,7 +2621,7 @@ let lastMarkdownEditTime = 0; // Timestamp of last markdown edit
 async function loadCharacters(updateMarkdown = true) {
     try {
         const response = await apiRequest(`/api/storyboards/${storyboardId}/characters`);
-        characters = response.characters || [];
+        characters = (response.characters || []).filter(c => !pendingCharacterDeletes.has(c.id));
         renderCharacters();
 
         // Update Resources section in markdown
@@ -2501,7 +2630,7 @@ async function loadCharacters(updateMarkdown = true) {
         }
     } catch (error) {
         console.error('Failed to load characters:', error);
-        showFlashMessage('Failed to load characters', 'danger');
+        showFlashMessage("Couldn't load the characters. Check your connection and try again.", 'danger');
     }
 }
 
@@ -2559,7 +2688,7 @@ async function createCharacter(event) {
     const description = document.getElementById('new-character-description').value.trim();
 
     if (!name) {
-        showFlashMessage('Character name is required', 'warning');
+        showFlashMessage('Give the character a name first.', 'warning');
         return;
     }
 
@@ -2572,12 +2701,11 @@ async function createCharacter(event) {
             })
         });
 
-        showFlashMessage('Character created', 'success');
         hideAddCharacterForm();
         await loadCharacters();
     } catch (error) {
         console.error('Failed to create character:', error);
-        showFlashMessage('Failed to create character', 'danger');
+        showFlashMessage("Couldn't add the character. Check your connection and try again.", 'danger');
     }
 }
 
@@ -2606,7 +2734,7 @@ async function updateCharacter(event) {
     const notes = document.getElementById('edit-character-notes').value.trim();
 
     if (!name) {
-        showFlashMessage('Character name is required', 'warning');
+        showFlashMessage('Give the character a name first.', 'warning');
         return;
     }
 
@@ -2620,7 +2748,6 @@ async function updateCharacter(event) {
             })
         });
 
-        showFlashMessage('Character updated', 'success');
 
         const modal = bootstrap.Modal.getInstance(document.getElementById('characterEditorModal'));
         modal.hide();
@@ -2628,34 +2755,72 @@ async function updateCharacter(event) {
         await loadCharacters();
     } catch (error) {
         console.error('Failed to update character:', error);
-        showFlashMessage('Failed to update character', 'danger');
+        showFlashMessage("Couldn't save the character. Check your connection and try again.", 'danger');
     }
 }
 
-// Delete character
-async function deleteCharacter() {
-    const characterId = document.getElementById('edit-character-id').value;
-    if (!characterId) return;
+// Characters being deleted behind an Undo toast
+const pendingCharacterDeletes = new Set();
 
-    if (!confirm('Are you sure you want to delete this character?')) {
+// How many shots a character speaks in (an @NAME line in the shot's text)
+function characterShotCount(name) {
+    const cue = new RegExp(`^@${name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'im');
+    return cards.filter(card => card.card_type === 'shot' && cue.test(card.markdown_content || '')).length;
+}
+
+async function deleteCharacterNow(characterId) {
+    await apiRequest(`/api/storyboards/${storyboardId}/characters/${characterId}`, {
+        method: 'DELETE',
+        keepalive: true
+    });
+}
+
+// Delete the character open in the editor. One who speaks in the script asks
+// first; any other goes at once, with Undo.
+async function deleteCharacter() {
+    const characterId = Number(document.getElementById('edit-character-id').value);
+    if (!characterId) return;
+    const character = characters.find(c => c.id === characterId);
+    const name = character ? character.name : 'this character';
+
+    await closeModalFirst(document.getElementById('characterEditorModal'));
+
+    const uses = character ? characterShotCount(character.name) : 0;
+    if (uses > 0) {
+        const confirmed = await askConfirm({
+            title: `Delete ${name}?`,
+            body: `${name} speaks in ${uses === 1 ? '1 shot' : `${uses} shots`}. Those lines stay in the script.`,
+            confirmLabel: 'Delete character',
+        });
+        if (!confirmed) return;
+        try {
+            await deleteCharacterNow(characterId);
+        } catch (error) {
+            console.error('Failed to delete character:', error);
+            showFlashMessage("Couldn't delete the character. Check your connection and try again.", 'danger');
+        }
+        await loadCharacters();
         return;
     }
 
-    try {
-        await apiRequest(`/api/storyboards/${storyboardId}/characters/${characterId}`, {
-            method: 'DELETE'
-        });
-
-        showFlashMessage('Character deleted', 'success');
-
-        const modal = bootstrap.Modal.getInstance(document.getElementById('characterEditorModal'));
-        modal.hide();
-
-        await loadCharacters();
-    } catch (error) {
-        console.error('Failed to delete character:', error);
-        showFlashMessage('Failed to delete character', 'danger');
-    }
+    pendingCharacterDeletes.add(characterId);
+    showUndoToast('Character deleted', {
+        undo: async () => {
+            pendingCharacterDeletes.delete(characterId);
+            await loadCharacters();
+        },
+        commit: async () => {
+            try {
+                await deleteCharacterNow(characterId);
+            } catch (error) {
+                console.error('Failed to delete character:', error);
+                showFlashMessage("Couldn't delete the character. Check your connection and try again.", 'danger');
+            }
+            pendingCharacterDeletes.delete(characterId);
+            await loadCharacters();
+        },
+    });
+    await loadCharacters();
 }
 
 // ============================================
@@ -3094,7 +3259,7 @@ async function renderScript() {
         const markdown = editor ? editor.value : '';
 
         if (!markdown.trim()) {
-            showFlashMessage('No script content to render', 'warning');
+            showFlashMessage('The script is empty. Write a scene first, then render.', 'warning');
             loadingEl.style.display = 'none';
             emptyEl.style.display = 'block';
             renderBtn.disabled = false;
@@ -3118,7 +3283,7 @@ async function renderScript() {
         });
 
         if (!response.ok) {
-            throw new Error(`Failed to render script: ${response.status}`);
+            throw new Error(`Render failed with status ${response.status}`);
         }
 
         // Get the PDF blob
@@ -3135,7 +3300,7 @@ async function renderScript() {
 
     } catch (error) {
         console.error('Failed to render script:', error);
-        showFlashMessage('Failed to render script', 'danger');
+        showFlashMessage("Couldn't render the script. Check your connection and try again.", 'danger');
         loadingEl.style.display = 'none';
         emptyEl.style.display = 'block';
     } finally {
@@ -3146,7 +3311,7 @@ async function renderScript() {
 // Download the rendered script PDF
 function downloadScript() {
     if (!scriptPdfBlob) {
-        showFlashMessage('No PDF to download. Render the script first.', 'warning');
+        showFlashMessage('There is no PDF yet. Render the script first.', 'warning');
         return;
     }
 
@@ -3184,9 +3349,9 @@ async function harvestCharacters() {
 
     if (mentions.size === 0) {
         if (duplicatesRemoved > 0) {
-            showFlashMessage(`Removed ${duplicatesRemoved} duplicate character(s). No new @mentions found.`, 'success');
+            showFlashMessage(`Removed ${countOf(duplicatesRemoved, 'duplicate character')}. The script names no one new.`, 'success');
         } else {
-            showFlashMessage('No @mentions found in markdown', 'info');
+            showFlashMessage('The script names no characters yet. Add a line such as @KEV.', 'info');
         }
         return;
     }
@@ -3199,9 +3364,9 @@ async function harvestCharacters() {
 
     if (newCharacters.length === 0) {
         if (duplicatesRemoved > 0) {
-            showFlashMessage(`Removed ${duplicatesRemoved} duplicate(s). Found ${mentions.size} @mention(s), all already exist.`, 'success');
+            showFlashMessage(`Removed ${countOf(duplicatesRemoved, 'duplicate character')}. Everyone the script names is already in the list.`, 'success');
         } else {
-            showFlashMessage(`Found ${mentions.size} @mention(s), all already exist`, 'info');
+            showFlashMessage('Everyone the script names is already in the list.', 'info');
         }
         return;
     }
@@ -3228,12 +3393,12 @@ async function harvestCharacters() {
 
     if (created > 0 || duplicatesRemoved > 0) {
         let message = [];
-        if (duplicatesRemoved > 0) message.push(`removed ${duplicatesRemoved} duplicate(s)`);
-        if (created > 0) message.push(`created ${created} new character(s)`);
-        showFlashMessage(message.join(', ').charAt(0).toUpperCase() + message.join(', ').slice(1), 'success');
+        if (created > 0) message.push(`Added ${countOf(created, 'character')} from the script.`);
+        if (duplicatesRemoved > 0) message.push(`Removed ${countOf(duplicatesRemoved, 'duplicate')}.`);
+        showFlashMessage(message.join(' '), 'success');
         await loadCharacters();
     } else {
-        showFlashMessage('Failed to create characters', 'danger');
+        showFlashMessage("Couldn't add the characters. Check your connection and try again.", 'danger');
     }
 }
 
@@ -3297,7 +3462,7 @@ async function loadSelectedList() {
         document.getElementById('lists-content').innerHTML = `
             <div id="lists-empty" class="text-center my-4 px-3">
                 <i class="bi bi-list-ul" style="font-size: 2rem; color: #ccc;"></i>
-                <p class="text-muted mt-2 mb-0 small">Select a list type above</p>
+                <p class="text-muted mt-2 mb-0 small">Choose a list above</p>
             </div>
         `;
         document.getElementById('download-list-btn').disabled = true;
@@ -3324,7 +3489,7 @@ async function loadSelectedList() {
 
         if (!response.ok) {
             const error = await response.json();
-            throw new Error(error.detail || 'Failed to load list');
+            throw new Error(error.detail || "Couldn't load the list. Check your connection and try again.");
         }
 
         loadingEl.style.display = 'none';
@@ -3337,7 +3502,7 @@ async function loadSelectedList() {
         loadingEl.style.display = 'none';
         contentEl.innerHTML = `
             <div class="alert alert-danger m-2">
-                <i class="bi bi-exclamation-triangle"></i> ${error.message}
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> ${escapeHtml(error.message)}
             </div>
         `;
     }
@@ -3345,7 +3510,7 @@ async function loadSelectedList() {
 
 async function downloadCurrentList() {
     if (!currentListType) {
-        showFlashMessage('Select a list type first', 'warning');
+        showFlashMessage('Choose a list first.', 'warning');
         return;
     }
 
@@ -3358,7 +3523,7 @@ async function downloadCurrentList() {
         });
 
         if (!response.ok) {
-            throw new Error('Failed to download CSV');
+            throw new Error('The server did not send the file');
         }
 
         // Get the filename from Content-Disposition header
@@ -3382,10 +3547,10 @@ async function downloadCurrentList() {
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
 
-        showFlashMessage(`${listTitles[currentListType]} downloaded as CSV!`, 'success');
+        showFlashMessage(`${listTitles[currentListType]} downloaded as a CSV file.`, 'success');
     } catch (error) {
         console.error('Failed to download CSV:', error);
-        showFlashMessage(`Download failed: ${error.message}`, 'danger');
+        showFlashMessage(`Couldn't download the list: ${error.message}. Try again.`, 'danger');
     }
 }
 
@@ -3455,10 +3620,10 @@ const COMMENT_STATUS_NOTES = {
 async function loadComments() {
     try {
         const response = await apiRequest(`/api/storyboards/${storyboardId}/comments`);
-        comments = (response && response.comments) || [];
+        comments = withoutPendingCommentDeletes((response && response.comments) || []);
     } catch (error) {
         console.error('Failed to load comments:', error);
-        showFlashMessage('Failed to load comments', 'danger');
+        showFlashMessage("Couldn't load the comments. Check your connection and try again.", 'danger');
     }
     placeComments();
     renderComments();
@@ -3608,14 +3773,14 @@ function renderCommentPin() {
     if (!el || !input) return;
     const pin = currentCommentPin();
     if (!pin) {
-        el.innerHTML = '<p class="comment-pin-hint small text-muted mb-2">Put the cursor on a word or line in the script, or select some text, to pin your comment to it. Otherwise it\'s on the whole storyboard.</p>';
-        input.placeholder = 'Write a comment...';
+        el.innerHTML = '<p class="comment-pin-hint small text-muted mb-2">Put the cursor on a word or line in the script, or select some text, to pin your comment to it. Otherwise it\'s on the whole project.</p>';
+        input.placeholder = 'Write a comment';
         return;
     }
     const label = COMMENT_PIN_LABELS[pin.kind].toLowerCase();
     const kinds = commentPins.length > 1
         ? `<div class="btn-group btn-group-sm" role="group" aria-label="Pin the comment to">${commentPins.map(p => `
-            <button type="button" class="btn btn-outline-secondary${p === pin ? ' active' : ''}" aria-pressed="${p === pin}" data-pin-kind="${p.kind}" onclick="pickCommentPin('${p.kind}')">${COMMENT_PIN_LABELS[p.kind]}</button>`).join('')}
+            <button type="button" class="btn btn-light${p === pin ? ' active' : ''}" aria-pressed="${p === pin}" data-pin-kind="${p.kind}" onclick="pickCommentPin('${p.kind}')">${COMMENT_PIN_LABELS[p.kind]}</button>`).join('')}
            </div>`
         : `<span class="small text-muted">${label}</span>`;
     el.innerHTML = `
@@ -3625,7 +3790,7 @@ function renderCommentPin() {
         </div>
         <blockquote class="comment-pin-quote">${escapeHtml(pin.text.trim())}</blockquote>
     `;
-    input.placeholder = `Comment on this ${label}...`;
+    input.placeholder = `Comment on this ${label}`;
 }
 
 // Highlight a thread in the script and in the list
@@ -3690,7 +3855,7 @@ function createCommentThreadHTML(thread) {
         ? `<button type="button" class="comment-quote ${placed.status}" onclick="focusCommentThread(${thread.id})" title="${COMMENT_STATUS_NOTES[placed.status]}">
                ${escapeHtml(thread.quote)}${placed.status !== 'ok' ? ` <span class="badge text-bg-warning">${placed.status}</span>` : ''}
            </button>`
-        : '<div class="comment-scope small text-muted"><i class="bi bi-film"></i> Whole storyboard</div>';
+        : '<div class="comment-scope small text-muted"><i class="bi bi-film"></i> Whole project</div>';
     const replies = (thread.replies || []).map(createCommentItemHTML).join('');
     const resolvedNote = thread.resolved
         ? `<p class="small text-muted mb-1">Resolved${thread.resolved_by ? ` by ${escapeHtml(thread.resolved_by)}` : ''}</p>`
@@ -3708,7 +3873,7 @@ function createCommentThreadHTML(thread) {
             ${resolvedNote}
             <div class="comment-thread-actions">
                 ${replyForm}
-                <button type="button" class="btn btn-sm btn-link p-0" onclick="${thread.resolved ? 'reopenComment' : 'resolveComment'}(${thread.id})">
+                <button type="button" class="btn btn-link p-0" onclick="${thread.resolved ? 'reopenComment' : 'resolveComment'}(${thread.id})">
                     ${thread.resolved ? 'Reopen' : '<i class="bi bi-check2"></i> Resolve'}
                 </button>
             </div>
@@ -3730,39 +3895,15 @@ function createCommentItemHTML(comment) {
             </div>
             <div class="comment-content">${escapeHtml(comment.content)}</div>
             <div class="comment-actions">
-                <button class="btn btn-sm btn-link text-muted p-0 me-2" onclick="editComment(${comment.id})" title="Edit">
+                <button class="btn btn-link text-muted p-0 me-2" onclick="editComment(${comment.id})" title="Edit" aria-label="Edit">
                     <i class="bi bi-pencil"></i>
                 </button>
-                <button class="btn btn-sm btn-link text-muted p-0" onclick="deleteComment(${comment.id})" title="Delete">
+                <button class="btn btn-link text-muted p-0" onclick="deleteComment(${comment.id})" title="Delete" aria-label="Delete">
                     <i class="bi bi-trash"></i>
                 </button>
             </div>
         </div>
     `;
-}
-
-// Format relative time (e.g., "2 hours ago", "just now")
-function formatRelativeTime(dateString) {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now - date;
-    const diffSeconds = Math.floor(diffMs / 1000);
-    const diffMinutes = Math.floor(diffSeconds / 60);
-    const diffHours = Math.floor(diffMinutes / 60);
-    const diffDays = Math.floor(diffHours / 24);
-
-    if (diffSeconds < 60) {
-        return 'just now';
-    } else if (diffMinutes < 60) {
-        return `${diffMinutes} minute${diffMinutes !== 1 ? 's' : ''} ago`;
-    } else if (diffHours < 24) {
-        return `${diffHours} hour${diffHours !== 1 ? 's' : ''} ago`;
-    } else if (diffDays < 7) {
-        return `${diffDays} day${diffDays !== 1 ? 's' : ''} ago`;
-    } else {
-        // Format as date for older comments
-        return date.toLocaleDateString();
-    }
 }
 
 // The new comment's body: its text, and its pin if there is one
@@ -3827,7 +3968,7 @@ function initializeCommentsForm() {
                 textarea.style.height = 'auto';
             } catch (error) {
                 console.error('Failed to create comment:', error);
-                showFlashMessage('Failed to post comment: ' + (error.message || 'Unknown error'), 'danger');
+                showFlashMessage(error.message || "Couldn't post the comment. Check your connection and try again.", 'danger');
             }
             return false;
         });
@@ -3862,7 +4003,7 @@ async function replyToComment(event, threadId) {
         }
     } catch (error) {
         console.error('Failed to reply:', error);
-        showFlashMessage('Failed to post reply: ' + (error.message || 'Unknown error'), 'danger');
+        showFlashMessage(error.message || "Couldn't post the reply. Check your connection and try again.", 'danger');
     }
     return false;
 }
@@ -3879,7 +4020,7 @@ async function setCommentResolved(threadId, resolved) {
         updateHighlight();
     } catch (error) {
         console.error('Failed to update comment:', error);
-        showFlashMessage(error.message || 'Failed to update comment', 'danger');
+        showFlashMessage(error.message || "Couldn't save the comment. Check your connection and try again.", 'danger');
     }
 }
 
@@ -3897,14 +4038,18 @@ async function editComment(commentId) {
     if (!found) return;
     const { comment } = found;
 
-    const newContent = prompt('Edit your comment:', comment.content);
-    if (newContent === null || !newContent.trim()) return;
-    if (newContent.trim() === comment.content) return;
+    const newContent = await askText({
+        title: 'Edit comment',
+        label: 'Comment',
+        value: comment.content,
+        multiline: true,
+    });
+    if (newContent === null || newContent === comment.content) return;
 
     try {
         const updated = await apiRequest(`/api/storyboards/${storyboardId}/comments/${commentId}`, {
             method: 'PUT',
-            body: JSON.stringify({ content: newContent.trim() })
+            body: JSON.stringify({ content: newContent })
         });
         if (updated) {
             comment.content = updated.content;
@@ -3913,33 +4058,51 @@ async function editComment(commentId) {
         }
     } catch (error) {
         console.error('Failed to update comment:', error);
-        showFlashMessage(error.message || 'Failed to update comment', 'danger');
+        showFlashMessage(error.message || "Couldn't save the comment. Check your connection and try again.", 'danger');
     }
 }
 
-// Delete comment; deleting a thread's first comment deletes the thread
-async function deleteComment(commentId) {
-    const found = findComment(commentId);
-    const what = found && !found.thread && (found.comment.replies || []).length
-        ? 'this comment and its replies' : 'this comment';
-    if (!confirm(`Are you sure you want to delete ${what}?`)) {
-        return;
-    }
+// Comments being deleted behind an Undo toast
+const pendingCommentDeletes = new Set();
 
-    try {
-        await apiRequest(`/api/storyboards/${storyboardId}/comments/${commentId}`, {
-            method: 'DELETE'
-        });
-        if (found && found.thread) {
-            found.thread.replies = found.thread.replies.filter(r => r.id !== commentId);
-        } else {
-            comments = comments.filter(t => t.id !== commentId);
-            commentPlacements.delete(commentId);
-        }
-        renderComments();
-        updateHighlight();
-    } catch (error) {
-        console.error('Failed to delete comment:', error);
-        showFlashMessage(error.message || 'Failed to delete comment', 'danger');
-    }
+function withoutPendingCommentDeletes(threads) {
+    if (!pendingCommentDeletes.size) return threads;
+    return threads
+        .filter(thread => !pendingCommentDeletes.has(thread.id))
+        .map(thread => ({ ...thread, replies: (thread.replies || []).filter(r => !pendingCommentDeletes.has(r.id)) }));
+}
+
+// Delete a comment: it goes at once, with Undo. Deleting a thread's first
+// comment deletes the thread.
+function deleteComment(commentId) {
+    const found = findComment(commentId);
+    if (!found) return;
+    const withReplies = !found.thread && (found.comment.replies || []).length > 0;
+
+    pendingCommentDeletes.add(commentId);
+    comments = withoutPendingCommentDeletes(comments);
+    commentPlacements.delete(commentId);
+    renderComments();
+    updateHighlight();
+
+    showUndoToast(withReplies ? 'Comment and its replies deleted' : 'Comment deleted', {
+        undo: async () => {
+            pendingCommentDeletes.delete(commentId);
+            await loadComments();
+        },
+        commit: async () => {
+            try {
+                await apiRequest(`/api/storyboards/${storyboardId}/comments/${commentId}`, {
+                    method: 'DELETE',
+                    keepalive: true
+                });
+                pendingCommentDeletes.delete(commentId);
+            } catch (error) {
+                console.error('Failed to delete comment:', error);
+                showFlashMessage(error.message || "Couldn't delete the comment. Check your connection and try again.", 'danger');
+                pendingCommentDeletes.delete(commentId);
+                await loadComments();
+            }
+        },
+    });
 }

@@ -993,7 +993,7 @@ The teleprompter extracts dialogue from markdown using these patterns:
 
 ## Sharing a Storyboard (Epic #132)
 
-**Options → Share** on the storyboard page opens the Share dialog
+**Share** on the project's top bar (or its "..." menu) opens the Share dialog
 (`partials/share_modal.html`, `static/js/share_dialog.js`). It replaces the old
 "Share feature coming soon" stub.
 
@@ -1060,3 +1060,318 @@ The teleprompter extracts dialogue from markdown using these patterns:
 ### Not in this epic
 - A public read-only link (`storyboards.is_public` is still unused).
 - Plan collaborator limits from the billing page (#139).
+
+## Auto-updating container and What's new
+
+**Updating on its own.** Every merge to `main` that passes CI builds a multi-arch
+image (`.github/workflows/image.yml`) published as
+`ghcr.io/kevinmcaleer/filmcolab:main` and `:main-<commit>`, with the build name
+baked in as `BUILD_VERSION`. On the server, the `watchtower` service (compose
+profile `autoupdate`) polls every 5 minutes and restarts only the labelled app
+container on a new image; the entrypoint runs migrations on start. Copied from
+BetterCad's setup.
+
+**What's new.** Release notes live one per pull request in
+`app/whatsnew/notes/YYYY-MM-DD-short-name.md`. `app/services/release_notes.py`
+parses them (heading, paragraphs, `- ` lists, `**bold**`, `` `code` ``) and
+`GET /api/whats-new` serves them with the build name. `whats_new.js` loads them
+2.5 s after page load, compares with the ids in `localStorage`
+(`filmcolab.whatsNew.seen`) and shows a card naming up to three unseen
+changes; **See what's new** and the footer link open a dialog of every note by
+day. First visits mark everything seen without a card. Rules for writing notes:
+`docs/whats_new.rst`.
+
+## Design system (epic #194)
+
+FilmColab is moving onto the design system BetterCad uses. Rules and the token
+table: `docs/design_system.rst`.
+
+**Tokens (#177).** `app/static/design/tokens.json` holds the colours (Light and
+Dark), type styles, spacing, radius and shadows, each with a usage note.
+`scripts/build_tokens.py` generates `app/static/css/tokens.css` (`--fc-*`
+variables, `[data-theme]` blocks and `.fc-type-*` classes); `--check` fails when
+it is stale, and so does `tests/test_design_tokens.py`. `base.html` and
+`teleprompter.html` load it before every other stylesheet.
+
+**Bootstrap theme (#178).** `app/static/css/theme.css` maps Bootstrap's CSS
+variables (root, buttons, forms, cards, menus, dialogs, tables, badges, alerts,
+the top bar) onto the tokens; `base.html` loads it after `tokens.css`. The
+generator also writes `--fc-rgb-<name>` triplets for Bootstrap's
+`rgba(var(--bs-*-rgb), a)` utilities. The old `:root` variables in `style.css`
+and `storyboard.css` are gone. `marked` and `sortablejs` are pinned.
+
+**Enforcement (#179).** `tests/test_design_rules.py` fails on a literal colour
+in a stylesheet, an inline `style=` in a template, or a text pair under 4.5:1 in
+either theme. Older files have an allowance (the count they still hold) that
+may only shrink; new files start at zero.
+
+**Scales (#180).** Every `font-size`, `border-radius`, `box-shadow` and
+`font-family` in the stylesheets now reads from a token (25 font sizes became
+six type styles; nothing is under 11px), page-level `z-index` values use the new
+`--fc-layer-*` tokens, and the phone breakpoint is 767.98px throughout. A test
+keeps it that way.
+
+**Buttons (#182).** Four kinds at one size: `btn-primary` (one per view),
+`btn-light` (quiet; pressed toggles add `.active` and `aria-pressed`),
+`btn-danger`/`btn-outline-danger` and `btn-link`. The other Bootstrap variants
+and `btn-sm`/`btn-lg` are gone from templates and JS, icon-only buttons are
+named, and `tests/test_design_rules.py` enforces all three.
+
+**Dark theme (#181).** `app/static/js/theme.js` loads in `<head>` and sets
+`data-theme` (and Bootstrap's `data-bs-theme`) on `<html>` before first paint:
+the saved choice, else the device's `prefers-color-scheme`. The account menu
+offers Light, Dark and System; the choice is kept in `localStorage`
+(`filmcolab.theme`) and on the profile (`users.theme`, set through
+`PUT /api/auth/me`), and a browser with no choice adopts the profile's.
+`storyboard.css` now holds no literal colours, so the project page follows the
+theme; the playhead and current script line use the accent. The teleprompter
+does not load `theme.js` and keeps its own dark surface.
+
+**App shell and naming (#183).** One 46px top bar on every page (`.app-bar`:
+brand, Projects, account menu) with `<header>`, `<nav>`, `<main id="main">` and
+a skip link; it no longer collapses, so there is no hamburger. The footer is
+one quiet line (`.app-footer`) and is hidden on the project page
+(`body.app-workspace`), where What's new sits in the account menu. The product
+is "FilmColab" everywhere, and a piece of work is a "project" in every label
+and message ("Storyboard" names the shots pane only); code, routes and the
+database keep `storyboard`.
+
+**Dialogs and Undo (#184).** No script calls the browser's `alert`, `confirm`
+or `prompt` any more (a test guards it). `app/static/js/dialogs.js` gives
+`askConfirm`, `askText` and `showUndoToast`. A new scene or shot is created at
+once with a starting title and named in place (`renameInPlace`); a rename in
+progress survives the cards being redrawn. Deleting a shot, an empty scene, a
+comment or an unused character hides it at once and shows an Undo toast; the
+server delete runs when the toast times out or the page closes. A scene with
+shots, a character who speaks in the script and an API token ask first, and
+the dialog says what will go ("Delete scene 2 and its 3 shots?").
+
+**UI text (#185).** Every button, heading, placeholder, toast and error was
+rewritten to the "Writing UI text" rules in `claude.md`: sentence case, no
+exclamation marks or "successfully", and errors that say what to do next.
+Toasts for results already on screen are gone. `showFlashMessage` now takes
+plain text, shows its kind as an icon with a spoken word, and keeps errors
+until dismissed. `countOf(n, noun)` replaces "(s)".
+
+**Script colours (#188).** The editor's highlight classes read only `script-*`
+tokens, now including `script-parenthetical`, `script-separator`,
+`script-error` and `script-selection`; each text colour holds 4.5:1 on the
+editor surface and on the current-line band in both themes (in the contrast
+test). A whole line in brackets is highlighted as a parenthetical. Selected
+text uses the selection token, and the slash menu's icons wear the colour
+their line gets in the script.
+
+**Projects page (#189).** Each project is a tile on `bar`: a strip with one
+block per scene in the scene colours (as wide as its share of the shots), the
+name, "3 scenes, 5 shots, 0:59" and "Edited 2 days ago", with Rename, Move to
+folder, Archive and Delete in one "..." menu. The list API fills in
+`scene_shots`, `duration_seconds` and `edited_at` for this in one query. The
+count reads "1 of 1 on the Free plan"; at the limit a `warn-soft` notice with
+`warn-ink` text explains why New project is off and links to Upgrade. With no
+projects the page is one sentence and the primary button. The folder panel is
+a `rail` list of 32px rows with `accent-soft` selection, and no longer repeats
+the projects.
+
+**Account pages (#190).** Log in, Create account, Verify email, Profile and
+Billing share one page pattern: `body.app-page` on `stage`, a `.page` with an
+`h1.page-title`, content on a `.page-panel`, sections separated by a `line`.
+A form is 360px wide with labels above its fields, and an error is said under
+its field (`setFieldError`, `aria-invalid`). Status is words, not badges.
+Billing outlines the current plan in `accent` and has one primary button. The
+verification email takes the Light token values from `tokens.json`
+(`email_theme()`), so it matches the app.
+
+**Teleprompter (#191).** Always dark (`data-theme="dark"` on the page). The
+script is on `prompter-bg` in the `prompter-*` colours; the one control bar,
+More menu and sheets use the Dark theme's surfaces and the app's buttons, with
+Play the only primary and the Mirror toggles marked `aria-pressed`. Sliders
+show "1.0×" and "48 px". Keys are named in tooltips and listed in a Keyboard
+shortcuts sheet, which replaces the on-screen legend. The bar fades three
+seconds into play. The reading typeface is Serif or Sans, saved per device.
+`teleprompter.css` has no literal colours and the page has no inline handlers.
+
+**Accessibility (#192).** One 2px `accent` focus ring on every control, with
+Bootstrap's focus shadow off. Close buttons are named, hover-only actions show
+on keyboard focus and on touch screens, the editor's status line is a live
+region, and one `prefers-reduced-motion` rule stills every transition. axe
+runs on every template in `npm test`, and `npm run a11y` runs it in a real
+browser on every page in Light and Dark. Conventions are in
+`docs/accessibility.rst`.
+
+**Project page layout (#186).** Agreed with Kev from a mockup first. The one
+46px top bar now carries the project name, the Live status (a dot and a word
+in `muted`) and the tools: Script, Timeline and Panel toggles, Teleprompter,
+Share, Export and a "..." menu. The page is a flex column that fills the
+window with no page scroll and no magic-number heights; each pane scrolls
+itself. The timeline is a slim strip with its zoom buttons in one row, and
+hiding it is remembered on the device. Pane heads are `panel-title` with 32px
+controls ("Script", "Storyboard"), the format hint is behind a "?" button, and
+the counts sit under the script. The side panel's rail is 72px with a name
+under each icon. At 992px and below the page shows one view at a time (Script,
+Storyboard, Timeline or Panels) from tabs under the bar, and the tools move
+into the "..." menu. At 1440 by 900 the script shows 31 lines (about 15
+before).
+
+**Shot cards, scene markers and timeline (#187).** A scene's colour is one of
+the eight `scene-*` tokens by its position: `.scene-colour-N` sets `--scene`,
+and the timeline block, the scene marker, the tint behind the scene's shots
+(12% of the colour) and the project tile's strip all read it. The script no
+longer builds `hsl()` colours. Cards do not lift on hover; a shot card is on
+`bar` with a 1px `line` border and `radius-md`, its title in `ui-strong` and
+its length in `micro` with tabular numerals. Edit, Edit thumbnail and Delete
+are in a "..." menu that is always on the card, so touch and keyboard users
+can reach them.
+
+**Storyboard sheet on phones (#233, epic #227).** Kev asked for the storyboard
+to be a sheet like the console in Snakie. Below 768px the script is always on
+show and the storyboard sits under it in a sheet whose bar can be dragged, or
+its grip tapped, to rest minimised (the bar alone), at 45% or at 78% of the
+column. A drag is freeform and is drawn onto a stop only within 40px of it.
+The snap rules are a port of Snakie's `sheet-snap.ts` and `CompactSheet.tsx`
+into `app/static/js/storyboard_sheet.js`, with the size and the timeline
+choice kept in `localStorage` under `filmcolab.sheet`. The sheet's bar takes
+over from the view tabs at this size: Storyboard and Panels pick what the
+sheet holds (through `showWorkspaceView`), and the timeline is a strip above
+the script that is off until asked for. Focusing the script folds the sheet
+for the on-screen keyboard without changing the remembered size, and a tab
+pick raises a folded sheet to half. Because the sheet scrolls itself, the
+playhead's shot is scrolled into view on phones again. Upright tablets keep
+the one-view-at-a-time layout.
+
+# YouTube workflow (epic #212)
+
+## What kind of video a project is (issue #196)
+
+A project (`storyboards` row) can say what kind of video it is, so videos can
+be grouped and later compared by performance. All six fields are optional and
+existing projects are unchanged (migration `c5f1a8d2e7b3`):
+
+- `video_format`: tutorial, review, build, explainer, walkthrough, showcase or
+  other (`VideoFormat` in `app/api/storyboard_schemas.py`)
+- `series` (free text, up to 120 characters)
+- `tags` (JSON list; trimmed, blanks and case-insensitive repeats dropped, at
+  most 20 of 40 characters each)
+- `target_seconds` (1 to 36000), `hook_style` (free text; the dialog suggests
+  Question, Result first, Demo first, Problem and fix, Story, Bold claim) and
+  `target_publish_date`
+
+`POST /api/storyboards` and `PUT /api/storyboards/{id}` take them; on PUT a
+field that is sent is set, so `null` (or a blank string) clears it.
+`GET /api/storyboards` filters by `video_format` and `series`. The MCP tools
+`create_storyboard`, `update_storyboard` and `list_storyboards` take the same
+fields, so the outline agent can fill them in.
+
+The *Edit project* dialog (Edit details, on the tile menu and the project
+page) has a "The video" section; the target length is typed as minutes:seconds
+and the Series field suggests series already in use. Tiles show the format and
+series as tags, "8m 0s planned, publish by Dec 20, 2026", and the topic tags.
+Above the tiles, Format, Series and Tag filters list only the values the loaded
+projects use and narrow the tiles in the selected folder.
+
+# Client video reviewer (epic #252)
+
+**Cuts (#236).** A cut is a video uploaded to a project (`cuts` table). The
+browser starts an upload with `POST /api/storyboards/{id}/cuts` (name and
+size), then sends the file in chunks of `CUT_CHUNK_SIZE` (50 MB, under the
+100 MB request limit of Cloudflare tunnels) with
+`PUT /api/cuts/{id}/chunks?offset=N`. A chunk must start at the cut's
+`received_bytes`; otherwise the answer is 409 with `received_bytes`, so a
+dropped upload carries on from there. The page remembers which cut a file
+belongs to in `localStorage` (`fc-cut-uploads`, keyed by project, name, size
+and date), so picking the same file again resumes it.
+
+When the last byte arrives the cut is `processing` and goes to one background
+thread (`app/services/cut_processing.py`), never the request loop, because the
+app runs one uvicorn worker. ffprobe reads the frame rate (as a fraction, such
+as 30000/1001), frame count, size and start timecode (from the timecode track
+or tags, else 00:00:00:00). ffmpeg then makes an H.264/AAC MP4 proxy at the
+source frame rate and at most 1080 lines, with `+faststart`, writing progress to
+the cut; a poster JPEG at 10% of the length; and a filmstrip JPEG, one row of
+up to 100 frames 160px wide spaced `filmstrip_interval` seconds apart. Cuts
+left `processing` when the app stopped are queued again at start-up. A file
+ffmpeg can't read is marked `failed` with a message to show.
+
+Files go to the media storage (`app/services/media_storage.py`) under
+`projects/{project}/cuts/{cut}/`: the uploads volume by default, or an S3
+bucket such as Cloudflare R2 with `MEDIA_STORAGE=s3`. Media URLs
+(`/api/cuts/{id}/media/proxy|poster|filmstrip`) carry a media token, a JWT
+scoped to one cut for `MEDIA_URL_HOURS`, because `<video>` can't send an
+Authorization header; full API endpoints refuse it. Local files are served
+with range requests; with a bucket the app redirects to a presigned URL, so
+the video comes straight from the bucket.
+
+Owners and editors upload, rename and delete cuts; viewers can list and play
+them. The page is `/storyboards/{id}/cuts`, linked as **Cuts** on the
+project's bar.
+
+**Review links (#237).** A review link (`review_links`) opens one cut for
+people without an account. Its 43-character token is the credential, made
+the same way as account invitations in PR #140. Owners and editors make links
+from **Share for review** on a ready cut, with a label, an expiry (7, 30 or
+90 days, or none), and a password (bcrypt, like account passwords), and can
+copy, email (when SMTP is set) or turn off each one. Turning a link off keeps
+its notes.
+
+`/review/{token}` is the guest page. `GET /api/review/{token}` shows only the
+cut's title and whether a password is needed until the guest joins with
+`POST /api/review/{token}/join` (name, email, password). That makes or
+updates a `guest_reviewers` row for the link (one per email) and sets the
+`fc_review_{link id}` cookie (HttpOnly, SameSite=Lax, Secure on https) holding
+its session token. After that the same GET returns the cut with media URLs.
+`get_guest_reviewer` in `app/api/review_links.py` is the dependency for later
+guest endpoints. It answers 404 for an unknown token, 410 with a message for
+a turned-off or expired link, and 401 without the cookie. A guest has no
+login token, so every other API refuses them. Because the link is the
+credential, anyone with it who types a reviewer's email takes over that
+reviewer's session on that link. Guest endpoints are rate limited per client
+address in process memory (`app/services/rate_limit.py`): 120 a minute, and
+10 joins a minute against password guessing.
+
+**Review player (#238).** `app/static/js/review_player.js` is one module
+for the client page (`/review/{token}`) and the editor's cut page
+(`/cuts/{id}`, linked from each ready cut). `createReviewPlayer(container,
+cut)` builds the video, scrub bar and control bar from the cut's API
+response and returns an object with `frame`, `seekToFrame`, `pause`,
+`on('frame', fn)`, `scrubMarks` (a layer on the scrub bar for #239's notes)
+and `destroy`.
+
+Frames count from 0 at the start of the proxy, which has the source's frame
+rate, so frame N of the proxy is frame N of the original. The frame on
+screen is `floor(currentTime × fps)`, and seeking goes to the middle of a
+frame. Pausing settles on a whole frame. Timecode adds the file's start
+timecode and is drop-frame when that timecode has a ";" (2 frames a minute
+at 29.97, 4 at 59.94, none every tenth minute). Keys: Space play/pause, K
+pause, L forward and faster (1, 2, 4, 8×), J backwards and faster (browsers
+can't play backwards, so the player steps back on a timer with the sound
+off), Left/Right or , and . one frame, Shift with an arrow one second,
+Home/End, F full screen, M mute. Keys are ignored while typing in a field.
+Hovering the scrub bar with a mouse shows the filmstrip tile for that time
+(`floor(seconds / filmstrip_interval)`) and its timecode; on touch, dragging
+shows it. Below 768px buttons are 44px and the volume slider is hidden (#227).
+
+**Notes on a cut and the video anchor (#239).** A note (`video_notes`) is
+pinned by the *video anchor*: `cut_id`, `start_frame` and `end_frame`,
+frames from 0 at the start of the cut at its own frame rate, with
+`end_frame` inclusive or null for a single frame (a range of one frame is
+saved as a frame note). Timecode is never stored: it is the cut's start
+timecode plus the frame, so it can't drift. `VideoAnchor` in
+`app/api/video_note_schemas.py` validates it; anything else pinned to a
+moment in a cut (the Final Cut companion's playhead comments in #211,
+markers in #241) should use the same three fields.
+
+A note has a type (`general`, `blur`, `cut`, `audio`, `colour`, `text`), each
+with an icon and one of the scene colours, and an author: a project member
+(`user_id`) or a guest reviewer (`guest_reviewer_id`), with the name and
+email copied onto the note so it keeps its author if the reviewer row goes.
+Members use `/api/cuts/{id}/notes` (anyone on the project can read and add;
+the author, an owner or an editor can delete). Guests use
+`/api/review/{token}/notes` through `get_guest_reviewer`: they see every
+note on the cut with names but no emails, and delete only their own. A
+turned-off link stops a guest adding notes but keeps what they wrote.
+
+`app/static/js/video_notes.js` draws the composer, the list and the scrub
+bar marks beside the player on both pages. C pauses and puts the cursor in
+the note box; I and O set in and out points, and with either set the note
+covers the range between them (or between the point and the playhead).
+Ctrl or Cmd+Enter adds the note. The list is in time order, the notes under
+the playhead are highlighted, and clicking one pauses on its first frame.

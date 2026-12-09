@@ -61,7 +61,7 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
 ## Sharing (epic #132)
 
 - Two migrations run with the normal `alembic upgrade head` on start:
-  `b7e2c9d4a1f6` turns any collaborator row with role `OWNER` into `EDITOR`,
+  `b7e2c9d4a1f6` (after `f2c6d8e0b4a5`) turns any collaborator row with role `OWNER` into `EDITOR`,
   drops duplicate and self collaborator rows and adds a unique
   `(storyboard_id, user_id)` constraint; `c8f3d0e5b2a7` creates
   `storyboard_invitations`.
@@ -70,3 +70,37 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
 - Invitation emails go out only when `MAIL_USERNAME` and `MAIL_PASSWORD` are
   set; without them the owner copies the link from the share dialog.
 - Optional: `INVITATION_EXPIRE_DAYS` (default `14`).
+
+## Updating on its own (GHCR image + Watchtower)
+
+- `.github/workflows/image.yml` publishes `ghcr.io/kevinmcaleer/filmcolab:main`
+  (and `:main-<commit>`) after every push to `main` whose CI passes.
+  `docker-compose.yml` now runs that image instead of building on the server.
+- Once on the server: add `COMPOSE_PROFILES=autoupdate` to `.env` (the repo
+  and its image are public, so no registry login), then
+  `docker compose pull && docker compose up -d`. Watchtower checks every
+  5 minutes and restarts only the app container. Details in
+  `docs/deployment.rst`, "Updating on its own".
+- `/api/health` now returns `{"status": "healthy", "version": "main-<commit>"}`.
+- No new Python dependencies and no migrations.
+
+## Review cuts (epic #252, #236)
+
+- The image now installs `ffmpeg`; rebuild or pull it. `boto3` is a new Python
+  dependency (only used with `MEDIA_STORAGE=s3`).
+- Migration `d8a2f4c6b1e9` (after `c5f1a8d2e7b3`) adds the `cuts` table; it runs on start.
+- Cuts are kept on the `uploads_data` volume under `cuts/` by default. Large
+  cuts need disk space: each keeps its source file and a proxy.
+- Through a Cloudflare tunnel on a Free, Pro or Business plan, serving lots of
+  video is against Cloudflare's CDN terms. For real client reviews set
+  `MEDIA_STORAGE=s3` with an R2 (or other S3) bucket, so playback comes from
+  presigned bucket URLs and not through the tunnel. See `docs/deployment.rst`.
+- New settings, all optional: `CUT_MAX_SIZE`, `CUT_CHUNK_SIZE`, `CUT_WORK_DIR`,
+  `FFMPEG_PATH`, `FFPROBE_PATH`, `MEDIA_URL_HOURS`, `MEDIA_STORAGE`,
+  `MEDIA_S3_BUCKET`, `MEDIA_S3_ENDPOINT`, `MEDIA_S3_REGION`,
+  `MEDIA_S3_ACCESS_KEY`, `MEDIA_S3_SECRET_KEY`.
+- Migration `e1b5c7d9a3f2` adds `review_links` and `guest_reviewers` (#237).
+  Review emails need the existing `MAIL_*` settings; without them the dialog
+  only offers Copy. Set `APP_BASE_URL` to the public address, because links
+  are built from it.
+- Migration `f2c6d8e0b4a5` adds `video_notes` (#239). No new settings.

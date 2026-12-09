@@ -1,50 +1,82 @@
 {% extends "base.html" %}
 
-{% block title %}Storyboard - FilmColab.net{% endblock %}
+{% block title %}Project - FilmColab{% endblock %}
+
+{% block body_attrs %} class="app-workspace"{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', path='/css/storyboard.css') }}?v={{ app_version }}">
 {% endblock %}
 
-{% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div>
-        <h1 class="h3 d-inline" id="storyboard-title">Loading...</h1>
-        <span class="badge text-bg-secondary align-text-bottom ms-2 d-none" id="view-only-badge" title="You were given view access; ask the owner to make you an editor to change it"><i class="bi bi-eye"></i> View only</span>
+{# The top bar carries the project's name, its live status and its tools #}
+{% block bar_context %}
+<div class="bar-project">
+    <span class="bar-project-sep" aria-hidden="true">/</span>
+    <h1 class="bar-project-name" id="storyboard-title">Loading…</h1>
+    <span class="badge text-bg-secondary d-none" id="view-only-badge" title="You were given view access; ask the owner to make you an editor to change it"><i class="bi bi-eye"></i> View only</span>
+    <span class="live-status" id="ws-status" role="status" hidden></span>
+    <span class="live-people" id="active-users" hidden></span>
+</div>
+{% endblock %}
+
+{% block bar_tools %}
+<div class="bar-tools" role="toolbar" aria-label="Project tools">
+    <div class="bar-toggles">
+        <button class="btn btn-light active" onclick="toggleEditorPane()" id="editor-toggle-btn" aria-pressed="true" title="Show or hide the script">
+            Script
+        </button>
+        <button class="btn btn-light active" onclick="toggleTimeline()" id="timeline-toggle-btn" aria-pressed="true" aria-controls="mini-timeline" title="Show or hide the timeline">
+            Timeline
+        </button>
+        <button class="btn btn-light" onclick="toggleSidebar()" id="sidebar-toggle-btn" aria-controls="side-panel" aria-expanded="false" title="Show or hide the side panel">
+            Panel
+        </button>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-        <button class="btn btn-sm btn-outline-secondary active" onclick="toggleEditorPane()" id="editor-toggle-btn">
-            <i class="bi bi-code-slash"></i> Editor
-        </button>
-        <button class="btn btn-sm btn-outline-secondary active" onclick="toggleTimeline()" id="timeline-toggle-btn" title="Toggle Timeline">
-            <i class="bi bi-segmented-nav"></i> Timeline
-        </button>
-        <button class="btn btn-sm btn-outline-secondary" onclick="toggleSidebar()" id="sidebar-toggle-btn" aria-controls="side-panel" aria-expanded="false" title="Toggle sidebar">
-            <i class="bi bi-layout-sidebar-reverse"></i> <span id="sidebar-toggle-label">Characters</span>
-        </button>
-        <a href="" id="teleprompter-link" class="btn btn-sm btn-outline-secondary" target="_blank">
-            <i class="bi bi-tv"></i> Teleprompter
-        </a>
-        <div class="btn-group">
-            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
-                <i class="bi bi-gear"></i> Options
-            </button>
+    <span class="bar-tools-sep" aria-hidden="true"></span>
+    <div class="bar-actions">
+        <a href="" id="teleprompter-link" class="btn btn-light" target="_blank">Teleprompter</a>
+        <a href="" id="cuts-link" class="btn btn-light" title="Upload cuts for client review">Cuts</a>
+        <button class="btn btn-light" type="button" onclick="shareStoryboard()">Share</button>
+        <div class="dropdown">
+            <button class="btn btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Export</button>
             <ul class="dropdown-menu dropdown-menu-end">
-                <li><a class="dropdown-item owner-only" href="#" id="edit-project-item" onclick="editStoryboard()"><i class="bi bi-pencil"></i> Edit Details</a></li>
-                <li><a class="dropdown-item" href="#" onclick="shareStoryboard()"><i class="bi bi-share"></i> Share</a></li>
-                <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Export to Final Cut Pro</a></li>
-                <li><a class="dropdown-item" href="#" onclick="exportJSON()"><i class="bi bi-filetype-json"></i> Export to JSON</a></li>
-                <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item owner-only" href="#" id="archive-project-item" onclick="toggleArchiveStoryboard()"><i class="bi bi-archive"></i> <span>Archive</span></a></li>
-                <li><a class="dropdown-item text-danger owner-only" href="#" id="delete-project-item" onclick="deleteStoryboard()"><i class="bi bi-trash"></i> Delete</a></li>
+                <li><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Final Cut Pro</a></li>
+                <li><a class="dropdown-item" href="#" onclick="exportJSON()"><i class="bi bi-filetype-json"></i> JSON</a></li>
             </ul>
         </div>
     </div>
+    <div class="dropdown">
+        <button class="btn btn-light bar-more" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="More" aria-label="More">
+            <i class="bi bi-three-dots"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <!-- Narrow windows: the tools that do not fit on the bar -->
+            <li class="bar-more-narrow"><a class="dropdown-item" href="" id="teleprompter-link-narrow" target="_blank"><i class="bi bi-tv"></i> Teleprompter</a></li>
+            <li class="bar-more-narrow"><a class="dropdown-item" href="" id="cuts-link-narrow"><i class="bi bi-camera-reels"></i> Cuts</a></li>
+            <li class="bar-more-narrow"><a class="dropdown-item" href="#" onclick="shareStoryboard()"><i class="bi bi-share"></i> Share</a></li>
+            <li class="bar-more-narrow"><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Export to Final Cut Pro</a></li>
+            <li class="bar-more-narrow"><a class="dropdown-item" href="#" onclick="exportJSON()"><i class="bi bi-filetype-json"></i> Export to JSON</a></li>
+            <li class="bar-more-narrow owner-only"><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item owner-only" href="#" id="edit-project-item" onclick="editStoryboard()"><i class="bi bi-pencil"></i> Edit details</a></li>
+            <li><a class="dropdown-item owner-only" href="#" id="archive-project-item" onclick="toggleArchiveStoryboard()"><i class="bi bi-archive"></i> <span>Archive</span></a></li>
+            <li><a class="dropdown-item text-danger owner-only" href="#" id="delete-project-item" onclick="deleteStoryboard()"><i class="bi bi-trash"></i> Delete</a></li>
+        </ul>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="workspace" id="workspace" data-view="storyboard">
+<!-- Narrow windows show one view at a time, chosen here -->
+<div class="workspace-views" role="tablist" aria-label="View">
+    <button type="button" class="workspace-view-tab" role="tab" data-view="script" aria-selected="false" onclick="showWorkspaceView('script')">Script</button>
+    <button type="button" class="workspace-view-tab" role="tab" data-view="storyboard" aria-selected="true" onclick="showWorkspaceView('storyboard')">Storyboard</button>
+    <button type="button" class="workspace-view-tab" role="tab" data-view="timeline" aria-selected="false" onclick="showWorkspaceView('timeline')">Timeline</button>
+    <button type="button" class="workspace-view-tab" role="tab" data-view="panels" aria-selected="false" onclick="showWorkspaceView('panels')">Panels</button>
 </div>
 
-<!-- Timeline -->
-<div id="mini-timeline" class="mini-timeline" style="display: flex;">
+<!-- Timeline: a slim strip that can be hidden -->
+<div id="mini-timeline" class="mini-timeline">
     <div class="timeline-container" id="timeline-container">
         <div class="timeline-ruler" id="timeline-ruler">
             <!-- Time markers populated via JS -->
@@ -54,20 +86,33 @@
         </div>
     </div>
     <div class="timeline-controls">
-        <span id="timeline-total-duration" class="text-muted small">0:00</span>
-        <button class="btn btn-sm btn-outline-secondary" onclick="timelineZoom(-1)" title="Zoom out"><i class="bi bi-dash"></i></button>
-        <button class="btn btn-sm btn-outline-secondary" onclick="timelineZoom('fit')" title="Fit all to width"><i class="bi bi-arrows-angle-expand"></i></button>
-        <button class="btn btn-sm btn-outline-secondary" onclick="timelineZoom('reset')" title="Readable zoom"><i class="bi bi-arrow-counterclockwise"></i></button>
-        <button class="btn btn-sm btn-outline-secondary" onclick="timelineZoom(1)" title="Zoom in"><i class="bi bi-plus"></i></button>
+        <span class="timeline-total" id="timeline-total-duration">0:00</span>
+        <button class="btn btn-light" onclick="timelineZoom(-1)" title="Zoom out" aria-label="Zoom out"><i class="bi bi-dash"></i></button>
+        <button class="btn btn-light" onclick="timelineZoom('fit')" title="Fit all to width">Fit</button>
+        <button class="btn btn-light" onclick="timelineZoom('reset')" title="Readable zoom" aria-label="Readable zoom"><i class="bi bi-arrow-counterclockwise"></i></button>
+        <button class="btn btn-light" onclick="timelineZoom(1)" title="Zoom in" aria-label="Zoom in"><i class="bi bi-plus"></i></button>
+        <button class="btn btn-light timeline-hide" onclick="toggleTimeline()" title="Hide the timeline" aria-label="Hide the timeline"><i class="bi bi-chevron-up"></i></button>
     </div>
 </div>
 
 <!-- Split Pane Layout -->
 <div class="split-pane-container">
-    <!-- Left Pane: Markdown Editor -->
+    <!-- Left pane: the script -->
     <div class="editor-pane">
         <div class="editor-header">
-            <h6 class="mb-0"><i class="bi bi-code-slash"></i> Markdown Editor</h6>
+            <h2 class="panel-title">Script</h2>
+            <div class="dropdown">
+                <button class="btn btn-light" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="How to write the script" aria-label="How to write the script">
+                    <i class="bi bi-question-circle"></i>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end script-help">
+                    <p><code>### INT. PLACE - DAY</code> starts a scene.</p>
+                    <p><code>! WIDE SHOT</code> starts a shot and <code>## Title</code> names it.</p>
+                    <p><code>@NAME</code> is who speaks next, and <code>(to camera)</code> is how.</p>
+                    <p>Type <code>/</code> on an empty line to pick from a menu.</p>
+                    <p class="mb-0">A missing <code>! SHOT</code> after a scene heading is added for you.</p>
+                </div>
+            </div>
         </div>
         <div class="editor-content">
             <div class="editor-highlight-wrapper">
@@ -75,31 +120,40 @@
                 <textarea id="markdown-editor" class="form-control font-monospace" placeholder="### INT. KITCHEN - DAY&#10;&#10;! WIDE SHOT&#10;&#10;@KEV&#10;Hello there." spellcheck="false"></textarea>
             </div>
         </div>
-        <div class="editor-footer">
-            <small class="text-muted">
-                <code>### INT. PLACE - DAY</code> starts a scene, <code>! WIDE SHOT</code> a shot and <code>## Title</code> names it.
-                A missing <code>! SHOT</code> after a scene heading is added for you.
-            </small>
+        <!-- Counts, or the first warning or error from the script -->
+        <div id="status-bar" class="status-bar" role="status" aria-live="polite">
+            <span id="status-bar-text" class="status-bar-text"></span>
         </div>
     </div>
 
     <!-- Resizable Divider -->
     <div class="pane-divider" id="pane-divider"></div>
 
+    <!-- Phones: the storyboard is a pull-up sheet, and this is its bar (#233) -->
+    <div class="sheet-bar" id="sheet-bar">
+        <button type="button" class="sheet-grip" id="sheet-grip" role="slider" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="78" aria-valuenow="45" onclick="stepSheet()" title="Drag to resize, or tap to step between minimised, half and full" aria-label="Resize the storyboard sheet">
+            <span aria-hidden="true"></span>
+        </button>
+        <div class="sheet-tabs" role="tablist" aria-label="Sheet">
+            <button type="button" class="sheet-tab" role="tab" data-view="storyboard" aria-selected="true" onclick="showSheetTab('storyboard')">Storyboard</button>
+            <button type="button" class="sheet-tab" role="tab" data-view="panels" aria-selected="false" onclick="showSheetTab('panels')">Panels</button>
+        </div>
+        <button type="button" class="btn btn-light sheet-action" id="sheet-timeline-btn" aria-pressed="false" onclick="toggleSheetTimeline()" title="Show or hide the timeline" aria-label="Show or hide the timeline"><i class="bi bi-toggles2"></i></button>
+        <button type="button" class="btn btn-light sheet-action sheet-add-scene editor-only" onclick="raiseSheetIfFolded(); addSceneFromButton()" title="Add scene" aria-label="Add scene"><i class="bi bi-plus-lg"></i></button>
+    </div>
+
     <!-- Right Pane: Visual Cards (Swimlane View) -->
     <div class="cards-pane">
         <div class="editor-header">
-            <h6 class="mb-0"><i class="bi bi-grid-3x3"></i> Storyboard</h6>
-            <div class="d-flex gap-2">
-                <button class="btn btn-sm btn-outline-primary editor-only" onclick="addSceneFromButton()">
-                    <i class="bi bi-plus-circle"></i> Add Scene
-                </button>
-            </div>
+            <h2 class="panel-title">Storyboard</h2>
+            <button class="btn btn-primary editor-only" onclick="addSceneFromButton()">
+                <i class="bi bi-plus-lg"></i> Add scene
+            </button>
         </div>
 
         <div id="cards-loading" class="text-center my-5">
             <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Loading storyboard...</span>
+                <span class="visually-hidden">Loading the project…</span>
             </div>
         </div>
 
@@ -109,9 +163,9 @@
 
         <div id="cards-empty" class="text-center my-5" style="display: none;">
             <i class="bi bi-grid" style="font-size: 3rem; color: #ccc;"></i>
-            <p class="text-muted mt-3">No scenes yet. Add your first scene!</p>
-            <button class="btn btn-primary btn-sm editor-only" onclick="addSceneFromButton()">
-                <i class="bi bi-plus-circle"></i> Add Scene
+            <p class="text-muted mt-3">No scenes yet. Add one to start.</p>
+            <button class="btn btn-light editor-only" onclick="addSceneFromButton()">
+                <i class="bi bi-plus-lg"></i> Add scene
             </button>
         </div>
     </div>
@@ -123,12 +177,12 @@
             <!-- Characters tab -->
             <section class="sidebar-tab-panel" id="characters-pane" role="tabpanel" aria-labelledby="sidebar-tab-characters" hidden>
                 <div class="editor-header">
-                    <h6 class="mb-0"><i class="bi bi-people"></i> Characters</h6>
+                    <h2 class="panel-title">Characters</h2>
                     <div class="d-flex gap-1">
-                        <button class="btn btn-sm btn-outline-secondary editor-only" onclick="harvestCharacters()" title="Find @mentions in markdown">
+                        <button class="btn btn-light editor-only" onclick="harvestCharacters()" title="Find @mentions in markdown" aria-label="Find @mentions in markdown">
                             <i class="bi bi-search"></i>
                         </button>
-                        <button class="btn btn-sm btn-outline-primary editor-only" onclick="showAddCharacterForm()">
+                        <button class="btn btn-light editor-only" onclick="showAddCharacterForm()" title="Add a character" aria-label="Add a character">
                             <i class="bi bi-plus-circle"></i>
                         </button>
                     </div>
@@ -144,8 +198,8 @@
                             <textarea class="form-control form-control-sm" id="new-character-description" rows="2" placeholder="Description (optional)"></textarea>
                         </div>
                         <div class="d-flex gap-2">
-                            <button type="submit" class="btn btn-sm btn-primary">Save</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="hideAddCharacterForm()">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Save</button>
+                            <button type="button" class="btn btn-light" onclick="hideAddCharacterForm()">Cancel</button>
                         </div>
                     </form>
                 </div>
@@ -164,12 +218,12 @@
             <!-- Script PDF tab -->
             <section class="sidebar-tab-panel" id="script-pane" role="tabpanel" aria-labelledby="sidebar-tab-script" hidden>
                 <div class="editor-header">
-                    <h6 class="mb-0"><i class="bi bi-file-pdf"></i> Script PDF</h6>
+                    <h2 class="panel-title">Script PDF</h2>
                     <div class="d-flex gap-1">
-                        <button class="btn btn-sm btn-outline-primary" onclick="renderScript()" id="render-script-btn">
+                        <button class="btn btn-light" onclick="renderScript()" id="render-script-btn">
                             <i class="bi bi-arrow-clockwise"></i> Render
                         </button>
-                        <button class="btn btn-sm btn-outline-secondary" onclick="downloadScript()" id="download-script-btn" disabled>
+                        <button class="btn btn-light" onclick="downloadScript()" id="download-script-btn" title="Download the script" aria-label="Download the script" disabled>
                             <i class="bi bi-download"></i>
                         </button>
                     </div>
@@ -177,15 +231,15 @@
 
                 <div id="script-loading" class="text-center my-5" style="display: none;">
                     <div class="spinner-border text-primary" role="status">
-                        <span class="visually-hidden">Rendering script...</span>
+                        <span class="visually-hidden">Rendering the script…</span>
                     </div>
-                    <p class="text-muted mt-2 small">Rendering PDF...</p>
+                    <p class="text-muted mt-2 small">Rendering the PDF…</p>
                 </div>
 
                 <div id="script-container" class="script-container">
                     <div id="script-empty" class="text-center my-4 px-3">
                         <i class="bi bi-file-earmark-pdf" style="font-size: 2rem; color: #ccc;"></i>
-                        <p class="text-muted mt-2 mb-0 small">Click "Render" to generate PDF</p>
+                        <p class="text-muted mt-2 mb-0 small">No PDF yet. Render the script to make one.</p>
                     </div>
                     <iframe id="script-pdf-frame" class="script-pdf-frame" style="display: none;"></iframe>
                 </div>
@@ -194,9 +248,9 @@
             <!-- Lists tab -->
             <section class="sidebar-tab-panel" id="lists-pane" role="tabpanel" aria-labelledby="sidebar-tab-lists" hidden>
                 <div class="editor-header">
-                    <h6 class="mb-0"><i class="bi bi-list-check"></i> Production Lists</h6>
+                    <h2 class="panel-title">Production lists</h2>
                     <div class="d-flex gap-1">
-                        <button class="btn btn-sm btn-outline-secondary" onclick="downloadCurrentList()" id="download-list-btn" disabled>
+                        <button class="btn btn-light" onclick="downloadCurrentList()" id="download-list-btn" disabled>
                             <i class="bi bi-download"></i> CSV
                         </button>
                     </div>
@@ -205,24 +259,24 @@
                 <!-- List Type Selector -->
                 <div class="p-2 border-bottom">
                     <select class="form-select form-select-sm" id="list-type-select" onchange="loadSelectedList()">
-                        <option value="">Select a list...</option>
-                        <option value="shots">Shot List</option>
-                        <option value="callsheet">Call Sheet</option>
-                        <option value="props">Props List</option>
+                        <option value="">Choose a list…</option>
+                        <option value="shots">Shot list</option>
+                        <option value="callsheet">Call sheet</option>
+                        <option value="props">Props list</option>
                         <option value="locations">Locations</option>
                     </select>
                 </div>
 
                 <div id="lists-loading" class="text-center my-5" style="display: none;">
                     <div class="spinner-border text-primary" role="status">
-                        <span class="visually-hidden">Loading...</span>
+                        <span class="visually-hidden">Loading…</span>
                     </div>
                 </div>
 
                 <div id="lists-content" class="lists-content">
                     <div id="lists-empty" class="text-center my-4 px-3">
                         <i class="bi bi-list-ul" style="font-size: 2rem; color: #ccc;"></i>
-                        <p class="text-muted mt-2 mb-0 small">Select a list type above</p>
+                        <p class="text-muted mt-2 mb-0 small">Choose a list above</p>
                     </div>
                 </div>
             </section>
@@ -230,10 +284,10 @@
             <!-- Notes tab -->
             <section class="sidebar-tab-panel" id="notes-pane" role="tabpanel" aria-labelledby="sidebar-tab-notes" hidden>
                 <div class="editor-header">
-                    <h6 class="mb-0"><i class="bi bi-journal-text"></i> Notes</h6>
+                    <h2 class="panel-title">Notes</h2>
                 </div>
                 <div class="notes-body">
-                    <textarea class="form-control font-monospace" id="notes-textarea" rows="10" placeholder="Add notes here...&#10;&#10;Notes are stored as // Note: lines in your markdown and persist with your script."></textarea>
+                    <textarea class="form-control font-monospace" id="notes-textarea" rows="10" placeholder="Notes for this project. They are saved in the script as // Note: lines."></textarea>
                 </div>
                 <div class="notes-footer">
                     <small class="text-muted">
@@ -245,7 +299,7 @@
             <!-- Comments tab -->
             <section class="sidebar-tab-panel" id="comments-pane" role="tabpanel" aria-labelledby="sidebar-tab-comments" hidden>
                 <div class="editor-header">
-                    <h6 class="mb-0"><i class="bi bi-chat-dots"></i> Comments</h6>
+                    <h2 class="panel-title">Comments</h2>
                     <div class="form-check form-switch small mb-0" id="comments-show-resolved" hidden>
                         <input class="form-check-input" type="checkbox" id="comments-show-resolved-input" onchange="toggleResolvedComments(this.checked)">
                         <label class="form-check-label" for="comments-show-resolved-input" id="comments-show-resolved-label">Show resolved</label>
@@ -268,8 +322,8 @@
                 <div class="comments-input">
                     <div id="comment-pin" class="comment-pin" aria-live="polite"></div>
                     <form id="comment-form" class="d-flex gap-2 align-items-end">
-                        <textarea class="form-control form-control-sm" id="new-comment-content" rows="1" placeholder="Write a comment..." required></textarea>
-                        <button type="submit" class="btn btn-sm btn-primary">
+                        <textarea class="form-control form-control-sm" id="new-comment-content" rows="1" placeholder="Write a comment" required></textarea>
+                        <button type="submit" class="btn btn-primary" title="Send comment" aria-label="Send comment">
                             <i class="bi bi-send-fill"></i>
                         </button>
                     </form>
@@ -278,21 +332,18 @@
         </div>
         <nav class="sidebar-tabs" aria-label="Sidebar">
             <div class="sidebar-tablist" role="tablist" aria-orientation="vertical">
-                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-characters" data-tab="characters" aria-controls="characters-pane" aria-selected="false" title="Characters (Alt+1)" onclick="openSidebarTab('characters', { toggle: true })"><i class="bi bi-people"></i><span class="visually-hidden">Characters</span></button>
-                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-script" data-tab="script" aria-controls="script-pane" aria-selected="false" title="Script (Alt+2)" onclick="openSidebarTab('script', { toggle: true })"><i class="bi bi-file-pdf"></i><span class="visually-hidden">Script</span></button>
-                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-lists" data-tab="lists" aria-controls="lists-pane" aria-selected="false" title="Lists (Alt+3)" onclick="openSidebarTab('lists', { toggle: true })"><i class="bi bi-list-check"></i><span class="visually-hidden">Lists</span></button>
-                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-notes" data-tab="notes" aria-controls="notes-pane" aria-selected="false" title="Notes (Alt+4)" onclick="openSidebarTab('notes', { toggle: true })"><i class="bi bi-journal-text"></i><span class="visually-hidden">Notes</span></button>
-                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-comments" data-tab="comments" aria-controls="comments-pane" aria-selected="false" title="Comments (Alt+5)" onclick="openSidebarTab('comments', { toggle: true })"><i class="bi bi-chat-dots"></i><span class="visually-hidden">Comments</span></button>
+                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-characters" data-tab="characters" aria-controls="characters-pane" aria-selected="false" title="Characters (Alt+1)" onclick="openSidebarTab('characters', { toggle: true })"><i class="bi bi-people"></i><span class="sidebar-tab-label">Characters</span></button>
+                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-script" data-tab="script" aria-controls="script-pane" aria-selected="false" title="Script (Alt+2)" onclick="openSidebarTab('script', { toggle: true })"><i class="bi bi-file-pdf"></i><span class="sidebar-tab-label">PDF</span></button>
+                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-lists" data-tab="lists" aria-controls="lists-pane" aria-selected="false" title="Lists (Alt+3)" onclick="openSidebarTab('lists', { toggle: true })"><i class="bi bi-list-check"></i><span class="sidebar-tab-label">Lists</span></button>
+                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-notes" data-tab="notes" aria-controls="notes-pane" aria-selected="false" title="Notes (Alt+4)" onclick="openSidebarTab('notes', { toggle: true })"><i class="bi bi-journal-text"></i><span class="sidebar-tab-label">Notes</span></button>
+                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-comments" data-tab="comments" aria-controls="comments-pane" aria-selected="false" title="Comments (Alt+5)" onclick="openSidebarTab('comments', { toggle: true })"><i class="bi bi-chat-dots"></i><span class="sidebar-tab-label">Comments</span></button>
             </div>
             <span class="sidebar-tabs-spacer"></span>
-            <button type="button" class="sidebar-tab" id="sidebar-maximise-btn" title="Maximise panel" aria-pressed="false" onclick="toggleSidebarMaximise()"><i class="bi bi-arrows-fullscreen"></i><span class="visually-hidden">Maximise panel</span></button>
+            <button type="button" class="sidebar-tab" id="sidebar-maximise-btn" title="Maximise panel" aria-pressed="false" onclick="toggleSidebarMaximise()"><i class="bi bi-arrows-fullscreen"></i><span class="sidebar-tab-label">Maximise</span></button>
         </nav>
     </aside>
 </div>
 
-<!-- Status Bar -->
-<div id="status-bar" class="status-bar">
-    <span id="status-bar-text" class="status-bar-text"></span>
 </div>
 
 <!-- Card Quick Edit Modal -->
@@ -300,8 +351,8 @@
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Edit Card Details</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title">Edit shot</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form id="card-editor-form">
                 <div class="modal-body">
@@ -326,13 +377,13 @@
 
                             <div class="row">
                                 <div class="col-md-6 mb-3">
-                                    <label for="card-shot-type" class="form-label">Shot Type</label>
+                                    <label for="card-shot-type" class="form-label">Shot type</label>
                                     <select class="form-select" id="card-shot-type">
                                         <option value="">-- Select --</option>
                                     </select>
                                 </div>
                                 <div class="col-md-6 mb-3">
-                                    <label for="card-camera" class="form-label">Camera Direction</label>
+                                    <label for="card-camera" class="form-label">Camera direction</label>
                                     <input type="text" class="form-control" id="card-camera" name="camera_direction" placeholder="e.g., WIDE SHOT, CU, OTS">
                                 </div>
                             </div>
@@ -345,12 +396,12 @@
 
                         <!-- Right column: thumbnail preview -->
                         <div class="col-md-4">
-                            <label class="form-label">Thumbnail Preview
+                            <label class="form-label">Thumbnail preview
                                 <span id="thumbnail-custom-badge" class="badge text-bg-secondary ms-1 d-none">Custom</span>
                             </label>
                             <div class="card-thumbnail-preview thumbnail-editor">
                                 <img id="card-thumbnail-preview" src="/api/placeholders/image" alt="Shot preview">
-                                <button type="button" id="thumbnail-edit-btn" class="btn btn-sm btn-light thumbnail-edit-btn"
+                                <button type="button" id="thumbnail-edit-btn" class="btn btn-light thumbnail-edit-btn"
                                         onclick="openThumbnailPanel()" aria-controls="thumbnail-panel" aria-expanded="false">
                                     <i class="bi bi-sliders"></i> Edit
                                 </button>
@@ -360,7 +411,7 @@
 
                     <div class="mb-3">
                         <label for="card-content" class="form-label">Script (Markdown)</label>
-                        <textarea class="form-control font-monospace" id="card-content" name="markdown_content" rows="6" placeholder="Scene content, dialogue, action descriptions..."></textarea>
+                        <textarea class="form-control font-monospace" id="card-content" name="markdown_content" rows="6" placeholder="Action, dialogue and description"></textarea>
                         <div class="form-text">Use markdown formatting. @character for character mentions.</div>
                     </div>
                 </div>
@@ -375,12 +426,12 @@
                     </div>
                     <div id="thumbnail-controls" class="thumbnail-panel-body"></div>
                     <div class="thumbnail-panel-footer">
-                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="resetThumbnail()">Reset to shot type</button>
-                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="clearThumbnail()">Use camera direction</button>
+                        <button type="button" class="btn btn-light" onclick="resetThumbnail()">Reset to shot type</button>
+                        <button type="button" class="btn btn-outline-danger" onclick="clearThumbnail()">Use camera direction</button>
                     </div>
                 </aside>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
                     <button type="button" class="btn btn-danger" id="delete-card-btn" onclick="deleteCard()" style="display: none;">Delete</button>
                     <button type="submit" class="btn btn-primary">Save</button>
                 </div>
@@ -393,8 +444,8 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Edit Character</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h5 class="modal-title">Edit character</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form id="character-editor-form" onsubmit="updateCharacter(event)">
                 <div class="modal-body">
@@ -407,16 +458,16 @@
 
                     <div class="mb-3">
                         <label for="edit-character-description" class="form-label">Description</label>
-                        <textarea class="form-control" id="edit-character-description" rows="3" placeholder="Physical appearance, personality, role in story..."></textarea>
+                        <textarea class="form-control" id="edit-character-description" rows="3" placeholder="Appearance, personality, part in the story"></textarea>
                     </div>
 
                     <div class="mb-3">
                         <label for="edit-character-notes" class="form-label">Notes</label>
-                        <textarea class="form-control" id="edit-character-notes" rows="2" placeholder="Additional notes..."></textarea>
+                        <textarea class="form-control" id="edit-character-notes" rows="2" placeholder="Notes"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
                     <button type="button" class="btn btn-danger" onclick="deleteCharacter()">Delete</button>
                     <button type="submit" class="btn btn-primary">Save</button>
                 </div>
@@ -431,11 +482,11 @@
 
 {% block extra_js %}
 <!-- Marked.js for Markdown rendering -->
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
 <!-- DOMPurify to sanitize rendered Markdown -->
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.4.16/dist/purify.min.js"></script>
 <!-- Sortable.js for drag-and-drop -->
-<script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
 
 <script src="{{ url_for('static', path='/js/project_actions.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/share_dialog.js') }}?v={{ app_version }}"></script>
@@ -443,5 +494,6 @@
 <script src="{{ url_for('static', path='/js/sidebar.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/slash_menu.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/comment_pins.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/storyboard_sheet.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/storyboard_detail.js') }}?v={{ app_version }}"></script>
 {% endblock %}

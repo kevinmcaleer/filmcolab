@@ -67,10 +67,10 @@ describe('Share dialog', () => {
         ({ window } = await loadStoryboardPage());
         api = new FakeShareApi(me);
         shown = [];
-        window.bootstrap = { Modal: { getOrCreateInstance: (el) => ({ show: () => shown.push(el.id) }) } };
+        window.bootstrap = { Modal: { getOrCreateInstance: (el) => ({ show: () => shown.push(el.id), hide: () => {} }) } };
         window.localStorage.setItem('current_user', JSON.stringify({ username: me }));
         window.apiRequest = (endpoint, options) => api.request(endpoint, options);
-        window.confirm = () => true;
+        window.askConfirm = async () => true;
         window.eval(`storyboard = ${JSON.stringify({ id: STORYBOARD_ID, title: 'Robot build', role })}`);
         await window.shareStoryboard();
     }

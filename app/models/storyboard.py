@@ -1,7 +1,7 @@
 """
 Storyboard and collaboration models.
 """
-from sqlalchemy import UniqueConstraint, Boolean, Column, Integer, String, DateTime, Text, Enum, ForeignKey
+from sqlalchemy import UniqueConstraint, Boolean, Column, Date, Integer, JSON, String, DateTime, Text, Enum, ForeignKey
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
@@ -34,6 +34,14 @@ class Storyboard(Base):
     # The owner's folder on the project chooser; NULL means the root
     folder_id = Column(Integer, ForeignKey("project_folders.id", ondelete="SET NULL"), nullable=True, index=True)
 
+    # What kind of video it is, so videos can be grouped and compared (all optional)
+    video_format = Column(String(20), nullable=True)  # VideoFormat in app/api/storyboard_schemas.py
+    series = Column(String(120), nullable=True)
+    tags = Column(JSON, nullable=True)  # list of topic tags
+    target_seconds = Column(Integer, nullable=True)
+    hook_style = Column(String(120), nullable=True)
+    target_publish_date = Column(Date, nullable=True)
+
     # Relationships
     owner = relationship("User", back_populates="storyboards")
     collaborators = relationship("StoryboardCollaborator", back_populates="storyboard", cascade="all, delete-orphan")
@@ -44,6 +52,7 @@ class Storyboard(Base):
     comments = relationship("Comment", back_populates="storyboard", cascade="all, delete-orphan")
     teleprompter_pairings = relationship("TeleprompterPairing", back_populates="storyboard", cascade="all, delete-orphan")
     invitations = relationship("StoryboardInvitation", back_populates="storyboard", cascade="all, delete-orphan")
+    cuts = relationship("Cut", back_populates="storyboard", cascade="all, delete-orphan")
 
 
 class StoryboardCollaborator(Base):

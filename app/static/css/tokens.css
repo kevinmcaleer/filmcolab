@@ -1,0 +1,335 @@
+/* FilmColab — generated from design/tokens.json by scripts/build_tokens.py. Do not edit by hand. */
+:root {
+  --fc-font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --fc-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Between packed toolbar buttons. */
+  --fc-space-1: 2px;
+  /* Between a label and its field. */
+  --fc-space-2: 4px;
+  /* Between an icon and its label. */
+  --fc-space-3: 6px;
+  /* Between cards and between buttons in a row. */
+  --fc-space-4: 8px;
+  /* Inside a compact card. */
+  --fc-space-5: 10px;
+  /* Panel and card padding. */
+  --fc-space-6: 12px;
+  /* Sides of a primary button. */
+  --fc-space-7: 14px;
+  /* Page padding and between sections. */
+  --fc-space-8: 16px;
+  /* Height of every button, input, select and row. */
+  --fc-control: 32px;
+  /* Height of the top bar. */
+  --fc-bar-height: 46px;
+  /* Controls and rows. */
+  --fc-radius-sm: 6px;
+  /* Cards, menus and dialogs. */
+  --fc-radius-md: 8px;
+  /* Floating panels and popovers. */
+  --fc-radius-lg: 10px;
+  /* The editor frame and drop zones. */
+  --fc-radius-xl: 12px;
+  /* Badges and labels. */
+  --fc-radius-pill: 999px;
+  /* A maximised side panel and sticky bars, over the page. */
+  --fc-layer-panel: 100;
+  /* A card being dragged and the teleprompter's control bar. */
+  --fc-layer-float: 1000;
+  /* A full-screen overlay, such as the teleprompter's phone display. */
+  --fc-layer-overlay: 1002;
+  /* Menus and cards that must sit above a dialog: the slash menu, the What's new card. */
+  --fc-layer-menu: 1080;
+  /* Toasts, above dialogs and menus. */
+  --fc-layer-toast: 1090;
+  /* A dialog that must cover everything, such as phone pairing. */
+  --fc-layer-top: 1100;
+  /* The base for chrome: buttons, rows, menu items, inputs. */
+  --fc-type-ui-size: 13px;
+  --fc-type-ui-line: 1.35;
+  --fc-type-ui-weight: 400;
+  /* Primary buttons, the project name, a selected row, a shot card's title. */
+  --fc-type-ui-strong-size: 13px;
+  --fc-type-ui-strong-line: 1.35;
+  --fc-type-ui-strong-weight: 600;
+  /* Headings of a panel or dialog. */
+  --fc-type-panel-title-size: 14px;
+  --fc-type-panel-title-line: 1.35;
+  --fc-type-panel-title-weight: 600;
+  /* Notes, hints, a shot card's text, status. */
+  --fc-type-small-size: 12px;
+  --fc-type-small-line: 1.35;
+  --fc-type-small-weight: 400;
+  /* Sub-headings inside a panel, in `muted`. */
+  --fc-type-small-strong-size: 12px;
+  --fc-type-small-strong-line: 1.35;
+  --fc-type-small-strong-weight: 600;
+  /* Durations, counts, rail labels. Nothing is smaller. */
+  --fc-type-micro-size: 11px;
+  --fc-type-micro-line: 1.3;
+  --fc-type-micro-weight: 400;
+  /* Small badges and timeline labels. */
+  --fc-type-micro-strong-size: 11px;
+  --fc-type-micro-strong-line: 1.3;
+  --fc-type-micro-strong-weight: 600;
+  /* The heading of a page outside the editor. */
+  --fc-type-page-title-size: 20px;
+  --fc-type-page-title-line: 1.25;
+  --fc-type-page-title-weight: 600;
+  /* Text on pages outside the editor, at most 65 characters a line. */
+  --fc-type-page-body-size: 15px;
+  --fc-type-page-body-line: 1.5;
+  --fc-type-page-body-weight: 400;
+  /* The script editor's text. */
+  --fc-type-script-size: 14px;
+  --fc-type-script-line: 1.6;
+  --fc-type-script-weight: 400;
+}
+:root, [data-theme="light"] {
+  color-scheme: light;
+  /* The one brand hue: the primary button of a view, a pressed toggle's text, the selected row, links and the focus ring. */
+  --fc-color-accent: #7c3aed;
+  --fc-rgb-accent: 124, 58, 237;
+  /* Fill of a pressed toggle, a selected row or folder, and the current line in the script editor. */
+  --fc-color-accent-soft: #f1eafe;
+  --fc-rgb-accent-soft: 241, 234, 254;
+  /* Text and icons on an `accent` fill. */
+  --fc-color-on-accent: #ffffff;
+  --fc-rgb-on-accent: 255, 255, 255;
+  /* All UI text and icons on `bar`, `rail`, `stage` and `hover`. */
+  --fc-color-ink: #1f2328;
+  --fc-rgb-ink: 31, 35, 40;
+  /* Secondary text: notes, hints, field labels, counts, durations, status. */
+  --fc-color-muted: #5f6670;
+  --fc-rgb-muted: 95, 102, 112;
+  /* Every 1px border and separator: bars, panels, cards, inputs, menus. */
+  --fc-color-line: #dde1e6;
+  --fc-rgb-line: 221, 225, 230;
+  /* The top bar, cards, menus, dialogs, inputs and the script editor's surface. */
+  --fc-color-bar: #ffffff;
+  --fc-rgb-bar: 255, 255, 255;
+  /* Side panels, panel heads, the folder list and the timeline's track. */
+  --fc-color-rail: #f6f7f9;
+  --fc-rgb-rail: 246, 247, 249;
+  /* The ground behind cards and panes: page background and the shots pane. */
+  --fc-color-stage: #e9ebef;
+  --fc-rgb-stage: 233, 235, 239;
+  /* Hover fill of buttons, rows and menu items. */
+  --fc-color-hover: #eef0f3;
+  --fc-rgb-hover: 238, 240, 243;
+  /* Error text, a script error's underline and Delete. */
+  --fc-color-danger: #c92a2a;
+  --fc-rgb-danger: 201, 42, 42;
+  /* Out-of-date and limit marks on `bar`. */
+  --fc-color-warn: #b45309;
+  --fc-rgb-warn: 180, 83, 9;
+  /* Fill of a warning banner; its text is `warn-ink`. */
+  --fc-color-warn-soft: #fff7e6;
+  --fc-rgb-warn-soft: 255, 247, 230;
+  /* Text on `warn-soft`. */
+  --fc-color-warn-ink: #8a5300;
+  --fc-rgb-warn-ink: 138, 83, 0;
+  /* Card and row buttons that stay quiet until pointed at. */
+  --fc-color-quiet-icon: #c3c7cd;
+  --fc-rgb-quiet-icon: 195, 199, 205;
+  /* Background of a shot's picture while it has none. */
+  --fc-color-thumb-bg: #f1f1f1;
+  --fc-rgb-thumb-bg: 241, 241, 241;
+  /* The placeholder icon on `thumb-bg`. */
+  --fc-color-thumb-ink: #9aa0a6;
+  --fc-rgb-thumb-ink: 154, 160, 166;
+  /* The overlay behind a dialog. */
+  --fc-color-scrim: #14161a73;
+  /* Success and Live status text on `bar` and `rail`, always with a word or an icon. */
+  --fc-color-ok: #237a2e;
+  --fc-rgb-ok: 35, 122, 46;
+  /* Scene colour 1 of 8: its timeline block, scene marker and the tint behind its shots. Text on it is `on-scene`. The same in every theme, so a scene keeps its colour. */
+  --fc-color-scene-1: #2563b0;
+  --fc-rgb-scene-1: 37, 99, 176;
+  /* Scene colour 2 of 8: its timeline block, scene marker and the tint behind its shots. Text on it is `on-scene`. The same in every theme, so a scene keeps its colour. */
+  --fc-color-scene-2: #1f7a4d;
+  --fc-rgb-scene-2: 31, 122, 77;
+  /* Scene colour 3 of 8: its timeline block, scene marker and the tint behind its shots. Text on it is `on-scene`. The same in every theme, so a scene keeps its colour. */
+  --fc-color-scene-3: #a3540f;
+  --fc-rgb-scene-3: 163, 84, 15;
+  /* Scene colour 4 of 8: its timeline block, scene marker and the tint behind its shots. Text on it is `on-scene`. The same in every theme, so a scene keeps its colour. */
+  --fc-color-scene-4: #a83279;
+  --fc-rgb-scene-4: 168, 50, 121;
+  /* Scene colour 5 of 8: its timeline block, scene marker and the tint behind its shots. Text on it is `on-scene`. The same in every theme, so a scene keeps its colour. */
+  --fc-color-scene-5: #0f7480;
+  --fc-rgb-scene-5: 15, 116, 128;
+  /* Scene colour 6 of 8: its timeline block, scene marker and the tint behind its shots. Text on it is `on-scene`. The same in every theme, so a scene keeps its colour. */
+  --fc-color-scene-6: #b23a3a;
+  --fc-rgb-scene-6: 178, 58, 58;
+  /* Scene colour 7 of 8: its timeline block, scene marker and the tint behind its shots. Text on it is `on-scene`. The same in every theme, so a scene keeps its colour. */
+  --fc-color-scene-7: #676b14;
+  --fc-rgb-scene-7: 103, 107, 20;
+  /* Scene colour 8 of 8: its timeline block, scene marker and the tint behind its shots. Text on it is `on-scene`. The same in every theme, so a scene keeps its colour. */
+  --fc-color-scene-8: #54608f;
+  --fc-rgb-scene-8: 84, 96, 143;
+  /* Text on any `scene-*` fill. */
+  --fc-color-on-scene: #ffffff;
+  --fc-rgb-on-scene: 255, 255, 255;
+  /* Script editor: a scene heading (### INT. KITCHEN - DAY), on `bar`. */
+  --fc-color-script-scene: #1a5fc4;
+  --fc-rgb-script-scene: 26, 95, 196;
+  /* Script editor: a shot line (! WIDE SHOT), on `bar`. */
+  --fc-color-script-shot: #b02a6b;
+  --fc-rgb-script-shot: 176, 42, 107;
+  /* Script editor: a shot's title (## Kettle boils), on `bar`. */
+  --fc-color-script-shot-title: #6d3fc0;
+  --fc-rgb-script-shot-title: 109, 63, 192;
+  /* Script editor: a character cue (@KEV), on `bar`. */
+  --fc-color-script-character: #8f4a00;
+  --fc-rgb-script-character: 143, 74, 0;
+  /* Script editor: comments and front matter (// Title: ...), on `bar`. */
+  --fc-color-script-comment: #5f6670;
+  --fc-rgb-script-comment: 95, 102, 112;
+  /* Script editor: a parenthetical under a character cue ((to camera)), on `bar`. */
+  --fc-color-script-parenthetical: #0b6a6a;
+  --fc-rgb-script-parenthetical: 11, 106, 106;
+  /* Script editor: a separator line (---), on `bar`. */
+  --fc-color-script-separator: #5f6670;
+  --fc-rgb-script-separator: 95, 102, 112;
+  /* Script editor: a line the script can't place, with a wavy underline, on `bar`. */
+  --fc-color-script-error: #c92a2a;
+  --fc-rgb-script-error: 201, 42, 42;
+  /* Script editor: fill behind selected text; the text on it is `ink`. */
+  --fc-color-script-selection: #d9c8fb;
+  --fc-rgb-script-selection: 217, 200, 251;
+  /* The timeline's playhead and the script line it is on. Never red: red means an error. */
+  --fc-color-playhead: #7c3aed;
+  --fc-rgb-playhead: 124, 58, 237;
+  /* The teleprompter's reading surface. Black in every theme. */
+  --fc-color-prompter-bg: #000000;
+  --fc-rgb-prompter-bg: 0, 0, 0;
+  /* The script on `prompter-bg`. */
+  --fc-color-prompter-ink: #ffffff;
+  --fc-rgb-prompter-ink: 255, 255, 255;
+  /* Parentheticals, key hints and labels on `prompter-bg`. */
+  --fc-color-prompter-muted: #a0a6b0;
+  --fc-rgb-prompter-muted: 160, 166, 176;
+  /* A character's name on `prompter-bg`. */
+  --fc-color-prompter-character: #ffd43b;
+  --fc-rgb-prompter-character: 255, 212, 59;
+  /* A scene heading on `prompter-bg`. */
+  --fc-color-prompter-scene: #87ceeb;
+  --fc-rgb-prompter-scene: 135, 206, 235;
+  /* The reading line across `prompter-bg`. */
+  --fc-color-prompter-cue: #f2c230;
+  --fc-rgb-prompter-cue: 242, 194, 48;
+  /* Borders of controls on `prompter-bg`. */
+  --fc-color-prompter-line: #343841;
+  --fc-rgb-prompter-line: 52, 56, 65;
+  /* A card or bar floating over the stage. */
+  --fc-shadow-float: 0 1px 3px rgba(0, 0, 0, 0.12);
+  /* Menus, popovers and toasts. */
+  --fc-shadow-pop: 0 8px 28px rgba(0, 0, 0, 0.16);
+  /* Dialogs. */
+  --fc-shadow-dialog: 0 10px 32px rgba(0, 0, 0, 0.2);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --fc-color-accent: #a78bfa;
+  --fc-rgb-accent: 167, 139, 250;
+  --fc-color-accent-soft: #2d2546;
+  --fc-rgb-accent-soft: 45, 37, 70;
+  --fc-color-on-accent: #15102a;
+  --fc-rgb-on-accent: 21, 16, 42;
+  --fc-color-ink: #e8eaee;
+  --fc-rgb-ink: 232, 234, 238;
+  --fc-color-muted: #a0a6b0;
+  --fc-rgb-muted: 160, 166, 176;
+  --fc-color-line: #343841;
+  --fc-rgb-line: 52, 56, 65;
+  --fc-color-bar: #1b1d22;
+  --fc-rgb-bar: 27, 29, 34;
+  --fc-color-rail: #16181c;
+  --fc-rgb-rail: 22, 24, 28;
+  --fc-color-stage: #101216;
+  --fc-rgb-stage: 16, 18, 22;
+  --fc-color-hover: #272a31;
+  --fc-rgb-hover: 39, 42, 49;
+  --fc-color-danger: #ff6b6b;
+  --fc-rgb-danger: 255, 107, 107;
+  --fc-color-warn: #ffc078;
+  --fc-rgb-warn: 255, 192, 120;
+  --fc-color-warn-soft: #3a2a10;
+  --fc-rgb-warn-soft: 58, 42, 16;
+  --fc-color-warn-ink: #ffd591;
+  --fc-rgb-warn-ink: 255, 213, 145;
+  --fc-color-quiet-icon: #4f545e;
+  --fc-rgb-quiet-icon: 79, 84, 94;
+  --fc-color-thumb-bg: #23262c;
+  --fc-rgb-thumb-bg: 35, 38, 44;
+  --fc-color-thumb-ink: #6b707a;
+  --fc-rgb-thumb-ink: 107, 112, 122;
+  --fc-color-scrim: #000000a6;
+  --fc-color-ok: #6fd47a;
+  --fc-rgb-ok: 111, 212, 122;
+  --fc-color-scene-1: #2563b0;
+  --fc-rgb-scene-1: 37, 99, 176;
+  --fc-color-scene-2: #1f7a4d;
+  --fc-rgb-scene-2: 31, 122, 77;
+  --fc-color-scene-3: #a3540f;
+  --fc-rgb-scene-3: 163, 84, 15;
+  --fc-color-scene-4: #a83279;
+  --fc-rgb-scene-4: 168, 50, 121;
+  --fc-color-scene-5: #0f7480;
+  --fc-rgb-scene-5: 15, 116, 128;
+  --fc-color-scene-6: #b23a3a;
+  --fc-rgb-scene-6: 178, 58, 58;
+  --fc-color-scene-7: #676b14;
+  --fc-rgb-scene-7: 103, 107, 20;
+  --fc-color-scene-8: #54608f;
+  --fc-rgb-scene-8: 84, 96, 143;
+  --fc-color-on-scene: #ffffff;
+  --fc-rgb-on-scene: 255, 255, 255;
+  --fc-color-script-scene: #7aa2ff;
+  --fc-rgb-script-scene: 122, 162, 255;
+  --fc-color-script-shot: #ff8fc0;
+  --fc-rgb-script-shot: 255, 143, 192;
+  --fc-color-script-shot-title: #b9a3ff;
+  --fc-rgb-script-shot-title: 185, 163, 255;
+  --fc-color-script-character: #ffb561;
+  --fc-rgb-script-character: 255, 181, 97;
+  --fc-color-script-comment: #a0a6b0;
+  --fc-rgb-script-comment: 160, 166, 176;
+  --fc-color-script-parenthetical: #6fd3cf;
+  --fc-rgb-script-parenthetical: 111, 211, 207;
+  --fc-color-script-separator: #a0a6b0;
+  --fc-rgb-script-separator: 160, 166, 176;
+  --fc-color-script-error: #ff6b6b;
+  --fc-rgb-script-error: 255, 107, 107;
+  --fc-color-script-selection: #4a3a7a;
+  --fc-rgb-script-selection: 74, 58, 122;
+  --fc-color-playhead: #a78bfa;
+  --fc-rgb-playhead: 167, 139, 250;
+  --fc-color-prompter-bg: #000000;
+  --fc-rgb-prompter-bg: 0, 0, 0;
+  --fc-color-prompter-ink: #ffffff;
+  --fc-rgb-prompter-ink: 255, 255, 255;
+  --fc-color-prompter-muted: #a0a6b0;
+  --fc-rgb-prompter-muted: 160, 166, 176;
+  --fc-color-prompter-character: #ffd43b;
+  --fc-rgb-prompter-character: 255, 212, 59;
+  --fc-color-prompter-scene: #87ceeb;
+  --fc-rgb-prompter-scene: 135, 206, 235;
+  --fc-color-prompter-cue: #f2c230;
+  --fc-rgb-prompter-cue: 242, 194, 48;
+  --fc-color-prompter-line: #343841;
+  --fc-rgb-prompter-line: 52, 56, 65;
+  --fc-shadow-float: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --fc-shadow-pop: 0 8px 28px rgba(0, 0, 0, 0.6);
+  --fc-shadow-dialog: 0 10px 32px rgba(0, 0, 0, 0.7);
+}
+.fc-type-ui { font-family: var(--fc-font-sans); font-size: var(--fc-type-ui-size); line-height: var(--fc-type-ui-line); font-weight: var(--fc-type-ui-weight); }
+.fc-type-ui-strong { font-family: var(--fc-font-sans); font-size: var(--fc-type-ui-strong-size); line-height: var(--fc-type-ui-strong-line); font-weight: var(--fc-type-ui-strong-weight); }
+.fc-type-panel-title { font-family: var(--fc-font-sans); font-size: var(--fc-type-panel-title-size); line-height: var(--fc-type-panel-title-line); font-weight: var(--fc-type-panel-title-weight); }
+.fc-type-small { font-family: var(--fc-font-sans); font-size: var(--fc-type-small-size); line-height: var(--fc-type-small-line); font-weight: var(--fc-type-small-weight); }
+.fc-type-small-strong { font-family: var(--fc-font-sans); font-size: var(--fc-type-small-strong-size); line-height: var(--fc-type-small-strong-line); font-weight: var(--fc-type-small-strong-weight); }
+.fc-type-micro { font-family: var(--fc-font-sans); font-size: var(--fc-type-micro-size); line-height: var(--fc-type-micro-line); font-weight: var(--fc-type-micro-weight); }
+.fc-type-micro-strong { font-family: var(--fc-font-sans); font-size: var(--fc-type-micro-strong-size); line-height: var(--fc-type-micro-strong-line); font-weight: var(--fc-type-micro-strong-weight); }
+.fc-type-page-title { font-family: var(--fc-font-sans); font-size: var(--fc-type-page-title-size); line-height: var(--fc-type-page-title-line); font-weight: var(--fc-type-page-title-weight); }
+.fc-type-page-body { font-family: var(--fc-font-sans); font-size: var(--fc-type-page-body-size); line-height: var(--fc-type-page-body-line); font-weight: var(--fc-type-page-body-weight); }
+.fc-type-script { font-family: var(--fc-font-mono); font-size: var(--fc-type-script-size); line-height: var(--fc-type-script-line); font-weight: var(--fc-type-script-weight); }

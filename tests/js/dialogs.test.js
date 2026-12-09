@@ -1,0 +1,260 @@
+const { test, describe, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadPage, fakeBootstrap, settle } = require('./helpers');
+const { loadStoryboardPage } = require('./storyboard_page');
+
+async function loadDialogs() {
+    const window = await loadPage({ template: 'index.html', scripts: ['app.js', 'dialogs.js'] });
+    window.bootstrap = fakeBootstrap(window);
+    return window;
+}
+
+const dialogOf = (window) => window.document.getElementById('app-dialog');
+
+describe('askConfirm', () => {
+    test('says what will happen and resolves true when confirmed', async () => {
+        const window = await loadDialogs();
+        const answer = window.askConfirm({ title: 'Delete scene 2 and its 3 shots?', body: 'INT. LAB', confirmLabel: 'Delete scene' });
+        const dialog = dialogOf(window);
+        assert.equal(dialog.querySelector('#app-dialog-title').textContent, 'Delete scene 2 and its 3 shots?');
+        assert.equal(dialog.querySelector('#app-dialog-text').textContent, 'INT. LAB');
+        const confirm = dialog.querySelector('#app-dialog-confirm');
+        assert.equal(confirm.textContent, 'Delete scene');
+        assert.ok(confirm.classList.contains('btn-danger'));
+        assert.equal(dialog.querySelector('.app-dialog-field').hidden, true);
+        confirm.click();
+        assert.equal(await answer, true);
+    });
+
+    test('resolves false when cancelled, and focus returns to the opener', async () => {
+        const window = await loadDialogs();
+        const opener = window.document.createElement('button');
+        window.document.body.appendChild(opener);
+        opener.focus();
+        const answer = window.askConfirm({ title: 'Delete?' });
+        // A delete is never the default: focus starts on Cancel
+        const cancel = dialogOf(window).querySelector('[data-bs-dismiss="modal"]');
+        assert.equal(window.document.activeElement, cancel);
+        cancel.click();
+        assert.equal(await answer, false);
+        assert.equal(window.document.activeElement, opener);
+    });
+
+    test('text is shown as text, not markup', async () => {
+        const window = await loadDialogs();
+        const answer = window.askConfirm({ title: '<img src=x>', body: '<b>bold</b>' });
+        const dialog = dialogOf(window);
+        assert.equal(dialog.querySelector('img'), null);
+        assert.equal(dialog.querySelector('b'), null);
+        dialog.querySelector('[data-bs-dismiss="modal"]').click();
+        await answer;
+    });
+
+    test('the one dialog is reused, and an earlier answer does not leak into the next', async () => {
+        const window = await loadDialogs();
+        const first = window.askConfirm({ title: 'One?' });
+        dialogOf(window).querySelector('#app-dialog-confirm').click();
+        assert.equal(await first, true);
+        const second = window.askConfirm({ title: 'Two?' });
+        assert.equal(window.document.querySelectorAll('#app-dialog').length, 1);
+        dialogOf(window).querySelector('[data-bs-dismiss="modal"]').click();
+        assert.equal(await second, false);
+    });
+});
+
+describe('askText', () => {
+    test('starts from the current value and resolves the trimmed text', async () => {
+        const window = await loadDialogs();
+        const answer = window.askText({ title: 'Edit comment', label: 'Comment', value: 'Old', multiline: true });
+        const dialog = dialogOf(window);
+        const textarea = dialog.querySelector('#app-dialog-textarea');
+        assert.equal(textarea.hidden, false);
+        assert.equal(dialog.querySelector('#app-dialog-input').hidden, true);
+        assert.equal(textarea.value, 'Old');
+        assert.equal(window.document.activeElement, textarea);
+        assert.ok(dialog.querySelector('#app-dialog-confirm').classList.contains('btn-primary'));
+        textarea.value = '  New text  ';
+        dialog.querySelector('#app-dialog-confirm').click();
+        assert.equal(await answer, 'New text');
+    });
+
+    test('an empty field keeps the dialog open; cancel resolves null', async () => {
+        const window = await loadDialogs();
+        const answer = window.askText({ title: 'Name', label: 'Name' });
+        const dialog = dialogOf(window);
+        dialog.querySelector('#app-dialog-input').value = '   ';
+        dialog.querySelector('#app-dialog-confirm').click();
+        assert.ok(dialog.classList.contains('show'));
+        dialog.querySelector('[data-bs-dismiss="modal"]').click();
+        assert.equal(await answer, null);
+    });
+});
+
+describe('showUndoToast', () => {
+    test('Undo runs undo and never commit', async () => {
+        const window = await loadDialogs();
+        const calls = [];
+        window.showUndoToast('Shot deleted', { undo: () => calls.push('undo'), commit: () => calls.push('commit') });
+        const toast = window.document.querySelector('.undo-toast');
+        assert.equal(toast.querySelector('span').textContent, 'Shot deleted');
+        toast.querySelector('button').click();
+        await window.finishPendingUndoToasts();
+        assert.deepEqual(calls, ['undo']);
+        assert.equal(window.document.querySelector('.undo-toast'), null);
+    });
+
+    test('leaving the page commits what is pending, once', async () => {
+        const window = await loadDialogs();
+        const calls = [];
+        window.showUndoToast('Comment deleted', { undo: () => calls.push('undo'), commit: () => calls.push('commit') });
+        window.dispatchEvent(new window.Event('pagehide'));
+        window.dispatchEvent(new window.Event('pagehide'));
+        assert.deepEqual(calls, ['commit']);
+    });
+});
+
+describe('naming and deleting on the project page', () => {
+    let window;
+    let api;
+    let doc;
+    beforeEach(async () => {
+        ({ window, api } = await loadStoryboardPage());
+        window.bootstrap = fakeBootstrap(window);
+        doc = window.document;
+        api.cards = [
+            { id: 1, title: 'INT. LAB', card_type: 'scene', position: 1, parent_card_id: null },
+            { id: 2, title: 'WIDE', card_type: 'shot', position: 1, parent_card_id: 1, markdown_content: '@KEV\nHello.' },
+            { id: 3, title: 'CLOSE', card_type: 'shot', position: 2, parent_card_id: 1 },
+            { id: 4, title: 'EXT. ROOF', card_type: 'scene', position: 2, parent_card_id: null },
+        ];
+        api.nextId = 5;
+        await window.loadCards(true);
+        api.requests.length = 0;
+    });
+
+    const deletes = () => api.requests.filter(r => r.method === 'DELETE').map(r => Number(r.endpoint.split('/').pop()));
+    const shotIds = () => [...doc.querySelectorAll('.shot-card')].map(el => Number(el.dataset.cardId));
+
+    test('a new scene appears at once with a field to name it', async () => {
+        await window.addSceneFromButton();
+        const created = api.cards.find(c => c.id === 5);
+        assert.equal(created.title, 'INT. NEW SCENE - DAY');
+        const input = doc.querySelector('.scene-marker[data-scene-id="5"] .inline-rename');
+        assert.equal(input.value, 'INT. NEW SCENE - DAY');
+        assert.equal(input.getAttribute('aria-label'), 'Scene title');
+        input.value = 'INT. KITCHEN - NIGHT';
+        input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await settle();
+        assert.equal(api.cards.find(c => c.id === 5).title, 'INT. KITCHEN - NIGHT');
+    });
+
+    test('a new shot is named on its card; Esc keeps the starting title', async () => {
+        await window.addShotToScene(4);
+        const input = doc.querySelector('.shot-card[data-card-id="5"] .shot-card-title .inline-rename');
+        assert.equal(input.value, 'WIDE SHOT');
+        input.value = 'Something else';
+        input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await settle();
+        assert.equal(api.cards.find(c => c.id === 5).title, 'WIDE SHOT');
+        assert.equal(doc.querySelector('.inline-rename'), null);
+        assert.equal(api.requests.filter(r => r.method === 'PUT').length, 0);
+    });
+
+    test('renaming a scene saves when the field is left', async () => {
+        const input = window.editSceneTitle(1);
+        input.value = 'INT. LAB - LATER';
+        input.dispatchEvent(new window.Event('blur'));
+        await settle();
+        assert.equal(api.cards.find(c => c.id === 1).title, 'INT. LAB - LATER');
+    });
+
+    test('a title being typed survives the cards being redrawn', async () => {
+        const input = window.editSceneTitle(1);
+        input.value = 'INT. LAB - NIG';
+        await window.loadCards(true);
+        const again = doc.querySelector('.scene-marker[data-scene-id="1"] .inline-rename');
+        assert.notEqual(again, input);
+        assert.equal(again.value, 'INT. LAB - NIG');
+        assert.equal(window.document.activeElement, again);
+        assert.equal(api.requests.filter(r => r.method === 'PUT').length, 0);
+        again.value = 'INT. LAB - NIGHT';
+        again.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await settle();
+        assert.equal(api.cards.find(c => c.id === 1).title, 'INT. LAB - NIGHT');
+    });
+
+    test('a shot is hidden at once and deleted only when the Undo time is up', async () => {
+        await window.deleteCardDirect(2);
+        assert.deepEqual(shotIds(), [3]);
+        assert.deepEqual(deletes(), []);
+        assert.equal(doc.querySelector('.undo-toast span').textContent, 'Shot deleted');
+        await window.finishPendingUndoToasts();
+        assert.deepEqual(deletes(), [2]);
+        assert.deepEqual(shotIds(), [3]);
+    });
+
+    test('Undo brings the shot back and nothing is deleted', async () => {
+        await window.deleteCardDirect(2);
+        doc.querySelector('.undo-toast button').click();
+        await settle();
+        assert.deepEqual(shotIds(), [2, 3]);
+        assert.deepEqual(deletes(), []);
+    });
+
+    test('a hidden shot stays hidden when the cards reload', async () => {
+        await window.deleteCardDirect(2);
+        await window.loadCards(true);
+        assert.deepEqual(shotIds(), [3]);
+        assert.doesNotMatch(doc.getElementById('markdown-editor').value, /Hello/);
+    });
+
+    test('a scene with shots asks first, naming the scene and how many shots go', async () => {
+        const deleting = window.deleteScene(1);
+        await settle();
+        const dialog = doc.getElementById('app-dialog');
+        assert.equal(dialog.querySelector('#app-dialog-title').textContent, 'Delete scene 1 and its 2 shots?');
+        assert.equal(dialog.querySelector('#app-dialog-text').textContent, 'INT. LAB');
+        dialog.querySelector('#app-dialog-confirm').click();
+        await deleting;
+        assert.deepEqual(deletes(), [2, 3, 1]);
+        assert.equal(doc.querySelector('.undo-toast'), null);
+    });
+
+    test('cancelling keeps the scene', async () => {
+        const deleting = window.deleteScene(1);
+        await settle();
+        doc.querySelector('#app-dialog [data-bs-dismiss="modal"]').click();
+        await deleting;
+        assert.deepEqual(deletes(), []);
+    });
+
+    test('an empty scene goes at once, with Undo', async () => {
+        await window.deleteScene(4);
+        assert.equal(doc.getElementById('app-dialog'), null);
+        assert.equal(doc.querySelector('.scene-marker[data-scene-id="4"]'), null);
+        assert.equal(doc.querySelector('.undo-toast span').textContent, 'Scene deleted');
+    });
+
+    test('counts the shots a character speaks in', () => {
+        assert.equal(window.characterShotCount('Kev'), 1);
+        assert.equal(window.characterShotCount('K.'), 0);
+        assert.equal(window.characterShotCount('Sam'), 0);
+    });
+});
+
+describe('no browser boxes', () => {
+    test('scripts and pages never call alert, confirm or prompt', () => {
+        const fs = require('node:fs');
+        const path = require('node:path');
+        const root = path.resolve(__dirname, '..', '..', 'app');
+        const files = [
+            ...fs.readdirSync(path.join(root, 'static', 'js')).map(f => path.join(root, 'static', 'js', f)),
+            ...fs.readdirSync(path.join(root, 'templates'), { recursive: true })
+                .filter(f => f.endsWith('.html')).map(f => path.join(root, 'templates', f)),
+        ];
+        const found = files.flatMap(file => fs.readFileSync(file, 'utf8').split('\n')
+            .filter(line => /(^|[^.\w])(alert|confirm|prompt)\(/.test(line))
+            .map(line => `${path.basename(file)}: ${line.trim()}`));
+        assert.deepEqual(found, []);
+    });
+});

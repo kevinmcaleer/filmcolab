@@ -62,7 +62,7 @@ describe('project chooser', () => {
         const { doc } = await loadChooser();
         assert.ok(card(doc, 1).querySelector('.storyboard-actions'));
         assert.equal(card(doc, 2).querySelector('.storyboard-actions'), null);
-        assert.match(card(doc, 2).textContent, /editor/);
+        assert.match(card(doc, 2).textContent, /Can edit/);
     });
 
     test('a project with no role (old API) gets no owner actions', async () => {
@@ -71,7 +71,7 @@ describe('project chooser', () => {
         assert.equal(window.canManageProject({ id: 3, role: 'owner' }), true);
     });
 
-    test('Rename opens the modal filled in and updates the card without a reload', async () => {
+    test('Edit details opens the modal filled in and updates the card without a reload', async () => {
         const { window, doc, requests, bootstrap } = await loadChooser();
         window.editStoryboardModal(1);
         const form = doc.getElementById('edit-project-form');
@@ -81,9 +81,12 @@ describe('project chooser', () => {
 
         form.elements.title.value = '  Robot arm build ';
         await form.onsubmit(new window.Event('submit'));
-        assert.deepEqual(requests.at(-1), ['PUT', '/api/storyboards/1', { title: 'Robot arm build', description: 'Episode 3' }]);
+        assert.deepEqual(requests.at(-1), ['PUT', '/api/storyboards/1', {
+            title: 'Robot arm build', description: 'Episode 3', video_format: null, series: null, tags: [],
+            target_seconds: null, hook_style: null, target_publish_date: null,
+        }]);
         assert.deepEqual(bootstrap.events.at(-1), ['hide', 'editProjectModal']);
-        assert.match(card(doc, 1).querySelector('.card-title').textContent, /Robot arm build/);
+        assert.match(card(doc, 1).querySelector('.project-tile-name').textContent, /Robot arm build/);
         assert.equal(requests.filter(([, endpoint]) => endpoint.startsWith('/api/storyboards?')).length, 1, 'no reload');
     });
 
@@ -115,6 +118,149 @@ describe('project chooser', () => {
     });
 });
 
+describe('project tiles', () => {
+    const FULL = { ...OWNED, scene_shots: [2, 2, 1], duration_seconds: 59, edited_at: new Date(Date.now() - 2 * 86400000).toISOString() };
+
+    test('a tile says how big the project is and when it was last edited', async () => {
+        const { doc } = await loadChooser([FULL]);
+        const meta = [...card(doc, 1).querySelectorAll('.project-tile-meta')].map(p => p.textContent);
+        assert.deepEqual(meta, ['3 scenes, 5 shots, 0:59', 'Edited 2 days ago']);
+    });
+
+    test('the strip has one block per scene, in the scene colours, sized by its shots', async () => {
+        const { doc } = await loadChooser([FULL]);
+        const blocks = [...card(doc, 1).querySelectorAll('.project-strip-scene')];
+        assert.deepEqual(blocks.map(b => b.className.match(/scene-colour-\d/)[0]), ['scene-colour-1', 'scene-colour-2', 'scene-colour-3']);
+        assert.deepEqual(blocks.map(b => b.style.flexGrow), ['2', '2', '1']);
+    });
+
+    test('scene colours repeat after eight, and an empty project has an empty strip', async () => {
+        const { doc } = await loadChooser([{ ...FULL, scene_shots: Array(9).fill(1) }, { ...OWNED, id: 5, title: 'New' }]);
+        assert.ok(card(doc, 1).querySelectorAll('.project-strip-scene')[8].classList.contains('scene-colour-1'));
+        assert.equal(card(doc, 5).querySelectorAll('.project-strip-scene').length, 0);
+        assert.match(card(doc, 5).textContent, /No shots yet/);
+    });
+
+    test('the name is a link to the project, and the actions are in one menu', async () => {
+        const { doc } = await loadChooser([FULL]);
+        assert.equal(card(doc, 1).querySelector('.project-tile-name').getAttribute('href'), '/storyboards/1');
+        const labels = [...card(doc, 1).querySelectorAll('.dropdown-item')].map(b => b.textContent.trim());
+        assert.deepEqual(labels, ['Edit details', 'Move to folder', 'Archive', 'Delete']);
+        assert.equal(card(doc, 1).querySelector('.project-menu-button').getAttribute('aria-label'), 'More for Robot build');
+    });
+
+    test('with no projects the page shows one sentence and New project', async () => {
+        const { doc } = await loadChooser([]);
+        assert.equal(doc.getElementById('storyboards-empty').hidden, false);
+        assert.equal(doc.getElementById('chooser-layout').hidden, true);
+        assert.match(doc.querySelector('#storyboards-empty .btn-primary').textContent, /New project/);
+    });
+});
+
+describe('video attributes', () => {
+    const PICO = { ...OWNED, video_format: 'tutorial', series: 'Pico', tags: ['micropython', 'robots'],
+        target_seconds: 480, hook_style: 'Result first', target_publish_date: '2026-12-20' };
+    const ARDUINO = { ...OWNED, id: 3, title: 'Arduino', video_format: 'review', series: 'Arduino', tags: ['robots'] };
+
+    test('the dialog shows the attributes and sends them back', async () => {
+        const { window, doc, requests } = await loadChooser([PICO]);
+        window.editStoryboardModal(1);
+        const form = doc.getElementById('edit-project-form');
+        assert.equal(form.elements.video_format.value, 'tutorial');
+        assert.equal(form.elements.tags.value, 'micropython, robots');
+        assert.equal(form.elements.target_length.value, '8:00');
+        assert.equal(form.elements.target_publish_date.value, '2026-12-20');
+        form.elements.tags.value = 'pico, , servo ';
+        form.elements.target_length.value = '10:30';
+        form.elements.series.value = '';
+        await form.onsubmit(new window.Event('submit'));
+        const body = requests.at(-1)[2];
+        assert.deepEqual(body.tags, ['pico', 'servo']);
+        assert.equal(body.target_seconds, 630);
+        assert.equal(body.series, null);
+        assert.equal(body.hook_style, 'Result first');
+    });
+
+    test('a length that is not minutes:seconds is refused before saving', async () => {
+        const { window, doc, requests } = await loadChooser([PICO]);
+        window.editStoryboardModal(1);
+        const form = doc.getElementById('edit-project-form');
+        form.elements.target_length.value = 'eight minutes';
+        await form.onsubmit(new window.Event('submit'));
+        assert.match(doc.getElementById('edit-project-error').textContent, /minutes:seconds/);
+        assert.ok(!requests.some(([method]) => method === 'PUT'));
+    });
+
+    test('target lengths parse as minutes or minutes:seconds', async () => {
+        const { window } = await loadChooser([]);
+        assert.equal(window.parseTargetLength(''), null);
+        assert.equal(window.parseTargetLength('8'), 480);
+        assert.equal(window.parseTargetLength(' 1:05 '), 65);
+        assert.throws(() => window.parseTargetLength('1:75'));
+        assert.throws(() => window.parseTargetLength('0'));
+    });
+
+    test('a tile shows format, series, plan and topic tags', async () => {
+        const { doc } = await loadChooser([PICO]);
+        const tile = card(doc, 1);
+        assert.deepEqual([...tile.querySelectorAll('.project-tile-tags .project-tile-tag')].map(t => t.textContent), ['Tutorial', 'Pico']);
+        assert.deepEqual([...tile.querySelectorAll('.project-topic')].map(t => t.textContent), ['micropython', 'robots']);
+        assert.match(tile.textContent, /8m 0s planned, publish by Dec 20, 2026/);
+    });
+
+    test('filters offer only what is used and narrow the tiles', async () => {
+        const { window, doc } = await loadChooser([PICO, ARDUINO, SHARED]);
+        assert.equal(doc.getElementById('project-filters').hidden, false);
+        const options = (id) => [...doc.getElementById(id).options].map(o => o.textContent);
+        assert.deepEqual(options('filter-format'), ['All formats', 'Review', 'Tutorial']);
+        assert.deepEqual(options('filter-tag'), ['All tags', 'micropython', 'robots']);
+
+        window.setProjectFilter('tag', 'robots');
+        assert.ok(card(doc, 1) && card(doc, 3));
+        assert.equal(card(doc, 2), null);
+        window.setProjectFilter('format', 'review');
+        assert.equal(card(doc, 1), null);
+        window.setProjectFilter('series', 'Pico');
+        assert.equal(doc.getElementById('filter-empty').hidden, false);
+    });
+
+    test('filters stay hidden while no project has attributes', async () => {
+        const { doc } = await loadChooser();
+        assert.equal(doc.getElementById('project-filters').hidden, true);
+    });
+
+    test('the series field suggests series already in use', async () => {
+        const { doc } = await loadChooser([PICO, ARDUINO]);
+        assert.deepEqual([...doc.querySelectorAll('#project-series-options option')].map(o => o.value), ['Arduino', 'Pico']);
+    });
+});
+
+describe('plan count and limit', () => {
+    test('the count names the plan', async () => {
+        const { window } = await loadChooser();
+        assert.equal(window.planCountText({ account_type: 'free', storyboard_limit: 1, storyboard_count: 1 }), '1 of 1 on the Free plan');
+        assert.equal(window.planCountText({ account_type: 'pro', storyboard_limit: -1, storyboard_count: 12 }), '12 projects on the Pro plan');
+    });
+
+    test('at the limit a notice says why New project is off and links to Upgrade', async () => {
+        const { window, doc } = await loadChooser();
+        const notice = doc.getElementById('plan-limit-message');
+        const button = doc.getElementById('new-storyboard-btn');
+        assert.equal(notice.hidden, true);
+        window.updatePlanInfo({ account_type: 'free', storyboard_limit: 1, storyboard_count: 1, can_create: false, upgrade_message: 'Upgrade to Premium to add more.' });
+        assert.equal(notice.hidden, false);
+        assert.match(notice.textContent, /You have used every project on your plan\. Upgrade to Premium to add more\./);
+        assert.equal(notice.querySelector('a').getAttribute('href'), '/billing');
+        assert.equal(button.getAttribute('aria-disabled'), 'true');
+        assert.equal(button.getAttribute('aria-describedby'), 'plan-limit-message');
+
+        window.updatePlanInfo({ account_type: 'premium', storyboard_limit: 10, storyboard_count: 1, can_create: true });
+        assert.equal(notice.hidden, true);
+        assert.equal(button.hasAttribute('aria-disabled'), false);
+        assert.equal(doc.getElementById('plan-count').textContent, '1 of 10 on the Premium plan');
+    });
+});
+
 describe('archiving from the chooser', () => {
     const ARCHIVED = { id: 3, title: 'Finished', role: 'owner', archived_at: '2026-10-01T00:00:00Z', created_at: '2026-09-01T00:00:00Z' };
 
@@ -130,7 +276,7 @@ describe('archiving from the chooser', () => {
 
     test('Archive on a card archives it and drops it from the list', async () => {
         const { window, doc, requests } = await loadChooser();
-        assert.ok(card(doc, 1).querySelector('[title="Archive"]'));
+        assert.match(card(doc, 1).querySelector('.dropdown-menu').textContent, /Archive/);
         await window.archiveStoryboard(1, true);
         assert.ok(requests.some(([method, endpoint]) => method === 'POST' && endpoint === '/api/storyboards/1/archive'));
         assert.equal(card(doc, 1), null);
@@ -139,7 +285,7 @@ describe('archiving from the chooser', () => {
     test('Unarchive brings it back', async () => {
         const { window, doc } = await loadChooser([ARCHIVED]);
         await window.toggleShowArchived(true);
-        assert.ok(card(doc, 3).querySelector('[title="Unarchive"]'));
+        assert.match(card(doc, 3).querySelector('.dropdown-menu').textContent, /Unarchive/);
         await window.archiveStoryboard(3, false);
         await window.toggleShowArchived(false);
         assert.ok(card(doc, 3));

@@ -1,8 +1,75 @@
-/* Project chooser: folder tree panel beside the card grid */
+/* Projects page: heading, plan notice, folder rail and project tiles */
+.projects-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--fc-space-6);
+    margin-bottom: var(--fc-space-8);
+}
+
+.projects-count {
+    margin: var(--fc-space-1) 0 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.projects-header-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-8);
+}
+
+.projects-header-actions .form-check {
+    margin: 0;
+    font-size: var(--fc-type-ui-size);
+}
+
+/* The plan is full: says why New project is off and where to upgrade */
+.plan-notice {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-4);
+    margin-bottom: var(--fc-space-8);
+    padding: var(--fc-space-4) var(--fc-space-6);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-warn-soft);
+    color: var(--fc-color-warn-ink);
+    font-size: var(--fc-type-ui-size);
+}
+
+.plan-notice-link {
+    margin-left: auto;
+    color: inherit;
+    font-weight: var(--fc-type-ui-strong-weight);
+    text-decoration: underline;
+}
+
+.plan-notice[hidden],
+.chooser-layout[hidden],
+.project-grid[hidden] {
+    display: none;
+}
+
+.empty-state {
+    margin: var(--fc-space-8) auto;
+    padding: var(--fc-space-8);
+    max-width: 420px;
+    text-align: center;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-page-body-size);
+}
+
+.empty-state > .bi {
+    display: block;
+    margin-bottom: var(--fc-space-4);
+    font-size: var(--fc-type-page-title-size);
+}
+
 .chooser-layout {
     display: grid;
-    grid-template-columns: 260px minmax(0, 1fr);
-    gap: 1.5rem;
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: var(--fc-space-8);
     align-items: start;
 }
 
@@ -14,13 +81,159 @@
     display: none;
 }
 
+.chooser-heading {
+    margin: 0 0 var(--fc-space-6);
+    font-size: var(--fc-type-panel-title-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+/* Format, series and tag filters above the tiles */
+.project-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-4);
+    margin-bottom: var(--fc-space-6);
+}
+
+.project-filters .form-select {
+    width: auto;
+    max-width: 220px;
+}
+
+.project-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: var(--fc-space-8);
+}
+
+.project-tile {
+    position: relative;
+    min-width: 0;
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-bar);
+}
+
+.project-tile:hover,
+.project-tile:focus-within {
+    border-color: var(--fc-color-accent);
+}
+
+/* Archived projects are listed dimmed when Show archived is on */
+.project-tile.storyboard-archived {
+    opacity: 0.6;
+}
+
+/* One block per scene in the scene colours; plain when there are no scenes */
+.project-strip {
+    display: flex;
+    gap: var(--fc-space-1);
+    height: 56px;
+    padding: var(--fc-space-4);
+    border-bottom: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md) var(--fc-radius-md) 0 0;
+    background: var(--fc-color-stage);
+}
+
+.project-strip-scene {
+    background: var(--scene);
+    flex: 1 1 0;
+    min-width: 2px;
+    border-radius: var(--fc-radius-sm);
+}
+
+.project-tile-body {
+    padding: var(--fc-space-5) var(--fc-space-6) var(--fc-space-6);
+}
+
+.project-tile-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--fc-space-4);
+    min-height: 28px;
+}
+
+.project-tile-name {
+    min-width: 0;
+    padding-top: var(--fc-space-2);
+    overflow-wrap: anywhere;
+    color: var(--fc-color-ink);
+    font-size: var(--fc-type-ui-strong-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+    text-decoration: none;
+}
+
+/* The whole tile opens the project; the menu sits above that link */
+.project-tile-name::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--fc-radius-md);
+}
+
+.project-tile .storyboard-actions {
+    position: relative;
+    z-index: 1;
+    flex: none;
+}
+
+/* An open menu sits above the tiles after it */
+.project-tile .storyboard-actions:has(.dropdown-menu.show) {
+    z-index: 2;
+}
+
+.project-tile .dropdown-item .bi {
+    margin-right: var(--fc-space-3);
+}
+
+.project-tile-tag {
+    flex: none;
+    padding: var(--fc-space-1) var(--fc-space-3);
+    border-radius: var(--fc-radius-sm);
+    background: var(--fc-color-hover);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+}
+
+/* Format and series under the name */
+.project-tile-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-2);
+    margin-top: var(--fc-space-2);
+}
+
+/* Topic tags at the foot of the tile */
+.project-topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-2);
+    margin-top: var(--fc-space-3);
+}
+
+.project-topic {
+    color: var(--fc-color-accent);
+    font-size: var(--fc-type-micro-size);
+}
+
+.project-topic::before {
+    content: "#";
+}
+
+.project-tile-meta {
+    margin: var(--fc-space-2) 0 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
 .folder-panel {
     position: sticky;
     top: 1rem;
-    border: 1px solid var(--bs-border-color);
-    border-radius: 0.5rem;
-    padding: 0.75rem;
-    background: var(--bs-body-bg);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    padding: var(--fc-space-4);
+    background: var(--fc-color-rail);
     max-height: calc(100vh - 2rem);
     overflow-y: auto;
 }
@@ -45,25 +258,27 @@
 .folder-row {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.25rem 0.4rem;
-    border-radius: 0.3rem;
+    gap: var(--fc-space-3);
+    height: 32px;
+    padding: 0 var(--fc-space-4);
+    border-radius: var(--fc-radius-sm);
+    font-size: var(--fc-type-ui-size);
     cursor: pointer;
     user-select: none;
 }
 
 .folder-row:hover,
 .folder-row:focus-visible {
-    background: var(--bs-tertiary-bg);
+    background: var(--fc-color-hover);
 }
 
 .folder-row.active {
-    background: var(--bs-primary-bg-subtle);
-    font-weight: 600;
+    background: var(--fc-color-accent-soft);
+    font-weight: var(--fc-type-ui-strong-weight);
 }
 
 .folder-row.drop-hover {
-    outline: 2px dashed var(--bs-primary);
+    outline: 2px dashed var(--fc-color-accent);
 }
 
 .folder-name {
@@ -75,11 +290,12 @@
 }
 
 .folder-count {
-    font-size: 0.75rem;
-    color: var(--bs-secondary-color);
+    order: 1;
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
 }
 
-/* Folder rename/delete appear on hover or focus, like the project cards */
+/* Folder rename and delete appear on hover or focus */
 .folder-actions {
     display: flex;
     gap: 0.4rem;
@@ -98,30 +314,11 @@
     }
 }
 
-.project-leaf a {
-    display: block;
-    padding: 0.15rem 0.4rem;
-    font-size: 0.875rem;
-    color: var(--bs-body-color);
-    text-decoration: none;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.project-leaf a:hover {
-    text-decoration: underline;
-}
-
-.project-leaf.archived a {
-    opacity: 0.6;
-}
-
 .folder-name-input {
     margin: 0.15rem 0;
 }
 
-/* Phones: the folder panel stacks above the cards */
+/* Phones: the folder panel stacks above the tiles */
 @media (max-width: 767.98px) {
     .chooser-layout,
     .chooser-layout.folders-collapsed {
@@ -132,9 +329,4 @@
         position: static;
         max-height: none;
     }
-}
-
-/* Keep card actions in a row on phones (style.css stacks .btn-group there) */
-.storyboard-card .storyboard-actions {
-    flex-direction: row;
 }

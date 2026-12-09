@@ -19,7 +19,7 @@ Users and Accounts
 Storyboards
 ~~~~~~~~~~~~
 
-- **storyboards**: Core storyboard entity with title, description, and ownership
+- **storyboards**: Core storyboard (project) entity with title, description, ownership, and what kind of video it is (format, series, tags, target length, hook style, publish date)
 - **storyboard_collaborators**: Who a storyboard is shared with, as editor or viewer; one row per (storyboard, user). Ownership is always ``storyboards.user_id``.
 - **storyboard_invitations**: Single-use, expiring invitation links for people without an account; accepting one creates a collaborator row
 

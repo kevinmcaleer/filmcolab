@@ -55,7 +55,7 @@ def check_socket_access(
 
     storyboard = db.query(Storyboard).filter(Storyboard.id == storyboard_id).first()
     if not storyboard:
-        return None, (4004, "Storyboard not found")
+        return None, (4004, "Project not found")
 
     if get_storyboard_role(storyboard, user, db) is None:
         return None, (4003, "Access denied")

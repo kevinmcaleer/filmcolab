@@ -19,18 +19,24 @@ Project chooser
 
 The **My Storyboards** page lists every project you own or collaborate on.
 
-- **Rename** (pencil) opens an *Edit project* dialog for the title and
-  description; the card updates without a reload. The same dialog opens from
-  the editor's **Options → Edit Details** and updates the page title in place.
+- **Edit details** opens an *Edit project* dialog for the title,
+  description and what kind of video it is: format (tutorial, review, build,
+  explainer, walkthrough, showcase or other), series, topic tags, target
+  length (minutes:seconds), hook style and a publish-by date. The tile updates
+  without a reload. The same dialog opens from the project page's **Edit
+  details** and updates the page title in place.
+- A tile shows the format and series, the planned length and publish date,
+  and the topic tags. Once any project has them, **Format**, **Series** and
+  **Tag** filters appear above the tiles.
 - **Delete** (trash) asks in a dialog that names the project and warns that
   deleting is permanent.
 - **Archive** (box) hides a project from the list without deleting it. Turn
   on **Show archived** to list archived projects, dimmed, each with an
   **Unarchive** button. The delete dialog offers **Archive instead**, and the
-  editor's Options menu has Archive/Unarchive too. Archived projects still
+  project page's "..." menu has Archive/Unarchive too. Archived projects still
   open from a link and still count towards your plan's storyboard limit.
-- **Folders** sit in a panel on the left: a tree of your folders with their
-  projects, plus *Shared with me* for projects other people own. Click a
+- **Folders** sit in a panel on the left: a tree of your folders with a
+  count of the projects in each, plus *Shared with me* for projects other people own. Click a
   folder to show its projects; *All projects* shows everything. **New
   folder** creates one inside the selected folder; hover a folder to rename
   it inline or delete it (its projects move back to *All projects*, nothing is
@@ -226,11 +232,13 @@ Teleprompter
 
 Full-featured teleprompter mode for reading dialogue during filming:
 
-- White text on black background with Times New Roman font
+- White text on a black background, in a serif or a sans typeface (the **...**
+  menu), with one control bar that fades a few seconds into play
 - Mirror mode for teleprompter hardware, set per device: a phone paired by QR
-  code opens mirrored while the laptop stays unmirrored. **Mirror this screen**
-  flips the current device and **Mirror displays** flips the paired phones
-- Adjustable scroll speed (10-200 px/sec) and font size (24-120px)
+  code opens mirrored while the laptop stays unmirrored. **Mirror** flips the
+  current device and **Mirror phones** flips the paired phones
+- Adjustable scroll speed (0.2× to 4.0× the usual pace) and font size (24-120px)
+- Keys are named in each button's tooltip and listed under **?**
 - Shot selection and navigation
 - Remote control sync via WebSocket for multi-device control
 - Identical line wrapping on every device: the script is laid out in a
@@ -256,9 +264,13 @@ Full-featured teleprompter mode for reading dialogue during filming:
   reading guide of every teleprompter
 - A teleprompter opened after a line was picked shows the same shot and line
   as the devices already open; if none was open, it starts at that line
-- On a phone the storyboard page keeps still while the teleprompter runs: the
-  current shot is outlined but the page is not scrolled to it, and shot cards
-  sit two to a row
+- On a phone the storyboard is a pull-up sheet under the script. Drag its bar,
+  or tap the grip, to rest it minimised, at half or nearly full; it stays
+  wherever it is let go and is drawn onto a stop when one is close. The sheet's
+  bar has Storyboard and Panels tabs, a timeline button and Add scene. Shot
+  cards sit two to a row, the current shot is outlined and scrolled into view
+  inside the sheet, and tapping the script folds the sheet to make room for
+  the keyboard
 - Script edits show on every open teleprompter as they are saved, keeping the
   reader's place
 - Keyboard shortcuts for hands-free operation
@@ -306,6 +318,56 @@ Three subscription levels managed through Stripe:
 - **Free**: Single storyboard, up to 100 cards
 - **Premium**: Multiple storyboards, up to 1000 cards
 - **Pro**: Unlimited storyboards and cards, advanced features
+
+Review Cuts
+-----------
+
+Upload an edit to a project to send to a client for review (epic #252). Open
+**Cuts** on the project's bar and choose **Upload a cut**: MP4 and MOV files
+work, ProRes included, up to 20 GB. The file goes up in 50 MB parts; if the
+connection drops, pick the same file again and the upload carries on where it
+stopped.
+
+FilmColab then makes a copy that plays in any browser (H.264 at the original
+frame rate, at most 1080p), a poster frame and a filmstrip for the scrub bar,
+and reads the frame rate, length and start timecode. The cut shows its
+progress while this runs. Owners and editors upload, rename and delete cuts;
+viewers can watch them.
+
+To send a cut to a client, choose **Share for review** from the cut's menu.
+Each link can say who it is for, work for 7, 30 or 90 days or until you turn
+it off, and have a password. Copy it, or email it when the server can send
+mail. The dialog shows who has opened each link. A client opens the link,
+gives their name and email once (and the password, if there is one), and is
+remembered on that browser. They see only that cut, nothing else in the
+project. **Turn off** stops a link at once; anyone who opens it afterwards is
+told it was turned off.
+
+Click a ready cut to watch it in the review player; clients get the same
+player. It shows timecode from the file's own start timecode (drop-frame for
+29.97 and 59.94 when the file uses it) and has these keys:
+
+- **Space** plays and pauses; **K** pauses.
+- **L** plays forward, faster with each press (1×, 2×, 4×, 8×); **J** plays
+  backwards the same way.
+- **Left** and **Right** arrows (or **,** and **.**) step one frame; with
+  **Shift** they jump one second. **Home** and **End** go to the start and end.
+- **F** is full screen and **M** mutes.
+
+Point at the scrub bar to see a frame from that moment. Speed goes from 0.5×
+to 2×. On phones and tablets the buttons are larger and you drag the scrub
+bar to move through the cut.
+
+**Notes.** Pause on a frame and press **C** (or click the note box) to leave
+a note there. To note a stretch, such as "remove this section", press **I**
+at its start and **O** at its end first; with only one of them set, the note
+runs from that point to where you are. Choose a type so the editor sees at a
+glance what is asked: Blur, Cut, Audio, Colour, Text or General. **Ctrl+Enter**
+(**Cmd+Enter** on a Mac) adds the note. Notes are listed beside the player in
+the order they come in the cut and marked on the scrub bar in their type's
+colour; click one to go to it. Clients see everyone's notes by name, and the
+project's members also see each reviewer's email. Anyone can delete their
+own notes; owners and editors can delete any.
 
 Placeholder Images
 ------------------
