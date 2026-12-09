@@ -119,6 +119,7 @@ Table published_videos {
   thumbnail_url varchar(500) [note: 'https only']
   published_at timestamptz [note: 'From the Data API when YOUTUBE_API_KEY is set, or typed']
   duration_seconds integer
+  thumbnail_hash varchar(64) [note: 'SHA-256 of the small thumbnail; the URL stays the same when the image changes (#207)']
   linked_by integer [ref: > users.id, note: 'ON DELETE SET NULL']
   created_at timestamptz [default: `now()`]
   updated_at timestamptz [default: `now()`]
@@ -150,6 +151,24 @@ Table video_stats {
   Indexes {
     published_video_id
     (published_video_id, day) [unique]
+  }
+}
+
+// A title or thumbnail change of a published video (#207), found at the daily sync or logged by hand
+Table video_changes {
+  id integer [primary key, increment]
+  published_video_id integer [ref: > published_videos.id, not null, note: 'ON DELETE CASCADE']
+  day date [not null]
+  field varchar(20) [not null, note: 'title or thumbnail']
+  before text
+  after text [note: 'The new title, or a link to the new thumbnail']
+  source varchar(10) [not null, default: 'manual', note: 'youtube or manual']
+  note varchar(500)
+  created_by integer [ref: > users.id, note: 'ON DELETE SET NULL']
+  created_at timestamptz [default: `now()`]
+
+  Indexes {
+    published_video_id
   }
 }
 

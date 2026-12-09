@@ -1595,6 +1595,31 @@ editors (`setCompanionShotStatus`, optimistic, back with a message on
 refusal), text for viewers. #170's timeline component is not built, so the
 strip is the companion's own.
 
+## Title and thumbnail changes (issue #207)
+
+**Table.** `video_changes` (migration `d9e3b5f2a8c1`, after `e7b3c5d9a1f2`):
+video, day, field (`title` or `thumbnail`), before, after, source (`youtube`
+or `manual`), note, created by. `published_videos.thumbnail_hash` holds a
+SHA-256 of the small thumbnail (`i.ytimg.com/vi/<id>/mqdefault.jpg`), because
+a thumbnail's URL stays the same when the image changes.
+
+**Found at the sync.** The daily Data API call asks for `statistics,snippet`
+(still one quota unit per 50 videos) and the thumbnail images are fetched
+(no quota). `note_changes` logs a title that differs from the stored one and
+a thumbnail whose hash differs, then stores the current title and hash; the
+first sync only records them. Logging a thumbnail by hand clears the hash, so
+the next sync doesn't log it again.
+
+**By hand.** `POST .../videos/{video}/changes` (`field`, `after`, `day`,
+`note`; editors) sets the video's title, or thumbnail link when one is given;
+`DELETE .../changes/{id}` removes the record only. The stats response has
+`changes` with views a day in the week before and after (`change_effect`,
+from the first and last stored totals in each window).
+
+**UI.** Numbered dashed lines on the views chart, a numbered list under the
+milestones, and a "Log a title or thumbnail change" form for editors.
+Choosing a design from the thumbnail studio waits for #171.
+
 ## Performance dashboard (issue #205)
 
 `/performance` (`performance.html`, `performance.js`, `performance.css`; a

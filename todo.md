@@ -160,7 +160,7 @@
 - [ ] #204 Audience retention over the scenes on the timeline
 - [x] #205 Performance dashboard by format, length and hook
 - [ ] #206 Channel learnings for agents
-- [ ] #207 Title and thumbnail change log
+- [x] #207 Title and thumbnail change log
 - [x] #208 Edit companion page (Script, Notes, Timeline, Comments)
 - [x] #209 Production notes, cast, props and locations for the current shot
 - [x] #210 Timeline tab that follows the Final Cut playhead

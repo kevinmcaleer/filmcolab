@@ -154,3 +154,57 @@ describe('video stats', () => {
         assert.ok(requests.length > 0);
     });
 });
+
+describe('title and thumbnail changes', () => {
+    const CHANGES = [
+        { id: 5, day: '2026-11-05', field: 'title', before: 'Robot arm build', after: 'I built a <robot> arm', source: 'manual',
+            note: 'Curiosity hook', views_per_day_before: 100, views_per_day_after: 300.4 },
+        { id: 6, day: '2026-11-07', field: 'thumbnail', before: null, after: 'https://i.ytimg.com/new.jpg', source: 'youtube',
+            note: null, views_per_day_before: null, views_per_day_after: null },
+        { id: 7, day: '2026-12-30', field: 'thumbnail', before: null, after: null, source: 'manual',
+            note: null, views_per_day_before: 5, views_per_day_after: null },
+    ];
+
+    test('changes are numbered on the chart and listed with views a day either side', async () => {
+        const { window, doc } = await loadStats({ stats: { ...STATS, changes: CHANGES } });
+        await window.loadVideoStats(1);
+        const labels = [...panel(doc).querySelectorAll('.video-stats-change-label')].map(t => t.textContent);
+        assert.deepEqual(labels, ['1', '2'], 'a change outside the chart is listed only');
+        const items = [...panel(doc).querySelectorAll('.video-changes li')].map(li => li.textContent.replace(/\s+/g, ' ').trim());
+        assert.match(items[0], /Nov 5, 2026: Title changed from "Robot arm build" to "I built a <robot> arm" Curiosity hook Views a day: 100 the week before, 300 the week after Remove/);
+        assert.match(items[1], /Thumbnail changed \(new image\), found on YouTube/);
+        assert.doesNotMatch(items[1], /Views a day/);
+        assert.match(items[2], /5 the week before, unknown the week after/);
+        assert.equal(panel(doc).querySelector('.video-changes a').getAttribute('href'), 'https://i.ytimg.com/new.jpg');
+    });
+
+    test('an editor logs a change; a viewer has no form or Remove', async () => {
+        const { window, doc, requests } = await loadStats({ stats: { ...STATS, changes: CHANGES } });
+        await window.loadVideoStats(1);
+        const form = panel(doc).querySelector('.video-change-form');
+        form.elements.field.value = 'title';
+        form.elements.day.value = '2026-11-20';
+        form.elements.after.value = 'New title';
+        form.elements.note.value = 'Shorter';
+        await window.logVideoChange({ preventDefault() {}, target: form }, 1);
+        const post = requests.find(([method, endpoint]) => method === 'POST' && endpoint.endsWith('/changes'));
+        assert.deepEqual(post, ['POST', '/api/storyboards/7/videos/1/changes',
+            { field: 'title', day: '2026-11-20', after: 'New title', note: 'Shorter' }]);
+        await window.deleteVideoChange(1, 5);
+        assert.deepEqual(requests.at(-1).slice(0, 2), ['DELETE', '/api/storyboards/7/videos/1/changes/5']);
+        const viewer = await loadStats({ role: 'viewer', stats: { ...STATS, changes: CHANGES } });
+        await viewer.window.loadVideoStats(1);
+        assert.equal(panel(viewer.doc).querySelector('.video-change-form'), null);
+        assert.doesNotMatch(panel(viewer.doc).textContent, /Remove/);
+    });
+
+    test('a refused change shows the reason', async () => {
+        const { window, doc } = await loadStats({ fail: 'Type the new title.' });
+        await window.loadVideoStats(1);
+        const form = panel(doc).querySelector('.video-change-form');
+        await window.logVideoChange({ preventDefault() {}, target: form }, 1);
+        assert.equal(doc.getElementById('video-stats-error-1').textContent, 'Type the new title.');
+        await window.deleteVideoChange(1, 5);
+        assert.equal(doc.getElementById('video-stats-error-1').textContent, 'Type the new title.');
+    });
+});
