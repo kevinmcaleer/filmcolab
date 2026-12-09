@@ -85,11 +85,12 @@ describe('published videos', () => {
         assert.doesNotMatch(main.textContent, /Make main/);
     });
 
-    test('viewers see the videos but no link form or actions', async () => {
+    test('viewers see the videos and their stats but no link form or other actions', async () => {
         const { window, doc } = await loadVideos({ role: 'viewer' });
         window.openVideosModal();
         assert.equal(doc.getElementById('video-link-form').hidden, true);
-        assert.equal(doc.querySelector('.video-row-actions'), null);
+        const buttons = [...doc.querySelectorAll('.video-row')[0].querySelectorAll('.video-row-actions button')];
+        assert.deepEqual(buttons.map(b => b.textContent.trim()), ['Stats']);
     });
 
     test('linking posts the link and opens Edit when the title could not be found', async () => {

@@ -1314,6 +1314,47 @@ Not yet: offering to move the project to Learn when the main video is linked
 waits for project stages (#161, #197), and recording the publish pack's
 title, description and thumbnail waits for #172.
 
+## Daily video stats (issue #203)
+
+Kev chose (2026-12-09) public stats now and Google sign-in later: a sign-in
+that reads YouTube Analytics needs Google's sensitive-scope verification for
+the public site, and until then an app in testing mode is limited to listed
+test users whose sign-in expires after 7 days. So #202 (connect a channel)
+and #204 (retention) wait, and #203 works without a sign-in.
+
+**Tables.** `video_stats` (migration `c6d2a9e4f1b7`): one row per published
+video per day, unique on (video, day): views, watch minutes, average view
+seconds and percent, likes, comments, subscribers gained, impressions,
+click-through rate, and `source` (`youtube`, `manual`, `csv`). Every count is
+a total up to that day; averages and click-through rate are for the video's
+life up to that day. Unknown is null, never zero. `job_runs` (name, day,
+unique) lets one worker claim a day's run of a job.
+
+**Numbers in** (`app/services/video_stats.py`): `sync_public_stats` asks the
+Data API (`videos?part=statistics`, 50 ids per call) for views, likes and
+comments and only sets those fields, so typed numbers stay; a failed call
+stores nothing and is logged. `daily_stats_loop` starts in the app's lifespan
+when `YOUTUBE_API_KEY` is set and checks hourly; `run_daily_stats` claims the
+day in `job_runs` (an insert, so with several workers one wins, #63) and
+writes the outcome there. `parse_studio_csv` reads a Studio "Table data"
+export by its column names: by date, the daily rows become running totals
+(averages weighted by views, click-through rate by impressions); without
+dates, the video's row (by a `Content` column) or the total row is stored on
+the given day.
+
+**API** (`app/api/videos.py`): `GET .../videos/{video}/stats` (days,
+`milestones` at 24h, 7d and 28d after publishing, each the first day on or
+up to two days after, and `can_fetch`); editors `PUT`/`DELETE
+.../stats/{day}` (only the fields sent change), `POST .../stats/import`
+(`{csv, day}`; future days dropped), `POST .../stats/refresh` (fetches
+today's counts once, 409 without a key).
+
+**UI** (`app/static/js/video_stats.js`): **Stats** on each video row in the
+Published videos dialog opens a line of views by day (2px accent line,
+crosshair and tooltip per day), the milestones table (rows nobody has are
+left out), and for editors Fetch today's numbers, Import Studio CSV and a
+typed-numbers form.
+
 ## Edit companion page (issue #208)
 
 `/storyboards/{id}/companion` (`app/templates/companion.html`,

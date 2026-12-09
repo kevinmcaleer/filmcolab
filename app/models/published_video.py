@@ -29,3 +29,5 @@ class PublishedVideo(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     storyboard = relationship("Storyboard", back_populates="published_videos")
+    stats = relationship("VideoStat", back_populates="video", cascade="all, delete-orphan",
+                         order_by="VideoStat.day")

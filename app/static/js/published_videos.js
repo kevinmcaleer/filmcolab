@@ -3,6 +3,8 @@
 // Needs storyboardId and storyboard from storyboard_detail.js.
 
 let projectVideos = [];
+// Videos whose stats are open; they stay open when the list is redrawn
+const openVideoStats = new Set();
 
 const VIDEO_KIND_NAMES = { main: 'Main video', short: 'Short', live: 'Live' };
 
@@ -71,14 +73,16 @@ function videoRow(video) {
             ${video.title ? '' : '<p class="video-row-meta">The title couldn\'t be looked up. Choose Edit to type it.</p>'}
             ${video.is_main ? '<span class="video-main-tag">Main</span>' : ''}
         </div>
-        ${editable ? `
         <div class="video-row-actions">
+            <button type="button" class="btn btn-light" onclick="toggleVideoStats(${video.id})" aria-expanded="${openVideoStats.has(video.id)}" aria-controls="video-stats-${video.id}">Stats</button>
+            ${editable ? `
             ${video.is_main ? '' : `<button type="button" class="btn btn-light" onclick="makeMainVideo(${video.id})">Make main</button>`}
             <button type="button" class="btn btn-light" onclick="editVideoDetails(${video.id})">Edit</button>
             <button type="button" class="btn btn-light" onclick="unlinkVideo(${video.id})" aria-label="Unlink ${escapeVideoText(video.title || 'video')}" title="Unlink">
                 <i class="bi bi-x-lg"></i>
-            </button>
-        </div>` : ''}
+            </button>` : ''}
+        </div>
+        <div class="video-stats" id="video-stats-${video.id}" hidden></div>
     `;
     return row;
 }
@@ -88,6 +92,9 @@ function renderVideoList() {
     if (!list) return;
     list.replaceChildren(...projectVideos.map(videoRow));
     document.getElementById('videos-empty').hidden = projectVideos.length > 0;
+    openVideoStats.forEach(id => {
+        if (projectVideos.some(video => video.id === id) && typeof loadVideoStats === 'function') loadVideoStats(id);
+    });
 }
 
 async function linkVideo(form) {
