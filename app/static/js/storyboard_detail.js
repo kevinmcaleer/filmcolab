@@ -30,6 +30,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const link = document.getElementById(id);
         if (link) link.href = `/storyboards/${storyboardId}/cuts`;
     }
+    const companionLink = document.getElementById('companion-link');
+    if (companionLink) companionLink.href = `/storyboards/${storyboardId}/companion`;
     // On this page the brand leads back to the list of projects
     document.querySelector('.navbar-brand')?.setAttribute('href', '/storyboards');
     restoreWorkspacePrefs();
@@ -744,6 +746,12 @@ function editStoryboard() {
         storyboard = { ...storyboard, ...updated };
         document.getElementById('storyboard-title').textContent = storyboard.title;
     });
+}
+
+// The edit companion opens in a narrow window to sit beside Final Cut
+function openCompanion(event) {
+    event?.preventDefault();
+    window.open(`/storyboards/${storyboardId}/companion`, 'filmcolab-companion', 'popup,width=420,height=900');
 }
 
 // Hide owner-only menu items (rename, archive, delete) from collaborators

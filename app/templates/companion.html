@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit companion - FilmColab</title>
+    <!-- Sets the theme before first paint -->
+    <script src="{{ url_for('static', path='/js/theme.js') }}?v={{ app_version }}"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="{{ url_for('static', path='/css/tokens.css') }}?v={{ app_version }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='/css/theme.css') }}?v={{ app_version }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='/css/companion.css') }}?v={{ app_version }}">
+</head>
+<!-- A narrow panel beside the edit: in a browser window, on an iPad, or inside the Final Cut extension -->
+<body class="companion" data-storyboard-id="{{ storyboard_id }}">
+    <header class="companion-head">
+        <div class="companion-project">
+            <a id="companion-project-link" href="/storyboards/{{ storyboard_id }}" target="_blank" rel="noopener">Loading…</a>
+            <span class="companion-sequence" id="companion-sequence" hidden></span>
+            <span class="companion-live" id="companion-live" role="status"></span>
+        </div>
+
+        <div class="companion-shot" aria-live="polite">
+            <button type="button" class="btn btn-light" onclick="stepShot(-1)" title="Previous shot (Up or Left arrow)" aria-label="Previous shot">
+                <i class="bi bi-chevron-left"></i>
+            </button>
+            <div class="companion-shot-text">
+                <span class="companion-shot-number" id="shot-number"></span>
+                <strong class="companion-shot-title" id="shot-title">No shots yet</strong>
+                <span class="companion-shot-meta" id="shot-meta"></span>
+            </div>
+            <button type="button" class="btn btn-light" onclick="stepShot(1)" title="Next shot (Down or Right arrow)" aria-label="Next shot">
+                <i class="bi bi-chevron-right"></i>
+            </button>
+        </div>
+
+        <form class="companion-time" id="companion-time-form">
+            <label class="visually-hidden" for="companion-timecode">Go to a timecode</label>
+            <input type="text" class="form-control" id="companion-timecode" placeholder="0:00" inputmode="numeric" autocomplete="off">
+            <span class="companion-total" id="companion-total"></span>
+        </form>
+        <p class="companion-error" id="companion-time-error" role="alert"></p>
+
+        <div class="companion-tabs" role="tablist" aria-label="Companion">
+            <button type="button" role="tab" class="companion-tab" data-tab="script" aria-selected="true" aria-controls="tab-script" onclick="showCompanionTab('script')">Script</button>
+            <button type="button" role="tab" class="companion-tab" data-tab="notes" aria-selected="false" aria-controls="tab-notes" onclick="showCompanionTab('notes')">Notes</button>
+            <button type="button" role="tab" class="companion-tab" data-tab="timeline" aria-selected="false" aria-controls="tab-timeline" onclick="showCompanionTab('timeline')">Timeline</button>
+            <button type="button" role="tab" class="companion-tab" data-tab="comments" aria-selected="false" aria-controls="tab-comments" onclick="showCompanionTab('comments')">Comments</button>
+        </div>
+    </header>
+
+    <main class="companion-body" id="main">
+        <section class="companion-panel" id="tab-script" role="tabpanel" aria-label="Script"></section>
+        <section class="companion-panel" id="tab-notes" role="tabpanel" aria-label="Notes" hidden></section>
+        <section class="companion-panel" id="tab-timeline" role="tabpanel" aria-label="Timeline" hidden></section>
+        <section class="companion-panel" id="tab-comments" role="tabpanel" aria-label="Comments" hidden></section>
+        <p class="companion-message" id="companion-message" hidden></p>
+    </main>
+
+    <script src="{{ url_for('static', path='/js/app.js') }}?v={{ app_version }}"></script>
+    <script src="{{ url_for('static', path='/js/companion.js') }}?v={{ app_version }}"></script>
+</body>
+</html>

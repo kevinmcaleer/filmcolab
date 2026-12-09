@@ -138,3 +138,9 @@ async def cut_review_page(request: Request, cut_id: int):
         "cut_review.html",
         {"user": None, "cut_id": cut_id}
     )
+
+
+@router.get("/storyboards/{storyboard_id}/companion", response_class=HTMLResponse)
+async def companion(request: Request, storyboard_id: int):
+    """The edit companion: script, notes, timeline and comments in a narrow panel beside the edit."""
+    return templates.TemplateResponse(request, "companion.html", {"user": None, "storyboard_id": storyboard_id})
