@@ -3,7 +3,7 @@
 The YouTube videos a project became (issue #201).
 
 Revision ID: d8a3c6e1f4b2
-Revises: d8a2f4c6b1e9
+Revises: e1b5c7d9a3f2
 Create Date: 2026-12-09 00:00:00.000000
 
 """
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'd8a3c6e1f4b2'
-down_revision: Union[str, None] = 'd8a2f4c6b1e9'
+down_revision: Union[str, None] = 'e1b5c7d9a3f2'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

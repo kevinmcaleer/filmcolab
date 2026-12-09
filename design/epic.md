@@ -1270,3 +1270,48 @@ the video comes straight from the bucket.
 Owners and editors upload, rename and delete cuts; viewers can list and play
 them. The page is `/storyboards/{id}/cuts`, linked as **Cuts** on the
 project's bar.
+
+**Review links (#237).** A review link (`review_links`) opens one cut for
+people without an account. Its 43-character token is the credential, made
+the same way as account invitations in PR #140. Owners and editors make links
+from **Share for review** on a ready cut, with a label, an expiry (7, 30 or
+90 days, or none), and a password (bcrypt, like account passwords), and can
+copy, email (when SMTP is set) or turn off each one. Turning a link off keeps
+its notes.
+
+`/review/{token}` is the guest page. `GET /api/review/{token}` shows only the
+cut's title and whether a password is needed until the guest joins with
+`POST /api/review/{token}/join` (name, email, password). That makes or
+updates a `guest_reviewers` row for the link (one per email) and sets the
+`fc_review_{link id}` cookie (HttpOnly, SameSite=Lax, Secure on https) holding
+its session token. After that the same GET returns the cut with media URLs.
+`get_guest_reviewer` in `app/api/review_links.py` is the dependency for later
+guest endpoints. It answers 404 for an unknown token, 410 with a message for
+a turned-off or expired link, and 401 without the cookie. A guest has no
+login token, so every other API refuses them. Because the link is the
+credential, anyone with it who types a reviewer's email takes over that
+reviewer's session on that link. Guest endpoints are rate limited per client
+address in process memory (`app/services/rate_limit.py`): 120 a minute, and
+10 joins a minute against password guessing.
+
+**Review player (#238).** `app/static/js/review_player.js` is one module
+for the client page (`/review/{token}`) and the editor's cut page
+(`/cuts/{id}`, linked from each ready cut). `createReviewPlayer(container,
+cut)` builds the video, scrub bar and control bar from the cut's API
+response and returns an object with `frame`, `seekToFrame`, `pause`,
+`on('frame', fn)`, `scrubMarks` (a layer on the scrub bar for #239's notes)
+and `destroy`.
+
+Frames count from 0 at the start of the proxy, which has the source's frame
+rate, so frame N of the proxy is frame N of the original. The frame on
+screen is `floor(currentTime × fps)`, and seeking goes to the middle of a
+frame. Pausing settles on a whole frame. Timecode adds the file's start
+timecode and is drop-frame when that timecode has a ";" (2 frames a minute
+at 29.97, 4 at 59.94, none every tenth minute). Keys: Space play/pause, K
+pause, L forward and faster (1, 2, 4, 8×), J backwards and faster (browsers
+can't play backwards, so the player steps back on a timer with the sound
+off), Left/Right or , and . one frame, Shift with an arrow one second,
+Home/End, F full screen, M mute. Keys are ignored while typing in a field.
+Hovering the scrub bar with a mouse shows the filmstrip tile for that time
+(`floor(seconds / filmstrip_interval)`) and its timecode; on touch, dragging
+shows it. Below 768px buttons are 44px and the volume slider is hidden (#227).

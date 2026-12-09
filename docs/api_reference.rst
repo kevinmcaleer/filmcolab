@@ -60,6 +60,9 @@ Review cuts
 .. automodule:: app.services.media_storage
    :members:
 
+.. automodule:: app.api.review_links
+   :members:
+
 Export
 ~~~~~~
 

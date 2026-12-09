@@ -86,10 +86,14 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
   `FFMPEG_PATH`, `FFPROBE_PATH`, `MEDIA_URL_HOURS`, `MEDIA_STORAGE`,
   `MEDIA_S3_BUCKET`, `MEDIA_S3_ENDPOINT`, `MEDIA_S3_REGION`,
   `MEDIA_S3_ACCESS_KEY`, `MEDIA_S3_SECRET_KEY`.
+- Migration `e1b5c7d9a3f2` adds `review_links` and `guest_reviewers` (#237).
+  Review emails need the existing `MAIL_*` settings; without them the dialog
+  only offers Copy. Set `APP_BASE_URL` to the public address, because links
+  are built from it.
 
 ## Published videos (#201)
 
-- The `d8a3c6e1f4b2` migration (after `d8a2f4c6b1e9`) adds the `published_videos` table; it runs with
+- The `d8a3c6e1f4b2` migration (after `e1b5c7d9a3f2`) adds the `published_videos` table; it runs with
   the normal `alembic upgrade head` on start. No new Python dependencies.
 - Optional: set `YOUTUBE_API_KEY` (a YouTube Data API v3 key from Google
   Cloud, no OAuth) in `.env` so linked videos get their publish date and

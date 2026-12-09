@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Cut - FilmColab{% endblock %}
+
+{% block body_attrs %} class="app-page review-page" data-cut-id="{{ cut_id }}"{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='/css/review_player.css') }}?v={{ app_version }}">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/review.css') }}?v={{ app_version }}">
+{% endblock %}
+
+{% block content %}
+<div class="review" id="cut-review">
+    <p class="review-back"><a href="#" id="cut-back-link"><i class="bi bi-arrow-left" aria-hidden="true"></i> Cuts</a></p>
+    <div class="review-head">
+        <h1 class="page-title" id="review-title">Loading…</h1>
+        <span class="review-who" id="cut-facts"></span>
+    </div>
+    <div class="review-stage" id="review-stage">
+        <div id="review-player"></div>
+        <p class="review-keys">Space plays and pauses. J, K and L shuttle. Left and right arrows step one frame.</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/review_player.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/cut_review.js') }}?v={{ app_version }}"></script>
+{% endblock %}
