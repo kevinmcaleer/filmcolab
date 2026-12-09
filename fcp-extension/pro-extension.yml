@@ -10,8 +10,16 @@ targets:
       base:
         WORKFLOW_EXTENSION_SDK: /Library/Developer/SDKs/WorkflowExtensionSDK.sdk
         LIBRARY_SEARCH_PATHS: $(WORKFLOW_EXTENSION_SDK)/usr/lib
-        # ProExtensionHost gives the timeline API (playhead, active project)
-        FRAMEWORK_SEARCH_PATHS: $(WORKFLOW_EXTENSION_SDK)/System/Library/Frameworks $(WORKFLOW_EXTENSION_SDK)/Library/Frameworks
-        OTHER_LDFLAGS: -lProExtension -framework ProExtensionHost
+        # ProExtensionHost gives the timeline API (playhead, active project).
+        # The SDK only has a link stub: the real framework is inside Final Cut,
+        # so it is weak-linked and found through Final Cut's Frameworks folder.
+        FRAMEWORK_SEARCH_PATHS: $(WORKFLOW_EXTENSION_SDK)/Library/Frameworks
+        OTHER_LDFLAGS: -lProExtension -weak_framework ProExtensionHost
+        LD_RUNPATH_SEARCH_PATHS: >-
+          $(inherited)
+          "/Applications/Final Cut Pro.app/Contents/Frameworks"
+          "/Applications/Final Cut Pro Creator Studio.app/Contents/Frameworks"
+        HEADER_SEARCH_PATHS: $(WORKFLOW_EXTENSION_SDK)/usr/include
+        SWIFT_OBJC_BRIDGING_HEADER: FilmColabExtension/FilmColabExtension-Bridging-Header.h
         LD_ENTRY_POINT: _ProExtensionMain
         ENABLE_DEBUG_DYLIB: NO
