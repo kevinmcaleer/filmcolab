@@ -120,3 +120,13 @@ async def review_page(request: Request, token: str):
         "review.html",
         {"user": None, "review_token": token}
     )
+
+
+@router.get("/cuts/{cut_id}", response_class=HTMLResponse)
+async def cut_review_page(request: Request, cut_id: int):
+    """Watch a cut in the review player, for people on the project (issue #238)."""
+    return templates.TemplateResponse(
+        request,
+        "cut_review.html",
+        {"user": None, "cut_id": cut_id}
+    )

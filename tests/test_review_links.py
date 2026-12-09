@@ -258,3 +258,9 @@ class TestPage:
         response = client.get("/storyboards/4/cuts")
         assert response.status_code == 200
         assert 'data-storyboard-id="4"' in response.text
+
+    def test_cut_review_page_renders(self, client):
+        response = client.get("/cuts/12")
+        assert response.status_code == 200
+        assert 'data-cut-id="12"' in response.text
+        assert "review_player.js" in response.text

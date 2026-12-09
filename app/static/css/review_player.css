@@ -1,0 +1,208 @@
+/* The review player (issue #238): video, scrub bar with filmstrip, and a control bar */
+.review-player {
+    --player-position: 0%;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-bar);
+    overflow: hidden;
+}
+
+.review-player:fullscreen {
+    border: 0;
+    border-radius: 0;
+}
+
+.player-screen {
+    position: relative;
+    background: var(--fc-color-thumb-bg);
+    cursor: pointer;
+}
+
+.player-video {
+    display: block;
+    width: 100%;
+    max-height: 70vh;
+    margin: 0 auto;
+}
+
+.review-player:fullscreen .player-screen {
+    flex: 1;
+    display: flex;
+    align-items: center;
+}
+
+.review-player:fullscreen .player-video {
+    max-height: none;
+    height: 100%;
+}
+
+/* Scrub bar: a track, the played part, marks (notes, #239) and the playhead */
+.player-scrub {
+    position: relative;
+    height: 28px;
+    margin: 0 var(--fc-space-6);
+    cursor: pointer;
+    touch-action: none;
+}
+
+.player-scrub:focus-visible {
+    outline: 2px solid var(--fc-color-accent);
+    outline-offset: 2px;
+}
+
+.player-scrub-track {
+    position: absolute;
+    top: 12px;
+    left: 0;
+    right: 0;
+    height: 4px;
+    border-radius: var(--fc-radius-pill);
+    background: var(--fc-color-line);
+}
+
+.player-scrub-fill {
+    width: var(--player-position);
+    height: 100%;
+    border-radius: inherit;
+    background: var(--fc-color-accent);
+}
+
+.player-scrub-head {
+    position: absolute;
+    top: 7px;
+    left: var(--player-position);
+    width: 14px;
+    height: 14px;
+    margin-left: -7px;
+    border-radius: 50%;
+    background: var(--fc-color-playhead);
+    box-shadow: var(--fc-shadow-pop);
+    pointer-events: none;
+}
+
+.player-scrub-marks {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+/* Hovering the scrub bar shows the filmstrip frame and its timecode */
+.player-preview {
+    --preview-x: 0%;
+    position: absolute;
+    bottom: 30px;
+    left: clamp(80px, var(--preview-x), calc(100% - 80px));
+    width: 160px;
+    transform: translateX(-50%);
+    padding: var(--fc-space-2);
+    border-radius: var(--fc-radius-sm);
+    background: var(--fc-color-bar);
+    box-shadow: var(--fc-shadow-float);
+    pointer-events: none;
+    z-index: var(--fc-layer-float);
+}
+
+.player-preview-frame {
+    aspect-ratio: 16 / 9;
+    border-radius: var(--fc-radius-sm);
+    background-color: var(--fc-color-thumb-bg);
+    background-repeat: no-repeat;
+}
+
+.player-preview-time {
+    margin-top: var(--fc-space-2);
+    text-align: center;
+    font-family: var(--fc-font-mono);
+    font-size: var(--fc-type-micro-size);
+}
+
+/* Control bar */
+.player-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--fc-space-4);
+    padding: var(--fc-space-2) var(--fc-space-6) var(--fc-space-4);
+}
+
+.player-bar-group {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+}
+
+.player-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--fc-control);
+    height: var(--fc-control);
+    padding: 0 var(--fc-space-3);
+    border: 0;
+    border-radius: var(--fc-radius-sm);
+    background: transparent;
+    color: var(--fc-color-ink);
+    font-size: var(--fc-type-panel-title-size);
+}
+
+.player-button:hover {
+    background: var(--fc-color-hover);
+}
+
+.player-button:focus-visible {
+    outline: 2px solid var(--fc-color-accent);
+}
+
+.player-timecode,
+.player-duration {
+    font-family: var(--fc-font-mono);
+    font-size: var(--fc-type-ui-size);
+    font-variant-numeric: tabular-nums;
+}
+
+.player-timecode {
+    margin-left: var(--fc-space-4);
+}
+
+.player-sep,
+.player-duration {
+    color: var(--fc-color-muted);
+}
+
+.player-volume {
+    width: 88px;
+}
+
+.player-speed {
+    width: auto;
+}
+
+/* Phones and upright tablets (#227): bigger targets, the volume slider goes */
+@media (max-width: 767.98px) {
+    .player-button {
+        min-width: 44px;
+        height: 44px;
+    }
+
+    .player-volume {
+        display: none;
+    }
+
+    .player-scrub {
+        height: 36px;
+    }
+
+    .player-scrub-track {
+        top: 16px;
+    }
+
+    .player-scrub-head {
+        top: 10px;
+        width: 18px;
+        height: 18px;
+        margin-left: -9px;
+    }
+}

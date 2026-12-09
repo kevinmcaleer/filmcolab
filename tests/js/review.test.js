@@ -17,7 +17,7 @@ async function loadReviewPage(routes) {
         template: 'review.html',
         context: { review_token: 'tok' },
         url: 'http://localhost/review/tok',
-        scripts: ['app.js', 'review.js'],
+        scripts: ['app.js', 'review_player.js', 'review.js'],
     });
     const requests = [];
     window.fetch = async (url, options = {}) => {
