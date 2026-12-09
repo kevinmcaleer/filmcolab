@@ -1,0 +1,191 @@
+/* Workflow board (issue #197): a column per stage, a tile per project */
+
+.workflow-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--fc-space-6);
+    margin-bottom: var(--fc-space-4);
+}
+
+.workflow-title {
+    margin: 0;
+    font-size: var(--fc-type-page-title-size);
+    font-weight: var(--fc-type-page-title-weight);
+}
+
+.workflow-count,
+.workflow-help {
+    margin: var(--fc-space-1) 0 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.workflow-help {
+    margin-bottom: var(--fc-space-6);
+}
+
+.workflow-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-4);
+}
+
+.workflow-filters .form-select {
+    width: auto;
+    max-width: 220px;
+}
+
+.workflow-empty {
+    color: var(--fc-color-muted);
+}
+
+/* Eight columns side by side; the board scrolls sideways when they don't fit */
+.workflow-board {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(160px, 1fr);
+    gap: var(--fc-space-5);
+    overflow-x: auto;
+    padding-bottom: var(--fc-space-5);
+}
+
+.workflow-column {
+    display: flex;
+    flex-direction: column;
+    min-height: 240px;
+    padding: var(--fc-space-4);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-rail);
+}
+
+.workflow-column.is-target {
+    border-color: var(--fc-color-accent);
+    background: var(--fc-color-accent-soft);
+}
+
+.workflow-column-title {
+    display: flex;
+    justify-content: space-between;
+    margin: 0 0 var(--fc-space-4);
+    font-size: var(--fc-type-ui-strong-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.workflow-column-count {
+    color: var(--fc-color-muted);
+    font-weight: var(--fc-type-ui-weight);
+}
+
+.workflow-list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--fc-space-4);
+    margin: 0;
+}
+
+.workflow-tile {
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-bar);
+}
+
+.workflow-tile[draggable="true"] {
+    cursor: grab;
+}
+
+.workflow-tile.is-dragging {
+    opacity: 0.5;
+}
+
+.workflow-strip {
+    display: flex;
+    overflow: hidden;
+    border-radius: var(--fc-radius-md) var(--fc-radius-md) 0 0;
+    gap: var(--fc-space-1);
+    height: 8px;
+    background: var(--fc-color-hover);
+}
+
+.workflow-strip-scene {
+    flex: 1 1 0;
+    background: var(--scene);
+}
+
+.workflow-tile-body {
+    padding: var(--fc-space-4);
+}
+
+.workflow-tile-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--fc-space-3);
+}
+
+.workflow-tile-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--fc-color-ink);
+    font-size: var(--fc-type-ui-strong-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+    text-decoration: none;
+}
+
+.workflow-tile-name:hover {
+    color: var(--fc-color-accent);
+}
+
+.workflow-tile-menu {
+    flex: none;
+}
+
+.workflow-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--fc-space-3);
+    margin-top: var(--fc-space-3);
+}
+
+.workflow-tag {
+    padding: var(--fc-space-1) var(--fc-space-3);
+    border-radius: var(--fc-radius-sm);
+    background: var(--fc-color-hover);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+}
+
+.workflow-date,
+.workflow-progress {
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.workflow-progress {
+    margin: var(--fc-space-2) 0 0;
+}
+
+/* Phones: a list grouped by stage, leaving out empty stages */
+@media (max-width: 767.98px) {
+    .workflow-board {
+        display: flex;
+        flex-direction: column;
+        overflow: visible;
+    }
+
+    .workflow-column {
+        min-height: 0;
+    }
+
+    .workflow-column.is-empty {
+        display: none;
+    }
+
+    .workflow-help {
+        display: none;
+    }
+}

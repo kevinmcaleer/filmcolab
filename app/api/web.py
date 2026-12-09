@@ -150,3 +150,9 @@ async def cut_review_page(request: Request, cut_id: int):
 async def companion(request: Request, storyboard_id: int):
     """The edit companion: script, notes, timeline and comments in a narrow panel beside the edit."""
     return templates.TemplateResponse(request, "companion.html", {"user": None, "storyboard_id": storyboard_id})
+
+
+@router.get("/workflow", response_class=HTMLResponse)
+async def workflow(request: Request):
+    """The workflow board: every project in a column for its stage."""
+    return templates.TemplateResponse(request, "workflow.html", {"user": None})

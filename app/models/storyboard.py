@@ -41,6 +41,8 @@ class Storyboard(Base):
     target_seconds = Column(Integer, nullable=True)
     hook_style = Column(String(120), nullable=True)
     target_publish_date = Column(Date, nullable=True)
+    # Where the video is in the workflow: ProjectStage in app/api/storyboard_schemas.py
+    stage = Column(String(20), nullable=False, default="script", server_default="script", index=True)
 
     # Relationships
     owner = relationship("User", back_populates="storyboards")
@@ -54,6 +56,7 @@ class Storyboard(Base):
     invitations = relationship("StoryboardInvitation", back_populates="storyboard", cascade="all, delete-orphan")
     published_videos = relationship("PublishedVideo", back_populates="storyboard", cascade="all, delete-orphan")
     cuts = relationship("Cut", back_populates="storyboard", cascade="all, delete-orphan")
+    stage_changes = relationship("ProjectStageChange", back_populates="storyboard", cascade="all, delete-orphan")
 
 
 class StoryboardCollaborator(Base):

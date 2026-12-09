@@ -23,7 +23,8 @@
 }
 
 /* --- Top bar: project name, live status and tools --- */
-.app-workspace #nav-storyboards {
+.app-workspace #nav-storyboards,
+.app-workspace #nav-workflow {
     display: none;
 }
 
