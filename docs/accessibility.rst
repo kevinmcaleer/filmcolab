@@ -68,10 +68,12 @@ Checks
 
       npm install --no-save playwright && npx playwright install chromium
       DATABASE_URL=sqlite:////tmp/a11y.db python init_db.py
-      DATABASE_URL=sqlite:////tmp/a11y.db uvicorn app.main:app &
+      DEBUG=true DATABASE_URL=sqlite:////tmp/a11y.db uvicorn app.main:app &
       npm run a11y
 
   Run it before merging a change to a page's markup or colours. When a page or
-  a state of a page is added, add it to ``pagesToCheck`` in that file.
+  a state of a page is added, add it to ``pagesToCheck`` in that file. The
+  component gallery (``/gallery``) is one of the pages, which is why the
+  server runs with ``DEBUG=true``.
 - ``tests/test_design_rules.py`` holds the contrast of the text pairs, the
   names of icon-only buttons and ``aria-pressed`` on toggles.

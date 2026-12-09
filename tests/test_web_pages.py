@@ -28,3 +28,17 @@ def test_page_renders(url):
     response = client.get(url)
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
+
+
+def test_gallery_is_hidden_outside_development(client):
+    """The component gallery is a development page"""
+    assert client.get("/gallery").status_code == 404
+
+
+def test_gallery_shows_every_component_in_development(client, monkeypatch):
+    from config.settings import settings
+    monkeypatch.setattr(settings, "DEBUG", True)
+    response = client.get("/gallery")
+    assert response.status_code == 200
+    for section in ("buttons", "fields", "messages", "storyboard", "timeline", "panel", "tiles", "type"):
+        assert f'id="gallery-{section}"' in response.text

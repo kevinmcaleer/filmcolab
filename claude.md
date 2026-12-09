@@ -49,3 +49,25 @@ FilmColab talks like a helpful crew member at the next desk:
 - Messages are plain text: `showFlashMessage` does not take HTML.
 
 `tests/test_design_rules.py` checks the mechanical parts of this.
+
+## Building UI
+
+FilmColab's design system is at https://claude.ai/artifact/BGseJhXsWUREnRejWW8aQM: the tokens, the written rules and every component. `/gallery` on a development server (`DEBUG=true`) shows the same components live. Read both before you build a screen.
+
+- Build from what is in the gallery over inventing a new component; a new one goes in the gallery (`app/templates/gallery.html`) in the same pull request.
+- One primary button (`btn-primary`) in a view; every other button is `btn-light`.
+- Every icon-only button has an `aria-label` and a `title`; an icon beside a word has `aria-hidden="true"`.
+- Both themes come from the tokens: add or change a token over writing a `[data-theme="dark"]` rule in a page stylesheet.
+- Run `npm run a11y` and `npm run visual` (see docs/accessibility.rst and docs/design_system.rst) before merging a change to a page's markup or colours.
+- When a rule, a token or a component changes, change the design system page in the same piece of work over letting the two drift.
+
+Before a change bigger than a fix, answer these six questions in the issue or the pull request:
+
+1. Who is it for, and which journey are they on?
+2. What is the problem, seen (a screenshot or a recording of it going wrong today)?
+3. Where will they find it, without being told?
+4. What does it cost the beginner who has to read past it?
+5. What happens when it goes wrong: the empty state, the error and the way back?
+6. How will we know it worked?
+
+A change that adds a screen, moves a pane or changes a journey gets a mockup first, agreed with Kev before it is built.
