@@ -10,13 +10,13 @@ from sqlalchemy import func, or_
 
 from app.models import (
     get_db, User, Account, AccountType, Storyboard,
-    StoryboardCollaborator, CollaborationRole, Card, CardType, PublishedVideo
+    StoryboardCollaborator, CollaborationRole, Card, CardType, PublishedVideo, ProjectStageChange
 )
 from app.services.youtube import watch_url
 from app.api.storyboard_schemas import (
     StoryboardCreate, StoryboardUpdate, StoryboardResponse,
     StoryboardListResponse,
-    PlanLimits, TileVideo, VIDEO_ATTRIBUTES
+    PlanLimits, TileVideo, VIDEO_ATTRIBUTES, StageChange, StageHistoryResponse
 )
 from app.api.dependencies import get_current_user
 from app.api.folders import get_user_folder
@@ -257,9 +257,13 @@ async def create_storyboard(
         description=storyboard_data.description,
         notes=storyboard_data.notes,
         is_public=storyboard_data.is_public,
+        stage=storyboard_data.stage or "script",
         **storyboard_data.model_dump(include=set(VIDEO_ATTRIBUTES))
     )
     db.add(storyboard)
+    db.flush()
+    db.add(ProjectStageChange(storyboard_id=storyboard.id, from_stage=None, to_stage=storyboard.stage,
+                              changed_by=current_user.id))
     db.commit()
     db.refresh(storyboard)
     
@@ -274,6 +278,7 @@ async def list_storyboards(
     include_archived: bool = Query(False),
     video_format: Optional[str] = Query(None),
     series: Optional[str] = Query(None),
+    stage: Optional[str] = Query(None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -286,6 +291,7 @@ async def list_storyboards(
         include_archived: Also list archived storyboards
         video_format: Only this format (tutorial, review, ...)
         series: Only this series
+        stage: Only projects in this workflow stage
         current_user: Current authenticated user
         db: Database session
 
@@ -307,6 +313,8 @@ async def list_storyboards(
         all_storyboards = all_storyboards.filter(Storyboard.video_format == video_format)
     if series:
         all_storyboards = all_storyboards.filter(Storyboard.series == series)
+    if stage:
+        all_storyboards = all_storyboards.filter(Storyboard.stage == stage)
 
     # Get total count
     total = all_storyboards.count()
@@ -421,6 +429,42 @@ async def update_storyboard(
     
     logger.info(f"Storyboard updated: {storyboard.id} by user {current_user.id}")
     return with_role(storyboard, get_storyboard_role(storyboard, current_user, db))
+
+
+@router.put("/{storyboard_id}/stage", response_model=StoryboardResponse)
+async def set_stage(
+    storyboard_id: int,
+    change: StageChange,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Move a project to another workflow stage (owners and editors). Each move
+    is logged with who made it and when; moving to the current stage does nothing.
+    """
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    if storyboard.stage != change.stage:
+        db.add(ProjectStageChange(storyboard_id=storyboard.id, from_stage=storyboard.stage,
+                                  to_stage=change.stage, changed_by=current_user.id))
+        storyboard.stage = change.stage
+        db.commit()
+        db.refresh(storyboard)
+        logger.info(f"Storyboard {storyboard.id} moved to {change.stage} by user {current_user.id}")
+    return with_role(storyboard, get_storyboard_role(storyboard, current_user, db))
+
+
+@router.get("/{storyboard_id}/stage-history", response_model=StageHistoryResponse)
+async def stage_history(
+    storyboard_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Every stage the project has been in, oldest first, with who moved it and when."""
+    await get_user_storyboard(storyboard_id, current_user, db)
+    changes = db.query(ProjectStageChange).filter(
+        ProjectStageChange.storyboard_id == storyboard_id
+    ).order_by(ProjectStageChange.changed_at, ProjectStageChange.id).all()
+    return {"changes": changes}
 
 
 @router.post("/{storyboard_id}/archive", response_model=StoryboardResponse)

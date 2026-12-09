@@ -147,7 +147,7 @@
 
 ## Epic #212: Run the whole YouTube workflow in FilmColab
 - [x] #196 Format, series, tags, target length, hook style and publish date on a project
-- [ ] #197 Shoot and Learn stages and a workflow board
+- [x] #197 Shoot and Learn stages and a workflow board
 - [ ] #198 Workflow map per video from an editable template
 - [ ] #199 Shot status and a phone shoot list
 - [ ] #200 MCP tools for stage, steps and shot status

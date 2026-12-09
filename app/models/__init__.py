@@ -19,6 +19,7 @@ from app.models.cut import Cut, CutStatus
 from app.models.review import ReviewLink, GuestReviewer
 from app.models.video_note import VideoNote, VideoNoteType
 from app.models.cut_chapter import CutSceneMarker
+from app.models.stage import ProjectStageChange
 
 __all__ = [
     # Database
@@ -34,6 +35,7 @@ __all__ = [
     # Storyboard
     "Storyboard",
     "PublishedVideo",
+    "ProjectStageChange",
     "StoryboardCollaborator",
     "CollaborationRole",
     "StoryboardInvitation",

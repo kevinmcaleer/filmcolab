@@ -98,6 +98,7 @@ Table storyboards {
   target_seconds integer [note: 'Planned length of the video in seconds (#196)']
   hook_style varchar(120) [note: 'How the video opens, free text (#196)']
   target_publish_date date [note: 'When it should be published (#196)']
+  stage varchar(20) [not null, default: 'script', note: 'Workflow stage: develop, script, storyboard, rehearse, shoot, edit, publish or learn (#197)']
 
   Indexes {
     user_id
@@ -124,6 +125,19 @@ Table published_videos {
   Indexes {
     storyboard_id
     (storyboard_id, platform, video_id) [unique]
+  }
+}
+
+Table project_stage_changes {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'ON DELETE CASCADE']
+  from_stage varchar(20) [note: 'NULL for the stage a project was created in']
+  to_stage varchar(20) [not null]
+  changed_by integer [ref: > users.id, note: 'ON DELETE SET NULL']
+  changed_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    storyboard_id
   }
 }
 
