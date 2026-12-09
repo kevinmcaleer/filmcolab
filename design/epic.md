@@ -1620,6 +1620,25 @@ from the first and last stored totals in each window).
 milestones, and a "Log a title or thumbnail change" form for editors.
 Choosing a design from the thumbnail studio waits for #171.
 
+## Channel learnings for agents (issue #206)
+
+`build_learnings` (`app/services/performance.py`) turns the dashboard data
+into `data`: published and measured counts, `enough_data` (five or more with
+views at 28 days), the channel median, groups by format, length band and
+hook style with medians, sample sizes and `vs_channel` (groups of two or
+more only), the top three videos, and `drop_off_points: null` with a note
+(retention needs #204). `learnings_text` writes it as plain text, naming
+best and weakest only when there is enough data and saying so otherwise.
+
+`channel_learnings` (migration `e4a7c1d9b3f6`, one row per user) holds the
+user's own wording. `GET /api/performance/learnings` returns `text` (the
+wording, or the summary), `edited`, `edited_at`, `generated_text` and `data`;
+`PUT` saves wording, `DELETE` goes back to the summary. MCP:
+`get_channel_learnings` and `get_video_stats` (main video, stats, changes).
+The Performance page shows the text in an editable box. The agent pipeline
+(#165) is not built, so agents get the learnings over MCP; the outline agent
+in `.claude/agents/` is told to read them first.
+
 ## Performance dashboard (issue #205)
 
 `/performance` (`performance.html`, `performance.js`, `performance.css`; a

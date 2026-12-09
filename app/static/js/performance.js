@@ -169,6 +169,52 @@ function renderPerformanceTable() {
         </tr>`).join('');
 }
 
+// ---- learnings for agents (issue #206) ----
+
+let performanceLearnings = null;
+
+async function loadLearnings() {
+    try {
+        performanceLearnings = await apiRequest('/api/performance/learnings');
+        renderLearnings();
+    } catch (error) {
+        document.getElementById('perf-learnings-status').textContent = `Couldn't load the learnings. ${error.message}`;
+    }
+}
+
+function renderLearnings() {
+    const learnings = performanceLearnings;
+    document.getElementById('perf-learnings-text').value = learnings.text;
+    document.getElementById('perf-learnings-reset').hidden = !learnings.edited;
+    document.getElementById('perf-learnings-status').textContent = learnings.edited
+        ? `Agents get your wording, saved ${formatDate(learnings.edited_at)}.`
+        : `Built from the numbers of ${learnings.data.measured_videos} of ${learnings.data.published_videos} videos.`;
+}
+
+async function saveLearnings(event) {
+    event?.preventDefault();
+    const text = document.getElementById('perf-learnings-text').value.trim();
+    if (!text) {
+        document.getElementById('perf-learnings-status').textContent = 'Type the learnings, or choose Use the summary.';
+        return;
+    }
+    try {
+        performanceLearnings = await apiRequest('/api/performance/learnings', { method: 'PUT', body: JSON.stringify({ text }) });
+        renderLearnings();
+    } catch (error) {
+        document.getElementById('perf-learnings-status').textContent = `Couldn't save. ${error.message}`;
+    }
+}
+
+async function resetLearnings() {
+    try {
+        performanceLearnings = await apiRequest('/api/performance/learnings', { method: 'DELETE' });
+        renderLearnings();
+    } catch (error) {
+        document.getElementById('perf-learnings-status').textContent = `Couldn't go back to the summary. ${error.message}`;
+    }
+}
+
 // The CSV comes from the API with the sign-in header, so it is fetched, then saved
 async function exportPerformanceCsv() {
     try {
@@ -191,4 +237,5 @@ async function exportPerformanceCsv() {
 document.addEventListener('DOMContentLoaded', () => {
     restorePerformanceView();
     loadPerformance();
+    loadLearnings();
 });

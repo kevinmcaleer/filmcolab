@@ -23,8 +23,12 @@ const DATA = {
     ],
 };
 
+const LEARNINGS = { text: 'Channel learnings from FilmColab.', edited: false, edited_at: null,
+    generated_text: 'Channel learnings from FilmColab.', data: { measured_videos: 2, published_videos: 3 } };
+
 async function loadPerformance({ data = DATA, fail = false, saved = null } = {}) {
     const requests = [];
+    const learningsCalls = [];
     const flashes = [];
     const window = await loadPage({
         template: 'performance.html',
@@ -37,15 +41,21 @@ async function loadPerformance({ data = DATA, fail = false, saved = null } = {})
             w.fetch = () => new Promise(() => {});
         },
     });
-    window.apiRequest = async (endpoint) => {
+    window.apiRequest = async (endpoint, options = {}) => {
         requests.push(endpoint);
         if (fail) throw new Error('Offline');
+        if (endpoint === '/api/performance/learnings') {
+            const method = options.method || 'GET';
+            learningsCalls.push([method, options.body ? JSON.parse(options.body) : null]);
+            if (method === 'PUT') return { ...LEARNINGS, text: JSON.parse(options.body).text, edited: true, edited_at: '2026-12-09T10:00:00Z' };
+            return LEARNINGS;
+        }
         return JSON.parse(JSON.stringify(data));
     };
     window.showFlashMessage = (message) => flashes.push(message);
     window.restorePerformanceView();
     await window.loadPerformance();
-    return { window, doc: window.document, requests, flashes };
+    return { window, doc: window.document, requests, flashes, learningsCalls };
 }
 
 const rowTitles = (doc) => [...doc.querySelectorAll('#perf-rows .perf-project')].map(a => a.textContent);
@@ -127,5 +137,36 @@ describe('performance dashboard', () => {
         window.fetch = async () => ({ ok: false });
         await window.exportPerformanceCsv();
         assert.match(flashes.at(-1), /Couldn't export the table/);
+    });
+
+    test('learnings for agents: the summary, an edit, and back to the summary', async () => {
+        const { window, doc, learningsCalls } = await loadPerformance();
+        await window.loadLearnings();
+        const textarea = doc.getElementById('perf-learnings-text');
+        assert.equal(textarea.value, 'Channel learnings from FilmColab.');
+        assert.equal(doc.getElementById('perf-learnings-status').textContent, 'Built from the numbers of 2 of 3 videos.');
+        assert.equal(doc.getElementById('perf-learnings-reset').hidden, true);
+        textarea.value = '  Builds win.  ';
+        await window.saveLearnings();
+        assert.deepEqual(learningsCalls.at(-1), ['PUT', { text: 'Builds win.' }]);
+        assert.match(doc.getElementById('perf-learnings-status').textContent, /Agents get your wording, saved Dec 9, 2026/);
+        assert.equal(doc.getElementById('perf-learnings-reset').hidden, false);
+        await window.resetLearnings();
+        assert.equal(learningsCalls.at(-1)[0], 'DELETE');
+        assert.equal(doc.getElementById('perf-learnings-reset').hidden, true);
+        textarea.value = ' ';
+        await window.saveLearnings();
+        assert.match(doc.getElementById('perf-learnings-status').textContent, /Type the learnings/);
+    });
+
+    test('learnings that fail to load or save say so', async () => {
+        const { window, doc } = await loadPerformance({ fail: true });
+        await window.loadLearnings();
+        assert.match(doc.getElementById('perf-learnings-status').textContent, /Couldn't load the learnings/);
+        doc.getElementById('perf-learnings-text').value = 'x';
+        await window.saveLearnings();
+        assert.match(doc.getElementById('perf-learnings-status').textContent, /Couldn't save\. Offline/);
+        await window.resetLearnings();
+        assert.match(doc.getElementById('perf-learnings-status').textContent, /Couldn't go back to the summary/);
     });
 });

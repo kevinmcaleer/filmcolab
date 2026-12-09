@@ -159,7 +159,7 @@
 - [x] #203 Daily video stats, manual or CSV entry for impressions and click-through rate
 - [ ] #204 Audience retention over the scenes on the timeline
 - [x] #205 Performance dashboard by format, length and hook
-- [ ] #206 Channel learnings for agents
+- [x] #206 Channel learnings for agents
 - [x] #207 Title and thumbnail change log
 - [x] #208 Edit companion page (Script, Notes, Timeline, Comments)
 - [x] #209 Production notes, cast, props and locations for the current shot
