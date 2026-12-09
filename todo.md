@@ -147,10 +147,10 @@
 
 ## Epic #212: Run the whole YouTube workflow in FilmColab
 - [x] #196 Format, series, tags, target length, hook style and publish date on a project
-- [ ] #197 Shoot and Learn stages and a workflow board
-- [ ] #198 Workflow map per video from an editable template
-- [ ] #199 Shot status and a phone shoot list
-- [ ] #200 MCP tools for stage, steps and shot status
+- [x] #197 Shoot and Learn stages and a workflow board
+- [x] #198 Workflow map per video from an editable template
+- [x] #199 Shot status and a phone shoot list
+- [x] #200 MCP tools for stage, steps and shot status
 - [x] #201 Link published YouTube videos to a project
 - [ ] #202 Connect a YouTube channel read-only and suggest matches
 - [ ] #203 Daily video stats, manual or CSV entry for impressions and click-through rate
@@ -168,4 +168,8 @@
 - [x] #237 Review link for a client: expiry, password, revoke, name and email
 - [x] #238 Review player with frame stepping, timecode and J/K/L
 - [x] #239 Notes at a frame or over a range, with a type
+- [ ] #250 Scene chapters on the cut workspace (done); shots on the scrub bar and notes per shot still to do
+- [x] Click the paused picture to add a note in a callout there; passcode on review links; portrait clips fit in full screen
+- [ ] Versions of a cut: design approved 2026-12-09, building from #243
+- [x] #243 Replies, done / won't do and live notes
 - [ ] #240–#251 Drawing, markers, editor overlay, replies, email, versions, approvals, reviewers, watermark, views, storyboard markers, storage

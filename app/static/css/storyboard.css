@@ -23,7 +23,8 @@
 }
 
 /* --- Top bar: project name, live status and tools --- */
-.app-workspace #nav-storyboards {
+.app-workspace #nav-storyboards,
+.app-workspace #nav-workflow {
     display: none;
 }
 
@@ -1960,6 +1961,24 @@
 /* Shot card warning (missing camera direction) */
 .shot-card-warning {
     border-color: var(--fc-color-warn);
+}
+
+/* Shot status on the card footer (issue #199) */
+.shot-status-badge {
+    margin-left: auto;
+    padding: 0 var(--fc-space-2);
+    border-radius: var(--fc-radius-sm);
+    font-size: var(--fc-type-micro-size);
+}
+
+.shot-status-badge.is-filmed {
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-accent);
+}
+
+.shot-status-badge.is-edited {
+    background: var(--fc-color-hover);
+    color: var(--fc-color-ok);
 }
 
 .shot-warning-badge {

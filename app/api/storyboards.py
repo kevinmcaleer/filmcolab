@@ -10,13 +10,14 @@ from sqlalchemy import func, or_
 
 from app.models import (
     get_db, User, Account, AccountType, Storyboard,
-    StoryboardCollaborator, CollaborationRole, Card, CardType, PublishedVideo
+    StoryboardCollaborator, CollaborationRole, Card, CardType, PublishedVideo, ProjectStageChange, ProjectStep
 )
 from app.services.youtube import watch_url
+from app.services.workflow_steps import FINISHED_STATUSES, ensure_project_steps, visible_steps
 from app.api.storyboard_schemas import (
     StoryboardCreate, StoryboardUpdate, StoryboardResponse,
     StoryboardListResponse,
-    PlanLimits, TileVideo, VIDEO_ATTRIBUTES
+    PlanLimits, TileVideo, VIDEO_ATTRIBUTES, StageChange, StageHistoryResponse
 )
 from app.api.dependencies import get_current_user
 from app.api.folders import get_user_folder
@@ -134,7 +135,8 @@ def add_tile_summaries(responses: List[StoryboardResponse], db: Session) -> None
     if not by_id:
         return
     cards = db.query(
-        Card.id, Card.storyboard_id, Card.card_type, Card.parent_card_id, Card.duration, Card.updated_at
+        Card.id, Card.storyboard_id, Card.card_type, Card.parent_card_id, Card.duration, Card.updated_at,
+        Card.shot_status
     ).filter(Card.storyboard_id.in_(by_id)).order_by(Card.storyboard_id, Card.position).all()
 
     scene_shots = {storyboard_id: {} for storyboard_id in by_id}
@@ -143,6 +145,8 @@ def add_tile_summaries(responses: List[StoryboardResponse], db: Session) -> None
             scene_shots[card.storyboard_id][card.id] = 0
     for response in responses:
         response.duration_seconds = 0
+        response.shots_filmed = 0
+        response.shots_edited = 0
         response.edited_at = response.updated_at
     for card in cards:
         response = by_id[card.storyboard_id]
@@ -151,6 +155,10 @@ def add_tile_summaries(responses: List[StoryboardResponse], db: Session) -> None
         if card.card_type != CardType.SHOT:
             continue
         response.duration_seconds += card.duration or DEFAULT_SHOT_SECONDS
+        if card.shot_status in ("filmed", "edited"):
+            response.shots_filmed += 1
+        if card.shot_status == "edited":
+            response.shots_edited += 1
         scenes = scene_shots[card.storyboard_id]
         if card.parent_card_id in scenes:
             scenes[card.parent_card_id] += 1
@@ -160,6 +168,19 @@ def add_tile_summaries(responses: List[StoryboardResponse], db: Session) -> None
     for response in responses:
         response.scene_shots = list(scene_shots[response.id].values())
     add_main_videos(by_id, db)
+    add_step_progress(by_id, db)
+
+
+def add_step_progress(by_id: dict, db: Session) -> None:
+    """Steps finished and steps shown on each project's workflow map (issue #198), in one query."""
+    steps = {}
+    for row in db.query(ProjectStep.storyboard_id, ProjectStep.kind, ProjectStep.status).filter(
+            ProjectStep.storyboard_id.in_(by_id)):
+        steps.setdefault(row.storyboard_id, []).append(row)
+    for storyboard_id, rows in steps.items():
+        shown = visible_steps(rows)
+        by_id[storyboard_id].steps_total = len(shown)
+        by_id[storyboard_id].steps_done = sum(row.status in FINISHED_STATUSES for row in shown)
 
 
 def add_main_videos(by_id: dict, db: Session) -> None:
@@ -257,9 +278,15 @@ async def create_storyboard(
         description=storyboard_data.description,
         notes=storyboard_data.notes,
         is_public=storyboard_data.is_public,
+        stage=storyboard_data.stage or "script",
         **storyboard_data.model_dump(include=set(VIDEO_ATTRIBUTES))
     )
     db.add(storyboard)
+    db.flush()
+    db.add(ProjectStageChange(storyboard_id=storyboard.id, from_stage=None, to_stage=storyboard.stage,
+                              changed_by=current_user.id))
+    # The project keeps the steps of the template it started with (issue #198)
+    ensure_project_steps(storyboard, db)
     db.commit()
     db.refresh(storyboard)
     
@@ -274,6 +301,7 @@ async def list_storyboards(
     include_archived: bool = Query(False),
     video_format: Optional[str] = Query(None),
     series: Optional[str] = Query(None),
+    stage: Optional[str] = Query(None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -286,6 +314,7 @@ async def list_storyboards(
         include_archived: Also list archived storyboards
         video_format: Only this format (tutorial, review, ...)
         series: Only this series
+        stage: Only projects in this workflow stage
         current_user: Current authenticated user
         db: Database session
 
@@ -307,6 +336,8 @@ async def list_storyboards(
         all_storyboards = all_storyboards.filter(Storyboard.video_format == video_format)
     if series:
         all_storyboards = all_storyboards.filter(Storyboard.series == series)
+    if stage:
+        all_storyboards = all_storyboards.filter(Storyboard.stage == stage)
 
     # Get total count
     total = all_storyboards.count()
@@ -421,6 +452,42 @@ async def update_storyboard(
     
     logger.info(f"Storyboard updated: {storyboard.id} by user {current_user.id}")
     return with_role(storyboard, get_storyboard_role(storyboard, current_user, db))
+
+
+@router.put("/{storyboard_id}/stage", response_model=StoryboardResponse)
+async def set_stage(
+    storyboard_id: int,
+    change: StageChange,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Move a project to another workflow stage (owners and editors). Each move
+    is logged with who made it and when; moving to the current stage does nothing.
+    """
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    if storyboard.stage != change.stage:
+        db.add(ProjectStageChange(storyboard_id=storyboard.id, from_stage=storyboard.stage,
+                                  to_stage=change.stage, changed_by=current_user.id))
+        storyboard.stage = change.stage
+        db.commit()
+        db.refresh(storyboard)
+        logger.info(f"Storyboard {storyboard.id} moved to {change.stage} by user {current_user.id}")
+    return with_role(storyboard, get_storyboard_role(storyboard, current_user, db))
+
+
+@router.get("/{storyboard_id}/stage-history", response_model=StageHistoryResponse)
+async def stage_history(
+    storyboard_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Every stage the project has been in, oldest first, with who moved it and when."""
+    await get_user_storyboard(storyboard_id, current_user, db)
+    changes = db.query(ProjectStageChange).filter(
+        ProjectStageChange.storyboard_id == storyboard_id
+    ).order_by(ProjectStageChange.changed_at, ProjectStageChange.id).all()
+    return {"changes": changes}
 
 
 @router.post("/{storyboard_id}/archive", response_model=StoryboardResponse)

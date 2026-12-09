@@ -106,3 +106,10 @@ main {
     margin-bottom: 0.25rem;
     font-size: var(--fc-type-ui-size);
 }
+
+/* Home page: the FilmColab mark beside the name */
+.home-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--fc-space-6);
+}

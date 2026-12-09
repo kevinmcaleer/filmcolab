@@ -170,6 +170,22 @@ rules. Do not write ``[data-theme="dark"]`` overrides in page stylesheets: add
 or change a token instead. The teleprompter does not load ``theme.js`` and
 keeps its own dark surface in both themes.
 
+Logo and favicon
+----------------
+
+The FilmColab mark is a white clapperboard with an F on an ``accent`` purple
+(``#7c3aed``) rounded square. ``app/static/img/logo.svg`` is the master, drawn
+by hand on a 64 by 64 grid with the F as a path, so it needs no font. The top
+bar shows it at 24px beside the name (``.app-bar-logo``) and the home page at
+64px. The mark keeps its own colours in both themes.
+
+``partials/favicon.html`` names the tab icons in every page's ``<head>``:
+``favicon.ico`` (16, 32 and 48px), ``logo.svg``, ``favicon-16.png``,
+``favicon-32.png`` and ``apple-touch-icon.png`` (180px, square corners and no
+transparency, because iOS rounds the corners itself). ``/favicon.ico`` and
+``/apple-touch-icon.png`` are also served at the root. When the mark changes,
+export the PNGs and the ICO again from ``logo.svg``.
+
 App shell and names
 -------------------
 

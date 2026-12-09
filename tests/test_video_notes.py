@@ -72,10 +72,25 @@ class TestMembers:
         {"start_frame": 20, "end_frame": 10},
         {"start_frame": 0, "content": ""},
         {"start_frame": 0, "note_type": "sparkle"},
+        {"start_frame": 0, "pos_x": 0.5},
+        {"start_frame": 0, "pos_x": 1.2, "pos_y": 0.5},
+        {"start_frame": 0, "pos_x": 0.5, "pos_y": -0.1},
     ])
     def test_invalid_notes(self, client, auth_headers, cut, body):
         response = client.post(f"/api/cuts/{cut.id}/notes", json={"content": "x", **body}, headers=auth_headers)
         assert response.status_code == 422
+
+    def test_a_note_can_point_at_a_spot_on_the_picture(self, client, auth_headers, cut, guest_browser):
+        url = f"/api/cuts/{cut.id}/notes"
+        note = post_note(client, url, auth_headers, start_frame=12, pos_x=0.25, pos_y=0.75).json()
+        assert (note["pos_x"], note["pos_y"], note["end_frame"]) == (0.25, 0.75, None)
+        plain = post_note(client, url, auth_headers, start_frame=13).json()
+        assert (plain["pos_x"], plain["pos_y"]) == (None, None)
+        # Clients add and see them too
+        guest = post_note(guest_browser, f"/api/review/{guest_browser.token}/notes", start_frame=14, pos_x=0, pos_y=1).json()
+        assert (guest["pos_x"], guest["pos_y"]) == (0, 1)
+        listed = guest_browser.get(f"/api/review/{guest_browser.token}/notes").json()
+        assert [(n["pos_x"], n["pos_y"]) for n in listed] == [(0.25, 0.75), (None, None), (0, 1)]
 
     def test_past_the_end(self, client, auth_headers, cut):
         url = f"/api/cuts/{cut.id}/notes"

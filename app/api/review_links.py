@@ -228,7 +228,7 @@ async def join_review(
     """Give a name and email (and the password, if asked) to start reviewing."""
     link = open_link(token, db)
     if link.password_hash and not verify_password(body.password or "", link.password_hash):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="That password isn't right. Check it with the person who sent the link.")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="That passcode isn't right. Check it with the person who sent the link.")
 
     email = body.email.strip().lower()
     reviewer = db.query(GuestReviewer).filter(

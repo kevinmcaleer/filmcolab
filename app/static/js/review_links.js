@@ -7,13 +7,13 @@ function formatShortDate(value) {
     return new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-// "Works until 9 Jan 2027 · Password · Opened by Sam, Alex"
+// "Works until 9 Jan 2027 · Passcode · Opened by Sam, Alex"
 function reviewLinkFacts(link, now = new Date()) {
     const facts = [];
     if (link.revoked_at) facts.push('Turned off');
     else if (link.expires_at && new Date(link.expires_at) <= now) facts.push(`Expired ${formatShortDate(link.expires_at)}`);
     else facts.push(link.expires_at ? `Works until ${formatShortDate(link.expires_at)}` : 'No expiry');
-    if (link.has_password) facts.push('Password');
+    if (link.has_password) facts.push('Passcode');
     facts.push(link.reviewers.length
         ? `Opened by ${link.reviewers.map((r) => r.name).join(', ')}`
         : 'Not opened yet');
@@ -79,6 +79,13 @@ async function openReviewLinks(cut) {
     bootstrap.Modal.getOrCreateInstance(document.getElementById('reviewLinksModal')).show();
 }
 
+// A six-digit passcode, easy to read out or text to a client
+function makePasscode() {
+    const numbers = new Uint32Array(1);
+    crypto.getRandomValues(numbers);
+    return String(numbers[0] % 1000000).padStart(6, '0');
+}
+
 async function createReviewLink(event) {
     event.preventDefault();
     const form = event.target;
@@ -86,24 +93,25 @@ async function createReviewLink(event) {
     const body = {
         label: form.elements.label.value.trim(),
         expires_in_days: days ? Number(days) : null,
-        password: form.elements.password.value || null,
+        password: form.elements.password.value.trim() || null,
     };
     try {
         const link = await apiRequest(`/api/cuts/${reviewLinksCut.id}/review-links`, { method: 'POST', body: JSON.stringify(body) });
         form.reset();
         await loadReviewLinks();
-        await copyReviewLink(link);
+        await copyReviewLink(link, body.password);
     } catch (error) {
         showFlashMessage(`Couldn't make the link. ${error.message}`, 'danger');
     }
 }
 
-async function copyReviewLink(link) {
+async function copyReviewLink(link, passcode = null) {
     try {
         await navigator.clipboard.writeText(link.url);
-        showFlashMessage('Link copied.', 'success');
+        showFlashMessage(passcode ? `Link copied. Send the passcode ${passcode} separately.` : 'Link copied.', 'success');
     } catch {
         document.querySelector(`.review-link[data-link-id="${link.id}"] .review-link-url`)?.select();
+        if (passcode) showFlashMessage(`Send the passcode ${passcode} separately from the link.`, 'info');
     }
 }
 
@@ -135,4 +143,7 @@ async function revokeReviewLink(link) {
 
 if (typeof document !== 'undefined') {
     document.getElementById('review-link-form')?.addEventListener('submit', createReviewLink);
+    document.getElementById('review-link-passcode-generate')?.addEventListener('click', () => {
+        document.getElementById('review-link-password').value = makePasscode();
+    });
 }

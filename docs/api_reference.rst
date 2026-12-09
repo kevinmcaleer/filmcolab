@@ -75,6 +75,9 @@ Review cuts
 .. automodule:: app.api.video_notes
    :members:
 
+.. automodule:: app.api.cut_chapters
+   :members:
+
 Export
 ~~~~~~
 

@@ -11,8 +11,10 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Literal, Optional
 
 from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
-from app.api.storyboard_schemas import VideoFormat
+from app.api.storyboard_schemas import ProjectStage, VideoFormat
+from app.api.workflow_schemas import StepStatus
 from app.mcp_server.api import FilmColabAPI
 
 logger = logging.getLogger(__name__)
@@ -30,7 +32,14 @@ To edit a script, call get_script, change the markdown and pass all of it to
 set_script: the cards are rebuilt from it exactly as the web editor does, and
 anyone with the storyboard open sees the change live. Use the card tools for
 targeted edits, and get_thumbnail_options / set_card_thumbnail for the
-placeholder picture on a shot."""
+placeholder picture on a shot.
+
+Each storyboard is one video moving through the workflow stages develop,
+script, storyboard, rehearse, shoot, edit, publish and learn. Report your
+progress: set_stage when the video moves on, list_steps then update_step to
+start, finish or skip a step (with a link to what you made and a note), and
+set_shot_status as shots are filmed and edited. Steps you finish are credited
+to your API token's name on the workflow map."""
 
 
 def _fields(**values) -> Dict[str, Any]:
@@ -90,6 +99,59 @@ def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServe
             title=title, description=description, notes=notes, video_format=video_format, series=series,
             tags=tags, target_seconds=target_seconds, hook_style=hook_style,
             target_publish_date=target_publish_date))
+
+    # ---- workflow: stage, steps, shot status (issue #200) ----
+
+    @server.tool()
+    async def get_workflow(ctx: Context, storyboard_id: int) -> dict:
+        """
+        Where a video is: its stage, every move between stages (oldest first)
+        and its workflow steps, agent steps included.
+        """
+        api = api_for(ctx)
+        storyboard = await api.get(f"/storyboards/{storyboard_id}")
+        history = await api.get(f"/storyboards/{storyboard_id}/stage-history")
+        steps = await api.get(f"/storyboards/{storyboard_id}/steps", include_hidden="true")
+        return {"stage": storyboard.get("stage"), "stage_history": history["changes"],
+                "steps": steps.get("steps", []), "done": steps.get("done"), "total": steps.get("total")}
+
+    @server.tool()
+    async def set_stage(ctx: Context, storyboard_id: int, stage: ProjectStage) -> dict:
+        """Move the video to another workflow stage (owners and editors). The move is logged."""
+        return await api_for(ctx).put(f"/storyboards/{storyboard_id}/stage", {"stage": stage})
+
+    @server.tool()
+    async def list_steps(ctx: Context, storyboard_id: int) -> dict:
+        """The video's workflow steps in order, with status, who did each, when, link and note."""
+        return await api_for(ctx).get(f"/storyboards/{storyboard_id}/steps", include_hidden="true")
+
+    @server.tool()
+    async def update_step(ctx: Context, storyboard_id: int, step: str, status: Optional[StepStatus] = None,
+                          output_url: Optional[str] = None, note: Optional[str] = None) -> dict:
+        """
+        Start (running), finish (done), skip (skipped), flag for the person
+        (waiting) or reopen (todo) a step, by its id or key from list_steps
+        (for example "draft_script"). output_url links to what the step made:
+        https:// or a FilmColab path such as /storyboards/12. note is a short
+        remark. Omitted fields are kept.
+        """
+        api = api_for(ctx)
+        step_id = step
+        if not str(step).isdigit():
+            steps = (await api.get(f"/storyboards/{storyboard_id}/steps", include_hidden="true"))["steps"]
+            match = next((s for s in steps if s["key"] == step), None)
+            if match is None:
+                raise ToolError(f'No step "{step}". Keys: {", ".join(s["key"] for s in steps)}')
+            step_id = match["id"]
+        return await api.put(f"/storyboards/{storyboard_id}/steps/{step_id}", _fields(
+            status=status, output_url=output_url, note=note))
+
+    @server.tool()
+    async def set_shot_status(ctx: Context, storyboard_id: int, card_id: int,
+                              status: Literal["planned", "filmed", "edited"], note: Optional[str] = None) -> dict:
+        """Mark a shot planned, filmed or edited, with an optional note such as "take 3 is the one"."""
+        return await api_for(ctx).put(f"/storyboards/{storyboard_id}/cards/{card_id}", _fields(
+            shot_status=status, shoot_note=note))
 
     # ---- published videos ----
 

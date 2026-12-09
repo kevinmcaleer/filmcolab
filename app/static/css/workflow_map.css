@@ -1,0 +1,187 @@
+/* Workflow map (issue #198): stages left to right, a card per step */
+
+.wmap-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--fc-space-4);
+    margin-bottom: var(--fc-space-5);
+}
+
+.wmap-project {
+    color: var(--fc-color-ink);
+    font-size: var(--fc-type-page-title-size);
+    font-weight: var(--fc-type-page-title-weight);
+    text-decoration: none;
+}
+
+.wmap-summary,
+.wmap-hint {
+    margin: var(--fc-space-1) 0 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.wmap-hint {
+    margin-bottom: var(--fc-space-5);
+}
+
+/* One column per stage with steps; the map scrolls sideways when they don't fit */
+.wmap-stages {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(250px, 1fr);
+    gap: var(--fc-space-8);
+    margin: 0;
+    overflow-x: auto;
+    padding-bottom: var(--fc-space-5);
+}
+
+.wmap-stage {
+    position: relative;
+    min-width: 0;
+}
+
+/* An arrow from each stage to the next */
+.wmap-stage + .wmap-stage::before {
+    content: "\2192";
+    position: absolute;
+    top: 0;
+    left: calc(-1 * var(--fc-space-8));
+    width: var(--fc-space-8);
+    color: var(--fc-color-muted);
+    text-align: center;
+}
+
+.wmap-stage-title {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+    margin: 0 0 var(--fc-space-4);
+    font-size: var(--fc-type-ui-strong-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.wmap-stage-count {
+    color: var(--fc-color-muted);
+    font-weight: var(--fc-type-ui-weight);
+}
+
+.wmap-here,
+.wmap-agent {
+    padding: 0 var(--fc-space-2);
+    border-radius: var(--fc-radius-pill);
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-accent);
+    font-size: var(--fc-type-micro-size);
+    font-weight: var(--fc-type-micro-strong-weight);
+}
+
+.wmap-agent {
+    background: var(--fc-color-hover);
+    color: var(--fc-color-muted);
+}
+
+.wmap-steps {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fc-space-3);
+    margin: 0;
+}
+
+.wmap-step {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--fc-space-3);
+    padding: var(--fc-space-3);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-bar);
+}
+
+.wmap-stage.is-current .wmap-step {
+    border-color: var(--fc-color-accent);
+}
+
+.wmap-step.is-agent {
+    border-style: dashed;
+}
+
+.wmap-step.is-skipped .wmap-step-name {
+    color: var(--fc-color-muted);
+    text-decoration: line-through;
+}
+
+/* The tick: 44px so it is easy to hit on a phone */
+.wmap-tick {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-hover);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-panel-title-size);
+}
+
+.wmap-step.is-done .wmap-tick {
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-accent);
+}
+
+.wmap-step.is-waiting .wmap-tick {
+    background: var(--fc-color-warn-soft);
+    color: var(--fc-color-warn-ink);
+}
+
+.wmap-step-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.wmap-step-menu .btn {
+    padding: var(--fc-space-1) var(--fc-space-2);
+}
+
+.wmap-step-name {
+    margin: 0;
+    font-weight: var(--fc-type-ui-strong-weight);
+    overflow-wrap: anywhere;
+}
+
+.wmap-step-meta,
+.wmap-step-note {
+    margin: var(--fc-space-1) 0 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.wmap-step-note {
+    color: var(--fc-color-ink);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.wmap-link {
+    display: inline-block;
+    margin-top: var(--fc-space-1);
+    font-size: var(--fc-type-small-size);
+}
+
+/* Phones: the stages stack, top to bottom */
+@media (max-width: 767.98px) {
+    .wmap-stages {
+        grid-auto-flow: row;
+        grid-auto-columns: auto;
+        overflow-x: visible;
+    }
+
+    .wmap-stage + .wmap-stage::before {
+        content: none;
+    }
+}

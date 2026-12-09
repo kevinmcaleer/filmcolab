@@ -5,6 +5,8 @@
 //   const player = createReviewPlayer(container, cut);
 //   player.on('frame', (frame) => ...);   // the frame on screen changed
 //   player.seekToFrame(120);
+//   player.setFrameLabel((frame) => 'Scene 2');  // named on the hover preview
+//   player.setScreenClick((event) => true);      // take clicks on the picture
 //
 // Frames are counted from 0 at the start of the cut; timecode adds the file's
 // start timecode, in drop-frame when that timecode is written with ";".
@@ -90,6 +92,19 @@ function lastFrame(cut) {
     return Math.max(0, (cut.frame_count || Math.round((cut.duration_seconds || 0) * fps)) - 1);
 }
 
+// Where the picture sits inside a box of `boxWidth` × `boxHeight` when it is
+// scaled to fit without cropping (letterboxed or pillarboxed)
+function fittedRect(boxWidth, boxHeight, videoWidth, videoHeight) {
+    if (!videoWidth || !videoHeight || !boxWidth || !boxHeight) {
+        return { left: 0, top: 0, width: boxWidth, height: boxHeight };
+    }
+    // Fill the height when the box is wider than the picture, else the width
+    const tall = boxWidth * videoHeight >= boxHeight * videoWidth;
+    const width = tall ? (videoWidth * boxHeight) / videoHeight : boxWidth;
+    const height = tall ? boxHeight : (videoHeight * boxWidth) / videoWidth;
+    return { left: (boxWidth - width) / 2, top: (boxHeight - height) / 2, width, height };
+}
+
 // Which filmstrip tile shows the moment `seconds`
 function filmstripTile(cut, seconds) {
     const frames = cut.filmstrip_frames || 1;
@@ -144,7 +159,10 @@ function buildPlayerDom(container, cut) {
     video.preload = 'auto';
     video.poster = cut.poster_url || '';
     video.src = cut.proxy_url;
-    screen.append(video);
+    // Notes draw their callouts on this layer, over the picture
+    const frameLayer = document.createElement('div');
+    frameLayer.className = 'player-frame-layer';
+    screen.append(video, frameLayer);
 
     const scrub = document.createElement('div');
     scrub.className = 'player-scrub';
@@ -155,10 +173,12 @@ function buildPlayerDom(container, cut) {
     scrub.setAttribute('aria-valuemax', String(lastFrame(cut)));
     scrub.innerHTML = `
         <div class="player-scrub-track"><div class="player-scrub-fill"></div></div>
+        <div class="player-scrub-chapters"></div>
         <div class="player-scrub-marks"></div>
         <div class="player-scrub-head"></div>
         <div class="player-preview" hidden>
             <div class="player-preview-frame"></div>
+            <div class="player-preview-chapter" hidden></div>
             <div class="player-preview-time"></div>
         </div>`;
     const preview = scrub.querySelector('.player-preview-frame');
@@ -216,7 +236,7 @@ function buildPlayerDom(container, cut) {
     bar.append(left, right);
 
     container.append(screen, scrub, bar);
-    return { video, screen, scrub, bar, timecode, speed, volume };
+    return { video, screen, frameLayer, scrub, bar, timecode, speed, volume };
 }
 
 function createReviewPlayer(container, cut, { keyTarget = document } = {}) {
@@ -227,6 +247,8 @@ function createReviewPlayer(container, cut, { keyTarget = document } = {}) {
     let frame = 0;
     let shuttle = 0; // >0 forward speed, <0 reverse speed, 0 not shuttling
     let reverseTimer = null;
+    let frameLabel = null; // (frame) => text shown over the hover preview, such as a scene name
+    let screenClick = null; // (event) => true when it handled a click on the picture
 
     const emit = (name, ...args) => (listeners[name] || []).forEach((fn) => fn(...args));
 
@@ -355,7 +377,11 @@ function createReviewPlayer(container, cut, { keyTarget = document } = {}) {
         const button = event.target.closest('.player-button');
         if (button && actions[button.dataset.action]) actions[button.dataset.action]();
     });
-    els.screen.addEventListener('click', toggle);
+    els.screen.addEventListener('click', (event) => {
+        if (event.target.closest('.player-frame-layer > *')) return;
+        if (screenClick && screenClick(event)) return;
+        toggle();
+    });
     els.speed.addEventListener('change', () => {
         if (shuttle === 0) video.playbackRate = Number(els.speed.value);
     });
@@ -417,10 +443,37 @@ function createReviewPlayer(container, cut, { keyTarget = document } = {}) {
         box.querySelector('.player-preview-frame').style.backgroundPosition =
             `${frames > 1 ? (tile / (frames - 1)) * 100 : 0}% 0`;
         box.querySelector('.player-preview-time').textContent = cutTimecode(cut, hovered);
+        const label = box.querySelector('.player-preview-chapter');
+        label.textContent = frameLabel ? frameLabel(hovered) || '' : '';
+        label.hidden = !label.textContent;
     }
 
     function hidePreview() {
         scrub.querySelector('.player-preview').hidden = true;
+    }
+
+    // The picture's box inside the screen, in pixels
+    function pictureRect() {
+        const box = video.getBoundingClientRect();
+        const screenBox = els.screen.getBoundingClientRect();
+        const rect = fittedRect(box.width, box.height, video.videoWidth || cut.width, video.videoHeight || cut.height);
+        return { ...rect, left: rect.left + box.left - screenBox.left, top: rect.top + box.top - screenBox.top };
+    }
+
+    // Where a pointer event lands on the picture, 0 to 1 across and down, or null off it
+    function pointOnPicture(event) {
+        const rect = pictureRect();
+        const screenBox = els.screen.getBoundingClientRect();
+        if (!rect.width || !rect.height) return null;
+        const x = (event.clientX - screenBox.left - rect.left) / rect.width;
+        const y = (event.clientY - screenBox.top - rect.top) / rect.height;
+        if (x < 0 || x > 1 || y < 0 || y > 1) return null;
+        return { x, y };
+    }
+
+    video.addEventListener('loadedmetadata', () => emit('resize'));
+    if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => emit('resize')).observe(els.screen);
     }
 
     showFrame(0);
@@ -429,6 +482,13 @@ function createReviewPlayer(container, cut, { keyTarget = document } = {}) {
         video,
         element: container,
         scrubMarks: scrub.querySelector('.player-scrub-marks'),
+        scrubChapters: scrub.querySelector('.player-scrub-chapters'),
+        setFrameLabel(fn) { frameLabel = fn; },
+        screen: els.screen,
+        frameLayer: els.frameLayer,
+        pictureRect,
+        pointOnPicture,
+        setScreenClick(fn) { screenClick = fn; },
         get frame() { return frame; },
         get playing() { return !video.paused || reverseTimer !== null; },
         fps,

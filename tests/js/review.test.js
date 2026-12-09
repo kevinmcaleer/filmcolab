@@ -18,6 +18,8 @@ async function loadReviewPage(routes) {
         context: { review_token: 'tok' },
         url: 'http://localhost/review/tok',
         scripts: ['app.js', 'review_player.js', 'video_notes.js', 'review.js'],
+        // Live notes would open a real socket; watchNotes has its own tests
+        setup: (w) => { w.WebSocket = undefined; },
     });
     const requests = [];
     window.fetch = async (url, options = {}) => {
@@ -72,7 +74,7 @@ describe('the review page', () => {
     test('missing fields and a wrong password show under the field', async () => {
         const { window } = await loadReviewPage((method) => method === 'GET'
             ? respond(200, { title: 'Rough cut', needs_password: true, reviewer: null, cut: null })
-            : respond(403, { detail: "That password isn't right." }));
+            : respond(403, { detail: "That passcode isn't right." }));
         await window.initReviewPage();
         const form = window.document.getElementById('review-join-form');
         assert.equal(window.document.getElementById('review-password-field').hidden, false);
@@ -83,7 +85,7 @@ describe('the review page', () => {
         form.elements.email.value = 's@example.com';
         form.elements.password.value = 'nope';
         await window.submitJoin({ preventDefault() {}, target: form });
-        assert.equal(window.document.getElementById('review-password-error').textContent, "That password isn't right.");
+        assert.equal(window.document.getElementById('review-password-error').textContent, "That passcode isn't right.");
     });
 });
 
@@ -126,7 +128,7 @@ describe('review links on the cuts page', () => {
         await window.openReviewLinks({ id: 7, title: 'Rough cut' });
         const rows = [...window.document.querySelectorAll('.review-link')];
         assert.equal(rows[0].querySelector('.review-link-title').textContent, 'Acme');
-        assert.match(rows[0].querySelector('.review-link-facts').textContent, /^Works until .* · Password · Opened by Sam, Alex$/);
+        assert.match(rows[0].querySelector('.review-link-facts').textContent, /^Works until .* · Passcode · Opened by Sam, Alex$/);
         assert.equal(rows[1].querySelector('.review-link-title').textContent, 'Link 1');
         assert.equal(rows[1].querySelector('.review-link-facts').textContent, 'Turned off · Not opened yet');
         assert.equal(rows[1].querySelectorAll('button').length, 0);
@@ -144,6 +146,17 @@ describe('review links on the cuts page', () => {
         assert.ok(requests.some(([m, e, b]) => m === 'POST' && e === '/api/cuts/7/review-links'
             && b.label === 'New' && b.expires_in_days === 7 && b.password === 'pw'));
         assert.ok(requests.some(([m, text]) => m === 'COPY' && text === 'http://x/review/c'));
+    });
+
+    test('Make one fills in a six-digit passcode, and the flash says to send it', async () => {
+        const { window, flashes } = await loadCuts();
+        await window.openReviewLinks({ id: 7, title: 'Rough cut' });
+        window.document.getElementById('review-link-passcode-generate').click();
+        const form = window.document.getElementById('review-link-form');
+        const code = form.elements.password.value;
+        assert.match(code, /^\d{6}$/);
+        await window.createReviewLink({ preventDefault() {}, target: form });
+        assert.deepEqual(flashes.at(-1), ['success', `Link copied. Send the passcode ${code} separately.`]);
     });
 
     test('email and turn off', async () => {

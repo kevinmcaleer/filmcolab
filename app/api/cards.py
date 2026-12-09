@@ -451,6 +451,10 @@ async def update_card(
         card.dialogue = card_update.dialogue
     if "placeholder_config" in card_update.model_fields_set:
         card.placeholder_config = dump_placeholder_config(card_update.placeholder_config)
+    if card_update.shot_status is not None:
+        card.shot_status = card_update.shot_status
+    if "shoot_note" in card_update.model_fields_set:
+        card.shoot_note = (card_update.shoot_note or "").strip() or None
     
     db.commit()
     db.refresh(card)
@@ -468,7 +472,9 @@ async def update_card(
             "position": card.position,
             "duration": card.duration,
             "camera_direction": card.camera_direction,
-            "placeholder_config": card.placeholder_config
+            "placeholder_config": card.placeholder_config,
+            "shot_status": card.shot_status,
+            "shoot_note": card.shoot_note
         },
         current_user.id
     )

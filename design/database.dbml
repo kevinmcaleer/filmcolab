@@ -98,6 +98,7 @@ Table storyboards {
   target_seconds integer [note: 'Planned length of the video in seconds (#196)']
   hook_style varchar(120) [note: 'How the video opens, free text (#196)']
   target_publish_date date [note: 'When it should be published (#196)']
+  stage varchar(20) [not null, default: 'script', note: 'Workflow stage: develop, script, storyboard, rehearse, shoot, edit, publish or learn (#197)']
 
   Indexes {
     user_id
@@ -124,6 +125,50 @@ Table published_videos {
   Indexes {
     storyboard_id
     (storyboard_id, platform, video_id) [unique]
+  }
+}
+
+Table workflow_templates {
+  id integer [primary key, increment]
+  user_id integer [ref: - users.id, not null, unique, note: 'ON DELETE CASCADE. No row: the default steps']
+  steps json [not null, note: '[{key, name, stage, kind, auto, page}] in order (issue #198)']
+  updated_at timestamptz [default: `now()`]
+}
+
+Table project_steps {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'ON DELETE CASCADE. Copied from the owner\'s template when the project starts']
+  position integer [not null]
+  key varchar(40) [not null]
+  name varchar(120) [not null]
+  stage varchar(20) [not null]
+  kind varchar(10) [not null, default: 'human', note: 'human or agent']
+  auto varchar(30) [note: 'read_through, all_shots_filmed, fcpxml_exported or video_linked: completes the step by itself']
+  page varchar(20) [note: 'project, teleprompter, shoot, companion or videos']
+  status varchar(10) [not null, default: 'todo', note: 'todo, running, waiting, done or skipped']
+  done_by varchar(120) [note: 'A username, an API token name or FilmColab']
+  done_by_user_id integer [ref: > users.id, note: 'ON DELETE SET NULL']
+  started_at timestamptz
+  completed_at timestamptz
+  output_url varchar(500) [note: 'https:// or a FilmColab path']
+  note text
+  created_at timestamptz [default: `now()`]
+
+  Indexes {
+    storyboard_id
+  }
+}
+
+Table project_stage_changes {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'ON DELETE CASCADE']
+  from_stage varchar(20) [note: 'NULL for the stage a project was created in']
+  to_stage varchar(20) [not null]
+  changed_by integer [ref: > users.id, note: 'ON DELETE SET NULL']
+  changed_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    storyboard_id
   }
 }
 
@@ -223,6 +268,8 @@ Table cards {
   camera_direction text
   dialogue text
   placeholder_config json [note: 'Thumbnail layers (framing, people, background...); null = drawn from camera_direction']
+  shot_status varchar(10) [not null, default: 'planned', note: 'planned, filmed or edited (shots only)']
+  shoot_note text [note: 'Note from the shoot, e.g. the good take']
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
   
@@ -548,6 +595,14 @@ Table video_notes {
   cut_id integer [ref: > cuts.id, not null, note: 'Deleted with the cut']
   start_frame integer [not null, note: 'Frames from 0 at the cut start, at its frame rate']
   end_frame integer [note: 'Inclusive; null for a note on one frame']
+  pos_x float [note: 'Where on the picture, 0-1 from the left; null for no spot']
+  pos_y float [note: 'Where on the picture, 0-1 from the top; with pos_x']
+  parent_id integer [ref: > video_notes.id, note: 'A reply: its thread\'s first note; deleted with it']
+  resolution videonoteresolution [note: 'Null while open (#243)']
+  resolved_at timestamp
+  resolved_by varchar(100) [note: 'Name of the owner or editor who closed it']
+  confirmed_at timestamp [note: 'The client agreed with the outcome (#272)']
+  confirmed_by varchar(100)
   note_type videonotetype [not null]
   content text [not null]
   user_id integer [ref: > users.id, note: 'A project member wrote it']
@@ -561,6 +616,26 @@ Table video_notes {
     cut_id
     guest_reviewer_id
   }
+}
+
+// Where a scene starts in a cut, placed by an editor (issue #250).
+// Scenes without a row are estimated from the storyboard's planned lengths.
+Table cut_scene_markers {
+  id integer [primary key, increment]
+  cut_id integer [ref: > cuts.id, not null, note: 'Deleted with the cut']
+  card_id integer [ref: > cards.id, not null, note: 'A SCENE card of the cut\'s project; deleted with it']
+  start_frame integer [not null, note: 'Frames from 0 at the cut start']
+  updated_at timestamp [default: `now()`]
+
+  Indexes {
+    cut_id
+    (cut_id, card_id) [unique]
+  }
+}
+
+Enum videonoteresolution {
+  DONE
+  WONT_DO
 }
 
 Enum videonotetype {

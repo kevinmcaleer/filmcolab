@@ -28,6 +28,8 @@ class FCPXMLCard:
     placeholder_filename: Optional[str] = None  # Filename of placeholder image
     parent_card_id: Optional[int] = None  # Parent scene ID for shots
     scene_number: int = 0  # Scene number for grouping
+    shot_status: str = "planned"  # planned, filmed or edited: sets the shot's to-do marker
+    shoot_note: Optional[str] = None
 
 
 class FCPXMLGenerator:
@@ -327,12 +329,8 @@ class FCPXMLGenerator:
                     note=f"SCENE: {card.title}"
                 )
             else:
-                # Regular marker for shots
-                ET.SubElement(gap, 'marker',
-                    start="0s",
-                    duration="100/2500s",
-                    value=card.title
-                )
+                # A shot's marker: a to-do once it is filmed, a completed to-do once edited (#199)
+                ET.SubElement(gap, 'marker', **shot_marker_attributes(card))
 
             current_offset += card_duration
 
@@ -410,3 +408,18 @@ def generate_fcpxml_from_storyboard(storyboard, cards) -> str:
         ))
 
     return generator.generate(fcpxml_cards)
+
+
+def shot_marker_attributes(card) -> dict:
+    """
+    The marker on a shot. Planned shots get a plain marker; filmed shots an open
+    to-do (still to edit) and edited shots a completed to-do.
+    """
+    attributes = {"start": "0s", "duration": "100/2500s", "value": card.title}
+    status = getattr(card, "shot_status", None) or "planned"
+    if status in ("filmed", "edited"):
+        attributes["completed"] = "1" if status == "edited" else "0"
+        note = getattr(card, "shoot_note", None)
+        if note:
+            attributes["note"] = note
+    return attributes

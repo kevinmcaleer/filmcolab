@@ -8,7 +8,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from app.models import get_db, User, Storyboard, Card
+from app.models import get_db, User, Storyboard, Card, CollaborationRole, ExportHistory
+from app.api.storyboards import get_storyboard_role
+from app.services.workflow_steps import complete_auto_steps
 from app.api.dependencies import get_current_user
 from app.services.fcpxml_generator import FCPXMLGenerator, FCPXMLCard
 from app.services.placeholder_layers import card_placeholder
@@ -115,7 +117,9 @@ async def export_fcpxml(
                     markdown_content=card.markdown_content,
                     camera_direction=card.camera_direction,
                     position=card.position,
-                    placeholder_filename=placeholder_filename
+                    placeholder_filename=placeholder_filename,
+                    shot_status=card.shot_status or "planned",
+                    shoot_note=card.shoot_note
                 ))
 
             # Generate FCPXML
@@ -136,6 +140,11 @@ async def export_fcpxml(
         filename = f"{safe_title}_fcpxml.zip"
 
         logger.info(f"Exported storyboard {storyboard_id} to FCPXML ZIP for user {current_user.id}")
+        # An owner's or editor's export completes the "send to Final Cut Pro" step (issue #198)
+        if get_storyboard_role(storyboard, current_user, db) != CollaborationRole.VIEWER:
+            db.add(ExportHistory(storyboard_id=storyboard_id, user_id=current_user.id, export_type="fcpxml"))
+            complete_auto_steps(storyboard_id, "fcpxml_exported", db)
+            db.commit()
 
         return Response(
             content=zip_content,

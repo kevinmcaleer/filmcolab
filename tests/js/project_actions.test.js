@@ -114,7 +114,7 @@ describe('project chooser', () => {
 
     test('project titles are escaped in the card actions', async () => {
         const { doc } = await loadChooser([{ ...OWNED, title: '"><img src=x>' }]);
-        assert.equal(doc.querySelector('img'), null);
+        assert.equal(doc.querySelector('img:not(.app-bar-logo)'), null);
     });
 });
 

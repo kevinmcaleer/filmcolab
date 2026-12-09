@@ -22,6 +22,9 @@ PAGE_URLS = [
     "/storyboards/56/teleprompter",
     "/storyboards/56/companion",
     "/invite/abc123",
+    "/workflow",
+    "/storyboards/56/shoot",
+    "/storyboards/56/workflow",
 ]
 
 

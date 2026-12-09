@@ -111,6 +111,46 @@ Tools
        its linked videos with their YouTube links
    * - ``get_shot_list``, ``get_call_sheet``
      - The production lists as JSON
+   * - ``get_workflow``
+     - Where a video is: its stage, every move between stages and its
+       workflow steps (agent steps included)
+   * - ``set_stage``
+     - Move a video to another stage: develop, script, storyboard, rehearse,
+       shoot, edit, publish or learn
+   * - ``list_steps``, ``update_step``
+     - The workflow steps, and start (``running``), finish (``done``), skip,
+       flag for you (``waiting``) or reopen (``todo``) one by id or key, with
+       an optional ``output_url`` and ``note``. Steps finished this way show
+       on the workflow map as done by the token's name
+   * - ``set_shot_status``
+     - Mark a shot ``planned``, ``filmed`` or ``edited``, with a note
+
+Reporting progress
+------------------
+
+The workflow tools let an agent keep the workflow board and map up to date as
+it works (issue #200). They use the same role checks as the web app: a
+viewer's token can read the workflow but not change it. Name the token after
+the agent (for example *Claude Code*), because steps it finishes are credited
+to that name on the workflow map. REST equivalents:
+``PUT /api/storyboards/{id}/stage``, ``GET /api/storyboards/{id}/stage-history``,
+``GET /api/storyboards/{id}/steps?include_hidden=true``,
+``PUT /api/storyboards/{id}/steps/{step_id}`` and
+``PUT /api/storyboards/{id}/cards/{card_id}`` with ``shot_status``.
+
+A sample prompt that walks a video through the stages:
+
+.. code-block:: text
+
+   Use FilmColab. Create a storyboard called "Pico W robot arm" with format
+   build, series "Robots" and a target length of 600 seconds. Call
+   update_step on "research" with status running, research the topic, then
+   mark it done with a note of the three sources you used. Do the same for
+   "outline" and "draft_script": write the script with set_script, and link
+   the draft step to /storyboards/<id>. Then set_stage to storyboard and
+   update_step "finish_script" to waiting, so I know it is my turn. When I say
+   I have filmed a shot, call set_shot_status with filmed and my note. When
+   every shot is filmed, set_stage to edit.
 
 Resources
 ---------

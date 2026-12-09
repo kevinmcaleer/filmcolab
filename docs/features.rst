@@ -74,6 +74,65 @@ Sharing
 - Ownership can't be given away: only the person who created a storyboard can
   rename, archive, delete or share it.
 
+Workflow board
+~~~~~~~~~~~~~~
+
+**Workflow** in the top bar shows every project you can open (archived ones
+are left out) in a column for its stage: Develop, Script, Storyboard,
+Rehearse, Shoot, Edit, Publish and Learn. New projects start in Script. A tile
+shows the scene strip, the format, the publish-by date and how many shots the
+project has. Owners and editors drag a tile to another column, or choose
+**Move to** from its "..." menu (the keyboard and touch way); viewers see the
+board only. Filter by folder (folders inside it count too, plus *Shared with
+me*), format and series. On a phone the board is a list grouped by stage,
+without the empty stages. Each move is logged with who made it and when, so
+time spent in each stage can be shown later.
+
+When a video is finished, its owner chooses **Archive** from the tile's "..."
+menu. An archived project leaves the board and the Projects page but is not
+deleted: turn on **Show archived** to see archived projects (dimmed) and
+choose **Unarchive** to bring one back. The Projects page has the same
+Archive item and switch.
+
+Workflow map
+~~~~~~~~~~~~
+
+Every project has a workflow map (**Workflow map** in the project's "..."
+menu, or the steps count on its workflow board tile): the steps from idea to
+published, stage by stage, left to right. Each step shows whether it is to
+do, running, waiting for you, done or skipped, who did it and when, a note,
+and a link to what it produced or the page where it happens. Tap the circle to
+tick a step; the "..." menu marks it running, waiting or skipped and adds a
+link or a note. Viewers see the map only.
+
+Some steps tick themselves: the read-through when the teleprompter reaches
+the end, filming when every shot is marked filmed, sending to Final Cut Pro
+when you export FCPXML, and uploading when you link the published video.
+Agent steps (research, drafting, titles, the YouTube thumbnail and so on)
+appear once an AI agent works on the project.
+
+**Steps** on the workflow board changes the steps new projects start with:
+rename, reorder, add or remove steps in each stage, or go back to the default.
+Projects you already have keep their steps.
+
+Shot status and the shoot list
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Each shot is **Planned**, **Filmed** or **Edited**, with an optional note
+such as "take 3 is the one". Change it from the shot's "..." menu; filmed and
+edited shots get a badge, and scene markers and the status bar count how many
+shots are filmed. The workflow board shows the same count.
+
+**Shoot list** in the project's "..." menu opens a page made for a phone on
+set: every shot with its camera direction, script, cast and props. Tap the
+circle to mark a shot filmed (tap again to undo) and type a note under it.
+Group the list by scene or by location, and hide what is filmed. Changes show
+up on everyone's screen at once. Viewers can read the list but not mark it.
+
+In Final Cut Pro exports, a filmed shot's marker is a to-do and an edited
+shot's marker is a completed to-do, with the note. The shot list exports add a
+Status column.
+
 Hierarchical Scene/Shot Model
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -413,6 +472,36 @@ the order they come in the cut and marked on the scrub bar in their type's
 colour; click one to go to it. Clients see everyone's notes by name, and the
 project's members also see each reviewer's email. Anyone can delete their
 own notes; owners and editors can delete any.
+
+**Replies and done notes.** Anyone who can see a note can reply to it:
+press **Reply** under the note. Owners and editors press **Done** when a note
+is dealt with, or **Won't do** with a reply to say why, and **Reopen** to open
+it again. Clients see each note's status. The list shows open notes; choose
+Done, Won't do or All above it to see the others. Notes, replies and status
+changes appear straight away for everyone looking at the cut, editor and
+clients alike.
+
+**Notes on the picture.** Pause and click the picture where something
+needs changing. A bubble opens on that spot with the note types; pick one,
+type the note and press **Enter**. While the video plays, a click pauses it
+first. The note shows as a pin and bubble on the picture whenever the player
+stops on its frames; click the pin to hide or show its bubble. A note on one
+frame is a marker above the scrub bar; a range is a bar along it. In full
+screen the picture fits both ways, so a portrait clip shows its whole height.
+
+**Passcodes.** When you make a review link, type a passcode or press
+**Make one** for a six-digit code. Clients enter it once, along with their name
+and email. Send it separately from the link.
+
+**Scene chapters.** On a cut's own page, the project's scenes show as
+chapters: a coloured band under the scrub bar, one segment a scene, and a
+**Scenes** list beside the player. Point at the scrub bar to see which scene
+you're in, click a scene in the list to go to its start, and press **[** or
+**]** to go to the previous or next scene. Each note also says which scene it
+falls in. Until someone places them, scenes are spread over the cut by the
+lengths planned on the storyboard and marked *Estimated*. Owners and editors
+go to where a scene really starts and press **Start here**; **Reset** puts it
+back to the estimate. Clients on a review link don't see scene names.
 
 Placeholder Images
 ------------------

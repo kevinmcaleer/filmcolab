@@ -23,11 +23,14 @@ Storyboards
 - **storyboard_collaborators**: Who a storyboard is shared with, as editor or viewer; one row per (storyboard, user). Ownership is always ``storyboards.user_id``.
 - **storyboard_invitations**: Single-use, expiring invitation links for people without an account; accepting one creates a collaborator row
 - **published_videos**: The YouTube videos a project became (video id, kind, main flag, title, thumbnail, publish date, length)
+- **project_stage_changes**: Each move of a project between workflow stages, with who and when
+- **workflow_templates**: A user's own list of workflow steps for new projects (none: the default steps)
+- **project_steps**: Each project's workflow steps, copied from the template, with status, who did it, when, a link and a note
 
 Cards
 ~~~~~
 
-- **cards**: Scenes, shots, and notes with markdown content, duration, and camera direction. Uses ``parent_card_id`` for scene/shot hierarchy.
+- **cards**: Scenes, shots, and notes with markdown content, duration, camera direction, and for shots a ``shot_status`` (planned, filmed, edited) and ``shoot_note``. Uses ``parent_card_id`` for scene/shot hierarchy.
 - **card_images**: Images attached to cards (placeholder or uploaded)
 - **card_versions**: Version history for premium/pro users
 

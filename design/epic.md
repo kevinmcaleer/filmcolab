@@ -1354,6 +1354,124 @@ comments at a timecode). The chosen tab is kept in `localStorage`
 (`filmcolab.companion.tab`). The project page's "..." menu has **Edit
 companion**, which opens it in a 420px popup window.
 
+## Stages and the workflow board (issue #197)
+
+**Stage.** `storyboards.stage` (not null, default `script`; migration
+`e2b7d5a9c3f1` puts existing projects in Script) holds one of eight stages,
+`ProjectStage`/`STAGES` in `app/api/storyboard_schemas.py`: develop, script,
+storyboard, rehearse, shoot, edit, publish, learn. #161's six stages plus Shoot
+and Learn. `POST /api/storyboards` takes an optional `stage`.
+
+**Log.** `project_stage_changes` (`app/models/stage.py`) records every move:
+from, to, by whom, when; creating a project logs `None -> stage`.
+`PUT /api/storyboards/{id}/stage` (owners and editors; same stage is a no-op)
+and `GET /api/storyboards/{id}/stage-history` (anyone with access, oldest
+first). `GET /api/storyboards?stage=` filters.
+
+**Board.** `/workflow` (`workflow.html`, `workflow.js`, `workflow.css`), linked
+as **Workflow** in the app bar. It loads up to 100 projects and the user's
+folders, and draws one column per stage. Tiles: scene strip, name (link),
+format tag, "Publish by", shots and running time. Owners' and editors' tiles
+are draggable (HTML5 drag and drop onto a column) and have a **Move to** menu
+listing the other stages; a move updates the board at once and goes back with
+a message if the API refuses. Filters: folder (with nested folders, and
+Shared with me), format, series. Below 768px the columns stack into a list and
+empty stages are hidden. Progress shows shots and running time, or "n of m
+shots filmed" once shot status (#199) has any filmed.
+
+**Archiving from the board.** The tile's "..." menu has Archive (owners;
+Unarchive when archived) after Move to, using the existing
+`POST /api/storyboards/{id}/archive` and `/unarchive`. A **Show archived**
+switch reloads the board with `include_archived=true`; archived tiles are
+dimmed, tagged Archived and can't be dragged. No schema change.
+
+## Shot status and the shoot list (issue #199)
+
+**Status.** `cards.shot_status` (`planned`, `filmed`, `edited`; not null,
+default `planned`) and `cards.shoot_note` (text, up to 2000 characters),
+migration `f4c1e8b6a2d9`. `PUT /api/storyboards/{id}/cards/{card_id}` takes
+both; an empty note is stored as null. Both are in `CardResponse`, the
+hierarchy response and the `card_updated` WebSocket message. The project list
+adds `shots_filmed` and `shots_edited` (edited counts as filmed).
+
+**Project page.** A filmed or edited shot gets a small badge on its card (the
+note is its tooltip); the card menu has **Mark as ...** for the other two
+statuses. Scene markers add "· 2 of 3 filmed" and the status bar adds
+", 1 of 3 filmed" once anything is filmed. The **...** menu links to the shoot
+list.
+
+**Shoot list.** `/storyboards/{id}/shoot` (`shoot.html`, `shoot.js`,
+`shoot.css`), built for a phone on set: every shot numbered scene.shot, with
+its camera direction, length, script lines, cast and props (from the shot
+list API). One 44px tap target toggles planned and filmed; a note field per
+shot saves on change. Group by scene or by location (the place in the scene
+heading, so INT. WORKSHOP - DAY and - NIGHT share one group); hide filmed.
+Both choices are kept under `filmcolab.shoot`. Saves are optimistic and go
+back with a message on failure. Other people's changes arrive over the
+WebSocket and reload the list, waiting while a note is being typed. Viewers
+can read but not mark.
+
+**Exports.** FCPXML: a planned shot keeps a plain marker; a filmed shot's
+marker is an open to-do (`completed="0"`), an edited one a done to-do
+(`completed="1"`), with the note. The shot list (JSON, HTML, CSV) gains a
+Status column and the note.
+
+## Workflow map per video (issue #198)
+
+**Template.** `workflow_templates` holds a user's own steps as JSON
+(`key`, `name`, `stage`, `kind` human or agent, `auto`, `page`); without a row
+the user gets `DEFAULT_STEPS` in `app/services/workflow_steps.py`: the dagney
+agent steps (research, outline, draft, titles, YouTube thumbnail,
+description, blog, social, newsletter) plus the presenter's steps (finish the
+script, check shots, read-through, film, send to Final Cut Pro, edit, upload,
+review results). The agent step names are a best guess until #164 stores real
+pipeline runs. `GET/PUT/DELETE /api/workflow-template`; a saved step keeps its
+key, and with it `auto` and `page`; new steps get a key from the name.
+Edited from **Steps** on the workflow board (`workflow_template.js`), grouped
+by stage: rename, You or Agent, up and down within a stage, add, remove, or
+go back to the default.
+
+**Project steps.** `project_steps` is copied from the owner's template when a
+project is created (older projects: when first opened), so later template
+edits leave it alone. Status `todo`, `running`, `waiting` (for you), `done`,
+`skipped`; finishing records `done_by` (`actor_name`: an API token's name
+when #200 sets one, else the username) and `completed_at`.
+`GET /api/storyboards/{id}/steps` (anyone with access) returns the steps shown,
+`done`, `total` and `agent_steps_hidden`: agent steps stay hidden until any
+agent step leaves To do, so with no AI connected the map shows only the human
+steps. `PUT .../steps/{step_id}` (editors and owners) sets status, `output_url`
+(https:// or a /path) and `note`. The project list adds `steps_done` and
+`steps_total` for the board tile, which links to the map.
+
+**Steps that complete themselves** (`auto`, done by "FilmColab", only while
+open, so a skipped step stays skipped): `all_shots_filmed` and
+`video_linked` are checked when the steps are read; `fcpxml_exported` when an
+owner or editor exports FCPXML (which now writes `export_history`);
+`read_through` when the signed-in teleprompter driver reaches the end
+(`POST .../steps/read-through`).
+
+**Map.** `/storyboards/{id}/workflow` (`workflow_map.html`,
+`workflow_map.js`, `workflow_map.css`), linked from the project's "..." menu
+and the board tile. Stages with steps run left to right (stacked on phones),
+the current stage marked Now. Each step: a 44px tick (done / reopen), name,
+an Agent tag, "Done by kev · Dec 9, 2026", the note, and a link to its result
+or the page it happens on (`#videos` opens the videos dialog). The "..." menu
+sets the other statuses and adds or removes the link and note. The map
+reloads when the tab comes back into view. #166's pipeline graph is not built
+yet, so the map has its own simple layout.
+
+## MCP tools for stage, steps and shot status (issue #200)
+
+New MCP tools in `app/mcp_server/server.py`: `get_workflow` (stage, stage
+history, all steps), `set_stage`, `list_steps`, `update_step` (by id or key;
+an unknown key lists the keys) and `set_shot_status`; `update_storyboard`
+already sets the project attributes (#196). They call the REST endpoints from
+#197, #198 and #199; `GET .../steps` gains `include_hidden` so an agent sees
+the agent steps the map hides. `user_for_api_token` sets
+`user.api_token_name`, and `actor_name()` credits a step finished with a token
+to the token's name. The server instructions tell agents to report progress.
+`docs/mcp.rst` has a sample prompt that walks a video through the stages.
+
 # Client video reviewer (epic #252)
 
 **Cuts (#236).** A cut is a video uploaded to a project (`cuts` table). The
@@ -1461,3 +1579,59 @@ the note box; I and O set in and out points, and with either set the note
 covers the range between them (or between the point and the playhead).
 Ctrl or Cmd+Enter adds the note. The list is in time order, the notes under
 the playhead are highlighted, and clicking one pauses on its first frame.
+
+**Replies, done / won't do and live notes (#243).** A reply is a
+`video_notes` row with `parent_id` set to its thread's first note (a reply
+to a reply joins the same thread); it copies the thread's anchor and is
+listed only inside its thread. Owners and editors set `resolution` (done or
+wont_do) with `resolved_at` and `resolved_by`, or reopen (all cleared);
+the API returns `status` (open, done, wont_do). Resolving or reopening also
+clears `confirmed_at`/`confirmed_by`, which #272 uses for the client's
+"Looks good". Members reply at `/api/video-notes/{id}/replies`, guests at
+`/api/review/{token}/notes/{id}/replies`; both return the whole thread.
+Live updates: `app/services/notes_live.py` keeps a room per cut. Members join
+at `/ws/cuts/{id}/notes?token=` (checked like the storyboard socket), guests
+at `/ws/review/{token}/notes` with their link cookie. Every note change sends
+`{"type": "notes_changed"}` and each page reloads through its own API, so
+guests never receive members-only fields. `watchNotes()` in `video_notes.js`
+debounces, pings every 25s and reconnects with a growing wait (not after a
+4xxx refusal). The notes list filters by status (open by default) and keeps
+a half-written reply across reloads.
+
+**Notes on the picture.** A note may point at a spot on the frame:
+`video_notes.pos_x` and `pos_y`, fractions of the picture's width and height
+from the top left (0 to 1, both or neither; `FramePoint` in
+`video_note_schemas.py`), so they hold at any player size and in full screen.
+The player fits the picture inside its box both ways (`fittedRect`), exposes
+`pictureRect()`, `pointOnPicture(event)`, a `frameLayer` over the picture and
+`setScreenClick(fn)`. `video_notes.js` takes clicks on the paused picture:
+a click while playing pauses, a click on the picture opens a callout form
+there (types, text, Enter adds), and a click on the black bars beside it plays
+or closes the form. Notes with a point show as a pin and bubble when the
+player is paused on a frame they cover; moving to another frame closes an
+unsent callout. Single-frame notes are drop-shaped markers above the scrub
+track. Review links call their optional password a passcode in the UI, with
+a six-digit "Make one" button (the API field stays `password`).
+
+**Scene chapters on a cut (part of #250).** The project's scenes show as
+chapters on the editor's cut page (`/cuts/{id}`), never on a guest's review
+page, since scene names are project data. `app/services/cut_chapters.py`
+works them out: every scene of the cut's project in storyboard order, each
+planned as long as the timeline shows it (`max(scene.duration or 5, sum of
+its shots' duration or 3)`, as in `storyboard_detail.js`), stretched or
+squeezed to the cut's frames. A scene placed by hand (`cut_scene_markers`:
+`cut_id`, `card_id`, `start_frame`, one per scene per cut) overrides the
+estimate. Chapters are sorted by start (storyboard order on a tie), each ends
+the frame before the next starts, and colour is `index % 8 + 1`, the scene
+colour. `GET /api/cuts/{id}/chapters` is for anyone on the project;
+`PUT`/`DELETE /api/cuts/{id}/chapters/{scene id}` (owners and editors) place a
+scene at a frame or send it back to its estimate, and return every chapter,
+because placing one moves its neighbours' ends.
+
+`app/static/js/cut_chapters.js` draws the band in the player's
+`scrubChapters` layer (separate from `scrubMarks`, which notes redraw),
+names the scene on the hover preview through `player.setFrameLabel`, lists
+the scenes with Start here and Reset, and jumps with [ and ]. Notes take a
+`sceneAt(frame)` option and show the scene each one starts in. Still to do
+for #250: shots on the scrub bar, notes per shot on the storyboard page, and
+reading scene starts from Final Cut's metadata (#144).
