@@ -1189,7 +1189,7 @@ series as tags, "8m 0s planned, publish by Dec 20, 2026", and the topic tags.
 Above the tiles, Format, Series and Tag filters list only the values the loaded
 projects use and narrow the tiles in the selected folder.
 
-## Client video reviewer (epic #252)
+# Client video reviewer (epic #252)
 
 **Cuts (#236).** A cut is a video uploaded to a project (`cuts` table). The
 browser starts an upload with `POST /api/storyboards/{id}/cuts` (name and
