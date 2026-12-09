@@ -5,7 +5,7 @@ import hashlib
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from config.settings import settings
@@ -32,6 +32,18 @@ def static_asset_version(static_dir: Path = STATIC_DIR) -> str:
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
 templates.env.globals["app_version"] = static_asset_version()
+
+
+@router.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    """The tab icon at the path browsers ask for when a page names none, such as a JSON response."""
+    return FileResponse(STATIC_DIR / "img" / "favicon.ico", media_type="image/x-icon")
+
+
+@router.get("/apple-touch-icon.png", include_in_schema=False)
+async def apple_touch_icon():
+    """The home screen icon at the path iOS asks for when a page names none."""
+    return FileResponse(STATIC_DIR / "img" / "apple-touch-icon.png", media_type="image/png")
 
 
 @router.get("/", response_class=HTMLResponse)

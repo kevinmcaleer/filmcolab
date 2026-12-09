@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}FilmColab{% endblock %}</title>
+    {% include "partials/favicon.html" %}
     
     <!-- Sets the theme before first paint -->
     <script src="{{ url_for('static', path='/js/theme.js') }}?v={{ app_version }}"></script>
@@ -29,8 +30,8 @@
     <!-- Top bar -->
     <header class="navbar navbar-expand app-bar">
         <div class="container-fluid">
-            <a class="navbar-brand" href="/">
-                <i class="bi bi-film" aria-hidden="true"></i> <span class="app-bar-brand-name">FilmColab</span>
+            <a class="navbar-brand" href="/" aria-label="FilmColab">
+                <img class="app-bar-logo" src="/static/img/logo.svg" alt="" width="24" height="24"> <span class="app-bar-brand-name">FilmColab</span>
             </a>
             {% block bar_context %}{% endblock %}
             <nav aria-label="Main">

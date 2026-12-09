@@ -171,7 +171,15 @@ body {
 }
 
 .app-bar .navbar-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--fc-space-4);
     font-weight: var(--fc-type-ui-strong-weight);
+}
+
+/* The FilmColab mark (app/static/img/logo.svg) carries its own colours in both themes. */
+.app-bar-logo {
+    display: block;
 }
 
 .app-bar [hidden] {
