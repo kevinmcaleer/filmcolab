@@ -20,6 +20,7 @@ PAGE_URLS = [
     "/billing",
     "/verify-email?token=abc",
     "/storyboards/56/teleprompter",
+    "/storyboards/56/companion",
     "/invite/abc123",
 ]
 

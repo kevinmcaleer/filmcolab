@@ -1314,6 +1314,46 @@ Not yet: offering to move the project to Learn when the main video is linked
 waits for project stages (#161, #197), and recording the publish pack's
 title, description and thumbnail waits for #172.
 
+## Edit companion page (issue #208)
+
+`/storyboards/{id}/companion` (`app/templates/companion.html`,
+`app/static/js/companion.js`, `app/static/css/companion.css`) is a standalone
+page (no app bar) for a 320 to 480px panel beside the edit. It reads the
+project, `cards/hierarchy` and `comments` with the usual API, and reloads them
+(debounced 300ms) on any message on the project's WebSocket other than pings,
+presence and teleprompter cues.
+
+**Time.** `buildShotTimeline` lays the shots end to end in scene order (a
+shot without a duration counts as 3s, as on the project timeline);
+`shotIndexAt` finds the shot under the playhead. `parseTimecode` accepts
+seconds, m:ss, h:mm:ss and Final Cut's hh:mm:ss:ff (or `;` drop-frame), and
+drops frames.
+
+**Host interface.** `window.FilmColabCompanion`: `setPlayhead(seconds)` moves
+the current shot without echoing a seek; `onSeek(callback)` is called when the
+user picks a shot (buttons, arrow keys, typed time, Script or Timeline click),
+and a `WKWebView` host also receives `{type: "seek", seconds}` through
+`webkit.messageHandlers.filmcolab`; `setSequence(name)` shows the Final Cut
+sequence name; `useToken(token)` signs in with a personal API token held in
+memory (it replaces `getAuthToken`). `#token=` in the URL does the same and is
+stripped with `history.replaceState`. Inside a `WKWebView` with no token, the
+page shows "Waiting for Final Cut to sign in…" and posts `{type: "ready"}`;
+in a browser with no token it goes to log in as other pages do.
+
+**Sign-in on the socket.** `check_socket_access` in `app/api/websocket.py`
+now accepts a personal API token (`fc_...`) as well as a login JWT, with the
+same project access check; an unknown or revoked token closes with 4001.
+
+**Tabs.** Script (the current scene's heading and shots, the current shot
+outlined and scrolled into view, lines coloured by md2script kind with the
+script tokens), Notes (scene, camera, length, timeline position, project
+notes; #209 adds cast, props and locations), Timeline (shots by scene with
+start times, current one marked; #210 adds following Final Cut), Comments
+(open threads, those whose quote is in the current shot first; #211 adds
+comments at a timecode). The chosen tab is kept in `localStorage`
+(`filmcolab.companion.tab`). The project page's "..." menu has **Edit
+companion**, which opens it in a 420px popup window.
+
 # Client video reviewer (epic #252)
 
 **Cuts (#236).** A cut is a video uploaded to a project (`cuts` table). The

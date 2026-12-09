@@ -199,6 +199,36 @@ bar and on the project's tile, linking to YouTube. Viewers see the videos;
 editors and owners link, edit and unlink them. Unlinking changes nothing on
 YouTube.
 
+Edit companion
+~~~~~~~~~~~~~~
+
+A narrow page to keep beside the edit: the project's script, notes, timeline
+and comments, following the shot you are on. Open it from the project page's
+"..." menu, **Edit companion**, or go to ``/storyboards/<id>/companion``. It is
+laid out for a panel 320 to 480 pixels wide, so it fits a narrow browser window
+beside Final Cut Pro or an iPad on the desk.
+
+- The header names the current shot (scene.shot number, title, camera
+  direction and its place on the timeline). Pick another with the arrows, the
+  Up/Down or Left/Right keys, or by typing a time: ``1:05``, ``1:02:05`` or a
+  Final Cut timecode such as ``00:01:05:12`` (frames are ignored).
+- **Script** shows the current shot's scene with the current shot marked.
+  **Notes** shows the shot's camera, length and timing, and the project notes.
+  **Timeline** lists every shot with its start time; click one to go there.
+  **Comments** lists open comments, those quoting the current shot first.
+- It updates live as the project changes and never edits anything, so it suits
+  viewers too.
+
+The Final Cut Pro workflow extension (issue #149) hosts the same page. The page
+offers ``window.FilmColabCompanion`` with ``setPlayhead(seconds)`` (follow
+Final Cut's playhead), ``onSeek(callback)`` (called with seconds when the user
+picks a shot or time; a ``WKWebView`` host also gets
+``{type: "seek", seconds}`` through ``webkit.messageHandlers.filmcolab``),
+``setSequence(name)`` and ``useToken(token)`` (sign in with a personal API
+token, kept in memory only; ``#token=...`` in the address works too and is
+removed once read). In a ``WKWebView`` with no token yet, the page posts
+``{type: "ready"}`` and waits. The live WebSocket accepts API tokens for this.
+
 Export
 ------
 

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import SessionLocal, User, Storyboard
 from app.services.auth import decode_access_token, is_scoped_token, token_can_read_teleprompter
+from app.services.api_tokens import is_api_token, user_for_api_token
 from app.services.websocket_manager import manager, teleprompter_manager
 from app.api.storyboards import get_storyboard_role
 
@@ -43,8 +44,14 @@ def check_socket_access(
     (user, None) on success, or (None, (close_code, reason)) when the socket
     must be closed.
     """
-    payload = decode_access_token(token) if token else None
-    user = get_user_from_payload(payload, db)
+    if token and is_api_token(token):
+        # A personal API token, as the Final Cut extension's companion page uses
+        user, payload = user_for_api_token(db, token), {}
+        if user and not user.is_active:
+            user = None
+    else:
+        payload = decode_access_token(token) if token else None
+        user = get_user_from_payload(payload, db)
     if not user:
         return None, (4001, "Authentication failed")
 
