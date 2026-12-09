@@ -160,7 +160,7 @@
 - [ ] #207 Title and thumbnail change log
 - [x] #208 Edit companion page (Script, Notes, Timeline, Comments)
 - [x] #209 Production notes, cast, props and locations for the current shot
-- [ ] #210 Timeline tab that follows the Final Cut playhead
+- [x] #210 Timeline tab that follows the Final Cut playhead
 - [ ] #211 Comments at the playhead, dragged to the timeline as markers
 
 ## Epic #252: Client video review links

@@ -207,6 +207,48 @@ describe('companion page', () => {
         assert.equal(text(doc, 'shot-title'), 'Intro');
     });
 
+    test('Timeline draws a block per shot sized by length, with the playhead over them', async () => {
+        const { window, doc } = await loadCompanion();
+        const blocks = [...doc.querySelectorAll('.companion-block')];
+        assert.equal(blocks.map(b => b.style.flexGrow).join(','), '5,4,3');
+        assert.ok(blocks[0].classList.contains('current'));
+        assert.ok(blocks[2].classList.contains('scene-colour-2'));
+        window.FilmColabCompanion.setPlayhead(6);
+        assert.equal(doc.getElementById('companion-strip-playhead').style.left, '50%');
+        assert.ok(doc.querySelectorAll('.companion-block')[1].classList.contains('current'));
+        window.FilmColabCompanion.setPlayhead(7.2);
+        assert.equal(doc.getElementById('companion-strip-playhead').style.left, '60%');
+        const seeks = [];
+        window.FilmColabCompanion.onSeek(seconds => seeks.push(seconds));
+        doc.querySelectorAll('.companion-block')[2].click();
+        assert.equal(JSON.stringify(seeks), '[9]');
+        assert.match(doc.getElementById('tab-timeline').textContent, /0:09 planned/);
+        assert.match(doc.getElementById('tab-timeline').textContent, /Lengths are planned from the script/);
+    });
+
+    test('viewers see each shot status; editors change it from the timeline', async () => {
+        const viewer = await loadCompanion();
+        assert.equal(viewer.doc.querySelector('.companion-status-select'), null);
+        assert.equal(viewer.doc.querySelector('.companion-status').textContent, 'Planned');
+        const { window, doc } = await loadCompanion({ role: 'owner' });
+        await window.setCompanionShotStatus(1, 'filmed');
+        assert.equal(JSON.stringify(window.lastPut), JSON.stringify(['/api/storyboards/9/cards/12', { shot_status: 'filmed' }]));
+        assert.ok(doc.querySelectorAll('.companion-block')[1].classList.contains('is-filmed'));
+        assert.equal(doc.querySelectorAll('.companion-status-select')[1].value, 'filmed');
+    });
+
+    test('a refused status change goes back and says why', async () => {
+        const { window, doc } = await loadCompanion({ role: 'editor', refuse: true });
+        await window.setCompanionShotStatus(0, 'edited');
+        assert.ok(doc.querySelectorAll('.companion-block')[0].classList.contains('is-planned'));
+        assert.equal(text(doc, 'companion-message'), `Couldn't change "Intro". Viewers cannot modify this storyboard`);
+    });
+
+    test('an empty project draws no timeline', async () => {
+        const { doc } = await loadCompanion({ scenes: [] });
+        assert.equal(doc.getElementById('tab-timeline').innerHTML, '');
+    });
+
     test('Comments puts the ones on this shot first and leaves out resolved ones', async () => {
         const { window, doc } = await loadCompanion();
         window.FilmColabCompanion.setPlayhead(6);

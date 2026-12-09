@@ -160,6 +160,7 @@ function renderTime() {
     const input = document.getElementById('companion-timecode');
     if (document.activeElement !== input) input.value = formatTimecode(Math.floor(companion.playhead));
     document.getElementById('companion-total').textContent = `of ${formatTimecode(total)}`;
+    placeStripPlayhead();
 }
 
 // The current shot's scene: its heading, then each of its shots, the current one marked
@@ -294,23 +295,97 @@ function showCompanionMessage(text) {
     message.textContent = text;
 }
 
-// Every shot with its start time, grouped by scene; click one to go there
+// Timeline tab (issue #210): every shot as a block sized by its length, the
+// playhead over them, then the shots by scene with their status. A click on a
+// block moves the playhead (and Final Cut's); editors change a shot's status.
+const COMPANION_SHOT_STATUSES = [['planned', 'Planned'], ['filmed', 'Filmed'], ['edited', 'Edited']];
+
+function totalLength() {
+    return companion.shots.length ? companion.shots[companion.shots.length - 1].end : 0;
+}
+
+function shotStatusControl(shot, index) {
+    const status = shot.shot_status || 'planned';
+    const label = COMPANION_SHOT_STATUSES.find(([s]) => s === status)[1];
+    if (!canAddNotes()) return `<span class="companion-status is-${status}">${label}</span>`;
+    return `<select class="form-select companion-status-select is-${status}" aria-label="Status of ${companionText(shot.title)}"
+                onchange="setCompanionShotStatus(${index}, this.value)">
+        ${COMPANION_SHOT_STATUSES.map(([value, name]) => `<option value="${value}"${value === status ? ' selected' : ''}>${name}</option>`).join('')}
+    </select>`;
+}
+
 function renderTimelineTab() {
     const panel = document.getElementById('tab-timeline');
-    panel.innerHTML = companion.scenes.map((scene, sceneIndex) => `
-        <h2 class="companion-subheading scene-colour-${(sceneIndex % 8) + 1}">${sceneIndex + 1}. ${companionText(scene.title)}</h2>
-        <ol class="companion-timeline list-unstyled">
-            ${companion.shots.filter(s => s.sceneIndex === sceneIndex).map(s => {
-                const index = companion.shots.indexOf(s);
-                return `<li><button type="button" class="companion-timeline-shot${index === companion.current ? ' current' : ''}"
-                    onclick="seekToShot(${index})" ${index === companion.current ? 'aria-current="true"' : ''}>
-                    <span class="companion-time-tag">${formatTimecode(s.start)}</span>
-                    <span class="companion-timeline-title">${shotNumber(s)} ${companionText(s.title)}</span>
-                    <span class="companion-timeline-length">${formatDuration(s.length)}</span>
-                </button></li>`;
-            }).join('')}
-        </ol>`).join('');
+    const total = totalLength();
+    if (!total) {
+        panel.innerHTML = '';
+        return;
+    }
+    const blocks = companion.shots.map((shot, index) => `
+        <button type="button" class="companion-block scene-colour-${(shot.sceneIndex % 8) + 1} is-${shot.shot_status || 'planned'}${index === companion.current ? ' current' : ''}"
+                data-flex="${shot.length}" onclick="seekToShot(${index})"
+                aria-label="${shotNumber(shot)} ${companionText(shot.title)}, ${formatTimecode(shot.start)}"></button>`).join('');
+    panel.innerHTML = `
+        <div class="companion-strip" id="companion-strip">
+            ${blocks}
+            <span class="companion-strip-playhead" id="companion-strip-playhead" aria-hidden="true"></span>
+        </div>
+        <p class="companion-hint">Lengths are planned from the script. Actual lengths show once an edited Final Cut timeline is imported.</p>
+        ${companion.scenes.map((scene, sceneIndex) => {
+            const shots = companion.shots.filter(s => s.sceneIndex === sceneIndex);
+            if (!shots.length) return '';
+            const planned = shots.reduce((sum, s) => sum + s.length, 0);
+            return `
+            <h2 class="companion-subheading scene-colour-${(sceneIndex % 8) + 1}">${sceneIndex + 1}. ${companionText(scene.title)}
+                <span class="companion-scene-length">${formatTimecode(planned)} planned</span></h2>
+            <ol class="companion-timeline list-unstyled">
+                ${shots.map(s => {
+                    const index = companion.shots.indexOf(s);
+                    const current = index === companion.current;
+                    return `<li class="companion-timeline-row">
+                        <button type="button" class="companion-timeline-shot${current ? ' current' : ''}"
+                            onclick="seekToShot(${index})" ${current ? 'aria-current="true"' : ''}>
+                            <span class="companion-time-tag">${formatTimecode(s.start)}</span>
+                            <span class="companion-timeline-title">${shotNumber(s)} ${companionText(s.title)}</span>
+                            <span class="companion-timeline-length">${formatDuration(s.length)}</span>
+                        </button>
+                        ${shotStatusControl(s, index)}
+                    </li>`;
+                }).join('')}
+            </ol>`;
+        }).join('')}`;
+    // Block widths follow the shot lengths; set from script so templates keep no inline styles
+    panel.querySelectorAll('.companion-block').forEach(block => { block.style.flexGrow = block.dataset.flex; });
+    placeStripPlayhead();
     panel.querySelector('.companion-timeline-shot.current')?.scrollIntoView?.({ block: 'nearest' });
+}
+
+// The playhead line over the blocks, as a share of the whole length
+function placeStripPlayhead() {
+    const line = document.getElementById('companion-strip-playhead');
+    const total = totalLength();
+    if (!line || !total) return;
+    line.style.left = `${Math.min(100, (companion.playhead / total) * 100)}%`;
+}
+
+async function setCompanionShotStatus(index, status) {
+    const shot = companion.shots[index];
+    if (!shot || !canAddNotes()) return;
+    const before = shot.shot_status;
+    shot.shot_status = status;
+    const card = (shot.scene.shots || []).find(c => c.id === shot.id);
+    if (card) card.shot_status = status;
+    renderTimelineTab();
+    try {
+        await apiRequest(`/api/storyboards/${companionStoryboardId}/cards/${shot.id}`, {
+            method: 'PUT', body: JSON.stringify({ shot_status: status }),
+        });
+    } catch (error) {
+        shot.shot_status = before;
+        if (card) card.shot_status = before;
+        renderTimelineTab();
+        showCompanionMessage(`Couldn't change "${shot.title}". ${error.message}`);
+    }
 }
 
 // Does the comment quote a passage of this shot's script?
