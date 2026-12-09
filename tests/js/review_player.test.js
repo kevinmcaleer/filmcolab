@@ -243,7 +243,10 @@ describe('the editor cut page', () => {
             context: { cut_id: 7 },
             url: 'http://localhost/cuts/7',
             scripts: ['app.js', 'review_player.js', 'video_notes.js', 'cut_chapters.js', 'cut_review.js'],
-            setup: (w) => w.localStorage.setItem('auth_token', 't'),
+            setup: (w) => {
+                w.localStorage.setItem('auth_token', 't');
+                w.WebSocket = undefined;
+            },
         });
         window.HTMLMediaElement.prototype.load = () => {};
         const requests = [];

@@ -274,3 +274,192 @@ describe('notes on the picture', () => {
         assert.equal(window.document.querySelectorAll('.frame-note').length, 0);
     });
 });
+
+describe('replies and status', () => {
+    const THREAD = {
+        id: 5, start_frame: 30, end_frame: null, note_type: 'general', content: 'Too dark', author_name: 'Sam', mine: false,
+        status: 'open', replies: [{ id: 6, parent_id: 5, content: 'Which part?', author_name: 'Kev', author_email: 'kev@example.com', mine: true }],
+    };
+    const DONE = { id: 7, start_frame: 90, end_frame: null, note_type: 'cut', content: 'Trim', author_name: 'Sam', mine: false, status: 'done', resolved_by: 'Kev', replies: [] };
+
+    async function loadThreads({ canResolve = true, reply = true } = {}) {
+        const page = await loadNotes({ notes: [] });
+        page.videoNotes.destroy();
+        const calls = [];
+        let threads = [structuredClone(THREAD), structuredClone(DONE)];
+        const api = {
+            list: async () => threads,
+            create: async () => ({}),
+            remove: async (id) => calls.push(['remove', id]),
+            canResolve: () => canResolve,
+            resolve: async (id, resolution) => {
+                calls.push(['resolve', id, resolution]);
+                return { ...threads.find((t) => t.id === id), status: resolution, resolved_by: 'Kev' };
+            },
+            reopen: async (id) => {
+                calls.push(['reopen', id]);
+                return { ...threads.find((t) => t.id === id), status: 'open', resolved_by: null };
+            },
+        };
+        if (reply) {
+            api.reply = async (id, content) => {
+                calls.push(['reply', id, content]);
+                const thread = threads.find((t) => t.id === id);
+                return { ...thread, replies: [...thread.replies, { id: 99, parent_id: id, content, author_name: 'Kev', mine: true }] };
+            };
+        }
+        const notes = page.window.createVideoNotes(page.window.document.getElementById('review-notes'), page.player, api);
+        await notes.load();
+        return { ...page, notes, calls, setThreads: (next) => { threads = next; } };
+    }
+
+    const names = (window) => [...window.document.querySelectorAll('.note-item > .note-go .note-text')].map((n) => n.textContent);
+
+    test('open notes show by default; the filter shows done, won\'t do or all', async () => {
+        const { window, notes } = await loadThreads();
+        assert.deepEqual(names(window), ['Too dark']);
+        assert.equal(window.document.querySelectorAll('.note-mark').length, 1);
+        notes.setFilter('done');
+        assert.deepEqual(names(window), ['Trim']);
+        assert.equal(window.document.querySelector('.note-status').textContent, 'Done · Kev');
+        notes.setFilter('wont_do');
+        assert.equal(window.document.querySelector('.note-empty').textContent, "No won't do notes. Choose All to see every note.");
+        assert.equal(window.document.querySelector('.note-empty').hidden, false);
+        const select = window.document.querySelector('.note-filter');
+        select.value = 'all';
+        select.dispatchEvent(new window.Event('change'));
+        assert.deepEqual(names(window), ['Too dark', 'Trim']);
+    });
+
+    test('replies show under their note, with delete on your own', async () => {
+        const { window, calls } = await loadThreads();
+        const reply = window.document.querySelector('.note-reply');
+        assert.equal(reply.querySelector('.note-text').textContent, 'Which part?');
+        assert.equal(reply.querySelector('.note-author').textContent, 'Kev (kev@example.com)');
+        reply.querySelector('.note-delete').click();
+        await new Promise((r) => setTimeout(r, 0));
+        assert.deepEqual(calls, [['remove', 6]]);
+        assert.equal(window.document.querySelectorAll('.note-reply').length, 0);
+        assert.equal(window.document.querySelectorAll('.note-item').length, 1);
+    });
+
+    test('Reply opens a box that sends; an empty reply is refused; Cancel closes it', async () => {
+        const { window, calls } = await loadThreads();
+        const replyButton = [...window.document.querySelectorAll('.note-action')].find((b) => b.textContent === 'Reply');
+        replyButton.click();
+        const form = window.document.querySelector('.note-reply-form');
+        form.dispatchEvent(new window.Event('submit', { cancelable: true }));
+        await new Promise((r) => setTimeout(r, 0));
+        assert.equal(window.document.getElementById('note-reply-5-error').textContent, 'Write a reply first.');
+        const box = form.querySelector('textarea');
+        box.value = 'The sky';
+        box.dispatchEvent(new window.Event('input'));
+        box.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+        await new Promise((r) => setTimeout(r, 0));
+        assert.deepEqual(calls, [['reply', 5, 'The sky']]);
+        assert.equal(window.document.querySelector('.note-reply-form'), null);
+        assert.equal(window.document.querySelectorAll('.note-reply').length, 2);
+
+        [...window.document.querySelectorAll('.note-action')].find((b) => b.textContent === 'Reply').click();
+        window.document.querySelector('.note-reply-form [data-action="cancel"]').click();
+        assert.equal(window.document.querySelector('.note-reply-form'), null);
+    });
+
+    test('a reply being written survives a reload from someone else\'s change', async () => {
+        const { window, notes } = await loadThreads();
+        notes.openReply(5);
+        const box = window.document.querySelector('.note-reply-form textarea');
+        box.value = 'Half writ';
+        box.dispatchEvent(new window.Event('input'));
+        await notes.load();
+        assert.equal(window.document.querySelector('.note-reply-form textarea').value, 'Half writ');
+        assert.equal(window.document.activeElement, window.document.querySelector('.note-reply-form textarea'));
+    });
+
+    test('editors mark notes done or won\'t do, and reopen them', async () => {
+        const { window, calls, notes } = await loadThreads();
+        const labels = () => [...window.document.querySelectorAll('.note-item:first-child .note-action')].map((b) => b.textContent);
+        assert.deepEqual(labels(), ['Reply', 'Done', "Won't do"]);
+        [...window.document.querySelectorAll('.note-action')].find((b) => b.textContent === 'Done').click();
+        await new Promise((r) => setTimeout(r, 0));
+        assert.deepEqual(calls.at(-1), ['resolve', 5, 'done']);
+        // Done notes leave the open list
+        assert.deepEqual(names(window), []);
+        notes.setFilter('all');
+        const done = window.document.querySelector('.note-item.is-resolved');
+        assert.ok(done);
+        [...done.querySelectorAll('.note-action')].find((b) => b.textContent === 'Reopen').click();
+        await new Promise((r) => setTimeout(r, 0));
+        assert.deepEqual(calls.at(-1), ['reopen', 5]);
+        await notes.setStatus({ id: 5 }, 'wont_do');
+        assert.deepEqual(calls.at(-1), ['resolve', 5, 'wont_do']);
+    });
+
+    test('clients reply but see no status buttons; a failed change says so', async () => {
+        const client = await loadThreads({ canResolve: false });
+        assert.deepEqual([...client.window.document.querySelectorAll('.note-action')].map((b) => b.textContent), ['Reply']);
+        const noReply = await loadThreads({ canResolve: false, reply: false });
+        assert.equal(noReply.window.document.querySelectorAll('.note-actions').length, 0);
+
+        const { notes, flashes, window } = await loadThreads();
+        const failing = window.createVideoNotes(window.document.getElementById('review-notes'), notes && (await loadNotes()).player, {
+            list: async () => [], create: async () => ({}), remove: async () => {},
+            resolve: async () => { throw new Error('Offline.'); },
+            reply: async () => { throw new Error('Offline.'); },
+        });
+        assert.equal(await failing.setStatus({ id: 1 }, 'done'), null);
+        const box = window.document.createElement('textarea');
+        box.value = 'x';
+        assert.equal(await failing.sendReply({ id: 1 }, box), null);
+        assert.ok(flashes.some(([, m]) => m === "Couldn't change the note. Offline."));
+        assert.ok(flashes.some(([, m]) => m === "Couldn't send the reply. Offline."));
+    });
+});
+
+describe('live notes', () => {
+    class FakeSocket {
+        constructor(url) {
+            this.url = url;
+            this.sent = [];
+            this.readyState = 1;
+            FakeSocket.all.push(this);
+        }
+        send(message) { this.sent.push(JSON.parse(message)); }
+        close() { this.closed = true; }
+    }
+
+    test('a change reloads once, other messages are ignored, and a drop reconnects', async (t) => {
+        t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+        const { window } = await loadNotes({ notes: [] });
+        FakeSocket.all = [];
+        let reloads = 0;
+        const watch = window.watchNotes('ws://x/ws/cuts/7/notes', () => { reloads += 1; }, { WebSocketClass: FakeSocket });
+        const socket = FakeSocket.all[0];
+        assert.equal(socket.url, 'ws://x/ws/cuts/7/notes');
+        socket.onopen();
+        t.mock.timers.tick(25000);
+        assert.deepEqual(socket.sent, [{ type: 'ping' }]);
+        socket.onmessage({ data: '{"type":"notes_changed"}' });
+        socket.onmessage({ data: '{"type":"notes_changed"}' });
+        socket.onmessage({ data: '{"type":"pong"}' });
+        socket.onmessage({ data: 'not json' });
+        t.mock.timers.tick(200);
+        assert.equal(reloads, 1);
+
+        socket.onclose({ code: 1006 });
+        t.mock.timers.tick(1000);
+        assert.equal(FakeSocket.all.length, 2);
+        // Refused: no more tries
+        FakeSocket.all[1].onclose({ code: 4003 });
+        t.mock.timers.tick(60000);
+        assert.equal(FakeSocket.all.length, 2);
+        watch.close();
+        assert.ok(FakeSocket.all[1].closed);
+    });
+
+    test('no WebSocket, no watching; the socket URL follows the page', async () => {
+        const { window } = await loadNotes({ notes: [] });
+        assert.doesNotThrow(() => window.watchNotes('ws://x', () => {}, { WebSocketClass: null }).close());
+        assert.equal(window.notesSocketUrl('/ws/review/tok/notes'), 'ws://localhost/ws/review/tok/notes');
+    });
+});

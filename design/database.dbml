@@ -566,6 +566,12 @@ Table video_notes {
   end_frame integer [note: 'Inclusive; null for a note on one frame']
   pos_x float [note: 'Where on the picture, 0-1 from the left; null for no spot']
   pos_y float [note: 'Where on the picture, 0-1 from the top; with pos_x']
+  parent_id integer [ref: > video_notes.id, note: 'A reply: its thread\'s first note; deleted with it']
+  resolution videonoteresolution [note: 'Null while open (#243)']
+  resolved_at timestamp
+  resolved_by varchar(100) [note: 'Name of the owner or editor who closed it']
+  confirmed_at timestamp [note: 'The client agreed with the outcome (#272)']
+  confirmed_by varchar(100)
   note_type videonotetype [not null]
   content text [not null]
   user_id integer [ref: > users.id, note: 'A project member wrote it']
@@ -594,6 +600,11 @@ Table cut_scene_markers {
     cut_id
     (cut_id, card_id) [unique]
   }
+}
+
+Enum videonoteresolution {
+  DONE
+  WONT_DO
 }
 
 Enum videonotetype {
