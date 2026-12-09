@@ -18,6 +18,7 @@ const companion = {
     scenes: [],
     shots: [],
     comments: [],
+    details: {},   // card id -> {cast, props, locations} from the shot list
     playhead: 0,
     current: -1,
     sequence: '',
@@ -34,7 +35,8 @@ function buildShotTimeline(scenes) {
     const shots = [];
     let start = 0;
     scenes.forEach((scene, sceneIndex) => {
-        (scene.shots || []).forEach((shot, shotIndex) => {
+        // Note cards sit among the shots but take no time
+        (scene.shots || []).filter(shot => shot.card_type !== 'note').forEach((shot, shotIndex) => {
             const length = shot.duration || COMPANION_DEFAULT_SHOT_SECONDS;
             shots.push({ ...shot, scene, sceneIndex, shotIndex, start, end: start + length, length });
             start += length;
@@ -185,24 +187,111 @@ function renderScriptTab() {
 }
 
 // What the edit needs to know about the current shot, then the project's notes
+// `// Note:` lines in a shot's text, without the prefix (issue #209)
+const COMPANION_NOTE_LINE = /^\/\/\s*note\s*:\s*(.*)$/i;
+function shotNoteLines(markdown) {
+    return String(markdown || '').split('\n')
+        .map(line => line.trim().match(COMPANION_NOTE_LINE)?.[1]?.trim())
+        .filter(Boolean);
+}
+
+function canAddNotes() {
+    return Boolean(companion.project) && ['owner', 'editor'].includes(companion.project.role);
+}
+
+function noteListHTML(items) {
+    return `<ul class="companion-note-list list-unstyled">${items.map(item => `<li>${item}</li>`).join('')}</ul>`;
+}
+
+// For the shot under the playhead: its facts, its notes, the scene's note
+// cards, the shoot note, and its cast, props and locations; then the
+// project's notes, which can be searched
 function renderNotesTab() {
     const panel = document.getElementById('tab-notes');
+    // A note being typed, and where the focus is, survive the playhead moving on
+    const draft = document.getElementById('companion-note-input')?.value || '';
+    const focused = document.activeElement?.id;
     const shot = currentShot();
+    const details = (shot && companion.details[shot.id]) || {};
+    const props = (details.props || []).map(p => (p.quantity > 1 ? `${p.name} (${p.quantity})` : p.name));
     const rows = shot ? [
         ['Shot', `${shotNumber(shot)} ${shot.title}`],
         ['Scene', shot.scene.title],
         ['Camera', shot.camera_direction || 'Not set'],
         ['Length', formatDuration(shot.length)],
         ['On the timeline', `${formatTimecode(shot.start)} to ${formatTimecode(shot.end)}`],
+        ...(details.cast?.length ? [['Cast', details.cast.join(', ')]] : []),
+        ...(props.length ? [['Props', props.join(', ')]] : []),
+        ...(details.locations?.length ? [['Locations', details.locations.join(', ')]] : []),
     ] : [];
+    const notes = shot ? shotNoteLines(shot.markdown_content).map(companionText) : [];
+    if (shot?.shoot_note) notes.push(`<span class="companion-note-source">From the shoot:</span> ${companionText(shot.shoot_note)}`);
+    const noteCards = shot ? (shot.scene.shots || []).filter(card => card.card_type === 'note')
+        .map(card => `<strong>${companionText(card.title)}</strong> ${companionText(card.markdown_content || '')}`) : [];
+    const projectLines = String(companion.project?.notes || '').split('\n').map(line => line.trim()).filter(Boolean);
     panel.innerHTML = `
         ${rows.length ? `<dl class="companion-facts">${rows.map(([term, value]) =>
             `<dt>${term}</dt><dd>${companionText(value)}</dd>`).join('')}</dl>` : ''}
+        ${shot ? `
+        <h2 class="companion-subheading">Notes on this shot</h2>
+        ${notes.length ? noteListHTML(notes) : '<p class="companion-empty">No notes on this shot yet.</p>'}
+        ${noteCards.length ? `<h2 class="companion-subheading">Notes in this scene</h2>${noteListHTML(noteCards)}` : ''}
+        ${canAddNotes() ? `
+        <form class="companion-note-form" onsubmit="addShotNote(event)">
+            <label class="visually-hidden" for="companion-note-input">Note for this shot</label>
+            <input type="text" class="form-control" id="companion-note-input" maxlength="500" placeholder="Add a note to this shot" autocomplete="off">
+            <button type="submit" class="btn btn-light">Add</button>
+        </form>` : ''}` : ''}
         <h2 class="companion-subheading">Project notes</h2>
-        ${companion.project?.notes
-            ? `<div class="companion-notes">${companionText(companion.project.notes)}</div>`
+        ${projectLines.length ? `
+        <label class="visually-hidden" for="companion-note-search">Search the project notes</label>
+        <input type="search" class="form-control companion-note-search" id="companion-note-search" placeholder="Search the project notes"
+               value="${companionText(companion.noteQuery || '')}" oninput="filterProjectNotes(this.value)">
+        <ul class="companion-notes list-unstyled" id="companion-project-notes">
+            ${projectLines.map(line => `<li class="companion-project-note">${companionText(line)}</li>`).join('')}
+        </ul>
+        <p class="companion-empty" id="companion-notes-none" hidden>No project notes match.</p>`
             : '<p class="companion-empty">No project notes yet. Add them in the project\'s Notes panel.</p>'}
     `;
+    if (companion.noteQuery) filterProjectNotes(companion.noteQuery);
+    const input = document.getElementById('companion-note-input');
+    if (input) input.value = draft;
+    if (focused === 'companion-note-input' || focused === 'companion-note-search') document.getElementById(focused)?.focus();
+}
+
+// Hide the project notes that don't contain the search
+function filterProjectNotes(query) {
+    companion.noteQuery = String(query || '');
+    const needle = companion.noteQuery.trim().toLowerCase();
+    const items = [...document.querySelectorAll('.companion-project-note')];
+    items.forEach(item => { item.hidden = Boolean(needle) && !item.textContent.toLowerCase().includes(needle); });
+    const none = document.getElementById('companion-notes-none');
+    if (none) none.hidden = !items.length || items.some(item => !item.hidden);
+}
+
+// Saved as a `// Note:` line on the shot, so the web editor shows it too
+async function addShotNote(event) {
+    event?.preventDefault();
+    const input = document.getElementById('companion-note-input');
+    const note = input.value.replace(/\s+/g, ' ').trim();
+    const shot = currentShot();
+    if (!note || !shot || !canAddNotes()) return;
+    const markdown = `${String(shot.markdown_content || '').trimEnd()}\n// Note: ${note}`.trim();
+    try {
+        await apiRequest(`/api/storyboards/${companionStoryboardId}/cards/${shot.id}`, {
+            method: 'PUT', body: JSON.stringify({ markdown_content: markdown }),
+        });
+        input.value = '';
+        await loadCompanion();
+    } catch (error) {
+        showCompanionMessage(`Couldn't add the note. ${error.message}`);
+    }
+}
+
+function showCompanionMessage(text) {
+    const message = document.getElementById('companion-message');
+    message.hidden = false;
+    message.textContent = text;
 }
 
 // Every shot with its start time, grouped by scene; click one to go there
@@ -287,11 +376,13 @@ function showCompanionTab(tab) {
 
 async function loadCompanion() {
     try {
-        const [project, hierarchy, comments] = await Promise.all([
+        const [project, hierarchy, comments, list] = await Promise.all([
             apiRequest(`/api/storyboards/${companionStoryboardId}`),
             apiRequest(`/api/storyboards/${companionStoryboardId}/cards/hierarchy`),
             apiRequest(`/api/storyboards/${companionStoryboardId}/comments`).catch(() => ({ comments: [] })),
+            apiRequest(`/api/lists/storyboards/${companionStoryboardId}/shots?format=json`).catch(() => ({ shots: [] })),
         ]);
+        companion.details = Object.fromEntries((list?.shots || []).map(item => [item.card_id, item]));
         companion.project = project;
         companion.scenes = hierarchy.scenes || [];
         companion.shots = buildShotTimeline(companion.scenes);
@@ -300,9 +391,7 @@ async function loadCompanion() {
         document.title = `${project.title} - Edit companion - FilmColab`;
         renderCompanion();
     } catch (error) {
-        const message = document.getElementById('companion-message');
-        message.hidden = false;
-        message.textContent = "Couldn't load the project. Check your connection and try again.";
+        showCompanionMessage("Couldn't load the project. Check your connection and try again.");
     }
 }
 

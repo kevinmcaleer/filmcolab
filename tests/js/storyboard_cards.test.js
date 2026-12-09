@@ -164,6 +164,17 @@ describe('shot status', () => {
     });
 });
 
+describe('production notes in the script (issue #209)', () => {
+    test('a // Note: line stays in its shot and takes no time; other comments do not', async () => {
+        const { window } = await loadStoryboardPage();
+        const { cards } = window.parseMarkdownToScenes('### A\n// Note: scene level\n\n! WIDE\n## Intro\n// Note: Use the 24mm lens\n// B-roll: desk\nHello.');
+        const shot = cards.find(c => c.type === 'shot');
+        assert.equal(shot.content, '// Note: Use the 24mm lens\nHello.');
+        assert.equal(shot.duration, window.calculateDuration('Hello.'));
+        assert.ok(!cards.some(c => c.content.includes('scene level')));
+    });
+});
+
 describe('scene and card styles', () => {
     const fs = require('node:fs');
     const path = require('node:path');

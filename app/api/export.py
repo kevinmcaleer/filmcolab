@@ -119,7 +119,11 @@ async def export_fcpxml(
                     position=card.position,
                     placeholder_filename=placeholder_filename,
                     shot_status=card.shot_status or "planned",
-                    shoot_note=card.shoot_note
+                    shoot_note=card.shoot_note,
+                    cast=sorted({c.character.name for c in card.cast if c.character}),
+                    props=[f"{p.prop.name} ({p.quantity})" if (p.quantity or 1) > 1 else p.prop.name
+                           for p in card.props if p.prop],
+                    locations=sorted({loc.location.name for loc in card.locations if loc.location}),
                 ))
 
             # Generate FCPXML

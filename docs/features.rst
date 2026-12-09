@@ -272,11 +272,21 @@ beside Final Cut Pro or an iPad on the desk.
   Up/Down or Left/Right keys, or by typing a time: ``1:05``, ``1:02:05`` or a
   Final Cut timecode such as ``00:01:05:12`` (frames are ignored).
 - **Script** shows the current shot's scene with the current shot marked.
-  **Notes** shows the shot's camera, length and timing, and the project notes.
+  **Notes** shows the shot's camera, length and timing, its cast, props and
+  locations, its notes (``// Note:`` lines in its script and the note from
+  the shoot list), and any note cards in its scene; then the project notes,
+  with a search box. Owners and editors add a note to the current shot from
+  the panel: it is saved as a ``// Note:`` line, so the editor shows it too.
   **Timeline** lists every shot with its start time; click one to go there.
   **Comments** lists open comments, those quoting the current shot first.
-- It updates live as the project changes and never edits anything, so it suits
-  viewers too.
+- It updates live as the project changes. Apart from adding notes it edits
+  nothing, so it suits viewers too.
+
+A ``// Note: ...`` line under a shot in the script is a production note: it
+stays with the shot (other ``//`` comments are dropped from the shot), does
+not count towards the shot's length, and appears in the shoot list and in the
+Final Cut Pro export, where each clip's note in the inspector lists the shot's
+notes, the shoot note, cast, props and locations.
 
 The Final Cut Pro workflow extension (issue #149) hosts the same page. The page
 offers ``window.FilmColabCompanion`` with ``setPlayhead(seconds)`` (follow

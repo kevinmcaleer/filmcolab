@@ -64,8 +64,14 @@ function progressText(shots) {
 }
 
 function scriptPreview(markdown) {
-    return String(markdown || '').split('\n').map(line => line.trim()).filter(Boolean)
+    return String(markdown || '').split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('//'))
         .map(line => `<p class="shoot-line${line.startsWith('@') ? ' is-character' : ''}">${shootText(line)}</p>`).join('');
+}
+
+// `// Note:` lines in the shot's script (issue #209)
+function shotNotes(markdown) {
+    return String(markdown || '').split('\n')
+        .map(line => line.trim().match(/^\/\/\s*note\s*:\s*(.*)$/i)?.[1]?.trim()).filter(Boolean);
 }
 
 function shotHTML(shot) {
@@ -85,6 +91,7 @@ function shotHTML(shot) {
                 <p class="shoot-meta">${shootText([shot.camera_direction, formatDuration(shot.duration || 3),
                     shot.shot_status === 'edited' ? 'Edited' : ''].filter(Boolean).join(' · '))}</p>
                 ${scriptPreview(shot.markdown_content)}
+                ${shotNotes(shot.markdown_content).map(note => `<p class="shoot-meta"><i class="bi bi-sticky" aria-hidden="true"></i> ${shootText(note)}</p>`).join('')}
                 ${people.length ? `<p class="shoot-meta"><i class="bi bi-person" aria-hidden="true"></i> ${shootText(people.join(', '))}</p>` : ''}
                 ${props.length ? `<p class="shoot-meta"><i class="bi bi-box" aria-hidden="true"></i> ${shootText(props.join(', '))}</p>` : ''}
                 <label class="visually-hidden" for="shoot-note-${shot.id}">Note for ${shootText(shot.title)}</label>

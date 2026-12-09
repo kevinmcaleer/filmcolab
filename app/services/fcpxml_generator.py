@@ -10,9 +10,11 @@ Creates FCPXML 1.11 compatible files with:
 import xml.etree.ElementTree as ET
 from xml.dom import minidom
 from typing import List, Optional, Dict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 import os
+
+from app.services.script_parser import shot_notes, without_comments
 
 
 @dataclass
@@ -30,6 +32,10 @@ class FCPXMLCard:
     scene_number: int = 0  # Scene number for grouping
     shot_status: str = "planned"  # planned, filmed or edited: sets the shot's to-do marker
     shoot_note: Optional[str] = None
+    # Production notes for the clip's note in the inspector (issue #209)
+    cast: List[str] = field(default_factory=list)
+    props: List[str] = field(default_factory=list)
+    locations: List[str] = field(default_factory=list)
 
 
 class FCPXMLGenerator:
@@ -212,8 +218,16 @@ class FCPXMLGenerator:
             note_text = f"Card #{i+1}: {card.title}"
             if card.camera_direction:
                 note_text += f"\nCamera: {card.camera_direction}"
-            if card.markdown_content:
-                note_text += f"\nScript: {card.markdown_content[:100]}..."
+            script = without_comments(card.markdown_content or "").strip()
+            if script:
+                note_text += f"\nScript: {script[:100]}..."
+            for production_note in shot_notes(card.markdown_content or ""):
+                note_text += f"\nNote: {production_note}"
+            if card.shoot_note:
+                note_text += f"\nFrom the shoot: {card.shoot_note}"
+            for label, values in (("Cast", card.cast), ("Props", card.props), ("Locations", card.locations)):
+                if values:
+                    note_text += f"\n{label}: {', '.join(values)}"
             if card.placeholder_filename:
                 note_text += f"\nPlaceholder: Media/{card.placeholder_filename}"
             note.text = note_text
