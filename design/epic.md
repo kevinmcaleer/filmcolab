@@ -1119,6 +1119,14 @@ shortcuts sheet, which replaces the on-screen legend. The bar fades three
 seconds into play. The reading typeface is Serif or Sans, saved per device.
 `teleprompter.css` has no literal colours and the page has no inline handlers.
 
+**Accessibility (#192).** One 2px `accent` focus ring on every control, with
+Bootstrap's focus shadow off. Close buttons are named, hover-only actions show
+on keyboard focus and on touch screens, the editor's status line is a live
+region, and one `prefers-reduced-motion` rule stills every transition. axe
+runs on every template in `npm test`, and `npm run a11y` runs it in a real
+browser on every page in Light and Dark. Conventions are in
+`docs/accessibility.rst`.
+
 **Project page layout (#186).** Agreed with Kev from a mockup first. The one
 46px top bar now carries the project name, the Live status (a dot and a word
 in `muted`) and the tools: Script, Timeline and Panel toggles, Teleprompter,

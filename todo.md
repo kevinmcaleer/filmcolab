@@ -131,7 +131,7 @@
 - [x] #233 Phones: the storyboard is a pull-up sheet that snaps to sizes (epic #227)
 - [x] #190 Account pages: one page pattern, errors under the field, plan cards, email from the tokens
 - [x] #191 Teleprompter: one control bar of app buttons, prompter tokens, shortcuts sheet, serif or sans
-- [ ] #192 Accessibility
+- [x] #192 Accessibility: focus ring, names, reduced motion, live status, axe checks
 - [ ] #193 Component gallery and written rules
 
 ## Epic #212: Run the whole YouTube workflow in FilmColab
