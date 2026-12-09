@@ -26,7 +26,22 @@ class VideoAnchor(BaseModel):
         return self
 
 
-class VideoNoteCreate(VideoAnchor):
+class FramePoint(BaseModel):
+    """
+    Where on the picture a note points, as fractions of its width and height
+    from the top left (0 to 1), so it holds at any size. Both or neither.
+    """
+    pos_x: Optional[float] = Field(None, ge=0, le=1)
+    pos_y: Optional[float] = Field(None, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def check_pair(self):
+        if (self.pos_x is None) != (self.pos_y is None):
+            raise ValueError("pos_x and pos_y go together")
+        return self
+
+
+class VideoNoteCreate(VideoAnchor, FramePoint):
     note_type: VideoNoteType = VideoNoteType.GENERAL
     content: str = Field(..., min_length=1, max_length=5000)
 
@@ -36,6 +51,8 @@ class VideoNoteResponse(BaseModel):
     cut_id: int
     start_frame: int
     end_frame: Optional[int] = None
+    pos_x: Optional[float] = None
+    pos_y: Optional[float] = None
     note_type: VideoNoteType
     content: str
     author_name: str

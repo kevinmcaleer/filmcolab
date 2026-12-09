@@ -1462,6 +1462,21 @@ covers the range between them (or between the point and the playhead).
 Ctrl or Cmd+Enter adds the note. The list is in time order, the notes under
 the playhead are highlighted, and clicking one pauses on its first frame.
 
+**Notes on the picture.** A note may point at a spot on the frame:
+`video_notes.pos_x` and `pos_y`, fractions of the picture's width and height
+from the top left (0 to 1, both or neither; `FramePoint` in
+`video_note_schemas.py`), so they hold at any player size and in full screen.
+The player fits the picture inside its box both ways (`fittedRect`), exposes
+`pictureRect()`, `pointOnPicture(event)`, a `frameLayer` over the picture and
+`setScreenClick(fn)`. `video_notes.js` takes clicks on the paused picture:
+a click while playing pauses, a click on the picture opens a callout form
+there (types, text, Enter adds), and a click on the black bars beside it plays
+or closes the form. Notes with a point show as a pin and bubble when the
+player is paused on a frame they cover; moving to another frame closes an
+unsent callout. Single-frame notes are drop-shaped markers above the scrub
+track. Review links call their optional password a passcode in the UI, with
+a six-digit "Make one" button (the API field stays `password`).
+
 **Scene chapters on a cut (part of #250).** The project's scenes show as
 chapters on the editor's cut page (`/cuts/{id}`), never on a guest's review
 page, since scene names are project data. `app/services/cut_chapters.py`

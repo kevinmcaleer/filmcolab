@@ -110,7 +110,7 @@ class TestEditors:
         assert subject == "Test User sent you Rough cut to review"
         assert link["url"] in html
         assert "&lt;b&gt;please&lt;/b&gt;" in html
-        assert "password" in html
+        assert "passcode" in html
         assert client.get(f"/api/cuts/{cut.id}/review-links", headers=auth_headers).json()["email_enabled"] is True
 
     def test_email_failure_and_revoked_link(self, client, auth_headers, cut, monkeypatch):

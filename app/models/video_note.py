@@ -12,10 +12,13 @@ Cut companion's playhead comments in #211, markers in #241) use this anchor.
 A note's author is a project member (``user_id``) or a guest reviewer from a
 review link (``guest_reviewer_id``). The name and email are copied onto the
 note, so notes keep their author if a link is deleted.
+
+A note may also point at a spot on the picture (``pos_x``, ``pos_y``: 0 to
+1 across and down), where the player draws it as a callout on the frame.
 """
 import enum
 
-from sqlalchemy import Column, DateTime, Enum, ForeignKey, Integer, String, Text
+from sqlalchemy import Column, DateTime, Enum, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -40,6 +43,9 @@ class VideoNote(Base):
     cut_id = Column(Integer, ForeignKey("cuts.id", ondelete="CASCADE"), nullable=False, index=True)
     start_frame = Column(Integer, nullable=False)
     end_frame = Column(Integer, nullable=True)
+    # Where on the picture the note points: fractions of width and height from the top left
+    pos_x = Column(Float, nullable=True)
+    pos_y = Column(Float, nullable=True)
     note_type = Column(Enum(VideoNoteType), nullable=False, default=VideoNoteType.GENERAL)
     content = Column(Text, nullable=False)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)

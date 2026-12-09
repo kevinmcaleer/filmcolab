@@ -80,7 +80,7 @@ async function submitJoin(event) {
     const messages = {
         name: 'Enter your name.',
         email: 'Enter your email address.',
-        password: 'Enter the password.',
+        password: 'Enter the passcode.',
     };
     if (!checkRequiredFields(form, messages)) return;
     const body = {
