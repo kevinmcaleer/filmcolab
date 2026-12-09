@@ -562,6 +562,8 @@ Table video_notes {
   cut_id integer [ref: > cuts.id, not null, note: 'Deleted with the cut']
   start_frame integer [not null, note: 'Frames from 0 at the cut start, at its frame rate']
   end_frame integer [note: 'Inclusive; null for a note on one frame']
+  pos_x float [note: 'Where on the picture, 0-1 from the left; null for no spot']
+  pos_y float [note: 'Where on the picture, 0-1 from the top; with pos_x']
   note_type videonotetype [not null]
   content text [not null]
   user_id integer [ref: > users.id, note: 'A project member wrote it']
@@ -574,6 +576,21 @@ Table video_notes {
   Indexes {
     cut_id
     guest_reviewer_id
+  }
+}
+
+// Where a scene starts in a cut, placed by an editor (issue #250).
+// Scenes without a row are estimated from the storyboard's planned lengths.
+Table cut_scene_markers {
+  id integer [primary key, increment]
+  cut_id integer [ref: > cuts.id, not null, note: 'Deleted with the cut']
+  card_id integer [ref: > cards.id, not null, note: 'A SCENE card of the cut\'s project; deleted with it']
+  start_frame integer [not null, note: 'Frames from 0 at the cut start']
+  updated_at timestamp [default: `now()`]
+
+  Indexes {
+    cut_id
+    (cut_id, card_id) [unique]
   }
 }
 

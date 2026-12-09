@@ -161,6 +161,14 @@
     font-size: var(--fc-type-small-size);
 }
 
+.note-scene {
+    color: var(--fc-color-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+}
+
 .note-type-badge {
     color: var(--note);
     font-weight: var(--fc-type-small-strong-weight);
@@ -194,6 +202,17 @@
     background: var(--note);
 }
 
+/* A note on one frame: a marker above the track */
+.note-mark-frame {
+    top: 2px;
+    width: 10px;
+    height: 10px;
+    margin-left: -5px;
+    border: 2px solid var(--fc-color-bar);
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+}
+
 .note-mark-range {
     top: 11px;
     height: 6px;
@@ -208,4 +227,89 @@
     width: 2px;
     height: 20px;
     margin-left: -1px;
+}
+
+/* Callouts on the picture: a pin where the note points and a bubble beside it */
+.frame-pin {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin: -12px 0 0 -12px;
+    border: 2px solid var(--fc-color-on-scene);
+    border-radius: 50%;
+    background: var(--note, var(--fc-color-accent));
+    box-shadow: var(--fc-shadow-pop);
+    color: var(--fc-color-on-scene);
+    font-size: var(--fc-type-micro-size);
+    cursor: pointer;
+}
+
+.frame-pin-new {
+    width: 16px;
+    height: 16px;
+    margin: -8px 0 0 -8px;
+    background: var(--fc-color-accent);
+    cursor: default;
+}
+
+.frame-callout {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    gap: var(--fc-space-3);
+    width: 260px;
+    max-width: calc(100% - var(--fc-space-8));
+    padding: var(--fc-space-4) var(--fc-space-6);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-bar);
+    box-shadow: var(--fc-shadow-pop);
+    color: var(--fc-color-ink);
+    cursor: default;
+    z-index: 1;
+}
+
+.frame-callout-note {
+    width: auto;
+    max-width: 240px;
+    padding: var(--fc-space-3) var(--fc-space-4);
+    border-left: 3px solid var(--note);
+    font-size: var(--fc-type-small-size);
+}
+
+.frame-callout[hidden] {
+    display: none;
+}
+
+.frame-callout-text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+}
+
+.frame-callout-author,
+.frame-composer-time {
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+}
+
+.frame-composer-time {
+    font-family: var(--fc-font-mono);
+}
+
+.frame-composer .note-types {
+    gap: var(--fc-space-2);
+}
+
+.frame-composer .note-type-choice {
+    padding: 0 var(--fc-space-3);
+}
+
+.frame-composer-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--fc-space-2);
 }

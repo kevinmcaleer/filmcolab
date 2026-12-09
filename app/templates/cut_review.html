@@ -7,6 +7,7 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', path='/css/review_player.css') }}?v={{ app_version }}">
 <link rel="stylesheet" href="{{ url_for('static', path='/css/video_notes.css') }}?v={{ app_version }}">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/cut_chapters.css') }}?v={{ app_version }}">
 <link rel="stylesheet" href="{{ url_for('static', path='/css/review.css') }}?v={{ app_version }}">
 {% endblock %}
 
@@ -20,9 +21,12 @@
     <div class="review-body">
         <div class="review-stage" id="review-stage">
             <div id="review-player"></div>
-            <p class="review-keys">Space plays and pauses. J, K and L shuttle. Arrows step one frame. C adds a note; I and O mark a range.</p>
+            <p class="review-keys">Space plays and pauses. J, K and L shuttle. Arrows step one frame. Pause and click the picture to add a note on that spot, or press C. I and O mark a range. [ and ] go to the previous and next scene.</p>
         </div>
-        <aside class="review-notes" id="review-notes" aria-label="Notes"></aside>
+        <div class="review-side">
+            <section class="cut-chapters" id="cut-chapters" aria-label="Scenes"></section>
+            <aside class="review-notes" id="review-notes" aria-label="Notes"></aside>
+        </div>
     </div>
 </div>
 {% endblock %}
@@ -30,5 +34,6 @@
 {% block extra_js %}
 <script src="{{ url_for('static', path='/js/review_player.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/video_notes.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/cut_chapters.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/cut_review.js') }}?v={{ app_version }}"></script>
 {% endblock %}

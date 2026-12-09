@@ -428,6 +428,28 @@ colour; click one to go to it. Clients see everyone's notes by name, and the
 project's members also see each reviewer's email. Anyone can delete their
 own notes; owners and editors can delete any.
 
+**Notes on the picture.** Pause and click the picture where something
+needs changing. A bubble opens on that spot with the note types; pick one,
+type the note and press **Enter**. While the video plays, a click pauses it
+first. The note shows as a pin and bubble on the picture whenever the player
+stops on its frames; click the pin to hide or show its bubble. A note on one
+frame is a marker above the scrub bar; a range is a bar along it. In full
+screen the picture fits both ways, so a portrait clip shows its whole height.
+
+**Passcodes.** When you make a review link, type a passcode or press
+**Make one** for a six-digit code. Clients enter it once, along with their name
+and email. Send it separately from the link.
+
+**Scene chapters.** On a cut's own page, the project's scenes show as
+chapters: a coloured band under the scrub bar, one segment a scene, and a
+**Scenes** list beside the player. Point at the scrub bar to see which scene
+you're in, click a scene in the list to go to its start, and press **[** or
+**]** to go to the previous or next scene. Each note also says which scene it
+falls in. Until someone places them, scenes are spread over the cut by the
+lengths planned on the storyboard and marked *Estimated*. Owners and editors
+go to where a scene really starts and press **Start here**; **Reset** puts it
+back to the estimate. Clients on a review link don't see scene names.
+
 Placeholder Images
 ------------------
 

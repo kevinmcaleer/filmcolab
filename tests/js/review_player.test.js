@@ -242,17 +242,29 @@ describe('the editor cut page', () => {
             template: 'cut_review.html',
             context: { cut_id: 7 },
             url: 'http://localhost/cuts/7',
-            scripts: ['app.js', 'review_player.js', 'video_notes.js', 'cut_review.js'],
+            scripts: ['app.js', 'review_player.js', 'video_notes.js', 'cut_chapters.js', 'cut_review.js'],
             setup: (w) => w.localStorage.setItem('auth_token', 't'),
         });
         window.HTMLMediaElement.prototype.load = () => {};
-        window.apiRequest = async (endpoint) => {
+        const requests = [];
+        window.apiRequest = async (endpoint, options = {}) => {
+            requests.push([options.method || 'GET', endpoint, options.body]);
             if (endpoint === '/api/cuts/7') return { ...CUT, storyboard_id: 3 };
             if (endpoint === '/api/storyboards/3') return { id: 3, role: 'editor' };
+            if (endpoint.startsWith('/api/cuts/7/chapters')) {
+                return [{ card_id: 5, title: 'Intro', colour: 1, start_frame: 0, end_frame: 249, placed: false }];
+            }
             return [];
         };
         const player = await window.initCutReview();
         assert.ok(player);
+        assert.equal(window.document.querySelector('.cut-chapter-name').textContent, 'Intro');
+        window.document.querySelector('.cut-chapter-place').click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        assert.deepEqual(requests.at(-1), ['PUT', '/api/cuts/7/chapters/5', '{"start_frame":0}']);
+        window.document.querySelector('.cut-chapters').innerHTML = '';
+        await window.chaptersApi(7).reset(5);
+        assert.deepEqual(requests.at(-1), ['DELETE', '/api/cuts/7/chapters/5', undefined]);
         assert.equal(window.document.getElementById('cut-back-link').getAttribute('href'), '/storyboards/3/cuts');
         assert.equal(window.document.getElementById('cut-facts').textContent, '25 fps · starts at 01:00:00:00');
 

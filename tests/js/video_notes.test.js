@@ -163,3 +163,114 @@ describe('the notes panel', () => {
         assert.match(failing.flashes[0][1], /Couldn't add the note\. No connection\./);
     });
 });
+
+describe('notes on the picture', () => {
+    // A 1000×500 screen showing a 9:16 portrait clip: the picture is 281.25 wide, centred
+    function layOut(window, player, { videoWidth = 1080, videoHeight = 1920 } = {}) {
+        const box = { left: 0, top: 0, width: 1000, height: 500, right: 1000, bottom: 500 };
+        player.screen.getBoundingClientRect = () => box;
+        player.video.getBoundingClientRect = () => box;
+        Object.defineProperty(player.video, 'videoWidth', { configurable: true, value: videoWidth });
+        Object.defineProperty(player.video, 'videoHeight', { configurable: true, value: videoHeight });
+    }
+
+    function clickAt(window, player, x, y) {
+        player.video.dispatchEvent(new window.MouseEvent('click', { clientX: x, clientY: y, bubbles: true }));
+    }
+
+    test('the picture is fitted both ways, so a portrait clip shows its whole height', async () => {
+        const { window } = await loadNotes();
+        assert.deepEqual({ ...window.fittedRect(1000, 500, 1080, 1920) }, { left: 359.375, top: 0, width: 281.25, height: 500 });
+        assert.deepEqual({ ...window.fittedRect(1000, 1000, 1920, 1080) }, { left: 0, top: 218.75, width: 1000, height: 562.5 });
+        assert.deepEqual({ ...window.fittedRect(400, 300, 0, 0) }, { left: 0, top: 0, width: 400, height: 300 });
+    });
+
+    test('a bubble sits right and below, and flips near the edges', async () => {
+        const { window } = await loadNotes();
+        assert.deepEqual({ ...window.calloutPlacement(100, 100, 1000, 500, 260, 160) }, { left: 112, top: 112, side: 'below-right' });
+        assert.deepEqual({ ...window.calloutPlacement(900, 450, 1000, 500, 260, 160) }, { left: 628, top: 278, side: 'above-left' });
+    });
+
+    test('clicking the paused picture opens a callout there; Enter adds the note at that spot', async () => {
+        const { window, player, videoNotes, calls } = await loadNotes({ notes: [] });
+        layOut(window, player);
+        player.seekToFrame(50);
+        clickAt(window, player, 500, 250); // the middle of the picture
+        assert.ok(videoNotes.composer);
+        assert.equal(player.playing, false);
+        const bubble = window.document.querySelector('.frame-composer');
+        assert.equal(bubble.querySelector('.frame-composer-time').textContent, '01:00:02:00');
+        assert.equal(window.document.querySelector('.frame-pin-new').style.left, '500px');
+        bubble.querySelector('label.note-type-blur input').checked = true;
+        const box = bubble.querySelector('textarea');
+        box.value = 'Blur this face';
+        box.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await new Promise((r) => setTimeout(r, 0));
+        assert.deepEqual(JSON.parse(JSON.stringify(calls[0])), ['create', {
+            start_frame: 50, end_frame: null, note_type: 'blur', content: 'Blur this face', pos_x: 0.5, pos_y: 0.5,
+        }]);
+        assert.equal(videoNotes.composer, null);
+        // The new note shows as a pin and bubble on its frame, and as a marker on the scrub bar
+        const pin = window.document.querySelector('.frame-note.frame-pin');
+        assert.ok(pin.classList.contains('note-type-blur'));
+        assert.equal(window.document.querySelector('.frame-callout-text').textContent, 'Blur this face');
+        assert.equal(window.document.querySelectorAll('.note-mark-frame').length, 1);
+        pin.click();
+        assert.equal(window.document.querySelector('.frame-callout-note').hidden, true);
+    });
+
+    test('an empty callout is not sent; Escape and Cancel close it', async () => {
+        const { window, player, videoNotes, calls } = await loadNotes({ notes: [] });
+        layOut(window, player);
+        clickAt(window, player, 500, 100);
+        const bubble = window.document.querySelector('.frame-composer');
+        bubble.dispatchEvent(new window.Event('submit', { cancelable: true }));
+        await new Promise((r) => setTimeout(r, 0));
+        assert.equal(calls.length, 0);
+        assert.equal(window.document.getElementById('frame-note-content-error').textContent, 'Write what you would like changed.');
+        bubble.querySelector('textarea').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        assert.equal(videoNotes.composer, null);
+        clickAt(window, player, 500, 100);
+        window.document.querySelector('.frame-composer [data-action="cancel"]').click();
+        assert.equal(window.document.querySelector('.frame-composer'), null);
+    });
+
+    test('clicking while playing pauses; clicking beside the picture plays; moving on closes the callout', async () => {
+        const { window, player, videoNotes } = await loadNotes({ notes: [] });
+        layOut(window, player);
+        player.play();
+        assert.equal(player.playing, true);
+        clickAt(window, player, 500, 250);
+        assert.equal(player.playing, false);
+        assert.equal(videoNotes.composer, null);
+        clickAt(window, player, 100, 250); // the black bar beside a portrait clip
+        assert.equal(player.playing, true);
+        player.pause();
+        clickAt(window, player, 500, 250);
+        assert.ok(videoNotes.composer);
+        clickAt(window, player, 100, 250); // off the picture closes it, and doesn't play
+        assert.equal(videoNotes.composer, null);
+        assert.equal(player.playing, false);
+        clickAt(window, player, 500, 250);
+        player.seekToFrame(80);
+        assert.equal(videoNotes.composer, null);
+    });
+
+    test('pins show only on their frames, and not while playing', async () => {
+        const notes = [
+            { id: 3, start_frame: 10, end_frame: 20, pos_x: 0.2, pos_y: 0.8, note_type: 'text', content: 'Fix the caption', author_name: 'Sam', mine: false },
+            { id: 4, start_frame: 10, end_frame: null, note_type: 'general', content: 'No spot', author_name: 'Sam', mine: false },
+        ];
+        const { window, player } = await loadNotes({ notes });
+        layOut(window, player);
+        assert.equal(window.document.querySelectorAll('.frame-note.frame-pin').length, 0);
+        player.seekToFrame(15);
+        const pins = window.document.querySelectorAll('.frame-note.frame-pin');
+        assert.equal(pins.length, 1);
+        assert.equal(pins[0].style.left, `${359.375 + 0.2 * 281.25}px`);
+        assert.equal(pins[0].style.top, '400px');
+        player.play();
+        player.video.dispatchEvent(new window.Event('play'));
+        assert.equal(window.document.querySelectorAll('.frame-note').length, 0);
+    });
+});
