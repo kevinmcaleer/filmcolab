@@ -1,0 +1,30 @@
+<!-- Published videos: link the YouTube videos this project became (editors link, everyone sees them) -->
+<div class="modal fade" id="videosModal" tabindex="-1" aria-labelledby="videosModalLabel">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="videosModalLabel">Published videos</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="video-link-form" class="video-link-form">
+                    <label for="video-link-url" class="form-label">Paste a YouTube link or video id</label>
+                    <div class="video-link-row">
+                        <input type="text" class="form-control" id="video-link-url" name="url" required
+                               placeholder="https://youtu.be/…" autocomplete="off">
+                        <select class="form-select" id="video-link-kind" name="kind" aria-label="Kind of video">
+                            <option value="">Kind from the link</option>
+                            <option value="main">Main video</option>
+                            <option value="short">Short</option>
+                            <option value="live">Live</option>
+                        </select>
+                        <button type="submit" class="btn btn-primary">Link video</button>
+                    </div>
+                    <div class="text-danger small" id="video-link-error" role="alert"></div>
+                </form>
+                <p class="empty-state" id="videos-empty" hidden>No videos linked yet. Link the video once it is published to see how it does.</p>
+                <ul class="video-list list-unstyled" id="video-list"></ul>
+            </div>
+        </div>
+    </div>
+</div>

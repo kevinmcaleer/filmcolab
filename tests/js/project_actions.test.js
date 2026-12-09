@@ -149,6 +149,16 @@ describe('project tiles', () => {
         assert.equal(card(doc, 1).querySelector('.project-menu-button').getAttribute('aria-label'), 'More for Robot build');
     });
 
+    test('a project with a main video links to it on YouTube', async () => {
+        const video = { video_id: 'dQw4w9WgXcQ', title: 'Robot arm build', thumbnail_url: 'https://i.ytimg.com/a.jpg', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' };
+        const { doc } = await loadChooser([{ ...FULL, main_video: video }, { ...OWNED, id: 5, title: 'New' }]);
+        const link = card(doc, 1).querySelector('.project-tile-video');
+        assert.equal(link.getAttribute('href'), video.url);
+        assert.equal(link.querySelector('img').getAttribute('src'), video.thumbnail_url);
+        assert.match(link.textContent, /Robot arm build/);
+        assert.equal(card(doc, 5).querySelector('.project-tile-video'), null);
+    });
+
     test('with no projects the page shows one sentence and New project', async () => {
         const { doc } = await loadChooser([]);
         assert.equal(doc.getElementById('storyboards-empty').hidden, false);

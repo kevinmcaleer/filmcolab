@@ -156,6 +156,21 @@ reads and rewrites scripts, edits cards and sets thumbnails, and your open
 editor updates live. It signs in with a personal API token from your profile
 page. See :doc:`mcp`.
 
+Published videos
+~~~~~~~~~~~~~~~~
+
+Once a video is out, link it to its project from the project page's "..."
+menu, **Published videos**. Paste a YouTube link (watch, ``youtu.be``,
+``/shorts/`` or ``/live/``) or the 11-character video id. FilmColab looks up
+the title and thumbnail without signing in to Google (and the publish date and
+length when the server has a YouTube API key); if the lookup fails, choose
+**Edit** to type them. A project can hold several videos, such as the main
+video and its shorts; the first one linked is the main video, and **Make main**
+changes it. The main video's thumbnail sits beside the project name on the top
+bar and on the project's tile, linking to YouTube. Viewers see the videos;
+editors and owners link, edit and unlink them. Unlinking changes nothing on
+YouTube.
+
 Export
 ------
 

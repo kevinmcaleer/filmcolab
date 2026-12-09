@@ -106,6 +106,27 @@ Table storyboards {
   }
 }
 
+Table published_videos {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'ON DELETE CASCADE']
+  platform varchar(20) [not null, default: 'youtube']
+  video_id varchar(32) [not null, note: 'The 11-character YouTube id']
+  kind varchar(10) [not null, default: 'main', note: 'main, short or live']
+  is_main boolean [not null, default: false, note: 'One per project: the video the project is measured by. The first video linked becomes main']
+  title varchar(255) [note: 'Looked up (oEmbed or Data API) or typed']
+  thumbnail_url varchar(500) [note: 'https only']
+  published_at timestamptz [note: 'From the Data API when YOUTUBE_API_KEY is set, or typed']
+  duration_seconds integer
+  linked_by integer [ref: > users.id, note: 'ON DELETE SET NULL']
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
+
+  Indexes {
+    storyboard_id
+    (storyboard_id, platform, video_id) [unique]
+  }
+}
+
 Table project_folders {
   id integer [primary key, increment]
   user_id integer [ref: > users.id, not null, note: 'Folders are per user. ON DELETE CASCADE']

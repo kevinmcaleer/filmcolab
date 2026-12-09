@@ -25,6 +25,7 @@ from app.api.lists import router as lists_router
 from app.api.comments import router as comments_router
 from app.api.teleprompter import router as teleprompter_router
 from app.api.folders import router as folders_router
+from app.api.videos import router as videos_router
 from app.api.whats_new import router as whats_new_router
 from app.api.cuts import router as cuts_router
 from app.api.review_links import router as review_links_router
@@ -98,6 +99,7 @@ app.include_router(lists_router, prefix="/api")
 app.include_router(comments_router, prefix="/api")
 app.include_router(teleprompter_router, prefix="/api")
 app.include_router(folders_router, prefix="/api")
+app.include_router(videos_router, prefix="/api")
 app.include_router(whats_new_router, prefix="/api")
 app.include_router(cuts_router, prefix="/api")
 app.include_router(review_links_router, prefix="/api")

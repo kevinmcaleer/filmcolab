@@ -44,6 +44,9 @@ class Settings:
     TELEPROMPTER_PAIRING_MINUTES: int = int(os.getenv("TELEPROMPTER_PAIRING_MINUTES", "10"))
     TELEPROMPTER_DISPLAY_TOKEN_HOURS: int = int(os.getenv("TELEPROMPTER_DISPLAY_TOKEN_HOURS", "12"))
     
+    # YouTube: with a Data API key, linked videos also get their publish date and length
+    YOUTUBE_API_KEY: str = os.getenv("YOUTUBE_API_KEY", "")
+
     # Stripe
     STRIPE_SECRET_KEY: str = os.getenv("STRIPE_SECRET_KEY", "")
     STRIPE_PUBLISHABLE_KEY: str = os.getenv("STRIPE_PUBLISHABLE_KEY", "")
