@@ -158,6 +158,23 @@ def parse_script(markdown: str) -> ParsedScript:
 # same cards the editor would.
 
 DURATION_COMMENT = re.compile(r"Duration:\s*(\d+)", re.I)
+# A production note on a shot: kept in the shot's text so it survives a round trip (issue #209)
+NOTE_COMMENT = re.compile(r"^//\s*note\s*:\s*(.*)$", re.I)
+
+
+def shot_notes(text: str) -> List[str]:
+    """The `// Note:` lines in a shot's text, without the prefix."""
+    notes = []
+    for line in (text or "").split("\n"):
+        match = NOTE_COMMENT.match(line.strip())
+        if match and match.group(1).strip():
+            notes.append(match.group(1).strip())
+    return notes
+
+
+def without_comments(text: str) -> str:
+    """The text without `//` lines, for timing and previews."""
+    return "\n".join(line for line in (text or "").split("\n") if not line.strip().startswith("//"))
 
 
 @dataclass
@@ -178,7 +195,7 @@ class EditorScene:
 
 def calculate_duration(text: str) -> int:
     """Seconds to speak the text at ~150 words a minute, plus a second either side (3–300)."""
-    words = len((text or "").split())
+    words = len(without_comments(text).split())
     if not words:
         return 3
     return max(3, min(math.ceil(words / 2.5) + 2, 300))
@@ -243,6 +260,8 @@ def parse_editor_cards(markdown: str) -> List[EditorCard]:
             match = DURATION_COMMENT.search(stripped)
             if match:
                 duration = int(match.group(1))
+            elif NOTE_COMMENT.match(stripped) and current is not None and current.type == "shot":
+                content.append(line)
             continue
         if stripped == "---":
             save_current()

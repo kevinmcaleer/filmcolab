@@ -228,6 +228,41 @@
     white-space: pre-wrap;
 }
 
+/* Notes tab (issue #209) */
+.companion-note-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fc-space-2);
+    margin: 0 0 var(--fc-space-4);
+    overflow-wrap: anywhere;
+}
+
+.companion-note-list li,
+.companion-project-note {
+    padding-left: var(--fc-space-3);
+    border-left: 2px solid var(--fc-color-line);
+}
+
+.companion-note-source {
+    color: var(--fc-color-muted);
+}
+
+.companion-note-form {
+    display: flex;
+    gap: var(--fc-space-2);
+    margin-bottom: var(--fc-space-5);
+}
+
+.companion-note-search {
+    margin-bottom: var(--fc-space-3);
+}
+
+.companion-notes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fc-space-2);
+}
+
 /* Timeline tab */
 .companion-timeline {
     margin: 0;

@@ -6,7 +6,7 @@ const HIERARCHY = {
     scenes: [
         { id: 1, title: 'INT. WORKSHOP - DAY', shots: [
             { id: 11, title: 'Intro', camera_direction: 'MCU', duration: 5, markdown_content: '@KEV\nHello there', shot_status: 'filmed', shoot_note: 'Take 3' },
-            { id: 12, title: 'Bench', duration: 3, markdown_content: '', shot_status: 'planned', shoot_note: null },
+            { id: 12, title: 'Bench', duration: 3, markdown_content: '// Note: Clamp it first\nBench time', shot_status: 'planned', shoot_note: null },
         ] },
         { id: 2, title: 'EXT. GARDEN - NIGHT', shots: [
             { id: 21, title: 'Robot <arm>', duration: 4, markdown_content: 'It moves', shot_status: 'edited', shoot_note: null },
@@ -79,6 +79,9 @@ describe('shoot list page', () => {
         assert.ok(intro.querySelector('.shoot-line.is-character'));
         assert.equal(intro.querySelector('.shoot-note').value, 'Take 3');
         assert.match(doc.querySelector('[data-card-id="21"]').textContent, /Edited/);
+        const bench = doc.querySelector('[data-card-id="12"]');
+        assert.match(bench.textContent, /Clamp it first/);
+        assert.equal([...bench.querySelectorAll('.shoot-line')].map(p => p.textContent).join('|'), 'Bench time');
         assert.equal(doc.getElementById('shoot-readonly').hidden, true);
     });
 

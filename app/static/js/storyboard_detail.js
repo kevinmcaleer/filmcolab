@@ -1632,6 +1632,9 @@ function parseMarkdownToScenes(markdown) {
             const durationMatch = trimmedLine.match(/Duration:\s*(\d+)/i);
             if (durationMatch) {
                 currentDuration = parseInt(durationMatch[1]);
+            } else if (NOTE_LINE.test(trimmedLine) && currentCard && currentCard.type === 'shot') {
+                // A production note stays with its shot (issue #209)
+                addContentLine(line, i);
             }
             continue;
         }
@@ -1708,6 +1711,9 @@ function parseMarkdownToScenes(markdown) {
     return { cards, warnings };
 }
 
+// A `// Note:` line: a production note kept in its shot's text (issue #209)
+const NOTE_LINE = /^\/\/\s*note\s*:/i;
+
 // Calculate duration from text content
 // Based on average speaking pace of ~150 words per minute (2.5 words/second)
 // Plus pause at beginning (1s) and end (1s)
@@ -1716,8 +1722,9 @@ function calculateDuration(text) {
         return 3; // Minimum 3 seconds for empty/visual-only scenes
     }
 
-    // Count words (split on whitespace)
-    const words = text.trim().split(/\s+/).filter(w => w.length > 0);
+    // Count words (split on whitespace), leaving out // comment and note lines
+    const spoken = text.split('\n').filter(line => !line.trim().startsWith('//')).join(' ');
+    const words = spoken.trim().split(/\s+/).filter(w => w.length > 0);
     const wordCount = words.length;
 
     // Calculate speaking time: ~150 words per minute = 2.5 words per second

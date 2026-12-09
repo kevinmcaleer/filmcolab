@@ -1472,6 +1472,29 @@ the agent steps the map hides. `user_for_api_token` sets
 to the token's name. The server instructions tell agents to report progress.
 `docs/mcp.rst` has a sample prompt that walks a video through the stages.
 
+## Production notes for the current shot (issue #209)
+
+**Notes in the script.** A `// Note: ...` line under a shot now stays in the
+shot's `markdown_content` (both parsers: `parse_editor_cards` in
+`app/services/script_parser.py` and `parseMarkdownToScenes` in
+`storyboard_detail.js`), so it survives the cards-to-markdown round trip and
+shows in the editor. Other `//` comments are still dropped; a note directly
+under a scene heading is dropped too. Comment lines no longer count towards a
+shot's estimated length (`calculate_duration`, `calculateDuration`).
+`shot_notes()` and `without_comments()` read them.
+
+**Companion Notes tab.** For the shot under the playhead: shot, scene,
+camera, length, timing, cast, props and locations (from
+`/api/lists/storyboards/{id}/shots?format=json`), the shot's notes plus its
+shoot note, and the note cards in its scene (note cards no longer take time
+on the companion timeline). Owners and editors add a note, saved with
+`PUT .../cards/{id}` as a `// Note:` line. Project notes are listed line by
+line with a search box. A note being typed survives the playhead moving.
+
+**FCPXML.** Each clip's note gains `Note:` lines, `From the shoot:`, `Cast:`,
+`Props:` and `Locations:`, and its `Script:` preview leaves comments out.
+The shoot list shows notes under the script lines.
+
 # Client video reviewer (epic #252)
 
 **Cuts (#236).** A cut is a video uploaded to a project (`cuts` table). The

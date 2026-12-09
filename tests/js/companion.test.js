@@ -17,7 +17,7 @@ const COMMENTS = [
     { id: 4, username: 'kev', content: 'Done already.', quote: 'The servo turns.', resolved: true, created_at: new Date().toISOString(), replies: [] },
 ];
 
-async function loadCompanion({ webkit = null, scenes = SCENES, token = 'test-token' } = {}) {
+async function loadCompanion({ webkit = null, scenes = SCENES, token = 'test-token', role = 'viewer', projectNotes = 'Use the lower-third.', refuse = false } = {}) {
     const window = await loadPage({
         template: 'companion.html',
         context: { storyboard_id: 9 },
@@ -29,9 +29,17 @@ async function loadCompanion({ webkit = null, scenes = SCENES, token = 'test-tok
         },
     });
     const requests = [];
-    window.apiRequest = async (endpoint) => {
+    window.apiRequest = async (endpoint, options = {}) => {
         requests.push(endpoint);
-        if (endpoint === '/api/storyboards/9') return { id: 9, title: 'Robot arm', notes: 'Use the lower-third.', role: 'viewer' };
+        if (options.method === 'PUT') {
+            if (refuse) throw new Error('Viewers cannot modify this storyboard');
+            window.lastPut = [endpoint, JSON.parse(options.body)];
+            return {};
+        }
+        if (endpoint === '/api/storyboards/9') return { id: 9, title: 'Robot arm', notes: projectNotes, role };
+        if (endpoint.includes('/api/lists/storyboards/9/shots')) {
+            return { shots: [{ card_id: 11, cast: ['Kev'], props: [{ name: 'Pico', quantity: 2 }], locations: ['Workshop'] }] };
+        }
         if (endpoint.endsWith('/cards/hierarchy')) return { scenes };
         if (endpoint.endsWith('/comments')) return { comments: COMMENTS };
         throw new Error(`Unexpected ${endpoint}`);
@@ -132,6 +140,60 @@ describe('companion page', () => {
         assert.match(notes, /Camera\s*WIDE SHOT/);
         assert.match(notes, /Length\s*5s/);
         assert.match(notes, /Use the lower-third\./);
+    });
+
+    test('Notes shows the notes, shoot note, scene note cards, cast, props and locations of the shot', async () => {
+        const scenes = JSON.parse(JSON.stringify(SCENES));
+        scenes[0].shots[0].markdown_content = '// Note: Use the 24mm lens\n@KEV\nHello';
+        scenes[0].shots[0].shoot_note = 'Take 3 <best>';
+        scenes[0].shots.push({ id: 13, card_type: 'note', title: 'Lighting', markdown_content: 'Key light left' });
+        const { window, doc } = await loadCompanion({ scenes });
+        const notes = doc.getElementById('tab-notes');
+        const items = [...notes.querySelectorAll('.companion-note-list li')].map(li => li.textContent.trim());
+        assert.equal(items.join('|'), 'Use the 24mm lens|From the shoot: Take 3 <best>|Lighting Key light left');
+        assert.match(notes.textContent, /Cast\s*Kev/);
+        assert.match(notes.textContent, /Props\s*Pico \(2\)/);
+        assert.match(notes.textContent, /Locations\s*Workshop/);
+        // A note card takes no time on the timeline
+        assert.equal(window.eval('companion.shots.length'), 3);
+        // Viewers can't add notes
+        assert.equal(doc.querySelector('.companion-note-form'), null);
+        window.FilmColabCompanion.setPlayhead(6);
+        assert.match(doc.getElementById('tab-notes').textContent, /No notes on this shot yet\./);
+    });
+
+    test('an editor adds a note as a // Note: line on the shot, and a typed note survives a shot change', async () => {
+        const { window, doc } = await loadCompanion({ role: 'editor' });
+        const input = doc.getElementById('companion-note-input');
+        input.value = 'Draft';
+        window.FilmColabCompanion.setPlayhead(6);
+        assert.equal(doc.getElementById('companion-note-input').value, 'Draft');
+        window.FilmColabCompanion.setPlayhead(0);
+        doc.getElementById('companion-note-input').value = '  Reshoot   the  ending ';
+        await window.addShotNote();
+        assert.equal(JSON.stringify(window.lastPut), JSON.stringify(['/api/storyboards/9/cards/11',
+            { markdown_content: '@KEV\nToday we build a robot arm.\n// Note: Reshoot the ending' }]));
+        assert.equal(doc.getElementById('companion-note-input').value, '');
+    });
+
+    test('a refused note says why', async () => {
+        const { window, doc } = await loadCompanion({ role: 'editor', refuse: true });
+        doc.getElementById('companion-note-input').value = 'Lens';
+        await window.addShotNote();
+        assert.equal(text(doc, 'companion-message'), "Couldn't add the note. Viewers cannot modify this storyboard");
+    });
+
+    test('project notes can be searched', async () => {
+        const { window, doc } = await loadCompanion({ projectNotes: 'Lens: 24mm\nLight from the left\n\nMusic: lofi' });
+        window.filterProjectNotes('light');
+        const shown = [...doc.querySelectorAll('.companion-project-note')].filter(li => !li.hidden).map(li => li.textContent);
+        assert.equal(shown.join('|'), 'Light from the left');
+        window.filterProjectNotes('drone');
+        assert.equal(doc.getElementById('companion-notes-none').hidden, false);
+        window.FilmColabCompanion.setPlayhead(6);
+        assert.equal(doc.getElementById('companion-notes-none').hidden, false);
+        window.filterProjectNotes('');
+        assert.equal(doc.querySelectorAll('.companion-project-note:not([hidden])').length, 3);
     });
 
     test('Timeline lists every shot by scene and marks the current one', async () => {
