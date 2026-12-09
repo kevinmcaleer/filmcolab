@@ -286,6 +286,18 @@ Each card becomes a separate clip in the timeline with:
 5. The storyboard appears as a new project with gaps and text overlays
 6. Optionally: Import images from `Media/` folder and drag onto timeline to replace gaps
 
+### FilmColab panel in Final Cut Pro
+
+`fcp-extension/` holds a Final Cut Pro workflow extension (a Mac app carrying a
+`.appex`). Window > Extensions > FilmColab opens a SwiftUI panel that logs in
+with a server address and an `fc_` API token (kept in the keychain), lists the
+user's projects and shows the chosen project's scenes and shots with frame,
+timeline position, length, camera direction and script. It uses the existing
+`/api/auth/me`, `/api/storyboards`, `cards/hierarchy` and card `thumbnail`
+endpoints. Shots without a length count as 3s, like the storyboard page (the
+FCPXML export currently uses 5s; #141 should line these up before the playhead
+work in #151). Build steps: `fcp-extension/README.md`.
+
 ## JSON Export
 
 MarkdownFilm also supports JSON export for backup or integration with other tools.

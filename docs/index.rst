@@ -15,6 +15,7 @@ collaboration through WebSockets and exports to Final Cut Pro XML format.
    architecture
    features
    mcp
+   final_cut_extension
    api_reference
    database
    deployment

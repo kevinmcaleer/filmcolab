@@ -1,0 +1,28 @@
+name: Final Cut Pro extension
+
+on:
+  push:
+    branches: [main]
+    paths: ["fcp-extension/**", ".github/workflows/fcp-extension.yml"]
+  pull_request:
+    paths: ["fcp-extension/**", ".github/workflows/fcp-extension.yml"]
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: fcp-extension
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test FilmColabKit
+        working-directory: fcp-extension/FilmColabKit
+        run: swift test
+      - name: Generate the Xcode project
+        run: brew install xcodegen && DEVELOPMENT_TEAM=unsigned xcodegen
+      - name: Build the app and extension (unsigned)
+        run: >
+          xcodebuild -project FilmColab.xcodeproj -scheme FilmColab
+          -configuration Debug -derivedDataPath build
+          CODE_SIGNING_ALLOWED=NO build

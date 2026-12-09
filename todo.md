@@ -173,3 +173,10 @@
 - [ ] Versions of a cut: design approved 2026-12-09, building from #243
 - [x] #243 Replies, done / won't do and live notes
 - [ ] #240–#251 Drawing, markers, editor overlay, replies, email, versions, approvals, reviewers, watermark, views, storyboard markers, storage
+
+## Epic #153 Part 2: Final Cut Pro workflow extension
+- [x] #148 Scaffold the extension (`fcp-extension/`, XcodeGen, macOS CI build)
+- [x] #149 Panel lists projects, scenes and shots (needs a first run in Final Cut on a Mac)
+- [ ] #150 Drag scenes and shots onto the timeline
+- [ ] #151 Follow the playhead
+- [ ] #152 Distribute (Developer ID, notarised)
