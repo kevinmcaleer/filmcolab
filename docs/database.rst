@@ -19,7 +19,7 @@ Users and Accounts
 Storyboards
 ~~~~~~~~~~~~
 
-- **storyboards**: Core storyboard entity with title, description, and ownership
+- **storyboards**: Core storyboard (project) entity with title, description, ownership, and what kind of video it is (format, series, tags, target length, hook style, publish date)
 - **storyboard_collaborators**: Role-based access (owner/editor/viewer) for shared storyboards
 
 Cards

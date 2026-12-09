@@ -15,7 +15,7 @@ from app.models import (
 from app.api.storyboard_schemas import (
     StoryboardCreate, StoryboardUpdate, StoryboardResponse,
     StoryboardListResponse, CollaboratorCreate, CollaboratorResponse,
-    PlanLimits
+    PlanLimits, VIDEO_ATTRIBUTES
 )
 from app.api.dependencies import get_current_user
 from app.api.folders import get_user_folder
@@ -232,7 +232,8 @@ async def create_storyboard(
         title=storyboard_data.title,
         description=storyboard_data.description,
         notes=storyboard_data.notes,
-        is_public=storyboard_data.is_public
+        is_public=storyboard_data.is_public,
+        **storyboard_data.model_dump(include=set(VIDEO_ATTRIBUTES))
     )
     db.add(storyboard)
     db.commit()
@@ -247,6 +248,8 @@ async def list_storyboards(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     include_archived: bool = Query(False),
+    video_format: Optional[str] = Query(None),
+    series: Optional[str] = Query(None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -257,6 +260,8 @@ async def list_storyboards(
         page: Page number
         page_size: Items per page
         include_archived: Also list archived storyboards
+        video_format: Only this format (tutorial, review, ...)
+        series: Only this series
         current_user: Current authenticated user
         db: Database session
 
@@ -276,6 +281,12 @@ async def list_storyboards(
     if not include_archived:
         owned_query = owned_query.filter(Storyboard.archived_at.is_(None))
         collab_query = collab_query.filter(Storyboard.archived_at.is_(None))
+    if video_format:
+        owned_query = owned_query.filter(Storyboard.video_format == video_format)
+        collab_query = collab_query.filter(Storyboard.video_format == video_format)
+    if series:
+        owned_query = owned_query.filter(Storyboard.series == series)
+        collab_query = collab_query.filter(Storyboard.series == series)
 
     # Combine queries
     all_storyboards = owned_query.union(collab_query)
@@ -389,6 +400,9 @@ async def update_storyboard(
         if storyboard_update.folder_id is not None:
             get_user_folder(storyboard_update.folder_id, current_user, db)
         storyboard.folder_id = storyboard_update.folder_id
+    for field in VIDEO_ATTRIBUTES:
+        if field in storyboard_update.model_fields_set:
+            setattr(storyboard, field, getattr(storyboard_update, field))
     
     db.commit()
     db.refresh(storyboard)

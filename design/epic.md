@@ -1110,6 +1110,15 @@ Billing outlines the current plan in `accent` and has one primary button. The
 verification email takes the Light token values from `tokens.json`
 (`email_theme()`), so it matches the app.
 
+**Teleprompter (#191).** Always dark (`data-theme="dark"` on the page). The
+script is on `prompter-bg` in the `prompter-*` colours; the one control bar,
+More menu and sheets use the Dark theme's surfaces and the app's buttons, with
+Play the only primary and the Mirror toggles marked `aria-pressed`. Sliders
+show "1.0×" and "48 px". Keys are named in tooltips and listed in a Keyboard
+shortcuts sheet, which replaces the on-screen legend. The bar fades three
+seconds into play. The reading typeface is Serif or Sans, saved per device.
+`teleprompter.css` has no literal colours and the page has no inline handlers.
+
 **Project page layout (#186).** Agreed with Kev from a mockup first. The one
 46px top bar now carries the project name, the Live status (a dot and a word
 in `muted`) and the tools: Script, Timeline and Panel toggles, Teleprompter,
@@ -1150,6 +1159,7 @@ pick raises a folded sheet to half. Because the sheet scrolls itself, the
 playhead's shot is scrolled into view on phones again. Upright tablets keep
 the one-view-at-a-time layout.
 
+<<<<<<< HEAD
 
 ## Client video reviewer (epic #252)
 
@@ -1186,3 +1196,35 @@ the video comes straight from the bucket.
 Owners and editors upload, rename and delete cuts; viewers can list and play
 them. The page is `/storyboards/{id}/cuts`, linked as **Cuts** on the
 project's bar.
+=======
+# YouTube workflow (epic #212)
+
+## What kind of video a project is (issue #196)
+
+A project (`storyboards` row) can say what kind of video it is, so videos can
+be grouped and later compared by performance. All six fields are optional and
+existing projects are unchanged (migration `c5f1a8d2e7b3`):
+
+- `video_format`: tutorial, review, build, explainer, walkthrough, showcase or
+  other (`VideoFormat` in `app/api/storyboard_schemas.py`)
+- `series` (free text, up to 120 characters)
+- `tags` (JSON list; trimmed, blanks and case-insensitive repeats dropped, at
+  most 20 of 40 characters each)
+- `target_seconds` (1 to 36000), `hook_style` (free text; the dialog suggests
+  Question, Result first, Demo first, Problem and fix, Story, Bold claim) and
+  `target_publish_date`
+
+`POST /api/storyboards` and `PUT /api/storyboards/{id}` take them; on PUT a
+field that is sent is set, so `null` (or a blank string) clears it.
+`GET /api/storyboards` filters by `video_format` and `series`. The MCP tools
+`create_storyboard`, `update_storyboard` and `list_storyboards` take the same
+fields, so the outline agent can fill them in.
+
+The *Edit project* dialog (Edit details, on the tile menu and the project
+page) has a "The video" section; the target length is typed as minutes:seconds
+and the Series field suggests series already in use. Tiles show the format and
+series as tags, "8m 0s planned, publish by Dec 20, 2026", and the topic tags.
+Above the tiles, Format, Series and Tag filters list only the values the loaded
+projects use and narrow the tiles in the selected folder.
+
+>>>>>>> origin/main

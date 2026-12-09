@@ -1,18 +1,17 @@
+/* The teleprompter. The reading surface is `prompter-bg` with the `prompter-*`
+   colours; the control bar, menu and sheets use the Dark theme's surfaces and
+   the app's own buttons (theme.css). No colour is written here as a literal. */
 :root {
     --scroll-speed: 50;
     --font-size: 48;
-}
-
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
+    --prompter-face: 'Times New Roman', Times, Georgia, serif;
 }
 
 body {
-    background-color: #000;
-    color: #fff;
-    font-family: 'Times New Roman', Times, Georgia, serif;
+    margin: 0;
+    background: var(--fc-color-prompter-bg);
+    color: var(--fc-color-prompter-ink);
+    font-family: var(--fc-font-sans);
     overflow: hidden;
     height: 100vh;
     cursor: none;
@@ -22,125 +21,190 @@ body.show-cursor {
     cursor: default;
 }
 
-/* Controls panel */
+/* The reading face is the reader's choice: a serif or the app's sans */
+body.face-sans {
+    --prompter-face: var(--fc-font-sans);
+}
+
+/* --- Control bar -------------------------------------------------------------
+   One bar across the top. It fades out while the script plays and comes back
+   when the mouse moves, a key is pressed or a control has the keyboard focus. */
 .controls-panel {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
-    background: rgba(0, 0, 0, 0.9);
-    border-bottom: 1px solid #333;
-    padding: 0.75rem 1rem;
     z-index: var(--fc-layer-float);
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0.75rem 1rem;
-    transform: translateY(-100%);
-    transition: transform 0.3s ease;
+    gap: var(--fc-space-4) var(--fc-space-6);
+    padding: var(--fc-space-4) var(--fc-space-6);
+    background: var(--fc-color-bar);
+    border-bottom: 1px solid var(--fc-color-line);
+    color: var(--fc-color-ink);
+    font-size: var(--fc-type-ui-size);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease, visibility 0s linear 0.3s;
 }
 
-.controls-panel.visible {
-    transform: translateY(0);
+/* :focus-visible, so the bar stays for someone tabbing through it but not
+   because the mouse last clicked Play */
+.controls-panel.visible,
+.controls-panel:has(:focus-visible) {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .controls-panel,
+    .controls-panel.visible {
+        transition: none;
+    }
 }
 
 .control-group {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--fc-space-3);
 }
 
 .control-group label {
-    font-size: var(--fc-type-ui-size);
-    color: #aaa;
+    color: var(--fc-color-muted);
     white-space: nowrap;
 }
 
-.control-group input[type="range"] {
-    width: 120px;
-    accent-color: #0d6efd;
+.control-group .form-range {
+    width: 84px;
 }
 
+/* A slider's value with its unit, in figures that do not shift as it changes */
 .control-value {
-    font-size: var(--fc-type-ui-size);
-    color: #fff;
-    min-width: 40px;
-    text-align: center;
+    min-width: 6ch;
+    color: var(--fc-color-ink);
+    font-variant-numeric: tabular-nums;
 }
 
-.btn-control {
-    background: #333;
-    border: 1px solid #555;
-    color: #fff;
-    padding: 0.4rem 0.75rem;
-    border-radius: var(--fc-radius-sm);
-    cursor: pointer;
-    transition: all 0.2s;
+.btn-icon {
+    width: var(--fc-control);
+    padding: 0;
+}
+
+.shot-selector {
+    width: auto;
+    max-width: 200px;
+}
+
+/* Exit is the bar's last item: pushed right on whichever row it wraps to */
+.btn-exit {
+    margin-left: auto;
+}
+
+/* How many devices are in the room, in words on hover */
+.connection-indicator {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: var(--fc-space-3);
+    min-height: var(--fc-control);
+    padding: 0 var(--fc-space-4);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+    font-variant-numeric: tabular-nums;
 }
 
-.btn-control:hover {
-    background: #444;
-    border-color: #666;
+.connection-dot {
+    width: var(--fc-space-4);
+    height: var(--fc-space-4);
+    border-radius: 50%;
+    background: var(--fc-color-muted);
 }
 
-.btn-control.active {
-    background: #0d6efd;
-    border-color: #0d6efd;
+.connection-indicator.connected {
+    color: var(--fc-color-ok);
 }
 
-.btn-play {
-    background: #198754;
-    border-color: #198754;
-    font-size: var(--fc-type-page-body-size);
-    padding: 0.5rem 1rem;
+.connection-indicator.connected .connection-dot {
+    background: var(--fc-color-ok);
 }
 
-.btn-play:hover {
-    background: #157347;
+.connection-indicator.refused {
+    color: var(--fc-color-danger);
 }
 
-.btn-play.playing {
-    background: #dc3545;
-    border-color: #dc3545;
+.connection-indicator.refused .connection-dot {
+    background: var(--fc-color-danger);
 }
 
-.btn-play.playing:hover {
-    background: #bb2d3b;
+/* --- More menu ---------------------------------------------------------------- */
+.prompter-menu-anchor {
+    position: relative;
 }
 
-/* Shot selector dropdown */
-.shot-selector {
-    background: #222;
-    border: 1px solid #555;
-    color: #fff;
-    padding: 0.4rem 0.75rem;
+.prompter-menu {
+    position: absolute;
+    top: calc(100% + var(--fc-space-2));
+    right: 0;
+    z-index: var(--fc-layer-menu);
+    min-width: 220px;
+    padding: var(--fc-space-3);
+    background: var(--fc-color-bar);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    box-shadow: var(--fc-shadow-pop);
+}
+
+.prompter-menu[hidden] {
+    display: none;
+}
+
+.prompter-menu-title {
+    margin: 0;
+    padding: var(--fc-space-2) var(--fc-space-4);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.prompter-menu-item {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-4);
+    width: 100%;
+    min-height: var(--fc-control);
+    padding: 0 var(--fc-space-4);
+    border: 0;
     border-radius: var(--fc-radius-sm);
+    background: none;
+    color: var(--fc-color-ink);
     font-size: var(--fc-type-ui-size);
-    max-width: 200px;
-    cursor: pointer;
+    text-align: left;
 }
 
-.shot-selector:hover {
-    border-color: #666;
+.prompter-menu-item:hover {
+    background: var(--fc-color-hover);
 }
 
-.shot-selector:focus {
-    outline: none;
-    border-color: #0d6efd;
+/* The chosen typeface is ticked */
+.prompter-menu-item[aria-pressed="false"] .bi {
+    visibility: hidden;
 }
 
-.shot-selector option {
-    background: #222;
-    color: #fff;
+.prompter-menu-item[aria-pressed="true"] {
+    color: var(--fc-color-accent);
 }
 
-/* Teleprompter content: a fixed 900px virtual column (VIRTUAL_WIDTH in
-   teleprompter.js) that JS shrinks to fit narrow screens, positions under the
-   reading guide and mirrors, so every device wraps lines identically */
+.prompter-menu-rule {
+    margin: var(--fc-space-3) 0;
+    border: 0;
+    border-top: 1px solid var(--fc-color-line);
+    opacity: 1;
+}
+
+/* --- The script ----------------------------------------------------------------
+   A fixed 900px virtual column (VIRTUAL_WIDTH in teleprompter.js) that JS
+   shrinks to fit narrow screens, positions under the reading guide and
+   mirrors, so every device wraps lines identically */
 .teleprompter-container {
     position: fixed;
     inset: 0;
@@ -157,6 +221,7 @@ body.show-cursor {
     transform-origin: 50% 0;
     text-align: center;
     line-height: 1.6;
+    font-family: var(--prompter-face);
 }
 
 .dialogue-line {
@@ -167,30 +232,34 @@ body.show-cursor {
 .character-name {
     font-weight: bold;
     text-transform: uppercase;
-    color: #ffd700;
+    color: var(--fc-color-prompter-character);
     margin-bottom: 0.3em;
     font-size: 0.8em;
 }
 
 .parenthetical {
     font-style: italic;
-    color: #aaa;
+    color: var(--fc-color-prompter-muted);
     font-size: 0.85em;
     margin-bottom: 0.3em;
 }
 
 .dialogue-text {
-    color: #fff;
+    color: var(--fc-color-prompter-ink);
+}
+
+.dialogue-error {
+    color: var(--fc-color-danger);
 }
 
 .scene-heading {
     font-weight: bold;
-    color: #87ceeb;
+    color: var(--fc-color-prompter-scene);
     text-transform: uppercase;
     margin-top: 2em;
     margin-bottom: 1em;
     font-size: 0.9em;
-    border-bottom: 1px solid #444;
+    border-bottom: 1px solid var(--fc-color-prompter-line);
     padding-bottom: 0.5em;
 }
 
@@ -201,92 +270,24 @@ body.show-cursor {
     left: 0;
     right: 0;
     height: 3px;
-    background: rgba(255, 215, 0, 0.5);
+    background: var(--fc-color-prompter-cue);
+    opacity: 0.5;
     pointer-events: none;
     z-index: var(--fc-layer-panel);
 }
 
-/* Loading state */
 .loading {
     display: flex;
     align-items: center;
     justify-content: center;
+    font-family: var(--fc-font-sans);
     font-size: var(--fc-type-page-title-size);
-    color: #666;
+    color: var(--fc-color-prompter-muted);
 }
 
-/* Exit button */
-/* Exit is the bar's last item: pushed right on whichever row it wraps to */
-.btn-exit {
-    margin-left: auto;
-    text-decoration: none;
-}
-
-/* Remote connection indicator */
-.connection-indicator {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.3rem 0.6rem;
-    background: #222;
-    border: 1px solid #444;
-    border-radius: var(--fc-radius-sm);
-    font-size: var(--fc-type-small-size);
-    color: #aaa;
-}
-
-.connection-indicator.connected {
-    border-color: #198754;
-    color: #198754;
-}
-
-.connection-indicator.refused {
-    border-color: #dc3545;
-    color: #dc3545;
-}
-
-.connection-indicator.refused .connection-dot {
-    background: #dc3545;
-}
-
-.connection-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #666;
-}
-
-.connection-indicator.connected .connection-dot {
-    background: #198754;
-    animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.5; }
-}
-
-/* Keyboard shortcuts hint */
-.shortcuts-hint {
-    position: fixed;
-    bottom: 1rem;
-    left: 50%;
-    transform: translateX(-50%);
-    font-size: var(--fc-type-small-size);
-    color: #555;
-    opacity: 0;
-    transition: opacity 0.3s;
-}
-
-body.show-cursor .shortcuts-hint {
-    opacity: 1;
-}
-
-/* Display mode (?mode=display): only the script and reading guide */
-body.display-mode .controls-panel,
-body.display-mode .btn-exit,
-body.display-mode .shortcuts-hint {
-    display: none !important;
+/* --- Display mode (?mode=display): only the script and reading guide --------- */
+body.display-mode .controls-panel {
+    display: none;
 }
 
 .display-overlay {
@@ -295,7 +296,7 @@ body.display-mode .shortcuts-hint {
     top: 1rem;
     right: 1rem;
     z-index: var(--fc-layer-overlay);
-    gap: 0.5rem;
+    gap: var(--fc-space-4);
 }
 
 body.display-mode.overlay-revealed .display-overlay {
@@ -310,45 +311,56 @@ body.display-mode.overlay-revealed .display-overlay {
     }
 }
 
-/* Pair phone dialog */
-.pair-modal {
+/* --- Sheets: Pair a phone and Keyboard shortcuts -------------------------------- */
+.prompter-sheet {
     display: none;
     position: fixed;
     inset: 0;
     z-index: var(--fc-layer-top);
-    background: rgba(0, 0, 0, 0.8);
+    background: var(--fc-color-scrim);
     align-items: center;
     justify-content: center;
-    padding: 1rem;
+    padding: var(--fc-space-8);
+    cursor: default;
 }
 
-.pair-modal.visible {
+.prompter-sheet.visible {
     display: flex;
 }
 
-.pair-dialog {
-    background: #1a1a1a;
-    border: 1px solid #444;
-    border-radius: var(--fc-radius-md);
-    padding: 1.5rem;
-    max-width: 360px;
+.prompter-sheet-body {
     width: 100%;
-    text-align: center;
-    font-family: var(--fc-font-sans);
+    max-width: 360px;
+    max-height: 100%;
+    overflow-y: auto;
+    padding: var(--fc-space-8);
+    background: var(--fc-color-bar);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    box-shadow: var(--fc-shadow-dialog);
+    color: var(--fc-color-ink);
     font-size: var(--fc-type-ui-size);
-    color: #ddd;
 }
 
-.pair-dialog h2 {
-    font-size: var(--fc-type-page-title-size);
-    margin-bottom: 0.5rem;
-    color: #fff;
+.prompter-sheet-body h2 {
+    margin: 0 0 var(--fc-space-6);
+    font-size: var(--fc-type-panel-title-size);
+    font-weight: var(--fc-type-panel-title-weight);
 }
 
+.prompter-sheet-body p {
+    margin: 0 0 var(--fc-space-6);
+}
+
+.pair-dialog {
+    text-align: center;
+}
+
+/* A QR code is dark on light wherever it is shown, so cameras can read it */
 .pair-qr {
-    background: #fff;
+    background: var(--fc-color-prompter-ink);
     border-radius: var(--fc-radius-sm);
-    margin: 1rem auto;
+    margin: 0 auto var(--fc-space-6);
     width: 240px;
     max-width: 100%;
 }
@@ -367,11 +379,39 @@ body.display-mode.overlay-revealed .display-overlay {
     display: block;
     word-break: break-all;
     font-size: var(--fc-type-small-size);
-    color: #8ab4f8;
-    margin-bottom: 0.5rem;
+    color: var(--fc-color-accent);
+    margin-bottom: var(--fc-space-4);
 }
 
-.pair-expiry {
-    color: #999;
-    margin-bottom: 1rem;
+.prompter-sheet-body .pair-expiry,
+.prompter-sheet-body .shortcut-note {
+    color: var(--fc-color-muted);
+}
+
+.shortcut-list {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--fc-space-3) var(--fc-space-8);
+    margin: 0 0 var(--fc-space-6);
+}
+
+.shortcut-list dt {
+    font-weight: var(--fc-type-ui-weight);
+}
+
+.shortcut-list dd {
+    margin: 0;
+}
+
+.shortcut-list kbd {
+    display: inline-block;
+    min-width: 2ch;
+    padding: var(--fc-space-1) var(--fc-space-3);
+    background: var(--fc-color-rail);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-sm);
+    color: var(--fc-color-ink);
+    font-family: var(--fc-font-sans);
+    font-size: var(--fc-type-small-size);
+    text-align: center;
 }

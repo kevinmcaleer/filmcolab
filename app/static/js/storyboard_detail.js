@@ -733,8 +733,12 @@ async function deleteCard() {
 }
 
 // Storyboard actions
-// Rename the project; the page title follows without a reload
+// Edit the project's details; the page title follows without a reload
 function editStoryboard() {
+    // Suggest the series the user's other projects use; the dialog works without them
+    apiRequest('/api/storyboards?page_size=100&include_archived=true')
+        .then(list => fillSeriesOptions(list.storyboards))
+        .catch(() => {});
     openEditProjectModal(storyboard, (updated) => {
         storyboard = { ...storyboard, ...updated };
         document.getElementById('storyboard-title').textContent = storyboard.title;

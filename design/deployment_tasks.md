@@ -75,7 +75,7 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
 
 - The image now installs `ffmpeg`; rebuild or pull it. `boto3` is a new Python
   dependency (only used with `MEDIA_STORAGE=s3`).
-- Migration `d8a2f4c6b1e9` adds the `cuts` table; it runs on start.
+- Migration `d8a2f4c6b1e9` (after `c5f1a8d2e7b3`) adds the `cuts` table; it runs on start.
 - Cuts are kept on the `uploads_data` volume under `cuts/` by default. Large
   cuts need disk space: each keeps its source file and a proxy.
 - Through a Cloudflare tunnel on a Free, Pro or Business plan, serving lots of
