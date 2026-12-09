@@ -3,7 +3,7 @@
 Shot status (planned, filmed, edited) and a shoot note on each card (issue #199).
 
 Revision ID: f4c1e8b6a2d9
-Revises: e2b7d5a9c3f1
+Revises: b4e6a8c0d2f1
 Create Date: 2026-12-09 02:00:00.000000
 
 """
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'f4c1e8b6a2d9'
-down_revision: Union[str, None] = 'e2b7d5a9c3f1'
+down_revision: Union[str, None] = 'b4e6a8c0d2f1'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
