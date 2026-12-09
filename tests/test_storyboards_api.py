@@ -423,8 +423,7 @@ class TestCollaborators:
         
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
-        assert len(data) == 1
-        assert data[0]["user_id"] == premium_user.id
+        assert [(c["user_id"], c["role"]) for c in data] == [(test_user.id, "owner"), (premium_user.id, "viewer")]
     
     def test_non_owner_cannot_add_collaborator(self, client, auth_headers, db, test_user, premium_user, pro_user):
         """Test that non-owner cannot add collaborators."""

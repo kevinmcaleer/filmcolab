@@ -2341,6 +2341,21 @@
     }
 }
 
+/* Viewers: hide the controls that change the storyboard (see applyViewOnly) */
+.view-only .editor-only,
+.view-only .add-shot-card,
+.view-only .shot-card-insert,
+.view-only .scene-marker-add,
+.view-only .scene-marker-actions,
+.view-only .shot-card-overlay .btn {
+    display: none !important;
+}
+
+.view-only .scene-marker-label,
+.view-only .character-item {
+    cursor: default;
+}
+
 /* Phones: a video's actions go under it */
 @media (max-width: 767.98px) {
     .video-row {
