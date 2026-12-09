@@ -57,6 +57,8 @@ class Storyboard(Base):
     published_videos = relationship("PublishedVideo", back_populates="storyboard", cascade="all, delete-orphan")
     cuts = relationship("Cut", back_populates="storyboard", cascade="all, delete-orphan")
     stage_changes = relationship("ProjectStageChange", back_populates="storyboard", cascade="all, delete-orphan")
+    workflow_steps = relationship("ProjectStep", back_populates="storyboard", cascade="all, delete-orphan",
+                                  order_by="ProjectStep.position")
 
 
 class StoryboardCollaborator(Base):

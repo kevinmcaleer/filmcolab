@@ -146,6 +146,7 @@ function workflowTileHTML(project) {
                 </div>
                 ${facts.length ? `<div class="workflow-facts">${facts.join('')}</div>` : ''}
                 <p class="workflow-progress">${workflowProgress(project)}</p>
+                ${project.steps_total ? `<a class="workflow-steps-link" href="/storyboards/${project.id}/workflow">${project.steps_done} of ${countOf(project.steps_total, 'step')} done</a>` : ''}
             </div>
         </li>`;
 }

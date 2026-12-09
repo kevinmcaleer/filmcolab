@@ -453,6 +453,18 @@ describe('rewind and position sync', () => {
         assert.deepEqual(socket.sent, []);
     });
 
+    test('the driver reading to the end completes the read-through step once', async () => {
+        const posted = [];
+        window.apiRequest = async (endpoint, options = {}) => { posted.push([options.method, endpoint]); };
+        window.setScrollPosition(4990);
+        window.togglePlay();
+        window.scrollStep(1000);
+        window.scrollStep(2000);
+        assert.equal(window.eval('isPlaying'), false);
+        window.reportReadThrough();
+        assert.deepEqual(JSON.stringify(posted), JSON.stringify([['POST', '/api/storyboards/42/steps/read-through']]));
+    });
+
     test('a position sent by the old driver just after a local jump is ignored', () => {
         window.handleWebSocketMessage({ type: 'teleprompter_control', control: 'play', value: true });
         wheel(-100);

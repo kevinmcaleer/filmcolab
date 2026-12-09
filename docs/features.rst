@@ -88,6 +88,27 @@ me*), format and series. On a phone the board is a list grouped by stage,
 without the empty stages. Each move is logged with who made it and when, so
 time spent in each stage can be shown later.
 
+Workflow map
+~~~~~~~~~~~~
+
+Every project has a workflow map (**Workflow map** in the project's "..."
+menu, or the steps count on its workflow board tile): the steps from idea to
+published, stage by stage, left to right. Each step shows whether it is to
+do, running, waiting for you, done or skipped, who did it and when, a note,
+and a link to what it produced or the page where it happens. Tap the circle to
+tick a step; the "..." menu marks it running, waiting or skipped and adds a
+link or a note. Viewers see the map only.
+
+Some steps tick themselves: the read-through when the teleprompter reaches
+the end, filming when every shot is marked filmed, sending to Final Cut Pro
+when you export FCPXML, and uploading when you link the published video.
+Agent steps (research, drafting, titles, the YouTube thumbnail and so on)
+appear once an AI agent works on the project.
+
+**Steps** on the workflow board changes the steps new projects start with:
+rename, reorder, add or remove steps in each stage, or go back to the default.
+Projects you already have keep their steps.
+
 Shot status and the shoot list
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

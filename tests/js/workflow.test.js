@@ -1,6 +1,6 @@
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { loadPage, settle } = require('./helpers');
+const { loadPage, settle, fakeBootstrap } = require('./helpers');
 
 const PROJECTS = [
     { id: 1, title: 'Pico arm', role: 'owner', stage: 'shoot', video_format: 'build', series: 'Robots', folder_id: 10,
@@ -10,11 +10,18 @@ const PROJECTS = [
 ];
 const FOLDERS = [{ id: 10, name: 'Builds', parent_folder_id: null }, { id: 11, name: 'Basics', parent_folder_id: 10 }];
 
+const TEMPLATE = [
+    { key: 'research', name: 'Research', stage: 'develop', kind: 'agent', auto: null, page: null },
+    { key: 'finish_script', name: 'Finish the script', stage: 'script', kind: 'human', auto: null, page: 'project' },
+    { key: 'film', name: 'Film every shot', stage: 'shoot', kind: 'human', auto: 'all_shots_filmed', page: 'shoot' },
+    { key: 'upload', name: 'Upload', stage: 'publish', kind: 'human', auto: 'video_linked', page: 'videos' },
+];
+
 async function loadBoard({ projects = PROJECTS, refuse = false } = {}) {
     const window = await loadPage({
         template: 'workflow.html',
         url: 'http://localhost/workflow',
-        scripts: ['app.js', 'workflow.js'],
+        scripts: ['app.js', 'workflow.js', 'workflow_template.js'],
         setup: (w) => w.localStorage.setItem('auth_token', 'test-token'),
     });
     const requests = [];
@@ -24,6 +31,12 @@ async function loadBoard({ projects = PROJECTS, refuse = false } = {}) {
         requests.push([method, endpoint, options.body ? JSON.parse(options.body) : null]);
         if (endpoint.startsWith('/api/storyboards?')) return { storyboards: projects.map(p => ({ ...p })) };
         if (endpoint === '/api/folders') return { folders: FOLDERS };
+        if (endpoint === '/api/workflow-template') {
+            if (method === 'GET') return { steps: TEMPLATE.map(s => ({ ...s })), is_default: true };
+            if (method === 'DELETE') return { steps: TEMPLATE.slice(0, 1), is_default: true };
+            if (refuse) throw new Error('Give the step a name');
+            return { steps: JSON.parse(options.body).steps, is_default: false };
+        }
         if (method === 'PUT') {
             if (refuse) throw new Error('Viewers cannot modify this storyboard');
             return {};
@@ -144,3 +157,87 @@ describe('workflow progress', () => {
         assert.equal(window.workflowProgress({ scene_shots: [] }), 'No shots yet');
     });
 });
+
+describe('steps for new projects', () => {
+    async function openEditor(options) {
+        const board = await loadBoard(options);
+        board.window.bootstrap = fakeBootstrap(board.window);
+        await board.window.openStepTemplate();
+        return board;
+    }
+    const rows = (doc, stage) => [...doc.querySelectorAll(`.step-template-stage[data-stage="${stage}"] .step-template-row input`)].map(i => i.value);
+    const lastPut = (requests) => requests.filter(r => r[0] === 'PUT').at(-1)[2].steps;
+
+    test('opens with every stage and its steps', async () => {
+        const { doc } = await openEditor();
+        assert.ok(doc.getElementById('stepTemplateModal').classList.contains('show'));
+        assert.equal(doc.querySelectorAll('.step-template-stage').length, 8);
+        assert.equal(rows(doc, 'script').join('|'), 'Finish the script');
+        assert.equal(rows(doc, 'edit').length, 0);
+        assert.equal(doc.querySelector('.step-template-stage[data-stage="develop"] select').value, 'agent');
+    });
+
+    test('rename, add, reorder and remove, then save in stage order', async () => {
+        const { window, doc, requests } = await openEditor();
+        const input = doc.querySelector('.step-template-stage[data-stage="shoot"] input');
+        input.value = 'Film it all';
+        input.dispatchEvent(new window.Event('input'));
+        window.addTemplateStep('shoot');
+        const added = doc.querySelector('.step-template-stage[data-stage="shoot"] .step-template-row:last-child input');
+        added.value = 'Order parts';
+        added.dispatchEvent(new window.Event('input'));
+        window.moveTemplateStep(Number(added.closest('.step-template-row').dataset.index), -1);
+        assert.equal(rows(doc, 'shoot').join('|'), 'Order parts|Film it all');
+        window.addTemplateStep('edit');
+        const edit = doc.querySelector('.step-template-stage[data-stage="edit"] input');
+        edit.value = ' Edit ';
+        edit.dispatchEvent(new window.Event('input'));
+        window.removeTemplateStep(0);
+        await window.saveStepTemplate();
+        const saved = lastPut(requests);
+        assert.equal(saved.map(s => `${s.stage}:${s.name}`).join('|'),
+            'script:Finish the script|shoot:Order parts|shoot:Film it all|edit:Edit|publish:Upload');
+        assert.equal(saved[2].key, 'film');
+        assert.equal(saved[1].key, null);
+        assert.equal(doc.getElementById('stepTemplateModal').classList.contains('show'), false);
+    });
+
+    test('a step with no name or no steps at all is not saved', async () => {
+        const { window, doc, requests } = await openEditor();
+        window.addTemplateStep('learn');
+        await window.saveStepTemplate();
+        assert.equal(doc.getElementById('step-template-error').textContent, 'Give every step a name, or remove it.');
+        window.eval('stepTemplateDraft = []');
+        await window.saveStepTemplate();
+        assert.equal(doc.getElementById('step-template-error').textContent, 'Keep at least one step.');
+        assert.equal(requests.filter(r => r[0] === 'PUT').length, 0);
+    });
+
+    test('moving past the end of a stage does nothing', async () => {
+        const { window, doc } = await openEditor();
+        window.moveTemplateStep(1, -1);
+        assert.equal(rows(doc, 'script').join('|'), 'Finish the script');
+        assert.ok(doc.querySelector('.step-template-stage[data-stage="script"] [aria-label^="Move Finish the script up"]').disabled);
+    });
+
+    test('use the default steps', async () => {
+        const { window, doc, flashes } = await openEditor();
+        await window.resetStepTemplate();
+        assert.equal(doc.querySelectorAll('.step-template-row').length, 1);
+        assert.equal(flashes.at(-1), 'New projects will use the default steps.');
+    });
+
+    test('a refused save says why', async () => {
+        const { window, doc } = await openEditor({ refuse: true });
+        await window.saveStepTemplate();
+        assert.equal(doc.getElementById('step-template-error').textContent, "Couldn't save the steps. Give the step a name");
+    });
+
+    test('a tile links to its workflow map with the steps done', async () => {
+        const { doc } = await loadBoard({ projects: [{ ...PROJECTS[0], steps_done: 2, steps_total: 8 }] });
+        const link = doc.querySelector('.workflow-steps-link');
+        assert.equal(link.getAttribute('href'), '/storyboards/1/workflow');
+        assert.equal(link.textContent, '2 of 8 steps done');
+    });
+});
+

@@ -489,6 +489,7 @@ function scrollStep(timestamp) {
     if (scrollPosition >= maxScrollPosition()) {
         if (isDriver) {
             togglePlay();
+            reportReadThrough();
         } else {
             setPlaying(false);
         }
@@ -1340,6 +1341,15 @@ function broadcastControl(control, value) {
     isDriver = true;
     lastLocalActionAt = Date.now();
     sendControl(control, value);
+}
+
+// Reading to the end completes the project's read-through step (issue #198).
+// Once per visit, from the signed-in driver only; a viewer's refusal is ignored.
+let readThroughReported = false;
+function reportReadThrough() {
+    if (readThroughReported || isDisplayMode) return;
+    readThroughReported = true;
+    apiRequest(`/api/storyboards/${storyboardId}/steps/read-through`, { method: 'POST' }).catch(() => {});
 }
 
 // Send a control message to the other devices, if connected

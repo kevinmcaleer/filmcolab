@@ -34,6 +34,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (companionLink) companionLink.href = `/storyboards/${storyboardId}/companion`;
     const shootLink = document.getElementById('shoot-link');
     if (shootLink) shootLink.href = `/storyboards/${storyboardId}/shoot`;
+    const mapLink = document.getElementById('workflow-map-link');
+    if (mapLink) mapLink.href = `/storyboards/${storyboardId}/workflow`;
     // On this page the brand leads back to the list of projects
     document.querySelector('.navbar-brand')?.setAttribute('href', '/storyboards');
     restoreWorkspacePrefs();
@@ -52,6 +54,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     initializeCommentsForm();
     initializeCommentPins();
     loadComments();
+    // The workflow map links here with #videos to open the published videos
+    if (window.location.hash === '#videos' && typeof openVideosModal === 'function') openVideosModal();
 });
 
 // Load storyboard details

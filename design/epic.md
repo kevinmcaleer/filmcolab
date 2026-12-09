@@ -1574,3 +1574,47 @@ marker is an open to-do (`completed="0"`), an edited one a done to-do
 (`completed="1"`), with the note. The shot list (JSON, HTML, CSV) gains a
 Status column and the note.
 
+## Workflow map per video (issue #198)
+
+**Template.** `workflow_templates` holds a user's own steps as JSON
+(`key`, `name`, `stage`, `kind` human or agent, `auto`, `page`); without a row
+the user gets `DEFAULT_STEPS` in `app/services/workflow_steps.py`: the dagney
+agent steps (research, outline, draft, titles, YouTube thumbnail,
+description, blog, social, newsletter) plus the presenter's steps (finish the
+script, check shots, read-through, film, send to Final Cut Pro, edit, upload,
+review results). The agent step names are a best guess until #164 stores real
+pipeline runs. `GET/PUT/DELETE /api/workflow-template`; a saved step keeps its
+key, and with it `auto` and `page`; new steps get a key from the name.
+Edited from **Steps** on the workflow board (`workflow_template.js`), grouped
+by stage: rename, You or Agent, up and down within a stage, add, remove, or
+go back to the default.
+
+**Project steps.** `project_steps` is copied from the owner's template when a
+project is created (older projects: when first opened), so later template
+edits leave it alone. Status `todo`, `running`, `waiting` (for you), `done`,
+`skipped`; finishing records `done_by` (`actor_name`: an API token's name
+when #200 sets one, else the username) and `completed_at`.
+`GET /api/storyboards/{id}/steps` (anyone with access) returns the steps shown,
+`done`, `total` and `agent_steps_hidden`: agent steps stay hidden until any
+agent step leaves To do, so with no AI connected the map shows only the human
+steps. `PUT .../steps/{step_id}` (editors and owners) sets status, `output_url`
+(https:// or a /path) and `note`. The project list adds `steps_done` and
+`steps_total` for the board tile, which links to the map.
+
+**Steps that complete themselves** (`auto`, done by "FilmColab", only while
+open, so a skipped step stays skipped): `all_shots_filmed` and
+`video_linked` are checked when the steps are read; `fcpxml_exported` when an
+owner or editor exports FCPXML (which now writes `export_history`);
+`read_through` when the signed-in teleprompter driver reaches the end
+(`POST .../steps/read-through`).
+
+**Map.** `/storyboards/{id}/workflow` (`workflow_map.html`,
+`workflow_map.js`, `workflow_map.css`), linked from the project's "..." menu
+and the board tile. Stages with steps run left to right (stacked on phones),
+the current stage marked Now. Each step: a 44px tick (done / reopen), name,
+an Agent tag, "Done by kev · Dec 9, 2026", the note, and a link to its result
+or the page it happens on (`#videos` opens the videos dialog). The "..." menu
+sets the other statuses and adds or removes the link and note. The map
+reloads when the tab comes back into view. #166's pipeline graph is not built
+yet, so the map has its own simple layout.
+

@@ -128,6 +128,37 @@ Table published_videos {
   }
 }
 
+Table workflow_templates {
+  id integer [primary key, increment]
+  user_id integer [ref: - users.id, not null, unique, note: 'ON DELETE CASCADE. No row: the default steps']
+  steps json [not null, note: '[{key, name, stage, kind, auto, page}] in order (issue #198)']
+  updated_at timestamptz [default: `now()`]
+}
+
+Table project_steps {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'ON DELETE CASCADE. Copied from the owner\'s template when the project starts']
+  position integer [not null]
+  key varchar(40) [not null]
+  name varchar(120) [not null]
+  stage varchar(20) [not null]
+  kind varchar(10) [not null, default: 'human', note: 'human or agent']
+  auto varchar(30) [note: 'read_through, all_shots_filmed, fcpxml_exported or video_linked: completes the step by itself']
+  page varchar(20) [note: 'project, teleprompter, shoot, companion or videos']
+  status varchar(10) [not null, default: 'todo', note: 'todo, running, waiting, done or skipped']
+  done_by varchar(120) [note: 'A username, an API token name or FilmColab']
+  done_by_user_id integer [ref: > users.id, note: 'ON DELETE SET NULL']
+  started_at timestamptz
+  completed_at timestamptz
+  output_url varchar(500) [note: 'https:// or a FilmColab path']
+  note text
+  created_at timestamptz [default: `now()`]
+
+  Indexes {
+    storyboard_id
+  }
+}
+
 Table project_stage_changes {
   id integer [primary key, increment]
   storyboard_id integer [ref: > storyboards.id, not null, note: 'ON DELETE CASCADE']

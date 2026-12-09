@@ -116,6 +116,9 @@ class StoryboardResponse(StoryboardBase):
     # Shots filmed (filmed or edited) and shots edited, for progress (only the list fills these in)
     shots_filmed: Optional[int] = None
     shots_edited: Optional[int] = None
+    # Workflow steps finished and shown (issue #198; only the list fills these in)
+    steps_done: Optional[int] = None
+    steps_total: Optional[int] = None
 
     class Config:
         from_attributes = True
