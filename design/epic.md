@@ -298,6 +298,12 @@ endpoints. Shots without a length count as 3s, like the storyboard page (the
 FCPXML export currently uses 5s; #141 should line these up before the playhead
 work in #151). Build steps: `fcp-extension/README.md`.
 
+Dragging (#150) uses `GET /api/export/storyboards/{id}/fcpxml/cards/{card_id}`
+(a scene's shots or one shot as a compound `ref-clip`, shots without a length
+3s) and `.../fcpxml/project` (the full export as one document). Following the
+playhead (#151) uses `.../fcpxml/timeline`, the full export's own offsets, and
+only when the open Final Cut project has the storyboard's name.
+
 ## JSON Export
 
 MarkdownFilm also supports JSON export for backup or integration with other tools.

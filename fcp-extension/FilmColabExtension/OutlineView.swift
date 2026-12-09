@@ -2,7 +2,10 @@ import AppKit
 import SwiftUI
 import FilmColabKit
 
-/// One project's scenes and shots, in storyboard order.
+/// One project's scenes and shots, in storyboard order. Drag a scene or shot
+/// onto the Final Cut timeline; when the open Final Cut project is this
+/// project's export, the shot under the playhead is highlighted and clicking
+/// a shot moves the playhead to it.
 struct OutlineView: View {
     @ObservedObject var model: PanelModel
     let storyboard: StoryboardSummary
@@ -17,6 +20,12 @@ struct OutlineView: View {
     var body: some View {
         PanelHeader(title: storyboard.title, subtitle: subtitle, back: model.showStoryboards) {
             RefreshButton(model: model)
+            Image(systemName: "film.stack")
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 2)
+                .onDrag { model.dragProvider(forProject: storyboard) }
+                .help("Drag onto a library in Final Cut to add the whole project")
+                .accessibilityLabel("Drag the whole project into Final Cut")
             if let url = model.webURL(of: storyboard) {
                 Button { openURL(url) } label: {
                     Image(systemName: "safari")
@@ -26,6 +35,7 @@ struct OutlineView: View {
                 .accessibilityLabel("Open in FilmColab")
             }
         }
+        FollowBar(model: model)
         Divider()
 
         if let outline = model.outline {
@@ -44,33 +54,96 @@ struct OutlineView: View {
 
     private func shotList(_ outline: StoryboardOutline) -> some View {
         let starts = outline.shotStarts
-        return List {
-            ForEach(outline.scenes) { scene in
-                Section {
-                    if scene.shots.isEmpty {
-                        Text("No shots in this scene")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(scene.shots) { shot in
-                        ShotRow(shot: shot,
-                                start: starts[shot.id] ?? 0,
-                                thumbnail: model.thumbnails[shot.id])
-                    }
-                } header: {
-                    HStack {
-                        Text(scene.title)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                        Spacer()
-                        Text("\(countOf(scene.shots.count, "shot")), \(formatLength(scene.seconds))")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
+        let current = model.currentCardID
+        return ScrollViewReader { reader in
+            List {
+                ForEach(outline.scenes) { scene in
+                    Section {
+                        if scene.shots.isEmpty {
+                            Text("No shots in this scene")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                        ForEach(scene.shots) { shot in
+                            ShotRow(shot: shot,
+                                    start: starts[shot.id] ?? 0,
+                                    thumbnail: model.thumbnails[shot.id],
+                                    isCurrent: shot.id == current)
+                                .id(shot.id)
+                                .contentShape(Rectangle())
+                                .onTapGesture { model.jump(to: shot.id) }
+                                .onDrag { model.dragProvider(forCard: shot.id, named: shot.title, in: storyboard) }
+                                .help(model.isFollowing ? "Click to move the playhead here. Drag onto the timeline to add this shot."
+                                                        : "Drag onto the timeline to add this shot.")
+                                .listRowBackground(shot.id == current ? Color.accentColor.opacity(0.18) : Color.clear)
+                        }
+                    } header: {
+                        SceneHeader(scene: scene, isCurrent: scene.id == current)
+                            .id(scene.id)
+                            .contentShape(Rectangle())
+                            .onTapGesture { model.jump(to: scene.id) }
+                            .onDrag { model.dragProvider(forCard: scene.id, named: scene.title, in: storyboard) }
+                            .help("Drag onto the timeline to add this scene's shots as one clip.")
                     }
                 }
             }
+            .listStyle(.inset)
+            .onChange(of: current) { id in
+                guard let id else { return }
+                withAnimation(.easeInOut(duration: 0.2)) { reader.scrollTo(id, anchor: .center) }
+            }
         }
-        .listStyle(.inset)
+    }
+}
+
+/// Says whether the panel is following Final Cut's playhead, and why not.
+struct FollowBar: View {
+    @ObservedObject var model: PanelModel
+
+    private var text: String? {
+        guard model.canSeeTimeline, model.timelineMap != nil else { return nil }
+        if model.isFollowing {
+            return "Following the playhead. Click a shot to move it there."
+        }
+        guard model.timelineState.sequenceName != nil else {
+            return "Open this project's Final Cut export to follow the playhead."
+        }
+        return "The open Final Cut project isn't this project's export, so the panel can't follow the playhead."
+    }
+
+    var body: some View {
+        if let text {
+            HStack(spacing: 6) {
+                Image(systemName: model.isFollowing ? "dot.radiowaves.left.and.right" : "info.circle")
+                    .foregroundStyle(model.isFollowing ? Color.accentColor : Color.secondary)
+                    .accessibilityHidden(true)
+                Text(text)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 6)
+        }
+    }
+}
+
+struct SceneHeader: View {
+    let scene: StoryboardScene
+    let isCurrent: Bool
+
+    var body: some View {
+        HStack {
+            Text(scene.title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(isCurrent ? Color.accentColor : Color.primary)
+                .lineLimit(1)
+            Spacer()
+            Text("\(countOf(scene.shots.count, "shot")), \(formatLength(scene.seconds))")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -79,6 +152,7 @@ struct ShotRow: View {
     let shot: Shot
     let start: Int
     let thumbnail: NSImage?
+    var isCurrent = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -102,13 +176,14 @@ struct ShotRow: View {
                 if let script = shot.script {
                     Text(script)
                         .font(.caption)
-                        .lineLimit(3)
-                        .help(script)
+                        .lineLimit(isCurrent ? nil : 3)
+                        .fixedSize(horizontal: false, vertical: isCurrent)
                 }
             }
         }
         .padding(.vertical, 3)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 
     private var frame: some View {
@@ -126,6 +201,10 @@ struct ShotRow: View {
             }
         }
         .frame(width: 96, height: 54)
+        .overlay(
+            RoundedRectangle(cornerRadius: 4)
+                .stroke(isCurrent ? Color.accentColor : Color.clear, lineWidth: 2)
+        )
         .accessibilityHidden(true)
     }
 }
