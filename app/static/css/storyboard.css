@@ -400,6 +400,11 @@
 
 /* Editor line flash highlight for card-to-markdown scroll */
 .editor-line-flash {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    pointer-events: none;
+    z-index: 2;
     background-color: rgba(var(--fc-rgb-accent), 0.3);
     animation: editorLineFlash 1.5s ease-out forwards;
     border-radius: var(--fc-radius-sm);
@@ -2374,4 +2379,26 @@
         width: 100%;
         justify-content: flex-end;
     }
+}
+
+/* An off-screen copy of the script editor, used to measure where a line sits */
+.editor-measure-mirror {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    overflow: hidden;
+}
+
+/* A scene or shot that has just arrived from the script */
+.just-added {
+    outline: 2px solid var(--fc-color-accent);
+    outline-offset: 2px;
+}
+
+/* While a pane edge is being dragged */
+body.is-resizing {
+    cursor: col-resize;
+    user-select: none;
 }

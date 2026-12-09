@@ -29,10 +29,7 @@ COLOUR_ALLOWANCE = {}
 
 # Inline style attributes still in each template. The email is sent as one
 # self-contained file, so its styles stay inline.
-INLINE_STYLE_ALLOWANCE = {
-    "index.html": 3,
-    "storyboard_detail.html": 14,
-}
+INLINE_STYLE_ALLOWANCE = {}
 INLINE_STYLE_EXEMPT = {"email/verification.html", "email/review_link.html"}
 
 # Text on its ground, as the tokens' usage notes pair them.
@@ -485,3 +482,11 @@ def test_gallery_stylesheet_styles_no_component():
     for selector in selectors:
         for part in selector.split(","):
             assert part.strip().startswith(".gallery"), part
+
+
+@pytest.mark.parametrize("path", sorted((STATIC / "js").glob("*.js")), ids=lambda p: p.name)
+def test_scripts_show_and_hide_with_hidden_and_hold_no_colours(path):
+    """Looks belong to classes; a script sets only what it has to work out"""
+    source = path.read_text()
+    assert ".style.display" not in source, "use the hidden attribute or a class"
+    assert not LITERAL_COLOUR.search(re.sub(r"//.*", "", source)), "colours come from tokens, through a class"

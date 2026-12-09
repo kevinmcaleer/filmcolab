@@ -162,12 +162,12 @@
             </div>
         </div>
 
-        <div id="scenes-container" class="swimlanes-container" style="display: none;">
+        <div id="scenes-container" class="swimlanes-container" hidden>
             <!-- Scenes with shots will be loaded here via JavaScript -->
         </div>
 
-        <div id="cards-empty" class="text-center my-5" style="display: none;">
-            <i class="bi bi-grid" style="font-size: 3rem; color: #ccc;"></i>
+        <div id="cards-empty" class="text-center my-5" hidden>
+            <i class="bi bi-grid empty-icon" aria-hidden="true"></i>
             <p class="text-muted mt-3">No scenes yet. Add one to start.</p>
             <button class="btn btn-light editor-only" onclick="addSceneFromButton()">
                 <i class="bi bi-plus-lg"></i> Add scene
@@ -194,7 +194,7 @@
                 </div>
 
                 <!-- Add Character Form (hidden by default) -->
-                <div id="add-character-form" class="p-3 border-bottom" style="display: none;">
+                <div id="add-character-form" class="p-3 border-bottom" hidden>
                     <form onsubmit="createCharacter(event)">
                         <div class="mb-2">
                             <input type="text" class="form-control form-control-sm" id="new-character-name" placeholder="Character name" required>
@@ -214,8 +214,8 @@
                     <!-- Characters will be loaded here via JavaScript -->
                 </div>
 
-                <div id="characters-empty" class="text-center my-4 px-3" style="display: none;">
-                    <i class="bi bi-person-plus" style="font-size: 2rem; color: #ccc;"></i>
+                <div id="characters-empty" class="text-center my-4 px-3" hidden>
+                    <i class="bi bi-person-plus empty-icon" aria-hidden="true"></i>
                     <p class="text-muted mt-2 mb-0 small">No characters yet</p>
                 </div>
             </section>
@@ -234,7 +234,7 @@
                     </div>
                 </div>
 
-                <div id="script-loading" class="text-center my-5" style="display: none;">
+                <div id="script-loading" class="text-center my-5" hidden>
                     <div class="spinner-border text-primary" role="status">
                         <span class="visually-hidden">Rendering the script…</span>
                     </div>
@@ -243,10 +243,10 @@
 
                 <div id="script-container" class="script-container">
                     <div id="script-empty" class="text-center my-4 px-3">
-                        <i class="bi bi-file-earmark-pdf" style="font-size: 2rem; color: #ccc;"></i>
+                        <i class="bi bi-file-earmark-pdf empty-icon" aria-hidden="true"></i>
                         <p class="text-muted mt-2 mb-0 small">No PDF yet. Render the script to make one.</p>
                     </div>
-                    <iframe id="script-pdf-frame" class="script-pdf-frame" style="display: none;"></iframe>
+                    <iframe id="script-pdf-frame" class="script-pdf-frame" hidden></iframe>
                 </div>
             </section>
 
@@ -272,7 +272,7 @@
                     </select>
                 </div>
 
-                <div id="lists-loading" class="text-center my-5" style="display: none;">
+                <div id="lists-loading" class="text-center my-5" hidden>
                     <div class="spinner-border text-primary" role="status">
                         <span class="visually-hidden">Loading…</span>
                     </div>
@@ -280,7 +280,7 @@
 
                 <div id="lists-content" class="lists-content">
                     <div id="lists-empty" class="text-center my-4 px-3">
-                        <i class="bi bi-list-ul" style="font-size: 2rem; color: #ccc;"></i>
+                        <i class="bi bi-list-ul empty-icon" aria-hidden="true"></i>
                         <p class="text-muted mt-2 mb-0 small">Choose a list above</p>
                     </div>
                 </div>
@@ -317,8 +317,8 @@
                         <!-- Comments will be loaded here via JavaScript -->
                     </div>
 
-                    <div id="comments-empty" class="text-center my-4 px-3" style="display: none;">
-                        <i class="bi bi-chat" style="font-size: 2rem; color: #ccc;"></i>
+                    <div id="comments-empty" class="text-center my-4 px-3" hidden>
+                        <i class="bi bi-chat empty-icon" aria-hidden="true"></i>
                         <p class="text-muted mt-2 mb-0 small">No comments yet. Put the cursor on a word or line in the script, or select some text, to comment on it.</p>
                     </div>
                 </div>
@@ -437,7 +437,7 @@
                 </aside>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                    <button type="button" class="btn btn-danger" id="delete-card-btn" onclick="deleteCard()" style="display: none;">Delete</button>
+                    <button type="button" class="btn btn-danger" id="delete-card-btn" onclick="deleteCard()" hidden>Delete</button>
                     <button type="submit" class="btn btn-primary">Save</button>
                 </div>
             </form>

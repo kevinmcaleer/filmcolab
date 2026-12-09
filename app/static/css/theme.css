@@ -753,3 +753,19 @@ body {
 .plan-card .btn {
     width: 100%;
 }
+
+/* The hidden attribute always hides, whatever display a class asks for */
+[hidden] {
+    display: none !important;
+}
+
+/* The large quiet icon above an empty list's sentence */
+.empty-icon {
+    font-size: 2em;
+    color: var(--fc-color-quiet-icon);
+}
+
+/* The icon above each feature on the home page */
+.feature-icon {
+    font-size: 3em;
+}
