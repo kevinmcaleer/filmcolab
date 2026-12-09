@@ -1511,6 +1511,35 @@ editors (`setCompanionShotStatus`, optimistic, back with a message on
 refusal), text for viewers. #170's timeline component is not built, so the
 strip is the companion's own.
 
+## Comments at the playhead (issue #211)
+
+**Model.** `comments` gains `card_id` (FK cards, `SET NULL`, indexed),
+`offset_seconds` (into that shot), `sequence_seconds` (in the Final Cut
+sequence) and `sequence_name` (migration `b3e8f1a6c2d4`). A thread with
+`sequence_seconds` set is *timed*. Timed threads need an owner or editor and
+a card in the project (404 otherwise); replies never carry these fields.
+This is not the video anchor of epic #252: that pins to frames of an
+uploaded cut, and the companion has no cut, only Final Cut's playhead, so
+times are seconds on the plan's timeline (shot starts from the companion's
+`buildShotTimeline`).
+
+**API.** `POST /api/storyboards/{id}/comments` takes the four fields;
+`GET .../comments/markers.fcpxml?ids=` returns the open timed threads as an
+FCPXML 1.10 file (`comment_markers_fcpxml`): one gap "FilmColab comments"
+in an event "<title> comments", with a to-do marker (`completed="0"`,
+value `author: text`, full text in the note) at each time. 404 when there
+are none. Every change to a comment broadcasts `comments_changed`, which
+the project page (`loadComments`) and the companion (reload) follow.
+
+**Companion.** The Comments tab has the form for editors (label follows the
+playhead), timed threads in time order with a timecode button (`seekTo`),
+the one on the current shot outlined, replies, a reply field and Resolve.
+**Markers for Final Cut** fetches the file and posts
+`{type: 'markers', name, fcpxml}` to the extension, or downloads it in a
+browser. Timed rows are draggable (plain text `0:10 sam: text`); dropping
+onto Final Cut's timeline itself needs the extension (#150). The project
+page shows "At 1:07 · <shot>" for a timed thread.
+
 # Client video reviewer (epic #252)
 
 **Cuts (#236).** A cut is a video uploaded to a project (`cuts` table). The

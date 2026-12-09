@@ -406,3 +406,56 @@
 .companion-status.is-edited {
     color: var(--fc-color-accent);
 }
+
+/* Comments at the playhead (issue #211) */
+.companion-comment-form {
+    display: grid;
+    gap: var(--fc-space-2);
+    margin-bottom: var(--fc-space-5);
+}
+
+.companion-comment-form .btn {
+    justify-self: start;
+}
+
+.companion-comments-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--fc-space-3);
+}
+
+.companion-comment.is-current {
+    border-color: var(--fc-color-accent);
+}
+
+.companion-comment[draggable="true"] {
+    cursor: grab;
+}
+
+.companion-comment-time {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--fc-space-2);
+    margin: 0 0 var(--fc-space-2);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.companion-comment-time .btn {
+    padding: 0;
+    font-family: var(--fc-font-mono);
+}
+
+.companion-replies {
+    margin: var(--fc-space-3) 0 0;
+    padding-left: var(--fc-space-3);
+    border-left: 2px solid var(--fc-color-line);
+}
+
+.companion-reply-form {
+    display: flex;
+    gap: var(--fc-space-2);
+    margin-top: var(--fc-space-3);
+}

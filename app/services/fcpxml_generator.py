@@ -437,3 +437,43 @@ def shot_marker_attributes(card) -> dict:
         if note:
             attributes["note"] = note
     return attributes
+
+
+@dataclass
+class CommentMarker:
+    """A comment at a point of the edit, as a to-do marker (issue #211)."""
+    seconds: float
+    author: str
+    text: str
+
+
+def comment_markers_fcpxml(title: str, sequence_name: Optional[str], markers: List[CommentMarker]) -> str:
+    """
+    An FCPXML project holding one gap clip, as long as the comments reach, with
+    an open to-do marker at each comment's time. Import it, then place the clip
+    at the start of the edit (or connect it above) to see the comments there.
+    """
+    generator = FCPXMLGenerator(storyboard_title=title)
+    rate = FCPXMLGenerator.FRAME_RATE
+    frames = [max(0, round(marker.seconds * rate)) for marker in markers]
+    length = max(frames + [0]) + rate  # one second past the last comment
+    fcpxml = ET.Element('fcpxml', version="1.11")
+    resources = ET.SubElement(fcpxml, 'resources')
+    format_id = generator._next_resource_id()
+    ET.SubElement(resources, 'format', id=format_id, name="FFVideoFormat1080p25",
+                  frameDuration=FCPXMLGenerator.FRAME_DURATION, width=str(FCPXMLGenerator.WIDTH),
+                  height=str(FCPXMLGenerator.HEIGHT), colorSpace="1-1-1 (Rec. 709)")
+    event = ET.SubElement(fcpxml, 'event', name=f"{title} comments", uid=generator._generate_uid())
+    project = ET.SubElement(event, 'project', name=f"{sequence_name or title} comments", uid=generator._generate_uid(),
+                            modDate=datetime.now().strftime("%Y-%m-%d %H:%M:%S -0000"))
+    sequence = ET.SubElement(project, 'sequence', format=format_id, duration=generator._frames_to_fcptime(length),
+                             tcStart="0s", tcFormat="NDF", audioLayout="stereo", audioRate="48k")
+    spine = ET.SubElement(sequence, 'spine')
+    gap = ET.SubElement(spine, 'gap', name="FilmColab comments", offset="0s",
+                        duration=generator._frames_to_fcptime(length), start="0s")
+    for marker, frame in sorted(zip(markers, frames), key=lambda pair: pair[1]):
+        first_line = " ".join(marker.text.split())
+        ET.SubElement(gap, 'marker', start=generator._frames_to_fcptime(frame), duration="100/2500s",
+                      value=f"{marker.author}: {first_line[:80]}", completed="0",
+                      note=f"{marker.author}: {marker.text}")
+    return generator._prettify(fcpxml)

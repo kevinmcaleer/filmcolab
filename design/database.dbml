@@ -489,12 +489,17 @@ Table comments {
   resolved_by varchar(50) [note: 'Username of whoever resolved the thread']
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`, note: 'When the text was last edited']
+  card_id integer [ref: > cards.id, note: 'Shot a companion comment was made on (#211); null when the card is deleted']
+  offset_seconds float [note: 'Seconds into that shot']
+  sequence_seconds float [note: 'Seconds into the Final Cut sequence; set means a timed comment']
+  sequence_name varchar(255) [note: 'The Final Cut sequence it was made in']
 
   Indexes {
     storyboard_id
     user_id
     parent_id
     created_at
+    card_id
   }
 }
 

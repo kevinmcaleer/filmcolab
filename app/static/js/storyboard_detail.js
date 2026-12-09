@@ -1832,6 +1832,11 @@ function handleWebSocketMessage(message) {
             setPlayheadCue(message.cue);
             break;
 
+        case 'comments_changed':
+            // Someone commented, replied or resolved, here or in the edit companion
+            loadComments();
+            break;
+
         case 'pong':
             // Connection is alive
             break;
@@ -3902,7 +3907,7 @@ function createCommentThreadHTML(thread) {
         ? `<button type="button" class="comment-quote ${placed.status}" onclick="focusCommentThread(${thread.id})" title="${COMMENT_STATUS_NOTES[placed.status]}">
                ${escapeHtml(thread.quote)}${placed.status !== 'ok' ? ` <span class="badge text-bg-warning">${placed.status}</span>` : ''}
            </button>`
-        : '<div class="comment-scope small text-muted"><i class="bi bi-film"></i> Whole project</div>';
+        : timedCommentScopeHTML(thread);
     const replies = (thread.replies || []).map(createCommentItemHTML).join('');
     const resolvedNote = thread.resolved
         ? `<p class="small text-muted mb-1">Resolved${thread.resolved_by ? ` by ${escapeHtml(thread.resolved_by)}` : ''}</p>`
@@ -3926,6 +3931,16 @@ function createCommentThreadHTML(thread) {
             </div>
         </div>
     `;
+}
+
+// Made in the edit companion at the playhead (issue #211): its time and shot
+function timedCommentScopeHTML(thread) {
+    if (thread.sequence_seconds === null || thread.sequence_seconds === undefined) {
+        return '<div class="comment-scope small text-muted"><i class="bi bi-film"></i> Whole project</div>';
+    }
+    const card = thread.card_id ? cards.find(c => c.id === thread.card_id) : null;
+    const shot = card ? ` · ${escapeHtml(card.title)}` : '';
+    return `<div class="comment-scope small text-muted"><i class="bi bi-stopwatch"></i> At ${formatTimecode(Math.floor(thread.sequence_seconds))}${shot}</div>`;
 }
 
 // One comment or reply

@@ -11,9 +11,12 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import Response
 from sqlalchemy.orm import Session, joinedload
 
-from app.models import get_db, User, Storyboard, Comment
+from app.models import get_db, User, Storyboard, Comment, Card
+from app.services.websocket_manager import manager
+from app.services.fcpxml_generator import CommentMarker, comment_markers_fcpxml
 from app.api.comment_schemas import (
     CommentCreate, CommentUpdate, CommentResponse, CommentListResponse, AnchorsUpdate
 )
@@ -34,6 +37,17 @@ async def get_storyboard_with_access(
     return await get_user_storyboard(storyboard_id, user, db)
 
 
+async def get_storyboard_with_access_for_editing(storyboard_id: int, user: User, db: Session) -> Storyboard:
+    """The storyboard, if the user is its owner or an editor."""
+    from app.api.storyboards import get_user_storyboard
+    return await get_user_storyboard(storyboard_id, user, db, require_editor=True)
+
+
+async def comments_changed(storyboard_id: int, user: User) -> None:
+    """Tell everyone with the project open to reload its comments (issue #211)."""
+    await manager.broadcast(storyboard_id, {"type": "comments_changed", "user_id": user.id})
+
+
 def comment_to_response(comment: Comment) -> dict:
     """Convert a Comment model to a response dict with username and replies."""
     return {
@@ -46,6 +60,10 @@ def comment_to_response(comment: Comment) -> dict:
         "anchor_from": comment.anchor_from or 0,
         "anchor_to": comment.anchor_to or 0,
         "quote": comment.quote or "",
+        "card_id": comment.card_id,
+        "offset_seconds": comment.offset_seconds,
+        "sequence_seconds": comment.sequence_seconds,
+        "sequence_name": comment.sequence_name,
         "resolved": comment.resolved_at is not None,
         "resolved_at": comment.resolved_at,
         "resolved_by": comment.resolved_by,
@@ -108,7 +126,16 @@ async def create_comment(
     Returns:
         Created comment
     """
-    await get_storyboard_with_access(storyboard_id, current_user, db)
+    storyboard = await get_storyboard_with_access(storyboard_id, current_user, db)
+    timed = comment_data.parent_id is None and (comment_data.card_id is not None
+                                                 or comment_data.sequence_seconds is not None)
+    if timed:
+        # Comments at the playhead are for owners and editors (issue #211)
+        await get_storyboard_with_access_for_editing(storyboard_id, current_user, db)
+        if comment_data.card_id is not None:
+            card = db.query(Card).filter(Card.id == comment_data.card_id, Card.storyboard_id == storyboard.id).first()
+            if not card:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shot not found in this project")
 
     if comment_data.parent_id is not None:
         find_thread(db, storyboard_id, comment_data.parent_id)
@@ -125,13 +152,18 @@ async def create_comment(
             content=comment_data.content,
             anchor_from=comment_data.anchor_from,
             anchor_to=comment_data.anchor_to,
-            quote=comment_data.quote
+            quote=comment_data.quote,
+            card_id=comment_data.card_id,
+            offset_seconds=comment_data.offset_seconds,
+            sequence_seconds=comment_data.sequence_seconds,
+            sequence_name=(comment_data.sequence_name or "").strip() or None,
         )
     db.add(comment)
     db.commit()
     db.refresh(comment)
 
     logger.info(f"Comment created: {comment.id} in storyboard {storyboard_id}")
+    await comments_changed(storyboard_id, current_user)
     return comment_to_response(comment)
 
 
@@ -165,6 +197,41 @@ async def list_comments(
         "comments": [comment_to_response(c) for c in threads],
         "total": len(threads)
     }
+
+
+@router.get("/markers.fcpxml")
+async def comment_markers(
+    storyboard_id: int,
+    ids: Optional[str] = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    The open comments made at the playhead as Final Cut Pro to-do markers
+    (issue #211), at their times in the sequence; `ids` (comma separated)
+    picks some of them.
+    """
+    storyboard = await get_storyboard_with_access(storyboard_id, current_user, db)
+    query = db.query(Comment).options(joinedload(Comment.user)).filter(
+        Comment.storyboard_id == storyboard_id, Comment.parent_id.is_(None),
+        Comment.resolved_at.is_(None), Comment.sequence_seconds.isnot(None))
+    if ids:
+        try:
+            wanted = [int(part) for part in ids.split(",") if part.strip()]
+        except ValueError:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                detail="ids must be comment numbers separated by commas")
+        query = query.filter(Comment.id.in_(wanted))
+    threads = query.order_by(Comment.sequence_seconds).all()
+    if not threads:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="No open comments at the playhead to export")
+    markers = [CommentMarker(c.sequence_seconds, c.user.username if c.user else "Unknown", c.content) for c in threads]
+    sequence_name = next((c.sequence_name for c in threads if c.sequence_name), None)
+    content = comment_markers_fcpxml(storyboard.title, sequence_name, markers)
+    filename = "".join(ch for ch in storyboard.title if ch.isalnum() or ch in " _-").replace(" ", "_")[:50] or "project"
+    return Response(content=content, media_type="application/xml",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}_comments.fcpxml"'})
 
 
 @router.put("/anchors", response_model=CommentListResponse)
@@ -254,6 +321,7 @@ async def update_comment(
     db.refresh(comment)
 
     logger.info(f"Comment updated: {comment_id}")
+    await comments_changed(storyboard_id, current_user)
     return comment_to_response(comment)
 
 
@@ -289,6 +357,7 @@ async def resolve_comment(
     db.refresh(thread)
 
     logger.info(f"Comment thread resolved: {comment_id}")
+    await comments_changed(storyboard_id, current_user)
     return comment_to_response(thread)
 
 
@@ -308,6 +377,7 @@ async def reopen_comment(
     db.refresh(thread)
 
     logger.info(f"Comment thread reopened: {comment_id}")
+    await comments_changed(storyboard_id, current_user)
     return comment_to_response(thread)
 
 
@@ -337,3 +407,4 @@ async def delete_comment(
     db.commit()
 
     logger.info(f"Comment deleted: {comment_id}")
+    await comments_changed(storyboard_id, current_user)

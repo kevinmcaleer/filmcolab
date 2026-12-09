@@ -160,6 +160,8 @@ function renderTime() {
     const input = document.getElementById('companion-timecode');
     if (document.activeElement !== input) input.value = formatTimecode(Math.floor(companion.playhead));
     document.getElementById('companion-total').textContent = `of ${formatTimecode(total)}`;
+    const commentLabelEl = document.getElementById('companion-comment-label');
+    if (commentLabelEl && currentShot()) commentLabelEl.textContent = commentLabel(currentShot());
     placeStripPlayhead();
 }
 
@@ -393,34 +395,175 @@ function commentOnShot(comment, shot) {
     return Boolean(shot && comment.quote && (shot.markdown_content || '').includes(comment.quote));
 }
 
+// Comments tab (issue #211): a comment made here is tied to the playhead (the
+// shot, the time into it and the time in the sequence). Timed comments are
+// listed in time order with a button that moves the playhead to them; the
+// open ones download as Final Cut to-do markers.
+
+// A comment made at the playhead rather than on a script passage
+function isTimedComment(comment) {
+    return comment.sequence_seconds !== null && comment.sequence_seconds !== undefined;
+}
+
+function shotForComment(comment) {
+    return companion.shots.find(shot => shot.id === comment.card_id) || null;
+}
+
 function commentHTML(comment) {
+    const timed = isTimedComment(comment);
+    const shot = timed ? shotForComment(comment) : null;
+    const current = shot && shot === currentShot();
+    const replies = (comment.replies || []).map(reply => `
+        <li class="companion-reply">
+            <p class="companion-comment-meta"><strong>${companionText(reply.username)}</strong> · ${formatRelativeTime(reply.created_at)}</p>
+            <p class="companion-comment-text">${companionText(reply.content)}</p>
+        </li>`).join('');
     return `
-        <li class="companion-comment">
+        <li class="companion-comment${current ? ' is-current' : ''}" data-comment-id="${comment.id}"${timed ? ' draggable="true"' : ''}>
+            ${timed ? `<p class="companion-comment-time">
+                <button type="button" class="btn btn-link" onclick="seekTo(${Number(comment.sequence_seconds)})" title="Move the playhead here">${formatTimecode(Math.floor(comment.sequence_seconds))}</button>
+                ${shot ? `<span>Shot ${shotNumber(shot)} · ${companionText(shot.title)}</span>` : ''}
+            </p>` : ''}
             <p class="companion-comment-meta"><strong>${companionText(comment.username)}</strong> · ${formatRelativeTime(comment.created_at)}</p>
             ${comment.quote ? `<blockquote class="companion-quote">${companionText(comment.quote)}</blockquote>` : ''}
             <p class="companion-comment-text">${companionText(comment.content)}</p>
-            ${(comment.replies || []).length ? `<p class="companion-comment-meta">${countOf(comment.replies.length, 'reply')}</p>` : ''}
+            ${replies ? `<ul class="list-unstyled companion-replies">${replies}</ul>` : ''}
+            <form class="companion-reply-form" onsubmit="replyToCompanionComment(event, ${comment.id})">
+                <label class="visually-hidden" for="companion-reply-${comment.id}">Reply</label>
+                <input type="text" class="form-control" id="companion-reply-${comment.id}" name="reply" placeholder="Reply" autocomplete="off">
+                <button type="button" class="btn btn-link" onclick="resolveCompanionComment(${comment.id})">Resolve</button>
+            </form>
         </li>`;
 }
 
-// Open comments: those on the current shot first
+function commentLabel(shot) {
+    return `Comment at ${formatTimecode(Math.floor(companion.playhead))} on shot ${shotNumber(shot)}`;
+}
+
+function commentFormHTML() {
+    const shot = currentShot();
+    if (!canAddNotes() || !shot) return '';
+    return `
+        <form class="companion-comment-form" id="companion-comment-form" onsubmit="addPlayheadComment(event)">
+            <label class="form-label" for="companion-comment-input" id="companion-comment-label">${commentLabel(shot)}</label>
+            <textarea class="form-control" id="companion-comment-input" rows="2" maxlength="10000" placeholder="What needs changing here?"></textarea>
+            <button type="submit" class="btn btn-primary">Add comment</button>
+        </form>`;
+}
+
+// Open comments: the form, timed ones in time order, then those on script passages
 function renderCommentsTab() {
     const panel = document.getElementById('tab-comments');
+    const typed = document.getElementById('companion-comment-input')?.value || '';
     const shot = currentShot();
     const open = companion.comments.filter(c => !c.resolved);
-    const here = open.filter(c => commentOnShot(c, shot));
-    const elsewhere = open.filter(c => !here.includes(c));
-    if (!open.length) {
-        panel.innerHTML = '<p class="companion-empty">No open comments.</p>';
-        return;
-    }
+    const timed = open.filter(isTimedComment).sort((a, b) => a.sequence_seconds - b.sequence_seconds);
+    const untimed = open.filter(c => !isTimedComment(c));
+    const here = untimed.filter(c => commentOnShot(c, shot));
+    const elsewhere = untimed.filter(c => !here.includes(c));
+    const list = items => `<ul class="list-unstyled">${items.map(commentHTML).join('')}</ul>`;
     panel.innerHTML = `
-        <h2 class="companion-subheading">On this shot</h2>
-        ${here.length ? `<ul class="list-unstyled">${here.map(commentHTML).join('')}</ul>`
-            : '<p class="companion-empty">No comments on this shot.</p>'}
-        ${elsewhere.length ? `<h2 class="companion-subheading">Elsewhere in the project</h2>
-            <ul class="list-unstyled">${elsewhere.map(commentHTML).join('')}</ul>` : ''}
+        ${commentFormHTML()}
+        ${!open.length ? '<p class="companion-empty">No open comments.</p>' : ''}
+        ${timed.length ? `
+            <div class="companion-comments-head">
+                <h2 class="companion-subheading">At the playhead</h2>
+                <button type="button" class="btn btn-link" onclick="downloadCommentMarkers()">Markers for Final Cut</button>
+            </div>
+            ${list(timed)}` : ''}
+        ${here.length ? `<h2 class="companion-subheading">On this shot's script</h2>${list(here)}` : ''}
+        ${elsewhere.length ? `<h2 class="companion-subheading">Elsewhere in the project</h2>${list(elsewhere)}` : ''}
     `;
+    const input = document.getElementById('companion-comment-input');
+    if (input) input.value = typed;
+    panel.querySelectorAll('.companion-comment[draggable="true"]').forEach(row => {
+        row.addEventListener('dragstart', event => dragCommentRow(event, Number(row.dataset.commentId)));
+    });
+}
+
+// Dragged out of the panel, a timed comment carries its time and text
+function dragCommentRow(event, commentId) {
+    const comment = companion.comments.find(c => c.id === commentId);
+    if (!comment || !event.dataTransfer) return;
+    event.dataTransfer.setData('text/plain',
+        `${formatTimecode(Math.floor(comment.sequence_seconds))} ${comment.username}: ${comment.content}`);
+}
+
+async function addPlayheadComment(event) {
+    event?.preventDefault();
+    const input = document.getElementById('companion-comment-input');
+    const content = input.value.trim();
+    const shot = currentShot();
+    if (!content || !shot || !canAddNotes()) return;
+    const playhead = companion.playhead;
+    try {
+        await apiRequest(`/api/storyboards/${companionStoryboardId}/comments`, {
+            method: 'POST',
+            body: JSON.stringify({
+                content,
+                card_id: shot.id,
+                offset_seconds: Math.max(0, playhead - shot.start),
+                sequence_seconds: playhead,
+                sequence_name: companion.sequence || null,
+            }),
+        });
+        input.value = '';
+        await loadCompanion();
+    } catch (error) {
+        showCompanionMessage(`Couldn't add the comment. ${error.message}`);
+    }
+}
+
+async function replyToCompanionComment(event, commentId) {
+    event?.preventDefault();
+    const input = event.target.querySelector('input[name="reply"]');
+    const content = input.value.trim();
+    if (!content) return;
+    try {
+        await apiRequest(`/api/storyboards/${companionStoryboardId}/comments`, {
+            method: 'POST', body: JSON.stringify({ content, parent_id: commentId }),
+        });
+        input.value = '';
+        await loadCompanion();
+    } catch (error) {
+        showCompanionMessage(`Couldn't reply. ${error.message}`);
+    }
+}
+
+async function resolveCompanionComment(commentId) {
+    try {
+        await apiRequest(`/api/storyboards/${companionStoryboardId}/comments/${commentId}/resolve`, { method: 'POST' });
+        await loadCompanion();
+    } catch (error) {
+        showCompanionMessage(`Couldn't resolve the comment. ${error.message}`);
+    }
+}
+
+// The open timed comments as an FCPXML file of to-do markers. Inside the
+// Final Cut extension the host imports it; in a browser it downloads.
+async function downloadCommentMarkers() {
+    try {
+        const response = await fetch(`${API_BASE_URL}/api/storyboards/${companionStoryboardId}/comments/markers.fcpxml`, {
+            headers: { Authorization: `Bearer ${getAuthToken()}` },
+        });
+        if (!response.ok) throw new Error(response.status === 404 ? 'There are no open comments at the playhead.' : 'Try again.');
+        const xml = await response.text();
+        const name = `${(companion.project?.title || 'project').replace(/[^\w -]/g, '').replace(/ /g, '_') || 'project'}_comments.fcpxml`;
+        const host = window.webkit?.messageHandlers?.filmcolab;
+        if (host) {
+            host.postMessage({ type: 'markers', name, fcpxml: xml });
+            return;
+        }
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([xml], { type: 'application/xml' }));
+        link.download = name;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(link.href);
+    } catch (error) {
+        showCompanionMessage(`Couldn't make the markers. ${error.message}`);
+    }
 }
 
 function renderCompanion() {
