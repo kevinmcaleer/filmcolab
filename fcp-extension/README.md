@@ -25,18 +25,26 @@ It is a small Mac app (`FilmColab`) that carries the extension
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`.
 - An Apple developer team for signing. Developer ID is only needed to hand the
   app to other people (#152); your personal team is enough to run it yourself.
-- The Workflow Extension SDK from
-  [Apple's downloads](https://developer.apple.com/download/all/?q=WorkflowExtensions)
-  is not needed yet: the panel doesn't use the timeline API until drag and
-  drop (#150) and playhead following (#151). Install it before those.
+- Apple's Workflow Extensions SDK 1.0.3 or later, from
+  [Apple's downloads](https://developer.apple.com/download/all/?q=Workflow%20Extensions)
+  (you need to be signed in). Open the .dmg and run `WorkflowExtensionsSDK.pkg`:
+  it installs `/Library/Developer/SDKs/WorkflowExtensionSDK.sdk`. The
+  extension links its `libProExtension.a`, whose `ProExtensionMain` entry point
+  answers Final Cut's connection. Without it the panel stays on "Loading…".
+  If the SDK is somewhere else, add
+  `WORKFLOW_EXTENSION_SDK=/path/to/WorkflowExtensionSDK.sdk` to the
+  `xcodebuild` command below.
 
 ## Build and try it
 
 ```sh
 cd fcp-extension
-DEVELOPMENT_TEAM=ABCDE12345 xcodegen      # your team id, from developer.apple.com > Membership
+WITH_PRO_EXTENSION=YES DEVELOPMENT_TEAM=ABCDE12345 xcodegen   # your team id, from developer.apple.com > Membership
 open FilmColab.xcodeproj
 ```
+
+`WITH_PRO_EXTENSION=YES` links the SDK (see `pro-extension.yml`). Leave it
+out only for a build that won't run in Final Cut, as CI does.
 
 In Xcode, pick the **FilmColab** scheme and Product > Archive, or for a quick
 loop build to a folder and copy the app:
@@ -61,10 +69,15 @@ and pick `FilmColabExtension`.
 
 ### If the panel only says "Loading"
 
-That is Final Cut refusing to load the extension's code. Check that the
-extension target has **Disable Library Validation** (it's in
-`FilmColabExtension.entitlements`) and that the app and extension are signed
-with the same team.
+Final Cut couldn't start the extension. Look for a `FilmColabExtension-*.ips`
+crash report in `~/Library/Logs/DiagnosticReports`:
+
+- A crash in `_extensionContextClass` means the extension wasn't linked with
+  the SDK. Install the SDK, run xcodegen again with `WITH_PRO_EXTENSION=YES`
+  and rebuild.
+- With no crash report, check that the extension target has **Disable Library
+  Validation** (it's in `FilmColabExtension.entitlements`) and that the app and
+  extension are signed with the same team.
 
 ## Tests
 
@@ -74,7 +87,9 @@ swift test
 ```
 
 The `fcp-extension` GitHub workflow runs these and an unsigned build of the
-app on a macOS runner whenever anything in this folder changes. The Python and
+app on a macOS runner whenever anything in this folder changes. The runner has
+no Workflow Extensions SDK, so that build leaves it out: it proves the Swift
+compiles and the app packages, not that the panel opens in Final Cut. The Python and
 JavaScript jobs in `ci.yml` don't look at this folder.
 
 ## How it talks to FilmColab
