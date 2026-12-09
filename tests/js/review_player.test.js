@@ -242,11 +242,15 @@ describe('the editor cut page', () => {
             template: 'cut_review.html',
             context: { cut_id: 7 },
             url: 'http://localhost/cuts/7',
-            scripts: ['app.js', 'review_player.js', 'cut_review.js'],
+            scripts: ['app.js', 'review_player.js', 'video_notes.js', 'cut_review.js'],
             setup: (w) => w.localStorage.setItem('auth_token', 't'),
         });
         window.HTMLMediaElement.prototype.load = () => {};
-        window.apiRequest = async () => ({ ...CUT, storyboard_id: 3 });
+        window.apiRequest = async (endpoint) => {
+            if (endpoint === '/api/cuts/7') return { ...CUT, storyboard_id: 3 };
+            if (endpoint === '/api/storyboards/3') return { id: 3, role: 'editor' };
+            return [];
+        };
         const player = await window.initCutReview();
         assert.ok(player);
         assert.equal(window.document.getElementById('cut-back-link').getAttribute('href'), '/storyboards/3/cuts');
