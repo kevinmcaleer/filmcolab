@@ -18,9 +18,15 @@ It reads ``/api/auth/me``, ``/api/storyboards``,
 ``/api/storyboards/{id}/cards/{card_id}/thumbnail``, all of which accept API
 tokens. No server changes were needed.
 
-Building, signing and the local test loop are in ``fcp-extension/README.md``.
+The extension links ``libProExtension.a`` from Apple's Workflow Extensions
+SDK, which you download from Apple while signed in and install into
+``/Library/Developer/SDKs``. It isn't committed, because Apple's licence
+doesn't allow it. Its ``ProExtensionMain`` entry point answers Final Cut's
+connection: without it Final Cut shows "Loading…" and the extension crashes.
+Generate the project with ``WITH_PRO_EXTENSION=YES`` to link it. Building, signing and the local test loop are in ``fcp-extension/README.md``.
 The Swift API client is in the ``FilmColabKit`` package and is tested with
-``swift test`` on a macOS GitHub runner (``.github/workflows/fcp-extension.yml``).
+``swift test`` on a macOS GitHub runner (``.github/workflows/fcp-extension.yml``),
+which also builds the app without the SDK.
 
 Still to come: dragging scenes and shots onto the timeline (#150), following
 the playhead (#151) and a signed, notarised download (#152).

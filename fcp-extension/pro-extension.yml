@@ -1,0 +1,15 @@
+# Links Apple's ProExtension library from the Workflow Extensions SDK. It
+# supplies the extension's entry point, which answers Final Cut Pro's
+# connection; without it the panel stays on "Loading…". project.yml includes
+# this file when WITH_PRO_EXTENSION=YES. The SDK installer puts the SDK in
+# /Library/Developer/SDKs; pass WORKFLOW_EXTENSION_SDK=<path> to xcodebuild
+# if yours is elsewhere. See README.md.
+targets:
+  FilmColabExtension:
+    settings:
+      base:
+        WORKFLOW_EXTENSION_SDK: /Library/Developer/SDKs/WorkflowExtensionSDK.sdk
+        LIBRARY_SEARCH_PATHS: $(WORKFLOW_EXTENSION_SDK)/usr/lib
+        OTHER_LDFLAGS: -lProExtension
+        LD_ENTRY_POINT: _ProExtensionMain
+        ENABLE_DEBUG_DYLIB: NO

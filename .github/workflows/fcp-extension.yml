@@ -19,9 +19,11 @@ jobs:
       - name: Test FilmColabKit
         working-directory: fcp-extension/FilmColabKit
         run: swift test
+      # Without WITH_PRO_EXTENSION: Apple's Workflow Extensions SDK isn't on the
+      # runner, so this build checks the code compiles but won't run in Final Cut.
       - name: Generate the Xcode project
         run: brew install xcodegen && DEVELOPMENT_TEAM=unsigned xcodegen
-      - name: Build the app and extension (unsigned)
+      - name: Build the app and extension (unsigned, without the Workflow Extensions SDK)
         run: >
           xcodebuild -project FilmColab.xcodeproj -scheme FilmColab
           -configuration Debug -derivedDataPath build
