@@ -59,12 +59,22 @@
     <div class="chooser-projects">
         <h2 class="chooser-heading" id="folder-heading">All projects</h2>
 
+        <!-- Narrow the tiles to one kind of video; shown once a project has a format, series or tag -->
+        <div class="project-filters" id="project-filters" role="group" aria-label="Filter projects" hidden>
+            <select class="form-select form-select-sm" id="filter-format" aria-label="Format" onchange="setProjectFilter('format', this.value)"></select>
+            <select class="form-select form-select-sm" id="filter-series" aria-label="Series" onchange="setProjectFilter('series', this.value)"></select>
+            <select class="form-select form-select-sm" id="filter-tag" aria-label="Tag" onchange="setProjectFilter('tag', this.value)"></select>
+        </div>
+
         <div id="storyboards-container" class="project-grid" hidden>
             <!-- Project tiles are added here by storyboards.js -->
         </div>
 
         <p class="empty-state" id="folder-empty" hidden>
             This folder is empty. Drag a project onto it, or choose Move to folder from a project's menu.
+        </p>
+        <p class="empty-state" id="filter-empty" hidden>
+            No projects here match these filters.
         </p>
     </div>
 </div>

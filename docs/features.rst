@@ -19,9 +19,15 @@ Project chooser
 
 The **My Storyboards** page lists every project you own or collaborate on.
 
-- **Rename** (pencil) opens an *Edit project* dialog for the title and
-  description; the card updates without a reload. The same dialog opens from
-  the editor's **Options → Edit Details** and updates the page title in place.
+- **Edit details** opens an *Edit project* dialog for the title,
+  description and what kind of video it is: format (tutorial, review, build,
+  explainer, walkthrough, showcase or other), series, topic tags, target
+  length (minutes:seconds), hook style and a publish-by date. The tile updates
+  without a reload. The same dialog opens from the project page's **Edit
+  details** and updates the page title in place.
+- A tile shows the format and series, the planned length and publish date,
+  and the topic tags. Once any project has them, **Format**, **Series** and
+  **Tag** filters appear above the tiles.
 - **Delete** (trash) asks in a dialog that names the project and warns that
   deleting is permanent.
 - **Archive** (box) hides a project from the list without deleting it. Turn
@@ -198,11 +204,13 @@ Teleprompter
 
 Full-featured teleprompter mode for reading dialogue during filming:
 
-- White text on black background with Times New Roman font
+- White text on a black background, in a serif or a sans typeface (the **...**
+  menu), with one control bar that fades a few seconds into play
 - Mirror mode for teleprompter hardware, set per device: a phone paired by QR
-  code opens mirrored while the laptop stays unmirrored. **Mirror this screen**
-  flips the current device and **Mirror displays** flips the paired phones
-- Adjustable scroll speed (10-200 px/sec) and font size (24-120px)
+  code opens mirrored while the laptop stays unmirrored. **Mirror** flips the
+  current device and **Mirror phones** flips the paired phones
+- Adjustable scroll speed (0.2× to 4.0× the usual pace) and font size (24-120px)
+- Keys are named in each button's tooltip and listed under **?**
 - Shot selection and navigation
 - Remote control sync via WebSocket for multi-device control
 - Identical line wrapping on every device: the script is laid out in a

@@ -71,7 +71,7 @@ describe('project chooser', () => {
         assert.equal(window.canManageProject({ id: 3, role: 'owner' }), true);
     });
 
-    test('Rename opens the modal filled in and updates the card without a reload', async () => {
+    test('Edit details opens the modal filled in and updates the card without a reload', async () => {
         const { window, doc, requests, bootstrap } = await loadChooser();
         window.editStoryboardModal(1);
         const form = doc.getElementById('edit-project-form');
@@ -81,7 +81,10 @@ describe('project chooser', () => {
 
         form.elements.title.value = '  Robot arm build ';
         await form.onsubmit(new window.Event('submit'));
-        assert.deepEqual(requests.at(-1), ['PUT', '/api/storyboards/1', { title: 'Robot arm build', description: 'Episode 3' }]);
+        assert.deepEqual(requests.at(-1), ['PUT', '/api/storyboards/1', {
+            title: 'Robot arm build', description: 'Episode 3', video_format: null, series: null, tags: [],
+            target_seconds: null, hook_style: null, target_publish_date: null,
+        }]);
         assert.deepEqual(bootstrap.events.at(-1), ['hide', 'editProjectModal']);
         assert.match(card(doc, 1).querySelector('.project-tile-name').textContent, /Robot arm build/);
         assert.equal(requests.filter(([, endpoint]) => endpoint.startsWith('/api/storyboards?')).length, 1, 'no reload');
@@ -142,7 +145,7 @@ describe('project tiles', () => {
         const { doc } = await loadChooser([FULL]);
         assert.equal(card(doc, 1).querySelector('.project-tile-name').getAttribute('href'), '/storyboards/1');
         const labels = [...card(doc, 1).querySelectorAll('.dropdown-item')].map(b => b.textContent.trim());
-        assert.deepEqual(labels, ['Rename', 'Move to folder', 'Archive', 'Delete']);
+        assert.deepEqual(labels, ['Edit details', 'Move to folder', 'Archive', 'Delete']);
         assert.equal(card(doc, 1).querySelector('.project-menu-button').getAttribute('aria-label'), 'More for Robot build');
     });
 
@@ -151,6 +154,84 @@ describe('project tiles', () => {
         assert.equal(doc.getElementById('storyboards-empty').hidden, false);
         assert.equal(doc.getElementById('chooser-layout').hidden, true);
         assert.match(doc.querySelector('#storyboards-empty .btn-primary').textContent, /New project/);
+    });
+});
+
+describe('video attributes', () => {
+    const PICO = { ...OWNED, video_format: 'tutorial', series: 'Pico', tags: ['micropython', 'robots'],
+        target_seconds: 480, hook_style: 'Result first', target_publish_date: '2026-12-20' };
+    const ARDUINO = { ...OWNED, id: 3, title: 'Arduino', video_format: 'review', series: 'Arduino', tags: ['robots'] };
+
+    test('the dialog shows the attributes and sends them back', async () => {
+        const { window, doc, requests } = await loadChooser([PICO]);
+        window.editStoryboardModal(1);
+        const form = doc.getElementById('edit-project-form');
+        assert.equal(form.elements.video_format.value, 'tutorial');
+        assert.equal(form.elements.tags.value, 'micropython, robots');
+        assert.equal(form.elements.target_length.value, '8:00');
+        assert.equal(form.elements.target_publish_date.value, '2026-12-20');
+        form.elements.tags.value = 'pico, , servo ';
+        form.elements.target_length.value = '10:30';
+        form.elements.series.value = '';
+        await form.onsubmit(new window.Event('submit'));
+        const body = requests.at(-1)[2];
+        assert.deepEqual(body.tags, ['pico', 'servo']);
+        assert.equal(body.target_seconds, 630);
+        assert.equal(body.series, null);
+        assert.equal(body.hook_style, 'Result first');
+    });
+
+    test('a length that is not minutes:seconds is refused before saving', async () => {
+        const { window, doc, requests } = await loadChooser([PICO]);
+        window.editStoryboardModal(1);
+        const form = doc.getElementById('edit-project-form');
+        form.elements.target_length.value = 'eight minutes';
+        await form.onsubmit(new window.Event('submit'));
+        assert.match(doc.getElementById('edit-project-error').textContent, /minutes:seconds/);
+        assert.ok(!requests.some(([method]) => method === 'PUT'));
+    });
+
+    test('target lengths parse as minutes or minutes:seconds', async () => {
+        const { window } = await loadChooser([]);
+        assert.equal(window.parseTargetLength(''), null);
+        assert.equal(window.parseTargetLength('8'), 480);
+        assert.equal(window.parseTargetLength(' 1:05 '), 65);
+        assert.throws(() => window.parseTargetLength('1:75'));
+        assert.throws(() => window.parseTargetLength('0'));
+    });
+
+    test('a tile shows format, series, plan and topic tags', async () => {
+        const { doc } = await loadChooser([PICO]);
+        const tile = card(doc, 1);
+        assert.deepEqual([...tile.querySelectorAll('.project-tile-tags .project-tile-tag')].map(t => t.textContent), ['Tutorial', 'Pico']);
+        assert.deepEqual([...tile.querySelectorAll('.project-topic')].map(t => t.textContent), ['micropython', 'robots']);
+        assert.match(tile.textContent, /8m 0s planned, publish by Dec 20, 2026/);
+    });
+
+    test('filters offer only what is used and narrow the tiles', async () => {
+        const { window, doc } = await loadChooser([PICO, ARDUINO, SHARED]);
+        assert.equal(doc.getElementById('project-filters').hidden, false);
+        const options = (id) => [...doc.getElementById(id).options].map(o => o.textContent);
+        assert.deepEqual(options('filter-format'), ['All formats', 'Review', 'Tutorial']);
+        assert.deepEqual(options('filter-tag'), ['All tags', 'micropython', 'robots']);
+
+        window.setProjectFilter('tag', 'robots');
+        assert.ok(card(doc, 1) && card(doc, 3));
+        assert.equal(card(doc, 2), null);
+        window.setProjectFilter('format', 'review');
+        assert.equal(card(doc, 1), null);
+        window.setProjectFilter('series', 'Pico');
+        assert.equal(doc.getElementById('filter-empty').hidden, false);
+    });
+
+    test('filters stay hidden while no project has attributes', async () => {
+        const { doc } = await loadChooser();
+        assert.equal(doc.getElementById('project-filters').hidden, true);
+    });
+
+    test('the series field suggests series already in use', async () => {
+        const { doc } = await loadChooser([PICO, ARDUINO]);
+        assert.deepEqual([...doc.querySelectorAll('#project-series-options option')].map(o => o.value), ['Arduino', 'Pico']);
     });
 });
 

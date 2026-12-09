@@ -8,10 +8,11 @@ caller's own bearer token on each request).
 import base64
 import logging
 from pathlib import Path
-from typing import Any, Callable, Dict, Literal, Optional
+from typing import Any, Callable, Dict, List, Literal, Optional
 
 from mcp.server.mcpserver import Context, MCPServer
 
+from app.api.storyboard_schemas import VideoFormat
 from app.mcp_server.api import FilmColabAPI
 
 logger = logging.getLogger(__name__)
@@ -47,28 +48,48 @@ def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServe
     # ---- storyboards ----
 
     @server.tool()
-    async def list_storyboards(ctx: Context, include_archived: bool = False, page: int = 1) -> dict:
-        """List the storyboards you own or collaborate on (20 per page)."""
-        return await api_for(ctx).get("/storyboards", include_archived=include_archived, page=page)
+    async def list_storyboards(ctx: Context, include_archived: bool = False, page: int = 1,
+                               video_format: Optional[VideoFormat] = None, series: Optional[str] = None) -> dict:
+        """List the storyboards you own or collaborate on (20 per page), optionally of one format or series."""
+        return await api_for(ctx).get("/storyboards", **_fields(
+            include_archived=include_archived, page=page, video_format=video_format, series=series))
 
     @server.tool()
     async def get_storyboard(ctx: Context, storyboard_id: int) -> dict:
-        """A storyboard's title, description, notes and settings."""
+        """A storyboard's title, description, notes, settings and video attributes (format, series, tags...)."""
         return await api_for(ctx).get(f"/storyboards/{storyboard_id}")
 
     @server.tool()
     async def create_storyboard(ctx: Context, title: str, description: Optional[str] = None,
-                                notes: Optional[str] = None) -> dict:
-        """Create a storyboard. Account plans limit how many you can have."""
-        return await api_for(ctx).post("/storyboards", _fields(title=title, description=description, notes=notes))
+                                notes: Optional[str] = None, video_format: Optional[VideoFormat] = None,
+                                series: Optional[str] = None, tags: Optional[List[str]] = None,
+                                target_seconds: Optional[int] = None, hook_style: Optional[str] = None,
+                                target_publish_date: Optional[str] = None) -> dict:
+        """
+        Create a storyboard. Account plans limit how many you can have. The
+        video attributes say what kind of video it is: target_seconds is the
+        planned length, hook_style how it opens (for example "question",
+        "demo first", "result first"), target_publish_date is YYYY-MM-DD.
+        """
+        return await api_for(ctx).post("/storyboards", _fields(
+            title=title, description=description, notes=notes, video_format=video_format, series=series,
+            tags=tags, target_seconds=target_seconds, hook_style=hook_style,
+            target_publish_date=target_publish_date))
 
     @server.tool()
     async def update_storyboard(ctx: Context, storyboard_id: int, title: Optional[str] = None,
-                                description: Optional[str] = None, notes: Optional[str] = None) -> dict:
-        """Change a storyboard's title, description or notes; omitted fields are kept."""
-        return await api_for(ctx).put(
-            f"/storyboards/{storyboard_id}", _fields(title=title, description=description, notes=notes)
-        )
+                                description: Optional[str] = None, notes: Optional[str] = None,
+                                video_format: Optional[VideoFormat] = None, series: Optional[str] = None,
+                                tags: Optional[List[str]] = None, target_seconds: Optional[int] = None,
+                                hook_style: Optional[str] = None, target_publish_date: Optional[str] = None) -> dict:
+        """
+        Change a storyboard's title, description, notes or video attributes;
+        omitted fields are kept. tags replaces the whole list.
+        """
+        return await api_for(ctx).put(f"/storyboards/{storyboard_id}", _fields(
+            title=title, description=description, notes=notes, video_format=video_format, series=series,
+            tags=tags, target_seconds=target_seconds, hook_style=hook_style,
+            target_publish_date=target_publish_date))
 
     # ---- script ----
 
