@@ -238,3 +238,17 @@ def test_actor_name_prefers_the_token_name(test_user):
     assert wf.actor_name(test_user) == test_user.username
     test_user.api_token_name = "Claude Code"
     assert wf.actor_name(test_user) == "Claude Code"
+
+
+def test_include_hidden_lists_the_agent_steps(client, auth_headers, project):
+    listed = client.get(f"/api/storyboards/{project['id']}/steps?include_hidden=true", headers=auth_headers).json()
+    assert len(listed["steps"]) == len(wf.DEFAULT_STEPS) and listed["agent_steps_hidden"] == 0
+
+
+def test_a_step_finished_with_a_token_is_credited_to_its_name(client, auth_headers, project):
+    token = client.post("/api/auth/tokens", headers=auth_headers, json={"name": "Claude Code"}).json()["token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    target = step(client, headers, project["id"], "finish_script")
+    done = client.put(f"/api/storyboards/{project['id']}/steps/{target['id']}", headers=headers,
+                      json={"status": "done"}).json()
+    assert done["done_by"] == "Claude Code"

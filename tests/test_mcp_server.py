@@ -95,6 +95,48 @@ def call_error(token, name, **arguments) -> str:
     return result.content[0].text
 
 
+class TestWorkflowTools:
+    """Issue #200: an agent reports where a video is in the workflow."""
+
+    def test_stage_steps_and_shot_status(self, token, storyboard, client, auth_headers):
+        sid = storyboard["id"]
+        moved = call(token, "set_stage", storyboard_id=sid, stage="shoot")
+        assert moved["stage"] == "shoot"
+        started = call(token, "update_step", storyboard_id=sid, step="draft_script", status="running")
+        assert started["status"] == "running" and started["kind"] == "agent"
+        done = call(token, "update_step", storyboard_id=sid, step=str(started["id"]), status="done",
+                    output_url=f"/storyboards/{sid}", note="First draft")
+        # Credited to the token's name, not the person's
+        assert done["done_by"] == "MCP" and done["note"] == "First draft"
+        workflow = call(token, "get_workflow", storyboard_id=sid)
+        assert workflow["stage"] == "shoot"
+        assert [(c["from_stage"], c["to_stage"]) for c in workflow["stage_history"]] == [(None, "script"), ("script", "shoot")]
+        assert any(s["key"] == "research" for s in workflow["steps"])  # agent steps included
+        # Now an agent has run, the map shows the agent steps too
+        assert client.get(f"/api/storyboards/{sid}/steps", headers=auth_headers).json()["agent_steps_hidden"] == 0
+        assert len(call(token, "list_steps", storyboard_id=sid)["steps"]) == workflow["total"]
+
+        call(token, "set_script", storyboard_id=sid, markdown=SCRIPT)
+        shot = call(token, "list_cards", storyboard_id=sid)["scenes"][0]["shots"][0]
+        marked = call(token, "set_shot_status", storyboard_id=sid, card_id=shot["id"], status="filmed", note="Take 2")
+        assert marked["shot_status"] == "filmed" and marked["shoot_note"] == "Take 2"
+
+    def test_unknown_step_lists_the_keys(self, token, storyboard):
+        message = call_error(token, "update_step", storyboard_id=storyboard["id"], step="dance", status="done")
+        assert 'No step "dance"' in message and "draft_script" in message
+
+    def test_bad_stage_and_viewer_token(self, token, storyboard, client, db, premium_user, premium_auth_headers):
+        assert call_error(token, "set_stage", storyboard_id=storyboard["id"], stage="party")
+        from app.models import CollaborationRole, StoryboardCollaborator
+        db.add(StoryboardCollaborator(storyboard_id=storyboard["id"], user_id=premium_user.id,
+                                      role=CollaborationRole.VIEWER))
+        db.commit()
+        viewer = client.post("/api/auth/tokens", headers=premium_auth_headers, json={"name": "Viewer bot"}).json()["token"]
+        assert call(viewer, "get_workflow", storyboard_id=storyboard["id"])["stage"] == "script"
+        assert "403" in call_error(viewer, "set_stage", storyboard_id=storyboard["id"], stage="edit")
+        assert "403" in call_error(viewer, "update_step", storyboard_id=storyboard["id"], step="edit", status="done")
+
+
 class TestStoryboardTools:
     def test_create_list_get_update(self, token):
         created = call(token, "create_storyboard", title="Pilot", description="Ep 1")

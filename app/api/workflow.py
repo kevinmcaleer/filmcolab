@@ -63,11 +63,11 @@ async def reset_template(current_user: User = Depends(get_current_user), db: Ses
     return {"steps": wf.DEFAULT_STEPS, "is_default": True}
 
 
-def step_list(storyboard, db: Session) -> dict:
+def step_list(storyboard, db: Session, include_hidden: bool = False) -> dict:
     steps = wf.ensure_project_steps(storyboard, db)
     wf.check_auto_steps(storyboard, steps, db)
     db.commit()
-    shown = wf.visible_steps(steps)
+    shown = steps if include_hidden else wf.visible_steps(steps)
     return {
         "steps": [StepResponse.model_validate(step) for step in shown],
         "done": sum(step.status in wf.FINISHED_STATUSES for step in shown),
@@ -77,11 +77,15 @@ def step_list(storyboard, db: Session) -> dict:
 
 
 @router.get("/storyboards/{storyboard_id}/steps", response_model=StepListResponse)
-async def list_steps(storyboard_id: int, current_user: User = Depends(get_current_user),
-                     db: Session = Depends(get_db)):
-    """The project's workflow steps in order. Steps whose condition already holds are completed first."""
+async def list_steps(storyboard_id: int, include_hidden: bool = False,
+                     current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """
+    The project's workflow steps in order. Steps whose condition already holds
+    are completed first. include_hidden adds the agent steps the map hides
+    until an agent has run, so an agent can start the first one.
+    """
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
-    return step_list(storyboard, db)
+    return step_list(storyboard, db, include_hidden)
 
 
 @router.put("/storyboards/{storyboard_id}/steps/{step_id}", response_model=StepResponse)

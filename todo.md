@@ -150,7 +150,7 @@
 - [x] #197 Shoot and Learn stages and a workflow board
 - [x] #198 Workflow map per video from an editable template
 - [x] #199 Shot status and a phone shoot list
-- [ ] #200 MCP tools for stage, steps and shot status
+- [x] #200 MCP tools for stage, steps and shot status
 - [x] #201 Link published YouTube videos to a project
 - [ ] #202 Connect a YouTube channel read-only and suggest matches
 - [ ] #203 Daily video stats, manual or CSV entry for impressions and click-through rate
