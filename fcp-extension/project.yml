@@ -5,6 +5,10 @@ options:
   deploymentTarget:
     macOS: "13.0"
   createIntermediateGroups: true
+include:
+  # Links Apple's Workflow Extensions SDK when WITH_PRO_EXTENSION=YES; see README.md.
+  - path: pro-extension.yml
+    enable: ${WITH_PRO_EXTENSION}
 settings:
   base:
     MARKETING_VERSION: "0.1.0"
