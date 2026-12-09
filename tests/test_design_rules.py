@@ -25,9 +25,7 @@ LITERAL_COLOUR = re.compile(
 INLINE_STYLE = re.compile(r"\bstyle\s*=\s*[\"']")
 
 # Literal colours still in each stylesheet. Lower these as files move onto the tokens.
-COLOUR_ALLOWANCE = {
-    "teleprompter.css": 53,
-}
+COLOUR_ALLOWANCE = {}
 
 # Inline style attributes still in each template. The email is sent as one
 # self-contained file, so its styles stay inline.
@@ -185,8 +183,7 @@ RETIRED_BUTTON = re.compile(
     r"\bbtn-(?:outline-)?(?:secondary|success|warning|info|dark)\b|\bbtn-outline-(?:primary|light)\b|\bbtn-(?:sm|lg)\b"
 )
 ICON_ONLY = re.compile(r"<(button|a)\b([^>]*)>\s*<i class=\"bi[^\"]*\"></i>\s*</\1>")
-# The teleprompter has its own controls until #191.
-BUTTON_RULES_EXEMPT = {"teleprompter.html", "teleprompter.js"}
+BUTTON_RULES_EXEMPT = set()
 
 
 def markup_files():
@@ -297,9 +294,24 @@ def test_account_menu_offers_light_dark_and_system():
     assert re.findall(r'data-theme-choice="(\w+)"', html) == ["light", "dark", "system"]
 
 
-def test_teleprompter_keeps_its_own_dark_surface():
+def test_teleprompter_is_always_dark():
     html = (TEMPLATES / "teleprompter.html").read_text(encoding="utf-8")
-    assert "theme.js" not in html and "data-theme" not in html
+    assert "theme.js" not in html
+    assert '<html lang="en" data-theme="dark" data-bs-theme="dark">' in html
+    css = (STATIC / "css" / "teleprompter.css").read_text(encoding="utf-8")
+    assert "background: var(--fc-color-prompter-bg)" in css
+
+
+def test_teleprompter_has_one_bar_of_app_buttons_and_no_inline_handlers():
+    html = (TEMPLATES / "teleprompter.html").read_text(encoding="utf-8")
+    assert not re.search(r"\son[a-z]+=", html)
+    assert "btn-control" not in html and "shortcuts-hint" not in html
+    assert html.count("btn-primary") == 1
+    for toggle in ("btn-mirror", "btn-mirror-displays", "btn-display-mirror"):
+        assert re.search(rf'id="{toggle}" aria-pressed="(true|false)"', html)
+    # Tooltips name the key
+    for tip in ("Play (Space)", "Mirror this screen (M)", "Fullscreen (F)", "Exit (Esc)"):
+        assert f'title="{tip}"' in html
 
 
 # --- Dialogs (#184) ---------------------------------------------------------

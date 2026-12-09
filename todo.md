@@ -130,7 +130,7 @@
 - [x] #187 Scene colours from the tokens, calmer shot cards with a menu
 - [x] #233 Phones: the storyboard is a pull-up sheet that snaps to sizes (epic #227)
 - [x] #190 Account pages: one page pattern, errors under the field, plan cards, email from the tokens
-- [ ] #191 Teleprompter
+- [x] #191 Teleprompter: one control bar of app buttons, prompter tokens, shortcuts sheet, serif or sans
 - [ ] #192 Accessibility
 - [ ] #193 Component gallery and written rules
 
