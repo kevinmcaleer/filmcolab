@@ -35,8 +35,48 @@
 
     <ul class="cut-list" id="cut-list" aria-label="Cuts"></ul>
 </div>
+
+<!-- Share a cut with a client: review links (issue #237) -->
+<div class="modal fade" id="reviewLinksModal" tabindex="-1" aria-labelledby="reviewLinksModalLabel">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="reviewLinksModalLabel">Share for review</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="page-body">Anyone with a link can watch <strong id="review-links-cut"></strong> and leave notes after giving their name and email. They can't see anything else in the project.</p>
+                <ul class="review-link-list" id="review-link-list" aria-label="Review links"></ul>
+                <form id="review-link-form" class="review-link-form" novalidate>
+                    <h6 class="page-section-title">New link</h6>
+                    <div class="review-link-fields">
+                        <div class="form-field">
+                            <label for="review-link-label" class="form-label">Who it's for (optional)</label>
+                            <input type="text" class="form-control" id="review-link-label" name="label" maxlength="255" placeholder="Acme marketing">
+                        </div>
+                        <div class="form-field">
+                            <label for="review-link-expiry" class="form-label">Works for</label>
+                            <select class="form-select" id="review-link-expiry" name="expires_in_days">
+                                <option value="">Until you turn it off</option>
+                                <option value="7">7 days</option>
+                                <option value="30" selected>30 days</option>
+                                <option value="90">90 days</option>
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="review-link-password" class="form-label">Password (optional)</label>
+                            <input type="text" class="form-control" id="review-link-password" name="password" maxlength="128" autocomplete="off">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Make link</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
 <script src="{{ url_for('static', path='/js/cuts.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/review_links.js') }}?v={{ app_version }}"></script>
 {% endblock %}

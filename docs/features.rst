@@ -298,6 +298,15 @@ and reads the frame rate, length and start timecode. The cut shows its
 progress while this runs. Owners and editors upload, rename and delete cuts;
 viewers can watch them.
 
+To send a cut to a client, choose **Share for review** from the cut's menu.
+Each link can say who it is for, work for 7, 30 or 90 days or until you turn
+it off, and have a password. Copy it, or email it when the server can send
+mail. The dialog shows who has opened each link. A client opens the link,
+gives their name and email once (and the password, if there is one), and is
+remembered on that browser. They see only that cut, nothing else in the
+project. **Turn off** stops a link at once; anyone who opens it afterwards is
+told it was turned off.
+
 Placeholder Images
 ------------------
 

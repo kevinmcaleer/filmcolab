@@ -1,0 +1,36 @@
+/* A client's review page (issues #237–#239) */
+.review {
+    max-width: 1280px;
+    margin: 0 auto;
+}
+
+.review-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--fc-space-4) var(--fc-space-8);
+    margin-bottom: var(--fc-space-8);
+}
+
+.review-head .page-title {
+    margin: 0;
+}
+
+.review-who {
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
+}
+
+.review-video {
+    display: block;
+    width: 100%;
+    max-height: 75vh;
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-thumb-bg);
+}
+
+.review [hidden],
+.review-page [hidden] {
+    display: none;
+}

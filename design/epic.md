@@ -1186,3 +1186,26 @@ the video comes straight from the bucket.
 Owners and editors upload, rename and delete cuts; viewers can list and play
 them. The page is `/storyboards/{id}/cuts`, linked as **Cuts** on the
 project's bar.
+
+**Review links (#237).** A review link (`review_links`) opens one cut for
+people without an account. Its 43-character token is the credential, made
+the same way as account invitations in PR #140. Owners and editors make links
+from **Share for review** on a ready cut, with a label, an expiry (7, 30 or
+90 days, or none), and a password (bcrypt, like account passwords), and can
+copy, email (when SMTP is set) or turn off each one. Turning a link off keeps
+its notes.
+
+`/review/{token}` is the guest page. `GET /api/review/{token}` shows only the
+cut's title and whether a password is needed until the guest joins with
+`POST /api/review/{token}/join` (name, email, password). That makes or
+updates a `guest_reviewers` row for the link (one per email) and sets the
+`fc_review_{link id}` cookie (HttpOnly, SameSite=Lax, Secure on https) holding
+its session token. After that the same GET returns the cut with media URLs.
+`get_guest_reviewer` in `app/api/review_links.py` is the dependency for later
+guest endpoints. It answers 404 for an unknown token, 410 with a message for
+a turned-off or expired link, and 401 without the cookie. A guest has no
+login token, so every other API refuses them. Because the link is the
+credential, anyone with it who types a reviewer's email takes over that
+reviewer's session on that link. Guest endpoints are rate limited per client
+address in process memory (`app/services/rate_limit.py`): 120 a minute, and
+10 joins a minute against password guessing.

@@ -230,3 +230,37 @@ async def resend_verification_email(db: Session, user: User) -> tuple[bool, str]
         return True, "Verification email sent"
     else:
         return False, "Failed to send verification email"
+
+
+def render_review_link_email(
+    cut_title: str, sender: str, review_url: str, message: str = "",
+    expires: str = "", has_password: bool = False,
+) -> str:
+    """The review link email's HTML (issue #237). Autoescaped: titles, names and the message are user text."""
+    template_dir = Path(__file__).parent.parent / "templates" / "email"
+    env = Environment(loader=FileSystemLoader(template_dir), autoescape=True)
+    return env.get_template("review_link.html").render(
+        app_name=settings.APP_NAME,
+        cut_title=cut_title,
+        sender=sender,
+        review_url=review_url,
+        message=message,
+        expires=expires,
+        has_password=has_password,
+        **email_theme(),
+    )
+
+
+async def send_review_link_email(email: str, subject: str, html: str) -> bool:  # pragma: no cover - needs SMTP
+    """Send a review link to a client. Returns True when it was sent."""
+    if not is_email_configured():
+        logger.warning("Email not configured, skipping review link email")
+        return False
+    message = MessageSchema(subject=subject, recipients=[email], body=html, subtype=MessageType.html)
+    try:
+        await FastMail(email_conf).send_message(message)
+        logger.info("Review link email sent")
+        return True
+    except Exception as error:  # noqa: BLE001
+        logger.error("Failed to send review link email: %s", error)
+        return False

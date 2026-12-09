@@ -458,3 +458,37 @@ Enum cutstatus {
   READY
   FAILED
 }
+
+// Review links (issue #237): a guest link to one cut
+Table review_links {
+  id integer [primary key, increment]
+  cut_id integer [ref: > cuts.id, not null, note: 'Deleted with the cut']
+  token varchar(64) [unique, not null, note: 'The credential in /review/{token}']
+  label varchar(255) [not null, default: '', note: 'Who it is for, as the editor sees it']
+  password_hash varchar(255) [note: 'bcrypt; null for no password']
+  created_by integer [ref: > users.id]
+  created_at timestamp [default: `now()`]
+  expires_at timestamp [note: 'Null for no expiry']
+  revoked_at timestamp [note: 'Set when turned off']
+
+  Indexes {
+    cut_id
+    token [unique]
+  }
+}
+
+// Guest reviewers (issue #237): who opened a review link
+Table guest_reviewers {
+  id integer [primary key, increment]
+  review_link_id integer [ref: > review_links.id, not null]
+  name varchar(100) [not null]
+  email varchar(255) [not null, note: 'Lower case; one reviewer per email per link']
+  session_token varchar(64) [unique, not null, note: 'In the fc_review_{link id} cookie']
+  created_at timestamp [default: `now()`]
+  last_seen_at timestamp [default: `now()`]
+
+  Indexes {
+    review_link_id
+    session_token [unique]
+  }
+}

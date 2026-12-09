@@ -110,3 +110,13 @@ async def cuts_page(request: Request, storyboard_id: int):
         "cuts.html",
         {"user": None, "storyboard_id": storyboard_id}
     )
+
+
+@router.get("/review/{token}", response_class=HTMLResponse)
+async def review_page(request: Request, token: str):
+    """A client's review page for one cut; no account needed (issue #237)."""
+    return templates.TemplateResponse(
+        request,
+        "review.html",
+        {"user": None, "review_token": token}
+    )

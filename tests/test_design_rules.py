@@ -35,7 +35,7 @@ INLINE_STYLE_ALLOWANCE = {
     "index.html": 3,
     "storyboard_detail.html": 14,
 }
-INLINE_STYLE_EXEMPT = {"email/verification.html"}
+INLINE_STYLE_EXEMPT = {"email/verification.html", "email/review_link.html"}
 
 # Text on its ground, as the tokens' usage notes pair them.
 TEXT_PAIRS = (

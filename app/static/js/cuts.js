@@ -212,9 +212,11 @@ function cutMenu(cut) {
             <i class="bi bi-three-dots" aria-hidden="true"></i>
         </button>
         <ul class="dropdown-menu dropdown-menu-end">
+            ${cut.status === 'ready' ? '<li><button class="dropdown-item" type="button" data-action="share"><i class="bi bi-link-45deg" aria-hidden="true"></i> Share for review</button></li>' : ''}
             <li><button class="dropdown-item" type="button" data-action="rename"><i class="bi bi-pencil" aria-hidden="true"></i> Rename</button></li>
             <li><button class="dropdown-item text-danger" type="button" data-action="delete"><i class="bi bi-trash" aria-hidden="true"></i> Delete</button></li>
         </ul>`;
+    menu.querySelector('[data-action="share"]')?.addEventListener('click', () => openReviewLinks(cut));
     menu.querySelector('[data-action="rename"]').addEventListener('click', () => renameCut(cut));
     menu.querySelector('[data-action="delete"]').addEventListener('click', () => deleteCut(cut));
     return menu;
