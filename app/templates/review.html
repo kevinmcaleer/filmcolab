@@ -5,6 +5,7 @@
 {% block body_attrs %} class="app-page review-page" data-review-token="{{ review_token }}"{% endblock %}
 
 {% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='/css/review_player.css') }}?v={{ app_version }}">
 <link rel="stylesheet" href="{{ url_for('static', path='/css/review.css') }}?v={{ app_version }}">
 {% endblock %}
 
@@ -24,7 +25,7 @@
 
     <!-- First visit: who is reviewing -->
     <div id="review-join" hidden>
-        <h1 class="page-title" id="review-join-title">Review</h1>
+        <h1 class="page-title review-join-title" id="review-join-title">Review</h1>
         <p class="page-body">You've been asked to review this cut. Give your name and email so the editor knows whose notes are whose.</p>
         <form id="review-join-form" class="page-panel" novalidate>
             <div class="form-field">
@@ -52,11 +53,13 @@
         <span class="review-who" id="review-who"></span>
     </div>
     <div class="review-stage" id="review-stage">
-        <video id="review-video" class="review-video" controls playsinline preload="metadata"></video>
+        <div id="review-player"></div>
+        <p class="review-keys">Space plays and pauses. J, K and L shuttle. Left and right arrows step one frame.</p>
     </div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
+<script src="{{ url_for('static', path='/js/review_player.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/review.js') }}?v={{ app_version }}"></script>
 {% endblock %}

@@ -190,10 +190,7 @@ function cutRow(cut) {
     const title = document.createElement(cut.status === 'ready' ? 'a' : 'span');
     title.className = 'cut-title';
     title.textContent = cut.title;
-    if (cut.status === 'ready') {
-        title.href = cut.proxy_url;
-        title.target = '_blank';
-    }
+    if (cut.status === 'ready') title.href = `/cuts/${cut.id}`;
     const status = document.createElement('div');
     status.className = `cut-status cut-status-${cut.status}`;
     status.textContent = cutStatusText(cut, cutUploads.get(cut.id));

@@ -1255,3 +1255,25 @@ credential, anyone with it who types a reviewer's email takes over that
 reviewer's session on that link. Guest endpoints are rate limited per client
 address in process memory (`app/services/rate_limit.py`): 120 a minute, and
 10 joins a minute against password guessing.
+
+**Review player (#238).** `app/static/js/review_player.js` is one module
+for the client page (`/review/{token}`) and the editor's cut page
+(`/cuts/{id}`, linked from each ready cut). `createReviewPlayer(container,
+cut)` builds the video, scrub bar and control bar from the cut's API
+response and returns an object with `frame`, `seekToFrame`, `pause`,
+`on('frame', fn)`, `scrubMarks` (a layer on the scrub bar for #239's notes)
+and `destroy`.
+
+Frames count from 0 at the start of the proxy, which has the source's frame
+rate, so frame N of the proxy is frame N of the original. The frame on
+screen is `floor(currentTime × fps)`, and seeking goes to the middle of a
+frame. Pausing settles on a whole frame. Timecode adds the file's start
+timecode and is drop-frame when that timecode has a ";" (2 frames a minute
+at 29.97, 4 at 59.94, none every tenth minute). Keys: Space play/pause, K
+pause, L forward and faster (1, 2, 4, 8×), J backwards and faster (browsers
+can't play backwards, so the player steps back on a timer with the sound
+off), Left/Right or , and . one frame, Shift with an arrow one second,
+Home/End, F full screen, M mute. Keys are ignored while typing in a field.
+Hovering the scrub bar with a mouse shows the filmstrip tile for that time
+(`floor(seconds / filmstrip_interval)`) and its timecode; on touch, dragging
+shows it. Below 768px buttons are 44px and the volume slider is hidden (#227).

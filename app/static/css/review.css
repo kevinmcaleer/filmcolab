@@ -22,15 +22,28 @@
     font-size: var(--fc-type-ui-size);
 }
 
-.review-video {
-    display: block;
-    width: 100%;
-    max-height: 75vh;
-    border-radius: var(--fc-radius-md);
-    background: var(--fc-color-thumb-bg);
+.review-keys {
+    margin: var(--fc-space-4) 0 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+@media (hover: none) {
+    .review-keys {
+        display: none;
+    }
 }
 
 .review [hidden],
 .review-page [hidden] {
     display: none;
+}
+
+.review-back {
+    margin: 0 0 var(--fc-space-4);
+    font-size: var(--fc-type-ui-size);
+}
+
+.review-join-title {
+    margin-bottom: var(--fc-space-8);
 }

@@ -47,11 +47,12 @@ function showReview(session) {
     startReviewPlayer(session);
 }
 
-// The plain player; issue #238 replaces this with the review player
+let reviewPlayer = null;
+
 function startReviewPlayer(session) {
-    const video = document.getElementById('review-video');
-    video.poster = session.cut.poster_url;
-    video.src = session.cut.proxy_url;
+    reviewPlayer?.destroy();
+    reviewPlayer = createReviewPlayer(document.getElementById('review-player'), session.cut);
+    return reviewPlayer;
 }
 
 function showSession(session) {
