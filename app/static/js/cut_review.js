@@ -3,6 +3,7 @@
 let cutReviewPlayer = null;
 let cutReviewNotes = null;
 let cutReviewChapters = null;
+let cutReviewWatch = null;
 
 // Notes as a project member; owners and editors can delete anyone's
 function memberNotesApi(cutId, role) {
@@ -11,6 +12,10 @@ function memberNotesApi(cutId, role) {
         create: (body) => apiRequest(`/api/cuts/${cutId}/notes`, { method: 'POST', body: JSON.stringify(body) }),
         remove: (id) => apiRequest(`/api/video-notes/${id}`, { method: 'DELETE' }),
         canDelete: () => role === 'owner' || role === 'editor',
+        reply: (id, content) => apiRequest(`/api/video-notes/${id}/replies`, { method: 'POST', body: JSON.stringify({ content }) }),
+        resolve: (id, resolution) => apiRequest(`/api/video-notes/${id}/resolve`, { method: 'POST', body: JSON.stringify({ resolution }) }),
+        reopen: (id) => apiRequest(`/api/video-notes/${id}/reopen`, { method: 'POST' }),
+        canResolve: () => role === 'owner' || role === 'editor',
     };
 }
 
@@ -50,6 +55,11 @@ async function initCutReview() {
         cutReviewChapters.load().catch((error) => showFlashMessage(`Couldn't load the scenes. ${error.message}`, 'danger')),
         cutReviewNotes.load(),
     ]);
+    cutReviewWatch?.close();
+    cutReviewWatch = watchNotes(
+        notesSocketUrl(`/ws/cuts/${cut.id}/notes?token=${encodeURIComponent(getAuthToken() || '')}`),
+        () => cutReviewNotes.load().catch(() => {}),
+    );
     return cutReviewPlayer;
 }
 

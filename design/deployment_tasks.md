@@ -117,3 +117,7 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
   cut). No new settings.
 - Migration `b4e6a8c0d2f1` adds `pos_x` and `pos_y` to `video_notes` (notes on
   the picture). No new settings.
+- Migration `c5f7b9d1e3a2` adds replies, status and client confirmation to
+  `video_notes` (#243). Live notes use new WebSocket paths `/ws/cuts/{id}/notes`
+  and `/ws/review/{token}/notes`: if a proxy only forwards `/ws/storyboard`,
+  forward all of `/ws/`.

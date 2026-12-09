@@ -92,8 +92,20 @@
     margin-left: auto;
 }
 
+.note-list-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--fc-space-4);
+    margin-top: var(--fc-space-4);
+}
+
+.note-filter {
+    width: auto;
+}
+
 .note-list-title {
-    margin: var(--fc-space-4) 0 0;
+    margin: 0;
     font-size: var(--fc-type-panel-title-size);
     font-weight: var(--fc-type-panel-title-weight);
 }
@@ -126,6 +138,7 @@
 
 .note-item {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     border: 1px solid var(--fc-color-line);
     border-left: 3px solid var(--note);
@@ -189,6 +202,86 @@
 .note-delete {
     padding: var(--fc-space-4);
     color: var(--fc-color-muted);
+}
+
+/* Status, replies and actions under a note (#243) */
+.note-item.is-resolved .note-text {
+    color: var(--fc-color-muted);
+}
+
+.note-status {
+    padding: 0 var(--fc-space-3);
+    border-radius: var(--fc-radius-pill);
+    background: var(--fc-color-hover);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+}
+
+.note-status-done {
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-ink);
+}
+
+.note-thread {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fc-space-2);
+    width: 100%;
+    padding: 0 var(--fc-space-6) var(--fc-space-3);
+}
+
+.note-thread:empty {
+    display: none;
+}
+
+.note-replies {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fc-space-2);
+    margin: 0;
+    padding: 0 0 0 var(--fc-space-4);
+    border-left: 2px solid var(--fc-color-line);
+    list-style: none;
+}
+
+.note-reply {
+    display: flex;
+    align-items: flex-start;
+    font-size: var(--fc-type-small-size);
+}
+
+.note-reply-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.note-reply .note-delete {
+    padding: 0 var(--fc-space-2);
+}
+
+.note-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-4);
+}
+
+.note-action {
+    padding: 0;
+    font-size: var(--fc-type-small-size);
+}
+
+.note-reply-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fc-space-2);
+}
+
+.note-reply-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--fc-space-2);
 }
 
 /* Marks on the player's scrub bar */

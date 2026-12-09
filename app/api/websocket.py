@@ -3,14 +3,16 @@ WebSocket endpoint for real-time storyboard collaboration.
 """
 import logging
 from typing import Optional, Tuple
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query
+from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect, Query
 from sqlalchemy.orm import Session
 
-from app.models import SessionLocal, User, Storyboard
+from app.models import Cut, SessionLocal, User, Storyboard
 from app.services.auth import decode_access_token, is_scoped_token, token_can_read_teleprompter
 from app.services.api_tokens import is_api_token, user_for_api_token
 from app.services.websocket_manager import manager, teleprompter_manager
 from app.api.storyboards import get_storyboard_role
+from app.api.review_links import open_link, reviewer_from_cookie
+from app.services.notes_live import notes_rooms
 
 logger = logging.getLogger(__name__)
 
@@ -267,3 +269,63 @@ async def clear_cue_if_closed(storyboard_id: int):
     """Tell the storyboard editor to drop its marker once no teleprompter is open."""
     if teleprompter_manager.get_connection_count(storyboard_id) == 0:
         await manager.broadcast(storyboard_id, {"type": "teleprompter_cue", "cue": None})
+
+
+# --- Live notes on a cut (#243) -------------------------------------------------
+
+async def stay_in_notes_room(websocket: WebSocket, cut_id: int) -> None:
+    """Hold a socket in a cut's notes room until it closes; answer pings."""
+    notes_rooms.join(cut_id, websocket)
+    try:
+        while True:
+            data = await websocket.receive_json()
+            if data.get("type") == "ping":
+                await websocket.send_json({"type": "pong"})
+    except WebSocketDisconnect:
+        pass
+    except Exception as error:
+        logger.info(f"Notes socket on cut {cut_id} closed: {error}")
+    finally:
+        notes_rooms.leave(cut_id, websocket)
+
+
+@router.websocket("/ws/cuts/{cut_id}/notes")
+async def member_notes_socket(websocket: WebSocket, cut_id: int, token: str = Query(...)):
+    """
+    Live notes for project members: sends ``{"type": "notes_changed"}``
+    whenever a note, reply or status on the cut changes.
+    """
+    await websocket.accept()
+    db = SessionLocal()
+    try:
+        cut = db.get(Cut, cut_id)
+        if cut is None:
+            await websocket.close(code=4004, reason="Cut not found")
+            return
+        _, refusal = check_socket_access(token, cut.storyboard_id, db)
+        if refusal:
+            await websocket.close(code=refusal[0], reason=refusal[1])
+            return
+    finally:
+        db.close()
+    await stay_in_notes_room(websocket, cut_id)
+
+
+@router.websocket("/ws/review/{token}/notes")
+async def guest_notes_socket(websocket: WebSocket, token: str):
+    """Live notes for a client on a review link, signed in by their link cookie."""
+    await websocket.accept()
+    db = SessionLocal()
+    try:
+        try:
+            link = open_link(token, db)
+        except HTTPException:
+            await websocket.close(code=4004, reason="This review link can't be opened")
+            return
+        if reviewer_from_cookie(link, websocket, db) is None:
+            await websocket.close(code=4001, reason="Join the review first")
+            return
+        cut_id = link.cut_id
+    finally:
+        db.close()
+    await stay_in_notes_room(websocket, cut_id)
