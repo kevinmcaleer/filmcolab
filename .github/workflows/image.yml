@@ -14,10 +14,13 @@ permissions:
   contents: read
   packages: write
 
-# A newer merge replaces a build still running: only the latest main is worth shipping.
+# One build at a time. A build that has started always finishes, and while it runs only the newest
+# merge waits (older waiting ones are dropped). Cancelling a running build meant that, on a night of
+# merges, every build was cancelled by the next one and the server never got a new image: the
+# arm64 half runs under emulation and takes several minutes when the dependencies change.
 concurrency:
   group: main-image
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   image:
