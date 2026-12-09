@@ -2,8 +2,11 @@
 Card schemas for API validation.
 """
 from datetime import datetime
-from typing import Optional, List
+from typing import Literal, Optional, List
 from pydantic import BaseModel, Field
+
+# Where a shot is: planned, filmed, then edited (issue #199)
+ShotStatus = Literal["planned", "filmed", "edited"]
 
 from app.services.placeholder_layers import PlaceholderConfig
 
@@ -36,6 +39,9 @@ class CardUpdate(BaseModel):
     dialogue: Optional[str] = None
     # Send null to go back to the picture drawn from camera_direction
     placeholder_config: Optional[PlaceholderConfig] = None
+    shot_status: Optional[ShotStatus] = None
+    # Sent fields are set, so null clears the note
+    shoot_note: Optional[str] = Field(None, max_length=2000)
 
 
 class CardReorder(BaseModel):
@@ -55,6 +61,8 @@ class CardResponse(CardBase):
     position: int
     created_at: datetime
     updated_at: datetime
+    shot_status: str = "planned"
+    shoot_note: Optional[str] = None
     
     class Config:
         from_attributes = True

@@ -1522,6 +1522,37 @@ are draggable (HTML5 drag and drop onto a column) and have a **Move to** menu
 listing the other stages; a move updates the board at once and goes back with
 a message if the API refuses. Filters: folder (with nested folders, and
 Shared with me), format, series. Below 768px the columns stack into a list and
-empty stages are hidden. Progress shows shots only until shot status (#199)
-and workflow steps (#198) exist.
+empty stages are hidden. Progress shows shots and running time, or "n of m
+shots filmed" once shot status (#199) has any filmed.
+
+## Shot status and the shoot list (issue #199)
+
+**Status.** `cards.shot_status` (`planned`, `filmed`, `edited`; not null,
+default `planned`) and `cards.shoot_note` (text, up to 2000 characters),
+migration `f4c1e8b6a2d9`. `PUT /api/storyboards/{id}/cards/{card_id}` takes
+both; an empty note is stored as null. Both are in `CardResponse`, the
+hierarchy response and the `card_updated` WebSocket message. The project list
+adds `shots_filmed` and `shots_edited` (edited counts as filmed).
+
+**Project page.** A filmed or edited shot gets a small badge on its card (the
+note is its tooltip); the card menu has **Mark as ...** for the other two
+statuses. Scene markers add "· 2 of 3 filmed" and the status bar adds
+", 1 of 3 filmed" once anything is filmed. The **...** menu links to the shoot
+list.
+
+**Shoot list.** `/storyboards/{id}/shoot` (`shoot.html`, `shoot.js`,
+`shoot.css`), built for a phone on set: every shot numbered scene.shot, with
+its camera direction, length, script lines, cast and props (from the shot
+list API). One 44px tap target toggles planned and filmed; a note field per
+shot saves on change. Group by scene or by location (the place in the scene
+heading, so INT. WORKSHOP - DAY and - NIGHT share one group); hide filmed.
+Both choices are kept under `filmcolab.shoot`. Saves are optimistic and go
+back with a message on failure. Other people's changes arrive over the
+WebSocket and reload the list, waiting while a note is being typed. Viewers
+can read but not mark.
+
+**Exports.** FCPXML: a planned shot keeps a plain marker; a filmed shot's
+marker is an open to-do (`completed="0"`), an edited one a done to-do
+(`completed="1"`), with the note. The shot list (JSON, HTML, CSV) gains a
+Status column and the note.
 

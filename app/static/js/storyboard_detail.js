@@ -32,6 +32,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     const companionLink = document.getElementById('companion-link');
     if (companionLink) companionLink.href = `/storyboards/${storyboardId}/companion`;
+    const shootLink = document.getElementById('shoot-link');
+    if (shootLink) shootLink.href = `/storyboards/${storyboardId}/shoot`;
     // On this page the brand leads back to the list of projects
     document.querySelector('.navbar-brand')?.setAttribute('href', '/storyboards');
     restoreWorkspacePrefs();
@@ -198,7 +200,7 @@ function createSceneMarkerElement(scene, number) {
 
     marker.innerHTML = `
         <span class="scene-marker-label" title="${escapeHtml(scene.title)}" onclick="editSceneTitle(${scene.id})">
-            ${number}. ${escapeHtml(scene.title)}
+            ${number}. ${escapeHtml(scene.title)}${filmedProgress(scene.shots || []) ? ` · ${filmedProgress(scene.shots || [])}` : ''}
         </span>
         <div class="scene-marker-line" onclick="scrollMarkdownToScene(${scene.id})" title="Show this scene in the script"></div>
         <div class="scene-marker-actions">
@@ -233,7 +235,7 @@ function createShotCardHTML(shot, number) {
                 ${shotMenuHTML(shot)}
             </div>
             <div class="shot-card-content">${contentPreview || '&nbsp;'}</div>
-            <div class="shot-card-meta">${shotDurationHTML(shot)}</div>
+            <div class="shot-card-meta">${shotDurationHTML(shot)}${shotStatusBadgeHTML(shot)}</div>
             <div class="shot-card-insert shot-card-insert-right" onclick="event.stopPropagation(); addShotToScene(${sceneId})" title="Insert shot after">
                 <i class="bi bi-plus"></i>
             </div>
@@ -256,9 +258,51 @@ function shotMenuHTML(shot) {
                 ${item(`editCard(${shot.id})`, 'bi-pencil', 'Edit')}
                 ${item(`editCardThumbnail(${shot.id})`, 'bi-image', 'Edit thumbnail')}
                 <li><hr class="dropdown-divider"></li>
+                ${SHOT_STATUSES.filter(([status]) => status !== (shot.shot_status || 'planned')).map(([status, , action]) =>
+                    item(`setShotStatus(${shot.id}, '${status}')`, SHOT_STATUS_ICONS[status], action)).join('')}
+                <li><hr class="dropdown-divider"></li>
                 ${item(`deleteCardDirect(${shot.id})`, 'bi-trash', 'Delete', ' text-danger')}
             </ul>
         </div>`;
+}
+
+// Shot status (issue #199): [status, badge, menu action]
+const SHOT_STATUSES = [
+    ['planned', 'Planned', 'Mark as planned'],
+    ['filmed', 'Filmed', 'Mark as filmed'],
+    ['edited', 'Edited', 'Mark as edited'],
+];
+const SHOT_STATUS_ICONS = { planned: 'bi-circle', filmed: 'bi-camera-video', edited: 'bi-check2-circle' };
+
+// A small badge once a shot is filmed or edited; planned shots have none
+function shotStatusBadgeHTML(shot) {
+    const status = shot.shot_status || 'planned';
+    if (status === 'planned') return '';
+    const label = SHOT_STATUSES.find(([s]) => s === status)[1];
+    const note = shot.shoot_note ? ` title="${escapeHtml(shot.shoot_note)}"` : '';
+    return `<span class="shot-status-badge is-${status}"${note}><i class="bi ${SHOT_STATUS_ICONS[status]}" aria-hidden="true"></i> ${label}</span>`;
+}
+
+// How many of these shots are filmed (edited counts as filmed)
+function filmedCount(shots) {
+    return shots.filter(shot => ['filmed', 'edited'].includes(shot.shot_status)).length;
+}
+
+// "2 of 3 filmed", or '' while nothing is filmed
+function filmedProgress(shots) {
+    const filmed = filmedCount(shots);
+    return filmed ? `${filmed} of ${shots.length} filmed` : '';
+}
+
+async function setShotStatus(cardId, status) {
+    try {
+        await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}`, {
+            method: 'PUT', body: JSON.stringify({ shot_status: status }),
+        });
+        await loadCards();
+    } catch (error) {
+        showFlashMessage(`Couldn't change the shot. ${error.message}`, 'danger');
+    }
 }
 
 // The card footer shows only the shot's length. A shot with no duration shows
@@ -931,7 +975,8 @@ function updateStatusBar(warnings, errors) {
         // Show scene/shot counts as default info
         const sceneCount = scenes ? scenes.length : 0;
         const shotCount = scenes ? scenes.reduce((sum, s) => sum + (s.shots || []).length, 0) : 0;
-        text.innerHTML = `${sceneCount} scene${sceneCount !== 1 ? 's' : ''}, ${shotCount} shot${shotCount !== 1 ? 's' : ''}`;
+        const progress = filmedProgress((scenes || []).flatMap(s => s.shots || []));
+        text.innerHTML = `${sceneCount} scene${sceneCount !== 1 ? 's' : ''}, ${shotCount} shot${shotCount !== 1 ? 's' : ''}${progress ? `, ${progress}` : ''}`;
     }
 }
 

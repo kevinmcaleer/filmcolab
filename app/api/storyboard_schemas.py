@@ -113,6 +113,9 @@ class StoryboardResponse(StoryboardBase):
     edited_at: Optional[datetime] = None
     # The project's main published video, for the tile (only the list fills it in)
     main_video: Optional[TileVideo] = None
+    # Shots filmed (filmed or edited) and shots edited, for progress (only the list fills these in)
+    shots_filmed: Optional[int] = None
+    shots_edited: Optional[int] = None
 
     class Config:
         from_attributes = True

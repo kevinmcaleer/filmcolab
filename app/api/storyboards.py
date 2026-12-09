@@ -134,7 +134,8 @@ def add_tile_summaries(responses: List[StoryboardResponse], db: Session) -> None
     if not by_id:
         return
     cards = db.query(
-        Card.id, Card.storyboard_id, Card.card_type, Card.parent_card_id, Card.duration, Card.updated_at
+        Card.id, Card.storyboard_id, Card.card_type, Card.parent_card_id, Card.duration, Card.updated_at,
+        Card.shot_status
     ).filter(Card.storyboard_id.in_(by_id)).order_by(Card.storyboard_id, Card.position).all()
 
     scene_shots = {storyboard_id: {} for storyboard_id in by_id}
@@ -143,6 +144,8 @@ def add_tile_summaries(responses: List[StoryboardResponse], db: Session) -> None
             scene_shots[card.storyboard_id][card.id] = 0
     for response in responses:
         response.duration_seconds = 0
+        response.shots_filmed = 0
+        response.shots_edited = 0
         response.edited_at = response.updated_at
     for card in cards:
         response = by_id[card.storyboard_id]
@@ -151,6 +154,10 @@ def add_tile_summaries(responses: List[StoryboardResponse], db: Session) -> None
         if card.card_type != CardType.SHOT:
             continue
         response.duration_seconds += card.duration or DEFAULT_SHOT_SECONDS
+        if card.shot_status in ("filmed", "edited"):
+            response.shots_filmed += 1
+        if card.shot_status == "edited":
+            response.shots_edited += 1
         scenes = scene_shots[card.storyboard_id]
         if card.parent_card_id in scenes:
             scenes[card.parent_card_id] += 1

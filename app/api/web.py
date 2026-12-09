@@ -156,3 +156,9 @@ async def companion(request: Request, storyboard_id: int):
 async def workflow(request: Request):
     """The workflow board: every project in a column for its stage."""
     return templates.TemplateResponse(request, "workflow.html", {"user": None})
+
+
+@router.get("/storyboards/{storyboard_id}/shoot", response_class=HTMLResponse)
+async def shoot(request: Request, storyboard_id: int):
+    """The shoot list for a phone on set: tap a shot to mark it filmed."""
+    return templates.TemplateResponse(request, "shoot.html", {"user": None, "storyboard_id": storyboard_id})
