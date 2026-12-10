@@ -284,9 +284,16 @@ beside Final Cut Pro or an iPad on the desk.
   length; actual lengths will show once an edited timeline can be imported.
   Owners and editors change a shot's status (planned, filmed, edited) from
   the list.
-  **Comments** lists open comments, those quoting the current shot first.
-- It updates live as the project changes. Apart from adding notes it edits
-  nothing, so it suits viewers too.
+  **Comments** lists comments made at the playhead in time order, then
+  those quoting the current shot's script, then the rest. Owners and editors
+  type a comment and it is saved at the playhead: the shot, the time into
+  it and the time in the sequence. Click a comment's time to move there.
+  Anyone can reply or resolve. **Markers for Final Cut** turns the open
+  comments made at the playhead into an FCPXML file of to-do markers at
+  their times (inside Final Cut Pro the extension imports it). On the
+  project page these comments show their time and shot instead of a passage.
+- It updates live as the project changes, comments included. Apart from
+  notes, shot status and comments it edits nothing, so it suits viewers too.
 
 A ``// Note: ...`` line under a shot in the script is a production note: it
 stays with the shot (other ``//`` comments are dropped from the shot), does

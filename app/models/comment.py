@@ -8,7 +8,7 @@ passage again after the script changes. A comment with an empty quote is on
 the whole storyboard. Replies point at their thread's first comment with
 ``parent_id`` and share its pin.
 """
-from sqlalchemy import Column, Integer, String, DateTime, Text, ForeignKey
+from sqlalchemy import Column, Float, Integer, String, DateTime, Text, ForeignKey
 from sqlalchemy.orm import relationship, backref
 from sqlalchemy.sql import func
 
@@ -27,6 +27,12 @@ class Comment(Base):
     anchor_from = Column(Integer, nullable=False, default=0, server_default="0")
     anchor_to = Column(Integer, nullable=False, default=0, server_default="0")
     quote = Column(Text, nullable=False, default="", server_default="")
+    # A comment at a point of the edit (issue #211): the shot under the
+    # playhead, the offset into it, the playhead itself and the sequence name
+    card_id = Column(Integer, ForeignKey("cards.id", ondelete="SET NULL"), nullable=True, index=True)
+    offset_seconds = Column(Float, nullable=True)
+    sequence_seconds = Column(Float, nullable=True)
+    sequence_name = Column(String(255), nullable=True)
     resolved_at = Column(DateTime(timezone=True), nullable=True)
     resolved_by = Column(String(50), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

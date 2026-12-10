@@ -60,7 +60,9 @@ Comments
 ~~~~~~~~
 
 - **card_comments**: Per-card comments (threaded, pro feature)
-- **comments**: Storyboard comment threads, pinned to a passage of the script
+- **comments**: Storyboard comment threads, pinned to a passage of the script,
+  or made at the playhead in the edit companion (``card_id``,
+  ``offset_seconds``, ``sequence_seconds``, ``sequence_name``)
   (offsets and quoted text), with replies (``parent_id``) and resolved state
 
 Export

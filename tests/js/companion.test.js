@@ -13,11 +13,15 @@ const SCENES = [
 ];
 const COMMENTS = [
     { id: 1, username: 'kev', content: 'Trim this.', quote: 'The servo turns.', resolved: false, created_at: new Date().toISOString(), replies: [] },
-    { id: 2, username: 'sam', content: 'Nice intro.', quote: 'Today we build', resolved: false, created_at: new Date().toISOString(), replies: [{ id: 3 }] },
+    { id: 2, username: 'sam', content: 'Nice intro.', quote: 'Today we build', resolved: false, created_at: new Date().toISOString(), replies: [{ id: 3, username: 'kev', content: 'Agreed.', created_at: new Date().toISOString() }] },
     { id: 4, username: 'kev', content: 'Done already.', quote: 'The servo turns.', resolved: true, created_at: new Date().toISOString(), replies: [] },
 ];
+const TIMED = [
+    { id: 7, username: 'sam', content: 'Colour is off.', quote: null, card_id: 21, offset_seconds: 1, sequence_seconds: 10, resolved: false, created_at: new Date().toISOString(), replies: [] },
+    { id: 6, username: 'kev', content: 'Cut on the turn.', quote: null, card_id: 12, offset_seconds: 2.5, sequence_seconds: 7.5, resolved: false, created_at: new Date().toISOString(), replies: [] },
+];
 
-async function loadCompanion({ webkit = null, scenes = SCENES, token = 'test-token', role = 'viewer', projectNotes = 'Use the lower-third.', refuse = false } = {}) {
+async function loadCompanion({ webkit = null, scenes = SCENES, token = 'test-token', role = 'viewer', projectNotes = 'Use the lower-third.', refuse = false, comments = COMMENTS } = {}) {
     const window = await loadPage({
         template: 'companion.html',
         context: { storyboard_id: 9 },
@@ -36,12 +40,17 @@ async function loadCompanion({ webkit = null, scenes = SCENES, token = 'test-tok
             window.lastPut = [endpoint, JSON.parse(options.body)];
             return {};
         }
+        if (options.method === 'POST') {
+            if (refuse) throw new Error('Viewers cannot comment at the playhead');
+            window.posts = [...(window.posts || []), [endpoint, options.body ? JSON.parse(options.body) : null]];
+            return {};
+        }
         if (endpoint === '/api/storyboards/9') return { id: 9, title: 'Robot arm', notes: projectNotes, role };
         if (endpoint.includes('/api/lists/storyboards/9/shots')) {
             return { shots: [{ card_id: 11, cast: ['Kev'], props: [{ name: 'Pico', quantity: 2 }], locations: ['Workshop'] }] };
         }
         if (endpoint.endsWith('/cards/hierarchy')) return { scenes };
-        if (endpoint.endsWith('/comments')) return { comments: COMMENTS };
+        if (endpoint.endsWith('/comments')) return { comments };
         throw new Error(`Unexpected ${endpoint}`);
     };
     await window.loadCompanion();
@@ -253,10 +262,104 @@ describe('companion page', () => {
         const { window, doc } = await loadCompanion();
         window.FilmColabCompanion.setPlayhead(6);
         const panel = doc.getElementById('tab-comments');
-        const groups = [...panel.querySelectorAll('ul')].map(ul => [...ul.querySelectorAll('.companion-comment-text')].map(p => p.textContent));
-        assert.deepEqual(groups, [['Trim this.'], ['Nice intro.']]);
-        assert.match(panel.textContent, /1 reply/);
+        const firsts = [...panel.querySelectorAll('.companion-comment')].map(li => li.querySelector('.companion-comment-text').textContent);
+        assert.deepEqual(firsts, ['Trim this.', 'Nice intro.']);
+        assert.match(panel.textContent, /On this shot's script/);
+        assert.match(panel.querySelector('.companion-replies').textContent, /Agreed\./);
         assert.doesNotMatch(panel.textContent, /Done already/);
+        assert.equal(doc.getElementById('companion-comment-form'), null, 'viewers get no form');
+    });
+
+    test('timed comments are listed by time; the timecode moves the playhead', async () => {
+        const { window, doc } = await loadCompanion({ comments: [...TIMED, ...COMMENTS] });
+        const seeks = [];
+        window.FilmColabCompanion.onSeek(seconds => seeks.push(seconds));
+        const panel = doc.getElementById('tab-comments');
+        const rows = [...panel.querySelectorAll('.companion-comment[draggable="true"]')];
+        assert.deepEqual(rows.map(row => row.dataset.commentId), ['6', '7']);
+        assert.match(rows[0].textContent, /0:07\s+Shot 1\.2 · Servo/);
+        rows[0].querySelector('.companion-comment-time .btn').click();
+        assert.deepEqual(seeks, [7.5]);
+        assert.equal(text(doc, 'shot-title'), 'Servo');
+        const current = panel.querySelector('.companion-comment.is-current');
+        assert.equal(current.dataset.commentId, '6');
+    });
+
+    test('dragging a timed comment carries its time and text', async () => {
+        const { window, doc } = await loadCompanion({ comments: TIMED });
+        const data = {};
+        const event = new window.Event('dragstart', { bubbles: true });
+        event.dataTransfer = { setData: (type, value) => { data[type] = value; } };
+        doc.querySelector('[data-comment-id="7"]').dispatchEvent(event);
+        assert.equal(data['text/plain'], '0:10 sam: Colour is off.');
+    });
+
+    test('an editor comments at the playhead with the shot and times', async () => {
+        const { window, doc } = await loadCompanion({ role: 'editor' });
+        window.FilmColabCompanion.setSequence('Robot arm v3');
+        window.FilmColabCompanion.setPlayhead(6.5);
+        assert.equal(text(doc, 'companion-comment-label'), 'Comment at 0:06 on shot 1.2');
+        window.FilmColabCompanion.setPlayhead(7.2);
+        assert.equal(text(doc, 'companion-comment-label'), 'Comment at 0:07 on shot 1.2');
+        doc.getElementById('companion-comment-input').value = '  Hold longer  ';
+        await window.addPlayheadComment();
+        const [endpoint, body] = window.posts.at(-1);
+        assert.equal(endpoint, '/api/storyboards/9/comments');
+        assert.equal(body.content, 'Hold longer');
+        assert.equal(body.card_id, 12);
+        assert.equal(body.sequence_seconds, 7.2);
+        assert.ok(Math.abs(body.offset_seconds - 2.2) < 1e-9);
+        assert.equal(body.sequence_name, 'Robot arm v3');
+    });
+
+    test('an empty comment is not sent; a refusal shows a message', async () => {
+        const { window, doc } = await loadCompanion({ role: 'editor', refuse: true });
+        await window.addPlayheadComment();
+        assert.equal(window.posts, undefined);
+        doc.getElementById('companion-comment-input').value = 'Too dark';
+        await window.addPlayheadComment();
+        assert.match(text(doc, 'companion-message'), /Couldn't add the comment\. Viewers cannot/);
+    });
+
+    test('reply and resolve post to the thread', async () => {
+        const { window, doc } = await loadCompanion({ comments: TIMED });
+        const form = doc.querySelector('[data-comment-id="6"] .companion-reply-form');
+        form.querySelector('input').value = 'On it';
+        await window.replyToCompanionComment({ preventDefault() {}, target: form }, 6);
+        assert.deepEqual(window.posts.at(-1), ['/api/storyboards/9/comments', { content: 'On it', parent_id: 6 }]);
+        form.querySelector('input').value = '';
+        await window.replyToCompanionComment({ preventDefault() {}, target: form }, 6);
+        assert.equal(window.posts.length, 1, 'an empty reply is not sent');
+        await window.resolveCompanionComment(6);
+        assert.deepEqual(window.posts.at(-1), ['/api/storyboards/9/comments/6/resolve', null]);
+    });
+
+    test('markers go to the Final Cut host, or download in a browser', async () => {
+        const posted = [];
+        const webkit = { messageHandlers: { filmcolab: { postMessage: (m) => posted.push(m) } } };
+        const { window } = await loadCompanion({ webkit, comments: TIMED });
+        const fetched = [];
+        window.fetch = async (url, options) => {
+            fetched.push([url, options.headers.Authorization]);
+            return { ok: true, status: 200, text: async () => '<fcpxml/>' };
+        };
+        await window.downloadCommentMarkers();
+        assert.deepEqual(fetched, [['/api/storyboards/9/comments/markers.fcpxml', 'Bearer test-token']]);
+        assert.equal(JSON.stringify(posted.at(-1)), '{"type":"markers","name":"Robot_arm_comments.fcpxml","fcpxml":"<fcpxml/>"}');
+    });
+
+    test('markers download as a file without a host, and a 404 is explained', async () => {
+        const { window, doc } = await loadCompanion({ comments: TIMED });
+        window.URL.createObjectURL = () => 'blob:markers';
+        window.URL.revokeObjectURL = () => {};
+        const clicked = [];
+        window.HTMLAnchorElement.prototype.click = function () { clicked.push(this.download); };
+        window.fetch = async () => ({ ok: true, status: 200, text: async () => '<fcpxml/>' });
+        await window.downloadCommentMarkers();
+        assert.deepEqual(clicked, ['Robot_arm_comments.fcpxml']);
+        window.fetch = async () => ({ ok: false, status: 404 });
+        await window.downloadCommentMarkers();
+        assert.match(text(doc, 'companion-message'), /no open comments at the playhead/);
     });
 
     test('tabs switch and the choice is remembered', async () => {

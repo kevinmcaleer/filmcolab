@@ -23,6 +23,12 @@ class CommentCreate(CommentBase):
     anchor_from: int = Field(0, ge=0)
     anchor_to: int = Field(0, ge=0)
     quote: str = Field("", max_length=2000)
+    # A comment at the playhead (issue #211): the shot, the offset into it,
+    # the playhead's time in the sequence, and the sequence's name
+    card_id: Optional[int] = None
+    offset_seconds: Optional[float] = Field(None, ge=0, le=86400)
+    sequence_seconds: Optional[float] = Field(None, ge=0, le=86400)
+    sequence_name: Optional[str] = Field(None, max_length=255)
 
     @model_validator(mode="after")
     def check_range(self):
@@ -64,6 +70,10 @@ class CommentResponse(CommentBase):
     anchor_from: int = 0
     anchor_to: int = 0
     quote: str = ""
+    card_id: Optional[int] = None
+    offset_seconds: Optional[float] = None
+    sequence_seconds: Optional[float] = None
+    sequence_name: Optional[str] = None
     resolved: bool = False
     resolved_at: Optional[datetime] = None
     resolved_by: Optional[str] = None

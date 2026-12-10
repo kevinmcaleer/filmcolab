@@ -201,3 +201,22 @@ describe('scene and card styles', () => {
         assert.match(rule('.shot-card-meta'), /var\(--fc-type-micro-size\)/);
     });
 });
+
+describe('comments made in the edit companion (issue #211)', () => {
+    test('a timed thread shows its time and shot instead of "Whole project"', async () => {
+        const { window } = await loadStoryboardPage();
+        window.eval('cards = [{ id: 12, title: "Servo", card_type: "shot" }]');
+        const timed = window.timedCommentScopeHTML({ sequence_seconds: 67.4, card_id: 12 });
+        assert.match(timed, /At 1:07 · Servo/);
+        assert.match(window.timedCommentScopeHTML({ sequence_seconds: 5, card_id: 99 }), /At 0:05<\/div>/);
+        assert.match(window.timedCommentScopeHTML({ sequence_seconds: null }), /Whole project/);
+    });
+
+    test('comments_changed from the socket reloads the comments', async () => {
+        const { window } = await loadStoryboardPage();
+        let loads = 0;
+        window.loadComments = () => { loads += 1; };
+        window.handleWebSocketMessage({ type: 'comments_changed', user_id: 2 });
+        assert.equal(loads, 1);
+    });
+});
