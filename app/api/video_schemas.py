@@ -1,10 +1,10 @@
 """
 Schemas for the published videos linked to a project (issue #201).
 """
-from datetime import datetime
-from typing import List, Literal, Optional
+from datetime import date, datetime
+from typing import Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 VideoKind = Literal["main", "short", "live"]
 
@@ -66,3 +66,45 @@ class VideoResponse(BaseModel):
 
 class VideoListResponse(BaseModel):
     videos: List[VideoResponse]
+
+
+class VideoStatValues(BaseModel):
+    """Numbers typed for a day; fields that are sent are set, so null clears one."""
+    views: Optional[int] = Field(None, ge=0)
+    watch_minutes: Optional[int] = Field(None, ge=0)
+    avg_view_seconds: Optional[int] = Field(None, ge=0, le=86400)
+    avg_view_percent: Optional[float] = Field(None, ge=0, le=1000)
+    likes: Optional[int] = Field(None, ge=0)
+    comments: Optional[int] = Field(None, ge=0)
+    subscribers_gained: Optional[int] = None
+    impressions: Optional[int] = Field(None, ge=0)
+    ctr_percent: Optional[float] = Field(None, ge=0, le=100)
+
+
+class VideoStatDay(VideoStatValues):
+    model_config = ConfigDict(from_attributes=True)
+
+    day: date
+    source: str
+
+
+class VideoStatsResponse(BaseModel):
+    video_id: int
+    published_at: Optional[datetime] = None
+    days: List[VideoStatDay]
+    # The numbers at 24 hours, 7 days and 28 days after publishing, or null
+    milestones: Dict[str, Optional[VideoStatDay]]
+    # Whether public counts can be fetched (a YouTube API key is set)
+    can_fetch: bool
+
+
+class VideoStatsImport(BaseModel):
+    """A YouTube Studio CSV export as text; `day` is used when the file has no dates."""
+    csv: str = Field(..., min_length=1, max_length=2_000_000)
+    day: Optional[date] = None
+
+
+class VideoStatsImported(BaseModel):
+    imported: int
+    first_day: date
+    last_day: date

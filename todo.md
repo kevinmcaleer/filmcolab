@@ -153,7 +153,7 @@
 - [x] #200 MCP tools for stage, steps and shot status
 - [x] #201 Link published YouTube videos to a project
 - [ ] #202 Connect a YouTube channel read-only and suggest matches
-- [ ] #203 Daily video stats, manual or CSV entry for impressions and click-through rate
+- [x] #203 Daily video stats, manual or CSV entry for impressions and click-through rate
 - [ ] #204 Audience retention over the scenes on the timeline
 - [ ] #205 Performance dashboard by format, length and hook
 - [ ] #206 Channel learnings for agents

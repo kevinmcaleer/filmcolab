@@ -84,6 +84,7 @@
 
 .video-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     gap: var(--fc-space-5);
     padding: var(--fc-space-4);
@@ -144,6 +145,89 @@
 
 .video-edit-form {
     flex: 1;
+}
+
+/* A video's stats (issue #203), under its row */
+.video-stats {
+    flex-basis: 100%;
+    padding-top: var(--fc-space-4);
+    border-top: 1px solid var(--fc-color-line);
+}
+
+.video-stats-chart {
+    margin: 0 0 var(--fc-space-4);
+}
+
+.video-stats-chart svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.video-stats-line {
+    fill: none;
+    stroke: var(--fc-color-accent);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.video-stats-axis,
+.video-stats-cross {
+    stroke: var(--fc-color-line);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+
+.video-stats-dot {
+    fill: var(--fc-color-accent);
+    stroke: var(--fc-color-bar);
+    stroke-width: 2;
+}
+
+.video-stats-hit {
+    fill: transparent;
+}
+
+.video-stats-label {
+    fill: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+}
+
+.video-stats-tip {
+    min-height: 1.5em;
+    margin: var(--fc-space-1) 0 0;
+    color: var(--fc-color-ink);
+    font-size: var(--fc-type-small-size);
+    font-variant-numeric: tabular-nums;
+}
+
+.video-stats-table {
+    font-size: var(--fc-type-small-size);
+    font-variant-numeric: tabular-nums;
+}
+
+.video-stats-table td,
+.video-stats-table thead th:not(:first-child) {
+    text-align: right;
+}
+
+.video-stats-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-2);
+    margin-bottom: var(--fc-space-3);
+}
+
+.video-stats-import {
+    margin: 0;
+}
+
+.video-stats-type summary {
+    margin-bottom: var(--fc-space-3);
+    color: var(--fc-color-accent);
+    cursor: pointer;
 }
 
 .video-edit-actions {

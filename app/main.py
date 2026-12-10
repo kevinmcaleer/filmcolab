@@ -1,6 +1,7 @@
 """
 Main FastAPI application entry point.
 """
+import asyncio
 import contextlib
 import logging
 from fastapi import FastAPI
@@ -50,8 +51,20 @@ settings.validate()
 async def lifespan(app: FastAPI):
     # The MCP endpoint's session manager lives as long as the app
     resume_cut_processing()
+    stats_task = start_daily_stats()
     async with mcp_endpoint.lifespan():
         yield
+    if stats_task:
+        stats_task.cancel()
+
+
+def start_daily_stats():
+    """Fetch the public counts of linked videos once a day (issue #203), when a YouTube API key is set."""
+    if not settings.YOUTUBE_API_KEY:
+        return None
+    from app.models import SessionLocal
+    from app.services.video_stats import daily_stats_loop
+    return asyncio.create_task(daily_stats_loop(SessionLocal))
 
 
 def resume_cut_processing() -> None:

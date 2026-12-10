@@ -99,7 +99,11 @@ Configure the following environment variables for production:
    * - ``YOUTUBE_API_KEY``
      - Optional YouTube Data API key (no sign-in scopes). Without it a linked
        video's title and thumbnail come from YouTube's oEmbed; with it the
-       publish date and length are filled in too
+       publish date and length are filled in too, and the public views, likes
+       and comments of every linked video are fetched once a day (each worker
+       checks hourly; a row in ``job_runs`` makes sure only one of them runs
+       it). The Data API's default quota is 10,000 units a day; the daily
+       fetch costs one unit per 50 videos
    * - ``STRIPE_SECRET_KEY``
      - Stripe API secret key for payments
    * - ``STRIPE_WEBHOOK_SECRET``

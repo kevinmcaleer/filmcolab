@@ -128,6 +128,44 @@ Table published_videos {
   }
 }
 
+// One published video's numbers on one day (#203). Counts are totals up to that day; unknown is null
+Table video_stats {
+  id integer [primary key, increment]
+  published_video_id integer [ref: > published_videos.id, not null, note: 'ON DELETE CASCADE']
+  day date [not null]
+  views integer
+  watch_minutes integer
+  avg_view_seconds integer
+  avg_view_percent float
+  likes integer
+  comments integer
+  subscribers_gained integer
+  impressions integer [note: 'Only in YouTube Studio: typed or from a CSV']
+  ctr_percent float [note: 'Impressions click-through rate, from Studio']
+  source varchar(10) [not null, default: 'manual', note: 'youtube, manual or csv']
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
+
+  Indexes {
+    published_video_id
+    (published_video_id, day) [unique]
+  }
+}
+
+// A scheduled job's run for a day; the unique row makes it run once across workers
+Table job_runs {
+  id integer [primary key, increment]
+  name varchar(50) [not null]
+  day date [not null]
+  started_at timestamptz [default: `now()`]
+  finished_at timestamptz
+  outcome varchar(255)
+
+  Indexes {
+    (name, day) [unique]
+  }
+}
+
 Table workflow_templates {
   id integer [primary key, increment]
   user_id integer [ref: - users.id, not null, unique, note: 'ON DELETE CASCADE. No row: the default steps']

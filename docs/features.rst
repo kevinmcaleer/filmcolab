@@ -258,6 +258,16 @@ bar and on the project's tile, linking to YouTube. Viewers see the videos;
 editors and owners link, edit and unlink them. Unlinking changes nothing on
 YouTube.
 
+**Stats** under a video shows its views by day since publishing as a line
+(hover for a day's number) and a table of its numbers 24 hours, 7 days and
+28 days after publishing, so videos can be compared at the same age. When the
+server has a YouTube API key, views, likes and comments are fetched once a
+day, and editors can **Fetch today's numbers** straight away. Impressions and
+click-through rate are only in YouTube Studio: type a day's numbers, or
+**Import Studio CSV** (in Studio's Analytics, Advanced mode, export the video's
+Table data as a CSV; an export by date from the day it was published gives
+every day). Numbers nobody has are shown as a dash, never as zero.
+
 Edit companion
 ~~~~~~~~~~~~~~
 
