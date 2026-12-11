@@ -356,7 +356,17 @@ Export storyboards to FCPXML 1.11 format:
 JSON Export
 ~~~~~~~~~~~
 
-Full storyboard backup in JSON format including all metadata and cards.
+Full storyboard backup in JSON format including all metadata and cards, and
+the script exactly as written under ``script``.
+
+Script (.md)
+~~~~~~~~~~~~
+
+Export, Script (.md) downloads the script as it is on screen, comments and
+any typing that hasn't saved yet included. The PDF in the Script tab, the
+JSON export and the MCP tools read the same saved script; Final Cut Pro,
+the teleprompter, the edit companion and the lists read the scene and shot
+cards, which are kept in step with it.
 
 Production Lists
 ----------------

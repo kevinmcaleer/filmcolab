@@ -176,15 +176,17 @@ def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServe
 
     @server.tool()
     async def get_script(ctx: Context, storyboard_id: int) -> str:
-        """The storyboard's whole script as md2script markdown, as the editor shows it."""
+        """The storyboard's whole script as md2script markdown, exactly as written, comments included."""
         return (await api_for(ctx).get(f"/script/storyboards/{storyboard_id}/markdown"))["markdown"]
 
     @server.tool()
     async def set_script(ctx: Context, storyboard_id: int, markdown: str) -> dict:
         """
-        Replace the storyboard's script with this markdown. Scenes and shots are
-        matched by position: changed ones are updated, new ones created and
-        missing ones deleted. Returns counts and any parser warnings.
+        Replace the storyboard's script with this markdown, kept exactly as
+        given. Scenes and shots are matched to the existing cards by content, so
+        unchanged and moved cards keep their pictures; changed ones are
+        updated, new ones created and missing ones deleted. Returns counts and
+        any parser warnings.
         """
         return await api_for(ctx).put(f"/script/storyboards/{storyboard_id}/markdown", {"markdown": markdown})
 

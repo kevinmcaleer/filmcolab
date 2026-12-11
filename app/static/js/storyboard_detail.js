@@ -981,6 +981,23 @@ async function exportJSON() {
     }
 }
 
+// The script as it is on screen, as a .md file (#302). Made in the browser,
+// so it works offline and includes typing that has not saved yet.
+function exportMarkdown() {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return;
+    const name = (storyboard?.title || 'script').replace(/[^\w -]/g, '').trim().replace(/ /g, '_').slice(0, 50) || 'script';
+    const url = URL.createObjectURL(new Blob([editor.value], { type: 'text/markdown' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${name}.md`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showFlashMessage('Script downloaded.', 'success');
+}
+
 function deleteStoryboard() {
     const backToProjects = () => { window.location.href = '/storyboards'; };
     openDeleteProjectModal(storyboard, backToProjects, backToProjects);
