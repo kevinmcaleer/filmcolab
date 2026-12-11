@@ -111,8 +111,8 @@
         <div class="editor-header">
             <h2 class="panel-title">Script</h2>
             <div class="editor-actions">
-            <button class="btn btn-light script-history-button" type="button" onclick="scriptHistory('undo')" title="Undo (Ctrl+Z)" aria-label="Undo"><i class="bi bi-arrow-counterclockwise"></i></button>
-            <button class="btn btn-light script-history-button" type="button" onclick="scriptHistory('redo')" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><i class="bi bi-arrow-clockwise"></i></button>
+            <button class="btn btn-light script-history-button" type="button" id="script-undo" disabled onclick="scriptHistory('undo')" title="Undo (Ctrl+Z)" aria-label="Undo"><i class="bi bi-arrow-counterclockwise"></i></button>
+            <button class="btn btn-light script-history-button" type="button" id="script-redo" disabled onclick="scriptHistory('redo')" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><i class="bi bi-arrow-clockwise"></i></button>
             <button class="btn btn-light" type="button" onclick="openScriptVersions()" title="Script history" aria-label="Script history"><i class="bi bi-clock-history"></i></button>
             <div class="dropdown">
                 <button class="btn btn-light" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="How to write the script" aria-label="How to write the script">
@@ -537,6 +537,7 @@
 <script src="{{ url_for('static', path='/js/slash_menu.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/comment_pins.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_drafts.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/script_history.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_cards.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_versions.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/storyboard_sheet.js') }}?v={{ app_version }}"></script>

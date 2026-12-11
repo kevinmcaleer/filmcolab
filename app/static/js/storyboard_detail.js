@@ -1265,12 +1265,30 @@ async function initializeMarkdownEditor() {
         });
 
         editor.addEventListener('input', () => {
+            if (!applyingServerText) noteScriptEdit(editor);
             if (isInsertingShotMarkers || applyingServerText || isViewOnlyProject(storyboard)) return;
             // Kept on this device first, so a crash or logout loses nothing
             saveScriptDraft(storyboardId, editor.value);
             updateHighlight();
             scheduleScriptRender();
             scheduleScriptSave();
+        });
+
+        // Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) use the page's own history,
+        // which survives other people's changes arriving (#299)
+        editor.addEventListener('keydown', (event) => {
+            if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+            const key = event.key.toLowerCase();
+            const command = key === 'z' ? (event.shiftKey ? 'redo' : 'undo') : (key === 'y' && !event.shiftKey ? 'redo' : null);
+            if (!command) return;
+            event.preventDefault();
+            scriptHistory(command);
+        });
+        // Undo and Redo from the browser's Edit menu
+        editor.addEventListener('beforeinput', (event) => {
+            if (event.inputType !== 'historyUndo' && event.inputType !== 'historyRedo') return;
+            event.preventDefault();
+            scriptHistory(event.inputType === 'historyUndo' ? 'undo' : 'redo');
         });
 
         // A pasted script with scene headings refits the timeline once it syncs
@@ -1432,6 +1450,7 @@ function replaceWholeScript(editor, text) {
     } finally {
         applyingServerText = false;
     }
+    noteScriptEdit(editor);
     if (previousFocus && previousFocus !== editor && previousFocus.focus) previousFocus.focus({ preventScroll: true });
     updateHighlight();
 }
@@ -1452,13 +1471,36 @@ function replaceScriptText(editor, text) {
     }
 }
 
-// Undo or redo in the script with the browser's own history, which also
-// holds the edits made for you (shot markers, the / menu, pastes)
+// Your edits to the script, kept by the page rather than the browser so that
+// other people's changes arriving don't wipe them (#299)
+const scriptUndo = new ScriptHistory();
+
+// Records a change you made to the script, typed or made for you
+function noteScriptEdit(editor) {
+    scriptUndo.record(editor.value);
+    updateScriptHistoryButtons();
+}
+
+function updateScriptHistoryButtons() {
+    const undo = document.getElementById('script-undo');
+    const redo = document.getElementById('script-redo');
+    if (undo) undo.disabled = !scriptUndo.canUndo;
+    if (redo) redo.disabled = !scriptUndo.canRedo;
+}
+
+// Undo or redo in the script. The result saves like typing.
 function scriptHistory(command) {
     const editor = document.getElementById('markdown-editor');
     if (!editor || editor.readOnly) return;
-    editor.focus();
-    document.execCommand(command);
+    noteScriptEdit(editor);
+    const result = command === 'redo' ? scriptUndo.redo() : scriptUndo.undo();
+    updateScriptHistoryButtons();
+    if (!result) return;
+    const change = scriptSplice(editor.value, result.text);
+    if (change) editor.setRangeText(change.inserted, change.at, change.at + change.removed.length, 'preserve');
+    if (document.activeElement !== editor) editor.focus({ preventScroll: true });
+    editor.setSelectionRange(result.caret, result.caret);
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 // True while typing has not reached the server yet
@@ -1603,6 +1645,9 @@ function replaceChangedText(editor, text) {
     } finally {
         applyingServerText = false;
     }
+    // Your edits after their change move with it, so Undo still works
+    scriptUndo.rebase(editor.value);
+    updateScriptHistoryButtons();
     if (document.activeElement !== editor) editor.setSelectionRange(selectionStart, selectionEnd);
 }
 
@@ -3319,6 +3364,7 @@ function updateResourcesInMarkdown() {
         editor.value = markdown;
         // Try to restore cursor position
         editor.selectionStart = editor.selectionEnd = Math.min(cursorPos, markdown.length);
+        noteScriptEdit(editor);
         saveScriptDraft(storyboardId, markdown);
         scheduleScriptSave();
     }
