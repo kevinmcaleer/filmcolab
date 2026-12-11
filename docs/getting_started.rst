@@ -81,6 +81,12 @@ Run the test suite with pytest::
 
     pytest
 
+Each test has 60 seconds (``--timeout=60`` in ``pytest.ini``, from
+pytest-timeout). A test that hangs, for example one waiting on a WebSocket
+message that never comes, fails with its name instead of stalling the run.
+The ``client`` fixture runs all of a test's requests and sockets on one event
+loop, as a uvicorn worker does, so a broadcast from one socket reaches another.
+
 Run with coverage report::
 
     pytest --cov=app --cov-report=html
