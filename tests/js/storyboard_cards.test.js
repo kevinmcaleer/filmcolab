@@ -148,7 +148,7 @@ describe('shot status', () => {
         const put = api.requests.find(r => r.method === 'PUT');
         assert.equal(put.endpoint, '/api/storyboards/7/cards/2');
         assert.equal(put.body.shot_status, 'filmed');
-        assert.ok(api.requests.at(-1).endpoint.endsWith('/hierarchy'));
+        assert.ok(api.requests.slice(api.requests.indexOf(put)).some(r => r.endpoint.endsWith('/hierarchy')));
     });
 
     test('a refused change says so', async () => {

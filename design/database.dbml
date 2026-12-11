@@ -99,6 +99,7 @@ Table storyboards {
   hook_style varchar(120) [note: 'How the video opens, free text (#196)']
   target_publish_date date [note: 'When it should be published (#196)']
   stage varchar(20) [not null, default: 'script', note: 'Workflow stage: develop, script, storyboard, rehearse, shoot, edit, publish or learn (#197)']
+  script_markdown text [note: 'The script exactly as typed in the editor, the source of truth for scenes and shots (#295). NULL until the first save since; then built from cards']
 
   Indexes {
     user_id

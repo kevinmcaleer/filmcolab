@@ -1,0 +1,180 @@
+"""
+The script as typed is the project's source of truth (epic #303).
+
+The editor's markdown is stored on the storyboard exactly as it was written.
+Scene and shot cards are an index built from it. When cards change some other
+way (the storyboard pane, the card dialog, the API) `merge_cards_into_script`
+writes those changes back into the stored text, keeping every line of the
+cards that did not change and the comments of the ones that did.
+"""
+import difflib
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field
+from typing import List, Optional, Tuple
+
+from app.services.script_parser import (
+    DURATION_COMMENT, NOTE_COMMENT, EditorCard, card_body, card_heading, parse_editor_cards,
+)
+
+TITLE_LIMIT = 255
+
+# True while the editor's own script is being written into cards, so the card
+# handlers leave the stored text alone
+_writing_script: ContextVar[bool] = ContextVar("writing_script", default=False)
+
+
+@contextmanager
+def writing_script():
+    token = _writing_script.set(True)
+    try:
+        yield
+    finally:
+        _writing_script.reset(token)
+
+
+def is_writing_script() -> bool:
+    return _writing_script.get()
+
+
+@dataclass
+class ScriptBlock:
+    """The lines of one card, from its heading to the next heading."""
+    lines: List[str] = field(default_factory=list)
+    card: Optional[EditorCard] = None
+
+    @property
+    def text(self) -> str:
+        return "".join(self.lines)
+
+
+def is_heading(line: str) -> bool:
+    stripped = line.strip()
+    return stripped.startswith("###") or (stripped.startswith("!") and len(stripped) > 1)
+
+
+def split_script(markdown: str) -> Tuple[str, List[ScriptBlock]]:
+    """The text before the first heading, and a block for each card."""
+    preamble: List[str] = []
+    blocks: List[ScriptBlock] = []
+    for line in (markdown or "").splitlines(keepends=True):
+        if is_heading(line):
+            blocks.append(ScriptBlock([line]))
+        elif blocks:
+            blocks[-1].lines.append(line)
+        else:
+            preamble.append(line)
+
+    # A heading the parser makes no card from (such as an empty `###`) stays
+    # with the text before it
+    kept: List[ScriptBlock] = []
+    for block in blocks:
+        parsed = parse_editor_cards(block.text)
+        if parsed:
+            block.card = parsed[0]
+            kept.append(block)
+        elif kept:
+            kept[-1].lines.extend(block.lines)
+        else:
+            preamble.extend(block.lines)
+    return "".join(preamble), kept
+
+
+def _text(value) -> str:
+    return (value or "").strip()
+
+
+def parsed_signature(card: EditorCard) -> tuple:
+    if card.type == "scene":
+        return ("scene", card.title[:TITLE_LIMIT].strip().upper(), _text(card.content))
+    return ("shot", card.title[:TITLE_LIMIT].strip(), _text(card.content),
+            card.camera_direction or "", card.duration)
+
+
+def stored_signature(card: dict) -> tuple:
+    """The same fields from a card record (a flat or hierarchy dict)."""
+    if card.get("card_type") == "scene":
+        return ("scene", _text(card.get("title")).upper(), _text(card.get("markdown_content")))
+    return ("shot", _text(card.get("title")), _text(card.get("markdown_content")),
+            card.get("camera_direction") or "", card.get("duration"))
+
+
+def kept_comments(block: ScriptBlock) -> List[str]:
+    """`//` lines the parser does not turn into card fields."""
+    return [
+        line for line in block.lines
+        if line.strip().startswith("//")
+        and not DURATION_COMMENT.search(line)
+        and not NOTE_COMMENT.match(line.strip())
+    ]
+
+
+def rewrite_block(card: dict, old: Optional[ScriptBlock]) -> str:
+    """A changed or new card, with the comments of the block it replaces."""
+    text = card_heading(card)
+    if old is not None:
+        comments = kept_comments(old)
+        if comments:
+            text += "".join(c if c.endswith("\n") else c + "\n" for c in comments) + "\n"
+    text += card_body(card)
+    return text.rstrip("\n") + "\n\n"
+
+
+def flat_cards(scenes: List[dict]) -> List[dict]:
+    flat: List[dict] = []
+    for scene in scenes:
+        flat.append({**scene, "card_type": "scene"})
+        flat.extend(scene.get("shots") or [])
+    return flat
+
+
+def merge_cards_into_script(markdown: str, scenes: List[dict]) -> str:
+    """
+    The stored script updated to match the cards: unchanged cards keep their
+    text, changed cards are rewritten with their comments, new ones are added
+    where they now sit and deleted ones are taken out.
+    """
+    preamble, blocks = split_script(markdown)
+    cards = flat_cards(scenes)
+    old = [parsed_signature(b.card) for b in blocks]
+    new = [stored_signature(c) for c in cards]
+
+    matcher = difflib.SequenceMatcher(a=old, b=new, autojunk=False)
+    opcodes = matcher.get_opcodes()
+    # Blocks outside the matched runs: a card moved elsewhere takes its block along
+    unmatched = [i for op, a1, a2, _, _ in opcodes if op != "equal" for i in range(a1, a2)]
+
+    def moved_block(signature) -> Optional[ScriptBlock]:
+        for i in unmatched:
+            if old[i] == signature:
+                unmatched.remove(i)
+                return blocks[i]
+        return None
+
+    out = [preamble]
+    for op, a1, a2, b1, b2 in opcodes:
+        if op == "equal":
+            out.extend(b.text for b in blocks[a1:a2])
+            continue
+        replaced = list(range(a1, a2))
+        for card, signature in zip(cards[b1:b2], new[b1:b2]):
+            moved = moved_block(signature)
+            if moved is not None:
+                out.append(_separated(out[-1]) + _ended(moved.text))
+                continue
+            previous = next((i for i in replaced if i in unmatched), None)
+            if previous is not None:
+                unmatched.remove(previous)
+            out.append(_separated(out[-1]) + rewrite_block(card, blocks[previous] if previous is not None else None))
+    return "".join(out)
+
+
+def _ended(text: str) -> str:
+    return text if text.endswith("\n") else text + "\n"
+
+
+def _separated(before: str) -> str:
+    """What to add so a rewritten block starts after a blank line."""
+    if not before or before.endswith("\n\n"):
+        return ""
+    return "\n" if before.endswith("\n") else "\n\n"

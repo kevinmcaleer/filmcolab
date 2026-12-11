@@ -388,6 +388,17 @@
     background: var(--fc-color-bar);
 }
 
+/* Undo, redo and the help menu at the end of the script header */
+.editor-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-1);
+}
+
+.view-only .script-history-button {
+    display: none;
+}
+
 .panel-title {
     margin: 0;
     font-size: var(--fc-type-panel-title-size);

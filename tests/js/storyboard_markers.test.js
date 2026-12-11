@@ -114,13 +114,16 @@ describe('editor integration', () => {
         assert.ok(!window.document.getElementById('status-bar-text').textContent.includes('Missing'));
     });
 
-    test('regenerating the editor from cards is stable', async () => {
-        editor.value = window.insertMissingShotMarkers('### A\n\n@KEV\nHello\n\n### B\nAction here.').markdown;
+    test('the script is saved as typed, comments included, in one request', async () => {
+        const script = '// Author: Kev\n\n### A\n// under the heading\n\n! WIDE\n\n// a comment\n@KEV\nHello\n';
+        editor.value = script;
+        const before = api.requests.length;
         await window.syncMarkdownToCardsRealtime();
-        const regenerated = window.cardsToMarkdown();
-        assert.equal(window.insertMissingShotMarkers(regenerated).insertions.length, 0);
-        editor.value = regenerated;
-        await window.syncMarkdownToCardsRealtime();
-        assert.equal(window.cardsToMarkdown(), regenerated);
+        const saves = api.requests.slice(before).filter(r => r.method !== 'GET');
+        assert.deepEqual(saves.map(r => [r.method, r.endpoint]), [['PUT', '/api/script/storyboards/7/markdown']]);
+        assert.equal(api.script, script);
+        editor.value = '';
+        await window.updateMarkdownFromCards();
+        assert.equal(editor.value, script);
     });
 });

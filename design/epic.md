@@ -1780,3 +1780,37 @@ media-rep is `file:///<original file name>`, so Final Cut asks to relink on
 import. #211 (playhead comments) and the #149 workflow extension should reuse
 `note_marker` rather than write their own; live sync into an open Final Cut
 project waits for #149.
+
+
+# The script markdown is the source of truth (epic #303)
+
+Comments typed in the script disappeared after a reload (#294): the editor
+never stored the markdown. It turned it into scene and shot cards and, on the
+next load, rebuilt the text from the cards, so any line without a card field
+(plain `//` comments, extra front matter, text under a scene heading) was lost.
+
+- `storyboards.script_markdown` holds the script exactly as typed (#295).
+  `PUT /api/script/storyboards/{id}/markdown` stores it first, then syncs the
+  cards (`write_script` in `app/services/script_sync.py`), so the text is kept
+  even if the card sync fails, for example at the plan's card limit. `GET`
+  returns it, or for a project not saved since, the script built from cards.
+- The editor saves with that one request a second after typing stops (#297),
+  instead of a request per changed card, and loads the stored script.
+- Card changes made elsewhere (storyboard pane, card dialog, drag and drop, the
+  API) call `merge_card_changes` after they commit (#296).
+  `merge_cards_into_script` (`app/services/script_store.py`) splits the script
+  into a block per card, lines up the blocks with the cards with difflib, keeps
+  unchanged and moved blocks byte for byte, rewrites changed cards keeping
+  their `//` comments, adds new ones in place and drops deleted ones. Saves
+  from the editor run inside `writing_script()` so they skip the merge.
+- Every keystroke is copied to `localStorage` (`script_drafts.js`, #298) and
+  cleared once the server has the same text. On load a draft that differs is
+  offered back; leaving the page with a save still pending asks first.
+- Undo and Redo buttons call the browser's own history (#299); the edits made
+  for you already go through `execCommand('insertText')` so they are on it.
+- A script with no scenes or shots left is not sent over one that has cards,
+  so clearing the editor by mistake cannot delete every card and its pictures.
+
+Still to do: script versions (#300), building the panes from the markdown in
+the browser (#301) and pointing exports, teleprompter and MCP at the stored
+script (#302).

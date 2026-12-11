@@ -174,6 +174,15 @@ MarkdownFilm uses a markdown-based script format with syntax for:
 - ``// Comment`` -- Comments (ignored in output)
 - Front matter for metadata (title, resources, locations)
 
+The script is kept exactly as you type it, comments included: it is the
+project's source of truth, and the scene and shot cards are built from it.
+Changing a card in the storyboard pane writes the change back into the script
+and leaves the rest of the text alone. Every change is also kept on this
+device until it has saved, so if the browser crashes or you are logged out,
+opening the project again offers to restore it. Undo and Redo above the script,
+or Ctrl+Z and Ctrl+Shift+Z, step through your typing and the edits made for
+you.
+
 The editor supports syntax highlighting and real-time sync between the markdown
 source and the visual card view. If a scene heading is followed straight by
 dialogue or action, the editor adds a ``! SHOT`` marker after the heading for
