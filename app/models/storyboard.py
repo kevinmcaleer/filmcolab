@@ -46,9 +46,12 @@ class Storyboard(Base):
     # The script exactly as typed: the source of truth for scenes and shots (#295).
     # NULL until it is next saved; until then it is built from the cards.
     script_markdown = Column(Text, nullable=True)
+    # Who saved script_markdown last, so the version it becomes is credited (#300)
+    script_saved_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    script_saved_at = Column(DateTime(timezone=True), nullable=True)
 
     # Relationships
-    owner = relationship("User", back_populates="storyboards")
+    owner = relationship("User", back_populates="storyboards", foreign_keys=[user_id])
     collaborators = relationship("StoryboardCollaborator", back_populates="storyboard", cascade="all, delete-orphan")
     cards = relationship("Card", back_populates="storyboard", cascade="all, delete-orphan")
     scenes = relationship("Scene", back_populates="storyboard", cascade="all, delete-orphan")
@@ -60,6 +63,8 @@ class Storyboard(Base):
     published_videos = relationship("PublishedVideo", back_populates="storyboard", cascade="all, delete-orphan")
     cuts = relationship("Cut", back_populates="storyboard", cascade="all, delete-orphan")
     stage_changes = relationship("ProjectStageChange", back_populates="storyboard", cascade="all, delete-orphan")
+    script_versions = relationship("ScriptVersion", back_populates="storyboard", cascade="all, delete-orphan",
+                                   order_by="ScriptVersion.created_at.desc()")
     workflow_steps = relationship("ProjectStep", back_populates="storyboard", cascade="all, delete-orphan",
                                   order_by="ProjectStep.position")
 

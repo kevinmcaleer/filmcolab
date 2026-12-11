@@ -113,6 +113,7 @@
             <div class="editor-actions">
             <button class="btn btn-light script-history-button" type="button" onclick="scriptHistory('undo')" title="Undo (Ctrl+Z)" aria-label="Undo"><i class="bi bi-arrow-counterclockwise"></i></button>
             <button class="btn btn-light script-history-button" type="button" onclick="scriptHistory('redo')" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><i class="bi bi-arrow-clockwise"></i></button>
+            <button class="btn btn-light" type="button" onclick="openScriptVersions()" title="Script history" aria-label="Script history"><i class="bi bi-clock-history"></i></button>
             <div class="dropdown">
                 <button class="btn btn-light" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="How to write the script" aria-label="How to write the script">
                     <i class="bi bi-question-circle"></i>
@@ -490,6 +491,32 @@
     </div>
 </div>
 
+<!-- Earlier versions of the script (#300) -->
+<div class="modal fade" id="scriptVersionsModal" tabindex="-1" aria-labelledby="script-versions-title">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="script-versions-title">Script history</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body script-versions">
+                <p id="script-versions-empty" class="text-muted" hidden>No earlier versions yet. One is kept each time you come back to the script after a few minutes away.</p>
+                <div class="script-versions-layout">
+                    <ul id="script-versions-list" class="list-group script-versions-list"></ul>
+                    <div class="script-version-view">
+                        <p id="script-version-caption" class="text-muted">Pick a version to see how it differs from the script now.</p>
+                        <pre id="script-version-diff" class="script-version-diff font-monospace" hidden></pre>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="restore-script-version" onclick="restoreScriptVersion()" disabled>Restore this version</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 {% include "partials/project_modals.html" %}
 {% include "partials/share_modal.html" %}
 {% include "partials/videos_modal.html" %}
@@ -511,6 +538,7 @@
 <script src="{{ url_for('static', path='/js/comment_pins.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_drafts.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_cards.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/script_versions.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/storyboard_sheet.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/storyboard_detail.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/published_videos.js') }}?v={{ app_version }}"></script>

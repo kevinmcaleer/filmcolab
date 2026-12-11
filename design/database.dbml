@@ -100,6 +100,8 @@ Table storyboards {
   target_publish_date date [note: 'When it should be published (#196)']
   stage varchar(20) [not null, default: 'script', note: 'Workflow stage: develop, script, storyboard, rehearse, shoot, edit, publish or learn (#197)']
   script_markdown text [note: 'The script exactly as typed in the editor, the source of truth for scenes and shots (#295). NULL until the first save since; then built from cards']
+  script_saved_by integer [ref: > users.id, note: 'Who saved the current script (#300); SET NULL on user delete']
+  script_saved_at timestamp [note: 'When the current script was saved (#300)']
 
   Indexes {
     user_id
@@ -494,6 +496,20 @@ Table card_versions {
   Indexes {
     card_id
     (card_id, version_number)
+  }
+}
+
+// Earlier versions of a project's script (#300). A save keeps the script it
+// replaces when the newest version is over five minutes old; 50 are kept.
+Table script_versions {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'Cascade delete']
+  markdown text [not null]
+  user_id integer [ref: > users.id, note: 'Who saved it; SET NULL on user delete']
+  created_at timestamp [default: `now()`]
+
+  Indexes {
+    storyboard_id
   }
 }
 
