@@ -15,6 +15,7 @@ os.environ["SECRET_KEY"] = "test-secret-key-for-testing-only"
 os.environ["JWT_SECRET_KEY"] = "test-jwt-secret-key-for-testing-only-must-be-at-least-32-chars"
 os.environ["DEBUG"] = "False"
 
+import anyio.from_thread
 from fastapi.testclient import TestClient
 from app.main import app
 from app.models import Base, get_db, User, Account, AccountType
@@ -180,10 +181,21 @@ def login_token(client, username: str, password: str) -> str:
 
 
 @pytest.fixture
-def socket_db(monkeypatch):
-    """WebSocket handlers open their own sessions; point them at the test database."""
+def socket_db(monkeypatch, client):
+    """
+    WebSocket handlers open their own sessions; point them at the test database.
+
+    Every socket in the test also shares one event loop, as in the server.
+    Without that each socket runs on its own thread and loop, and a broadcast
+    from one socket's handler can fail to wake a reader waiting on another,
+    which hung CI in test_cue_reaches_the_storyboard_editor.
+    """
     from app.api import websocket as websocket_module
     monkeypatch.setattr(websocket_module, "SessionLocal", TestingSessionLocal)
+    with anyio.from_thread.start_blocking_portal() as portal:
+        client.portal = portal
+        yield
+        client.portal = None
 
 
 # --- Review cuts (epic #252) ---------------------------------------------

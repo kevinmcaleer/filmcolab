@@ -46,7 +46,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadLocations(); // Load locations (for Locations section)
     await loadCards(true); // Then load cards and update markdown (includes Resources)
     fitTimelineIfOverflowing();
-    initializeMarkdownEditor();
+    await initializeMarkdownEditor();
     initializeWebSocket();
     initShotTypeSync();
 
@@ -128,7 +128,7 @@ async function loadCards(forceUpdateMarkdown = false) {
         // Only sync markdown editor if user isn't editing it
         const editor = document.getElementById('markdown-editor');
         if (forceUpdateMarkdown || !editor || document.activeElement !== editor) {
-            updateMarkdownFromCards();
+            await updateMarkdownFromCards();
         }
 
         // Update timeline if visible
@@ -1203,16 +1203,12 @@ function initializeSlashMenus() {
     }
 }
 
-function initializeMarkdownEditor() {
-    updateMarkdownFromCards();
+async function initializeMarkdownEditor() {
     updateHighlight();
     initializeSlashMenus();
 
-    // Add real-time sync from markdown to cards (debounced)
     const editor = document.getElementById('markdown-editor');
     if (editor) {
-        let debounceTimer;
-
         // Track when user is actively editing
         editor.addEventListener('focus', () => {
             isEditingMarkdown = true;
@@ -1227,27 +1223,10 @@ function initializeMarkdownEditor() {
 
         editor.addEventListener('input', () => {
             if (isInsertingShotMarkers || isViewOnlyProject(storyboard)) return;
-            isEditingMarkdown = true;
-            lastMarkdownEditTime = Date.now();
+            // Kept on this device first, so a crash or logout loses nothing
+            saveScriptDraft(storyboardId, editor.value);
             updateHighlight();
-            clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(async () => {
-                // Give content typed under a new scene heading its shot marker
-                fixMissingShotMarkers(editor);
-                // Sync characters from Resources section first
-                await syncResourcesFromMarkdown();
-                // Sync locations from Locations section
-                await syncLocationsFromMarkdown();
-                // Then sync cards
-                await syncMarkdownToCardsRealtime();
-                // Keep editing flag true for a while to prevent regeneration from server updates
-                setTimeout(() => {
-                    // Only clear if no new edits happened
-                    if (Date.now() - lastMarkdownEditTime > 3000) {
-                        isEditingMarkdown = false;
-                    }
-                }, 3000);
-            }, 1000); // Wait 1 second after user stops typing
+            scheduleScriptSave();
         });
 
         // A pasted script with scene headings refits the timeline once it syncs
@@ -1263,167 +1242,113 @@ function initializeMarkdownEditor() {
 
         // Sync scroll between editor and highlight backdrop
         editor.addEventListener('scroll', syncHighlightScroll);
+
+        // Ask before leaving with a save still to send
+        window.addEventListener('beforeunload', (event) => {
+            if (scriptSavePending()) event.preventDefault();
+        });
+
+        if (savedScript !== null && !isViewOnlyProject(storyboard)) {
+            // Not awaited: the rest of the page starts while the question is open
+            offerScriptDraft(storyboardId, savedScript, (text) => replaceScriptText(editor, text));
+        }
     }
 }
 
-// Real-time sync from markdown to cards (without full delete/recreate)
+// Saves the script a second after typing stops
+let scriptSaveTimer = null;
+function scheduleScriptSave() {
+    const editor = document.getElementById('markdown-editor');
+    isEditingMarkdown = true;
+    lastMarkdownEditTime = Date.now();
+    clearTimeout(scriptSaveTimer);
+    scriptSaveTimer = setTimeout(async () => {
+        scriptSaveTimer = null;
+        // Give content typed under a new scene heading its shot marker
+        fixMissingShotMarkers(editor);
+        // Sync characters from Resources section first
+        await syncResourcesFromMarkdown();
+        // Sync locations from Locations section
+        await syncLocationsFromMarkdown();
+        // Then save the script, which syncs the cards
+        await syncMarkdownToCardsRealtime();
+        // Keep editing flag true for a while to prevent regeneration from server updates
+        setTimeout(() => {
+            // Only clear if no new edits happened
+            if (Date.now() - lastMarkdownEditTime > 3000) {
+                isEditingMarkdown = false;
+            }
+        }, 3000);
+    }, 1000);
+}
+
+// Replaces the whole script as one edit that Undo can take back
+function replaceScriptText(editor, text) {
+    editor.focus();
+    editor.select();
+    let replaced = false;
+    try {
+        replaced = document.execCommand('insertText', false, text);
+    } catch (error) {
+        // execCommand is unsupported here; use the fallback
+    }
+    if (!replaced) {
+        editor.value = text;
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+}
+
+// Undo or redo in the script with the browser's own history, which also
+// holds the edits made for you (shot markers, the / menu, pastes)
+function scriptHistory(command) {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || editor.readOnly) return;
+    editor.focus();
+    document.execCommand(command);
+}
+
+// True while typing has not reached the server yet
+function scriptSavePending() {
+    return scriptSaveTimer !== null || readScriptDraft(storyboardId) !== null;
+}
+
+// The script is the source of truth (epic #303): save it as typed in one
+// request, and the server brings the scene and shot cards in line with it.
+let scriptSaveError = false;
 async function syncMarkdownToCardsRealtime() {
     const editor = document.getElementById('markdown-editor');
     if (!editor) return;
 
     const markdown = editor.value;
     const parsed = parseMarkdownToScenes(markdown);
-    const parsedCards = parsed.cards;
 
     // Show warnings in status bar
     updateStatusBar(parsed.warnings);
 
-    if (parsedCards.length === 0) {
-        return; // Don't sync if no valid content
+    // A script with no scenes or shots left would delete every card and its
+    // pictures: keep it on this device until there is something to save
+    if (parsed.cards.length === 0 && scenes.length > 0) return;
+
+    const previousCardCount = cards.length;
+    const previousSceneCount = scenes.length;
+    try {
+        await apiRequest(`/api/script/storyboards/${storyboardId}/markdown`, {
+            method: 'PUT',
+            body: JSON.stringify({ markdown })
+        });
+        savedScript = markdown;
+        settleScriptDraft(storyboardId, markdown);
+        if (scriptSaveError) {
+            scriptSaveError = false;
+            updateStatusBar(parsed.warnings);
+        }
+    } catch (error) {
+        console.error('Failed to save the script:', error);
+        scriptSaveError = true;
+        showScriptSaveError(error);
     }
 
     try {
-        // Build hierarchical structure from parsed cards
-        // Group shots under their preceding scene
-        const hierarchicalParsed = [];
-        let currentSceneIndex = -1;
-
-        for (const card of parsedCards) {
-            if (card.type === 'scene') {
-                hierarchicalParsed.push({ ...card, shots: [] });
-                currentSceneIndex = hierarchicalParsed.length - 1;
-            } else if (card.type === 'shot') {
-                if (currentSceneIndex >= 0) {
-                    hierarchicalParsed[currentSceneIndex].shots.push(card);
-                } else {
-                    // Orphan shot - create implicit scene
-                    hierarchicalParsed.push({
-                        title: 'Untitled Scene',
-                        type: 'scene',
-                        content: '',
-                        shots: [card]
-                    });
-                    currentSceneIndex = hierarchicalParsed.length - 1;
-                }
-            }
-        }
-
-        // Now compare with existing scenes structure
-        const updates = [];
-        const createdSceneIds = [];  // Track scene IDs for shot parent assignment
-        const previousCardCount = cards.length;
-        const previousSceneCount = scenes.length;
-
-        // Process scenes first
-        for (let i = 0; i < hierarchicalParsed.length; i++) {
-            const parsedScene = hierarchicalParsed[i];
-            const existingScene = scenes[i];
-
-            if (existingScene) {
-                // Update existing scene if changed
-                const titleChanged = (existingScene.title || '').trim() !== (parsedScene.title || '').trim();
-                const contentChanged = (existingScene.markdown_content || '').trim() !== (parsedScene.content || '').trim();
-
-                if (titleChanged || contentChanged) {
-                    await apiRequest(`/api/storyboards/${storyboardId}/cards/${existingScene.id}`, {
-                        method: 'PUT',
-                        body: JSON.stringify({
-                            title: parsedScene.title,
-                            markdown_content: parsedScene.content || ''
-                        })
-                    });
-                }
-                createdSceneIds.push(existingScene.id);
-
-                // Update shots within this scene
-                const existingShots = existingScene.shots || [];
-                for (let j = 0; j < parsedScene.shots.length; j++) {
-                    const parsedShot = parsedScene.shots[j];
-                    const existingShot = existingShots[j];
-
-                    if (existingShot) {
-                        // Update existing shot
-                        const shotTitleChanged = (existingShot.title || '').trim() !== (parsedShot.title || '').trim();
-                        const shotContentChanged = (existingShot.markdown_content || '').trim() !== (parsedShot.content || '').trim();
-                        const shotCameraChanged = (existingShot.camera_direction || '') !== (parsedShot.cameraDirection || '');
-                        const shotDurationChanged = existingShot.duration !== parsedShot.duration;
-
-                        if (shotTitleChanged || shotContentChanged || shotCameraChanged || shotDurationChanged) {
-                            updates.push(apiRequest(`/api/storyboards/${storyboardId}/cards/${existingShot.id}`, {
-                                method: 'PUT',
-                                body: JSON.stringify({
-                                    title: parsedShot.title,
-                                    markdown_content: parsedShot.content || '',
-                                    camera_direction: parsedShot.cameraDirection || null,
-                                    duration: parsedShot.duration || null
-                                })
-                            }));
-                        }
-                    } else {
-                        // Create new shot under this scene. One at a time: the
-                        // server appends each at the end, so parallel creates
-                        // could store a scene's shots out of order.
-                        await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
-                            method: 'POST',
-                            body: JSON.stringify({
-                                title: parsedShot.title,
-                                card_type: 'shot',
-                                parent_card_id: existingScene.id,
-                                markdown_content: parsedShot.content || '',
-                                camera_direction: parsedShot.cameraDirection || null,
-                                duration: parsedShot.duration || null
-                            })
-                        });
-                    }
-                }
-
-                // Delete extra shots in this scene
-                for (let j = parsedScene.shots.length; j < existingShots.length; j++) {
-                    updates.push(apiRequest(`/api/storyboards/${storyboardId}/cards/${existingShots[j].id}`, {
-                        method: 'DELETE'
-                    }));
-                }
-            } else {
-                // Create new scene and its shots
-                const newScene = await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        title: parsedScene.title,
-                        card_type: 'scene',
-                        markdown_content: parsedScene.content || ''
-                    })
-                });
-                createdSceneIds.push(newScene.id);
-
-                // Create shots under this new scene, in order (see above)
-                for (const parsedShot of parsedScene.shots) {
-                    await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
-                        method: 'POST',
-                        body: JSON.stringify({
-                            title: parsedShot.title,
-                            card_type: 'shot',
-                            parent_card_id: newScene.id,
-                            markdown_content: parsedShot.content || '',
-                            camera_direction: parsedShot.cameraDirection || null,
-                            duration: parsedShot.duration || null
-                        })
-                    });
-                }
-            }
-        }
-
-        // Delete extra scenes (the server deletes their shots with them)
-        for (let i = hierarchicalParsed.length; i < scenes.length; i++) {
-            updates.push(apiRequest(`/api/storyboards/${storyboardId}/cards/${scenes[i].id}`, {
-                method: 'DELETE'
-            }));
-        }
-
-        // Wait for all updates and reload
-        if (updates.length > 0) {
-            await Promise.all(updates);
-        }
-
         // Reload cards in hierarchical format but don't update markdown (to avoid cursor jump)
         const response = await apiRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
         scenes = withoutPendingCardDeletes(response.scenes || []);
@@ -1449,8 +1374,13 @@ async function syncMarkdownToCardsRealtime() {
 
         refreshTimelineAfterSync(previousSceneCount);
     } catch (error) {
-        console.error('Failed to sync markdown to cards:', error);
+        console.error('Failed to reload cards after saving the script:', error);
     }
+}
+
+function showScriptSaveError(error) {
+    const reason = error && error.message && !error.message.startsWith('Something went wrong') ? ` ${error.message}` : '';
+    updateStatusBar([], [`Couldn't save the script.${reason} Your text is kept on this device.`]);
 }
 
 // Highlight newly created cards
@@ -1467,89 +1397,32 @@ function highlightNewCards(startIndex) {
     }
 }
 
-// Convert cards to markdown format
-function cardsToMarkdown() {
-    if (!cards || cards.length === 0) {
-        let markdown = `// Title: ${storyboard?.title || 'Untitled project'}\n`;
-        // Include Resources section if characters exist
-        if (characters && characters.length > 0) {
-            markdown += generateResourcesSection();
-        }
-        // Include Locations section if locations exist
-        if (locations && locations.length > 0) {
-            markdown += generateLocationsSection();
-        }
-        markdown += `\n### INT. SCENE - DAY\n\n! WIDE SHOT\n\nDescribe the shot here.`;
-        return markdown;
-    }
+// The script as the server last sent it; null until it has loaded
+let savedScript = null;
 
-    let markdown = `// Title: ${storyboard.title}\n`;
-    if (storyboard.description) {
-        markdown += `// Description: ${storyboard.description}\n`;
-    }
-    // Include Resources section if characters exist
-    if (characters && characters.length > 0) {
-        markdown += generateResourcesSection();
-    }
-    // Include Locations section if locations exist
-    if (locations && locations.length > 0) {
-        markdown += generateLocationsSection();
-    }
-    markdown += '\n';
-
-    let lastWasScene = false;
-
-    cards.forEach((card, index) => {
-        const isShot = card.card_type === 'shot';
-
-        // Add separator between scenes (but not between shots within a scene)
-        if (index > 0 && !isShot && lastWasScene) {
-            markdown += '\n---\n\n';
-        } else if (index > 0) {
-            markdown += '\n';
-        }
-
-        if (isShot) {
-            // Shot card - camera direction uses ! marker, title uses ##
-            const camDir = card.camera_direction || 'SHOT';
-            markdown += `! ${camDir.toUpperCase()}\n\n`;
-            // Add ## title if it's different from camera direction
-            if (card.title && card.title.toUpperCase() !== camDir.toUpperCase()) {
-                markdown += `## ${card.title}\n\n`;
-            }
-        } else {
-            // Scene card - use ### header
-            markdown += `### ${card.title.toUpperCase()}\n\n`;
-            lastWasScene = true;
-        }
-
-        // Add content
-        if (card.markdown_content) {
-            markdown += card.markdown_content + '\n';
-        }
-
-        // Add duration comment if present
-        if (card.duration) {
-            markdown += `\n// Duration: ${card.duration}s\n`;
-        }
-    });
-
-    return markdown;
-}
-
-// Update markdown editor from cards
-function updateMarkdownFromCards() {
+// Put the saved script in the editor, unless someone is typing in it
+async function updateMarkdownFromCards() {
     const editor = document.getElementById('markdown-editor');
     if (!editor) return;
 
     // Don't overwrite if user is actively editing or recently edited
-    if (isEditingMarkdown || (Date.now() - lastMarkdownEditTime < 5000)) {
-        console.log('Skipping markdown update - user is editing or recently edited');
+    if (isEditingMarkdown || (Date.now() - lastMarkdownEditTime < 5000)) return;
+
+    let script;
+    try {
+        script = await apiRequest(`/api/script/storyboards/${storyboardId}/markdown`);
+    } catch (error) {
+        console.error('Failed to load the script:', error);
         return;
     }
-
-    editor.value = cardsToMarkdown();
-    updateHighlight();
+    if (!script) return;
+    savedScript = script.markdown;
+    if (isEditingMarkdown || Date.now() - lastMarkdownEditTime < 5000) return;
+    // Setting the text clears the browser's undo history, so only when it changed
+    if (editor.value !== script.markdown) {
+        editor.value = script.markdown;
+        updateHighlight();
+    }
 }
 
 // Parse markdown into scene and shot objects
@@ -3000,21 +2873,6 @@ async function syncLocationsFromMarkdown() {
     }
 }
 
-// Generate Locations section for markdown
-function generateLocationsSection() {
-    if (locations.length === 0) return '';
-
-    let section = '// Locations:\n';
-    for (const loc of locations) {
-        let line = loc.name.toUpperCase();
-        if (loc.address) {
-            line += ', ' + loc.address;
-        }
-        section += `// ${line}\n`;
-    }
-    return section;
-}
-
 // ============================================
 // Resources Front Matter Management
 // ============================================
@@ -3280,6 +3138,8 @@ function updateResourcesInMarkdown() {
         editor.value = markdown;
         // Try to restore cursor position
         editor.selectionStart = editor.selectionEnd = Math.min(cursorPos, markdown.length);
+        saveScriptDraft(storyboardId, markdown);
+        scheduleScriptSave();
     }
 }
 

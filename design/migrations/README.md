@@ -133,6 +133,14 @@ alembic history
   - Unique `(storyboard_id, email)` and unique `token`; rows cascade-delete with their storyboard
   - `role` is a plain string (`editor` / `viewer`) so the existing `collaborationrole` enum type isn't touched
 
+### e7b3c5d9a1f2 - Store the Script as Typed
+- **Date**: 2026-12-11
+- **Revision ID**: e7b3c5d9a1f2 (revises c6d2a9e4f1b7)
+- **Description**: The script markdown is the project's source of truth (epic #303, issue #295).
+- **Changes**:
+  - Added nullable `storyboards.script_markdown` (text): the script exactly as typed in the editor
+  - Existing projects keep NULL and their script is built from the cards until the next save, so no backfill is needed
+
 ## Notes
 
 - All migrations are documented in this directory

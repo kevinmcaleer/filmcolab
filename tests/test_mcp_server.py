@@ -181,11 +181,12 @@ class TestScriptTools:
         assert scenes[0]["shots"][0]["markdown_content"] == "@KEV\nHello there."
 
         markdown = call(token, "get_script", storyboard_id=storyboard["id"])
-        assert "### INT. LAB - DAY" in markdown and "## Bench" in markdown
+        # The script comes back exactly as it was written (#295)
+        assert markdown == SCRIPT
 
         # Modify and write back: one shot changes, one scene goes
         broadcasts.clear()
-        edited = markdown.replace("Hello there.", "Hello, makers.").split("---")[0]
+        edited = markdown.replace("Hello there.", "Hello, makers.").split("### EXT. YARD")[0]
         result = call(token, "set_script", storyboard_id=storyboard["id"], markdown=edited)
         assert (result["created"], result["updated"], result["deleted"]) == (0, 1, 1)
         assert ("card_updated" in {k for _, k in broadcasts}) and ("card_deleted" in {k for _, k in broadcasts})

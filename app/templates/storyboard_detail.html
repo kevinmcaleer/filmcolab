@@ -108,6 +108,9 @@
     <div class="editor-pane">
         <div class="editor-header">
             <h2 class="panel-title">Script</h2>
+            <div class="editor-actions">
+            <button class="btn btn-light script-history-button" type="button" onclick="scriptHistory('undo')" title="Undo (Ctrl+Z)" aria-label="Undo"><i class="bi bi-arrow-counterclockwise"></i></button>
+            <button class="btn btn-light script-history-button" type="button" onclick="scriptHistory('redo')" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><i class="bi bi-arrow-clockwise"></i></button>
             <div class="dropdown">
                 <button class="btn btn-light" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="How to write the script" aria-label="How to write the script">
                     <i class="bi bi-question-circle"></i>
@@ -117,8 +120,10 @@
                     <p><code>! WIDE SHOT</code> starts a shot and <code>## Title</code> names it.</p>
                     <p><code>@NAME</code> is who speaks next, and <code>(to camera)</code> is how.</p>
                     <p>Type <code>/</code> on an empty line to pick from a menu.</p>
-                    <p class="mb-0">A missing <code>! SHOT</code> after a scene heading is added for you.</p>
+                    <p>A missing <code>! SHOT</code> after a scene heading is added for you.</p>
+                    <p class="mb-0">Lines starting <code>//</code> are comments: they stay in the script and are left out of the PDF and teleprompter.</p>
                 </div>
+            </div>
             </div>
         </div>
         <div class="editor-content">
@@ -502,6 +507,7 @@
 <script src="{{ url_for('static', path='/js/sidebar.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/slash_menu.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/comment_pins.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/script_drafts.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/storyboard_sheet.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/storyboard_detail.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/published_videos.js') }}?v={{ app_version }}"></script>

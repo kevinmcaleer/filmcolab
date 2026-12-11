@@ -13,6 +13,7 @@
 - [Epic #194: Adopt the BetterCAD design system](https://github.com/kevinmcaleer/filmcolab/issues/194) - Epic
 - [Epic #212: Run the whole YouTube workflow in FilmColab](https://github.com/kevinmcaleer/filmcolab/issues/212) - Epic
 - [Epic #252: Client video review links](https://github.com/kevinmcaleer/filmcolab/issues/252) - Epic
+- [Epic #303: The script markdown is the source of truth](https://github.com/kevinmcaleer/filmcolab/issues/303) - Epic
 
 ---
 
@@ -162,6 +163,17 @@
 - [x] #209 Production notes, cast, props and locations for the current shot
 - [x] #210 Timeline tab that follows the Final Cut playhead
 - [x] #211 Comments at the playhead, dragged to the timeline as markers
+
+## Epic #303: The script markdown is the source of truth
+- [x] #294 Comments typed in the script vanish after reloading
+- [x] #295 Store the script markdown verbatim and load it back
+- [x] #296 Merge card changes made outside the editor into the stored script
+- [x] #297 Save the script in one request and sync cards on the server
+- [x] #298 Recover unsaved script text after a browser crash or logout
+- [ ] #299 Undo and redo: buttons added, browser history still cleared when another person's change arrives
+- [ ] #300 Script versions you can restore
+- [ ] #301 Render scenes, shots and the timeline from the markdown in the browser
+- [ ] #302 Exports, teleprompter, companion and MCP read the stored script
 
 ## Epic #252: Client video review links
 - [x] #236 Upload a cut and make a web proxy, poster and filmstrip

@@ -1,0 +1,163 @@
+"""
+The script is stored as typed and card changes are merged into it (epic #303,
+issues #294–#296).
+"""
+from fastapi import status
+
+from app.services.script_parser import parse_editor_scenes
+from app.services.script_store import merge_cards_into_script, split_script
+
+SCRIPT = (
+    "// Title: Demo\n"
+    "// Author: Kev\n"
+    "// my comment at the top\n"
+    "\n"
+    "### INT. LAB - DAY\n"
+    "\n"
+    "! WIDE SHOT\n"
+    "\n"
+    "// a plain comment in a shot\n"
+    "// Note: bring the robot\n"
+    "Hello there.\n"
+    "[[ boneyard note ]]\n"
+    "/* block comment */\n"
+    "\n"
+    "! CLOSE UP\n"
+    "\n"
+    "Text.\n"
+    "\n"
+    "\n"
+    "\n"
+    "### EXT. YARD - NIGHT\n"
+    "// comment under the heading\n"
+    "\n"
+    "! DRONE\n"
+    "\n"
+    "Up high.\n"
+)
+
+
+def hierarchy_from(markdown):
+    """Card records as the editor's sync would store them."""
+    scenes = []
+    for scene in parse_editor_scenes(markdown):
+        scenes.append({
+            "card_type": "scene", "title": scene.title, "markdown_content": scene.content,
+            "shots": [{"card_type": "shot", "title": s.title, "markdown_content": s.content,
+                       "camera_direction": s.camera_direction, "duration": s.duration}
+                      for s in scene.shots],
+        })
+    return scenes
+
+
+class TestSplit:
+    def test_preamble_and_a_block_per_card(self):
+        preamble, blocks = split_script(SCRIPT)
+        assert preamble.startswith("// Title: Demo\n// Author: Kev\n")
+        assert [b.card.title for b in blocks] == ["INT. LAB - DAY", "WIDE SHOT", "CLOSE UP",
+                                                  "EXT. YARD - NIGHT", "DRONE"]
+        assert preamble + "".join(b.text for b in blocks) == SCRIPT
+
+    def test_heading_without_a_card_stays_with_the_text_before(self):
+        preamble, blocks = split_script("### \n! WIDE\n\nHi\n! \n")
+        assert preamble == "### \n"
+        assert len(blocks) == 1 and blocks[0].text == "! WIDE\n\nHi\n! \n"
+
+
+class TestMerge:
+    def test_unchanged_cards_keep_the_script_byte_for_byte(self):
+        assert merge_cards_into_script(SCRIPT, hierarchy_from(SCRIPT)) == SCRIPT
+
+    def test_changed_card_is_rewritten_with_its_comments(self):
+        scenes = hierarchy_from(SCRIPT)
+        scenes[0]["shots"][0]["markdown_content"] = "// Note: bring the robot\nHello again."
+        merged = merge_cards_into_script(SCRIPT, scenes)
+        assert "// a plain comment in a shot\n" in merged
+        assert "Hello again." in merged and "Hello there." not in merged
+        assert "// my comment at the top\n" in merged
+        # The other cards are untouched
+        assert "! CLOSE UP\n\nText.\n" in merged
+        assert "### EXT. YARD - NIGHT\n// comment under the heading\n" in merged
+        assert [s.content for s in parse_editor_scenes(merged)[0].shots][0] == \
+            "// Note: bring the robot\nHello again."
+
+    def test_new_card_is_added_in_place(self):
+        scenes = hierarchy_from(SCRIPT)
+        scenes[0]["shots"].insert(1, {"card_type": "shot", "title": "Insert", "camera_direction": "MEDIUM",
+                                      "markdown_content": "Middle.", "duration": None})
+        merged = merge_cards_into_script(SCRIPT, scenes)
+        assert merged.index("/* block comment */") < merged.index("! MEDIUM\n\n## Insert\n\nMiddle.\n") \
+            < merged.index("! CLOSE UP")
+        assert "// a plain comment in a shot\n" in merged
+
+    def test_deleted_card_is_taken_out(self):
+        scenes = hierarchy_from(SCRIPT)
+        del scenes[0]["shots"][1]
+        merged = merge_cards_into_script(SCRIPT, scenes)
+        assert "CLOSE UP" not in merged and "Text." not in merged
+        assert "// a plain comment in a shot\n" in merged and "! DRONE" in merged
+
+    def test_reordered_scenes_move_their_text(self):
+        scenes = list(reversed(hierarchy_from(SCRIPT)))
+        merged = merge_cards_into_script(SCRIPT, scenes)
+        assert merged.index("### EXT. YARD") < merged.index("### INT. LAB")
+        assert "// a plain comment in a shot\n" in merged
+        assert "// comment under the heading\n" in merged
+
+    def test_card_added_after_a_script_without_a_final_newline(self):
+        script = "### A\n\n! WIDE\n\nHi"
+        scenes = hierarchy_from(script)
+        scenes.append({"card_type": "scene", "title": "B", "markdown_content": "", "shots": []})
+        assert merge_cards_into_script(script, scenes) == "### A\n\n! WIDE\n\nHi\n\n### B\n\n"
+
+
+def make_project(client, auth_headers):
+    return client.post("/api/storyboards", headers=auth_headers, json={"title": "Demo"}).json()["id"]
+
+
+def script_url(storyboard_id):
+    return f"/api/script/storyboards/{storyboard_id}/markdown"
+
+
+class TestStoredScript:
+    def test_put_then_get_returns_the_text_as_typed(self, client, auth_headers):
+        sb = make_project(client, auth_headers)
+        assert client.put(script_url(sb), headers=auth_headers, json={"markdown": SCRIPT}).status_code == 200
+        assert client.get(script_url(sb), headers=auth_headers).json()["markdown"] == SCRIPT
+
+    def test_text_is_kept_when_the_card_sync_fails(self, client, auth_headers):
+        sb = make_project(client, auth_headers)
+        markdown = "// keep me\n" + "".join(f"### INT. S{i} - DAY\n\n! WIDE\n\nText.\n\n" for i in range(100))
+        response = client.put(script_url(sb), headers=auth_headers, json={"markdown": markdown})
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert client.get(script_url(sb), headers=auth_headers).json()["markdown"] == markdown
+
+    def test_card_edit_outside_the_editor_keeps_comments(self, client, auth_headers):
+        sb = make_project(client, auth_headers)
+        client.put(script_url(sb), headers=auth_headers, json={"markdown": SCRIPT})
+        hierarchy = client.get(f"/api/storyboards/{sb}/cards/hierarchy", headers=auth_headers).json()
+        close_up = hierarchy["scenes"][0]["shots"][1]
+        response = client.put(f"/api/storyboards/{sb}/cards/{close_up['id']}", headers=auth_headers,
+                              json={"markdown_content": "New words."})
+        assert response.status_code == 200
+        script = client.get(script_url(sb), headers=auth_headers).json()["markdown"]
+        assert "New words." in script and "\nText.\n" not in script
+        for kept in ("// Author: Kev", "// my comment at the top", "// a plain comment in a shot",
+                     "[[ boneyard note ]]", "// comment under the heading"):
+            assert kept in script
+
+    def test_card_delete_outside_the_editor(self, client, auth_headers):
+        sb = make_project(client, auth_headers)
+        client.put(script_url(sb), headers=auth_headers, json={"markdown": SCRIPT})
+        hierarchy = client.get(f"/api/storyboards/{sb}/cards/hierarchy", headers=auth_headers).json()
+        yard = hierarchy["scenes"][1]
+        client.delete(f"/api/storyboards/{sb}/cards/{yard['id']}", headers=auth_headers)
+        script = client.get(script_url(sb), headers=auth_headers).json()["markdown"]
+        assert "EXT. YARD" not in script and "// a plain comment in a shot" in script
+
+    def test_project_not_saved_since_is_built_from_cards(self, client, auth_headers):
+        sb = make_project(client, auth_headers)
+        client.post(f"/api/storyboards/{sb}/cards", headers=auth_headers,
+                    json={"title": "Intro", "card_type": "scene"})
+        assert client.get(script_url(sb), headers=auth_headers).json()["markdown"] == \
+            "// Title: Demo\n\n### INTRO\n\n"

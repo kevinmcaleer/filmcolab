@@ -342,16 +342,32 @@ def cards_to_markdown(title: str, description: str, scenes: List[dict], characte
             out += "\n---\n\n"
         elif index > 0:
             out += "\n"
-        if is_shot:
-            camera = card.get("camera_direction") or "SHOT"
-            out += f"! {camera.upper()}\n\n"
-            if card.get("title") and card["title"].upper() != camera.upper():
-                out += f"## {card['title']}\n\n"
-        else:
-            out += f"### {(card.get('title') or '').upper()}\n\n"
-            last_was_scene = True
-        if card.get("markdown_content"):
-            out += card["markdown_content"] + "\n"
-        if card.get("duration"):
-            out += f"\n// Duration: {card['duration']}s\n"
+        out += card_markdown(card)
+        last_was_scene = last_was_scene or not is_shot
     return out
+
+
+def card_heading(card: dict) -> str:
+    """The `###` line of a scene, or the `!` line (and `##` title) of a shot."""
+    if card.get("card_type") == "scene":
+        return f"### {(card.get('title') or '').upper()}\n\n"
+    camera = card.get("camera_direction") or "SHOT"
+    heading = f"! {camera.upper()}\n\n"
+    if card.get("title") and card["title"].upper() != camera.upper():
+        heading += f"## {card['title']}\n\n"
+    return heading
+
+
+def card_body(card: dict) -> str:
+    """A card's text and its `// Duration:` line."""
+    out = ""
+    if card.get("markdown_content"):
+        out += card["markdown_content"] + "\n"
+    if card.get("duration"):
+        out += f"\n// Duration: {card['duration']}s\n"
+    return out
+
+
+def card_markdown(card: dict) -> str:
+    """One card as the editor writes it (a hierarchy or flat card dict)."""
+    return card_heading(card) + card_body(card)
