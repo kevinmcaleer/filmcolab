@@ -183,6 +183,13 @@ opening the project again offers to restore it. Undo and Redo above the script,
 or Ctrl+Z and Ctrl+Shift+Z, step through your typing and the edits made for
 you.
 
+The storyboard, timeline and counts are drawn from the script as you type,
+before it saves. Adding a scene or shot, renaming one in place and saving the
+card editor all change the script text, so the script stays the one record of
+what you wrote. Each card keeps its picture, status and comments when you type
+scenes above it, because cards are matched to the script by what they say
+rather than where they stand.
+
 The editor supports syntax highlighting and real-time sync between the markdown
 source and the visual card view. If a scene heading is followed straight by
 dialogue or action, the editor adds a ``! SHOT`` marker after the heading for

@@ -161,3 +161,83 @@ class TestStoredScript:
                     json={"title": "Intro", "card_type": "scene"})
         assert client.get(script_url(sb), headers=auth_headers).json()["markdown"] == \
             "// Title: Demo\n\n### INTRO\n\n"
+
+
+THREE = (
+    "### ONE\n\n! WIDE\n\nFirst.\n\n"
+    "### TWO\n\n! CLOSE\n\nSecond.\n\n! MEDIUM\n\nSecond b.\n\n"
+    "### THREE\n\n! DRONE\n\nThird.\n"
+)
+
+
+def ids_by_text(client, auth_headers, sb):
+    """{scene title or shot text: (id, scene title)} for the project's cards."""
+    scenes = client.get(f"/api/storyboards/{sb}/cards/hierarchy", headers=auth_headers).json()["scenes"]
+    found = {}
+    for scene in scenes:
+        found[scene["title"]] = (scene["id"], None)
+        for shot in scene["shots"]:
+            found[shot["markdown_content"]] = (shot["id"], scene["title"])
+    return found, [s["title"] for s in scenes], [[sh["markdown_content"] for sh in s["shots"]] for s in scenes]
+
+
+class TestCardsKeepTheirIds:
+    """Cards are matched by content, so pictures and statuses stay on the right shot (#301)."""
+
+    def save(self, client, auth_headers, sb, markdown):
+        response = client.put(script_url(sb), headers=auth_headers, json={"markdown": markdown})
+        assert response.status_code == 200
+        return response.json()
+
+    def test_a_scene_typed_in_the_middle_leaves_the_others_alone(self, client, auth_headers):
+        sb = make_project(client, auth_headers)
+        self.save(client, auth_headers, sb, THREE)
+        before, _, _ = ids_by_text(client, auth_headers, sb)
+        result = self.save(client, auth_headers, sb, THREE.replace("### TWO", "### NEW\n\n! WIDE\n\nNew.\n\n### TWO"))
+        after, titles, _ = ids_by_text(client, auth_headers, sb)
+        assert titles == ["ONE", "NEW", "TWO", "THREE"]
+        assert (result["created"], result["updated"], result["deleted"]) == (2, 0, 0)
+        for key in ("ONE", "TWO", "THREE", "First.", "Second.", "Second b.", "Third."):
+            assert after[key][0] == before[key][0]
+
+    def test_deleting_the_first_scene_keeps_the_later_ids(self, client, auth_headers):
+        sb = make_project(client, auth_headers)
+        self.save(client, auth_headers, sb, THREE)
+        before, _, _ = ids_by_text(client, auth_headers, sb)
+        result = self.save(client, auth_headers, sb, THREE[THREE.index("### TWO"):])
+        after, titles, _ = ids_by_text(client, auth_headers, sb)
+        assert titles == ["TWO", "THREE"]
+        assert result["deleted"] == 1  # the scene; its shot goes with it
+        assert after["Second."][0] == before["Second."][0] and after["Third."][0] == before["Third."][0]
+
+    def test_a_shot_moved_to_another_scene_keeps_its_id(self, client, auth_headers):
+        sb = make_project(client, auth_headers)
+        self.save(client, auth_headers, sb, THREE)
+        before, _, _ = ids_by_text(client, auth_headers, sb)
+        moved = THREE.replace("! MEDIUM\n\nSecond b.\n\n", "").replace("Third.\n", "Third.\n\n! MEDIUM\n\nSecond b.\n")
+        result = self.save(client, auth_headers, sb, moved)
+        after, _, shots = ids_by_text(client, auth_headers, sb)
+        assert shots == [["First."], ["Second."], ["Third.", "Second b."]]
+        assert after["Second b."] == (before["Second b."][0], "THREE")
+        assert result["created"] == 0 and result["deleted"] == 0
+
+    def test_reordered_scenes_keep_their_ids_and_shots(self, client, auth_headers):
+        sb = make_project(client, auth_headers)
+        self.save(client, auth_headers, sb, THREE)
+        before, _, _ = ids_by_text(client, auth_headers, sb)
+        one = THREE[:THREE.index("### TWO")]
+        rest = THREE[THREE.index("### TWO"):]
+        result = self.save(client, auth_headers, sb, rest + "\n" + one)
+        after, titles, shots = ids_by_text(client, auth_headers, sb)
+        assert titles == ["TWO", "THREE", "ONE"]
+        assert shots == [["Second.", "Second b."], ["Third."], ["First."]]
+        assert all(after[k][0] == before[k][0] for k in before)
+        assert result["created"] == 0 and result["deleted"] == 0
+
+    def test_an_edited_shot_keeps_its_id(self, client, auth_headers):
+        sb = make_project(client, auth_headers)
+        self.save(client, auth_headers, sb, THREE)
+        before, _, _ = ids_by_text(client, auth_headers, sb)
+        self.save(client, auth_headers, sb, THREE.replace("Second.", "Second, rewritten."))
+        after, _, _ = ids_by_text(client, auth_headers, sb)
+        assert after["Second, rewritten."][0] == before["Second."][0]

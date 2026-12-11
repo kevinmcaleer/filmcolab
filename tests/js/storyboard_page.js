@@ -18,7 +18,7 @@ const PLACEHOLDER_OPTIONS = {
 class FakeCardApi {
     constructor() {
         this.script = null;
-        this.parse = null; // the page's parseMarkdownToScenes, set once it loads
+        this.window = null; // the page, set once it loads
         this.cards = [];
         this.nextId = 1;
         this.requests = [];
@@ -36,34 +36,50 @@ class FakeCardApi {
         };
     }
 
-    // As write_script on the server: scene N updates scene N, shot M shot M
-    writeScript(markdown) {
-        this.script = markdown;
-        const parsed = [];
-        for (const card of this.parse(markdown).cards) {
-            if (card.type === 'scene' || parsed.length === 0) parsed.push({ scene: card.type === 'scene' ? card : { title: 'Untitled Scene', content: '' }, shots: [] });
-            if (card.type === 'shot') parsed[parsed.length - 1].shots.push(card);
+    // As GET .../markdown for a project not saved since #295: built from cards
+    scriptFromCards() {
+        let out = '// Title: Test\n\n';
+        for (const scene of this.hierarchy().scenes) {
+            out += `### ${scene.title}\n\n`;
+            if (scene.markdown_content) out += `${scene.markdown_content}\n\n`;
+            for (const shot of scene.shots) {
+                const camera = shot.camera_direction || 'SHOT';
+                out += `! ${camera}\n\n`;
+                if (shot.title && shot.title.toUpperCase() !== camera.toUpperCase()) out += `## ${shot.title}\n\n`;
+                if (shot.markdown_content) out += `${shot.markdown_content}\n\n`;
+            }
         }
-        const existing = this.hierarchy().scenes;
-        const kept = [];
-        parsed.forEach((entry, i) => {
-            const fields = { title: entry.scene.title, markdown_content: entry.scene.content || '' };
-            let scene = existing[i] ? this.cards.find(c => c.id === existing[i].id) : null;
-            if (scene) Object.assign(scene, fields);
-            else { scene = { id: this.nextId++, card_type: 'scene', parent_card_id: null, ...fields }; this.cards.push(scene); }
-            kept.push(scene);
-            const oldShots = existing[i] ? existing[i].shots : [];
-            entry.shots.forEach((shot, j) => {
-                const shotFields = { title: shot.title, markdown_content: shot.content || '', camera_direction: shot.cameraDirection || null, duration: shot.duration || null };
-                let card = oldShots[j] ? this.cards.find(c => c.id === oldShots[j].id) : null;
-                if (card) Object.assign(card, shotFields);
-                else { card = { id: this.nextId++, card_type: 'shot', parent_card_id: scene.id, ...shotFields }; this.cards.push(card); }
-                kept.push(card);
-            });
+        return out;
+    }
+
+    // As write_script on the server: cards matched by content keep their ids
+    writeScript(markdown) {
+        const w = this.window;
+        this.script = markdown;
+        const wanted = w.parsedSceneCards(w.parseMarkdownToScenes(markdown).cards);
+        const records = w.recordsInOrder(this.hierarchy().scenes);
+        const matches = w.alignCardKeys(records.map(w.recordCardKey), wanted.map(w.parsedCardKey));
+        const next = [];
+        let scene = null;
+        let scenePosition = 0;
+        let shotPosition = 0;
+        wanted.forEach((card, index) => {
+            const old = matches[index] === null ? null : this.cards.find(c => c.id === records[matches[index]].id);
+            const fields = card.type === 'scene'
+                ? { title: card.title, markdown_content: card.content || '' }
+                : { title: card.title, markdown_content: card.content || '', camera_direction: card.cameraDirection || null, duration: card.duration || null };
+            const made = { ...(old || { id: this.nextId++ }), ...fields, card_type: card.type };
+            if (card.type === 'scene') {
+                scene = made;
+                Object.assign(made, { parent_card_id: null, position: ++scenePosition });
+                shotPosition = 0;
+            } else {
+                Object.assign(made, { parent_card_id: scene.id, position: ++shotPosition });
+            }
+            next.push(made);
         });
-        const keptIds = new Set(kept.map(c => c.id));
-        this.cards = this.cards.filter(c => keptIds.has(c.id));
-        return { scenes: parsed.length };
+        this.cards = next;
+        return { scenes: next.filter(c => c.card_type === 'scene').length };
     }
 
     async request(endpoint, options = {}) {
@@ -72,7 +88,7 @@ class FakeCardApi {
         this.requests.push({ method, endpoint, body });
         if (endpoint === `/api/script/storyboards/${STORYBOARD_ID}/markdown`) {
             if (method === 'PUT') return this.writeScript(body.markdown);
-            return { markdown: this.script ?? '' };
+            return { markdown: this.script ?? this.scriptFromCards() };
         }
         const base = `/api/storyboards/${STORYBOARD_ID}/cards`;
         if (endpoint === `${base}/hierarchy`) return this.hierarchy();
@@ -88,6 +104,8 @@ class FakeCardApi {
         }
         if (method === 'DELETE') {
             this.cards = this.cards.filter(c => c.id !== id && c.parent_card_id !== id);
+            // The server merges the change into the stored script; rebuilding it will do here
+            this.script = null;
             return null;
         }
         if (endpoint === `/api/storyboards/${STORYBOARD_ID}`) return { id: STORYBOARD_ID, title: 'Test' };
@@ -107,7 +125,7 @@ async function loadStoryboardPage() {
     const window = await loadPage({
         template: 'storyboard_detail.html',
         url: `http://localhost/storyboards/${STORYBOARD_ID}`,
-        scripts: ['app.js', 'project_actions.js', 'share_dialog.js', 'sidebar.js', 'thumbnail_editor.js', 'slash_menu.js', 'comment_pins.js', 'script_drafts.js', 'dialogs.js', 'storyboard_sheet.js', 'storyboard_detail.js'],
+        scripts: ['app.js', 'project_actions.js', 'share_dialog.js', 'sidebar.js', 'thumbnail_editor.js', 'slash_menu.js', 'comment_pins.js', 'script_drafts.js', 'script_cards.js', 'dialogs.js', 'storyboard_sheet.js', 'storyboard_detail.js'],
         // CDN libraries the page expects; the markdown is rendered as plain text here
         stubs: {
             Sortable: FakeSortable,
@@ -118,7 +136,7 @@ async function loadStoryboardPage() {
     });
     // app.js defines apiRequest; route it to the fake API after it loads
     window.apiRequest = (endpoint, options) => api.request(endpoint, options);
-    api.parse = window.parseMarkdownToScenes;
+    api.window = window;
     return { window, api };
 }
 
