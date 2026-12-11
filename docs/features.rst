@@ -190,6 +190,12 @@ what you wrote. Each card keeps its picture, status and comments when you type
 scenes above it, because cards are matched to the script by what they say
 rather than where they stand.
 
+The history button above the script lists earlier versions, with who saved
+each and when. Saves within five minutes of each other share one version, and
+the last 50 are kept. Picking a version shows the lines that restoring it would
+add and take away; restoring it keeps the current script as a version too, and
+Undo in the script takes the restore back.
+
 The editor supports syntax highlighting and real-time sync between the markdown
 source and the visual card view. If a scene heading is followed straight by
 dialogue or action, the editor adds a ``! SHOT`` marker after the heading for

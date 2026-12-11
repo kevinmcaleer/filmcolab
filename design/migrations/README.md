@@ -141,6 +141,14 @@ alembic history
   - Added nullable `storyboards.script_markdown` (text): the script exactly as typed in the editor
   - Existing projects keep NULL and their script is built from the cards until the next save, so no backfill is needed
 
+### f8c4d6e0b2a3 - Script Versions
+- **Date**: 2026-12-11
+- **Revision ID**: f8c4d6e0b2a3 (revises e7b3c5d9a1f2)
+- **Description**: Earlier versions of a project's script you can restore (epic #303, issue #300).
+- **Changes**:
+  - Created `script_versions` (storyboard_id, markdown, user_id, created_at); rows cascade-delete with their storyboard, and `user_id` is set NULL if the user is deleted
+  - Added nullable `storyboards.script_saved_by` (FK users, SET NULL) and `storyboards.script_saved_at`: who saved the current script and when, so the next save can tell whether to keep it as a version
+
 ## Notes
 
 - All migrations are documented in this directory

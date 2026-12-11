@@ -171,7 +171,7 @@
 - [x] #297 Save the script in one request and sync cards on the server
 - [x] #298 Recover unsaved script text after a browser crash or logout
 - [ ] #299 Undo and redo: buttons added, browser history still cleared when another person's change arrives
-- [ ] #300 Script versions you can restore
+- [x] #300 Script versions you can restore (history button above the script)
 - [x] #301 Render scenes, shots and the timeline from the markdown in the browser (deletes and drags still use the card API so Undo keeps pictures)
 - [x] #302 PDF, JSON export, new .md export and MCP read the stored script; FCP, teleprompter, companion and lists read the cards kept in step with it
 

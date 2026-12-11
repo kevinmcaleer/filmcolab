@@ -1839,6 +1839,23 @@ script (#302).
   script, and the page saves any pending typing first (`flushScriptSave`) and
   then loads the merged script (`updateMarkdownFromCards({ force: true })`).
 
+## Script versions (issue #300)
+
+- `script_versions` holds earlier scripts; `storyboards.script_saved_by` and
+  `script_saved_at` say who saved the current one and when.
+- Every write goes through `save_script` (`app/services/script_versions.py`):
+  the script it replaces is kept as a version when the newest version is more
+  than five minutes old (`VERSION_GAP`), so a burst of typing makes one
+  version. Only the newest 50 are kept
+  (`VERSION_LIMIT`).
+- `GET /api/script/storyboards/{id}/versions` lists them without text,
+  `GET .../versions/{vid}` returns one, and `POST .../versions/{vid}/restore`
+  writes it back through `write_script` with `keep_version=True`, so the script
+  it replaces is always kept and cards are matched as for any save.
+- `script_versions.js` shows a version as a line diff against the editor
+  (`diffScriptLines`) and puts it back with `replaceWholeScript`, so Undo in
+  the editor takes the restore back.
+
 ## Readers of the script (issue #302)
 
 - `POST /api/script/storyboards/{id}/render` renders the stored script

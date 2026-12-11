@@ -395,6 +395,64 @@
     gap: var(--fc-space-1);
 }
 
+/* Script history (#300): versions on the left, the difference on the right */
+.script-versions-layout {
+    display: grid;
+    grid-template-columns: minmax(12rem, 1fr) 2fr;
+    gap: var(--fc-space-4);
+}
+
+.script-versions-list {
+    align-self: start;
+}
+
+.script-version-pick {
+    width: 100%;
+    padding: var(--fc-space-3) var(--fc-space-4);
+    border: 0;
+    background: none;
+    color: var(--fc-color-ink);
+    text-align: start;
+}
+
+.script-version-pick:hover {
+    background: var(--fc-color-hover);
+}
+
+.script-version-pick[aria-current] {
+    background: var(--fc-color-accent-soft);
+    font-weight: 600;
+}
+
+.script-version-diff {
+    max-height: 60vh;
+    margin: 0;
+    padding: var(--fc-space-2);
+    overflow: auto;
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    white-space: pre-wrap;
+}
+
+.script-version-diff .diff-added {
+    color: var(--fc-color-ok);
+}
+
+.script-version-diff .diff-removed {
+    color: var(--fc-color-danger);
+    text-decoration: line-through;
+}
+
+.script-version-diff .diff-same {
+    color: var(--fc-color-muted);
+}
+
+@media (max-width: 767.98px) {
+    .script-versions-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
 /* A card typed in the script that the server has not made yet: drawn, but
    nothing to press until it is saved a moment later */
 .shot-card.is-pending,
