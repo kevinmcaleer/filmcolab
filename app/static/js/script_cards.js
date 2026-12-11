@@ -1,0 +1,282 @@
+// The storyboard drawn from the script (issue #301). The editor's text is the
+// truth; the card records from the server only add what the text has no room
+// for (ids, pictures, placeholders, shot status). Cards are matched to records
+// by content, the same way the server matches them when the script is saved
+// (align_cards in app/services/script_store.py), so a card keeps its picture
+// while scenes are typed above it.
+
+const SCRIPT_TITLE_LIMIT = 255;
+
+function trimmed(text) {
+    return (text || '').trim();
+}
+
+// A parsed card ({type, title, content, cameraDirection, duration}) as a key
+function parsedCardKey(card) {
+    const title = (card.title || '').slice(0, SCRIPT_TITLE_LIMIT).trim();
+    if (card.type === 'scene') return ['scene', title.toUpperCase(), trimmed(card.content)].join('\u0000');
+    return ['shot', title, trimmed(card.content), card.cameraDirection || '', card.duration ?? ''].join('\u0000');
+}
+
+// A card record from /cards/hierarchy as the same key
+function recordCardKey(card) {
+    if (card.card_type === 'scene') {
+        return ['scene', trimmed(card.title).toUpperCase(), trimmed(card.markdown_content)].join('\u0000');
+    }
+    return ['shot', trimmed(card.title), trimmed(card.markdown_content), card.camera_direction || '', card.duration ?? ''].join('\u0000');
+}
+
+function keyKind(key) {
+    return key.slice(0, key.indexOf('\u0000'));
+}
+
+// For each new key, the index of the old one it continues, or null: unchanged
+// cards keep their place in a longest common run, a moved card finds its old
+// self, and a changed card takes an old card of its kind from the gap it fills.
+function alignCardKeys(oldKeys, newKeys) {
+    const n = oldKeys.length;
+    const m = newKeys.length;
+    // Longest common subsequence, from the end so it can be walked forwards
+    const lcs = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) {
+        for (let j = m - 1; j >= 0; j--) {
+            lcs[i][j] = oldKeys[i] === newKeys[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+        }
+    }
+    const result = new Array(m).fill(null);
+    const used = new Array(n).fill(false);
+    const gaps = []; // [oldFrom, oldTo, newFrom, newTo] between matched runs
+    let i = 0;
+    let j = 0;
+    let gapI = 0;
+    let gapJ = 0;
+    while (i < n && j < m) {
+        if (oldKeys[i] === newKeys[j]) {
+            if (gapI < i || gapJ < j) gaps.push([gapI, i, gapJ, j]);
+            result[j] = i;
+            used[i] = true;
+            i++;
+            j++;
+            gapI = i;
+            gapJ = j;
+        } else if (lcs[i + 1][j] >= lcs[i][j + 1]) {
+            i++;
+        } else {
+            j++;
+        }
+    }
+    if (gapI < n || gapJ < m) gaps.push([gapI, n, gapJ, m]);
+
+    // Moves first, so a moved card is never taken as another card's old self
+    for (const [, , b1, b2] of gaps) {
+        for (let b = b1; b < b2; b++) {
+            const a = oldKeys.findIndex((key, index) => !used[index] && key === newKeys[b]);
+            if (a !== -1) {
+                result[b] = a;
+                used[a] = true;
+            }
+        }
+    }
+    for (const [a1, a2, b1, b2] of gaps) {
+        for (let b = b1; b < b2; b++) {
+            if (result[b] !== null) continue;
+            for (let a = a1; a < a2; a++) {
+                if (!used[a] && keyKind(oldKeys[a]) === keyKind(newKeys[b])) {
+                    result[b] = a;
+                    used[a] = true;
+                    break;
+                }
+            }
+        }
+    }
+    return result;
+}
+
+// Parsed cards grouped as the server groups them: shots before any scene go
+// under an "Untitled Scene"
+function parsedSceneCards(parsedCards) {
+    const flat = [];
+    for (const card of parsedCards) {
+        if (card.type === 'shot' && flat.length === 0) {
+            flat.push({ type: 'scene', title: 'Untitled Scene', content: '' });
+        }
+        flat.push(card);
+    }
+    return flat;
+}
+
+function recordsInOrder(recordScenes) {
+    const flat = [];
+    for (const scene of recordScenes || []) {
+        flat.push({ ...scene, card_type: 'scene' });
+        for (const shot of scene.shots || []) flat.push(shot);
+    }
+    return flat;
+}
+
+// The scenes and shots the script describes, each carrying its record's
+// fields when it has one. A card the server has not made yet has id null and
+// `pending` set.
+function scenesFromScript(parsedCards, recordScenes) {
+    const wanted = parsedSceneCards(parsedCards);
+    const records = recordsInOrder(recordScenes);
+    const matches = alignCardKeys(records.map(recordCardKey), wanted.map(parsedCardKey));
+
+    const result = [];
+    wanted.forEach((card, index) => {
+        const record = matches[index] === null ? null : records[matches[index]];
+        const fields = {
+            title: card.title,
+            markdown_content: card.content || '',
+        };
+        if (card.type === 'scene') {
+            const { shots, ...rest } = record || {};
+            result.push({ ...rest, ...fields, card_type: 'scene', id: record ? record.id : null, pending: !record, shots: [] });
+            return;
+        }
+        const scene = result[result.length - 1];
+        scene.shots.push({
+            ...(record || {}),
+            ...fields,
+            card_type: 'shot',
+            camera_direction: card.cameraDirection || null,
+            duration: card.duration || null,
+            id: record ? record.id : null,
+            parent_card_id: scene.id,
+            pending: !record,
+        });
+    });
+    return result;
+}
+
+// ============================================
+// Card actions as edits to the script
+// ============================================
+
+function isScriptHeading(line) {
+    const text = line.trim();
+    return text.startsWith('###') || (text.startsWith('!') && text.length > 1);
+}
+
+// The script as its text before the first heading and a group per scene, each
+// holding the scene's block and its shots' blocks. A block runs from a card's
+// heading to the next heading, so comments travel with the card above them.
+// Shots before any scene form a group whose scene is null. Joining the groups
+// back gives the same text.
+function splitScriptGroups(markdown) {
+    const lines = markdown.match(/[^\n]*\n|[^\n]+$/g) || [];
+    let preamble = '';
+    const blocks = [];
+    for (const line of lines) {
+        if (isScriptHeading(line)) blocks.push({ text: line });
+        else if (blocks.length) blocks[blocks.length - 1].text += line;
+        else preamble += line;
+    }
+    const groups = [];
+    let previous = null;
+    for (const block of blocks) {
+        const card = parseMarkdownToScenes(block.text).cards[0];
+        if (!card || card.headerLine !== 0) {
+            // A heading the parser makes no card from stays with the text before it
+            if (previous) previous.text += block.text;
+            else preamble += block.text;
+            continue;
+        }
+        block.type = card.type;
+        if (card.type === 'scene') groups.push({ scene: block, shots: [] });
+        else {
+            if (!groups.length) groups.push({ scene: null, shots: [] });
+            groups[groups.length - 1].shots.push(block);
+        }
+        previous = block;
+    }
+    return { preamble, groups };
+}
+
+// Back to text. A block made or moved by an action (`fresh`) starts after a
+// blank line; the others are joined exactly as they were written.
+function joinScriptGroups({ preamble, groups }) {
+    let out = preamble;
+    for (const group of groups) {
+        for (const block of [group.scene, ...group.shots]) {
+            if (!block) continue;
+            if (out && !out.endsWith('\n')) out += '\n';
+            if (block.fresh && out && !out.endsWith('\n\n')) out += '\n';
+            out += block.text;
+        }
+    }
+    return out;
+}
+
+function endsInBlankLine(text) {
+    return text.replace(/\n*$/, '') + '\n\n';
+}
+
+// `//` lines of a block that are not part of a card's fields
+function blockComments(text) {
+    return (text || '').split('\n').filter(line => {
+        const t = line.trim();
+        return t.startsWith('//') && !/Duration:\s*\d+/i.test(t) && !/^\/\/\s*note\s*:/i.test(t);
+    });
+}
+
+function newSceneBlock(title) {
+    return { type: 'scene', text: `### ${title}\n\n`, fresh: true };
+}
+
+function newShotBlock(camera) {
+    return { type: 'shot', text: `! ${camera}\n\n`, fresh: true };
+}
+
+// A scene's heading set to `title`, the rest of its block untouched
+function renameSceneBlock(block, title) {
+    const lineEnd = block.text.indexOf('\n');
+    const rest = lineEnd === -1 ? '\n' : block.text.slice(lineEnd);
+    return { ...block, text: `### ${title}${rest}` };
+}
+
+// A shot's `## title` set (or taken out when it is the camera direction)
+function renameShotBlock(block, title) {
+    const lines = block.text.split('\n');
+    const camera = lines[0].trim().replace(/^!\s*/, '');
+    const at = lines.findIndex((line, i) => i > 0 && /^\s*##(?!#)/.test(line));
+    const wanted = title.trim() && title.trim().toUpperCase() !== camera.toUpperCase();
+    if (at !== -1) {
+        if (wanted) lines[at] = `## ${title.trim()}`;
+        else {
+            lines.splice(at, 1);
+            // Leave one blank line where there were two
+            if (lines[at - 1] === '' && lines[at] === '') lines.splice(at, 1);
+        }
+    } else if (wanted) {
+        const after = lines[1] === '' ? 2 : 1;
+        lines.splice(after, 0, `## ${title.trim()}`, '');
+        if (after === 1) lines.splice(1, 0, '');
+    }
+    return { ...block, text: lines.join('\n') };
+}
+
+// A card rewritten from the card editor's fields, keeping its comments.
+// A `// Duration:` line is written only when the old text had one or the
+// duration is not what the words take to say.
+function rewriteBlock(block, fields) {
+    const comments = blockComments(block.text);
+    let text;
+    if (block.type === 'scene') {
+        text = `### ${fields.title}\n\n`;
+    } else {
+        const camera = (fields.camera_direction || 'SHOT').trim();
+        text = `! ${camera}\n\n`;
+        if (fields.title && fields.title.trim().toUpperCase() !== camera.toUpperCase()) text += `## ${fields.title.trim()}\n\n`;
+    }
+    if (comments.length) text += comments.join('\n') + '\n\n';
+    const content = (fields.markdown_content || '').trim();
+    if (content) text += content + '\n';
+    if (block.type === 'shot' && fields.duration) {
+        const hadDuration = /\/\/\s*Duration:\s*\d+/i.test(block.text);
+        if (hadDuration || fields.duration !== calculateDuration(content)) {
+            text += `\n// Duration: ${fields.duration}s\n`;
+        }
+    }
+    return { ...block, text: endsInBlankLine(text) };
+}

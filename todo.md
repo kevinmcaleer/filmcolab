@@ -172,7 +172,7 @@
 - [x] #298 Recover unsaved script text after a browser crash or logout
 - [ ] #299 Undo and redo: buttons added, browser history still cleared when another person's change arrives
 - [ ] #300 Script versions you can restore
-- [ ] #301 Render scenes, shots and the timeline from the markdown in the browser
+- [x] #301 Render scenes, shots and the timeline from the markdown in the browser (deletes and drags still use the card API so Undo keeps pictures)
 - [ ] #302 Exports, teleprompter, companion and MCP read the stored script
 
 ## Epic #252: Client video review links

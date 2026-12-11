@@ -1814,3 +1814,27 @@ next load, rebuilt the text from the cards, so any line without a card field
 Still to do: script versions (#300), building the panes from the markdown in
 the browser (#301) and pointing exports, teleprompter and MCP at the stored
 script (#302).
+
+## Storyboard drawn from the script (issue #301)
+
+- `write_script` matches cards to the script by content (`align_cards` in
+  `script_store.py`: difflib runs, then moved cards, then changed cards of the
+  same kind), so a card keeps its id, picture, status and comments when scenes
+  are typed above it. New cards are created, positions and parents are set in
+  one pass (`_put_in_order`), and missing cards are deleted; a deleted scene
+  takes the shots still under it.
+- `script_cards.js` draws the storyboard from the editor's text:
+  `scenesFromScript` matches parsed cards to the last card records with the
+  same rules (`alignCardKeys`) and overlays the text's fields. Cards the server
+  has not made yet are drawn with `is-pending` and can't be pressed. The page
+  redraws 250 ms after typing (`renderFromScript`), and `loadCards` loads the
+  script before drawing.
+- Adding a scene or shot, renaming in place and saving the card editor go
+  through `editScript`: the text is split into a block per card
+  (`splitScriptGroups`), changed (`renameSceneBlock`, `renameShotBlock`,
+  `rewriteBlock` keep the block's comments), joined back and saved in one
+  request. A picture change in the card editor is still a card PUT.
+- Deletes (with Undo) and drag and drop still use the card API, so Undo can
+  bring a card back with its picture; the server merges the change into the
+  script, and the page saves any pending typing first (`flushScriptSave`) and
+  then loads the merged script (`updateMarkdownFromCards({ force: true })`).

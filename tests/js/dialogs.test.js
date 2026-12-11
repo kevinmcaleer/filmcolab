@@ -157,7 +157,8 @@ describe('naming and deleting on the project page', () => {
         await settle();
         assert.equal(api.cards.find(c => c.id === 5).title, 'WIDE SHOT');
         assert.equal(doc.querySelector('.inline-rename'), null);
-        assert.equal(api.requests.filter(r => r.method === 'PUT').length, 0);
+        // Only the save that added the shot to the script
+        assert.deepEqual(api.requests.filter(r => r.method === 'PUT').map(r => r.endpoint), ['/api/script/storyboards/7/markdown']);
     });
 
     test('renaming a scene saves when the field is left', async () => {
@@ -201,10 +202,11 @@ describe('naming and deleting on the project page', () => {
         assert.deepEqual(deletes(), []);
     });
 
-    test('a hidden shot stays hidden when the cards reload', async () => {
+    test('a hidden shot stays hidden when the cards reload, and leaves the script once deleted', async () => {
         await window.deleteCardDirect(2);
         await window.loadCards(true);
         assert.deepEqual(shotIds(), [3]);
+        await window.finishPendingUndoToasts();
         assert.doesNotMatch(doc.getElementById('markdown-editor').value, /Hello/);
     });
 

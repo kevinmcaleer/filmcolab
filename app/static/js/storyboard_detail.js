@@ -10,6 +10,7 @@ const storyboardId = parseInt(window.location.pathname.split('/')[2]);
 let storyboard = null;
 let cards = [];
 let scenes = [];  // Hierarchical structure: scenes with shots
+let cardRecords = [];  // The scenes as the server last sent them; `scenes` is drawn from the script over these
 let sceneSortable = null;
 let shotSortables = [];  // Array of Sortable instances for each scene's shots
 let websocket = null;
@@ -107,8 +108,14 @@ async function loadCards(forceUpdateMarkdown = false) {
     try {
         // Load hierarchical structure (scenes with shots)
         const response = await apiRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
-        scenes = withoutPendingCardDeletes(response.scenes || []);
+        cardRecords = response.scenes || [];
 
+        // The script first, then the cards drawn from it over the records
+        const editor = document.getElementById('markdown-editor');
+        if (forceUpdateMarkdown || !editor || document.activeElement !== editor) {
+            await updateMarkdownFromCards({ force: forceUpdateMarkdown });
+        }
+        scenes = withoutPendingCardDeletes((savedScript !== null && scenesFromEditor()) || cardRecords);
         cards = flattenScenes(scenes);
 
         loadingEl.hidden = true;
@@ -124,12 +131,6 @@ async function loadCards(forceUpdateMarkdown = false) {
 
         // Update status bar with counts
         updateStatusBar();
-
-        // Only sync markdown editor if user isn't editing it
-        const editor = document.getElementById('markdown-editor');
-        if (forceUpdateMarkdown || !editor || document.activeElement !== editor) {
-            await updateMarkdownFromCards();
-        }
 
         // Update timeline if visible
         if (timelineVisible) {
@@ -199,7 +200,7 @@ function renderSwimlanes() {
 // Create a scene marker element (vertical line with title above)
 function createSceneMarkerElement(scene, number) {
     const marker = document.createElement('div');
-    marker.className = 'scene-marker';
+    marker.className = scene.pending ? 'scene-marker is-pending' : 'scene-marker';
     marker.dataset.sceneId = scene.id;
 
     marker.innerHTML = `
@@ -224,7 +225,7 @@ function createShotCardHTML(shot, number) {
     const sceneId = shot.parent_card_id || (scenes.find(s => (s.shots || []).some(sh => sh.id === shot.id)) || {}).id;
 
     return `
-        <div class="shot-card${missingCameraDir ? ' shot-card-warning' : ''}" data-card-id="${shot.id}" data-scene-id="${sceneId || ''}" onclick="handleShotCardClick(event, ${shot.id})">
+        <div class="shot-card${missingCameraDir ? ' shot-card-warning' : ''}${shot.pending ? ' is-pending' : ''}" data-card-id="${shot.id}" data-scene-id="${sceneId || ''}" onclick="handleShotCardClick(event, ${shot.id})">
             <div class="shot-card-insert shot-card-insert-left" onclick="event.stopPropagation(); addShotToScene(${sceneId})" title="Insert shot before">
                 <i class="bi bi-plus"></i>
             </div>
@@ -406,14 +407,22 @@ function resumeRename(rename) {
     input.setSelectionRange(rename.start, rename.end);
 }
 
-// Update card title via API
+// Rename a scene or shot in the script
 async function updateCardTitle(cardId, newTitle) {
     try {
-        await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}`, {
-            method: 'PUT',
-            body: JSON.stringify({ title: newTitle })
+        const saved = await editScript((groups, find) => {
+            const at = find(cardId);
+            if (!at) return false;
+            const group = groups[at.group];
+            if (at.shot === -1) {
+                if (!group.scene) return false;
+                group.scene = renameSceneBlock(group.scene, newTitle);
+            } else {
+                group.shots[at.shot] = renameShotBlock(group.shots[at.shot], newTitle);
+            }
+            return true;
         });
-        await loadCards(true);
+        if (!saved) throw new Error('The script and the storyboard are out of step');
     } catch (error) {
         console.error('Failed to update title:', error);
         showFlashMessage("Couldn't save the title. Check your connection and try again.", 'danger');
@@ -428,15 +437,12 @@ const NEW_SHOT_TITLE = 'WIDE SHOT';
 // The scene appears at once with a starting title, ready to be renamed in place
 async function addSceneFromButton() {
     try {
-        const created = await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
-            method: 'POST',
-            body: JSON.stringify({
-                title: NEW_SCENE_TITLE,
-                card_type: 'scene'
-            })
+        const saved = await editScript((groups) => {
+            groups.push({ scene: newSceneBlock(NEW_SCENE_TITLE), shots: [] });
         });
-        await loadCards(true);
-        if (created && created.id) editSceneTitle(created.id);
+        if (!saved) throw new Error('The script and the storyboard are out of step');
+        const added = scenes[scenes.length - 1];
+        if (added && added.id) editSceneTitle(added.id);
     } catch (error) {
         console.error('Failed to create scene:', error);
         showFlashMessage("Couldn't add the scene. Check your connection and try again.", 'danger');
@@ -446,16 +452,17 @@ async function addSceneFromButton() {
 // Add shot to a specific scene
 async function addShotToScene(sceneId) {
     try {
-        const created = await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
-            method: 'POST',
-            body: JSON.stringify({
-                title: NEW_SHOT_TITLE,
-                card_type: 'shot',
-                parent_card_id: sceneId
-            })
+        let sceneIndex = -1;
+        const saved = await editScript((groups, find) => {
+            const at = find(sceneId);
+            if (!at) return false;
+            sceneIndex = at.group;
+            groups[at.group].shots.push(newShotBlock(NEW_SHOT_TITLE));
         });
-        await loadCards(true);
-        if (created && created.id) editShotTitle(created.id);
+        if (!saved) throw new Error('The script and the storyboard are out of step');
+        const shots = scenes[sceneIndex]?.shots || [];
+        const added = shots[shots.length - 1];
+        if (added && added.id) editShotTitle(added.id);
     } catch (error) {
         console.error('Failed to create shot:', error);
         showFlashMessage("Couldn't add the shot. Check your connection and try again.", 'danger');
@@ -473,6 +480,7 @@ function withoutPendingCardDeletes(sceneList) {
 }
 
 async function deleteCardsNow(cardIds) {
+    await flushScriptSave();
     for (const cardId of cardIds) {
         await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}`, {
             method: 'DELETE',
@@ -563,15 +571,16 @@ async function handleSceneReorder(evt) {
     const sceneOrder = Array.from(sceneEls).map(el => parseInt(el.dataset.sceneId));
 
     try {
+        await flushScriptSave();
         await apiRequest(`/api/storyboards/${storyboardId}/scenes/reorder`, {
             method: 'PUT',
             body: JSON.stringify({ scene_order: sceneOrder })
         });
-        await loadCards();
+        await loadCards(true);
     } catch (error) {
         console.error('Failed to reorder scenes:', error);
         showFlashMessage("Couldn't move the scene. Check your connection and try again.", 'danger');
-        await loadCards();
+        await loadCards(true);
     }
 }
 
@@ -582,6 +591,7 @@ async function handleShotReorder(evt, originalSceneId) {
     const newSceneId = parseInt(evt.to.dataset.sceneId);
     const newPosition = evt.newIndex + 1;
 
+    await flushScriptSave();
     // Check if it's a cross-scene move
     if (newSceneId !== originalSceneId) {
         // Move shot to different scene
@@ -593,11 +603,11 @@ async function handleShotReorder(evt, originalSceneId) {
                     new_position: newPosition
                 })
             });
-            await loadCards();
+            await loadCards(true);
         } catch (error) {
             console.error('Failed to move shot:', error);
             showFlashMessage("Couldn't move the shot. Check your connection and try again.", 'danger');
-            await loadCards();
+            await loadCards(true);
         }
     } else {
         // Reorder within same scene
@@ -606,11 +616,11 @@ async function handleShotReorder(evt, originalSceneId) {
                 method: 'PUT',
                 body: JSON.stringify({ new_position: newPosition })
             });
-            await loadCards();
+            await loadCards(true);
         } catch (error) {
             console.error('Failed to reorder shot:', error);
             showFlashMessage("Couldn't move the shot. Check your connection and try again.", 'danger');
-            await loadCards();
+            await loadCards(true);
         }
     }
 }
@@ -748,11 +758,27 @@ document.getElementById('card-editor-form')?.addEventListener('submit', async (e
     
     try {
         if (cardId) {
-            // Update existing card
-            await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}`, {
-                method: 'PUT',
-                body: JSON.stringify(data)
+            // What the script says goes into the script; the picture is the card's own
+            const id = Number(cardId);
+            const before = cards.find(c => c.id === id);
+            const saved = await editScript((groups, find) => {
+                const at = find(id);
+                if (!at) return false;
+                const group = groups[at.group];
+                if (at.shot === -1) {
+                    if (!group.scene) return false;
+                    group.scene = rewriteBlock(group.scene, data);
+                } else {
+                    group.shots[at.shot] = rewriteBlock(group.shots[at.shot], data);
+                }
             });
+            if (!saved) throw new Error('The script and the storyboard are out of step');
+            if (JSON.stringify(data.placeholder_config) !== JSON.stringify(before?.placeholder_config ?? null)) {
+                await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ placeholder_config: data.placeholder_config })
+                });
+            }
         } else {
             // Create new card
             await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
@@ -1222,10 +1248,11 @@ async function initializeMarkdownEditor() {
         });
 
         editor.addEventListener('input', () => {
-            if (isInsertingShotMarkers || isViewOnlyProject(storyboard)) return;
+            if (isInsertingShotMarkers || applyingServerText || isViewOnlyProject(storyboard)) return;
             // Kept on this device first, so a crash or logout loses nothing
             saveScriptDraft(storyboardId, editor.value);
             updateHighlight();
+            scheduleScriptRender();
             scheduleScriptSave();
         });
 
@@ -1255,6 +1282,42 @@ async function initializeMarkdownEditor() {
     }
 }
 
+// The storyboard as the editor's text describes it, or null when the text
+// has no cards while the project does (it is not saved over them either)
+function scenesFromEditor() {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return null;
+    const parsed = parseMarkdownToScenes(editor.value);
+    if (parsed.cards.length === 0 && cardRecords.length > 0) return null;
+    return scenesFromScript(parsed.cards, cardRecords);
+}
+
+// Redraw the storyboard, timeline and counts from the text, without waiting
+// for the save (issue #301)
+function renderFromScript() {
+    const drawn = scenesFromEditor();
+    if (!drawn) return;
+    const previousSceneCount = scenes.length;
+    scenes = withoutPendingCardDeletes(drawn);
+    cards = flattenScenes(scenes);
+    const containerEl = document.getElementById('scenes-container');
+    const emptyEl = document.getElementById('cards-empty');
+    emptyEl.hidden = scenes.length > 0;
+    containerEl.hidden = scenes.length === 0;
+    if (scenes.length) renderSwimlanes();
+    updateStatusBar(parseMarkdownToScenes(document.getElementById('markdown-editor').value).warnings);
+    refreshTimelineAfterSync(previousSceneCount);
+}
+
+let scriptRenderTimer = null;
+function scheduleScriptRender() {
+    clearTimeout(scriptRenderTimer);
+    scriptRenderTimer = setTimeout(() => {
+        scriptRenderTimer = null;
+        renderFromScript();
+    }, 250);
+}
+
 // Saves the script a second after typing stops
 let scriptSaveTimer = null;
 function scheduleScriptSave() {
@@ -1264,14 +1327,7 @@ function scheduleScriptSave() {
     clearTimeout(scriptSaveTimer);
     scriptSaveTimer = setTimeout(async () => {
         scriptSaveTimer = null;
-        // Give content typed under a new scene heading its shot marker
-        fixMissingShotMarkers(editor);
-        // Sync characters from Resources section first
-        await syncResourcesFromMarkdown();
-        // Sync locations from Locations section
-        await syncLocationsFromMarkdown();
-        // Then save the script, which syncs the cards
-        await syncMarkdownToCardsRealtime();
+        await saveScriptNow(editor);
         // Keep editing flag true for a while to prevent regeneration from server updates
         setTimeout(() => {
             // Only clear if no new edits happened
@@ -1280,6 +1336,87 @@ function scheduleScriptSave() {
             }
         }, 3000);
     }, 1000);
+}
+
+async function saveScriptNow(editor = document.getElementById('markdown-editor')) {
+    // Give content typed under a new scene heading its shot marker
+    fixMissingShotMarkers(editor);
+    // Sync characters from Resources section first
+    await syncResourcesFromMarkdown();
+    // Sync locations from Locations section
+    await syncLocationsFromMarkdown();
+    // Then save the script, which syncs the cards
+    await syncMarkdownToCardsRealtime();
+}
+
+// Sends typing that is waiting for its save now, so a card change made next
+// starts from the script as it is on screen
+async function flushScriptSave() {
+    if (scriptSaveTimer === null) return;
+    clearTimeout(scriptSaveTimer);
+    scriptSaveTimer = null;
+    await saveScriptNow();
+}
+
+// Changes the script for a card action (issue #301). `change(groups, find)`
+// edits the scene groups from splitScriptGroups in place and returns false to
+// cancel; find(cardId) gives {group, shot} (shot -1 for the scene itself).
+// The edit joins the browser's undo history where it can, the storyboard is
+// redrawn at once, and the script is saved. Resolves true when it was saved.
+async function editScript(change) {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || isViewOnlyProject(storyboard)) return false;
+    // Deletes still showing Undo go through first, so the cards match the text
+    if (typeof finishPendingUndoToasts === 'function') await finishPendingUndoToasts();
+    await flushScriptSave();
+    fixMissingShotMarkers(editor);
+    clearTimeout(scriptRenderTimer);
+    renderFromScript();
+
+    const script = splitScriptGroups(editor.value);
+    if (script.groups.length !== scenes.length) return false;
+    const find = (cardId) => {
+        for (let group = 0; group < scenes.length; group++) {
+            if (scenes[group].id === cardId) return { group, shot: -1 };
+            const shot = (scenes[group].shots || []).findIndex(s => s.id === cardId);
+            if (shot !== -1) return { group, shot };
+        }
+        return null;
+    };
+    if (change(script.groups, find) === false) return false;
+
+    const text = joinScriptGroups(script);
+    if (text === editor.value) return true;
+    replaceWholeScript(editor, text);
+    saveScriptDraft(storyboardId, editor.value);
+    renderFromScript();
+    await saveScriptNow(editor);
+    return true;
+}
+
+// One undoable edit where the browser allows it without pulling the keyboard
+// up on a touch screen; otherwise the text is set in place
+function replaceWholeScript(editor, text) {
+    const old = editor.value;
+    let start = 0;
+    while (start < old.length && start < text.length && old[start] === text[start]) start++;
+    let oldEnd = old.length;
+    let newEnd = text.length;
+    while (oldEnd > start && newEnd > start && old[oldEnd - 1] === text[newEnd - 1]) {
+        oldEnd--;
+        newEnd--;
+    }
+    const previousFocus = document.activeElement;
+    const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (!touch && previousFocus !== editor) editor.focus({ preventScroll: true });
+    applyingServerText = true;
+    try {
+        insertEditorText(editor, start, oldEnd, text.slice(start, newEnd));
+    } finally {
+        applyingServerText = false;
+    }
+    if (previousFocus && previousFocus !== editor && previousFocus.focus) previousFocus.focus({ preventScroll: true });
+    updateHighlight();
 }
 
 // Replaces the whole script as one edit that Undo can take back
@@ -1351,7 +1488,9 @@ async function syncMarkdownToCardsRealtime() {
     try {
         // Reload cards in hierarchical format but don't update markdown (to avoid cursor jump)
         const response = await apiRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
-        scenes = withoutPendingCardDeletes(response.scenes || []);
+        cardRecords = response.scenes || [];
+        // Drawn from the text as it is now, which may be ahead of the save
+        scenes = withoutPendingCardDeletes(scenesFromEditor() || cardRecords);
 
         cards = flattenScenes(scenes);
 
@@ -1401,12 +1540,15 @@ function highlightNewCards(startIndex) {
 let savedScript = null;
 
 // Put the saved script in the editor, unless someone is typing in it
-async function updateMarkdownFromCards() {
+// With `force` (after your own change to a card) it is put in unless you
+// have typing that has not been saved yet.
+async function updateMarkdownFromCards({ force = false } = {}) {
     const editor = document.getElementById('markdown-editor');
     if (!editor) return;
 
     // Don't overwrite if user is actively editing or recently edited
-    if (isEditingMarkdown || (Date.now() - lastMarkdownEditTime < 5000)) return;
+    const typing = () => force ? scriptSavePending() : (isEditingMarkdown || Date.now() - lastMarkdownEditTime < 5000);
+    if (typing()) return;
 
     let script;
     try {
@@ -1417,12 +1559,34 @@ async function updateMarkdownFromCards() {
     }
     if (!script) return;
     savedScript = script.markdown;
-    if (isEditingMarkdown || Date.now() - lastMarkdownEditTime < 5000) return;
-    // Setting the text clears the browser's undo history, so only when it changed
+    if (typing()) return;
     if (editor.value !== script.markdown) {
-        editor.value = script.markdown;
+        replaceChangedText(editor, script.markdown);
         updateHighlight();
     }
+}
+
+// Changes only the part of the editor's text that differs, so the caret and
+// the scroll stay put. Fires no save: the text came from the server.
+let applyingServerText = false;
+function replaceChangedText(editor, text) {
+    const old = editor.value;
+    let start = 0;
+    while (start < old.length && start < text.length && old[start] === text[start]) start++;
+    let oldEnd = old.length;
+    let newEnd = text.length;
+    while (oldEnd > start && newEnd > start && old[oldEnd - 1] === text[newEnd - 1]) {
+        oldEnd--;
+        newEnd--;
+    }
+    const { selectionStart, selectionEnd } = editor;
+    applyingServerText = true;
+    try {
+        editor.setRangeText(text.slice(start, newEnd), start, oldEnd, 'preserve');
+    } finally {
+        applyingServerText = false;
+    }
+    if (document.activeElement !== editor) editor.setSelectionRange(selectionStart, selectionEnd);
 }
 
 // Parse markdown into scene and shot objects

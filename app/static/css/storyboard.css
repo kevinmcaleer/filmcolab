@@ -395,6 +395,14 @@
     gap: var(--fc-space-1);
 }
 
+/* A card typed in the script that the server has not made yet: drawn, but
+   nothing to press until it is saved a moment later */
+.shot-card.is-pending,
+.scene-marker.is-pending {
+    pointer-events: none;
+    opacity: 0.6;
+}
+
 .view-only .script-history-button {
     display: none;
 }
