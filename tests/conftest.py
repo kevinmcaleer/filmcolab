@@ -3,6 +3,7 @@ Test configuration and fixtures.
 """
 import os
 import sys
+import anyio.from_thread
 import pytest
 from typing import Generator
 from sqlalchemy import create_engine
@@ -57,9 +58,18 @@ def db() -> Generator:
 
 
 @pytest.fixture(scope="function")
-def client(db) -> TestClient:
-    """Create a test client."""
-    return TestClient(app)
+def client(db) -> Generator[TestClient, None, None]:
+    """
+    A test client whose requests and sockets all run on one event loop, as in
+    a uvicorn worker. Without it each socket gets its own loop and thread, and
+    a broadcast from one socket can miss waking another, hanging the test
+    (#306). The app's lifespan isn't started.
+    """
+    test_client = TestClient(app)
+    with anyio.from_thread.start_blocking_portal(**test_client.async_backend) as portal:
+        test_client.portal = portal
+        yield test_client
+        test_client.portal = None
 
 
 @pytest.fixture

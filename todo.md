@@ -98,6 +98,7 @@
 - [ ] #12 - Comments (review/completion)
 
 ## In Progress
+- [x] #306 - Python CI job hangs after test_web_pages.py: one event loop per test client, 60-second per-test timeout
 - [x] **Storyboard UI** - Redesign scene layout from vertical swimlanes to horizontal flow (compact scenes as bordered groups, shots flow left-to-right)
 
 ## Next Priority Tasks
