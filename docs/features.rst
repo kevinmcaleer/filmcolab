@@ -181,7 +181,8 @@ and leaves the rest of the text alone. Every change is also kept on this
 device until it has saved, so if the browser crashes or you are logged out,
 opening the project again offers to restore it. Undo and Redo above the script,
 or Ctrl+Z and Ctrl+Shift+Z, step through your typing and the edits made for
-you.
+you. When someone else's change arrives while you work, Undo still takes back
+only your own edits and leaves theirs in place.
 
 The storyboard, timeline and counts are drawn from the script as you type,
 before it saves. Adding a scene or shot, renaming one in place and saving the

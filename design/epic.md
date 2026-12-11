@@ -1806,8 +1806,14 @@ next load, rebuilt the text from the cards, so any line without a card field
 - Every keystroke is copied to `localStorage` (`script_drafts.js`, #298) and
   cleared once the server has the same text. On load a draft that differs is
   offered back; leaving the page with a save still pending asks first.
-- Undo and Redo buttons call the browser's own history (#299); the edits made
-  for you already go through `execCommand('insertText')` so they are on it.
+- Undo and Redo (#299) use the page's own history, `ScriptHistory` in
+  `script_history.js`, because the browser's is lost whenever the page sets
+  the text, as it does when another person's change arrives. Each edit is kept
+  as a splice (position, text removed, text put in); typing without a pause or
+  a new line is one step. A change from the server goes through `rebase`,
+  which moves your edits after it and drops any edit it overlaps along with
+  older ones, and clears redo. Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y and the browser's
+  Edit menu (`beforeinput` historyUndo/historyRedo) all go through it.
 - A script with no scenes or shots left is not sent over one that has cards,
   so clearing the editor by mistake cannot delete every card and its pictures.
 
