@@ -241,3 +241,56 @@ class TestCardsKeepTheirIds:
         self.save(client, auth_headers, sb, THREE.replace("Second.", "Second, rewritten."))
         after, _, _ = ids_by_text(client, auth_headers, sb)
         assert after["Second, rewritten."][0] == before["Second."][0]
+
+
+class TestReadersUseTheStoredScript:
+    """Exports and the PDF read the script as written (#302)."""
+
+    def test_json_export_carries_the_script(self, client, auth_headers):
+        sb = make_project(client, auth_headers)
+        client.put(script_url(sb), headers=auth_headers, json={"markdown": SCRIPT})
+        exported = client.get(f"/api/export/storyboards/{sb}/json", headers=auth_headers).json()
+        assert exported["script"] == SCRIPT
+        assert len(exported["cards"]) == 5
+
+    def test_markdown_export_is_the_script_as_written(self, client, auth_headers):
+        sb = make_project(client, auth_headers)
+        client.put(script_url(sb), headers=auth_headers, json={"markdown": SCRIPT})
+        response = client.get(f"/api/export/storyboards/{sb}/markdown", headers=auth_headers)
+        assert response.status_code == 200
+        assert response.text == SCRIPT
+        assert response.headers["content-type"].startswith("text/markdown")
+        assert response.headers["content-disposition"] == 'attachment; filename="Demo.md"'
+
+    def test_markdown_export_needs_access(self, client, auth_headers):
+        sb = make_project(client, auth_headers)
+        assert client.get(f"/api/export/storyboards/{sb}/markdown").status_code == status.HTTP_401_UNAUTHORIZED
+
+    def test_project_pdf_renders_the_stored_script(self, client, auth_headers, monkeypatch):
+        from app.api import script as script_api
+        rendered = {}
+
+        def fake_render(markdown, title, font_size):
+            rendered["markdown"] = markdown
+            return b"%PDF-1.4"
+        monkeypatch.setattr(script_api, "render_script_pdf", fake_render)
+        sb = make_project(client, auth_headers)
+        client.put(script_url(sb), headers=auth_headers, json={"markdown": SCRIPT})
+        response = client.post(f"/api/script/storyboards/{sb}/render", headers=auth_headers)
+        assert response.status_code == 200
+        assert rendered["markdown"] == SCRIPT
+
+    def test_renaming_the_project_updates_the_title_line(self, client, auth_headers):
+        sb = make_project(client, auth_headers)
+        client.put(script_url(sb), headers=auth_headers, json={"markdown": SCRIPT})
+        client.put(f"/api/storyboards/{sb}", headers=auth_headers, json={"title": "Robot film"})
+        script = client.get(script_url(sb), headers=auth_headers).json()["markdown"]
+        assert script == SCRIPT.replace("// Title: Demo", "// Title: Robot film")
+
+
+class TestTitleLine:
+    def test_only_a_title_on_the_first_line_changes(self):
+        from app.services.script_store import with_script_title
+        assert with_script_title("// Title: A\nx\n", "B") == "// Title: B\nx\n"
+        assert with_script_title("x\n// Title: A\n", "B") == "x\n// Title: A\n"
+        assert with_script_title(None, "B") is None

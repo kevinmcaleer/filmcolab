@@ -172,3 +172,24 @@ describe('card actions edit the script', () => {
         assert.deepEqual(Array.from(window.eval('cards').map(c => c.id)), ids);
     });
 });
+
+describe('exporting the script', () => {
+    test('downloads the text on screen as a .md file named after the project', async () => {
+        const { window } = await loadStoryboardPage();
+        await window.loadStoryboard();
+        let blob;
+        window.URL.createObjectURL = (b) => { blob = b; return 'blob:script'; };
+        window.URL.revokeObjectURL = () => {};
+        let downloaded;
+        window.HTMLAnchorElement.prototype.click = function () { downloaded = this.download; };
+        window.document.getElementById('markdown-editor').value = '// unsaved comment\n### A\n';
+        window.exportMarkdown();
+        assert.equal(downloaded, 'Test.md');
+        const text = await new Promise(resolve => {
+            const reader = new window.FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.readAsText(blob);
+        });
+        assert.equal(text, '// unsaved comment\n### A\n');
+    });
+});

@@ -1838,3 +1838,19 @@ script (#302).
   bring a card back with its picture; the server merges the change into the
   script, and the page saves any pending typing first (`flushScriptSave`) and
   then loads the merged script (`updateMarkdownFromCards({ force: true })`).
+
+## Readers of the script (issue #302)
+
+- `POST /api/script/storyboards/{id}/render` renders the stored script
+  (`storyboard_markdown`) instead of rebuilding one from cards.
+- The JSON export carries the script under `script`, and
+  `GET /api/export/storyboards/{id}/markdown` downloads it as a `.md` file.
+  Export, Script (.md) on the project page builds the file in the browser from
+  the editor's text, so it includes typing that has not saved.
+- Renaming a project rewrites the script's first-line `// Title:`
+  (`with_script_title`).
+- Final Cut Pro, the teleprompter, the edit companion and the lists need card
+  ids and stay on the cards, which every save keeps in step with the script.
+- The MCP `get_script`/`set_script` already go through the stored script; their
+  descriptions now say the script is kept as written and cards are matched by
+  content.

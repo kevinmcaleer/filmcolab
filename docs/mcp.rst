@@ -88,11 +88,13 @@ Tools
        attributes (``video_format``, ``series``, ``tags``, ``target_seconds``,
        ``hook_style``, ``target_publish_date``)
    * - ``get_script``
-     - The whole script as md2script markdown, as the editor shows it
+     - The whole script as md2script markdown, exactly as written, comments
+       included
    * - ``set_script``
-     - Replace the script. The markdown becomes scene and shot cards exactly
-       as in the editor: scene N updates scene N, shot M updates shot M, extra
-       cards are created and missing ones deleted. Text straight after a scene
+     - Replace the script, which is kept exactly as given. Scene and shot cards
+       are matched to it by content, as in the editor: unchanged and moved
+       cards keep their ids and pictures, changed ones are updated, new ones
+       created and missing ones deleted. Text straight after a scene
        heading gets a ``! SHOT`` marker, as the editor adds one when you type
    * - ``list_cards``
      - Scenes with their shots, including the ids the card tools need
@@ -164,7 +166,11 @@ Script round trip
 The REST endpoints behind ``get_script`` and ``set_script`` can also be used
 directly:
 
-- ``GET /api/script/storyboards/{id}/markdown`` returns ``{"markdown": ...}``
+- ``GET /api/script/storyboards/{id}/markdown`` returns ``{"markdown": ...}``,
+  the script as written
 - ``PUT /api/script/storyboards/{id}/markdown`` with ``{"markdown": ...}``
-  syncs the cards and returns counts (``created``, ``updated``, ``deleted``)
-  and any warnings. It needs edit access, and card limits apply.
+  stores the script, syncs the cards and returns counts (``created``,
+  ``updated``, ``deleted``) and any warnings. It needs edit access, and card
+  limits apply; the script is stored even when the limit stops a card.
+- ``GET /api/export/storyboards/{id}/markdown`` downloads the script as a
+  ``.md`` file

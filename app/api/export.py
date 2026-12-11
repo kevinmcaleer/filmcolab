@@ -16,6 +16,7 @@ from app.services.workflow_steps import complete_auto_steps
 from app.api.dependencies import get_current_user
 from app.services.fcpxml_generator import FCPXMLGenerator, FCPXMLCard
 from app.services.placeholder_layers import card_placeholder
+from app.services.script_sync import storyboard_markdown
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +87,12 @@ def export_seconds(card: Card) -> int:
     """How long a card runs in the full FCPXML export."""
     return card.duration or EXPORT_DEFAULT_SECONDS
 
+
+
+def export_filename(title: str) -> str:
+    """A project title made safe for a download's file name."""
+    safe_title = "".join(c for c in title if c.isalnum() or c in ' _-')
+    return safe_title.replace(' ', '_')[:50]
 
 @router.get("/storyboards/{storyboard_id}/fcpxml/timeline")
 async def export_fcpxml_timeline(
@@ -307,6 +314,8 @@ async def export_json(
             "created_at": storyboard.created_at.isoformat() if storyboard.created_at else None,
             "updated_at": storyboard.updated_at.isoformat() if storyboard.updated_at else None,
         },
+        # The script as written, comments and all (#302): the cards are built from it
+        "script": storyboard_markdown(db, storyboard),
         "cards": [
             {
                 "id": card.id,
@@ -326,10 +335,7 @@ async def export_json(
         }
     }
 
-    # Create safe filename
-    safe_title = "".join(c for c in storyboard.title if c.isalnum() or c in ' _-')
-    safe_title = safe_title.replace(' ', '_')[:50]
-    filename = f"{safe_title}.json"
+    filename = f"{export_filename(storyboard.title)}.json"
 
     return Response(
         content=json.dumps(export_data, indent=2),
@@ -337,4 +343,19 @@ async def export_json(
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"'
         }
+    )
+
+
+@router.get("/storyboards/{storyboard_id}/markdown")
+async def export_markdown(
+    storyboard_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """The script exactly as written, as a .md file to download (#302)."""
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+    return Response(
+        content=storyboard_markdown(db, storyboard),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{export_filename(storyboard.title)}.md"'},
     )

@@ -116,47 +116,14 @@ async def render_storyboard_script(
     db: Session = Depends(get_db)
 ):
     """
-    Render a storyboard's script to PDF.
-
-    This endpoint fetches the storyboard's cards and converts them to
-    screenplay markdown format before rendering.
-
-    Args:
-        storyboard_id: Storyboard ID
-        font_size: Font size for PDF (default 12)
-        current_user: Current authenticated user
-        db: Database session
-
-    Returns:
-        PDF file
+    Render a storyboard's script to PDF: the script as written (#302), so
+    comments are left out the way the renderer leaves them out of any script.
     """
     from app.api.storyboards import get_user_storyboard
-    from app.services.scene_migration import get_hierarchical_cards
+    from app.services.script_sync import storyboard_markdown
 
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
-
-    # Scenes in order, each followed by its shots
-    markdown_lines = [f"// Title: {storyboard.title}"]
-    if storyboard.description:
-        markdown_lines.append(f"// Description: {storyboard.description}")
-    markdown_lines.append("")
-
-    def add_content(card: dict) -> None:
-        if card.get("markdown_content"):
-            markdown_lines.append(card["markdown_content"])
-            markdown_lines.append("")
-
-    for scene in get_hierarchical_cards(db, storyboard_id)["scenes"]:
-        markdown_lines.append(f"### {scene['title'].upper()}")
-        markdown_lines.append("")
-        add_content(scene)
-        for shot in scene["shots"]:
-            if shot["card_type"] == "shot":
-                markdown_lines.append(f"! {shot.get('camera_direction') or 'SHOT'}")
-                markdown_lines.append("")
-            add_content(shot)
-
-    markdown = "\n".join(markdown_lines)
+    markdown = storyboard_markdown(db, storyboard)
 
     request = ScriptRenderRequest(
         markdown=markdown,

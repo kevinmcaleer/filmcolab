@@ -173,7 +173,7 @@
 - [ ] #299 Undo and redo: buttons added, browser history still cleared when another person's change arrives
 - [ ] #300 Script versions you can restore
 - [x] #301 Render scenes, shots and the timeline from the markdown in the browser (deletes and drags still use the card API so Undo keeps pictures)
-- [ ] #302 Exports, teleprompter, companion and MCP read the stored script
+- [x] #302 PDF, JSON export, new .md export and MCP read the stored script; FCP, teleprompter, companion and lists read the cards kept in step with it
 
 ## Epic #252: Client video review links
 - [x] #236 Upload a cut and make a web proxy, poster and filmstrip
