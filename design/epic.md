@@ -1570,6 +1570,30 @@ editors (`setCompanionShotStatus`, optimistic, back with a message on
 refusal), text for viewers. #170's timeline component is not built, so the
 strip is the companion's own.
 
+## Performance dashboard (issue #205)
+
+`/performance` (`performance.html`, `performance.js`, `performance.css`; a
+**Performance** link in the top bar) compares the main videos of every
+project the user owns or collaborates on (archived included).
+
+**API** (`app/api/performance.py`, `app/services/performance.py`):
+`GET /api/performance?group=format|series|tag|length|hook&metric=views_7d|
+views_28d|avg_view_percent|ctr_percent|subscribers_gained` returns `videos`
+(project, video, format, series, tags, hook, length from the video or the
+target, publish date, views at 7 and 28 days from `milestones`, latest views,
+average viewed, CTR and subscribers) and `groups` (videos, measured, median,
+`vs_channel`, `too_few` under `MIN_GROUP_SIZE` = 5). Tags put a video in each
+of its tags' groups. Length bands: under 5, 5 to 10, 10 to 20, 20 min and
+over. Two queries (videos, then their stats) whatever the number of projects.
+`GET /api/performance/export.csv` is the table as CSV.
+
+**Page.** Horizontal bars (accent; grey when too few) with the channel median
+as a dashed line on each row, the value and "1.4× channel" beside it, and the
+group size under it; widths are set by script so the template has no inline
+styles. The table sorts by any heading (`aria-sort`; unknown values last).
+The grouping, measure and sort are kept in `localStorage`
+(`filmcolab.performance`). Retention by scene waits for #204.
+
 ## Comments at the playhead (issue #211)
 
 **Model.** `comments` gains `card_id` (FK cards, `SET NULL`, indexed),

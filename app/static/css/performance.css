@@ -1,0 +1,182 @@
+/* Performance dashboard (issue #205) */
+
+.perf-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--fc-space-6);
+    margin-bottom: var(--fc-space-6);
+}
+
+.perf-title {
+    margin: 0;
+    font-size: var(--fc-type-page-title-size);
+    font-weight: var(--fc-type-page-title-weight);
+}
+
+.perf-count,
+.perf-note {
+    margin: var(--fc-space-1) 0 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.perf-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-4);
+}
+
+.perf-controls .form-select {
+    width: auto;
+}
+
+.perf-empty {
+    color: var(--fc-color-muted);
+}
+
+.perf-subtitle {
+    margin: 0;
+    font-size: var(--fc-type-ui-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.perf-groups {
+    margin-bottom: var(--fc-space-8);
+}
+
+/* One row per group: name, bar, value, size */
+.perf-bars {
+    display: grid;
+    grid-template-columns: minmax(96px, 180px) 1fr auto;
+    gap: var(--fc-space-3) var(--fc-space-5);
+    align-items: center;
+    margin: var(--fc-space-5) 0 0;
+}
+
+.perf-bar-row {
+    display: contents;
+}
+
+.perf-bar-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.perf-bar-track {
+    position: relative;
+    height: 16px;
+}
+
+.perf-bar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 0 var(--fc-radius-sm) var(--fc-radius-sm) 0;
+    background: var(--fc-color-accent);
+}
+
+.perf-bar-row.is-too-few .perf-bar {
+    background: var(--fc-color-quiet-icon);
+}
+
+/* The channel median, the same place on every row */
+.perf-bar-channel {
+    position: absolute;
+    top: calc(-1 * var(--fc-space-2));
+    bottom: calc(-1 * var(--fc-space-2));
+    width: 0;
+    border-left: 2px dashed var(--fc-color-ink);
+}
+
+.perf-bar-value {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.perf-bar-vs,
+.perf-bar-size {
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.perf-bar-vs {
+    margin-left: var(--fc-space-2);
+}
+
+.perf-bar-size {
+    grid-column: 2 / -1;
+    margin-top: calc(-1 * var(--fc-space-2));
+}
+
+.perf-table {
+    margin-top: var(--fc-space-4);
+    font-size: var(--fc-type-small-size);
+}
+
+.perf-table th,
+.perf-table td {
+    vertical-align: middle;
+}
+
+.perf-table .is-number {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.perf-table thead th {
+    white-space: nowrap;
+}
+
+.perf-sort {
+    padding: 0;
+    color: var(--fc-color-ink);
+    font-weight: var(--fc-type-ui-strong-weight);
+    text-decoration: none;
+}
+
+.perf-video {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-4);
+    font-weight: var(--fc-type-ui-weight);
+}
+
+.perf-thumb {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 80px;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--fc-radius-sm);
+    background: var(--fc-color-hover);
+    color: var(--fc-color-muted);
+    object-fit: cover;
+}
+
+.perf-project {
+    display: block;
+    color: var(--fc-color-ink);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.perf-watch {
+    color: var(--fc-color-muted);
+}
+
+/* Phones: the bars stack under their names */
+@media (max-width: 767.98px) {
+    .perf-bars {
+        grid-template-columns: 1fr auto;
+    }
+
+    .perf-bar-name {
+        grid-column: 1 / -1;
+    }
+
+    .perf-bar-size {
+        grid-column: 1 / -1;
+    }
+}
