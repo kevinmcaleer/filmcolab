@@ -19,6 +19,7 @@ targets:
           $(inherited)
           "/Applications/Final Cut Pro.app/Contents/Frameworks"
           "/Applications/Final Cut Pro Creator Studio.app/Contents/Frameworks"
+          "/Volumes/Data/Applications/Final Cut Pro Creator Studio.app/Contents/Frameworks"
         HEADER_SEARCH_PATHS: $(WORKFLOW_EXTENSION_SDK)/usr/include
         SWIFT_OBJC_BRIDGING_HEADER: FilmColabExtension/FilmColabExtension-Bridging-Header.h
         LD_ENTRY_POINT: _ProExtensionMain
