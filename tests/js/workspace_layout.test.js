@@ -120,22 +120,22 @@ describe('timeline strip', () => {
     });
 });
 
-describe('narrow windows show one view at a time', () => {
-    const selected = (doc) => [...doc.querySelectorAll('.workspace-view-tab')].filter(t => t.getAttribute('aria-selected') === 'true').map(t => t.dataset.view);
+describe('narrow windows put the panels in the storyboard sheet', () => {
+    const selected = (doc) => [...doc.querySelectorAll('.sheet-tab')].filter(t => t.getAttribute('aria-selected') === 'true').map(t => t.dataset.view);
 
-    test('the storyboard is the first view', async () => {
+    test('the storyboard is in the sheet first', async () => {
         const { doc } = await loadWorkspace();
         assert.equal(doc.getElementById('workspace').dataset.view, 'storyboard');
         assert.deepEqual(selected(doc), ['storyboard']);
+        assert.equal(doc.querySelector('.workspace-views'), null);
     });
 
-    test('a tab picks the view', async () => {
+    test('only a known view is taken', async () => {
         const { window, doc } = await loadWorkspace();
-        window.showWorkspaceView('script');
-        assert.equal(doc.getElementById('workspace').dataset.view, 'script');
-        assert.deepEqual(selected(doc), ['script']);
+        window.showWorkspaceView('panels');
+        assert.deepEqual(selected(doc), ['panels']);
         window.showWorkspaceView('nonsense');
-        assert.equal(doc.getElementById('workspace').dataset.view, 'script');
+        assert.equal(doc.getElementById('workspace').dataset.view, 'panels');
     });
 
     test('Panels opens the side panel, and closing the panel returns to the storyboard', async () => {
@@ -144,6 +144,7 @@ describe('narrow windows show one view at a time', () => {
         assert.equal(doc.getElementById('side-panel').classList.contains('collapsed'), false);
         window.closeSidebar();
         assert.equal(doc.getElementById('workspace').dataset.view, 'storyboard');
+        assert.deepEqual(selected(doc), ['storyboard']);
     });
 
     test('opening a panel tab brings Panels forward', async () => {
@@ -152,9 +153,8 @@ describe('narrow windows show one view at a time', () => {
         assert.equal(doc.getElementById('workspace').dataset.view, 'panels');
     });
 
-    test('the narrow layout shows only the chosen view and moves the tools into the menu', () => {
+    test('the narrow layout moves the tools into the menu', () => {
         const narrow = css.slice(css.indexOf('@media (max-width: 992px)'));
-        assert.match(narrow, /\.workspace\[data-view="storyboard"\] \.cards-pane/);
         assert.match(narrow, /\.bar-more-narrow\s*\{\s*display:\s*block/);
         assert.match(template, /class="bar-more-narrow"><a class="dropdown-item" href="" id="teleprompter-link-narrow"/);
     });

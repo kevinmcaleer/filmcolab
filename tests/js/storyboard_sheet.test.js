@@ -6,14 +6,15 @@ const { loadStoryboardPage } = require('./storyboard_page');
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '../../app', file), 'utf8');
 const css = read('static/css/storyboard.css').replace(/\/\*[\s\S]*?\*\//g, '');
-const sheetCss = css.slice(css.lastIndexOf('.sheet-bar {\n    display: none'));
+const sheetCss = css.slice(css.indexOf('.workspace {\n    --sheet-bar-height'));
+const narrowCss = sheetCss.slice(sheetCss.indexOf('@media (max-width: 992px)'));
 
 const COLUMN = { top: 46, height: 798 };
 
-// A phone: the sheet's media query matches and the column has a real height
+// A phone unless `phone` is false: the narrow media query matches. The column has a real height
 async function loadSheet({ phone = true, prefs } = {}) {
     const { window } = await loadStoryboardPage();
-    window.matchMedia = (query) => ({ matches: phone && query === '(max-width: 767.98px)' });
+    window.matchMedia = (query) => ({ matches: phone && query === '(max-width: 992px)' });
     const column = window.document.querySelector('.split-pane-container');
     column.getBoundingClientRect = () => ({ top: COLUMN.top, height: COLUMN.height });
     const bar = window.document.getElementById('sheet-bar');
@@ -195,32 +196,86 @@ describe('the sheet on a phone', () => {
     });
 });
 
-describe('wide windows have no sheet', () => {
-    test('the bar is hidden outside the phone layout', () => {
-        const before = css.slice(0, css.lastIndexOf('@media (max-width: 767.98px) {\n    .workspace {\n        --sheet-bar-height'));
-        assert.match(before, /\.sheet-bar\s*\{\s*display:\s*none/);
+describe('the sheet on a wide window', () => {
+    test('opens at half and steps with the grip, as on a phone', async () => {
+        const { window, doc } = await loadSheet({ phone: false });
+        assert.equal(size(window), 45);
+        doc.getElementById('sheet-grip').click();
+        assert.equal(size(window), 78);
     });
 
-    test('typing in the script does not move anything', async () => {
+    test('a mouse drag is followed on the document once it leaves the bar', async () => {
+        const { window, doc, bar } = await loadSheet({ phone: false });
+        const barTop = COLUMN.top + COLUMN.height * 0.55;
+        pointer(window, bar, 'pointerdown', barTop + 20, { pointerType: 'mouse' });
+        pointer(window, doc.body, 'pointermove', COLUMN.top + 200, { pointerType: 'mouse' });
+        assert.equal(doc.getElementById('workspace').dataset.sheetDragging, 'true');
+        pointer(window, doc.body, 'pointerup', COLUMN.top + COLUMN.height * 0.22 + 20, { pointerType: 'mouse' });
+        assert.equal(size(window), 78);
+        assert.equal(doc.getElementById('workspace').dataset.sheetDragging, undefined);
+    });
+
+    test('the right mouse button does not drag', async () => {
+        const { window, doc, bar } = await loadSheet({ phone: false });
+        pointer(window, bar, 'pointerdown', 500, { pointerType: 'mouse', button: 2 });
+        pointer(window, doc.body, 'pointermove', 200, { pointerType: 'mouse' });
+        assert.equal(size(window), 45);
+    });
+
+    test('typing in the script does not fold the sheet', async () => {
         const { window, doc } = await loadSheet({ phone: false });
         doc.getElementById('markdown-editor').dispatchEvent(new window.Event('focus'));
         assert.equal(size(window), 45);
         assert.equal(window.localStorage.getItem('filmcolab.sheet'), null);
     });
+
+    test('opening the side panel leaves the storyboard in the sheet', async () => {
+        const { window, doc } = await loadSheet({ phone: false });
+        window.openSidebarTab('notes');
+        assert.doesNotMatch(sheetCss.slice(0, sheetCss.indexOf('@media (max-width: 992px)')), /data-view="panels"/);
+        assert.equal(doc.getElementById('side-panel').classList.contains('collapsed'), false);
+    });
+
+    test('the bar names the storyboard and carries a labelled Add scene', async () => {
+        const { doc } = await loadSheet({ phone: false });
+        assert.equal(doc.querySelector('.sheet-bar .sheet-title').textContent, 'Storyboard');
+        assert.equal(doc.querySelector('.sheet-add-scene').textContent.trim(), 'Add scene');
+    });
 });
 
 describe('sheet styles', () => {
+    test('the sheet is laid out at every width, not inside a media query', () => {
+        const base = sheetCss.slice(0, sheetCss.indexOf('@media'));
+        assert.match(base, /\.split-pane-container\s*\{[^}]*display:\s*grid/);
+        assert.match(base, /\.sheet-bar\s*\{[^}]*grid-area:\s*2 \/ 1/);
+        assert.doesNotMatch(css, /\.sheet-bar\s*\{\s*display:\s*none/);
+    });
+
     test('the bar takes the drag gesture from the browser', () => {
         assert.match(sheetCss, /\.sheet-bar\s*\{[^}]*touch-action:\s*none/);
     });
 
     test('the script stays on show and the sheet takes its share of the column', () => {
-        assert.match(sheetCss, /\.workspace\[data-view\] \.editor-pane[^{]*\{[^}]*display:\s*flex/);
-        assert.match(sheetCss, /flex:\s*0 0 calc\(var\(--sheet-size, 45\) \* 1% - var\(--sheet-bar-height\)\)/);
+        assert.match(sheetCss, /\.workspace \.editor-pane\.hidden\s*\{[^}]*display:\s*flex/);
+        assert.match(sheetCss, /max\(0px, calc\(var\(--sheet-size, 45\) \* 1% - var\(--sheet-bar-height\)\)\)/);
+    });
+
+    test('the side-by-side divider and the Script toggle are gone', () => {
+        assert.match(sheetCss, /\.pane-divider,\s*#editor-toggle-btn\s*\{\s*display:\s*none/);
+    });
+
+    test('a maximised side panel covers the script and the sheet', () => {
+        assert.match(sheetCss, /\.side-panel\.maximised\s*\{\s*grid-area:\s*1 \/ 1 \/ -1 \/ -1/);
+    });
+
+    test('narrow windows put the panels in the sheet and swap the name for tabs', () => {
+        assert.match(narrowCss, /\.workspace\[data-view="panels"\] \.side-panel\s*\{[^}]*grid-area:\s*3 \/ 1/);
+        assert.match(narrowCss, /\.sheet-tabs\s*\{[^}]*display:\s*flex/);
+        assert.match(narrowCss, /\.sheet-title,[^{]*\{\s*display:\s*none/);
     });
 
     test('settling is eased, and not for people who ask for less motion', () => {
-        assert.match(sheetCss, /\[data-sheet-settling\] \.cards-pane[^{]*\{[^}]*transition:\s*flex-basis/);
+        assert.match(sheetCss, /\[data-sheet-settling\] \.split-pane-container\s*\{[^}]*transition:\s*grid-template-rows/);
         assert.match(sheetCss, /prefers-reduced-motion: reduce\)\s*\{[^}]*\{[^}]*transition:\s*none/);
     });
 });

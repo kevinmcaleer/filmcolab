@@ -74,14 +74,6 @@
 
 {% block content %}
 <div class="workspace" id="workspace" data-view="storyboard">
-<!-- Narrow windows show one view at a time, chosen here -->
-<div class="workspace-views" role="tablist" aria-label="View">
-    <button type="button" class="workspace-view-tab" role="tab" data-view="script" aria-selected="false" onclick="showWorkspaceView('script')">Script</button>
-    <button type="button" class="workspace-view-tab" role="tab" data-view="storyboard" aria-selected="true" onclick="showWorkspaceView('storyboard')">Storyboard</button>
-    <button type="button" class="workspace-view-tab" role="tab" data-view="timeline" aria-selected="false" onclick="showWorkspaceView('timeline')">Timeline</button>
-    <button type="button" class="workspace-view-tab" role="tab" data-view="panels" aria-selected="false" onclick="showWorkspaceView('panels')">Panels</button>
-</div>
-
 <!-- Timeline: a slim strip that can be hidden -->
 <div id="mini-timeline" class="mini-timeline">
     <div class="timeline-container" id="timeline-container">
@@ -141,17 +133,18 @@
     <!-- Resizable Divider -->
     <div class="pane-divider" id="pane-divider"></div>
 
-    <!-- Phones: the storyboard is a pull-up sheet, and this is its bar (#233) -->
+    <!-- The storyboard is a pull-up sheet under the script, and this is its bar (#233) -->
     <div class="sheet-bar" id="sheet-bar">
-        <button type="button" class="sheet-grip" id="sheet-grip" role="slider" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="78" aria-valuenow="45" onclick="stepSheet()" title="Drag to resize, or tap to step between minimised, half and full" aria-label="Resize the storyboard sheet">
+        <button type="button" class="sheet-grip" id="sheet-grip" role="slider" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="78" aria-valuenow="45" onclick="stepSheet()" title="Drag to resize, or press to step between minimised, half and full" aria-label="Resize the storyboard sheet">
             <span aria-hidden="true"></span>
         </button>
+        <h2 class="panel-title sheet-title">Storyboard</h2>
         <div class="sheet-tabs" role="tablist" aria-label="Sheet">
             <button type="button" class="sheet-tab" role="tab" data-view="storyboard" aria-selected="true" onclick="showSheetTab('storyboard')">Storyboard</button>
             <button type="button" class="sheet-tab" role="tab" data-view="panels" aria-selected="false" onclick="showSheetTab('panels')">Panels</button>
         </div>
         <button type="button" class="btn btn-light sheet-action" id="sheet-timeline-btn" aria-pressed="false" onclick="toggleSheetTimeline()" title="Show or hide the timeline" aria-label="Show or hide the timeline"><i class="bi bi-toggles2"></i></button>
-        <button type="button" class="btn btn-light sheet-action sheet-add-scene editor-only" onclick="raiseSheetIfFolded(); addSceneFromButton()" title="Add scene" aria-label="Add scene"><i class="bi bi-plus-lg"></i></button>
+        <button type="button" class="btn btn-light sheet-action sheet-add-scene editor-only" onclick="raiseSheetIfFolded(); addSceneFromButton()" title="Add scene" aria-label="Add scene"><i class="bi bi-plus-lg"></i><span class="sheet-add-label"> Add scene</span></button>
     </div>
 
     <!-- Right Pane: Visual Cards (Swimlane View) -->
