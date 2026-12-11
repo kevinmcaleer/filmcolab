@@ -1264,6 +1264,19 @@ pick raises a folded sheet to half. Because the sheet scrolls itself, the
 playhead's shot is scrolled into view on phones again. Upright tablets keep
 the one-view-at-a-time layout.
 
+**Storyboard sheet at every width (#312, epic #227).** Kev asked for the sheet
+on desktop too. The sheet is no longer inside a phone media query:
+`.split-pane-container` is a grid at every width, with the script, the sheet's
+bar and the storyboard as rows of the first column, and the side panel in its
+own columns to the right on wide windows. The side-by-side split, its divider,
+the Script toggle and the row of view tabs that upright tablets had are gone.
+Windows of 992px and below (tablets as well as phones) get the Storyboard and
+Panels tabs and the timeline button in the sheet's bar, and fold the sheet when
+the script is focused; wide windows keep the top bar's Timeline and Panel
+toggles and never fold on focus. Drags are followed on the document, because a
+mouse leaves the bar as soon as it moves quickly, and `data-sheet-dragging` on
+the workspace stops text being selected under the pointer meanwhile.
+
 # YouTube workflow (epic #212)
 
 ## What kind of video a project is (issue #196)

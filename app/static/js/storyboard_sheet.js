@@ -1,4 +1,4 @@
-// Phones: the storyboard is a pull-up sheet under the script (#233).
+// The storyboard is a pull-up sheet under the script, at every width (#233).
 // Ported from the console sheet in Snakie (sheet-snap.ts and CompactSheet.tsx).
 //
 // Sizes are the sheet's share of the script + sheet column, in percent.
@@ -18,7 +18,8 @@ const SHEET_PULL_PX = 40;
 const SHEET_FOLDED_SLACK_PX = 48;
 const SHEET_SETTLE_MS = 220;
 const SHEET_PREFS_KEY = 'filmcolab.sheet';
-const SHEET_MEDIA = '(max-width: 767.98px)';
+// Narrow windows put the panels and the timeline button in the sheet's bar
+const SHEET_NARROW_MEDIA = '(max-width: 992px)';
 
 // The three stops for a column `columnPx` tall. `min` is a pixel height, so its
 // percentage depends on the column: about 7% on a phone upright, 16% on its side.
@@ -77,8 +78,8 @@ let sheetDrag = null;
 let sheetDraggedAt = 0;
 let sheetSettleTimer = null;
 
-function isSheetLayout() {
-    return typeof window.matchMedia === 'function' && window.matchMedia(SHEET_MEDIA).matches;
+function isNarrowSheet() {
+    return typeof window.matchMedia === 'function' && window.matchMedia(SHEET_NARROW_MEDIA).matches;
 }
 
 function sheetColumn() {
@@ -140,14 +141,14 @@ function stepSheet() {
 
 // A tab pick, Add scene or a new panel should not land behind a folded sheet
 function raiseSheetIfFolded() {
-    if (!isSheetLayout()) return;
     if (isSheetFolded(sheetSize, currentSheetSnaps(), sheetColumn().height)) setSheetSize(SHEET_MID);
 }
 
-// Typing needs the room: the on-screen keyboard takes about as much as the
-// sheet. Not remembered, so the next visit opens at the size last chosen.
+// On a phone or tablet typing needs the room: the on-screen keyboard takes
+// about as much as the sheet. Not remembered, so the next visit opens at the
+// size last chosen.
 function foldSheet() {
-    if (!isSheetLayout()) return;
+    if (!isNarrowSheet()) return;
     setSheetSize(currentSheetSnaps()[0], true, false);
 }
 
@@ -169,7 +170,7 @@ function setSheetTimeline(shown) {
     sheetTimelineShown = shown;
     if (workspace) workspace.dataset.sheetTimeline = String(shown);
     if (btn) btn.setAttribute('aria-pressed', String(shown));
-    if (!shown || !isSheetLayout()) return;
+    if (!shown || !isNarrowSheet()) return;
     // A timeline hidden on a wide window is still wanted here
     if (document.getElementById('mini-timeline')?.hidden) setTimelineVisible(true);
     else updateTimeline();
@@ -181,8 +182,9 @@ function toggleSheetTimeline() {
 }
 
 // Dragging the bar. The press may land on a tab: it only becomes a drag once
-// the finger has moved, and then the click that follows is swallowed, so a
-// tab is never switched by the end of a drag.
+// the pointer has moved, and then the click that follows is swallowed, so a
+// tab is never switched by the end of a drag. The moves are followed on the
+// document, because a mouse leaves the bar as soon as it moves quickly.
 function onSheetPointerDown(event) {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     const bar = event.currentTarget;
@@ -195,6 +197,9 @@ function onSheetPointerDown(event) {
         moved: false,
         size: sheetSize,
     };
+    document.addEventListener('pointermove', onSheetPointerMove);
+    document.addEventListener('pointerup', onSheetPointerUp);
+    document.addEventListener('pointercancel', onSheetPointerUp);
 }
 
 function onSheetPointerMove(event) {
@@ -203,7 +208,7 @@ function onSheetPointerMove(event) {
     if (!drag.moved) {
         if (Math.abs(event.clientY - drag.y0) < SHEET_DRAG_SLOP) return;
         drag.moved = true;
-        event.currentTarget.setPointerCapture?.(event.pointerId);
+        document.getElementById('workspace').dataset.sheetDragging = 'true';
     }
     drag.size = sheetSizeAt(event.clientY, drag.grab, drag.column, sheetSnaps(drag.column.height));
     setSheetSize(drag.size, false);
@@ -213,9 +218,12 @@ function onSheetPointerUp(event) {
     const drag = sheetDrag;
     if (!drag || drag.id !== event.pointerId) return;
     sheetDrag = null;
+    document.removeEventListener('pointermove', onSheetPointerMove);
+    document.removeEventListener('pointerup', onSheetPointerUp);
+    document.removeEventListener('pointercancel', onSheetPointerUp);
     if (!drag.moved) return;
+    delete document.getElementById('workspace').dataset.sheetDragging;
     sheetDraggedAt = Date.now();
-    event.currentTarget.releasePointerCapture?.(event.pointerId);
     setSheetSize(sheetRestAt(drag.size, sheetSnaps(drag.column.height), drag.column.height));
 }
 
@@ -241,14 +249,11 @@ function initStoryboardSheet() {
     if (!bar) return;
     restoreSheetPrefs();
     bar.addEventListener('pointerdown', onSheetPointerDown);
-    bar.addEventListener('pointermove', onSheetPointerMove);
-    bar.addEventListener('pointerup', onSheetPointerUp);
-    bar.addEventListener('pointercancel', onSheetPointerUp);
     bar.addEventListener('click', onSheetClickCapture, true);
     document.getElementById('sheet-grip')?.addEventListener('keydown', onSheetGripKeydown);
     document.getElementById('markdown-editor')?.addEventListener('focus', foldSheet);
     // min is a pixel height, so its percentage changes when the phone turns
-    window.addEventListener('resize', () => { if (isSheetLayout()) setSheetSize(sheetSize, false); });
+    window.addEventListener('resize', () => setSheetSize(sheetSize, false));
     setSheetTimeline(sheetTimelineShown);
     setSheetSize(sheetSize, false);
 }

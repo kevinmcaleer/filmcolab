@@ -245,18 +245,25 @@ never scrolls.
   saved in ``localStorage`` under ``filmcolab.workspace``.
 - **Rail.** The side panel's rail is 72px wide with a name under each icon;
   the tooltips keep the Alt+1 to Alt+5 shortcuts.
-- **Narrow windows.** At 992px and below, ``.workspace-views`` shows tabs for
-  Script, Storyboard, Timeline and Panels and ``data-view`` on ``.workspace``
-  picks the one on show (``showWorkspaceView``). The bar keeps the name, the
-  status and a "..." menu that holds Teleprompter, Share and Export.
-- **Phones.** Below 768px the script fills the column and the storyboard is
-  a pull-up sheet under it (``storyboard_sheet.js``, ported from the console
-  sheet in Snakie). ``.sheet-bar`` is the sheet's rounded top: a grip, the
-  Storyboard and Panels tabs, a timeline button and Add scene. ``--sheet-size``
-  on ``.workspace`` is the sheet's share of the column in percent. The stops
-  are the bar alone, 45% and 78%; a drag rests where it is let go unless a
-  stop is within 40px. The bar has ``touch-action: none`` and uses pointer
-  events, and the grip is a ``slider`` that the arrow keys step.
+- **Storyboard sheet.** At every width the script fills the column and the
+  storyboard is a pull-up sheet under it (``storyboard_sheet.js``, ported from
+  the console sheet in Snakie). ``.split-pane-container`` is a grid: the
+  script, then ``.sheet-bar`` (the sheet's rounded top, with its grip), then
+  the storyboard, whose row is ``--sheet-size`` percent of the column, set on
+  ``.workspace``. The stops are the bar alone, 45% and 78%; a drag rests where
+  it is let go unless a stop is within 40px. The bar has ``touch-action:
+  none`` and uses pointer events, so a mouse and a finger both drag it, and
+  the grip is a ``slider`` that the arrow keys step. There is no side-by-side
+  split and no Script toggle.
+- **Wide windows.** The side panel and its rail sit in their own grid columns
+  to the right of the script and the sheet. The sheet's bar shows the name
+  Storyboard and a labelled Add scene.
+- **Narrow windows.** At 992px and below the bar keeps the name, the status
+  and a "..." menu that holds Teleprompter, Share and Export. The sheet's bar
+  swaps its name for Storyboard and Panels tabs and gains a timeline button;
+  ``data-view`` on ``.workspace`` (``showWorkspaceView``) says whether the
+  sheet holds the storyboard or the panels. Focusing the script folds the
+  sheet to leave room for an on-screen keyboard.
 
 Scenes and shot cards
 ---------------------

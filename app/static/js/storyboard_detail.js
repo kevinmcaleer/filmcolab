@@ -1944,15 +1944,12 @@ function currentWorkspaceView() {
     return document.getElementById('workspace')?.dataset.view || 'storyboard';
 }
 
-// A narrow window shows one of Script, Storyboard, Timeline or Panels at a
-// time. A wide window shows them together and ignores the view.
+// What the storyboard sheet holds in a narrow window: the panels for 'panels',
+// the storyboard otherwise. A wide window shows both and ignores the view.
 function showWorkspaceView(view, { fromSidebar = false } = {}) {
     const workspace = document.getElementById('workspace');
     if (!workspace || !WORKSPACE_VIEWS.includes(view)) return;
     workspace.dataset.view = view;
-    workspace.querySelectorAll('.workspace-view-tab').forEach(tab => {
-        tab.setAttribute('aria-selected', String(tab.dataset.view === view));
-    });
     syncSheetTabs(view);
     if (view === 'panels' && !fromSidebar && !sidebarState.open) openSidebarTab(sidebarState.tab);
     if (view === 'timeline') updateTimeline();
@@ -2187,11 +2184,8 @@ function scrollEditorToLine(editor, lineIndex) {
 
     editor.scrollTop = Math.max(0, pixelTop - (editorHeight / 3));
 
-    if (isStackedLayout()) {
-        // Focusing would open the phone's keyboard; just bring the editor on screen.
-        // With the sheet the script is always on screen above it.
-        if (!isSheetLayout()) editor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    } else {
+    // On a phone or tablet focusing would open the keyboard and fold the sheet
+    if (!isNarrowSheet()) {
         editor.focus();
         editor.setSelectionRange(charOffset, lineEnd);
     }
@@ -2456,16 +2450,9 @@ function updateTimelinePlayhead() {
     }
 }
 
-// Phones and upright tablets show one view at a time (storyboard.css,
-// max-width: 992px), so the editor is not focused there (it would open the
-// keyboard) and a hidden storyboard is not scrolled.
-function isStackedLayout() {
-    return typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 992px)').matches;
-}
-
 // Highlight the playhead's shot (or scene marker, for a scene heading) in the
 // storyboard. With autoScroll, bring it into view when the playhead reaches a
-// new card, unless the layout is stacked: there the highlight alone marks it.
+// new card, unless the sheet is folded: there is nothing on show to scroll.
 function updateStoryboardShotHighlight(autoScroll = false) {
     document.querySelectorAll('.playhead-current').forEach(el => el.classList.remove('playhead-current'));
     const cue = ensurePlayheadCue();
@@ -2474,7 +2461,7 @@ function updateStoryboardShotHighlight(autoScroll = false) {
         || document.querySelector(`.scene-marker[data-scene-id="${cue.card_id}"]`);
     if (!el) return;
     el.classList.add('playhead-current');
-    if (autoScroll && (!isStackedLayout() || isSheetLayout()) && highlightedShotCardId !== cue.card_id && el.scrollIntoView) {
+    if (autoScroll && document.getElementById('workspace')?.dataset.sheet !== 'min' && highlightedShotCardId !== cue.card_id && el.scrollIntoView) {
         el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
     }
     highlightedShotCardId = cue.card_id;
