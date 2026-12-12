@@ -1289,6 +1289,14 @@ Maximise, the top bar's Panel toggle and `showWorkspaceView` are gone, and the
 grid has a single column. The tab row has `touch-action: pan-x`, so a sideways
 swipe scrolls it and an up or down drag from a tab still moves the sheet.
 
+**Swipes scroll, a hold drags (#213, epic #227).** Each shot Sortable in
+`initializeSwimlanesSortable` has `delay: 250`, `delayOnTouchOnly` and
+`touchStartThreshold: 5`, so a finger that moves scrolls the storyboard and
+only a press and hold picks a card up; a mouse still drags at once. The
+picked-up card gets `.shot-card-picked` (accent ring, pop shadow).
+`handleShotReorder` returns early when the card ends where it started, so a
+pick-up and put-down sends nothing.
+
 # YouTube workflow (epic #212)
 
 ## What kind of video a project is (issue #196)

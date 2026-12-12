@@ -692,6 +692,22 @@
     opacity: 0.4;
 }
 
+/* Picked up: after a press and hold on a touch screen, or a mouse press (#213) */
+.shot-card.shot-card-picked {
+    border-color: var(--fc-color-accent);
+    box-shadow: 0 0 0 2px var(--fc-color-accent), var(--fc-shadow-pop);
+}
+
+/* A press and hold picks the card up; it should not also select its text or
+   open the browser's own menu */
+@media (pointer: coarse) {
+    .shot-card {
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+    }
+}
+
 .shot-card.sortable-drag {
     cursor: grabbing;
     z-index: var(--fc-layer-float);
