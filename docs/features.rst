@@ -107,6 +107,13 @@ each video with its format, length, publish date and numbers; click a
 heading to sort, and a project's name to open it. **Export CSV** downloads
 the table. The numbers come from each video's Stats (see Published videos).
 
+**Learnings for agents**, on the same page, is a plain-text summary of what
+the numbers say (best and weakest formats, lengths and hook styles with how
+many videos each is based on, and the top videos). AI agents read it over MCP
+before planning a video. Edit it and **Save wording** to send your own
+wording instead; **Use the summary** goes back. With fewer than five measured
+videos it says there is not enough data to judge.
+
 Workflow map
 ~~~~~~~~~~~~
 

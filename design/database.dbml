@@ -172,6 +172,14 @@ Table video_changes {
   }
 }
 
+// A user's own wording of their channel learnings, sent to agents instead of the summary (#206)
+Table channel_learnings {
+  id integer [primary key, increment]
+  user_id integer [ref: - users.id, not null, unique, note: 'ON DELETE CASCADE']
+  text text [not null]
+  updated_at timestamptz [default: `now()`]
+}
+
 // A scheduled job's run for a day; the unique row makes it run once across workers
 Table job_runs {
   id integer [primary key, increment]

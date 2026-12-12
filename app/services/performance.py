@@ -154,3 +154,75 @@ def csv_rows(videos: List[VideoPerformance]):
         data = asdict(video)
         data["tags"] = ", ".join(video.tags)
         yield ["" if data[name] is None else data[name] for name in CSV_FIELDS]
+
+
+# ---- learnings for agents (issue #206) ----
+
+# A group needs this many measured videos to be called best or worst
+MIN_RANKED_SIZE = 2
+TOP_VIDEOS = 3
+
+
+def _ranked(videos: List[VideoPerformance], group: str):
+    """Groups with numbers, best first, each with its sample size."""
+    _, groups = summarise(videos, group, "views_28d")
+    return [{"name": g.name, "median_views_28d": g.median, "videos": g.measured, "vs_channel": g.vs_channel}
+            for g in groups if g.median is not None and g.measured >= MIN_RANKED_SIZE]
+
+
+def build_learnings(videos: List[VideoPerformance]) -> Dict:
+    """What the numbers say so far, as data with its sample sizes."""
+    measured = [v for v in videos if v.views_28d is not None]
+    channel = median([v.views_28d for v in measured]) if measured else None
+    enough = len(measured) >= MIN_GROUP_SIZE
+    data = {
+        "published_videos": len(videos),
+        "measured_videos": len(measured),
+        "enough_data": enough,
+        "measure": "views at 28 days after publishing",
+        "channel_median_views_28d": channel,
+        "by_format": _ranked(measured, "format"),
+        "by_length": _ranked(measured, "length"),
+        "by_hook_style": _ranked(measured, "hook"),
+        "top_videos": [
+            {"title": v.video_title or v.project_title, "format": v.video_format, "hook_style": v.hook_style,
+             "length_seconds": v.length_seconds, "views_28d": v.views_28d}
+            for v in sorted(measured, key=lambda v: v.views_28d, reverse=True)[:TOP_VIDEOS]
+        ],
+        "drop_off_points": None,
+        "drop_off_note": "Retention by scene needs a signed-in YouTube channel, which is not available yet.",
+    }
+    return data
+
+
+def _group_line(label: str, groups: List[Dict]) -> Optional[str]:
+    if len(groups) < 2:
+        return None
+    best, worst = groups[0], groups[-1]
+    return (f"{label}: best {best['name']} (median {round(best['median_views_28d']):,} views, {best['videos']} videos), "
+            f"weakest {worst['name']} (median {round(worst['median_views_28d']):,} views, {worst['videos']} videos).")
+
+
+def learnings_text(data: Dict) -> str:
+    """The learnings as plain text for an agent's prompt."""
+    lines = ["Channel learnings from FilmColab (views at 28 days after publishing)."]
+    if not data["enough_data"]:
+        lines.append(
+            f"Not enough data yet: {data['measured_videos']} of {data['published_videos']} published videos have "
+            f"views at 28 days, and at least {MIN_GROUP_SIZE} are needed. Don't draw conclusions from these numbers.")
+    if data["channel_median_views_28d"] is not None:
+        lines.append(f"Channel median: {round(data['channel_median_views_28d']):,} views over "
+                     f"{data['measured_videos']} videos.")
+    if data["enough_data"]:
+        for label, key in (("Format", "by_format"), ("Length", "by_length"), ("Hook style", "by_hook_style")):
+            line = _group_line(label, data[key])
+            if line:
+                lines.append(line)
+    if data["top_videos"]:
+        lines.append("Top videos:")
+        for video in data["top_videos"]:
+            extra = ", ".join(part for part in (video["format"], video["hook_style"] and f"hook: {video['hook_style']}")
+                              if part)
+            lines.append(f"- {video['title']}: {video['views_28d']:,} views" + (f" ({extra})" if extra else ""))
+    lines.append(data["drop_off_note"])
+    return "\n".join(lines)

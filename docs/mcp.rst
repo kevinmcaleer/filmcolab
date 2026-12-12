@@ -124,6 +124,14 @@ Tools
        on the workflow map as done by the token's name
    * - ``set_shot_status``
      - Mark a shot ``planned``, ``filmed`` or ``edited``, with a note
+   * - ``get_channel_learnings``
+     - What the channel's published videos say so far: best and weakest
+       formats, lengths and hook styles with sample sizes, and the top videos,
+       as ``text`` (the user's own wording when they edited it) and ``data``.
+       Under five measured videos it says there is not enough data
+   * - ``get_video_stats``
+     - A storyboard's main video with its numbers by day, at 24 hours, 7 days
+       and 28 days, and its title and thumbnail changes
 
 Reporting progress
 ------------------
@@ -151,6 +159,23 @@ A sample prompt that walks a video through the stages:
    update_step "finish_script" to waiting, so I know it is my turn. When I say
    I have filmed a shot, call set_shot_status with filmed and my note. When
    every shot is filmed, set_stage to edit.
+
+Learning from published videos
+------------------------------
+
+Before planning a new video, an agent can call ``get_channel_learnings`` and
+use what it says (issue #206). The text is built from the Performance page's
+numbers (views at 28 days after publishing) and always carries its sample
+sizes; the user can edit it on the Performance page, and then agents get
+their wording instead. Retention by scene is not in it yet. REST:
+``GET``, ``PUT`` and ``DELETE /api/performance/learnings``.
+
+.. code-block:: text
+
+   Use FilmColab. Call get_channel_learnings and tell me which format, length
+   and hook style have done best, then outline a build video about a Pico W
+   robot arm that follows them. If it says there is not enough data, say so
+   and outline it anyway.
 
 Resources
 ---------

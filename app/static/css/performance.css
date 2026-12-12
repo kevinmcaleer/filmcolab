@@ -166,6 +166,24 @@
     color: var(--fc-color-muted);
 }
 
+/* Learnings for agents (issue #206) */
+.perf-learnings {
+    max-width: 760px;
+    margin-bottom: var(--fc-space-8);
+}
+
+.perf-learnings-text {
+    margin-top: var(--fc-space-4);
+    font-family: var(--fc-font-mono);
+    font-size: var(--fc-type-small-size);
+}
+
+.perf-learnings-actions {
+    display: flex;
+    gap: var(--fc-space-2);
+    margin-top: var(--fc-space-3);
+}
+
 /* Phones: the bars stack under their names */
 @media (max-width: 767.98px) {
     .perf-bars {

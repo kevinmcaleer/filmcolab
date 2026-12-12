@@ -51,6 +51,20 @@
         <ul class="perf-bars list-unstyled" id="perf-bars"></ul>
     </section>
 
+    <section class="perf-learnings" aria-labelledby="perf-learnings-title">
+        <h2 class="perf-subtitle" id="perf-learnings-title">Learnings for agents</h2>
+        <p class="perf-note">AI agents that plan your next video read this over MCP (get_channel_learnings). Edit it to say it your way; your wording is sent instead of the summary.</p>
+        <form id="perf-learnings-form" onsubmit="saveLearnings(event)">
+            <label class="visually-hidden" for="perf-learnings-text">Learnings for agents</label>
+            <textarea class="form-control perf-learnings-text" id="perf-learnings-text" rows="8" maxlength="10000"></textarea>
+            <p class="perf-note" id="perf-learnings-status" role="status"></p>
+            <div class="perf-learnings-actions">
+                <button type="submit" class="btn btn-primary">Save wording</button>
+                <button type="button" class="btn btn-light" id="perf-learnings-reset" onclick="resetLearnings()" hidden>Use the summary</button>
+            </div>
+        </form>
+    </section>
+
     <section aria-labelledby="perf-table-title">
         <h2 class="perf-subtitle" id="perf-table-title">Videos</h2>
         <div class="table-responsive">

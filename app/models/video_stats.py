@@ -78,3 +78,16 @@ class VideoChange(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     video = relationship("PublishedVideo", back_populates="changes")
+
+
+class ChannelLearnings(Base):
+    """
+    A user's own wording of what their channel has learned (issue #206). When
+    set, agents get this instead of the summary built from the numbers.
+    """
+    __tablename__ = "channel_learnings"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
+    text = Column(Text, nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

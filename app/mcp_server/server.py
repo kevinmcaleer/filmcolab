@@ -172,6 +172,31 @@ def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServe
         """The published videos linked to a storyboard, main video first, with their YouTube links."""
         return await api_for(ctx).get(f"/storyboards/{storyboard_id}/videos")
 
+    @server.tool()
+    async def get_channel_learnings(ctx: Context) -> dict:
+        """
+        What the channel's published videos say so far: best and weakest
+        formats, lengths and hook styles with sample sizes, and the top videos.
+        Read `text` before planning a video (it is the user's own wording when
+        they edited it). When `data.enough_data` is false there are fewer than
+        five measured videos: don't draw conclusions from them.
+        """
+        return await api_for(ctx).get("/performance/learnings")
+
+    @server.tool()
+    async def get_video_stats(ctx: Context, storyboard_id: int) -> dict:
+        """
+        The storyboard's main published video with its numbers by day, at 24
+        hours, 7 days and 28 days, and its title and thumbnail changes.
+        Retention by scene is not available yet.
+        """
+        api = api_for(ctx)
+        videos = (await api.get(f"/storyboards/{storyboard_id}/videos"))["videos"]
+        main = next((video for video in videos if video["is_main"]), None)
+        if main is None:
+            raise ToolError("This storyboard has no published main video yet. Link one with link_video.")
+        return {"video": main, **(await api.get(f"/storyboards/{storyboard_id}/videos/{main['id']}/stats"))}
+
     # ---- script ----
 
     @server.tool()
