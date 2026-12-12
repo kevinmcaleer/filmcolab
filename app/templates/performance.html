@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Performance - FilmColab{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='/css/performance.css') }}?v={{ app_version }}">
+{% endblock %}
+
+{% block content %}
+<div class="perf-header">
+    <div>
+        <h1 class="perf-title">Performance</h1>
+        <p class="perf-count" id="perf-count"></p>
+    </div>
+    <div class="perf-controls" role="group" aria-label="Compare videos">
+        <label class="visually-hidden" for="perf-group">Group by</label>
+        <select class="form-select" id="perf-group" onchange="setPerformanceView('group', this.value)">
+            <option value="format">By format</option>
+            <option value="series">By series</option>
+            <option value="tag">By tag</option>
+            <option value="length">By length</option>
+            <option value="hook">By hook style</option>
+        </select>
+        <label class="visually-hidden" for="perf-metric">Measure</label>
+        <select class="form-select" id="perf-metric" onchange="setPerformanceView('metric', this.value)">
+            <option value="views_28d">Views at 28 days</option>
+            <option value="views_7d">Views at 7 days</option>
+            <option value="avg_view_percent">Average viewed</option>
+            <option value="ctr_percent">Click-through rate</option>
+            <option value="subscribers_gained">Subscribers gained</option>
+        </select>
+        <button type="button" class="btn btn-light" onclick="exportPerformanceCsv()"><i class="bi bi-download" aria-hidden="true"></i> Export CSV</button>
+    </div>
+</div>
+
+<div id="perf-loading" class="text-center my-5">
+    <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Loading…</span>
+    </div>
+</div>
+
+<div class="perf-empty" id="perf-empty" hidden>
+    <p>No published videos yet. To link one, open a project and choose Published videos from its menu. Its numbers show up here.</p>
+    <a href="/storyboards" class="btn btn-primary">Go to projects</a>
+</div>
+
+<div id="perf-content" hidden>
+    <section class="perf-groups" aria-labelledby="perf-groups-title">
+        <h2 class="perf-subtitle" id="perf-groups-title">Median by group</h2>
+        <p class="perf-note" id="perf-channel"></p>
+        <ul class="perf-bars list-unstyled" id="perf-bars"></ul>
+    </section>
+
+    <section aria-labelledby="perf-table-title">
+        <h2 class="perf-subtitle" id="perf-table-title">Videos</h2>
+        <div class="table-responsive">
+            <table class="table perf-table">
+                <thead><tr id="perf-head"></tr></thead>
+                <tbody id="perf-rows"></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/performance.js') }}?v={{ app_version }}"></script>
+{% endblock %}

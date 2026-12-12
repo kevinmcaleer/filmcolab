@@ -94,6 +94,19 @@ deleted: turn on **Show archived** to see archived projects (dimmed) and
 choose **Unarchive** to bring one back. The Projects page has the same
 Archive item and switch.
 
+Performance dashboard
+~~~~~~~~~~~~~~~~~~~~~
+
+**Performance** in the top bar compares the published videos of every project
+you can open (each project's main video). The bars show each group's median
+against the channel median (the dashed line), grouped by format, series, tag,
+length band or hook style, for views at 7 or 28 days, average viewed,
+click-through rate or subscribers gained. A group with fewer than five
+measured videos is grey and marked too few to judge. Below, the table lists
+each video with its format, length, publish date and numbers; click a
+heading to sort, and a project's name to open it. **Export CSV** downloads
+the table. The numbers come from each video's Stats (see Published videos).
+
 Workflow map
 ~~~~~~~~~~~~
 
