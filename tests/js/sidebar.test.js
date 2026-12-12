@@ -12,6 +12,7 @@ async function loadSidebar(saved) {
     window.loadNotes = () => loaded.push('notes');
     window.initializeNotesSave = () => loaded.push('notes-save');
     window.loadComments = () => loaded.push('comments');
+    window.renderScript = (options) => loaded.push(options && options.quiet ? 'script' : 'script-loud');
     window.initSidebar();
     return { window, doc: window.document, api, loaded };
 }
@@ -118,6 +119,92 @@ describe('panel tabs in the storyboard sheet', () => {
         assert.equal(doc.activeElement.id, 'sidebar-tab-comments');
         // Only the tab on show is in the Tab order
         assert.deepEqual([...doc.querySelectorAll('.sheet-tab')].filter(t => t.tabIndex === 0).map(t => t.id), ['sidebar-tab-comments']);
+    });
+});
+
+describe('the PDF tab', () => {
+    test('renders the script every time it is switched to, without a warning for an empty script', async () => {
+        const { window, doc, loaded } = await loadSidebar();
+        doc.getElementById('sidebar-tab-script').click();
+        doc.getElementById('sidebar-tab-lists').click();
+        doc.getElementById('sidebar-tab-script').click();
+        doc.getElementById('sheet-tab-storyboard').click();
+        doc.dispatchEvent(new window.KeyboardEvent('keydown', { code: 'Digit2', key: '2', altKey: true, bubbles: true }));
+        assert.deepEqual(loaded, ['script', 'script', 'script']);
+    });
+
+    test('a PDF tab restored on page load renders too', async () => {
+        const { loaded } = await loadSidebar({ tab: 'script', open: true });
+        assert.deepEqual(loaded, ['script']);
+    });
+});
+
+describe('rendering the script PDF', () => {
+    async function loadRenderer() {
+        const { window } = await loadStoryboardPage();
+        const flashes = [];
+        window.showFlashMessage = (text) => flashes.push(text);
+        const calls = [];
+        window.fetch = (url, options) => new Promise((resolve) => {
+            calls.push({ url, body: JSON.parse(options.body), finish: (text) => resolve({ ok: true, blob: async () => ({ text }) }) });
+        });
+        let made = 0;
+        const revoked = [];
+        window.URL.createObjectURL = (blob) => `blob:${blob.text}-${++made}`;
+        window.URL.revokeObjectURL = (url) => revoked.push(url);
+        const doc = window.document;
+        const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+        return { window, doc, flashes, calls, revoked, settle, frame: doc.getElementById('script-pdf-frame') };
+    }
+
+    test('an empty script shows the empty state; only the Render button warns', async () => {
+        const { window, doc, flashes, calls } = await loadRenderer();
+        doc.getElementById('markdown-editor').value = '  ';
+        await window.renderScript({ quiet: true });
+        assert.deepEqual(flashes, []);
+        assert.equal(doc.getElementById('script-empty').hidden, false);
+        assert.equal(doc.getElementById('script-loading').hidden, true);
+        await window.renderScript();
+        assert.equal(flashes.length, 1);
+        assert.equal(calls.length, 0);
+    });
+
+    test('sends the script as it stands and shows the PDF', async () => {
+        const { window, doc, calls, settle, frame } = await loadRenderer();
+        doc.getElementById('markdown-editor').value = '### ONE\n';
+        const done = window.renderScript({ quiet: true });
+        await settle();
+        assert.equal(calls[0].url, '/api/script/render');
+        assert.equal(calls[0].body.markdown, '### ONE\n');
+        assert.equal(doc.getElementById('script-loading').hidden, false);
+        calls[0].finish('one');
+        await done;
+        assert.equal(frame.getAttribute('src'), 'blob:one-1');
+        assert.equal(frame.hidden, false);
+        assert.equal(doc.getElementById('download-script-btn').disabled, false);
+        assert.equal(doc.getElementById('render-script-btn').disabled, false);
+    });
+
+    test('a render overtaken by a newer one does not replace its PDF, and old PDFs are let go', async () => {
+        const { window, doc, calls, revoked, settle, frame } = await loadRenderer();
+        const editor = doc.getElementById('markdown-editor');
+        editor.value = '### OLD\n';
+        const first = window.renderScript({ quiet: true });
+        editor.value = '### NEW\n';
+        const second = window.renderScript({ quiet: true });
+        await settle();
+        calls[1].finish('new');
+        await second;
+        calls[0].finish('old');
+        await first;
+        assert.equal(frame.getAttribute('src'), 'blob:new-1');
+
+        const third = window.renderScript({ quiet: true });
+        await settle();
+        calls[2].finish('newer');
+        await third;
+        assert.equal(frame.getAttribute('src'), 'blob:newer-2');
+        assert.deepEqual(revoked, ['blob:new-1']);
     });
 });
 

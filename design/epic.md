@@ -1297,6 +1297,14 @@ picked-up card gets `.shot-card-picked` (accent ring, pop shadow).
 `handleShotReorder` returns early when the card ends where it started, so a
 pick-up and put-down sends nothing.
 
+**PDF tab renders on open.** Kev asked for the PDF tab to re-render every time
+it is switched to. `onSidebarTabShown('script')` calls
+`renderScript({ quiet: true })`, as does page load when the tab was left open
+(after the script has arrived). Quiet means an empty script shows the empty
+state without a warning; the Render button still warns. A render counter
+drops a slow render that a newer one has overtaken, and the previous PDF's
+object URL is revoked.
+
 # YouTube workflow (epic #212)
 
 ## What kind of video a project is (issue #196)
