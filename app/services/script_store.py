@@ -8,6 +8,7 @@ writes those changes back into the stored text, keeping every line of the
 cards that did not change and the comments of the ones that did.
 """
 import difflib
+import re
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -217,3 +218,13 @@ def align_cards(old: List[tuple], new: List[tuple]) -> List[Optional[int]]:
                 unmatched.remove(same_kind)
                 result[j] = same_kind
     return result
+
+
+TITLE_LINE = re.compile(r"^(//\s*Title\s*:)[^\n]*", re.I)
+
+
+def with_script_title(markdown: Optional[str], title: str) -> Optional[str]:
+    """The script with its first line's `// Title:` set to `title`, if it has one there."""
+    if not markdown or not TITLE_LINE.match(markdown):
+        return markdown
+    return TITLE_LINE.sub(lambda m: f"{m.group(1)} {title}", markdown, count=1)

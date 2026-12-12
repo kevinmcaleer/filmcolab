@@ -23,6 +23,7 @@ from app.api.dependencies import get_current_user
 from app.api.folders import get_user_folder
 from config.settings import settings
 
+from app.services.script_store import with_script_title
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/storyboards", tags=["storyboards"])
@@ -433,6 +434,8 @@ async def update_storyboard(
     
     if storyboard_update.title is not None:
         storyboard.title = storyboard_update.title
+        # The script's `// Title:` line follows the project's name (#302)
+        storyboard.script_markdown = with_script_title(storyboard.script_markdown, storyboard.title)
     if storyboard_update.description is not None:
         storyboard.description = storyboard_update.description
     if storyboard_update.notes is not None:
