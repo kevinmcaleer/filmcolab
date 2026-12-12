@@ -24,6 +24,8 @@ class PublishedVideo(Base):
     thumbnail_url = Column(String(500), nullable=True)
     published_at = Column(DateTime(timezone=True), nullable=True)
     duration_seconds = Column(Integer, nullable=True)
+    # A hash of the thumbnail image, so a new thumbnail is noticed (its URL stays the same)
+    thumbnail_hash = Column(String(64), nullable=True)
     linked_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
@@ -31,3 +33,5 @@ class PublishedVideo(Base):
     storyboard = relationship("Storyboard", back_populates="published_videos")
     stats = relationship("VideoStat", back_populates="video", cascade="all, delete-orphan",
                          order_by="VideoStat.day")
+    changes = relationship("VideoChange", back_populates="video", cascade="all, delete-orphan",
+                           order_by="VideoChange.day")

@@ -3,7 +3,7 @@ Daily stats for a published video (issue #203), kept over time so videos can
 be compared at the same age. Every count is the video's total up to that day;
 the averages and click-through rate are for the video's life up to that day.
 """
-from sqlalchemy import Column, Date, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Column, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -52,3 +52,29 @@ class JobRun(Base):
     started_at = Column(DateTime(timezone=True), server_default=func.now())
     finished_at = Column(DateTime(timezone=True), nullable=True)
     outcome = Column(String(255), nullable=True)
+
+
+# What a logged change is to
+CHANGE_FIELDS = ("title", "thumbnail")
+
+
+class VideoChange(Base):
+    """
+    A change of a published video's title or thumbnail (issue #207), found at
+    the daily sync or logged by hand, so its effect on views can be judged.
+    """
+    __tablename__ = "video_changes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    published_video_id = Column(Integer, ForeignKey("published_videos.id", ondelete="CASCADE"),
+                                nullable=False, index=True)
+    day = Column(Date, nullable=False)
+    field = Column(String(20), nullable=False)
+    before = Column(Text, nullable=True)
+    after = Column(Text, nullable=True)
+    source = Column(String(10), nullable=False, default="manual")  # youtube or manual
+    note = Column(String(500), nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    video = relationship("PublishedVideo", back_populates="changes")

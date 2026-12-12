@@ -543,6 +543,9 @@ async function deleteScene(sceneId) {
     }
 }
 
+// How long a finger must rest on a shot card before it is picked up
+const SHOT_TOUCH_HOLD_MS = 250;
+
 // Initialize Sortable for swimlanes (scenes and shots)
 function initializeSwimlanesSortable() {
     const container = document.getElementById('scenes-container');
@@ -559,6 +562,12 @@ function initializeSwimlanesSortable() {
             filter: '.shot-card-menu',
             preventOnFilter: false,
             ghostClass: 'sortable-ghost',
+            chosenClass: 'shot-card-picked',
+            // On a touch screen a swipe scrolls the storyboard; a card is only
+            // picked up after a press and hold. A mouse drags at once. (#213)
+            delay: SHOT_TOUCH_HOLD_MS,
+            delayOnTouchOnly: true,
+            touchStartThreshold: 5,
             onEnd: (evt) => handleShotReorder(evt, sceneId)
         });
         shotSortables.push(shotSortable);
@@ -590,6 +599,9 @@ async function handleShotReorder(evt, originalSceneId) {
     const cardId = parseInt(shotEl.dataset.cardId);
     const newSceneId = parseInt(evt.to.dataset.sceneId);
     const newPosition = evt.newIndex + 1;
+
+    // Put back where it was picked up: nothing moved, so nothing to save
+    if (evt.from === evt.to && evt.oldIndex === evt.newIndex) return;
 
     await flushScriptSave();
     // Check if it's a cross-scene move
@@ -2085,7 +2097,6 @@ function setTimelineVisible(visible) {
 // ============================================
 
 const WORKSPACE_PREFS_KEY = 'filmcolab.workspace';
-const WORKSPACE_VIEWS = ['script', 'storyboard', 'timeline', 'panels'];
 
 function saveWorkspacePrefs() {
     try {
@@ -2102,26 +2113,6 @@ function restoreWorkspacePrefs() {
     } catch (error) {
         // Unreadable: keep the defaults
     }
-}
-
-function currentWorkspaceView() {
-    return document.getElementById('workspace')?.dataset.view || 'storyboard';
-}
-
-// A narrow window shows one of Script, Storyboard, Timeline or Panels at a
-// time. A wide window shows them together and ignores the view.
-function showWorkspaceView(view, { fromSidebar = false } = {}) {
-    const workspace = document.getElementById('workspace');
-    if (!workspace || !WORKSPACE_VIEWS.includes(view)) return;
-    workspace.dataset.view = view;
-    workspace.querySelectorAll('.workspace-view-tab').forEach(tab => {
-        tab.setAttribute('aria-selected', String(tab.dataset.view === view));
-    });
-    syncSheetTabs(view);
-    if (view === 'panels' && !fromSidebar && !sidebarState.open) openSidebarTab(sidebarState.tab);
-    if (view === 'timeline') updateTimeline();
-    // The current-line band is measured from the editor, which was hidden until now
-    if (view === 'script' && typeof updateEditorCueLine === 'function') updateEditorCueLine();
 }
 
 // Timeline zoom control
@@ -2351,11 +2342,8 @@ function scrollEditorToLine(editor, lineIndex) {
 
     editor.scrollTop = Math.max(0, pixelTop - (editorHeight / 3));
 
-    if (isStackedLayout()) {
-        // Focusing would open the phone's keyboard; just bring the editor on screen.
-        // With the sheet the script is always on screen above it.
-        if (!isSheetLayout()) editor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    } else {
+    // On a phone or tablet focusing would open the keyboard and fold the sheet
+    if (!isNarrowSheet()) {
         editor.focus();
         editor.setSelectionRange(charOffset, lineEnd);
     }
@@ -2620,16 +2608,9 @@ function updateTimelinePlayhead() {
     }
 }
 
-// Phones and upright tablets show one view at a time (storyboard.css,
-// max-width: 992px), so the editor is not focused there (it would open the
-// keyboard) and a hidden storyboard is not scrolled.
-function isStackedLayout() {
-    return typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 992px)').matches;
-}
-
 // Highlight the playhead's shot (or scene marker, for a scene heading) in the
 // storyboard. With autoScroll, bring it into view when the playhead reaches a
-// new card, unless the layout is stacked: there the highlight alone marks it.
+// new card, unless the sheet is folded: there is nothing on show to scroll.
 function updateStoryboardShotHighlight(autoScroll = false) {
     document.querySelectorAll('.playhead-current').forEach(el => el.classList.remove('playhead-current'));
     const cue = ensurePlayheadCue();
@@ -2638,7 +2619,7 @@ function updateStoryboardShotHighlight(autoScroll = false) {
         || document.querySelector(`.scene-marker[data-scene-id="${cue.card_id}"]`);
     if (!el) return;
     el.classList.add('playhead-current');
-    if (autoScroll && (!isStackedLayout() || isSheetLayout()) && highlightedShotCardId !== cue.card_id && el.scrollIntoView) {
+    if (autoScroll && document.getElementById('workspace')?.dataset.sheet !== 'min' && highlightedShotCardId !== cue.card_id && el.scrollIntoView) {
         el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
     }
     highlightedShotCardId = cue.card_id;
