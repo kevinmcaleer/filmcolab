@@ -1921,7 +1921,6 @@ function setTimelineVisible(visible) {
 // ============================================
 
 const WORKSPACE_PREFS_KEY = 'filmcolab.workspace';
-const WORKSPACE_VIEWS = ['script', 'storyboard', 'timeline', 'panels'];
 
 function saveWorkspacePrefs() {
     try {
@@ -1938,23 +1937,6 @@ function restoreWorkspacePrefs() {
     } catch (error) {
         // Unreadable: keep the defaults
     }
-}
-
-function currentWorkspaceView() {
-    return document.getElementById('workspace')?.dataset.view || 'storyboard';
-}
-
-// What the storyboard sheet holds in a narrow window: the panels for 'panels',
-// the storyboard otherwise. A wide window shows both and ignores the view.
-function showWorkspaceView(view, { fromSidebar = false } = {}) {
-    const workspace = document.getElementById('workspace');
-    if (!workspace || !WORKSPACE_VIEWS.includes(view)) return;
-    workspace.dataset.view = view;
-    syncSheetTabs(view);
-    if (view === 'panels' && !fromSidebar && !sidebarState.open) openSidebarTab(sidebarState.tab);
-    if (view === 'timeline') updateTimeline();
-    // The current-line band is measured from the editor, which was hidden until now
-    if (view === 'script' && typeof updateEditorCueLine === 'function') updateEditorCueLine();
 }
 
 // Timeline zoom control

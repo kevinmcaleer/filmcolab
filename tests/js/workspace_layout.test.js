@@ -25,7 +25,7 @@ describe('the top bar carries the project', () => {
         const tools = template.match(/{% block bar_tools %}([\s\S]*?){% endblock %}/)[1];
         assert.match(context, /id="storyboard-title"/);
         assert.match(context, /id="ws-status"/);
-        for (const id of ['editor-toggle-btn', 'timeline-toggle-btn', 'sidebar-toggle-btn', 'teleprompter-link']) {
+        for (const id of ['editor-toggle-btn', 'timeline-toggle-btn', 'teleprompter-link']) {
             assert.match(tools, new RegExp(`id="${id}"`), id);
         }
         assert.match(tools, /shareStoryboard\(\)/);
@@ -86,12 +86,12 @@ describe('the work fills the window', () => {
         assert.ok(doc.querySelector('.editor-pane > #status-bar'));
     });
 
-    test('the rail names each tab under its icon and keeps the Alt shortcuts in the tooltips', async () => {
+    test('the panels are tabs in the sheet bar, with the Alt shortcuts in the tooltips', async () => {
         const { doc } = await loadWorkspace();
-        const tabs = [...doc.querySelectorAll('.sidebar-tablist .sidebar-tab')];
-        assert.deepEqual(tabs.map(t => t.querySelector('.sidebar-tab-label').textContent), ['Characters', 'PDF', 'Lists', 'Notes', 'Comments']);
-        assert.deepEqual(tabs.map(t => t.title.match(/Alt\+\d/)[0]), ['Alt+1', 'Alt+2', 'Alt+3', 'Alt+4', 'Alt+5']);
-        assert.match(css, /\.sidebar-tabs\s*\{[^}]*width:\s*72px/);
+        const tabs = [...doc.querySelectorAll('.sheet-tabs .sheet-tab')];
+        assert.deepEqual(tabs.map(t => t.querySelector('.sheet-tab-label').textContent), ['Storyboard', 'Characters', 'PDF', 'Lists', 'Notes', 'Comments']);
+        assert.deepEqual(tabs.slice(1).map(t => t.title.match(/Alt\+\d/)[0]), ['Alt+1', 'Alt+2', 'Alt+3', 'Alt+4', 'Alt+5']);
+        assert.doesNotMatch(css, /\.sidebar-tabs/);
     });
 });
 
@@ -120,8 +120,8 @@ describe('timeline strip', () => {
     });
 });
 
-describe('narrow windows put the panels in the storyboard sheet', () => {
-    const selected = (doc) => [...doc.querySelectorAll('.sheet-tab')].filter(t => t.getAttribute('aria-selected') === 'true').map(t => t.dataset.view);
+describe('the sheet holds the storyboard or a panel', () => {
+    const selected = (doc) => [...doc.querySelectorAll('.sheet-tab')].filter(t => t.getAttribute('aria-selected') === 'true').map(t => t.dataset.tab);
 
     test('the storyboard is in the sheet first', async () => {
         const { doc } = await loadWorkspace();
@@ -130,27 +130,23 @@ describe('narrow windows put the panels in the storyboard sheet', () => {
         assert.equal(doc.querySelector('.workspace-views'), null);
     });
 
-    test('only a known view is taken', async () => {
+    test('only a known tab is taken', async () => {
         const { window, doc } = await loadWorkspace();
-        window.showWorkspaceView('panels');
-        assert.deepEqual(selected(doc), ['panels']);
-        window.showWorkspaceView('nonsense');
+        window.showSheetTab('lists');
+        assert.deepEqual(selected(doc), ['lists']);
+        window.showSheetTab('nonsense');
+        assert.deepEqual(selected(doc), ['lists']);
         assert.equal(doc.getElementById('workspace').dataset.view, 'panels');
     });
 
-    test('Panels opens the side panel, and closing the panel returns to the storyboard', async () => {
+    test('Storyboard closes the panel and returns to the storyboard', async () => {
         const { window, doc } = await loadWorkspace();
-        window.showWorkspaceView('panels');
+        window.showSheetTab('notes');
         assert.equal(doc.getElementById('side-panel').classList.contains('collapsed'), false);
-        window.closeSidebar();
+        window.showSheetTab('storyboard');
+        assert.equal(doc.getElementById('side-panel').classList.contains('collapsed'), true);
         assert.equal(doc.getElementById('workspace').dataset.view, 'storyboard');
         assert.deepEqual(selected(doc), ['storyboard']);
-    });
-
-    test('opening a panel tab brings Panels forward', async () => {
-        const { window, doc } = await loadWorkspace();
-        window.openSidebarTab('notes');
-        assert.equal(doc.getElementById('workspace').dataset.view, 'panels');
     });
 
     test('the narrow layout moves the tools into the menu', () => {

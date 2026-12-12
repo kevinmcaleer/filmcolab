@@ -100,7 +100,7 @@ describe('the sheet on a phone', () => {
         assert.equal(size(window), 45);
         assert.equal(doc.getElementById('workspace').dataset.sheet, 'open');
         assert.equal(doc.getElementById('workspace').dataset.sheetTimeline, 'false');
-        assert.equal(doc.querySelector('.sheet-tab[data-view="storyboard"]').getAttribute('aria-selected'), 'true');
+        assert.equal(doc.querySelector('.sheet-tab[data-tab="storyboard"]').getAttribute('aria-selected'), 'true');
     });
 
     test('the grip steps through the stops and the size is remembered', async () => {
@@ -150,17 +150,27 @@ describe('the sheet on a phone', () => {
         const { window, doc, bar } = await loadSheet();
         const barTop = COLUMN.top + COLUMN.height * 0.55;
         drag(window, bar, barTop + 20, barTop - 100);
-        doc.querySelector('.sheet-tab[data-view="panels"]').click();
+        doc.querySelector('.sheet-tab[data-tab="lists"]').click();
         assert.equal(doc.getElementById('workspace').dataset.view, 'storyboard');
     });
 
-    test('picking Panels shows the panels in the sheet and raises a folded sheet', async () => {
+    test('picking a panel tab shows it in the sheet and raises a folded sheet', async () => {
         const { window, doc } = await loadSheet();
         window.setSheetSize(window.sheetSnaps(COLUMN.height)[0]);
-        doc.querySelector('.sheet-tab[data-view="panels"]').click();
+        doc.querySelector('.sheet-tab[data-tab="lists"]').click();
         assert.equal(doc.getElementById('workspace').dataset.view, 'panels');
-        assert.equal(doc.querySelector('.sheet-tab[data-view="panels"]').getAttribute('aria-selected'), 'true');
-        assert.equal(doc.querySelector('.sheet-tab[data-view="storyboard"]').getAttribute('aria-selected'), 'false');
+        assert.equal(doc.getElementById('lists-pane').hidden, false);
+        assert.equal(doc.querySelector('.sheet-tab[data-tab="lists"]').getAttribute('aria-selected'), 'true');
+        assert.equal(doc.querySelector('.sheet-tab[data-tab="storyboard"]').getAttribute('aria-selected'), 'false');
+        assert.equal(size(window), 45);
+    });
+
+    test('picking Storyboard raises a folded sheet too', async () => {
+        const { window, doc } = await loadSheet();
+        doc.querySelector('.sheet-tab[data-tab="lists"]').click();
+        window.setSheetSize(window.sheetSnaps(COLUMN.height)[0]);
+        doc.querySelector('.sheet-tab[data-tab="storyboard"]').click();
+        assert.equal(doc.getElementById('workspace').dataset.view, 'storyboard');
         assert.equal(size(window), 45);
     });
 
@@ -229,16 +239,20 @@ describe('the sheet on a wide window', () => {
         assert.equal(window.localStorage.getItem('filmcolab.sheet'), null);
     });
 
-    test('opening the side panel leaves the storyboard in the sheet', async () => {
+    test('a panel takes the storyboard\'s place in the sheet, as on a phone', async () => {
         const { window, doc } = await loadSheet({ phone: false });
         window.openSidebarTab('notes');
-        assert.doesNotMatch(sheetCss.slice(0, sheetCss.indexOf('@media (max-width: 992px)')), /data-view="panels"/);
+        assert.equal(doc.getElementById('workspace').dataset.view, 'panels');
         assert.equal(doc.getElementById('side-panel').classList.contains('collapsed'), false);
+        const wide = sheetCss.slice(0, sheetCss.indexOf('@media (max-width: 992px)'));
+        assert.match(wide, /\.workspace \.side-panel\s*\{[^}]*grid-area:\s*3 \/ 1/);
+        assert.match(wide, /\.workspace\[data-view="panels"\] \.cards-pane\s*\{\s*display:\s*none/);
     });
 
-    test('the bar names the storyboard and carries a labelled Add scene', async () => {
+    test('the bar carries the tabs and a labelled Add scene', async () => {
         const { doc } = await loadSheet({ phone: false });
-        assert.equal(doc.querySelector('.sheet-bar .sheet-title').textContent, 'Storyboard');
+        assert.equal(doc.querySelector('.sheet-bar .sheet-title'), null);
+        assert.equal(doc.querySelectorAll('.sheet-bar .sheet-tab').length, 6);
         assert.equal(doc.querySelector('.sheet-add-scene').textContent.trim(), 'Add scene');
     });
 });
@@ -264,14 +278,17 @@ describe('sheet styles', () => {
         assert.match(sheetCss, /\.pane-divider,\s*#editor-toggle-btn\s*\{\s*display:\s*none/);
     });
 
-    test('a maximised side panel covers the script and the sheet', () => {
-        assert.match(sheetCss, /\.side-panel\.maximised\s*\{\s*grid-area:\s*1 \/ 1 \/ -1 \/ -1/);
+    test('one column: no rail, divider or maximised panel beside the sheet', () => {
+        assert.match(sheetCss, /grid-template-columns:\s*minmax\(0, 1fr\);/);
+        assert.doesNotMatch(css, /\.side-panel\.maximised|\.sidebar-divider|\.sidebar-tabs/);
     });
 
-    test('narrow windows put the panels in the sheet and swap the name for tabs', () => {
-        assert.match(narrowCss, /\.workspace\[data-view="panels"\] \.side-panel\s*\{[^}]*grid-area:\s*3 \/ 1/);
-        assert.match(narrowCss, /\.sheet-tabs\s*\{[^}]*display:\s*flex/);
-        assert.match(narrowCss, /\.sheet-title,[^{]*\{\s*display:\s*none/);
+    test('the tabs show at every width, scroll sideways and leave up and down to the sheet', () => {
+        const wide = sheetCss.slice(0, sheetCss.indexOf('@media (max-width: 992px)'));
+        assert.match(wide, /\.sheet-tabs\s*\{[^}]*display:\s*flex/);
+        assert.match(wide, /\.sheet-tabs\s*\{[^}]*overflow-x:\s*auto/);
+        assert.match(wide, /\.sheet-tabs\s*\{[^}]*touch-action:\s*pan-x/);
+        assert.match(wide, /\.workspace\[data-view="panels"\] \.sheet-add-scene\s*\{\s*display:\s*none/);
     });
 
     test('settling is eased, and not for people who ask for less motion', () => {

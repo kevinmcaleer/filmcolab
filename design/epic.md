@@ -1277,6 +1277,18 @@ toggles and never fold on focus. Drags are followed on the document, because a
 mouse leaves the bar as soon as it moves quickly, and `data-sheet-dragging` on
 the workspace stops text being selected under the pointer meanwhile.
 
+**Panels as sheet tabs (#314, epic #227).** Kev asked for Characters, PDF,
+Lists, Notes and Comments to move from the right-hand side panel into the
+sheet. The sheet's bar now carries six tabs at every width (Storyboard plus
+the five panels, which keep their `sidebar-tab-<name>` ids), and the sheet's
+body shows the storyboard or the chosen panel. `sidebar.js` keeps
+`openSidebarTab`, `closeSidebar` and the saved `{tab, open}` state and sets
+`data-view` on the workspace itself; `showSheetTab(name)` is the one entry
+point for a tab press. The rail, the resize divider, the panel width,
+Maximise, the top bar's Panel toggle and `showWorkspaceView` are gone, and the
+grid has a single column. The tab row has `touch-action: pan-x`, so a sideways
+swipe scrolls it and an up or down drag from a tab still moves the sheet.
+
 # YouTube workflow (epic #212)
 
 ## What kind of video a project is (issue #196)
