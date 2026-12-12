@@ -178,3 +178,42 @@ def _separated(before: str) -> str:
     if not before or before.endswith("\n\n"):
         return ""
     return "\n" if before.endswith("\n") else "\n\n"
+
+
+def align_cards(old: List[tuple], new: List[tuple]) -> List[Optional[int]]:
+    """
+    For each new card signature, the index of the old card it continues, or
+    None for a new card. Unchanged cards match where they stand, a moved card
+    matches its old self anywhere, and a changed card takes the old card of the
+    same kind it replaced. A card's type is the first item of its signature.
+    """
+    matcher = difflib.SequenceMatcher(a=old, b=new, autojunk=False)
+    opcodes = matcher.get_opcodes()
+    unmatched = [i for op, a1, a2, _, _ in opcodes if op != "equal" for i in range(a1, a2)]
+    result: List[Optional[int]] = [None] * len(new)
+
+    # Equal runs, then moves, before pairing changed cards, so a moved card is
+    # never taken as the old self of some other changed card
+    for op, a1, _, b1, b2 in opcodes:
+        if op == "equal":
+            for offset in range(b2 - b1):
+                result[b1 + offset] = a1 + offset
+    for op, _, _, b1, b2 in opcodes:
+        if op == "equal":
+            continue
+        for j in range(b1, b2):
+            moved = next((i for i in unmatched if old[i] == new[j]), None)
+            if moved is not None:
+                unmatched.remove(moved)
+                result[j] = moved
+    for op, a1, a2, b1, b2 in opcodes:
+        if op == "equal":
+            continue
+        for j in range(b1, b2):
+            if result[j] is not None:
+                continue
+            same_kind = next((i for i in range(a1, a2) if i in unmatched and old[i][0] == new[j][0]), None)
+            if same_kind is not None:
+                unmatched.remove(same_kind)
+                result[j] = same_kind
+    return result

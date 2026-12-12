@@ -187,7 +187,7 @@ describe('saving a card with its thumbnail', () => {
         people.dispatchEvent(new window.Event('input', { bubbles: true }));
 
         doc.getElementById('card-editor-form').dispatchEvent(new window.Event('submit', { cancelable: true }));
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await new Promise(resolve => setTimeout(resolve, 50));
         const put = api.requests.find(r => r.method === 'PUT' && r.endpoint === `/api/storyboards/${STORYBOARD_ID}/cards/2`);
         assert.equal(put.body.placeholder_config.people, 2);
 
@@ -197,7 +197,7 @@ describe('saving a card with its thumbnail', () => {
         assert.match(doc.querySelector('.shot-card[data-card-id="2"] .shot-card-menu .dropdown-menu').textContent, /Edit thumbnail/);
     });
 
-    test('an untouched card saves a null config', async () => {
+    test('an untouched picture is not sent; the fields go into the script', async () => {
         const { window, doc, api } = await loadEditor();
         api.cards = [
             { id: 1, title: 'INT. LAB', card_type: 'scene', position: 1, parent_card_id: null },
@@ -205,9 +205,11 @@ describe('saving a card with its thumbnail', () => {
         ];
         await window.loadCards();
         await window.editCard(2);
+        doc.getElementById('card-content').value = 'New words.';
         doc.getElementById('card-editor-form').dispatchEvent(new window.Event('submit', { cancelable: true }));
-        await new Promise(resolve => setTimeout(resolve, 0));
-        const put = api.requests.find(r => r.method === 'PUT');
-        assert.equal(put.body.placeholder_config, null);
+        await new Promise(resolve => setTimeout(resolve, 50));
+        assert.equal(api.requests.filter(r => r.method === 'PUT' && r.endpoint.includes('/cards/')).length, 0);
+        assert.match(api.script, /New words\./);
+        assert.equal(api.cards.find(c => c.id === 2).markdown_content, 'New words.');
     });
 });
