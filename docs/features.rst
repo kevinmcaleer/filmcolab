@@ -173,6 +173,8 @@ bar, beside Storyboard, on a computer, a tablet and a phone:
   arrow keys move along the tabs
 - On a phone the row of tabs scrolls sideways
 - The tab on show is remembered between visits
+- The PDF tab renders the script again each time it is opened, so it always
+  shows the script as it stands; **Render** refreshes it while the tab is open
 
 Markdown Script Editor
 ----------------------

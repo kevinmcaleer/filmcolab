@@ -47,6 +47,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadCards(true); // Then load cards and update markdown (includes Resources)
     fitTimelineIfOverflowing();
     await initializeMarkdownEditor();
+    // A PDF tab restored on page load opened before the script arrived
+    if (sidebarState.open && sidebarState.tab === 'script') renderScript({ quiet: true });
     initializeWebSocket();
     initShotTypeSync();
 
@@ -3129,11 +3131,14 @@ function updateResourcesInMarkdown() {
 // ============================================
 
 let scriptPdfBlob = null;
+let scriptPdfUrl = null;
+// Counts renders, so a slow one that is overtaken does not replace a newer PDF
+let scriptRenderSeq = 0;
 
-
-
-// Render script to PDF
-async function renderScript() {
+// Render script to PDF. The Render button calls this, and so does opening the
+// PDF tab (quiet: an empty script then shows the empty state without a warning).
+async function renderScript({ quiet = false } = {}) {
+    const seq = ++scriptRenderSeq;
     const loadingEl = document.getElementById('script-loading');
     const emptyEl = document.getElementById('script-empty');
     const frameEl = document.getElementById('script-pdf-frame');
@@ -3152,7 +3157,7 @@ async function renderScript() {
         const markdown = editor ? editor.value : '';
 
         if (!markdown.trim()) {
-            showFlashMessage('The script is empty. Write a scene first, then render.', 'warning');
+            if (!quiet) showFlashMessage('The script is empty. Write a scene first, then render.', 'warning');
             loadingEl.hidden = true;
             emptyEl.hidden = false;
             renderBtn.disabled = false;
@@ -3180,11 +3185,15 @@ async function renderScript() {
         }
 
         // Get the PDF blob
-        scriptPdfBlob = await response.blob();
+        const blob = await response.blob();
+        // The tab was opened again meanwhile: the newer render shows its own PDF
+        if (seq !== scriptRenderSeq) return;
+        scriptPdfBlob = blob;
 
         // Create object URL and display in iframe
-        const pdfUrl = URL.createObjectURL(scriptPdfBlob);
-        frameEl.src = pdfUrl;
+        if (scriptPdfUrl) URL.revokeObjectURL(scriptPdfUrl);
+        scriptPdfUrl = URL.createObjectURL(scriptPdfBlob);
+        frameEl.src = scriptPdfUrl;
 
         // Show the PDF frame
         loadingEl.hidden = true;
@@ -3192,12 +3201,13 @@ async function renderScript() {
         downloadBtn.disabled = false;
 
     } catch (error) {
+        if (seq !== scriptRenderSeq) return;
         console.error('Failed to render script:', error);
         showFlashMessage("Couldn't render the script. Check your connection and try again.", 'danger');
         loadingEl.hidden = true;
         emptyEl.hidden = false;
     } finally {
-        renderBtn.disabled = false;
+        if (seq === scriptRenderSeq) renderBtn.disabled = false;
     }
 }
 
