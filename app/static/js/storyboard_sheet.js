@@ -18,7 +18,7 @@ const SHEET_PULL_PX = 40;
 const SHEET_FOLDED_SLACK_PX = 48;
 const SHEET_SETTLE_MS = 220;
 const SHEET_PREFS_KEY = 'filmcolab.sheet';
-// Narrow windows put the panels and the timeline button in the sheet's bar
+// Narrow windows put the timeline button in the sheet's bar and fold the sheet for typing
 const SHEET_NARROW_MEDIA = '(max-width: 992px)';
 
 // The three stops for a column `columnPx` tall. `min` is a pixel height, so its
@@ -139,7 +139,7 @@ function stepSheet() {
     setSheetSize(nextSheetSnap(sheetSize, currentSheetSnaps()));
 }
 
-// A tab pick, Add scene or a new panel should not land behind a folded sheet
+// A tab pick or Add scene should not land behind a folded sheet
 function raiseSheetIfFolded() {
     if (isSheetFolded(sheetSize, currentSheetSnaps(), sheetColumn().height)) setSheetSize(SHEET_MID);
 }
@@ -150,18 +150,6 @@ function raiseSheetIfFolded() {
 function foldSheet() {
     if (!isNarrowSheet()) return;
     setSheetSize(currentSheetSnaps()[0], true, false);
-}
-
-function showSheetTab(view) {
-    showWorkspaceView(view);
-    raiseSheetIfFolded();
-}
-
-function syncSheetTabs(view) {
-    const panels = view === 'panels';
-    document.querySelectorAll('.sheet-tab').forEach(tab => {
-        tab.setAttribute('aria-selected', String((tab.dataset.view === 'panels') === panels));
-    });
 }
 
 function setSheetTimeline(shown) {

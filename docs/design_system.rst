@@ -19,7 +19,7 @@ Component gallery
 
 ``/gallery`` shows every component on one page, built from the classes the
 pages use: buttons, fields, dialogs and toasts, the scene marker and shot
-cards, timeline blocks, the panel head and rail, the project tile and the plan
+cards, timeline blocks, the panel head and sheet tabs, the project tile and the plan
 card, type and colour. It has its own Light and Dark buttons. It is served only
 when ``DEBUG=true``; otherwise the address answers 404.
 
@@ -235,16 +235,13 @@ never scrolls.
 - **Top bar.** ``base.html`` has two blocks, ``bar_context`` and ``bar_tools``.
   The project page fills them with the project name, the live status
   (``.live-status``: a dot and a word in ``muted``) and its tools. Script,
-  Timeline and Panel are toggles that wear ``accent-soft`` when on.
+  Timeline is a toggle that wears ``accent-soft`` when on.
 - **Workspace.** ``.workspace`` is a flex column: the timeline strip, then
-  ``.split-pane-container`` with the Script pane, the Storyboard pane and the
-  side panel. Each pane scrolls its own content.
+  ``.split-pane-container`` with the Script pane and the storyboard sheet. Each pane scrolls its own content.
 - **Pane heads.** ``.editor-header`` holds an ``h2.panel-title`` and 32px
   controls. Add scene is the one primary button.
 - **Timeline.** A slim strip with its zoom buttons in one row. Hiding it is
   saved in ``localStorage`` under ``filmcolab.workspace``.
-- **Rail.** The side panel's rail is 72px wide with a name under each icon;
-  the tooltips keep the Alt+1 to Alt+5 shortcuts.
 - **Storyboard sheet.** At every width the script fills the column and the
   storyboard is a pull-up sheet under it (``storyboard_sheet.js``, ported from
   the console sheet in Snakie). ``.split-pane-container`` is a grid: the
@@ -255,15 +252,19 @@ never scrolls.
   none`` and uses pointer events, so a mouse and a finger both drag it, and
   the grip is a ``slider`` that the arrow keys step. There is no side-by-side
   split and no Script toggle.
-- **Wide windows.** The side panel and its rail sit in their own grid columns
-  to the right of the script and the sheet. The sheet's bar shows the name
-  Storyboard and a labelled Add scene.
-- **Narrow windows.** At 992px and below the bar keeps the name, the status
-  and a "..." menu that holds Teleprompter, Share and Export. The sheet's bar
-  swaps its name for Storyboard and Panels tabs and gains a timeline button;
-  ``data-view`` on ``.workspace`` (``showWorkspaceView``) says whether the
-  sheet holds the storyboard or the panels. Focusing the script folds the
-  sheet to leave room for an on-screen keyboard.
+- **Sheet tabs.** The sheet's bar carries a ``tablist`` of ``.sheet-tab``
+  buttons at every width: Storyboard, Characters, PDF, Lists, Notes and
+  Comments (``sidebar.js``). The sheet's body holds the storyboard or the
+  chosen panel; ``data-view`` on ``.workspace`` is ``storyboard`` or
+  ``panels``. There is no rail, side panel column, resize divider or maximise:
+  the sheet's stops size a panel. The tooltips keep the Alt+1 to Alt+5
+  shortcuts, the row scrolls sideways when it does not fit, and Add scene
+  shows on the Storyboard tab only.
+- **Narrow windows.** At 992px and below the top bar keeps the name, the
+  status and a "..." menu that holds Teleprompter, Share and Export. The
+  sheet's tabs drop their icons, Add scene becomes an icon and the bar gains a
+  timeline button. Focusing the script folds the sheet to leave room for an
+  on-screen keyboard.
 
 Scenes and shot cards
 ---------------------

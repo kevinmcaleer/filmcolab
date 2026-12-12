@@ -146,20 +146,20 @@ containing their shots. Features include:
 - Collapsible scenes for focused viewing
 - Automatic lazy migration from flat card lists to hierarchical structure
 
-Editor Sidebar
-~~~~~~~~~~~~~~
+Panels in the Storyboard Sheet
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Characters, Script, Lists, Notes and Comments share one sidebar on the right
-of the editor, with a tab strip down its edge:
+Characters, PDF, Lists, Notes and Comments are tabs in the storyboard sheet's
+bar, beside Storyboard, on a computer, a tablet and a phone:
 
-- One tab is open at a time; click the open tab again, or the sidebar button
-  in the header, to collapse it
-- Drag the sidebar's left edge to resize it; the storyboard always keeps
-  enough room to stay usable
-- **Maximise panel** at the bottom of the strip fills the editor area with the
-  current tab (Esc restores it)
-- Alt+1 to Alt+5 open Characters, Script, Lists, Notes and Comments
-- The open tab and width are remembered between visits
+- One tab shows at a time in the sheet; pick Storyboard to go back to the
+  shots
+- Picking a tab raises the sheet if only its bar is showing
+- Drag the sheet's bar to give a panel more or less room
+- Alt+1 to Alt+5 open Characters, PDF, Lists, Notes and Comments, and the
+  arrow keys move along the tabs
+- On a phone the row of tabs scrolls sideways
+- The tab on show is remembered between visits
 
 Markdown Script Editor
 ----------------------
@@ -415,7 +415,7 @@ Full-featured teleprompter mode for reading dialogue during filming:
   rest it minimised, at half or nearly full; it stays wherever it is let go
   and is drawn onto a stop when one is close. The current shot is outlined and
   scrolled into view inside the sheet. On a tablet or phone the sheet's bar
-  has Storyboard and Panels tabs, a timeline button and Add scene, shot cards
+  also has a timeline button, shot cards
   sit two to a row on a phone, and tapping the script folds the sheet to make
   room for the keyboard
 - Script edits show on every open teleprompter as they are saved, keeping the
