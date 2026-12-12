@@ -141,6 +141,9 @@
 - [x] #186 Project page layout: tools on the top bar, panes fill the window, views on phones
 - [x] #187 Scene colours from the tokens, calmer shot cards with a menu
 - [x] #233 Phones: the storyboard is a pull-up sheet that snaps to sizes (epic #227)
+- [x] #312 The storyboard sheet on desktop and tablets too (epic #227)
+- [x] #213 Touch: swiping over shot cards scrolls, press and hold drags (epic #227)
+- [x] #314 Characters, PDF, Lists, Notes and Comments are tabs in the storyboard sheet (epic #227)
 - [x] #190 Account pages: one page pattern, errors under the field, plan cards, email from the tokens
 - [x] #191 Teleprompter: one control bar of app buttons, prompter tokens, shortcuts sheet, serif or sans
 - [x] #192 Accessibility: focus ring, names, reduced motion, live status, axe checks
@@ -156,9 +159,9 @@
 - [ ] #202 Connect a YouTube channel read-only and suggest matches
 - [x] #203 Daily video stats, manual or CSV entry for impressions and click-through rate
 - [ ] #204 Audience retention over the scenes on the timeline
-- [ ] #205 Performance dashboard by format, length and hook
+- [x] #205 Performance dashboard by format, length and hook
 - [ ] #206 Channel learnings for agents
-- [ ] #207 Title and thumbnail change log
+- [x] #207 Title and thumbnail change log
 - [x] #208 Edit companion page (Script, Notes, Timeline, Comments)
 - [x] #209 Production notes, cast, props and locations for the current shot
 - [x] #210 Timeline tab that follows the Final Cut playhead

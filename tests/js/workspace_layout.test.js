@@ -25,7 +25,7 @@ describe('the top bar carries the project', () => {
         const tools = template.match(/{% block bar_tools %}([\s\S]*?){% endblock %}/)[1];
         assert.match(context, /id="storyboard-title"/);
         assert.match(context, /id="ws-status"/);
-        for (const id of ['editor-toggle-btn', 'timeline-toggle-btn', 'sidebar-toggle-btn', 'teleprompter-link']) {
+        for (const id of ['editor-toggle-btn', 'timeline-toggle-btn', 'teleprompter-link']) {
             assert.match(tools, new RegExp(`id="${id}"`), id);
         }
         assert.match(tools, /shareStoryboard\(\)/);
@@ -86,12 +86,12 @@ describe('the work fills the window', () => {
         assert.ok(doc.querySelector('.editor-pane > #status-bar'));
     });
 
-    test('the rail names each tab under its icon and keeps the Alt shortcuts in the tooltips', async () => {
+    test('the panels are tabs in the sheet bar, with the Alt shortcuts in the tooltips', async () => {
         const { doc } = await loadWorkspace();
-        const tabs = [...doc.querySelectorAll('.sidebar-tablist .sidebar-tab')];
-        assert.deepEqual(tabs.map(t => t.querySelector('.sidebar-tab-label').textContent), ['Characters', 'PDF', 'Lists', 'Notes', 'Comments']);
-        assert.deepEqual(tabs.map(t => t.title.match(/Alt\+\d/)[0]), ['Alt+1', 'Alt+2', 'Alt+3', 'Alt+4', 'Alt+5']);
-        assert.match(css, /\.sidebar-tabs\s*\{[^}]*width:\s*72px/);
+        const tabs = [...doc.querySelectorAll('.sheet-tabs .sheet-tab')];
+        assert.deepEqual(tabs.map(t => t.querySelector('.sheet-tab-label').textContent), ['Storyboard', 'Characters', 'PDF', 'Lists', 'Notes', 'Comments']);
+        assert.deepEqual(tabs.slice(1).map(t => t.title.match(/Alt\+\d/)[0]), ['Alt+1', 'Alt+2', 'Alt+3', 'Alt+4', 'Alt+5']);
+        assert.doesNotMatch(css, /\.sidebar-tabs/);
     });
 });
 
@@ -120,41 +120,37 @@ describe('timeline strip', () => {
     });
 });
 
-describe('narrow windows show one view at a time', () => {
-    const selected = (doc) => [...doc.querySelectorAll('.workspace-view-tab')].filter(t => t.getAttribute('aria-selected') === 'true').map(t => t.dataset.view);
+describe('the sheet holds the storyboard or a panel', () => {
+    const selected = (doc) => [...doc.querySelectorAll('.sheet-tab')].filter(t => t.getAttribute('aria-selected') === 'true').map(t => t.dataset.tab);
 
-    test('the storyboard is the first view', async () => {
+    test('the storyboard is in the sheet first', async () => {
         const { doc } = await loadWorkspace();
+        assert.equal(doc.getElementById('workspace').dataset.view, 'storyboard');
+        assert.deepEqual(selected(doc), ['storyboard']);
+        assert.equal(doc.querySelector('.workspace-views'), null);
+    });
+
+    test('only a known tab is taken', async () => {
+        const { window, doc } = await loadWorkspace();
+        window.showSheetTab('lists');
+        assert.deepEqual(selected(doc), ['lists']);
+        window.showSheetTab('nonsense');
+        assert.deepEqual(selected(doc), ['lists']);
+        assert.equal(doc.getElementById('workspace').dataset.view, 'panels');
+    });
+
+    test('Storyboard closes the panel and returns to the storyboard', async () => {
+        const { window, doc } = await loadWorkspace();
+        window.showSheetTab('notes');
+        assert.equal(doc.getElementById('side-panel').classList.contains('collapsed'), false);
+        window.showSheetTab('storyboard');
+        assert.equal(doc.getElementById('side-panel').classList.contains('collapsed'), true);
         assert.equal(doc.getElementById('workspace').dataset.view, 'storyboard');
         assert.deepEqual(selected(doc), ['storyboard']);
     });
 
-    test('a tab picks the view', async () => {
-        const { window, doc } = await loadWorkspace();
-        window.showWorkspaceView('script');
-        assert.equal(doc.getElementById('workspace').dataset.view, 'script');
-        assert.deepEqual(selected(doc), ['script']);
-        window.showWorkspaceView('nonsense');
-        assert.equal(doc.getElementById('workspace').dataset.view, 'script');
-    });
-
-    test('Panels opens the side panel, and closing the panel returns to the storyboard', async () => {
-        const { window, doc } = await loadWorkspace();
-        window.showWorkspaceView('panels');
-        assert.equal(doc.getElementById('side-panel').classList.contains('collapsed'), false);
-        window.closeSidebar();
-        assert.equal(doc.getElementById('workspace').dataset.view, 'storyboard');
-    });
-
-    test('opening a panel tab brings Panels forward', async () => {
-        const { window, doc } = await loadWorkspace();
-        window.openSidebarTab('notes');
-        assert.equal(doc.getElementById('workspace').dataset.view, 'panels');
-    });
-
-    test('the narrow layout shows only the chosen view and moves the tools into the menu', () => {
+    test('the narrow layout moves the tools into the menu', () => {
         const narrow = css.slice(css.indexOf('@media (max-width: 992px)'));
-        assert.match(narrow, /\.workspace\[data-view="storyboard"\] \.cards-pane/);
         assert.match(narrow, /\.bar-more-narrow\s*\{\s*display:\s*block/);
         assert.match(template, /class="bar-more-narrow"><a class="dropdown-item" href="" id="teleprompter-link-narrow"/);
     });

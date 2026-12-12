@@ -10,9 +10,10 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
 from app.api.storyboards import get_user_storyboard
-from app.api.video_schemas import (VideoLink, VideoListResponse, VideoResponse, VideoStatDay, VideoStatsImport,
-                                   VideoStatsImported, VideoStatsResponse, VideoStatValues, VideoUpdate)
-from app.models import PublishedVideo, User, VideoStat, get_db
+from app.api.video_schemas import (VideoChangeCreate, VideoChangeResponse, VideoLink, VideoListResponse,
+                                   VideoResponse, VideoStatDay, VideoStatsImport, VideoStatsImported,
+                                   VideoStatsResponse, VideoStatValues, VideoUpdate)
+from app.models import PublishedVideo, User, VideoChange, VideoStat, get_db
 from app.services import video_stats, youtube
 from config.settings import settings
 
@@ -137,11 +138,17 @@ async def unlink_video(storyboard_id: int, video_pk: int, current_user: User = D
 def stats_response(video: PublishedVideo, db: Session) -> VideoStatsResponse:
     rows = db.query(VideoStat).filter(VideoStat.published_video_id == video.id).order_by(VideoStat.day).all()
     marks = video_stats.milestones(video, rows)
+    changes = []
+    for change in db.query(VideoChange).filter(VideoChange.published_video_id == video.id).order_by(
+            VideoChange.day, VideoChange.id):
+        item = VideoChangeResponse.model_validate(change)
+        item.views_per_day_before, item.views_per_day_after = video_stats.change_effect(rows, change.day)
+        changes.append(item)
     return VideoStatsResponse(
         video_id=video.id, published_at=video.published_at,
         days=[VideoStatDay.model_validate(row) for row in rows],
         milestones={name: VideoStatDay.model_validate(row) if row else None for name, row in marks.items()},
-        can_fetch=bool(settings.YOUTUBE_API_KEY),
+        can_fetch=bool(settings.YOUTUBE_API_KEY), changes=changes,
     )
 
 
@@ -225,4 +232,53 @@ async def refresh_video_stats(storyboard_id: int, video_pk: int, current_user: U
         if not stored:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                                 detail="YouTube has no public numbers for this video. Is it private?")
+    return stats_response(video, db)
+
+
+# ---- title and thumbnail changes (issue #207) ----
+
+@router.post("/{video_pk}/changes", response_model=VideoStatsResponse, status_code=status.HTTP_201_CREATED)
+async def log_video_change(storyboard_id: int, video_pk: int, change: VideoChangeCreate,
+                           current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """
+    Log a new title or thumbnail by hand. The video's title (or thumbnail
+    link, when one is given) becomes the new one.
+    """
+    await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    video = get_project_video(storyboard_id, video_pk, db)
+    today = datetime.now(timezone.utc).date()
+    day = change.day or today
+    if day > today:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="That day hasn't happened yet.")
+    if change.field == "title":
+        if not change.after:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Type the new title.")
+        video_stats.log_change(db, video, day, "title", video.title, change.after[:255], "manual", change.note,
+                               current_user.id)
+        video.title = change.after[:255]
+    else:
+        if change.after and not change.after.startswith("https://"):
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                detail="The thumbnail must be an https:// link, or left empty.")
+        video_stats.log_change(db, video, day, "thumbnail", video.thumbnail_url, change.after, "manual",
+                               change.note, current_user.id)
+        if change.after:
+            video.thumbnail_url = change.after
+        # The next sync records the new image rather than logging it again
+        video.thumbnail_hash = None
+    db.commit()
+    return stats_response(video, db)
+
+
+@router.delete("/{video_pk}/changes/{change_id}", response_model=VideoStatsResponse)
+async def delete_video_change(storyboard_id: int, video_pk: int, change_id: int,
+                              current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Remove a logged change (the video's details stay as they are)."""
+    await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    video = get_project_video(storyboard_id, video_pk, db)
+    deleted = db.query(VideoChange).filter(VideoChange.id == change_id,
+                                           VideoChange.published_video_id == video.id).delete()
+    if not deleted:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Change not found")
+    db.commit()
     return stats_response(video, db)

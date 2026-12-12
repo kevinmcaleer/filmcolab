@@ -15,7 +15,7 @@ from app.models.folder import ProjectFolder
 from app.models.api_token import ApiToken
 from app.models.invitation import StoryboardInvitation
 from app.models.published_video import PublishedVideo
-from app.models.video_stats import JobRun, VideoStat
+from app.models.video_stats import JobRun, VideoChange, VideoStat
 from app.models.cut import Cut, CutStatus
 from app.models.review import ReviewLink, GuestReviewer
 from app.models.video_note import VideoNote, VideoNoteResolution, VideoNoteType
@@ -41,6 +41,7 @@ __all__ = [
     "PublishedVideo",
     "VideoStat",
     "JobRun",
+    "VideoChange",
     "ProjectStageChange",
     "WorkflowTemplate",
     "ProjectStep",
