@@ -8,6 +8,7 @@ click-through rate are for the video's life up to that day.
 """
 import asyncio
 import csv
+import hashlib
 import io
 import logging
 import re
@@ -18,7 +19,8 @@ import httpx
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import JobRun, PublishedVideo, VideoStat
+from app.models import JobRun, PublishedVideo, VideoChange, VideoStat
+from app.services.youtube import best_thumbnail
 from config.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -33,6 +35,10 @@ DATA_API_URL = "https://www.googleapis.com/youtube/v3/videos"
 DATA_API_BATCH = 50  # ids per Data API call; one call costs one quota unit
 JOB_NAME = "video_stats"
 JOB_CHECK_SECONDS = 3600
+# The small thumbnail, fetched to notice a new one: its URL never changes
+THUMBNAIL_URL = "https://i.ytimg.com/vi/{video_id}/mqdefault.jpg"
+# Days either side of a change that views per day are measured over
+CHANGE_WINDOW_DAYS = 7
 
 
 class StatsImportError(ValueError):
@@ -65,24 +71,28 @@ def record_stats(db: Session, video: PublishedVideo, day: date, values: Dict, so
 async def fetch_public_counts(video_ids: List[str], transport: Optional[httpx.AsyncBaseTransport] = None
                               ) -> Dict[str, Dict[str, Optional[int]]]:
     """
-    Views, likes and comments for each video, by video id. A video YouTube
-    doesn't return (private or deleted) is left out. Errors are raised.
+    Views, likes and comments for each video, by video id, with its current
+    title and thumbnail link (the same call, at no extra quota). A video
+    YouTube doesn't return (private or deleted) is left out. Errors are raised.
     """
     counts: Dict[str, Dict[str, Optional[int]]] = {}
     async with httpx.AsyncClient(timeout=10.0, transport=transport) as client:
         for start in range(0, len(video_ids), DATA_API_BATCH):
             batch = video_ids[start:start + DATA_API_BATCH]
             response = await client.get(DATA_API_URL, params={
-                "id": ",".join(batch), "part": "statistics", "key": settings.YOUTUBE_API_KEY,
+                "id": ",".join(batch), "part": "statistics,snippet", "key": settings.YOUTUBE_API_KEY,
             })
             response.raise_for_status()
             for item in response.json().get("items") or []:
                 statistics = item.get("statistics") or {}
+                snippet = item.get("snippet") or {}
                 # A hidden like or comment count is missing, which is unknown, not zero
                 counts[item["id"]] = {
                     "views": _int(statistics.get("viewCount")),
                     "likes": _int(statistics.get("likeCount")),
                     "comments": _int(statistics.get("commentCount")),
+                    "title": snippet.get("title"),
+                    "thumbnail_url": best_thumbnail(snippet.get("thumbnails") or {}),
                 }
     return counts
 
@@ -114,6 +124,7 @@ async def sync_public_stats(db: Session, day: Optional[date] = None, videos: Opt
     except (httpx.HTTPError, ValueError, KeyError) as error:
         logger.warning("Couldn't fetch YouTube stats for %s videos: %s", len(videos), error)
         return 0, f"YouTube didn't answer: {error}"
+    hashes = await fetch_thumbnail_hashes([v.video_id for v in videos if v.video_id in counts], transport)
     stored = 0
     for video in videos:
         values = counts.get(video.video_id)
@@ -121,9 +132,70 @@ async def sync_public_stats(db: Session, day: Optional[date] = None, videos: Opt
             logger.info("YouTube returned no stats for video %s (private or deleted?)", video.video_id)
             continue
         record_stats(db, video, day, values, "youtube")
+        note_changes(db, video, day, values.get("title"), values.get("thumbnail_url"), hashes.get(video.video_id))
         stored += 1
     db.commit()
     return stored, None
+
+
+# ---- title and thumbnail changes (issue #207) ----
+
+async def fetch_thumbnail_hashes(video_ids: List[str], transport: Optional[httpx.AsyncBaseTransport] = None
+                                 ) -> Dict[str, str]:
+    """A hash of each video's small thumbnail image; a video whose image can't be fetched is left out."""
+    hashes: Dict[str, str] = {}
+    async with httpx.AsyncClient(timeout=10.0, transport=transport) as client:
+        for video_id in video_ids:
+            try:
+                response = await client.get(THUMBNAIL_URL.format(video_id=video_id))
+                response.raise_for_status()
+            except httpx.HTTPError as error:
+                logger.info("Couldn't fetch the thumbnail of %s: %s", video_id, error)
+                continue
+            hashes[video_id] = hashlib.sha256(response.content).hexdigest()
+    return hashes
+
+
+def log_change(db: Session, video: PublishedVideo, day: date, field: str, before: Optional[str],
+               after: Optional[str], source: str, note: Optional[str] = None,
+               user_id: Optional[int] = None) -> VideoChange:
+    change = VideoChange(published_video_id=video.id, day=day, field=field, before=before, after=after,
+                         source=source, note=note, created_by=user_id)
+    db.add(change)
+    return change
+
+
+def note_changes(db: Session, video: PublishedVideo, day: date, title: Optional[str],
+                 thumbnail_url: Optional[str], thumbnail_hash: Optional[str]) -> None:
+    """
+    Log a new title or thumbnail found at the sync and keep the video's
+    details current. The first sync only records what is there.
+    """
+    if title and video.title and title != video.title:
+        log_change(db, video, day, "title", video.title, title, "youtube")
+    if title:
+        video.title = title
+    if thumbnail_hash and video.thumbnail_hash and thumbnail_hash != video.thumbnail_hash:
+        log_change(db, video, day, "thumbnail", None, thumbnail_url or video.thumbnail_url, "youtube",
+                   note="A new thumbnail was found on YouTube.")
+    if thumbnail_hash:
+        video.thumbnail_hash = thumbnail_hash
+    if thumbnail_url and not video.thumbnail_url:
+        video.thumbnail_url = thumbnail_url
+
+
+def views_per_day(rows: List[VideoStat], start: date, end: date) -> Optional[float]:
+    """Average views a day between two days, from the first and last totals stored between them."""
+    known = [row for row in rows if row.views is not None and start <= row.day <= end]
+    if len(known) < 2 or known[-1].day == known[0].day:
+        return None
+    return round((known[-1].views - known[0].views) / (known[-1].day - known[0].day).days, 1)
+
+
+def change_effect(rows: List[VideoStat], day: date) -> Tuple[Optional[float], Optional[float]]:
+    """Views a day in the week before a change and the week after it."""
+    window = timedelta(days=CHANGE_WINDOW_DAYS)
+    return views_per_day(rows, day - window, day), views_per_day(rows, day, day + window)
 
 
 # ---- the daily job ----

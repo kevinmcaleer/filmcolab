@@ -23,7 +23,7 @@ Names and state
 - A dialog's close button has ``aria-label="Close"``.
 - A toggle is a ``button`` with ``aria-pressed``; the pressed style follows the
   attribute. An on/off setting in a form is a checkbox with ``role="switch"``.
-- The side panel's rail is a ``tablist`` of ``role="tab"`` buttons with
+- The storyboard sheet's tab row is a ``tablist`` of ``role="tab"`` buttons with
   ``aria-selected`` and ``aria-controls``.
 - A field has a ``label``. Its error is linked with ``aria-describedby`` and
   the field carries ``aria-invalid`` (``setFieldError`` in ``app.js``).

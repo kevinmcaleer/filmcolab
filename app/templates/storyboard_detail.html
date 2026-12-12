@@ -31,9 +31,6 @@
         <button class="btn btn-light active" onclick="toggleTimeline()" id="timeline-toggle-btn" aria-pressed="true" aria-controls="mini-timeline" title="Show or hide the timeline">
             Timeline
         </button>
-        <button class="btn btn-light" onclick="toggleSidebar()" id="sidebar-toggle-btn" aria-controls="side-panel" aria-expanded="false" title="Show or hide the side panel">
-            Panel
-        </button>
     </div>
     <span class="bar-tools-sep" aria-hidden="true"></span>
     <div class="bar-actions">
@@ -76,14 +73,6 @@
 
 {% block content %}
 <div class="workspace" id="workspace" data-view="storyboard">
-<!-- Narrow windows show one view at a time, chosen here -->
-<div class="workspace-views" role="tablist" aria-label="View">
-    <button type="button" class="workspace-view-tab" role="tab" data-view="script" aria-selected="false" onclick="showWorkspaceView('script')">Script</button>
-    <button type="button" class="workspace-view-tab" role="tab" data-view="storyboard" aria-selected="true" onclick="showWorkspaceView('storyboard')">Storyboard</button>
-    <button type="button" class="workspace-view-tab" role="tab" data-view="timeline" aria-selected="false" onclick="showWorkspaceView('timeline')">Timeline</button>
-    <button type="button" class="workspace-view-tab" role="tab" data-view="panels" aria-selected="false" onclick="showWorkspaceView('panels')">Panels</button>
-</div>
-
 <!-- Timeline: a slim strip that can be hidden -->
 <div id="mini-timeline" class="mini-timeline">
     <div class="timeline-container" id="timeline-container">
@@ -143,21 +132,25 @@
     <!-- Resizable Divider -->
     <div class="pane-divider" id="pane-divider"></div>
 
-    <!-- Phones: the storyboard is a pull-up sheet, and this is its bar (#233) -->
+    <!-- The storyboard is a pull-up sheet under the script, and this is its bar (#233) -->
     <div class="sheet-bar" id="sheet-bar">
-        <button type="button" class="sheet-grip" id="sheet-grip" role="slider" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="78" aria-valuenow="45" onclick="stepSheet()" title="Drag to resize, or tap to step between minimised, half and full" aria-label="Resize the storyboard sheet">
+        <button type="button" class="sheet-grip" id="sheet-grip" role="slider" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="78" aria-valuenow="45" onclick="stepSheet()" title="Drag to resize, or press to step between minimised, half and full" aria-label="Resize the storyboard sheet">
             <span aria-hidden="true"></span>
         </button>
-        <div class="sheet-tabs" role="tablist" aria-label="Sheet">
-            <button type="button" class="sheet-tab" role="tab" data-view="storyboard" aria-selected="true" onclick="showSheetTab('storyboard')">Storyboard</button>
-            <button type="button" class="sheet-tab" role="tab" data-view="panels" aria-selected="false" onclick="showSheetTab('panels')">Panels</button>
+        <div class="sheet-tabs" id="sheet-tabs" role="tablist" aria-label="Storyboard and panels">
+            <button type="button" class="sheet-tab" role="tab" id="sheet-tab-storyboard" data-tab="storyboard" aria-controls="cards-pane" aria-selected="true" onclick="showSheetTab('storyboard')"><i class="bi bi-grid-3x2-gap" aria-hidden="true"></i><span class="sheet-tab-label">Storyboard</span></button>
+            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-characters" data-tab="characters" aria-controls="characters-pane" aria-selected="false" tabindex="-1" title="Characters (Alt+1)" onclick="showSheetTab('characters')"><i class="bi bi-people" aria-hidden="true"></i><span class="sheet-tab-label">Characters</span></button>
+            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-script" data-tab="script" aria-controls="script-pane" aria-selected="false" tabindex="-1" title="Script as a PDF (Alt+2)" onclick="showSheetTab('script')"><i class="bi bi-file-pdf" aria-hidden="true"></i><span class="sheet-tab-label">PDF</span></button>
+            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-lists" data-tab="lists" aria-controls="lists-pane" aria-selected="false" tabindex="-1" title="Lists (Alt+3)" onclick="showSheetTab('lists')"><i class="bi bi-list-check" aria-hidden="true"></i><span class="sheet-tab-label">Lists</span></button>
+            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-notes" data-tab="notes" aria-controls="notes-pane" aria-selected="false" tabindex="-1" title="Notes (Alt+4)" onclick="showSheetTab('notes')"><i class="bi bi-journal-text" aria-hidden="true"></i><span class="sheet-tab-label">Notes</span></button>
+            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-comments" data-tab="comments" aria-controls="comments-pane" aria-selected="false" tabindex="-1" title="Comments (Alt+5)" onclick="showSheetTab('comments')"><i class="bi bi-chat-dots" aria-hidden="true"></i><span class="sheet-tab-label">Comments</span></button>
         </div>
         <button type="button" class="btn btn-light sheet-action" id="sheet-timeline-btn" aria-pressed="false" onclick="toggleSheetTimeline()" title="Show or hide the timeline" aria-label="Show or hide the timeline"><i class="bi bi-toggles2"></i></button>
-        <button type="button" class="btn btn-light sheet-action sheet-add-scene editor-only" onclick="raiseSheetIfFolded(); addSceneFromButton()" title="Add scene" aria-label="Add scene"><i class="bi bi-plus-lg"></i></button>
+        <button type="button" class="btn btn-light sheet-action sheet-add-scene editor-only" onclick="raiseSheetIfFolded(); addSceneFromButton()" title="Add scene" aria-label="Add scene"><i class="bi bi-plus-lg"></i><span class="sheet-add-label"> Add scene</span></button>
     </div>
 
     <!-- Right Pane: Visual Cards (Swimlane View) -->
-    <div class="cards-pane">
+    <div class="cards-pane" id="cards-pane" role="tabpanel" aria-labelledby="sheet-tab-storyboard">
         <div class="editor-header">
             <h2 class="panel-title">Storyboard</h2>
             <button class="btn btn-primary editor-only" onclick="addSceneFromButton()">
@@ -184,8 +177,7 @@
         </div>
     </div>
 
-    <!-- Sidebar: one tab at a time (Characters, Script, Lists, Notes, Comments) -->
-    <div class="sidebar-divider hidden" id="sidebar-divider" role="separator" aria-orientation="vertical" aria-label="Resize sidebar"></div>
+    <!-- The panels the sheet shows in place of the storyboard, one tab at a time (#314) -->
     <aside class="side-panel collapsed" id="side-panel">
         <div class="side-panel-content">
             <!-- Characters tab -->
@@ -344,17 +336,6 @@
                 </div>
             </section>
         </div>
-        <nav class="sidebar-tabs" aria-label="Sidebar">
-            <div class="sidebar-tablist" role="tablist" aria-orientation="vertical">
-                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-characters" data-tab="characters" aria-controls="characters-pane" aria-selected="false" title="Characters (Alt+1)" onclick="openSidebarTab('characters', { toggle: true })"><i class="bi bi-people"></i><span class="sidebar-tab-label">Characters</span></button>
-                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-script" data-tab="script" aria-controls="script-pane" aria-selected="false" title="Script (Alt+2)" onclick="openSidebarTab('script', { toggle: true })"><i class="bi bi-file-pdf"></i><span class="sidebar-tab-label">PDF</span></button>
-                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-lists" data-tab="lists" aria-controls="lists-pane" aria-selected="false" title="Lists (Alt+3)" onclick="openSidebarTab('lists', { toggle: true })"><i class="bi bi-list-check"></i><span class="sidebar-tab-label">Lists</span></button>
-                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-notes" data-tab="notes" aria-controls="notes-pane" aria-selected="false" title="Notes (Alt+4)" onclick="openSidebarTab('notes', { toggle: true })"><i class="bi bi-journal-text"></i><span class="sidebar-tab-label">Notes</span></button>
-                <button type="button" class="sidebar-tab" role="tab" id="sidebar-tab-comments" data-tab="comments" aria-controls="comments-pane" aria-selected="false" title="Comments (Alt+5)" onclick="openSidebarTab('comments', { toggle: true })"><i class="bi bi-chat-dots"></i><span class="sidebar-tab-label">Comments</span></button>
-            </div>
-            <span class="sidebar-tabs-spacer"></span>
-            <button type="button" class="sidebar-tab" id="sidebar-maximise-btn" title="Maximise panel" aria-pressed="false" onclick="toggleSidebarMaximise()"><i class="bi bi-arrows-fullscreen"></i><span class="sidebar-tab-label">Maximise</span></button>
-        </nav>
     </aside>
 </div>
 

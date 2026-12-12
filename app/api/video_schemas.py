@@ -88,6 +88,36 @@ class VideoStatDay(VideoStatValues):
     source: str
 
 
+class VideoChangeCreate(BaseModel):
+    """Log a title or thumbnail change by hand. `after` is the new title, or a link to the new thumbnail."""
+    field: Literal["title", "thumbnail"]
+    after: Optional[str] = Field(None, max_length=500)
+    day: Optional[date] = None
+    note: Optional[str] = Field(None, max_length=500)
+
+    @field_validator("after", "note", mode="before")
+    @classmethod
+    def blank_is_none(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+        return value or None
+
+
+class VideoChangeResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    day: date
+    field: str
+    before: Optional[str] = None
+    after: Optional[str] = None
+    source: str
+    note: Optional[str] = None
+    # Views a day in the week before and the week after, where stored numbers allow
+    views_per_day_before: Optional[float] = None
+    views_per_day_after: Optional[float] = None
+
+
 class VideoStatsResponse(BaseModel):
     video_id: int
     published_at: Optional[datetime] = None
@@ -96,6 +126,8 @@ class VideoStatsResponse(BaseModel):
     milestones: Dict[str, Optional[VideoStatDay]]
     # Whether public counts can be fetched (a YouTube API key is set)
     can_fetch: bool
+    # Title and thumbnail changes, oldest first (issue #207)
+    changes: List[VideoChangeResponse] = []
 
 
 class VideoStatsImport(BaseModel):

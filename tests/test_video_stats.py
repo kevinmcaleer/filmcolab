@@ -21,13 +21,16 @@ def stats_api(handler):
     return httpx.MockTransport(handler)
 
 
-def counts_handler(seen=None, views="1500"):
+def counts_handler(seen=None, views="1500", title=None, image=b"thumb-1"):
     def handler(request):
+        if request.url.host == "i.ytimg.com":
+            return httpx.Response(200, content=image) if image else httpx.Response(404)
         if seen is not None:
             seen.append(request.url.params["id"])
         ids = request.url.params["id"].split(",")
         return httpx.Response(200, json={"items": [
-            {"id": video_id, "statistics": {"viewCount": views, "likeCount": "40"}} for video_id in ids
+            {"id": video_id, "statistics": {"viewCount": views, "likeCount": "40"},
+             "snippet": {"title": title} if title else {}} for video_id in ids
             if video_id != "privatevid0"
         ]})
     return handler
@@ -51,7 +54,8 @@ class TestPublicCounts:
         ids = ["a" * 11, "b" * 11, "c" * 11]
         counts = asyncio.run(video_stats.fetch_public_counts(ids, transport=stats_api(counts_handler(seen))))
         assert seen == ["aaaaaaaaaaa,bbbbbbbbbbb", "ccccccccccc"]
-        assert counts["a" * 11] == {"views": 1500, "likes": 40, "comments": None}
+        assert counts["a" * 11] == {"views": 1500, "likes": 40, "comments": None, "title": None,
+                                    "thumbnail_url": None}
 
     def test_sync_stores_today_and_keeps_typed_numbers(self, monkeypatch, db, video):
         monkeypatch.setattr(video_stats.settings, "YOUTUBE_API_KEY", "key")
