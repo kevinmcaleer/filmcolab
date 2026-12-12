@@ -535,6 +535,9 @@ async function deleteScene(sceneId) {
     }
 }
 
+// How long a finger must rest on a shot card before it is picked up
+const SHOT_TOUCH_HOLD_MS = 250;
+
 // Initialize Sortable for swimlanes (scenes and shots)
 function initializeSwimlanesSortable() {
     const container = document.getElementById('scenes-container');
@@ -551,6 +554,12 @@ function initializeSwimlanesSortable() {
             filter: '.shot-card-menu',
             preventOnFilter: false,
             ghostClass: 'sortable-ghost',
+            chosenClass: 'shot-card-picked',
+            // On a touch screen a swipe scrolls the storyboard; a card is only
+            // picked up after a press and hold. A mouse drags at once. (#213)
+            delay: SHOT_TOUCH_HOLD_MS,
+            delayOnTouchOnly: true,
+            touchStartThreshold: 5,
             onEnd: (evt) => handleShotReorder(evt, sceneId)
         });
         shotSortables.push(shotSortable);
@@ -581,6 +590,9 @@ async function handleShotReorder(evt, originalSceneId) {
     const cardId = parseInt(shotEl.dataset.cardId);
     const newSceneId = parseInt(evt.to.dataset.sceneId);
     const newPosition = evt.newIndex + 1;
+
+    // Put back where it was picked up: nothing moved, so nothing to save
+    if (evt.from === evt.to && evt.oldIndex === evt.newIndex) return;
 
     // Check if it's a cross-scene move
     if (newSceneId !== originalSceneId) {

@@ -277,7 +277,10 @@ Scenes and shot cards
 - **Shot card.** On ``bar`` with a 1px ``line`` border and ``radius-md``. No
   lift on hover: the border turns ``accent``. Title in ``ui-strong``, text in
   ``small``, length in ``micro`` with tabular numerals. The card under the
-  playhead gets the ``playhead`` ring.
+  playhead gets the ``playhead`` ring. A card being dragged
+  (``.shot-card-picked``) wears an ``accent`` ring and the ``pop`` shadow. On
+  a touch screen a card is picked up only after a 250ms press and hold, so a
+  swipe scrolls; a mouse drags at once.
 - **Card actions.** Edit, Edit thumbnail and Delete are in a "..." menu that
   is always on the card. Nothing is reachable by hover alone.
 

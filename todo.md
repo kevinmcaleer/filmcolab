@@ -142,6 +142,7 @@
 - [x] #187 Scene colours from the tokens, calmer shot cards with a menu
 - [x] #233 Phones: the storyboard is a pull-up sheet that snaps to sizes (epic #227)
 - [x] #312 The storyboard sheet on desktop and tablets too (epic #227)
+- [x] #213 Touch: swiping over shot cards scrolls, press and hold drags (epic #227)
 - [x] #314 Characters, PDF, Lists, Notes and Comments are tabs in the storyboard sheet (epic #227)
 - [x] #190 Account pages: one page pattern, errors under the field, plan cards, email from the tokens
 - [x] #191 Teleprompter: one control bar of app buttons, prompter tokens, shortcuts sheet, serif or sans

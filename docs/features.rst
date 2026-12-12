@@ -431,6 +431,8 @@ Full-featured teleprompter mode for reading dialogue during filming:
   also has a timeline button, shot cards
   sit two to a row on a phone, and tapping the script folds the sheet to make
   room for the keyboard
+- On a touch screen, swiping over shot cards scrolls the storyboard; press and
+  hold a card for a moment to pick it up and move it
 - Script edits show on every open teleprompter as they are saved, keeping the
   reader's place
 - Keyboard shortcuts for hands-free operation
