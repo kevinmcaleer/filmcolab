@@ -1264,6 +1264,39 @@ pick raises a folded sheet to half. Because the sheet scrolls itself, the
 playhead's shot is scrolled into view on phones again. Upright tablets keep
 the one-view-at-a-time layout.
 
+**Storyboard sheet at every width (#312, epic #227).** Kev asked for the sheet
+on desktop too. The sheet is no longer inside a phone media query:
+`.split-pane-container` is a grid at every width, with the script, the sheet's
+bar and the storyboard as rows of the first column, and the side panel in its
+own columns to the right on wide windows. The side-by-side split, its divider,
+the Script toggle and the row of view tabs that upright tablets had are gone.
+Windows of 992px and below (tablets as well as phones) get the Storyboard and
+Panels tabs and the timeline button in the sheet's bar, and fold the sheet when
+the script is focused; wide windows keep the top bar's Timeline and Panel
+toggles and never fold on focus. Drags are followed on the document, because a
+mouse leaves the bar as soon as it moves quickly, and `data-sheet-dragging` on
+the workspace stops text being selected under the pointer meanwhile.
+
+**Panels as sheet tabs (#314, epic #227).** Kev asked for Characters, PDF,
+Lists, Notes and Comments to move from the right-hand side panel into the
+sheet. The sheet's bar now carries six tabs at every width (Storyboard plus
+the five panels, which keep their `sidebar-tab-<name>` ids), and the sheet's
+body shows the storyboard or the chosen panel. `sidebar.js` keeps
+`openSidebarTab`, `closeSidebar` and the saved `{tab, open}` state and sets
+`data-view` on the workspace itself; `showSheetTab(name)` is the one entry
+point for a tab press. The rail, the resize divider, the panel width,
+Maximise, the top bar's Panel toggle and `showWorkspaceView` are gone, and the
+grid has a single column. The tab row has `touch-action: pan-x`, so a sideways
+swipe scrolls it and an up or down drag from a tab still moves the sheet.
+
+**Swipes scroll, a hold drags (#213, epic #227).** Each shot Sortable in
+`initializeSwimlanesSortable` has `delay: 250`, `delayOnTouchOnly` and
+`touchStartThreshold: 5`, so a finger that moves scrolls the storyboard and
+only a press and hold picks a card up; a mouse still drags at once. The
+picked-up card gets `.shot-card-picked` (accent ring, pop shadow).
+`handleShotReorder` returns early when the card ends where it started, so a
+pick-up and put-down sends nothing.
+
 # YouTube workflow (epic #212)
 
 ## What kind of video a project is (issue #196)
@@ -1569,6 +1602,55 @@ the tab says so. Each row has the shot's status: a select for owners and
 editors (`setCompanionShotStatus`, optimistic, back with a message on
 refusal), text for viewers. #170's timeline component is not built, so the
 strip is the companion's own.
+
+## Title and thumbnail changes (issue #207)
+
+**Table.** `video_changes` (migration `d9e3b5f2a8c1`, after `e7b3c5d9a1f2`):
+video, day, field (`title` or `thumbnail`), before, after, source (`youtube`
+or `manual`), note, created by. `published_videos.thumbnail_hash` holds a
+SHA-256 of the small thumbnail (`i.ytimg.com/vi/<id>/mqdefault.jpg`), because
+a thumbnail's URL stays the same when the image changes.
+
+**Found at the sync.** The daily Data API call asks for `statistics,snippet`
+(still one quota unit per 50 videos) and the thumbnail images are fetched
+(no quota). `note_changes` logs a title that differs from the stored one and
+a thumbnail whose hash differs, then stores the current title and hash; the
+first sync only records them. Logging a thumbnail by hand clears the hash, so
+the next sync doesn't log it again.
+
+**By hand.** `POST .../videos/{video}/changes` (`field`, `after`, `day`,
+`note`; editors) sets the video's title, or thumbnail link when one is given;
+`DELETE .../changes/{id}` removes the record only. The stats response has
+`changes` with views a day in the week before and after (`change_effect`,
+from the first and last stored totals in each window).
+
+**UI.** Numbered dashed lines on the views chart, a numbered list under the
+milestones, and a "Log a title or thumbnail change" form for editors.
+Choosing a design from the thumbnail studio waits for #171.
+
+## Performance dashboard (issue #205)
+
+`/performance` (`performance.html`, `performance.js`, `performance.css`; a
+**Performance** link in the top bar) compares the main videos of every
+project the user owns or collaborates on (archived included).
+
+**API** (`app/api/performance.py`, `app/services/performance.py`):
+`GET /api/performance?group=format|series|tag|length|hook&metric=views_7d|
+views_28d|avg_view_percent|ctr_percent|subscribers_gained` returns `videos`
+(project, video, format, series, tags, hook, length from the video or the
+target, publish date, views at 7 and 28 days from `milestones`, latest views,
+average viewed, CTR and subscribers) and `groups` (videos, measured, median,
+`vs_channel`, `too_few` under `MIN_GROUP_SIZE` = 5). Tags put a video in each
+of its tags' groups. Length bands: under 5, 5 to 10, 10 to 20, 20 min and
+over. Two queries (videos, then their stats) whatever the number of projects.
+`GET /api/performance/export.csv` is the table as CSV.
+
+**Page.** Horizontal bars (accent; grey when too few) with the channel median
+as a dashed line on each row, the value and "1.4× channel" beside it, and the
+group size under it; widths are set by script so the template has no inline
+styles. The table sorts by any heading (`aria-sort`; unknown values last).
+The grouping, measure and sort are kept in `localStorage`
+(`filmcolab.performance`). Retention by scene waits for #204.
 
 ## Comments at the playhead (issue #211)
 

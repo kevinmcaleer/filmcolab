@@ -240,8 +240,8 @@ describe('moving the teleprompter from the storyboard page', () => {
     });
 });
 
-// Below 992px the editor stacks above the storyboard and the page itself
-// scrolls, so following the playhead must not scroll the page about.
+// The storyboard is a sheet under the script that scrolls itself, so the
+// playhead is followed at every width unless the sheet is folded away.
 describe('following the playhead on a small screen', () => {
     let window;
     let doc;
@@ -271,8 +271,15 @@ describe('following the playhead on a small screen', () => {
         assert.deepEqual(scrolled.map(el => el.dataset.cardId), ['3']);
     });
 
-    test('on a stacked layout a cue highlights the shot without scrolling', () => {
+    test('on a narrow screen a cue scrolls the sheet to the shot', () => {
         useLayout(true);
+        window.setPlayheadCue({ card_id: 3, line: 0 });
+        assert.deepEqual(scrolled.map(el => el.dataset.cardId), ['3']);
+    });
+
+    test('with the sheet folded a cue highlights the shot without scrolling', () => {
+        useLayout(true);
+        doc.getElementById('workspace').dataset.sheet = 'min';
         window.setPlayheadCue({ card_id: 3, line: 0 });
         assert.equal(doc.querySelector('.playhead-current').dataset.cardId, '3');
         assert.deepEqual(scrolled, []);
@@ -284,12 +291,12 @@ describe('following the playhead on a small screen', () => {
         assert.equal(scrolled.length, 1);
     });
 
-    test('tapping a shot card on a stacked layout shows the editor without opening the keyboard', () => {
+    test('tapping a shot card on a narrow screen scrolls the script without opening the keyboard', () => {
         useLayout(true);
         const editor = doc.getElementById('markdown-editor');
         window.scrollMarkdownToCard(3);
         assert.notEqual(doc.activeElement, editor);
-        assert.deepEqual(scrolled, [editor]);
+        assert.deepEqual(scrolled, []);
     });
 
     test('clicking a shot card on a wide screen focuses and selects its line', () => {
