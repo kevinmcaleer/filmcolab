@@ -24,6 +24,7 @@ Storyboards
 - **storyboard_invitations**: Single-use, expiring invitation links for people without an account; accepting one creates a collaborator row
 - **published_videos**: The YouTube videos a project became (video id, kind, main flag, title, thumbnail, publish date, length)
 - **video_stats**: A published video's numbers by day (views, likes, comments, impressions, click-through rate and more), from YouTube, typed or from a Studio CSV
+- **video_changes**: Title and thumbnail changes of a published video, found at the daily fetch or logged by hand
 - **job_runs**: Which day each scheduled job (such as the daily stats fetch) last ran, so it runs once across workers
 - **project_stage_changes**: Each move of a project between workflow stages, with who and when
 - **workflow_templates**: A user's own list of workflow steps for new projects (none: the default steps)

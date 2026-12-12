@@ -290,6 +290,12 @@ click-through rate are only in YouTube Studio: type a day's numbers, or
 Table data as a CSV; an export by date from the day it was published gives
 every day). Numbers nobody has are shown as a dash, never as zero.
 
+Titles and thumbnails are often changed after publishing. With a YouTube API
+key, the daily fetch notices a new title or thumbnail and logs it; editors
+can also log one by hand under Stats (the new title, or a link to the new
+thumbnail, and a note). Each change is a numbered dashed line on the views
+chart and is listed with views a day in the week before and the week after.
+
 Edit companion
 ~~~~~~~~~~~~~~
 

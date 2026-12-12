@@ -86,11 +86,16 @@ function statsChartHTML(stats) {
     const line = points.map(p => `${x(p.n).toFixed(1)},${y(p.views).toFixed(1)}`).join(' ');
     const step = (c.width - c.padLeft - c.padRight) / Math.max(points.length - 1, 1);
     const dayLabel = n => (stats.published_at ? `Day ${n}` : formatDate(points.find(p => p.n === n).day));
+    // Title and thumbnail changes (issue #207) as numbered lines at their day
+    const markers = (stats.changes || []).map((change, index) => ({ index, n: statsDayNumber(stats, change.day) }))
+        .filter(marker => marker.n >= minN && marker.n <= maxN);
     return `
         <figure class="video-stats-chart">
             <figcaption class="video-row-meta">Total views${stats.published_at ? ' since publishing' : ''}, up to ${formatStatCount(maxViews)}</figcaption>
             <svg viewBox="0 0 ${c.width} ${c.height}" role="img" aria-label="Total views by day: ${points.length} days, ${formatStatCount(points.at(-1).views)} views on the last">
                 <line class="video-stats-axis" x1="${c.padLeft}" x2="${c.width - c.padRight}" y1="${y(0)}" y2="${y(0)}"></line>
+                ${markers.map(marker => `<line class="video-stats-change" x1="${x(marker.n).toFixed(1)}" x2="${x(marker.n).toFixed(1)}" y1="${c.padTop}" y2="${y(0)}"></line>
+                <text class="video-stats-change-label" x="${(x(marker.n) + 3).toFixed(1)}" y="${c.padTop + 8}">${marker.index + 1}</text>`).join('')}
                 <polyline class="video-stats-line" points="${line}"></polyline>
                 <text class="video-stats-label" x="${c.padLeft}" y="${c.height - 6}">${dayLabel(minN)}</text>
                 <text class="video-stats-label" x="${c.width - c.padRight}" y="${c.height - 6}" text-anchor="end">${dayLabel(maxN)}</text>
@@ -142,6 +147,96 @@ function milestonesTableHTML(stats) {
         </table>`;
 }
 
+// Title and thumbnail changes, numbered as on the chart, with views a day either side
+function changesHTML(videoId, stats) {
+    const changes = stats.changes || [];
+    if (!changes.length) return '';
+    const effect = change => (change.views_per_day_before === null && change.views_per_day_after === null ? ''
+        : `<span class="video-change-effect">Views a day: ${changeRate(change.views_per_day_before)} the week before, ${changeRate(change.views_per_day_after)} the week after</span>`);
+    const what = change => {
+        if (change.field === 'title') {
+            return `Title changed${change.before ? ` from "${escapeVideoText(change.before)}"` : ''} to "${escapeVideoText(change.after)}"`;
+        }
+        const link = change.after ? ` (<a href="${escapeVideoText(change.after)}" target="_blank" rel="noopener">new image</a>)` : '';
+        return `Thumbnail changed${link}`;
+    };
+    return `
+        <h3 class="video-stats-heading">Title and thumbnail changes</h3>
+        <ol class="video-changes">
+            ${changes.map(change => `
+            <li>
+                <span class="video-change-what">${formatDate(change.day)}: ${what(change)}${change.source === 'youtube' ? ', found on YouTube' : ''}</span>
+                ${change.note ? `<span class="video-row-meta">${escapeVideoText(change.note)}</span>` : ''}
+                ${effect(change)}
+                ${canEditVideos() ? `<button type="button" class="btn btn-link" onclick="deleteVideoChange(${videoId}, ${change.id})">Remove</button>` : ''}
+            </li>`).join('')}
+        </ol>`;
+}
+
+function changeRate(value) {
+    return value === null || value === undefined ? 'unknown' : formatStatCount(Math.round(value));
+}
+
+function changeFormHTML(videoId) {
+    const today = new Date().toISOString().slice(0, 10);
+    return `
+        <details class="video-stats-type">
+            <summary>Log a title or thumbnail change</summary>
+            <form class="video-change-form" onsubmit="logVideoChange(event, ${videoId})">
+                <div class="row g-2">
+                    <div class="col-sm-4">
+                        <label class="form-label" for="video-change-field-${videoId}">What changed</label>
+                        <select class="form-select" id="video-change-field-${videoId}" name="field">
+                            <option value="title">Title</option>
+                            <option value="thumbnail">Thumbnail</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="form-label" for="video-change-day-${videoId}">Day</label>
+                        <input type="date" class="form-control" id="video-change-day-${videoId}" name="day" value="${today}" max="${today}" required>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="video-change-after-${videoId}">New title, or a link to the new thumbnail</label>
+                        <input type="text" class="form-control" id="video-change-after-${videoId}" name="after" maxlength="500" autocomplete="off">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="video-change-note-${videoId}">Note</label>
+                        <input type="text" class="form-control" id="video-change-note-${videoId}" name="note" maxlength="500" placeholder="Why it changed" autocomplete="off">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">Log change</button>
+            </form>
+        </details>`;
+}
+
+async function logVideoChange(event, videoId) {
+    event.preventDefault();
+    const form = event.target;
+    try {
+        videoStatsCache.set(videoId, await apiRequest(videosEndpoint(`/${videoId}/changes`), {
+            method: 'POST',
+            body: JSON.stringify({
+                field: form.elements.field.value, day: form.elements.day.value,
+                after: form.elements.after.value, note: form.elements.note.value,
+            }),
+        }));
+        renderVideoStats(videoId);
+        // A new title shows on the video's row too
+        loadProjectVideos();
+    } catch (error) {
+        showStatsError(videoId, error.message);
+    }
+}
+
+async function deleteVideoChange(videoId, changeId) {
+    try {
+        videoStatsCache.set(videoId, await apiRequest(videosEndpoint(`/${videoId}/changes/${changeId}`), { method: 'DELETE' }));
+        renderVideoStats(videoId);
+    } catch (error) {
+        showStatsError(videoId, error.message);
+    }
+}
+
 function statsToolsHTML(videoId, stats) {
     if (!canEditVideos()) return '';
     const today = new Date().toISOString().slice(0, 10);
@@ -171,6 +266,7 @@ function statsToolsHTML(videoId, stats) {
                 <button type="submit" class="btn btn-primary">Save numbers</button>
             </form>
         </details>
+        ${changeFormHTML(videoId)}
         <p class="text-danger small" role="alert" id="video-stats-error-${videoId}"></p>`;
 }
 
@@ -184,6 +280,7 @@ function renderVideoStats(videoId) {
     panel.innerHTML = `
         ${statsChartHTML(stats)}
         ${milestonesTableHTML(stats)}
+        ${changesHTML(videoId, stats)}
         <p class="video-row-meta">${source}</p>
         ${statsToolsHTML(videoId, stats)}`;
     const figure = panel.querySelector('.video-stats-chart');
