@@ -230,3 +230,8 @@
 - [x] #436 Edit checklist (to-do markers wait for #403)
 - [x] #434 Script beside the cut
 - [ ] #435, #438, #439, #440, #441, #442, #443
+
+- [ ] #434, #435, #438, #439, #440, #441, #442, #443
+
+## Epic #510: Loose ends from 2025
+- [x] #27 Notes tab kept in the script as `// Notes` lines
