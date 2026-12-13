@@ -9,6 +9,7 @@ from app.services.placeholder_layers import PlaceholderConfig
 from app.services.shot_kinds import shot_kind
 # Where a shot is: planned, filmed, pickup, edited or cut (issues #199, #385)
 from app.services.shot_status import ShotStatus
+from app.services.card_pictures import picture_url as signed_picture_url
 
 
 # One layer of a shot's picture, as the layer editor saves it (issue 378). The
@@ -101,12 +102,22 @@ class CardResponse(CardBase):
     updated_at: datetime
     shot_status: str = "planned"
     shoot_note: Optional[str] = None
+    # Your own picture (issue #329); the key stays on the server, the page gets a signed link
+    picture_key: Optional[str] = Field(None, exclude=True)
+    picture_width: Optional[int] = None
+    picture_height: Optional[int] = None
 
     @computed_field
     @property
     def shot_kind(self) -> Optional[str]:
         """What the `!` line asks for, such as talking_head or wide (issue #325)."""
         return shot_kind(self.camera_direction)
+
+    @computed_field
+    @property
+    def picture_url(self) -> Optional[str]:
+        """A link to the shot's own picture, or None for the drawn one."""
+        return signed_picture_url(self.picture_key)
     
     class Config:
         from_attributes = True
@@ -134,6 +145,15 @@ class SceneWithShots(BaseModel):
     updated_at: datetime
     shots: List[CardResponse] = []
     is_collapsed: bool = False
+    picture_key: Optional[str] = Field(None, exclude=True)
+    picture_width: Optional[int] = None
+    picture_height: Optional[int] = None
+
+    @computed_field
+    @property
+    def picture_url(self) -> Optional[str]:
+        """A link to the scene's own picture, or None for the drawn one."""
+        return signed_picture_url(self.picture_key)
 
     class Config:
         from_attributes = True

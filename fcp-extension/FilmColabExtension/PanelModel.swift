@@ -200,10 +200,26 @@ final class PanelModel: ObservableObject {
         }
     }
 
-    /// The tile's drag: the page already sent the FCPXML
+    /// The tile's drag: markers came with the message; a title is fetched on drop
     func dragProvider(for drop: HostDrop) -> NSItemProvider {
-        let data = drop.fcpxmlData ?? Data()
-        return fcpxmlItemProvider(named: drop.dragName) { data }
+        if let data = drop.fcpxmlData {
+            return fcpxmlItemProvider(named: drop.dragName) { data }
+        }
+        let client = client
+        let storyboardID: Int? = {
+            if case .outline(let storyboard) = screen { return storyboard.id }
+            return nil
+        }()
+        return fcpxmlItemProvider(named: drop.dragName) { [weak self] in
+            guard let client, let storyboardID else { throw FilmColabError.badToken }
+            guard case .title(let text, let seconds) = drop else { throw FilmColabError.empty }
+            do {
+                return try await client.titleFCPXML(storyboardID: storyboardID, text: text, seconds: seconds)
+            } catch {
+                await self?.show(error)
+                throw error
+            }
+        }
     }
 
     func dragProvider(forProject storyboard: StoryboardSummary) -> NSItemProvider {
