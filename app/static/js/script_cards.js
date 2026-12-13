@@ -141,6 +141,7 @@ function scenesFromScript(parsedCards, recordScenes) {
             card_type: 'shot',
             camera_direction: card.cameraDirection || null,
             duration: card.duration || null,
+            duration_set: Boolean(card.durationSet),
             id: record ? record.id : null,
             parent_card_id: scene.id,
             pending: !record,
@@ -229,7 +230,7 @@ function endsInBlankLine(text) {
 function blockComments(text) {
     return (text || '').split('\n').filter(line => {
         const t = line.trim();
-        return t.startsWith('//') && !/Duration:\s*\d+/i.test(t) && !/^\/\/\s*(?:note|props?|b[- ]?roll|on[- ]screen(?: text)?)\s*:/i.test(t);
+        return t.startsWith('//') && !/Duration:\s*\d+/i.test(t) && !/^\/\/\s*(?:note|props?|b[- ]?roll|on[- ]screen(?: text)?|slide)\s*:/i.test(t);
     });
 }
 

@@ -22,6 +22,9 @@ Installation
     source .venv/bin/activate
     uv pip install -r requirements.txt
 
+   ``requirements.txt`` is the app's own ``requirements-app.txt`` plus the test
+   and lint tools. The Docker image installs ``requirements-app.txt`` only.
+
 3. Configure environment variables by creating a ``.env`` file::
 
     SECRET_KEY=your-secret-key
@@ -90,6 +93,15 @@ loop, as a uvicorn worker does, so a broadcast from one socket reaches another.
 Run with coverage report::
 
     pytest --cov=app --cov-report=html
+
+The run fails below 80% coverage (``--cov-fail-under`` in ``pytest.ini``). The
+test fixtures hash passwords at bcrypt's lowest cost, which keeps the whole
+suite to about a minute and a half.
+
+``tests/test_lint.py`` runs ruff with the rules in ``ruff.toml`` (unused
+imports and variables, undefined names). Run it on its own with
+``ruff check app tests scripts``, fix most findings with ``--fix``, or install
+the pre-commit hook with ``uvx pre-commit install``.
 
 Run the JavaScript unit tests (``tests/js/``, Node 20 or newer)::
 

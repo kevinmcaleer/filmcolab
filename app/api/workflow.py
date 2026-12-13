@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user
 from app.api.storyboards import get_user_storyboard
 from app.api.workflow_schemas import (
-    StepListResponse, StepResponse, StepUpdate, TemplateResponse, TemplateUpdate,
+    EditChecklistResponse, StepListResponse, StepResponse, StepUpdate, TemplateResponse, TemplateUpdate,
 )
 from app.models import ProjectStep, ScheduleTemplate, User, WorkflowTemplate, get_db
 from app.services import build_stage as build
@@ -20,6 +20,7 @@ from app.services import quick_notes
 from app.services import schedule
 from app.services import script_checks as checks
 from app.services import workflow_steps as wf
+from app.services.edit_checklist import edit_checklist
 from app.services.project_documents import PERSON, writer_of
 
 logger = logging.getLogger(__name__)
@@ -69,7 +70,7 @@ async def reset_template(current_user: User = Depends(get_current_user), db: Ses
     return {"steps": wf.DEFAULT_STEPS, "is_default": True}
 
 
-def step_list(storyboard, db: Session, include_hidden: bool = False) -> dict:
+def step_list(storyboard, db: Session, include_hidden: bool = False, user_id: int = None) -> dict:
     steps = wf.ensure_project_steps(storyboard, db)
     wf.check_auto_steps(storyboard, steps, db)
     db.commit()
@@ -83,6 +84,7 @@ def step_list(storyboard, db: Session, include_hidden: bool = False) -> dict:
         "total": len(shown),
         "agent_steps_hidden": len(steps) - len(shown),
         **wf.shot_counts(storyboard.id, db),
+        "edit_left": len(edit_checklist(storyboard, user_id, db)),
         "findings_open": checks.open_count(db, storyboard.id),
         "publish_held": checks.publish_held(db, storyboard.id),
         "requirements_missing": publish_pack.requirements_missing(db, storyboard),
@@ -109,7 +111,19 @@ async def list_steps(storyboard_id: int, include_hidden: bool = False,
     until an agent has run, so an agent can start the first one.
     """
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
-    return step_list(storyboard, db, include_hidden)
+    return step_list(storyboard, db, include_hidden, current_user.id)
+
+
+@router.get("/storyboards/{storyboard_id}/edit-checklist", response_model=EditChecklistResponse)
+async def get_edit_checklist(storyboard_id: int, current_user: User = Depends(get_current_user),
+                             db: Session = Depends(get_db)):
+    """
+    Everything left to do in the edit (issue #436): open notes on the cuts you
+    can see, then shots that need a pickup. Each item links to its place.
+    """
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+    items = edit_checklist(storyboard, current_user.id, db)
+    return {"items": items, "count": len(items)}
 
 
 @router.put("/storyboards/{storyboard_id}/steps/{step_id}", response_model=StepResponse)

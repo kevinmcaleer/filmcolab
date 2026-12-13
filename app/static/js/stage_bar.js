@@ -6,25 +6,26 @@
 // read-through, filming, the Final Cut Pro export, a linked video) move it on.
 
 // The stages in the bar. Develop is agent work before the script, so it stays on the map.
-// Build (issue #460) is only there on projects that have it.
+// Slides (issue 445) and Build (issue #460) show only in projects that have them.
 const STAGE_BAR_STAGES = [
-    ['script', 'Script'], ['storyboard', 'Storyboard'], ['build', 'Build'], ['rehearse', 'Rehearse'],
+    ['script', 'Script'], ['storyboard', 'Storyboard'], ['slides', 'Slides'], ['build', 'Build'], ['rehearse', 'Rehearse'],
     ['shoot', 'Shoot'], ['edit', 'Edit'], ['publish', 'Publish'], ['learn', 'Learn'],
 ];
 
 // Where each stage's work happens, under /storyboards/{id}
 const STAGE_BAR_PAGES = {
-    script: '#script', storyboard: '#storyboard', build: '/build', rehearse: '/teleprompter', shoot: '/shoot',
-    edit: '/companion', publish: '#videos', learn: '#stats',
+    script: '#script', storyboard: '#storyboard', build: '/build', slides: '/slides', rehearse: '/teleprompter', shoot: '/shoot',
+    edit: '/edit', publish: '#videos', learn: '#stats',
 };
 
 // Pages a step can name (workflow_steps.STEP_PAGES)
 const STEP_BAR_PAGES = {
-    project: '#script', build: '/build', teleprompter: '/teleprompter', shoot: '/shoot', companion: '/companion', videos: '#videos',
+    project: '#script', build: '/build', slides: '/slides', teleprompter: '/teleprompter', shoot: '/shoot', companion: '/companion', edit: '/edit',
+    videos: '#videos',
 };
 
 // Pages with a primary button of their own: the next step is a light button there
-const PAGES_WITH_OWN_PRIMARY = ['cuts'];
+const PAGES_WITH_OWN_PRIMARY = ['edit'];
 
 let stageBarSteps = null;
 
@@ -52,26 +53,31 @@ function nextStepLabel(step, list) {
     switch (step.key) {
         case 'finish_script': return 'Next: Finish the script';
         case 'check_shots': return 'Next: Check the shots';
+        case 'make_slides': return 'Next: Make the slides';
         case 'read_through': return 'Next: Read it through';
         case 'film': return left ? `Next: Film ${countOf(left, 'shot')}` : 'Next: Film the shots';
         case 'export_fcpxml': return 'Next: Send to Final Cut Pro';
-        case 'edit': return 'Next: Edit the video';
+        case 'edit': return 'Next: Edit and upload a cut';
+        case 'share_cut': return 'Next: Send the cut for review';
+        case 'review_notes': return 'Next: Work through the notes';
         case 'upload': return 'Next: Link the published video';
         case 'review_results': return 'Next: See how it did';
         default: return `Next: ${step.name}`;
     }
 }
 
-// Where the button goes; the Final Cut Pro export runs from the project page
+// Where the button goes; the Final Cut Pro export is on the Edit page
 function nextStepHref(bar, step) {
-    if (step.key === 'export_fcpxml') return stageBarHref(bar, '#export-fcpxml');
+    if (step.key === 'export_fcpxml') return stageBarHref(bar, '/edit');
     if (step.page && STEP_BAR_PAGES[step.page]) return stageBarHref(bar, STEP_BAR_PAGES[step.page]);
     return stageBarHref(bar, STAGE_BAR_PAGES[step.stage] || '/workflow');
 }
 
-// "1 of 6" beside Shoot while shots are still to film; review notes and fact
-// checks to deal with beside Script, and Held beside Publish (issue #457)
+// "1 of 6" beside Shoot while shots are still to film; "3 left" beside Edit
+// (issue 436); review notes and fact checks to deal with beside Script, and
+// Held beside Publish (issue #457)
 function stageCount(stage, list) {
+    if (stage === 'edit' && list.edit_left) return `${list.edit_left} left`;
     if (stage === 'script' && list.findings_open) return `${list.findings_open} to check`;
     if (stage === 'script' && list.notes_open) return `${list.notes_open} ${list.notes_open === 1 ? 'note' : 'notes'}`;
     if (stage === 'build' && list.build_needed_left) return `${list.build_needed_left} needed`;
@@ -119,14 +125,20 @@ function setStageBarOpen(open) {
     document.getElementById('stage-bar-chip')?.setAttribute('aria-expanded', String(open));
 }
 
+// The stages this project shows: Slides only when it has a Slides step
+function stageBarStages(steps) {
+    const hasSlides = steps.some(step => step.stage === 'slides');
+    return STAGE_BAR_STAGES.filter(([key]) => key !== 'slides' || hasSlides);
+}
+
 function renderStageBar(bar, list) {
     const steps = list.steps || [];
     const next = nextStageBarStep(steps);
     const current = next ? next.stage : 'learn';
-    const shownStages = STAGE_BAR_STAGES.filter(([key]) => key !== 'build' || list.build_stage);
-    const currentIndex = shownStages.findIndex(([key]) => key === current);
+    const stages = stageBarStages(steps).filter(([key]) => key !== 'build' || list.build_stage);
+    const currentIndex = stages.findIndex(([key]) => key === current);
     const page = bar.dataset.page;
-    const items = shownStages.map(([key, label], index) => {
+    const items = stages.map(([key, label], index) => {
         const inStage = steps.filter(step => step.stage === key);
         const done = inStage.length > 0 ? inStage.every(stageBarFinished) : index < currentIndex;
         const count = stageCount(key, list);
@@ -164,8 +176,7 @@ function renderStageBar(bar, list) {
         li.append(link);
         return li;
     });
-    const stages = document.getElementById('stage-bar-stages');
-    stages.replaceChildren(...items);
+    document.getElementById('stage-bar-stages').replaceChildren(...items);
 
     const map = document.getElementById('stage-bar-map');
     map.textContent = `Workflow map: ${list.done} of ${countOf(list.total, 'step')} done`;

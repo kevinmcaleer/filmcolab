@@ -35,6 +35,7 @@ Table users {
   full_name varchar(255)
   theme varchar(10) [note: 'light, dark or system; null until chosen']
   words_per_minute integer [note: 'reading speed for script timings (issue #326); null means 150']
+  default_slide_style varchar(40) [note: 'style ref new decks use (#447); null is the first built-in']
   writing_style varchar(10) [note: 'film or youtube: default for their projects (issue #325); null means told from the script']
   is_active boolean [default: true]
   is_verified boolean [default: false]
@@ -98,6 +99,7 @@ Table storyboards {
   video_format varchar(20) [note: 'tutorial, review, build, explainer, walkthrough, showcase or other; NULL when not set (#196)']
   series varchar(120) [note: 'The series the video belongs to (#196). Follows the name of the series the storyboard is filed in (#480); free text outside a series']
   tags json [note: 'Topic tags, a list of strings (#196)']
+  chapter_edits json [note: 'YouTube chapter names and left-out scenes by scene card id (#439)']
   target_seconds integer [note: 'Planned length of the video in seconds (#196)']
   hook_style varchar(120) [note: 'How the video opens, free text (#196)']
   target_publish_date date [note: 'When it should be published (#196)']
@@ -111,6 +113,7 @@ Table storyboards {
   script_saved_at timestamp [note: 'When the current script was saved (#300)']
   writing_style varchar(10) [note: 'film or youtube: words and menus in the script editor (#325); null means the owner default']
   dismissed_characters json [note: 'Character names found in capitals that the owner deleted, not found again (#355)']
+  breakdown_choices json [note: 'What was decided about the script breakdown (#359): {dismissed: [key], names: {key: name}, groups: {key: group}}; NULL until the first decision']
   cover_card_id integer [note: 'The shot drawn as the cover on the project tile (#479); a card id with no constraint, NULL or a missing shot means automatic']
 
   Indexes {
@@ -567,6 +570,7 @@ Table cards {
   placeholder_config json [note: 'Thumbnail layers (framing, people, background...); null = drawn from camera_direction']
   shot_status varchar(10) [not null, default: 'planned', note: 'planned, filmed or edited (shots only)']
   shoot_note text [note: 'Note from the shoot, e.g. the good take']
+  colour varchar(16) [note: 'Pastel on the shot card (issue #22): rose, peach, lemon, mint, aqua, sky, lavender or sand; NULL = none']
   picture_key varchar(255) [note: 'Your own picture (issue #329): file in the media storage, pictures/<storyboard>/<card>-<random>.jpg; NULL draws the layers']
   picture_bytes integer [note: 'Size of the kept JPEG, for storage per plan (issue #251)']
   picture_width integer
@@ -775,6 +779,40 @@ Table script_versions {
   }
 }
 
+Table slide_decks {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: - storyboards.id, unique, not null, note: 'One deck per project; cascade delete']
+  markdown text [not null, note: 'Slide markdown as typed (pykeynote format), issue #445']
+  saved_by integer [ref: > users.id, note: 'Who saved it last; SET NULL on user delete']
+  saved_at timestamp [default: `now()`]
+  style_ref varchar(40) [note: '"builtin:<key>" or "style:<id>"; NULL is the owner\'s default (#447)']
+}
+
+Table slide_styles {
+  id integer [primary key, increment]
+  user_id integer [ref: > users.id, not null, note: 'Cascade delete']
+  name varchar(80) [not null]
+  settings json [not null, note: 'transition and title/subtitle/body/image builds (#447)']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp
+
+  Indexes {
+    user_id
+  }
+}
+
+Table slide_deck_versions {
+  id integer [primary key, increment]
+  deck_id integer [ref: > slide_decks.id, not null, note: 'Cascade delete']
+  markdown text [not null]
+  user_id integer [ref: > users.id, note: 'Who wrote this version; SET NULL on user delete']
+  created_at timestamp [default: `now()`]
+
+  Indexes {
+    deck_id
+  }
+}
+
 Table script_templates {
   id integer [primary key, increment]
   user_id integer [ref: > users.id, not null, note: 'ON DELETE CASCADE. FilmColab\'s own templates are files in app/script_templates/']
@@ -878,6 +916,7 @@ Table cuts {
   filmstrip_key varchar(255)
   filmstrip_frames integer
   filmstrip_interval float [note: 'Seconds between filmstrip frames']
+  is_final boolean [not null, default: false, note: 'The finished video; one per project (#438)']
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
 
@@ -936,6 +975,7 @@ Table video_notes {
   pos_x float [note: 'Where on the picture, 0-1 from the left; null for no spot']
   pos_y float [note: 'Where on the picture, 0-1 from the top; with pos_x']
   parent_id integer [ref: > video_notes.id, note: 'A reply: its thread\'s first note; deleted with it']
+  only_me boolean [not null, default: false, note: 'A note to self: only its author sees it, never guests (#433)']
   resolution videonoteresolution [note: 'Null while open (#243)']
   resolved_at timestamp
   resolved_by varchar(100) [note: 'Name of the owner or editor who closed it']
@@ -983,4 +1023,23 @@ Enum videonotetype {
   COLOUR
   TEXT
   GENERAL
+}
+
+// Where a shot starts in a real Final Cut edit (#390), per Final Cut project
+// (its name). The edit companion follows these; unpinned shots come after the
+// shot before them at their planned length.
+Table sequence_shot_starts {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'Cascade delete']
+  sequence_name varchar(255) [not null, note: 'The Final Cut project name']
+  card_id integer [ref: > cards.id, not null, note: 'The shot; cascade delete']
+  start_seconds float [not null]
+  user_id integer [ref: > users.id, note: 'Who pinned it; SET NULL on user delete']
+  updated_at timestamp [default: `now()`]
+
+  Indexes {
+    storyboard_id
+    card_id
+    (storyboard_id, sequence_name, card_id) [unique]
+  }
 }

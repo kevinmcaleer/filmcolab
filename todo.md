@@ -14,6 +14,7 @@
 - [Epic #212: Run the whole YouTube workflow in FilmColab](https://github.com/kevinmcaleer/filmcolab/issues/212) - Epic
 - [Epic #252: Client video review links](https://github.com/kevinmcaleer/filmcolab/issues/252) - Epic
 - [Epic #303: The script markdown is the source of truth](https://github.com/kevinmcaleer/filmcolab/issues/303) - Epic
+- [Epic #444: Make Edit a real stage, with the cut at its centre](https://github.com/kevinmcaleer/filmcolab/issues/444) - Epic
 - [x] Installable app (PWA): manifest, icons, app-shell service worker, offline page, Install app menu item
 
 ---
@@ -197,8 +198,12 @@
 - [x] #149 Panel lists projects, scenes and shots (needs a first run in Final Cut on a Mac)
 - [x] #147 Single scene/shot FCPXML, whole-project FCPXML and timeline offsets endpoints
 - [x] #150 Drag scenes and shots onto the timeline
+- [x] #141 FCPXML export: story order, note cards off the timeline, no library location, generator tests
 - [x] #151 Follow the playhead
 - [ ] #152 Distribute (Developer ID, notarised)
+
+## Epic #56: Scene and shot hierarchy follow-ups
+- [x] #58 Exports, lists and GET cards in story order (scene, then its shots)
 
 ## Epic #337: Teleprompter and script in the Final Cut panel
 - [x] #338 Hosted pages sign in with the panel's API token (#token=)
@@ -222,6 +227,19 @@
 - [ ] #476 Quick switcher
 - [ ] #477 Speed check in CI
 
+## Epic #444: Make Edit a real stage, with the cut at its centre
+- [x] #432 Edit stage page: Final Cut hand-off and cuts in one place
+- [x] #437 Tick Edit steps on their own (cut_approved waits for #246)
+- [x] #433 Cuts for working alone (notes to self; script pane in #434)
+- [x] #436 Edit checklist (to-do markers wait for #403)
+- [x] #434 Script beside the cut
+- [x] #435 Mark chapters as you watch (versions #245, FCP import #390 later)
+- [x] #438 Mark a cut as final and compare it with the plan (approval offer waits for #246)
+- [x] #439 YouTube chapters from the final cut (publish pack #172 not built yet)
+- [ ] #440, #441, #442, #443
+
+
+- [ ] #434, #435, #438, #439, #440, #441, #442, #443
 ## Epic #464: Run a video from idea to distribution in FilmColab
 - [x] #454 Project documents: brief, research, outline and the rest as notes on the project
 - [x] #455 Creative direction and a decision log on each project
@@ -234,3 +252,22 @@
 - [x] #456 Quick notes while building and filming
 - [x] #460 An optional Build stage for maker videos
 - [x] #462 Download a project as a folder of markdown notes
+- [ ] #462 Download a project as a folder of markdown notes
+## Epic #451: Slides for a video, exported to Keynote
+- [x] #445 Slides in a project: slide markdown and a Slides view
+- [x] #448 Download the slides as a Keynote file
+- [x] #447 Slide styles: save your transitions and builds once
+- [x] #446 Start the slides from the script
+- [x] #449 Show slide cues in the teleprompter, shoot list and Final Cut companion
+- [x] #450 Read and write a project's slides over MCP
+
+- [ ] #450 Read and write a project's slides over MCP
+
+## Epic #56: Card order and positions
+- [x] #59 Card positions are scene-scoped on every write (delete, reorder, insert, move, update)
+- [ ] #59 item 6: card limit counts against the owner's plan, not the editor's (left for the collaborator work)
+
+## Epic #510: Loose ends from 2025
+- [x] #22 Shot colours: eight pastels from the card menu or Edit shot
+- [x] #16 Shot length worked out from the words, with an optional length set by hand
+- [x] #27 Notes tab kept in the script as `// Notes` lines

@@ -69,7 +69,8 @@ from a checkout of this repository. It talks to FilmColab over HTTPS:
    }
 
 ``FILMCOLAB_URL`` defaults to ``https://www.filmcolab.net``. ``FILMCOLAB_EXPORT_DIR``
-is where ``export_fcpxml`` saves ZIP files (default: the current directory).
+is where ``export_fcpxml`` and ``export_keynote`` save their files (default:
+the current directory).
 
 Tools
 -----
@@ -127,6 +128,9 @@ Tools
        on the workflow map as done by the token's name
    * - ``set_shot_status``
      - Mark a shot ``planned``, ``filmed`` or ``edited``, with a note
+   * - ``get_edit_checklist``
+     - Everything left to do in the edit: open notes on the video's cuts
+       (cut, time and author) and shots that need a pickup, with a link to each
    * - ``list_ideas``, ``add_idea``, ``update_idea``
      - The ideas bank: best, open, drafts, done or all, sorted and filtered;
        add an idea as a draft, or change one
@@ -167,6 +171,20 @@ Tools
    * - ``get_video_stats``
      - A storyboard's main video with its numbers by day, at 24 hours, 7 days
        and 28 days, and its title and thumbnail changes
+   * - ``get_slides``
+     - The project's slide markdown as written, how many slides and the
+       animation style the deck gets
+   * - ``set_slides``
+     - Write the whole deck, or one slide with ``slide_number`` (one more than
+       the count adds a slide at the end). The deck before is always kept in
+       History, so it can be put back
+   * - ``list_slide_styles``
+     - The built-in slide styles and your own, with your default
+   * - ``export_keynote``
+     - The Keynote (.key) file, 16:9 or 4:3: saved to disk over stdio, base64
+       over HTTP, with ``slides_page`` (the Slides page, whose Download menu
+       gets the same file) and any ``missing_pictures``. Ticks the Make the
+       slides step
 
 Reporting progress
 ------------------
@@ -336,6 +354,31 @@ due date and mark a late one. Moving a publish date asks whether the due
 dates move too. An embargo holds a time and a note, such as *publish the
 moment it lifts*. **Add to your calendar** gives a private link your
 calendar app can subscribe to.
+Slides
+------
+
+The slide tools let an agent write a project's Keynote deck (issue #450).
+They use the web app's role checks: a viewer's token can read the slides but
+not write them. Every ``set_slides`` keeps the deck it replaces as a version,
+so a person can put it back from **History** on the Slides page. Slides are
+the slide markdown described in :doc:`features` (``---`` between slides,
+``# Title``, ``## Subtitle``, bullets, ``![](shot:<card id>)`` for a shot's
+picture). REST: ``GET`` and ``PUT /api/storyboards/{id}/slides`` (with
+``keep_version``), ``GET /api/slide-styles`` and
+``GET /api/storyboards/{id}/slides/keynote?aspect=16:9``.
+
+A sample prompt that drafts a deck from the approved script:
+
+.. code-block:: text
+
+   Use FilmColab. Call get_script on storyboard <id>; it is approved. Draft
+   slides for it with set_slides: a title slide from the video's title with a
+   one-line subtitle, then one slide per ### section with no more than four
+   short bullets taken from its // On screen: cues and lists. Don't write
+   transitions or builds, the deck's style adds them. Put each slide's talking
+   point in its notes. Then, for each slide, tell me which shot it goes with
+   and the line to add there, such as "// Slide: What you need". Finally call
+   export_keynote and give me the slides_page link.
 
 Taking a project back out
 ~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -381,6 +424,8 @@ directly:
 - ``PUT /api/script/storyboards/{id}/markdown`` with ``{"markdown": ...}``
   stores the script, syncs the cards and returns counts (``created``,
   ``updated``, ``deleted``) and any warnings. It needs edit access, and card
-  limits apply; the script is stored even when the limit stops a card.
+  limits apply; the script is stored even when the limit stops a card. Add
+  ``"keep_version": true`` to keep the script it replaces in History even
+  when the last version is recent.
 - ``GET /api/export/storyboards/{id}/markdown`` downloads the script as a
   ``.md`` file
