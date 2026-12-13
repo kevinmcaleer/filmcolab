@@ -2365,3 +2365,19 @@ Cut Pro. Style: flat colour with the section's colour as the accent
 - Not done: props from the breakdown (#356 to #358), which is not built. The
   six props here were ported from the agreed mockup; the full library is #379.
 
+## Starter art library (issue #379, epic #382)
+
+- Nine more props in `THUMBNAIL_ART.props`: `pico`, `pi`, `breadboard`,
+  `motor`, `soldering_iron`, `multimeter`, `laptop`, `phone`, `printer`, with
+  the `desk` setting. 35 drawings in all. Each prop is drawn around its own
+  centre and placed with `thumbnailPlaced` (`x`, `y`, `scale`).
+- `THUMBNAIL_ART_NAMES` names every drawing; `thumbnailArtList()` returns
+  each with layers that show it alone. The gallery's "Shot thumbnail art"
+  section (`#gallery-thumbnails`, `setupGalleryThumbnails`) lists them, and
+  the layer editor (#378) will use the same names.
+- `THUMBNAIL_PROP_WORDS` grew with them. "Raspberry Pi Pico" is a Pico: when
+  `pico` is found, `pi` is dropped. A motor is no longer drawn as a servo.
+- The drawings are functions returning SVG, not `<symbol>` elements as the
+  issue said: options (place, scale, text) and the section colour need the
+  markup inline.
+

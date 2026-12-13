@@ -177,6 +177,12 @@
         </div>
     </section>
 
+    <section class="page-panel gallery-section" id="gallery-thumbnails" aria-labelledby="gallery-thumbnails-title">
+        <h2 class="page-section-title" id="gallery-thumbnails-title">Shot thumbnail art</h2>
+        <p class="gallery-note">Every drawing a shot's picture can be built from, by layer: settings, subjects, props, screen content, text and badges. Each takes its section's colour; four are shown here. The art holds no colours of its own.</p>
+        <div class="gallery-thumbs" id="gallery-thumbnail-list"></div>
+    </section>
+
     <section class="page-panel gallery-section" id="gallery-panel" aria-labelledby="gallery-panel-title">
         <h2 class="page-section-title" id="gallery-panel-title">Panel head and sheet tabs</h2>
         <p class="gallery-note">A pane starts with an <code>.editor-header</code>: an <code>h2.panel-title</code> and 32px quiet buttons. The sheet bar carries a <code>tablist</code> of <code>.sheet-tab</code> buttons, one for the storyboard and one for each panel.</p>
@@ -250,5 +256,7 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{{ url_for('static', path='/js/shot_kinds.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/shot_thumbnails.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/gallery.js') }}?v={{ app_version }}"></script>
 {% endblock %}

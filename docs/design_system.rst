@@ -327,6 +327,11 @@ Scenes and shot cards
   ``composeThumbnailLayers(card)`` picks the layers from the shot's kind, its
   ``// B-roll:``, ``// Part:`` and ``// On screen:`` lines, its title and its
   words; the examples in ``tests/fixtures/shot_thumbnails.json`` are the rules.
+  Every drawing is listed by name under "Shot thumbnail art" in the gallery
+  (``thumbnailArtList()``): nine settings, five subjects, seventeen props,
+  and the screen, text and badge layers. A new drawing needs a function in
+  ``THUMBNAIL_ART``, a name in ``THUMBNAIL_ART_NAMES`` and only ``th-*``
+  classes for colour.
 - **Card actions.** Edit, Edit thumbnail and Delete are in a "..." menu. It
   and the section's "..." show when the card or section is pointed at or has
   the keyboard focus, and always where nothing can hover (``@media (hover:

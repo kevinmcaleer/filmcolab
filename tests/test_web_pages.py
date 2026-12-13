@@ -52,5 +52,5 @@ def test_gallery_shows_every_component_in_development(client, monkeypatch):
     monkeypatch.setattr(settings, "DEBUG", True)
     response = client.get("/gallery")
     assert response.status_code == 200
-    for section in ("buttons", "fields", "messages", "storyboard", "filmstrip", "panel", "tiles", "type"):
+    for section in ("buttons", "fields", "messages", "storyboard", "filmstrip", "thumbnails", "panel", "tiles", "type"):
         assert f'id="gallery-{section}"' in response.text

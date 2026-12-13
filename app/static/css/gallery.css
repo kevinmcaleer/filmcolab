@@ -148,3 +148,36 @@
 .gallery-chip-ok {
     background: var(--fc-color-ok);
 }
+
+/* Shot thumbnail art: every drawing on its own, named */
+.gallery-thumbs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--fc-space-6);
+}
+
+.gallery-thumb {
+    margin: 0;
+}
+
+.gallery-thumb-picture {
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+}
+
+.gallery-thumb-picture .shot-thumb {
+    width: 100%;
+    height: 100%;
+}
+
+.gallery-thumb-name {
+    font-size: var(--fc-type-small-size);
+}
+
+.gallery-thumb-slot {
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+}
+
