@@ -2906,3 +2906,25 @@ cover the device-specific needs.
 - A viewer sees the list without its buttons.
 - `findNames` takes `known` names so software at the start of a sentence
   ("Thonny opens") is found.
+
+## Script breakdown: test set and score (issue #364, epic #368)
+
+- `tests/fixtures/breakdown/` holds seven scripts (a film scene, a maker
+  video and the five built-in templates) and `gold.json`, a hand list of what
+  each needs. `optional` things count neither for nor against.
+- `tests/js/breakdown_score.test.js` runs the whole breakdown (scan, names,
+  word list, `buildBreakdown`) over them and prints two numbers in `npm test`:
+  **found** (of the things on the hand lists, how many are suggested) and
+  **correct** (of the suggestions, how many are on a hand list). A suggestion
+  matches a listed thing when they share their last word and one's words are
+  all in the other, plurals joined: "SG90 servos" is "servo", "Car" is not
+  "car keys".
+- The test fails when either number falls more than `margin` (3 points) below
+  `baseline` in `gold.json`. Starting baseline: 94% found, 92% correct. Raise
+  it when the rules improve; change a hand list only when its script changes.
+- The rules were shaped on these same scripts, so the numbers flatter them. A
+  script nobody has tuned for will score lower. The issue asked for ten
+  scripts; real ones of Kev's are the three still to add.
+- Word list changes made while measuring: "robot arm", "weather station",
+  "power supply" and "web server" added as two-word things; "hole" and "photo"
+  taken out (`scripts/things_overrides.txt`).
