@@ -19,11 +19,14 @@ const MAX_RECONNECT_ATTEMPTS = 5;
 
 // Load data on page load
 document.addEventListener('DOMContentLoaded', async () => {
-    // The teleprompter and the cuts for client review (issue #236), in the tools menu
+    // The teleprompter, in the tools menu
     const teleprompterLink = document.getElementById('teleprompter-link');
     if (teleprompterLink) teleprompterLink.href = `/storyboards/${storyboardId}/teleprompter`;
-    const cutsLink = document.getElementById('cuts-link');
-    if (cutsLink) cutsLink.href = `/storyboards/${storyboardId}/cuts`;
+    // The brief, research and the rest of the video's notes (issue #454)
+    const documentsLink = document.getElementById('documents-link');
+    if (documentsLink) documentsLink.href = `/storyboards/${storyboardId}/documents`;
+    const slidesLink = document.getElementById('slides-link');
+    if (slidesLink) slidesLink.href = `/storyboards/${storyboardId}/slides`;
     // On this page the brand leads back to the list of projects
     document.querySelector('.navbar-brand')?.setAttribute('href', '/storyboards');
     restoreProjectView();
@@ -344,7 +347,7 @@ function createShotCardHTML(shot, number) {
     const sceneId = shot.parent_card_id || (scenes.find(s => (s.shots || []).some(sh => sh.id === shot.id)) || {}).id;
 
     return `
-        <div class="shot-card${missingCameraDir ? ' shot-card-warning' : ''}${shot.pending ? ' is-pending' : ''}" data-card-id="${shot.id}" data-scene-id="${sceneId || ''}" onclick="handleShotCardClick(event, ${shot.id})">
+        <div class="shot-card${missingCameraDir ? ' shot-card-warning' : ''}${shot.pending ? ' is-pending' : ''}${shotColourClass(shot.colour)}" data-card-id="${shot.id}" data-scene-id="${sceneId || ''}" onclick="handleShotCardClick(event, ${shot.id})">
             <div class="shot-card-insert shot-card-insert-left" onclick="event.stopPropagation(); addShotToScene(${sceneId})" title="Insert shot before">
                 <i class="bi bi-plus"></i>
             </div>
@@ -399,6 +402,7 @@ function shotMenuHTML(shot) {
     return `
         <div class="dropdown shot-card-menu" onclick="event.stopPropagation()">
             <button type="button" class="btn btn-light shot-card-menu-button" data-bs-toggle="dropdown" aria-expanded="false"
+                    data-bs-popper-config='{"strategy":"fixed"}'
                     title="More" aria-label="More for ${escapeHtml(shot.title)}">
                 <i class="bi bi-three-dots"></i>
             </button>
@@ -407,12 +411,75 @@ function shotMenuHTML(shot) {
                 ${item(`editCardThumbnail(${shot.id})`, 'bi-image', 'Edit thumbnail')}
                 ${projectCoverItem(shot, item)}
                 <li><hr class="dropdown-divider"></li>
+                <li class="shot-colour-menu">
+                    <span class="dropdown-header">Colour</span>
+                    ${shotColourSwatchesHTML(shot.colour, colour => `setShotColour(${shot.id}, ${colour ? `'${colour}'` : 'null'})`)}
+                </li>
+                <li><hr class="dropdown-divider"></li>
                 ${SHOT_STATUSES.filter(([status]) => status !== (shot.shot_status || 'planned')).map(([status, , action]) =>
                     item(`setShotStatus(${shot.id}, '${status}')`, SHOT_STATUS_ICONS[status], action)).join('')}
                 <li><hr class="dropdown-divider"></li>
                 ${item(`deleteCardDirect(${shot.id})`, 'bi-trash', 'Delete', ' text-danger')}
             </ul>
         </div>`;
+}
+
+// Shot colours (issue #22): a pastel that tints the card, picked from its menu
+// or Edit shot. [value, name]; each wears the --fc-color-shot-<value> token.
+const SHOT_COLOURS = [
+    ['rose', 'Rose'], ['peach', 'Peach'], ['lemon', 'Lemon'], ['mint', 'Mint'],
+    ['aqua', 'Aqua'], ['sky', 'Sky'], ['lavender', 'Lavender'], ['sand', 'Sand'],
+];
+
+function isShotColour(colour) {
+    return SHOT_COLOURS.some(([value]) => value === colour);
+}
+
+// ' shot-colour-rose', or '' for no colour
+function shotColourClass(colour) {
+    return isShotColour(colour) ? ` shot-colour-${colour}` : '';
+}
+
+// "No colour" and the eight swatches; `action(colour)` is each one's onclick
+// (colour null for none), and the current one is pressed
+function shotColourSwatchesHTML(current, action) {
+    const chosen = isShotColour(current) ? current : null;
+    const swatch = (colour, name, extra = '') => `<button type="button" class="shot-colour-swatch shot-colour-${colour || 'none'}"`
+        + ` aria-pressed="${colour === chosen}" title="${name}" aria-label="${name}" data-colour="${colour || ''}"`
+        + ` onclick="event.stopPropagation(); ${action(colour)}">${extra}</button>`;
+    return `<span class="shot-colour-swatches" role="group" aria-label="Shot colour">`
+        + swatch(null, 'No colour', '<i class="bi bi-slash-lg" aria-hidden="true"></i>')
+        + SHOT_COLOURS.map(([colour, name]) => swatch(colour, name)).join('')
+        + '</span>';
+}
+
+async function setShotColour(cardId, colour) {
+    closeOpenMenus();
+    try {
+        await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}`, {
+            method: 'PUT', body: JSON.stringify({ colour }),
+        });
+        await loadCards();
+    } catch (error) {
+        showFlashMessage(`Couldn't change the shot's colour. ${error.message}`, 'danger');
+    }
+}
+
+// The colour picked in Edit shot: kept in the form's hidden field
+function pickCardColour(colour) {
+    document.getElementById('card-colour').value = colour || '';
+    document.querySelectorAll('#card-colour-swatches .shot-colour-swatch').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.colour === (colour || '')));
+    });
+}
+
+function renderCardColour(card) {
+    const field = document.getElementById('card-colour-field');
+    if (!field) return;
+    field.hidden = card.card_type === 'scene';
+    document.getElementById('card-colour-swatches').innerHTML =
+        shotColourSwatchesHTML(card.colour, colour => `pickCardColour(${colour ? `'${colour}'` : 'null'})`);
+    pickCardColour(isShotColour(card.colour) ? card.colour : null);
 }
 
 // Shot status (issues #199, #385): [status, badge, menu action]
@@ -1023,6 +1090,7 @@ async function editCard(cardId, { openThumbnail = false } = {}) {
     document.getElementById('delete-card-btn').hidden = false;
 
     renderCardProps();
+    renderCardColour(card);
     renderCardLength();
     await populateShotTypeDropdown(card.camera_direction);
     resetThumbnailEditor(card);
@@ -1144,7 +1212,8 @@ document.getElementById('card-editor-form')?.addEventListener('submit', async (e
         markdown_content: formData.get('markdown_content') || null,
         duration: formData.get('duration') ? parseInt(formData.get('duration')) : null,
         camera_direction: formData.get('camera_direction') || null,
-        placeholder_config: thumbnailConfigForSave()
+        placeholder_config: thumbnailConfigForSave(),
+        colour: formData.get('colour') || null
     };
     
     try {
@@ -1164,10 +1233,16 @@ document.getElementById('card-editor-form')?.addEventListener('submit', async (e
                 }
             });
             if (!saved) throw new Error('The script and the storyboard are out of step');
+            // The picture and colour are the card's own, kept beside the script
+            const own = {};
             if (JSON.stringify(data.placeholder_config) !== JSON.stringify(before?.placeholder_config ?? null)) {
+                own.placeholder_config = data.placeholder_config;
+            }
+            if (data.colour !== (before?.colour ?? null)) own.colour = data.colour;
+            if (Object.keys(own).length) {
                 await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}`, {
                     method: 'PUT',
-                    body: JSON.stringify({ placeholder_config: data.placeholder_config })
+                    body: JSON.stringify(own)
                 });
             }
             await saveThumbnailPicture(id);
@@ -1213,9 +1288,15 @@ function editStoryboard() {
         .then(list => fillSeriesOptions(list.storyboards))
         .catch(() => {});
     openEditProjectModal(storyboard, (updated) => {
+        const styleBefore = writingStyle();
         storyboard = { ...storyboard, ...updated };
         document.getElementById('storyboard-title').textContent = storyboard.title;
         applyWritingStyle();
+        if (typeof renderTagLegend === 'function') renderTagLegend();
+        // Props in one style are parts in the other: offer to carry them across (#362)
+        if (styleBefore !== writingStyle() && typeof loadTagMenu === 'function') {
+            loadTagMenu().then(() => offerTagMoveForStyle(styleBefore, writingStyle())).catch(error => console.error(error));
+        }
     });
 }
 
@@ -1706,7 +1787,12 @@ function updateHighlight() {
     const highlight = document.getElementById('markdown-highlight');
     if (!editor || !highlight) return;
     trackCommentAnchors(editor.value);
-    highlight.innerHTML = highlightMarkdown(editor.value, scriptCommentMarks());
+    // Comment pins, the tints on tagged words (issue #361, script_tags.js) and
+    // review notes and fact checks (issue #457)
+    const tagMarksNow = typeof scriptTagMarks === 'function' ? scriptTagMarks(editor.value) : [];
+    const findings = typeof scriptFindingMarks === 'function' ? scriptFindingMarks(editor.value) : [];
+    highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow, ...findings]);
+    if (typeof renderTagLegend === 'function') renderTagLegend();
     updateEditorCueLine();
 }
 
@@ -1933,6 +2019,26 @@ async function editScript(change, { shown = null } = {}) {
     saveScriptDraft(storyboardId, editor.value);
     renderFromScript();
     if (shown) shown();
+    const saving = saveScriptNow(editor);
+    cardEditSaving = saving.catch(() => {});
+    await saving;
+    return true;
+}
+
+// Changes the script's text for a tool such as the breakdown (issue #359).
+// `transform(text)` returns the new text, or null to leave it. One undoable
+// edit, redrawn and saved as editScript does. Resolves true when it was saved.
+async function rewriteScriptText(transform) {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || isViewOnlyProject(storyboard)) return false;
+    await cardEditSaving;
+    if (typeof finishPendingUndoToasts === 'function') await finishPendingUndoToasts();
+    await flushScriptSave();
+    const text = transform(editor.value);
+    if (text === null || text === undefined || text === editor.value) return false;
+    replaceWholeScript(editor, text);
+    saveScriptDraft(storyboardId, editor.value);
+    renderFromScript();
     const saving = saveScriptNow(editor);
     cardEditSaving = saving.catch(() => {});
     await saving;
@@ -2404,7 +2510,7 @@ function parseMarkdownToScenes(markdown) {
 
 // A `// Note:` line: a production note kept in its shot's text (issue #209),
 // and so are the `// B-roll:` and `// On screen:` cues (issue 325)
-const NOTE_LINE = /^\/\/\s*(?:note|props?|b[- ]?roll|on[- ]screen(?: text)?)\s*:/i;
+const NOTE_LINE = /^\/\/\s*(?:note|props?|b[- ]?roll|on[- ]screen(?: text)?|slide)\s*:/i;
 
 // Calculate duration from text content, at the project owner's reading speed
 // (150 words a minute unless they set their own, issue #326), plus a pause at
@@ -3564,6 +3670,42 @@ let scriptPdfUrl = null;
 // Counts renders, so a slow one that is overtaken does not replace a newer PDF
 let scriptRenderSeq = 0;
 
+// The PDF as a screenplay or as two columns, picture beside sound (#367).
+// Two-column is the usual read for a YouTube script, so it is that style's
+// default; a choice made on a project is remembered for it on this device.
+const SCRIPT_LAYOUT_KEY = 'filmcolab.scriptLayout.';
+
+function scriptLayout() {
+    let chosen = null;
+    try {
+        chosen = localStorage.getItem(SCRIPT_LAYOUT_KEY + storyboardId);
+    } catch (error) {
+        // Storage is off: go by the writing style
+    }
+    if (chosen === 'av' || chosen === 'screenplay') return chosen;
+    return writingStyle() === 'youtube' ? 'av' : 'screenplay';
+}
+
+function showScriptLayout() {
+    const layout = scriptLayout();
+    for (const name of ['screenplay', 'av']) {
+        const button = document.getElementById(`script-layout-${name}`);
+        if (!button) continue;
+        button.classList.toggle('active', name === layout);
+        button.setAttribute('aria-pressed', String(name === layout));
+    }
+}
+
+function setScriptLayout(layout) {
+    try {
+        localStorage.setItem(SCRIPT_LAYOUT_KEY + storyboardId, layout === 'av' ? 'av' : 'screenplay');
+    } catch (error) {
+        // Storage is off: the choice lasts until the page is left
+    }
+    showScriptLayout();
+    renderScript();
+}
+
 // Render script to PDF. The Render button calls this, and so does opening the
 // PDF tab (quiet: an empty script then shows the empty state without a warning).
 async function renderScript({ quiet = false } = {}) {
@@ -3573,6 +3715,9 @@ async function renderScript({ quiet = false } = {}) {
     const frameEl = document.getElementById('script-pdf-frame');
     const renderBtn = document.getElementById('render-script-btn');
     const downloadBtn = document.getElementById('download-script-btn');
+
+    const layout = scriptLayout();
+    showScriptLayout();
 
     // Show loading state
     loadingEl.hidden = false;
@@ -3605,7 +3750,9 @@ async function renderScript({ quiet = false } = {}) {
                 markdown: markdown,
                 title: storyboard?.title || 'Script',
                 font_size: 12,
-                use_vector: true
+                use_vector: true,
+                layout,
+                words_per_minute: Math.min(400, Math.max(60, Math.round(Number(storyboard?.words_per_minute) || 150)))
             })
         });
 
@@ -3650,7 +3797,7 @@ function downloadScript() {
     const url = URL.createObjectURL(scriptPdfBlob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${storyboard?.title || 'script'}.pdf`;
+    a.download = `${storyboard?.title || 'script'}${scriptLayout() === 'av' ? ' (two-column)' : ''}.pdf`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -3672,6 +3819,9 @@ const listTitles = {
     'screen': 'Screen recordings list',
     'graphics': 'Graphics list',
     'links': 'Parts and links list',
+    'breakdown': 'Breakdown',
+    'byscene': 'What each scene needs',
+    'bring': 'Everything to bring',
 };
 
 // The creator lists (issue 327) come first in the YouTube writing style,
@@ -3737,6 +3887,28 @@ function refreshOpenList() {
 }
 
 
+// The Breakdown list's code (issue #359) is fetched when the list is first
+// chosen, so the project page does not pay for it on every visit
+const BREAKDOWN_SCRIPTS = ['breakdown_words.js', 'breakdown_names.js', 'breakdown_scan.js', 'breakdown.js', 'breakdown_panel.js'];
+let breakdownScriptsLoading = null;
+function loadBreakdownScripts() {
+    if (typeof loadBreakdown === 'function') return Promise.resolve();
+    if (!breakdownScriptsLoading) {
+        const version = document.querySelector('#list-type-select option[value="breakdown"]')?.dataset.version || '';
+        breakdownScriptsLoading = BREAKDOWN_SCRIPTS.reduce((before, name) => before.then(() => new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = `/static/js/${name}?v=${encodeURIComponent(version)}`;
+            script.onload = resolve;
+            script.onerror = () => reject(new Error(`${name} did not load`));
+            document.head.append(script);
+        })), Promise.resolve()).catch(error => {
+            breakdownScriptsLoading = null; // let the next ask try again
+            throw error;
+        });
+    }
+    return breakdownScriptsLoading;
+}
+
 async function loadSelectedList({ quiet = false } = {}) {
     const select = document.getElementById('list-type-select');
     // Presenters is the Characters panel under its YouTube name (issue 374):
@@ -3747,6 +3919,31 @@ async function loadSelectedList({ quiet = false } = {}) {
         return;
     }
     const listType = select.value;
+
+    // The breakdown is worked out in the browser (issue #359, breakdown_panel.js)
+    if (listType === 'breakdown') {
+        currentListType = listType;
+        document.getElementById('download-list-btn').disabled = true;
+        if (!quiet) {
+            document.getElementById('lists-loading').hidden = false;
+            document.getElementById('lists-content').innerHTML = '';
+        }
+        try {
+            await loadBreakdownScripts();
+        } catch (error) {
+            console.error('Failed to load the breakdown:', error);
+            document.getElementById('lists-loading').hidden = true;
+            document.getElementById('lists-content').innerHTML = `
+                <div class="alert alert-danger m-2">
+                    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Couldn't load the breakdown. Check your connection and try again.
+                </div>`;
+            return;
+        }
+        if (currentListType !== listType) return;
+        initBreakdownPanel();
+        await loadBreakdown({ quiet });
+        return;
+    }
 
     if (!listType) {
         document.getElementById('lists-content').innerHTML = `
@@ -4439,4 +4636,17 @@ function deleteComment(commentId) {
             }
         },
     });
+}
+
+// Slides for Keynote in the tools menu (issue 448): the download code is only
+// fetched when asked for, so the project page loads no more than before
+const SLIDES_SCRIPT_VERSION = new URLSearchParams((document.currentScript?.src || '').split('?')[1] || '').get('v') || '';
+
+function downloadProjectSlides() {
+    if (typeof downloadSlidesKeynote === 'function') return downloadSlidesKeynote(storyboardId);
+    const script = document.createElement('script');
+    script.src = `/static/js/slides_download.js${SLIDES_SCRIPT_VERSION ? `?v=${SLIDES_SCRIPT_VERSION}` : ''}`;
+    script.onload = () => downloadSlidesKeynote(storyboardId);
+    script.onerror = () => showFlashMessage('Couldn\'t download the slides. Check your connection and try again.', 'danger');
+    document.body.appendChild(script);
 }

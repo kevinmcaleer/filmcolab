@@ -64,6 +64,36 @@
             <a href="/billing" class="btn btn-light">Change plan</a>
         </section>
 
+        <!-- Channel profile (issue #455): defaults every project's creative direction falls back to -->
+        <section class="page-section" aria-labelledby="profile-channel-title">
+            <h2 class="page-section-title" id="profile-channel-title">Channel profile</h2>
+            <p class="page-body">
+                Your usual voice, pillars and audiences. A project's creative direction starts
+                from these, and every agent and assistant reads them.
+            </p>
+            <form id="channel-profile-form" class="row g-3">
+                <div class="col-12">
+                    <label for="channel-voice" class="form-label">Voice</label>
+                    <textarea class="form-control" id="channel-voice" rows="2" placeholder="How your videos sound"></textarea>
+                </div>
+                <div class="col-sm-6">
+                    <label for="channel-pillars" class="form-label">Pillars</label>
+                    <input type="text" class="form-control" id="channel-pillars" placeholder="Hero, Hub, Help">
+                </div>
+                <div class="col-sm-6">
+                    <label for="channel-audiences" class="form-label">Audiences</label>
+                    <input type="text" class="form-control" id="channel-audiences" placeholder="Makers new to MicroPython, robotics fans">
+                </div>
+                <div class="col-12">
+                    <label for="channel-notes" class="form-label">Notes</label>
+                    <textarea class="form-control" id="channel-notes" rows="2" placeholder="Anything every video should honour"></textarea>
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-light">Save channel profile</button>
+                </div>
+            </form>
+        </section>
+
         <!-- API tokens (Issue #80) -->
         <section class="page-section" id="api-tokens-card" aria-labelledby="profile-tokens-title">
             <h2 class="page-section-title" id="profile-tokens-title">API tokens</h2>
@@ -118,4 +148,5 @@
 {% block extra_js %}
 <script src="{{ url_for('static', path='/js/api_tokens.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/account.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/channel_profile.js') }}?v={{ app_version }}"></script>
 {% endblock %}

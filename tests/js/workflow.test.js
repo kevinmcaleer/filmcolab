@@ -4,7 +4,8 @@ const { loadPage, settle, fakeBootstrap } = require('./helpers');
 
 const PROJECTS = [
     { id: 1, title: 'Pico arm', role: 'owner', stage: 'shoot', video_format: 'build', series: 'Robots', folder_id: 10,
-      target_publish_date: '2026-12-20', scene_shots: [2, 1], duration_seconds: 13 },
+      target_publish_date: '2026-12-20', scene_shots: [2, 1], duration_seconds: 13,
+      stage_due: '2026-12-14', stage_late: true, embargo_until: '2026-12-19T09:00:00Z' },
     { id: 2, title: 'MicroPython', role: 'owner', stage: 'script', video_format: 'tutorial', folder_id: 11, scene_shots: [] },
     { id: 3, title: "Sam's review", role: 'viewer', stage: 'edit', video_format: 'review', series: 'Robots', folder_id: null },
 ];
@@ -76,6 +77,8 @@ describe('workflow board', () => {
         assert.match(tile.textContent, /Build/);
         assert.match(tile.textContent, /Publish by Dec 20, 2026/);
         assert.match(tile.textContent, /3 shots, 0:13/);
+        assert.match(tile.querySelector('.workflow-date.late').textContent, /Shoot was due Dec 14, 2026/);
+        assert.match(tile.textContent, /Embargo until Dec 19, 2026/);
         assert.equal(tile.querySelectorAll('.workflow-strip-scene').length, 2);
     });
 
