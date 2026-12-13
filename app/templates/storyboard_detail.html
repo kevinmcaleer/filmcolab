@@ -394,6 +394,17 @@
                                 <label for="card-duration" class="form-label">Duration (seconds)</label>
                                 <input type="number" class="form-control" id="card-duration" name="duration" min="0">
                             </div>
+
+                            <div class="mb-3 prop-field" id="card-props-field">
+                                <label for="card-prop-input" class="form-label">Props</label>
+                                <ul class="prop-list" id="card-props-list" aria-label="Props in this shot"></ul>
+                                <div class="input-group">
+                                    <input type="text" class="form-control" id="card-prop-input" list="card-prop-suggestions" placeholder="Crowbar" autocomplete="off" aria-describedby="card-props-help">
+                                    <button type="button" class="btn btn-light" id="card-prop-add">Add prop</button>
+                                </div>
+                                <datalist id="card-prop-suggestions"></datalist>
+                                <div class="form-text" id="card-props-help">What this shot needs on set. Kept in the script as <code>// Prop:</code> lines.</div>
+                            </div>
                         </div>
 
                         <!-- Right column: thumbnail preview -->
@@ -540,6 +551,7 @@
 <script src="{{ url_for('static', path='/js/shot_kinds.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/shot_thumbnails.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_characters.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/script_props.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/slash_menu.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/comment_pins.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_drafts.js') }}?v={{ app_version }}"></script>
