@@ -2967,6 +2967,23 @@ Cuts item left the project's tools menu, and a cut's page links back with
   save drops the `// Duration:` line (`rewriteBlock`), so a shot whose words
   change no longer keeps its old length by accident.
 
+**Edit steps that tick themselves (#437).** New auto events `cut_uploaded`,
+`cut_shared` and `cut_notes_done` (`CUT_EVENTS` in
+`app/services/workflow_steps.py`); `STEP_PAGES` gains `edit`. The default
+`edit` step is now "Edit the video and upload a cut" (`auto=cut_uploaded`,
+page `edit`), followed by the client steps `share_cut` and `review_notes`
+(`CLIENT_EVENTS`). `ensure_project_steps` leaves the client steps out of a new
+project and `add_cut_steps` inserts whatever cut steps the owner's template
+has and the project lacks after its last Edit step (client ones only once
+`has_review_link`), shifting later positions. `link_cut_events` gives an older
+project's `edit` step its event without touching its status, name or tick.
+`check_cut_steps` (called from `check_auto_steps` on every steps read) uses
+the newest ready cut: any ready cut ticks `cut_uploaded`, any review link
+ticks `cut_shared`, and `cut_notes_done` needs at least one top-level note and
+every one resolved. The output link is the cut's page. `cut_approved` waits for
+#246. The stage bar names them "Next: Edit and upload a cut", "Next: Send the
+cut for review" and "Next: Work through the notes", all pointing at the Edit page.
+
 ## Notes in the script (issue #27, epic #510)
 
 - The sheet's Notes tab edits the script's notes block: a `// Notes` line and

@@ -295,8 +295,13 @@ link or a note. Viewers see the map only.
 
 Some steps tick themselves: the read-through when the teleprompter reaches
 the end, filming when every shot is marked filmed, sending to Final Cut Pro
-when you export FCPXML, and uploading when you link the published video.
-Agent steps (research, drafting, titles, the YouTube thumbnail and so on)
+when you export FCPXML, editing when a cut you uploaded is ready to play,
+and uploading when you link the published video. Once a cut has a review
+link, two client steps join the Edit stage: **Send the cut for review** ticks
+straight away, and **Work through the review notes** ticks when every note
+on the newest cut is done or set aside. Projects you already have pick these
+up without losing ticks; a template of your own gets them only if it has
+them. Agent steps (research, drafting, titles, the YouTube thumbnail and so on)
 appear once an AI agent works on the project.
 
 **Steps** on the workflow board changes the steps new projects start with:

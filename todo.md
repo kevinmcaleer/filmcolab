@@ -229,7 +229,7 @@
 
 ## Epic #444: Make Edit a real stage, with the cut at its centre
 - [x] #432 Edit stage page: Final Cut hand-off and cuts in one place
-- [ ] #437 Tick Edit steps on their own
+- [x] #437 Tick Edit steps on their own (cut_approved waits for #246)
 - [ ] #433 Cuts for working alone
 - [ ] #436 Edit checklist
 - [ ] #434, #435, #438, #439, #440, #441, #442, #443
