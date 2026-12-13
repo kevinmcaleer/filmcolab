@@ -13,6 +13,7 @@ from typing import List, Optional
 from sqlalchemy.orm import Session
 
 from app.models import Card, CardType, ExportHistory, ProjectStep, PublishedVideo, Storyboard, User, WorkflowTemplate
+from app.services.shot_status import nothing_to_film
 from app.services.youtube import watch_url
 
 STEP_STATUSES = ("todo", "running", "waiting", "done", "skipped")
@@ -128,7 +129,7 @@ def check_auto_steps(storyboard: Storyboard, steps: List[ProjectStep], db: Sessi
     if "all_shots_filmed" in waiting:
         statuses = [row[0] for row in db.query(Card.shot_status).filter(
             Card.storyboard_id == storyboard.id, Card.card_type == CardType.SHOT)]
-        if statuses and all(s in ("filmed", "edited") for s in statuses):
+        if statuses and all(nothing_to_film(s) for s in statuses):
             complete_auto_steps(storyboard.id, "all_shots_filmed", db, f"/storyboards/{storyboard.id}/shoot")
     if "video_linked" in waiting:
         video = db.query(PublishedVideo).filter(PublishedVideo.storyboard_id == storyboard.id).order_by(
@@ -145,7 +146,7 @@ def shot_counts(storyboard_id: int, db: Session) -> dict:
     """How many shots the project has and how many of them are filmed (the stage bar's "Film 6 shots")."""
     statuses = [row[0] for row in db.query(Card.shot_status).filter(
         Card.storyboard_id == storyboard_id, Card.card_type == CardType.SHOT)]
-    return {"shots_total": len(statuses), "shots_filmed": sum(s in ("filmed", "edited") for s in statuses)}
+    return {"shots_total": len(statuses), "shots_filmed": sum(nothing_to_film(s) for s in statuses)}
 
 
 def visible_steps(steps: List[ProjectStep]) -> List[ProjectStep]:

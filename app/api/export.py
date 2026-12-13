@@ -6,7 +6,7 @@ import io
 import zipfile
 from typing import Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
@@ -163,6 +163,30 @@ def shots_for_drag(card: Card, db: Session) -> List[Card]:
             Card.card_type == CardType.SHOT
         ).order_by(Card.position).all()
     return [card]
+
+
+TITLE_MAX_SECONDS = 60
+
+
+@router.get("/storyboards/{storyboard_id}/fcpxml/title")
+async def export_title_fcpxml(
+    storyboard_id: int,
+    text: str = Query(..., min_length=1, max_length=500),
+    seconds: float = Query(DEFAULT_SHOT_SECONDS, gt=0, le=TITLE_MAX_SECONDS),
+    lower_third: bool = False,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    A line of the script as a Basic Title to drop on a Final Cut timeline.
+    The panel's Script tab drags this for on-screen text cues and selected
+    text (issue #386).
+    """
+    await get_user_storyboard(storyboard_id, current_user, db)
+    if not text.strip():
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="The title has no text")
+    content = FCPXMLGenerator(storyboard_title="Title").generate_title_clip(text, seconds, lower_third)
+    return Response(content=content, media_type="application/xml")
 
 
 @router.get("/storyboards/{storyboard_id}/fcpxml/cards/{card_id}")

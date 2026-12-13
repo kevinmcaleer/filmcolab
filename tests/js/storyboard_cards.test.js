@@ -98,7 +98,7 @@ describe('shot card footer', () => {
         const button = el.querySelector('.shot-card-menu-button');
         assert.equal(button.getAttribute('aria-label'), 'More for WIDE SHOT');
         const labels = [...el.querySelectorAll('.shot-card-menu .dropdown-item')].map(b => b.textContent.trim());
-        assert.equal(labels.join('|'), 'Edit|Edit thumbnail|Mark as filmed|Mark as edited|Delete');
+        assert.equal(labels.join('|'), 'Edit|Edit thumbnail|Mark as filmed|Mark as needing a pickup|Mark as edited|Mark as cut from the edit|Delete');
         assert.equal(el.querySelector('.shot-card-overlay .btn'), null, 'no buttons that only show on hover');
     });
 

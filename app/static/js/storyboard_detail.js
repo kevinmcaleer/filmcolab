@@ -363,13 +363,17 @@ function shotMenuHTML(shot) {
         </div>`;
 }
 
-// Shot status (issue #199): [status, badge, menu action]
+// Shot status (issues #199, #385): [status, badge, menu action]
 const SHOT_STATUSES = [
     ['planned', 'Planned', 'Mark as planned'],
     ['filmed', 'Filmed', 'Mark as filmed'],
+    ['pickup', 'Needs pickup', 'Mark as needing a pickup'],
     ['edited', 'Edited', 'Mark as edited'],
+    ['cut', 'Cut', 'Mark as cut from the edit'],
 ];
-const SHOT_STATUS_ICONS = { planned: 'bi-circle', filmed: 'bi-camera-video', edited: 'bi-check2-circle' };
+const SHOT_STATUS_ICONS = {
+    planned: 'bi-circle', filmed: 'bi-camera-video', pickup: 'bi-arrow-repeat', edited: 'bi-check2-circle', cut: 'bi-scissors',
+};
 
 // The shot's kind, such as Talking head or B-roll, from its "!" line (issue 325)
 function shotKindBadgeHTML(shot) {
@@ -386,9 +390,9 @@ function shotStatusBadgeHTML(shot) {
     return `<span class="shot-status-badge is-${status}"${note}><i class="bi ${SHOT_STATUS_ICONS[status]}" aria-hidden="true"></i> ${label}</span>`;
 }
 
-// How many of these shots are filmed (edited counts as filmed)
+// How many of these shots need no more filming (edited and cut count as filmed)
 function filmedCount(shots) {
-    return shots.filter(shot => ['filmed', 'edited'].includes(shot.shot_status)).length;
+    return shots.filter(shot => ['filmed', 'edited', 'cut'].includes(shot.shot_status)).length;
 }
 
 // "2 of 3 filmed", or '' while nothing is filmed
