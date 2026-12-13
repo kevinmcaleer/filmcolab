@@ -1,4 +1,6 @@
-# MarkdownFilm Project Todo List
+# FilmColab Project Todo List
+
+Live work is tracked as GitHub epics with sub-issues on the [project board](https://github.com/users/kevinmcaleer/projects/20); this file is a summary and may trail it.
 
 **GitHub Project:** https://github.com/users/kevinmcaleer/projects/20
 
@@ -7,7 +9,8 @@
 - [Phase 2: Backend API Development](https://github.com/kevinmcaleer/filmcolab/issues/2) - Epic
 - [Phase 3: Frontend Development](https://github.com/kevinmcaleer/filmcolab/issues/3) - Epic
 - [Phase 4: Advanced Features](https://github.com/kevinmcaleer/filmcolab/issues/4) - Epic
-- [Phase 5: Testing & Deployment](https://github.com/kevinmcaleer/filmcolab/issues/5) - Epic
+- [Phase 5: Testing & Deployment](https://github.com/kevinmcaleer/filmcolab/issues/5) - Epic (closed)
+- [Epic #56: Codebase review improvements](https://github.com/kevinmcaleer/filmcolab/issues/56) - Epic
 - [Epic #55: Project organiser & Enhancements](https://github.com/kevinmcaleer/filmcolab/issues/55) - Epic
 - [Epic #132: Share a storyboard](https://github.com/kevinmcaleer/filmcolab/issues/132) - Epic
 - [Epic #194: Adopt the BetterCAD design system](https://github.com/kevinmcaleer/filmcolab/issues/194) - Epic
@@ -50,10 +53,10 @@
 - [x] 18. FCPXML native caption track export (2025-11-28)
 - [x] 19. Caption 2-line splitting for FCP compliance (2025-11-28)
 
-## Phase 5: Testing & Deployment
-- [ ] 20. Setup comprehensive testing (pytest, 80%+ coverage)
+## Phase 5: Testing & Deployment ✅ COMPLETED
+- [x] 20. Setup comprehensive testing (pytest at 96% coverage, 80% floor enforced; Node tests; CI)
 - [x] 21. Create deployment documentation (design/deployment_tasks.md, 2026-10-24)
-- [ ] 22. Polish and final integration
+- [x] 22. Polish and final integration
 
 ## Epic #55: Project organiser & Enhancements
 - [x] #73 Archive and unarchive projects
@@ -105,12 +108,7 @@
 - [x] **Storyboard UI** - Redesign scene layout from vertical swimlanes to horizontal flow (compact scenes as bordered groups, shots flow left-to-right)
 
 ## Next Priority Tasks
-1. **Testing** - Increase test coverage to 80%+ (currently ~46%)
-   - Add tests for FCPXML generator service
-   - Add tests for export API endpoints
-   - Add tests for placeholder generator
-2. **Bug Fix** - Issue #16: Remove manual duration
-3. **Deployment** - Create Docker deployment documentation
+See the open epics on the [project board](https://github.com/users/kevinmcaleer/projects/20).
 
 - [x] Auto-update the Docker container from each merged PR (GHCR image + Watchtower) and show a What's new card after updates
 
