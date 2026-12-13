@@ -54,6 +54,40 @@ function renderPublishPack() {
         ? `${pack.missing} required mention${pack.missing === 1 ? ' is' : 's are'} missing. Add ${pack.missing === 1 ? 'it' : 'them'} before you publish.`
         : 'A sponsor\'s or client\'s product name, link or phrase that must appear. Each is checked in the places it names.';
     hint.classList.toggle('publish-pack-missing', Boolean(pack.missing));
+    renderPackChapters(pack.chapters);
+}
+
+// The final cut's chapters (#439): real times, and whether the description has them yet
+function renderPackChapters(chapters) {
+    const section = document.getElementById('publish-pack-chapters');
+    if (!section) return;
+    section.hidden = !chapters;
+    if (!chapters) return;
+    const text = document.getElementById('publish-pack-chapters-text');
+    text.value = chapters.text;
+    text.rows = Math.max(3, chapters.text.split('\n').length);
+    const hint = document.getElementById('publish-pack-chapters-hint');
+    hint.textContent = chapters.in_description
+        ? `From the final cut, "${chapters.cut_title}". The YouTube description has them.`
+        : `From the final cut, "${chapters.cut_title}". Paste them into the YouTube description.`;
+    hint.classList.toggle('publish-pack-missing', !chapters.in_description);
+    const problems = document.getElementById('publish-pack-chapter-problems');
+    problems.replaceChildren(...chapters.problems.map(problem => {
+        const item = document.createElement('li');
+        item.textContent = problem;
+        return item;
+    }));
+}
+
+async function copyPackChapters() {
+    const chapters = packState.pack && packState.pack.chapters;
+    if (!chapters) return;
+    try {
+        await navigator.clipboard.writeText(chapters.text);
+        showFlashMessage('Chapters copied. Paste them into the YouTube description.', 'success');
+    } catch (error) {
+        showFlashMessage("Couldn't copy. Select the chapters and copy them yourself.", 'danger');
+    }
 }
 
 async function showPublishPack(storyboardId) {
@@ -131,6 +165,7 @@ function wirePublishPack() {
         const write = event.target.closest('[data-pack-new]');
         if (write && typeof newDocument === 'function') newDocument(write.dataset.packNew);
         if (event.target.closest('#publish-pack-jekyll')) downloadJekyll();
+        if (event.target.closest('#publish-pack-chapters-copy')) copyPackChapters();
     });
 }
 

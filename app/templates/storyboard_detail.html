@@ -581,11 +581,11 @@
 <!-- First, so the project's data is on its way while the rest arrives (issue #471) -->
 <script src="{{ url_for('static', path='/js/project_preload.js') }}?v={{ app_version }}"></script>
 <!-- Marked.js for Markdown rendering -->
-<script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js" integrity="sha384-948ahk4ZmxYVYOc+rxN1H2gM1EJ2Duhp7uHtZ4WSLkV4Vtx5MUqnV+l7u9B+jFv+" crossorigin="anonymous"></script>
 <!-- DOMPurify to sanitize rendered Markdown -->
-<script src="https://cdn.jsdelivr.net/npm/dompurify@3.4.16/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.4.16/dist/purify.min.js" integrity="sha384-a7SzOxErzJ3ZpQz0zJ32d67dSitNzPcbfybc/ykU9KJhMgZkwqfSxlhhdJRS+XGL" crossorigin="anonymous"></script>
 <!-- Sortable.js for drag-and-drop -->
-<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js" integrity="sha384-HZZ/fukV+9G8gwTNjN7zQDG0Sp7MsZy5DDN6VfY3Be7V9dvQpEpR2jF2HlyFUUjU" crossorigin="anonymous"></script>
 
 <script src="{{ url_for('static', path='/js/project_actions.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_templates.js') }}?v={{ app_version }}"></script>

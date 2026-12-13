@@ -4,7 +4,7 @@ Sign out everywhere (issue #94): every login token carries the user's
 token_version, and raising it turns all of that user's tokens away.
 
 Revision ID: a7c3e9f1b5d2
-Revises: f4c8a1d6e3b9
+Revises: c3f9a7e1d5b8
 Create Date: 2026-12-14 09:00:00.000000
 
 """
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'a7c3e9f1b5d2'
-down_revision: Union[str, None] = 'f4c8a1d6e3b9'
+down_revision: Union[str, None] = 'c3f9a7e1d5b8'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

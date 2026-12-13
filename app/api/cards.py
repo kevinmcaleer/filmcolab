@@ -2,8 +2,8 @@
 Card API endpoints.
 """
 import logging
-from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -32,6 +32,7 @@ from app.services.scene_migration import (
 from app.services.script_sync import merge_card_changes
 from app.services.card_order import ordered_cards
 from config.settings import settings
+from app.services.access import get_card_with_access, get_user_storyboard
 
 logger = logging.getLogger(__name__)
 
@@ -49,44 +50,41 @@ def dump_placeholder_config(config):
 router = APIRouter(prefix="/storyboards/{storyboard_id}/cards", tags=["cards"])
 
 
+def card_payload(card: Card) -> dict:
+    """A card as WebSocket clients receive it: the same fields as the REST response (#64)."""
+    return CardResponse.model_validate(card).model_dump(mode="json")
+
+
 async def check_card_limit(storyboard: Storyboard, user: User, db: Session) -> None:
     """
-    Check if storyboard has reached its card limit based on account type.
-    
-    Args:
-        storyboard: Storyboard
-        user: Current user
-        db: Database session
-        
-    Raises:
-        HTTPException: If card limit reached
+    Refuse a new card once the storyboard reaches its card limit.
+
+    The limit comes from the storyboard owner's plan, whoever adds the card:
+    an editor on a Free owner's storyboard gets the Free limit, and a Free
+    editor on a Pro owner's storyboard is not limited (#67).
     """
-    account = db.query(Account).filter(Account.user_id == user.id).first()
+    account = db.query(Account).filter(Account.user_id == storyboard.user_id).first()
     if not account:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="No account found"
         )
-    
-    # Count cards in storyboard
-    card_count = db.query(func.count(Card.id)).filter(
-        Card.storyboard_id == storyboard.id
-    ).scalar()
-    
-    # Check limits
+
     if account.account_type == AccountType.FREE:
-        if card_count >= settings.FREE_CARD_LIMIT:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Free account limited to {settings.FREE_CARD_LIMIT} cards per storyboard. Upgrade to add more."
-            )
+        limit, detail = settings.FREE_CARD_LIMIT, (
+            f"Free account limited to {settings.FREE_CARD_LIMIT} cards per storyboard. Upgrade to add more.")
     elif account.account_type == AccountType.PREMIUM:
-        if card_count >= settings.PREMIUM_CARD_LIMIT:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Premium account limited to {settings.PREMIUM_CARD_LIMIT} cards. Upgrade to Pro for unlimited."
-            )
-    # Pro account has unlimited cards
+        limit, detail = settings.PREMIUM_CARD_LIMIT, (
+            f"Premium account limited to {settings.PREMIUM_CARD_LIMIT} cards. Upgrade to Pro for unlimited.")
+    else:
+        return  # Pro has unlimited cards
+
+    card_count = db.query(func.count(Card.id)).filter(Card.storyboard_id == storyboard.id).scalar()
+    if card_count >= limit:
+        if user.id != storyboard.user_id:
+            detail = (f"This project's owner is on a plan that allows {limit} cards per storyboard. "
+                      "Ask them to upgrade to add more.")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
 
 
 async def get_storyboard_with_access(
@@ -96,7 +94,6 @@ async def get_storyboard_with_access(
     require_editor: bool = False
 ) -> Storyboard:
     """Get storyboard if user has access (edit access if require_editor)."""
-    from app.api.storyboards import get_user_storyboard
     return await get_user_storyboard(storyboard_id, user, db, require_editor=require_editor)
 
 
@@ -169,16 +166,7 @@ async def create_card(
     # Broadcast to connected clients
     await ws_manager.broadcast_card_created(
         storyboard_id,
-        {
-            "id": card.id,
-            "title": card.title,
-            "markdown_content": card.markdown_content,
-            "card_type": card.card_type.value,
-            "position": card.position,
-            "duration": card.duration,
-            "camera_direction": card.camera_direction,
-            "placeholder_config": card.placeholder_config
-        },
+        card_payload(card),
         current_user.id
     )
 
@@ -268,16 +256,7 @@ async def insert_card(
     # Broadcast to connected clients
     await ws_manager.broadcast_card_created(
         storyboard_id,
-        {
-            "id": card.id,
-            "title": card.title,
-            "markdown_content": card.markdown_content,
-            "card_type": card.card_type.value,
-            "position": card.position,
-            "duration": card.duration,
-            "camera_direction": card.camera_direction,
-            "placeholder_config": card.placeholder_config
-        },
+        card_payload(card),
         current_user.id
     )
 
@@ -287,6 +266,8 @@ async def insert_card(
 @router.get("", response_model=CardListResponse)
 async def list_cards(
     storyboard_id: int,
+    page: int = Query(1, ge=1),
+    page_size: Optional[int] = Query(None, ge=1, le=100),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -294,24 +275,19 @@ async def list_cards(
     List all cards in a storyboard as a flat list in story order: each scene,
     then its shots and notes (issue #58).
 
-    For hierarchical view, use GET /storyboards/{id}/cards/hierarchy
-
-    Args:
-        storyboard_id: Storyboard ID
-        current_user: Current authenticated user
-        db: Database session
-
-    Returns:
-        List of cards
+    With page_size (1 to 100) it returns that page of the list; without it,
+    every card, as before (issue #72). For the hierarchical view, use
+    GET /storyboards/{id}/cards/hierarchy.
     """
     await get_storyboard_with_access(storyboard_id, current_user, db)
 
     cards = ordered_cards(db, storyboard_id)
+    total = len(cards)
+    if page_size:
+        start = (page - 1) * page_size
+        cards = cards[start:start + page_size]
 
-    return {
-        "cards": cards,
-        "total": len(cards)
-    }
+    return {"cards": cards, "total": total, "page": page if page_size else 1, "page_size": page_size}
 
 
 @router.get("/hierarchy", response_model=HierarchicalCardsResponse)
@@ -487,19 +463,7 @@ async def update_card(
     # Broadcast to connected clients
     await ws_manager.broadcast_card_updated(
         storyboard_id,
-        {
-            "id": card.id,
-            "title": card.title,
-            "markdown_content": card.markdown_content,
-            "card_type": card.card_type.value,
-            "position": card.position,
-            "duration": card.duration,
-            "camera_direction": card.camera_direction,
-            "placeholder_config": card.placeholder_config,
-            "shot_status": card.shot_status,
-            "shoot_note": card.shoot_note,
-            "colour": card.colour
-        },
+        card_payload(card),
         current_user.id
     )
 
@@ -661,20 +625,8 @@ async def add_card_image(
     Returns:
         Created card image
     """
-    await get_storyboard_with_access(storyboard_id, current_user, db, require_editor=True)
-    
-    # Verify card exists
-    card = db.query(Card).filter(
-        Card.id == card_id,
-        Card.storyboard_id == storyboard_id
-    ).first()
-    
-    if not card:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Card not found"
-        )
-    
+    await get_card_with_access(storyboard_id, card_id, current_user, db, require_editor=True)
+
     # Create image
     image = CardImage(
         card_id=card_id,
@@ -709,7 +661,7 @@ async def list_card_images(
     Returns:
         List of card images
     """
-    await get_storyboard_with_access(storyboard_id, current_user, db)
+    await get_card_with_access(storyboard_id, card_id, current_user, db)
 
     images = db.query(CardImage).filter(
         CardImage.card_id == card_id
@@ -761,17 +713,7 @@ async def move_card_to_scene(
     # Broadcast to connected clients
     await ws_manager.broadcast_card_updated(
         storyboard_id,
-        {
-            "id": card.id,
-            "title": card.title,
-            "markdown_content": card.markdown_content,
-            "card_type": card.card_type.value,
-            "position": card.position,
-            "parent_card_id": card.parent_card_id,
-            "duration": card.duration,
-            "camera_direction": card.camera_direction,
-            "placeholder_config": card.placeholder_config
-        },
+        card_payload(card),
         current_user.id
     )
 

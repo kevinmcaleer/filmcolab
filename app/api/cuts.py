@@ -32,6 +32,7 @@ from app.services.media_storage import get_storage
 from app.services.youtube_chapters import edit_chapter
 from app.services.media_tokens import create_media_token, media_token_opens
 from config.settings import settings
+from app.services.access import get_user_storyboard
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +80,6 @@ def cut_response(cut: Cut, media_token: str = None) -> CutResponse:
 
 async def find_cut(cut_id: int, user: User, db: Session, require_editor: bool = False) -> Cut:
     """A cut on a project the user can open (or edit), or a 404/403."""
-    from app.api.storyboards import get_user_storyboard
     cut = db.get(Cut, cut_id)
     if cut is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cut not found")
@@ -110,7 +110,6 @@ async def start_cut_upload(
     db: Session = Depends(get_db),
 ):
     """Start uploading a video to a project as a new cut."""
-    from app.api.storyboards import get_user_storyboard
     await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
 
     if Path(body.filename).suffix.lower() not in ALLOWED_VIDEO_EXTENSIONS:
@@ -148,7 +147,6 @@ async def list_cuts(
     db: Session = Depends(get_db),
 ):
     """The project's cuts, newest first, each with how many open notes it has."""
-    from app.api.storyboards import get_user_storyboard
     await get_user_storyboard(storyboard_id, current_user, db)
     cuts = db.query(Cut).filter(Cut.storyboard_id == storyboard_id).order_by(Cut.created_at.desc(), Cut.id.desc()).all()
     counts = open_note_counts([cut.id for cut in cuts], current_user.id, db)

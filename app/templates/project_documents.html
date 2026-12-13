@@ -63,6 +63,15 @@
             <h1 class="docs-title">Publish pack</h1>
             <p class="docs-hint">Write them in this order: each one links to the one before.</p>
             <ol class="list-unstyled publish-pack-items" id="publish-pack-items"></ol>
+            <!-- YouTube chapters from the final cut (#439), ready for the description -->
+            <section class="publish-pack-chapters" id="publish-pack-chapters" aria-labelledby="publish-pack-chapters-title" hidden>
+                <h2 class="direction-log-title" id="publish-pack-chapters-title">Chapters</h2>
+                <p class="docs-hint" id="publish-pack-chapters-hint"></p>
+                <label class="visually-hidden" for="publish-pack-chapters-text">Chapters for the description</label>
+                <textarea class="form-control publish-pack-chapters-text" id="publish-pack-chapters-text" readonly></textarea>
+                <ul class="publish-pack-chapter-problems" id="publish-pack-chapter-problems"></ul>
+                <button type="button" class="btn btn-light" id="publish-pack-chapters-copy"><i class="bi bi-clipboard" aria-hidden="true"></i> Copy chapters</button>
+            </section>
             <h2 class="direction-log-title">Required mentions</h2>
             <p class="docs-hint" id="publish-pack-hint">A sponsor's or client's product name, link or phrase that must appear. Each is checked in the places it names.</p>
             <ul class="list-unstyled publish-pack-requirements" id="publish-pack-requirements"></ul>
@@ -142,8 +151,8 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/dompurify@3.4.16/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js" integrity="sha384-948ahk4ZmxYVYOc+rxN1H2gM1EJ2Duhp7uHtZ4WSLkV4Vtx5MUqnV+l7u9B+jFv+" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.4.16/dist/purify.min.js" integrity="sha384-a7SzOxErzJ3ZpQz0zJ32d67dSitNzPcbfybc/ykU9KJhMgZkwqfSxlhhdJRS+XGL" crossorigin="anonymous"></script>
 <script src="{{ url_for('static', path='/js/script_versions.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/creative_direction.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/publish_pack.js') }}?v={{ app_version }}"></script>
