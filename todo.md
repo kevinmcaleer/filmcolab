@@ -237,8 +237,6 @@
 - [x] #438 Mark a cut as final and compare it with the plan (approval offer waits for #246)
 - [x] #439 YouTube chapters from the final cut (publish pack #172 not built yet)
 - [ ] #440, #441, #442, #443
-- [ ] #439, #440, #441, #442, #443
-- [ ] #438, #439, #440, #441, #442, #443
 
 
 - [ ] #434, #435, #438, #439, #440, #441, #442, #443
