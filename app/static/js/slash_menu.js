@@ -108,6 +108,15 @@ const SLASH_COMMANDS = [
         insert: () => ({ before: '// Note: ' }),
     },
     {
+        id: 'prop',
+        label: 'Prop',
+        keywords: ['//', 'props', 'bring', 'object', 'item'],
+        group: 'notes',
+        icon: 'box',
+        block: true,
+        insert: () => ({ before: '// Prop: ', placeholder: 'Crowbar' }),
+    },
+    {
         id: 'duration',
         label: 'Duration',
         keywords: ['time', 'seconds', 'length'],
@@ -179,6 +188,7 @@ const YOUTUBE_SLASH_COMMANDS = [
         block: true,
         insert: () => ({ before: '// Part: ', placeholder: 'Raspberry Pi Pico W - https://' }),
     },
+    slashCommandById('prop'),
     slashCommandById('note'),
     slashCommandById('shot-title'),
     { ...slashCommandById('shot'), label: 'Other shot', insert: () => ({ before: '! ', placeholder: 'PRODUCT SHOT' }) },

@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.models import Card, Storyboard
 from app.models.character import Character, CardCast, CharacterActor, Actor
 from app.models.production import Location, CardLocation, Prop, CardProp
+from app.services.script_props import props_in
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +59,7 @@ class CallSheetEntry:
 @dataclass
 class PropsListItem:
     """A prop and all scenes it appears in."""
-    prop_id: int
+    prop_id: Optional[int]
     prop_name: str
     prop_description: Optional[str] = None
     scenes: List[Dict[str, Any]] = field(default_factory=list)
@@ -158,6 +159,11 @@ class ShotListGenerator:
                         "name": card_prop.prop.name,
                         "quantity": card_prop.quantity
                     })
+            # Props named in the shot's script (`// Prop:` lines)
+            assigned = {p["name"].lower() for p in props_list}
+            for prop in props_in(card.markdown_content):
+                if prop.name.lower() not in assigned:
+                    props_list.append({"name": prop.name, "quantity": prop.quantity})
 
             shot_list.append(ShotListItem(
                 card_id=card.id,
@@ -540,7 +546,7 @@ class PropsListGenerator:
         ).all()
 
         # Group by prop
-        prop_scenes: Dict[int, PropsListItem] = {}
+        prop_scenes: Dict[Any, PropsListItem] = {}
 
         for entry in card_prop_entries:
             prop_id = entry.prop_id
@@ -566,12 +572,38 @@ class PropsListGenerator:
             })
             prop_scenes[prop_id].total_quantity += entry.quantity
 
+        self._add_script_props(prop_scenes)
+
         # Sort scenes within each prop by position
         for item in prop_scenes.values():
             item.scenes.sort(key=lambda x: x["position"])
 
         # Return sorted by prop name
-        return sorted(prop_scenes.values(), key=lambda x: x.prop_name)
+        return sorted(prop_scenes.values(), key=lambda x: x.prop_name.lower())
+
+    def _add_script_props(self, prop_scenes: Dict[Any, PropsListItem]) -> None:
+        """Props named in the script (`// Prop:` lines), joined by name to any assigned ones."""
+        by_name = {item.prop_name.lower(): item for item in prop_scenes.values()}
+        cards = self.db.query(Card).filter(
+            Card.storyboard_id == self.storyboard_id
+        ).order_by(Card.position).all()
+        for card in cards:
+            for prop in props_in(card.markdown_content):
+                item = by_name.get(prop.name.lower())
+                if item is None:
+                    item = PropsListItem(prop_id=None, prop_name=prop.name, scenes=[], total_quantity=0)
+                    by_name[prop.name.lower()] = item
+                    prop_scenes[f"script:{prop.name.lower()}"] = item
+                if any(scene["card_id"] == card.id for scene in item.scenes):
+                    continue
+                item.scenes.append({
+                    "card_id": card.id,
+                    "position": card.position,
+                    "title": card.title,
+                    "card_type": card.card_type.value if hasattr(card.card_type, 'value') else str(card.card_type),
+                    "quantity": prop.quantity
+                })
+                item.total_quantity += prop.quantity
 
     def to_dict(self) -> Dict[str, Any]:
         """Generate props list as dictionary for JSON export."""
@@ -629,7 +661,7 @@ class PropsListGenerator:
                     </tr>
                 </thead>
                 <tbody>
-                    {''.join(rows) if rows else '<tr><td colspan="5" class="text-center text-muted">No props assigned to cards</td></tr>'}
+                    {''.join(rows) if rows else '<tr><td colspan="5" class="text-center text-muted">No props yet. Add them in Edit shot, or type <code>// Prop: name</code> inside a shot.</td></tr>'}
                 </tbody>
             </table>
         </div>
