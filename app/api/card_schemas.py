@@ -124,9 +124,14 @@ class CardResponse(CardBase):
 
 
 class CardListResponse(BaseModel):
-    """Card list response."""
+    """
+    Card list response. total counts every card in the storyboard; with
+    page_size the list holds one page of them, otherwise all of them.
+    """
     cards: List[CardResponse]
     total: int
+    page: int = 1
+    page_size: Optional[int] = None
 
 
 class SceneWithShots(BaseModel):
