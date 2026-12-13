@@ -2880,6 +2880,9 @@ cover the device-specific needs.
   three to `buildBreakdown` in `js/breakdown.js`, which decides what is shown.
   Nothing is sent to a server or a model. The list follows the script: it is
   scanned again shortly after each save.
+- The page fetches the five breakdown files when the list is first chosen
+  (`loadBreakdownScripts`), so they stay out of the project page's speed
+  budget.
 - Groups follow the writing style. YouTube: Parts, Tools, Software and files.
   Film: Props, Wardrobe, Vehicles, Animals, Set (the word list's categories).
   In the YouTube style a short list of tools sorts the Tools, file names and

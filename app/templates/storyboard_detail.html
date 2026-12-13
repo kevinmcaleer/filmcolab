@@ -264,7 +264,7 @@
                 <div class="p-2 border-bottom">
                     <select class="form-select form-select-sm" id="list-type-select" onchange="loadSelectedList()">
                         <option value="">Choose a list…</option>
-                        <option value="breakdown">Breakdown: what the script needs</option>
+                        <option value="breakdown" data-version="{{ app_version }}">Breakdown: what the script needs</option>
                         <optgroup label="For the crew" id="crew-lists">
                         <option value="shots">Shot list</option>
                         <option value="callsheet">Call sheet</option>
@@ -553,11 +553,6 @@
 <script src="{{ url_for('static', path='/js/shot_thumbnails.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_characters.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_props.js') }}?v={{ app_version }}"></script>
-<script src="{{ url_for('static', path='/js/breakdown_words.js') }}?v={{ app_version }}"></script>
-<script src="{{ url_for('static', path='/js/breakdown_names.js') }}?v={{ app_version }}"></script>
-<script src="{{ url_for('static', path='/js/breakdown_scan.js') }}?v={{ app_version }}"></script>
-<script src="{{ url_for('static', path='/js/breakdown.js') }}?v={{ app_version }}"></script>
-<script src="{{ url_for('static', path='/js/breakdown_panel.js') }}?v={{ app_version }}" data-version="{{ app_version }}" id="breakdown-panel-script"></script>
 <script src="{{ url_for('static', path='/js/slash_menu.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/comment_pins.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_drafts.js') }}?v={{ app_version }}"></script>

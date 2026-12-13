@@ -3695,6 +3695,28 @@ function refreshOpenList() {
 }
 
 
+// The Breakdown list's code (issue #359) is fetched when the list is first
+// chosen, so the project page does not pay for it on every visit
+const BREAKDOWN_SCRIPTS = ['breakdown_words.js', 'breakdown_names.js', 'breakdown_scan.js', 'breakdown.js', 'breakdown_panel.js'];
+let breakdownScriptsLoading = null;
+function loadBreakdownScripts() {
+    if (typeof loadBreakdown === 'function') return Promise.resolve();
+    if (!breakdownScriptsLoading) {
+        const version = document.querySelector('#list-type-select option[value="breakdown"]')?.dataset.version || '';
+        breakdownScriptsLoading = BREAKDOWN_SCRIPTS.reduce((before, name) => before.then(() => new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = `/static/js/${name}?v=${encodeURIComponent(version)}`;
+            script.onload = resolve;
+            script.onerror = () => reject(new Error(`${name} did not load`));
+            document.head.append(script);
+        })), Promise.resolve()).catch(error => {
+            breakdownScriptsLoading = null; // let the next ask try again
+            throw error;
+        });
+    }
+    return breakdownScriptsLoading;
+}
+
 async function loadSelectedList({ quiet = false } = {}) {
     const select = document.getElementById('list-type-select');
     // Presenters is the Characters panel under its YouTube name (issue 374):
@@ -3710,7 +3732,24 @@ async function loadSelectedList({ quiet = false } = {}) {
     if (listType === 'breakdown') {
         currentListType = listType;
         document.getElementById('download-list-btn').disabled = true;
-        loadBreakdown({ quiet });
+        if (!quiet) {
+            document.getElementById('lists-loading').hidden = false;
+            document.getElementById('lists-content').innerHTML = '';
+        }
+        try {
+            await loadBreakdownScripts();
+        } catch (error) {
+            console.error('Failed to load the breakdown:', error);
+            document.getElementById('lists-loading').hidden = true;
+            document.getElementById('lists-content').innerHTML = `
+                <div class="alert alert-danger m-2">
+                    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Couldn't load the breakdown. Check your connection and try again.
+                </div>`;
+            return;
+        }
+        if (currentListType !== listType) return;
+        initBreakdownPanel();
+        await loadBreakdown({ quiet });
         return;
     }
 
