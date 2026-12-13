@@ -343,9 +343,11 @@ describe('companion page', () => {
             fetched.push([url, options.headers.Authorization]);
             return { ok: true, status: 200, text: async () => '<fcpxml/>' };
         };
+        window.showCompanionTab('comments');
+        assert.match(window.document.getElementById('tab-comments').textContent, /Drag 2 notes to Final Cut/);
         await window.downloadCommentMarkers();
         assert.deepEqual(fetched, [['/api/storyboards/9/comments/markers.fcpxml', 'Bearer test-token']]);
-        assert.equal(JSON.stringify(posted.at(-1)), '{"type":"markers","name":"Robot_arm_comments.fcpxml","fcpxml":"<fcpxml/>"}');
+        assert.equal(JSON.stringify(posted.at(-1)), '{"type":"markers","name":"Robot_arm_comments.fcpxml","count":2,"fcpxml":"<fcpxml/>"}');
     });
 
     test('markers download as a file without a host, and a 404 is explained', async () => {

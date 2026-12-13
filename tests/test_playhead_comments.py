@@ -121,3 +121,17 @@ def test_marker_file_shape():
     assert 'value="kev: Trim the pause"' in xml and 'note="kev: Trim&#10;the pause"' in xml or "kev: Trim" in xml
     assert 'duration="5000/2500s"' in xml  # one second past the last comment at 1s
     assert "T comments" in xml
+
+
+def test_markers_sit_where_the_shot_is_in_the_dragged_in_project(client, auth_headers, project, shot):
+    """The companion's clock leaves out the scene card; the export has it first (#384)."""
+    base = f"/api/storyboards/{project['id']}/comments"
+    timeline = client.get(f"/api/export/storyboards/{project['id']}/fcpxml/timeline", headers=auth_headers).json()
+    shot_start = next(card["start"] for card in timeline["cards"] if card["card_id"] == shot["id"])
+    assert shot_start > 0
+    comment_at(client, auth_headers, project["id"], card_id=shot["id"], offset_seconds=1.5, sequence_seconds=1.5)
+    comment_at(client, auth_headers, project["id"], sequence_seconds=1)  # no shot: playhead time kept
+    xml = client.get(f"{base}/markers.fcpxml", headers=auth_headers).text
+    shot_frames = round((shot_start + 1.5) * 25) * 100
+    assert f'start="{shot_frames}/2500s"' in xml
+    assert xml.index('start="2500/2500s"') < xml.index(f'start="{shot_frames}/2500s"')

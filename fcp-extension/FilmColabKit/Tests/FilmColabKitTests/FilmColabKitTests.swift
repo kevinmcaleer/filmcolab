@@ -287,3 +287,29 @@ final class PairingTests: XCTestCase {
         XCTAssertEqual(url.absoluteString, "https://filmcolab.test/storyboards/7/companion#token=fc_secret")
     }
 }
+
+final class HostDropTests: XCTestCase {
+    func testMarkersMessage() throws {
+        let drop = try XCTUnwrap(HostDrop(type: "markers", body: [
+            "name": "Robot_arm_comments.fcpxml", "count": NSNumber(value: 3), "fcpxml": "<fcpxml/>",
+        ]))
+        XCTAssertEqual(drop, .markers(name: "Robot_arm_comments.fcpxml", count: 3, fcpxml: "<fcpxml/>"))
+        XCTAssertEqual(drop.heading, "Drag 3 notes to the timeline")
+        XCTAssertEqual(drop.dragName, "Robot_arm_comments")
+        XCTAssertEqual(drop.fcpxmlData, Data("<fcpxml/>".utf8))
+    }
+
+    func testOneNoteAndMissingFields() throws {
+        let one = try XCTUnwrap(HostDrop(type: "markers", body: ["count": NSNumber(value: 1), "fcpxml": "<x/>"]))
+        XCTAssertEqual(one.heading, "Drag 1 note to the timeline")
+        XCTAssertEqual(one.dragName, "FilmColab notes")
+        let uncounted = try XCTUnwrap(HostDrop(type: "markers", body: ["fcpxml": "<x/>"]))
+        XCTAssertEqual(uncounted.heading, "Drag the notes to the timeline")
+    }
+
+    func testOtherMessagesAreIgnored() {
+        XCTAssertNil(HostDrop(type: "seek", body: ["seconds": NSNumber(value: 2)]))
+        XCTAssertNil(HostDrop(type: "markers", body: ["name": "a.fcpxml"]))
+        XCTAssertNil(HostDrop(type: "markers", body: ["fcpxml": ""]))
+    }
+}

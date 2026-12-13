@@ -21,6 +21,7 @@ from app.api.comment_schemas import (
     CommentCreate, CommentUpdate, CommentResponse, CommentListResponse, AnchorsUpdate
 )
 from app.api.dependencies import get_current_user
+from app.api.export import export_starts
 
 logger = logging.getLogger(__name__)
 
@@ -199,6 +200,18 @@ async def list_comments(
     }
 
 
+def marker_seconds(comment: Comment, starts: dict) -> float:
+    """
+    A comment's time on the Final Cut timeline. A comment on a shot is placed
+    at that shot's start in the export plus its offset into the shot; the
+    playhead time it was made at is on the companion's clock, which leaves
+    out scene cards, so it is only used when the shot is unknown (#384).
+    """
+    if comment.card_id in starts and comment.offset_seconds is not None:
+        return starts[comment.card_id] + comment.offset_seconds
+    return comment.sequence_seconds
+
+
 @router.get("/markers.fcpxml")
 async def comment_markers(
     storyboard_id: int,
@@ -208,8 +221,8 @@ async def comment_markers(
 ):
     """
     The open comments made at the playhead as Final Cut Pro to-do markers
-    (issue #211), at their times in the sequence; `ids` (comma separated)
-    picks some of them.
+    (issue #211), at their times in the dragged-in project (issue #384);
+    `ids` (comma separated) picks some of them.
     """
     storyboard = await get_storyboard_with_access(storyboard_id, current_user, db)
     query = db.query(Comment).options(joinedload(Comment.user)).filter(
@@ -226,7 +239,10 @@ async def comment_markers(
     if not threads:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                             detail="No open comments at the playhead to export")
-    markers = [CommentMarker(c.sequence_seconds, c.user.username if c.user else "Unknown", c.content) for c in threads]
+    starts = export_starts(storyboard_id, db)
+    markers = [CommentMarker(marker_seconds(c, starts), c.user.username if c.user else "Unknown", c.content)
+               for c in threads]
+    markers.sort(key=lambda marker: marker.seconds)
     sequence_name = next((c.sequence_name for c in threads if c.sequence_name), None)
     content = comment_markers_fcpxml(storyboard.title, sequence_name, markers)
     filename = "".join(ch for ch in storyboard.title if ch.isalnum() or ch in " _-").replace(" ", "_")[:50] or "project"
