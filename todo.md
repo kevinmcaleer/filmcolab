@@ -239,10 +239,35 @@
 - [x] #443 Frame grab for a shot card or the thumbnail (thumbnail ideas #171 not built: frame downloads instead)
 - [ ] #440, #441, #442
 
+
+- [ ] #434, #435, #438, #439, #440, #441, #442, #443
+## Epic #464: Run a video from idea to distribution in FilmColab
+- [x] #454 Project documents: brief, research, outline and the rest as notes on the project
+- [x] #455 Creative direction and a decision log on each project
+- [x] #463 MCP tools for ideas, documents and creative direction
+- [x] #453 Ideas bank: keep, rate and rank ideas that are not projects yet
+- [x] #461 Import ideas and production folders from Obsidian
+- [x] #457 Review and fact-check findings on the script lines, with the verdict
+- [x] #458 Blog post and newsletter in the publish pack, with sponsor checks
+- [x] #459 Content calendar and a production schedule template
+- [ ] #456 Quick notes while building and filming
+- [ ] #460 An optional Build stage for maker videos
+- [ ] #462 Download a project as a folder of markdown notes
+## Epic #451: Slides for a video, exported to Keynote
+- [x] #445 Slides in a project: slide markdown and a Slides view
+- [x] #448 Download the slides as a Keynote file
+- [x] #447 Slide styles: save your transitions and builds once
+- [x] #446 Start the slides from the script
+- [x] #449 Show slide cues in the teleprompter, shoot list and Final Cut companion
+- [x] #450 Read and write a project's slides over MCP
+
+- [ ] #450 Read and write a project's slides over MCP
+
 ## Epic #56: Card order and positions
 - [x] #59 Card positions are scene-scoped on every write (delete, reorder, insert, move, update)
 - [ ] #59 item 6: card limit counts against the owner's plan, not the editor's (left for the collaborator work)
 
 ## Epic #510: Loose ends from 2025
+- [x] #22 Shot colours: eight pastels from the card menu or Edit shot
 - [x] #16 Shot length worked out from the words, with an optional length set by hand
 - [x] #27 Notes tab kept in the script as `// Notes` lines

@@ -1,0 +1,158 @@
+/* Script checks (issue #457): review notes and fact checks on the script */
+
+/* In the editor's highlight backdrop: colour only, so the text stays aligned */
+.editor-highlight .finding-mark {
+    padding: 0;
+    color: inherit;
+    background: var(--fc-color-warn-soft);
+    border-radius: var(--fc-radius-sm);
+}
+
+.editor-highlight .finding-mark.finding-high {
+    box-shadow: inset 0 -2px 0 var(--fc-color-danger);
+}
+
+.editor-highlight .finding-mark.finding-medium {
+    box-shadow: inset 0 -2px 0 var(--fc-color-warn);
+}
+
+.editor-highlight .finding-mark.finding-low {
+    box-shadow: inset 0 -2px 0 var(--fc-color-quiet-icon);
+}
+
+.editor-highlight .finding-mark.finding-fact {
+    box-shadow: inset 0 -2px 0 var(--fc-color-marker-standard);
+}
+
+.editor-highlight .finding-mark.active {
+    background: var(--fc-color-accent-soft);
+}
+
+.checks-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--fc-space-3) var(--fc-space-4);
+}
+
+.checks-summary {
+    margin: 0 0 var(--fc-space-2);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.checks-section-title {
+    margin: var(--fc-space-4) 0 var(--fc-space-2);
+    font-size: var(--fc-type-small-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+    color: var(--fc-color-muted);
+}
+
+.checks-item {
+    padding: var(--fc-space-2) var(--fc-space-3);
+    margin-bottom: var(--fc-space-2);
+    border: 1px solid var(--fc-color-line);
+    border-left: 3px solid var(--fc-color-warn);
+    border-radius: var(--fc-radius-sm);
+    cursor: pointer;
+}
+
+.checks-item.checks-high {
+    border-left-color: var(--fc-color-danger);
+}
+
+.checks-item.checks-low {
+    border-left-color: var(--fc-color-quiet-icon);
+}
+
+.checks-item.checks-fact {
+    border-left-color: var(--fc-color-marker-standard);
+}
+
+.checks-item.active {
+    background: var(--fc-color-accent-soft);
+}
+
+.checks-item.closed {
+    opacity: 0.7;
+}
+
+.checks-label,
+.checks-byline,
+.checks-source {
+    margin: 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+}
+
+.checks-status {
+    margin-left: var(--fc-space-1);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.checks-quote {
+    margin: var(--fc-space-1) 0;
+    padding-left: var(--fc-space-2);
+    border-left: 2px solid var(--fc-color-line);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.checks-finding,
+.checks-suggestion {
+    margin: var(--fc-space-1) 0;
+    font-size: var(--fc-type-small-size);
+}
+
+.checks-suggestion {
+    color: var(--fc-color-ok);
+}
+
+.checks-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-1);
+    margin-top: var(--fc-space-2);
+}
+
+.checks-impact {
+    padding: var(--fc-space-3);
+    margin-bottom: var(--fc-space-3);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-sm);
+}
+
+.checks-impact-verdict {
+    margin: 0;
+    font-size: var(--fc-type-panel-title-size);
+    font-weight: var(--fc-type-panel-title-weight);
+}
+
+.checks-verdict-ship {
+    color: var(--fc-color-ok);
+}
+
+.checks-verdict-revise {
+    color: var(--fc-color-warn);
+}
+
+.checks-impact-held {
+    margin: var(--fc-space-1) 0;
+    font-size: var(--fc-type-small-size);
+}
+
+.checks-dimensions {
+    margin: var(--fc-space-2) 0;
+    font-size: var(--fc-type-small-size);
+}
+
+.checks-dimensions li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--fc-space-2);
+    padding: var(--fc-space-1) 0;
+    border-bottom: 1px solid var(--fc-color-line);
+}
+
+.checks-weight {
+    color: var(--fc-color-muted);
+}

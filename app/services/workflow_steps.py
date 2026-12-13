@@ -22,8 +22,8 @@ OPEN_STATUSES = ("todo", "running", "waiting")
 FINISHED_STATUSES = ("done", "skipped")
 STEP_KINDS = ("human", "agent")
 AUTO_EVENTS = ("read_through", "all_shots_filmed", "fcpxml_exported", "video_linked",
-               "cut_uploaded", "cut_shared", "cut_notes_done")
-STEP_PAGES = ("project", "teleprompter", "shoot", "companion", "edit", "videos")
+               "cut_uploaded", "cut_shared", "cut_notes_done", "slides_exported")
+STEP_PAGES = ("project", "slides", "teleprompter", "shoot", "companion", "edit", "videos")
 # Edit steps that a cut ticks (issue #437); the client ones join a project once it has a review link
 CUT_EVENTS = ("cut_uploaded", "cut_shared", "cut_notes_done")
 CLIENT_EVENTS = ("cut_shared", "cut_notes_done")
@@ -141,6 +141,9 @@ def ensure_project_steps(storyboard: Storyboard, db: Session) -> List[ProjectSte
             db.add(_new_step(storyboard.id, position, step))
             position += 1
         db.flush()
+        from app.services.slide_decks import add_slides_step, get_deck, uses_slides
+        if uses_slides(storyboard) or get_deck(db, storyboard) is not None:
+            add_slides_step(db, storyboard)
         steps = _ordered_steps(storyboard.id, db)
     return add_cut_steps(storyboard, steps, db)
 
@@ -204,6 +207,10 @@ def check_auto_steps(storyboard: Storyboard, steps: List[ProjectStep], db: Sessi
         if db.query(ExportHistory.id).filter(ExportHistory.storyboard_id == storyboard.id,
                                              ExportHistory.export_type == "fcpxml").first():
             complete_auto_steps(storyboard.id, "fcpxml_exported", db)
+    if "slides_exported" in waiting:
+        if db.query(ExportHistory.id).filter(ExportHistory.storyboard_id == storyboard.id,
+                                             ExportHistory.export_type == "keynote").first():
+            complete_auto_steps(storyboard.id, "slides_exported", db)
 
 
 def newest_ready_cut(storyboard_id: int, db: Session) -> Optional[Cut]:

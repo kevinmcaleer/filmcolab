@@ -1,0 +1,204 @@
+/* Content calendar (issue #459) */
+
+.cal-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: var(--fc-space-3);
+    margin-bottom: var(--fc-space-4);
+}
+
+.cal-title {
+    margin: 0;
+    font-size: var(--fc-type-page-title-size);
+    font-weight: var(--fc-type-page-title-weight);
+}
+
+.cal-hint {
+    margin: var(--fc-space-1) 0 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.cal-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--fc-space-2);
+}
+
+.cal-month-nav {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-1);
+}
+
+.cal-month {
+    min-width: 9rem;
+    text-align: center;
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.cal-views {
+    flex-direction: row;
+}
+
+.cal-views .btn.active {
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-accent);
+}
+
+.cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border-top: 1px solid var(--fc-color-line);
+    border-left: 1px solid var(--fc-color-line);
+}
+
+.cal-day-name {
+    padding: var(--fc-space-1) var(--fc-space-2);
+    border-right: 1px solid var(--fc-color-line);
+    border-bottom: 1px solid var(--fc-color-line);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+}
+
+.cal-day {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fc-space-1);
+    min-height: 6.5rem;
+    min-width: 0;
+    padding: var(--fc-space-1);
+    border-right: 1px solid var(--fc-color-line);
+    border-bottom: 1px solid var(--fc-color-line);
+    background: var(--fc-color-bar);
+}
+
+.cal-day.other-month {
+    background: var(--fc-color-rail);
+}
+
+.cal-day.other-month .cal-day-number {
+    color: var(--fc-color-quiet-icon);
+}
+
+.cal-day.empty-slot {
+    background: var(--fc-color-warn-soft);
+}
+
+.cal-day.today .cal-day-number {
+    color: var(--fc-color-on-accent);
+    background: var(--fc-color-accent);
+    border-radius: var(--fc-radius-pill);
+}
+
+.cal-day-number {
+    align-self: flex-start;
+    padding: 0 var(--fc-space-1);
+    font-size: var(--fc-type-small-size);
+}
+
+.cal-chip {
+    display: block;
+    overflow: hidden;
+    padding: 0 var(--fc-space-1);
+    border: 0;
+    border-radius: var(--fc-radius-sm);
+    font-size: var(--fc-type-micro-size);
+    text-align: left;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cal-publish {
+    background: var(--fc-color-accent);
+    color: var(--fc-color-on-accent);
+}
+
+.cal-publish.late {
+    background: var(--fc-color-danger);
+}
+
+.cal-embargo {
+    background: var(--fc-color-stage);
+    color: var(--fc-color-ink);
+}
+
+.cal-idea {
+    border: 1px dashed var(--fc-color-accent);
+    color: var(--fc-color-accent);
+}
+
+.cal-slot {
+    background: transparent;
+    color: var(--fc-color-warn-ink);
+}
+
+.cal-list {
+    border-top: 1px solid var(--fc-color-line);
+}
+
+.cal-row {
+    display: grid;
+    grid-template-columns: 11rem 1fr auto;
+    gap: var(--fc-space-3);
+    align-items: start;
+    padding: var(--fc-space-3) 0;
+    border-bottom: 1px solid var(--fc-color-line);
+}
+
+.cal-row-slot {
+    color: var(--fc-color-warn-ink);
+}
+
+.cal-row-when {
+    font-weight: var(--fc-type-ui-strong-weight);
+    font-size: var(--fc-type-small-size);
+}
+
+.cal-row-title {
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.cal-row-stage,
+.cal-due,
+.cal-row-embargo,
+.cal-row-dues {
+    display: block;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.cal-due.late {
+    color: var(--fc-color-danger);
+}
+
+.cal-row-tools {
+    display: flex;
+    gap: var(--fc-space-2);
+}
+
+.cal-schedule-stages {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--fc-space-2) var(--fc-space-3);
+    margin: var(--fc-space-3) 0;
+}
+
+@media (max-width: 767.98px) {
+    .cal-day {
+        min-height: 4rem;
+    }
+
+    .cal-chip {
+        padding: 0;
+    }
+
+    .cal-row {
+        grid-template-columns: 1fr;
+        gap: var(--fc-space-1);
+    }
+}
