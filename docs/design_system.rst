@@ -340,6 +340,12 @@ Scenes and shot cards
   and the screen, text and badge layers. A new drawing needs a function in
   ``THUMBNAIL_ART``, a name in ``THUMBNAIL_ART_NAMES`` and only ``th-*``
   classes for colour.
+  The layer editor (``thumbnail_editor.js``) lists a shot's layers in the
+  Edit shot dialog. Layers set there are saved in
+  ``placeholder_config.layers`` (``hidden`` layers included) and win over
+  the automatic picture; ``thumbnailLayerWith`` turns a choice (framing,
+  side, size) into the numbers a drawing takes. A new drawing appears in
+  the editor's pickers by itself.
 - **Card actions.** Edit, Edit thumbnail and Delete are in a "..." menu. It
   and the section's "..." show when the card or section is pointed at or has
   the keyboard focus, and always where nothing can hover (``@media (hover:

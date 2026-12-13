@@ -821,9 +821,9 @@ function matchShotTypeSelect(select, cameraDirection) {
     select.value = type ? (type.example_directions[0] || type.id) : '';
 }
 
-// The preview follows the camera direction until the card has its own thumbnail
+// The preview follows the shot's fields until the card has its own thumbnail
 function updateThumbnailPreview() {
-    refreshThumbnailPreview();
+    onThumbnailShotInput();
 }
 
 // Wire up shot type dropdown <-> camera direction sync

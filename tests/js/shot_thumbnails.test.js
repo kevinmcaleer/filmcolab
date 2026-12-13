@@ -9,6 +9,7 @@ const {
     THUMBNAIL_SLOTS, THUMBNAIL_ART, thumbnailLayersForKind, thumbnailLayersFromConfig,
     shotThumbnailLayers, thumbnailSvg, shotThumbnailSvg, composeThumbnailLayers, thumbnailShotFacts, thumbnailPropsIn, THUMBNAIL_PROP_WORDS,
     THUMBNAIL_ART_NAMES, thumbnailArtList,
+    thumbnailEditorLayers, thumbnailShownLayers, thumbnailLayerWith, thumbnailLayerChoices, thumbnailLayerName, thumbnailSwatchLayers, thumbnailLegacyFields,
 } = require('../../app/static/js/shot_thumbnails.js');
 const { loadStoryboardPage } = require('./storyboard_page');
 const COMPOSED = require('../fixtures/shot_thumbnails.json');
@@ -280,5 +281,85 @@ describe('thumbnails on the project page', () => {
         assert.ok(card.closest('.scene-colour-1'));
         assert.equal(doc.querySelector('.shot-card img'), null);
         assert.equal(doc.querySelector('.filmstrip-shot[data-card-id="3"] .th-layer-screen').dataset.art, 'window');
+    });
+});
+
+describe('layers set by hand (issue 378)', () => {
+    global.SHOT_KIND_LABELS = SHOT_KIND_LABELS;
+
+    test('a card with layers draws those, without the hidden ones', () => {
+        const card = { id: 4, camera_direction: 'TALKING HEAD', placeholder_config: { framing: 'medium', layers: [
+            { slot: 'setting', art: 'outdoors' }, { slot: 'subject', art: 'presenter', hidden: true }, { slot: 'props', art: 'robot' },
+        ] } };
+        assert.deepEqual(shotThumbnailLayers(card).map(l => l.art), ['outdoors', 'robot']);
+        const svg = parse(shotThumbnailSvg(card));
+        assert.equal(svg.querySelector('.th-layer-subject'), null);
+        assert.equal(svg.querySelector('.th-layer-props').dataset.art, 'robot');
+    });
+
+    test('an empty list of layers is an empty picture, not the old settings', () => {
+        assert.deepEqual(shotThumbnailLayers({ placeholder_config: { people: 3, layers: [] } }), []);
+    });
+
+    test('text that is the title follows the title and stays off the card', () => {
+        const layers = thumbnailEditorLayers([{ slot: 'setting', art: 'bench' }, { slot: 'text', art: 'lower_third', text: 'Old name' }], { title: 'Old name' });
+        assert.equal(layers.find(l => l.slot === 'text').from_title, true);
+        const card = { title: 'New name', placeholder_config: { layers } };
+        assert.equal(shotThumbnailLayers(card).find(l => l.slot === 'text').text, 'New name');
+        assert.equal(shotThumbnailLayers(card, { title: false }).find(l => l.slot === 'text'), undefined);
+        // Text from an "// On screen:" line is not the title, so it shows on the card too
+        const cued = thumbnailEditorLayers([{ slot: 'text', art: 'lower_third', text: 'Step 1' }], { title: 'Old name' });
+        assert.equal(cued.find(l => l.slot === 'text').from_title, undefined);
+        assert.equal(thumbnailShownLayers(cued, { title: 'Old name' }, { title: false }).length, 2);
+    });
+
+    test('the editor adds what is missing, switched off', () => {
+        const layers = thumbnailEditorLayers([{ slot: 'props', art: 'robot' }], { camera_direction: 'B-ROLL' });
+        assert.deepEqual(layers.map(l => [l.slot, Boolean(l.hidden)]), [['setting', false], ['props', false], ['text', true], ['subject', true], ['badge', true]]);
+        assert.equal(layers.find(l => l.slot === 'badge').text, 'B-roll');
+        assert.equal(thumbnailLayerName(layers.find(l => l.slot === 'text')), 'No text');
+        // What it was given is not changed
+        assert.equal(thumbnailEditorLayers([{ slot: 'setting', art: 'room' }], {}).length, 4);
+    });
+
+    test('framing, side and people set where a person stands', () => {
+        const seeded = { slot: 'subject', art: 'presenter', x: 196, scale: 1.05 };
+        assert.deepEqual(thumbnailLayerChoices(seeded), { framing: 'close', side: 'right', count: 1 });
+        assert.deepEqual(thumbnailLayerWith(seeded, { framing: 'very_close' }), { slot: 'subject', art: 'presenter', framing: 'very_close', scale: 1.5, y: 196, side: 'right', x: 210 });
+        assert.deepEqual(thumbnailLayerWith(seeded, { side: 'left' }).x, 110);
+        // Several people spread across the frame
+        const three = thumbnailLayerWith(seeded, { count: 3 });
+        assert.equal(three.count, 3);
+        assert.equal(three.x, undefined);
+        // A swap keeps the framing where the new drawing has one, and drops it where it has none
+        assert.equal(thumbnailLayerWith(seeded, { art: 'figure' }).scale, 0.8);
+        assert.deepEqual(thumbnailLayerWith(seeded, { art: 'hands' }), { slot: 'subject', art: 'hands' });
+    });
+
+    test('size and side place a prop; a top-down shot keeps it on the mat', () => {
+        const prop = thumbnailLayerWith({ slot: 'props', art: 'servo' }, { size: 'small', side: 'left' });
+        assert.deepEqual(prop, { slot: 'props', art: 'servo', size: 'small', side: 'left', scale: 0.42, x: 70, y: 150 });
+        assert.deepEqual(thumbnailLayerChoices({ slot: 'props', art: 'servo', x: 226, y: 126, scale: 0.62 }), { size: 'medium', side: 'right' });
+        assert.equal(thumbnailLayerWith(prop, { size: 'medium' }, { topDown: true }).y, 88);
+        assert.equal(thumbnailLayerWith(prop, { size: 'large' }).y, undefined);
+        // A bench of things fills the frame as it is
+        assert.deepEqual(thumbnailLayerWith(prop, { art: 'objects' }), { slot: 'props', art: 'objects' });
+    });
+
+    test('a swatch shows a layer alone and centred, even when it is hidden', () => {
+        assert.deepEqual(thumbnailSwatchLayers({ slot: 'props', art: 'pico', x: 70, y: 150, scale: 0.42, hidden: true }),
+            [{ slot: 'setting', art: 'plain' }, { slot: 'props', art: 'pico', hidden: false }]);
+        assert.deepEqual(thumbnailSwatchLayers({ slot: 'setting', art: 'bench' }), [{ slot: 'setting', art: 'bench', hidden: false }]);
+    });
+
+    test('the old settings are worked out from the layers, for the Final Cut still', () => {
+        assert.deepEqual(thumbnailLegacyFields([
+            { slot: 'setting', art: 'outdoors' }, { slot: 'subject', art: 'presenter', count: 2, scale: 0.85 },
+            { slot: 'text', art: 'lower_third', text: ' Hello ' }, { slot: 'badge', art: 'move', kind: 'pan' },
+        ]), { framing: 'medium', people: 2, background: 'exterior', sky: true, angle: 'eye_level', move: 'pan', label: 'Hello' });
+        assert.deepEqual(thumbnailLegacyFields([{ slot: 'setting', art: 'mat' }, { slot: 'subject', art: 'hands' }, { slot: 'subject', art: 'presenter', hidden: true }]),
+            { framing: 'pov', people: 0, background: 'interior', sky: false, angle: 'aerial', move: 'none', label: null });
+        // "track" has no still of its own
+        assert.equal(thumbnailLegacyFields([{ slot: 'badge', art: 'move', kind: 'track' }]).move, 'none');
     });
 });

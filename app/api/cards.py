@@ -33,8 +33,14 @@ logger = logging.getLogger(__name__)
 
 
 def dump_placeholder_config(config):
-    """A PlaceholderConfig as stored in cards.placeholder_config (None stays None)."""
-    return config.model_dump() if config is not None else None
+    """A card's thumbnail as stored in cards.placeholder_config (None stays None)."""
+    if config is None:
+        return None
+    data = config.model_dump(exclude={"layers"})
+    layers = getattr(config, "layers", None)
+    if layers is not None:
+        data["layers"] = [layer.model_dump(exclude_none=True) for layer in layers]
+    return data
 
 router = APIRouter(prefix="/storyboards/{storyboard_id}/cards", tags=["cards"])
 
