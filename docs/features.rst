@@ -201,6 +201,24 @@ Parts list`` are one-line cues: they stay with the shot, show on the shoot list
 and in the clip's note in Final Cut, and are left out of the teleprompter and
 the timing like other ``//`` lines.
 
+Your own picture on a shot
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A shot can show a real picture in place of the drawing: a screenshot of the
+code, a photo of the bench, a render or a sketch. Three ways to add one:
+
+* **Paste**: copy a screenshot, point at a shot card (or click it) and paste.
+* **Drop**: drag a picture file onto a shot card.
+* **Choose**: in **Edit thumbnail**, press **Use your own picture**. On a
+  phone this offers the camera. A picture pasted while the shot's editor is
+  open goes on that shot when you save.
+
+JPEG, PNG, WebP and GIF pictures up to 15 MB are taken. They are turned the
+right way up and made smaller (1920 pixels on the long edge) before they are
+kept. **Remove picture** or **Reset to automatic** brings the drawing back.
+Everyone who can see the project sees the picture; only editors can change it.
+The picture is also the still for that shot in the Final Cut export.
+
 Characters from the script
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
