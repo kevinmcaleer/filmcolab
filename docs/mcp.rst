@@ -127,6 +127,18 @@ Tools
        on the workflow map as done by the token's name
    * - ``set_shot_status``
      - Mark a shot ``planned``, ``filmed`` or ``edited``, with a note
+   * - ``get_creative_direction``
+     - Read first: the video's creative direction with the channel profile's
+       defaults filled in, which fields are locked, and the decision log
+   * - ``update_creative_direction``, ``add_decision``
+     - Fill in fields that are not locked (a locked one is refused), and add
+       a row to the decision log credited to the token's name
+   * - ``list_documents``, ``read_document``
+     - The video's documents (brief, research, outline, hook, fact check,
+       blog post and the rest) with one line summaries, and one by kind or id
+   * - ``write_document``, ``add_note``
+     - Save the whole document of a kind (earlier text stays in its history)
+       and finish the workflow step of the same key; or add a free-form note
    * - ``get_channel_learnings``
      - What the channel's published videos say so far: best and weakest
        formats, lengths and hook styles with sample sizes, and the top videos,
@@ -162,6 +174,68 @@ A sample prompt that walks a video through the stages:
    update_step "finish_script" to waiting, so I know it is my turn. When I say
    I have filmed a shot, call set_shot_status with filmed and my note. When
    every shot is filmed, set_stage to edit.
+
+Running your video pipeline into FilmColab
+------------------------------------------
+
+A pipeline of agents that wrote numbered notes into an Obsidian production
+folder can write into a project instead (epic #464). Each stage's note is a
+document of a kind, and the ``00 Creative Direction`` note is the project's
+creative direction:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 30 35
+
+   * - Vault note
+     - Document kind
+     - Workflow step finished
+   * - 00 Creative Direction
+     - ``get_creative_direction``, ``update_creative_direction``, ``add_decision``
+     -
+   * - 01 Script
+     - the script: ``get_script``, ``set_script``
+     -
+   * - 02 Shot List, 03 Graphics, 05 Build Log
+     - ``shot_list``, ``graphics``, ``build_log``
+     -
+   * - 04 Research, 08 Outline
+     - ``research``, ``outline``
+     - research, outline
+   * - 06 Talking Points, 07 Brief, 09 Hook, 10 Thumbnail
+     - ``talking_points``, ``brief``, ``hook``, ``thumbnail``
+     -
+   * - 11 Script Review, 12 Fact Check, 13 Impact Score
+     - ``script_review``, ``fact_check``, ``impact_score``
+     -
+   * - 14 YouTube Description, 15 Blog Post, 16 Social Posts, 17 Newsletter
+     - ``description``, ``blog_post``, ``social_posts``, ``newsletter``
+     - description, blog_post, social_posts, newsletter
+
+Make an API token named after the pipeline (for example *Claude pipeline*):
+documents and decisions it writes show that name, marked as your assistant.
+A version of the pipeline prompt that targets FilmColab in place of vault paths:
+
+.. code-block:: text
+
+   Use FilmColab for this video, not files on disk. The project is storyboard
+   <id>; if there is none yet, create_storyboard with the working title.
+
+   Before every stage, call get_creative_direction and honour it. Locked fields
+   are my decisions: never contradict them. When a stage settles something,
+   call add_decision with what and why. Use update_creative_direction for the
+   title shortlist, pillar, audience, hook and thumbnail concept you propose.
+
+   Run the stages in order. Each one reads what it needs with read_document
+   (and get_script) and saves its whole output with write_document:
+   1. brief, 2. talking_points, 3. research, 4. outline, 5. hook,
+   6. thumbnail, 7. the script with set_script, 8. script_review,
+   9. fact_check, 10. a revision of the script with set_script,
+   11. impact_score, then if the verdict is SHIP: 12. blog_post,
+   13. description, 14. social_posts, 15. newsletter.
+   If the impact score says REVISE, stop after it and tell me why.
+   Mark a stage's document done only when it is final. Report progress with
+   update_step and set_stage as you go.
 
 Learning from published videos
 ------------------------------

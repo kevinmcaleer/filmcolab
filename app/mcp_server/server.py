@@ -42,12 +42,34 @@ script, storyboard, rehearse, shoot, edit, publish and learn. Report your
 progress: set_stage when the video moves on, list_steps then update_step to
 start, finish or skip a step (with a link to what you made and a note), and
 set_shot_status as shots are filmed and edited. Steps you finish are credited
-to your API token's name on the workflow map."""
+to your API token's name on the workflow map.
+
+Before writing anything for a video, call get_creative_direction and honour
+it: locked fields are the creator's decisions and cannot be changed by you.
+When you settle something (a title, a hook, a cut), add_decision logs it.
+Each pipeline stage's output is a project document: write_document with its
+kind (brief, talking_points, research, outline, hook, thumbnail,
+script_review, fact_check, impact_score, shot_list, graphics, build_log,
+script_notes, blog_post, description, social_posts, newsletter) saves the
+whole markdown as that document, keeping the earlier text as a version, and
+finishes the workflow step of the same key when there is one. Read earlier
+stages with read_document instead of asking for files on disk."""
 
 
 def _fields(**values) -> Dict[str, Any]:
     """Only the values that were given."""
     return {key: value for key, value in values.items() if value is not None}
+
+
+async def _finish_step(api: FilmColabAPI, storyboard_id: int, key: str, document_id: int) -> bool:
+    """Mark the workflow step with this key done, linking to the document; False when there is no such step."""
+    steps = (await api.get(f"/storyboards/{storyboard_id}/steps", include_hidden="true"))["steps"]
+    step = next((item for item in steps if item["key"] == key), None)
+    if step is None:
+        return False
+    await api.put(f"/storyboards/{storyboard_id}/steps/{step['id']}", {
+        "status": "done", "output_url": f"/storyboards/{storyboard_id}/documents#doc-{document_id}"})
+    return True
 
 
 def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServer:
@@ -102,6 +124,89 @@ def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServe
             title=title, description=description, notes=notes, video_format=video_format, series=series,
             tags=tags, target_seconds=target_seconds, hook_style=hook_style,
             target_publish_date=target_publish_date))
+
+    # ---- creative direction and project documents (issues #455, #454, #463) ----
+
+    @server.tool()
+    async def get_creative_direction(ctx: Context, storyboard_id: int) -> dict:
+        """
+        Read this first. The video's creative direction (working title, A/B
+        title, shortlist, pillar, audience, tone, mention limits, hook,
+        thumbnail concept, notes) with the channel profile's defaults filled
+        in, which fields are locked, and the decision log.
+        """
+        return await api_for(ctx).get(f"/storyboards/{storyboard_id}/direction/context")
+
+    @server.tool()
+    async def update_creative_direction(ctx: Context, storyboard_id: int, working_title: Optional[str] = None,
+                                        ab_title: Optional[str] = None, title_shortlist: Optional[List[str]] = None,
+                                        pillar: Optional[str] = None, audience: Optional[str] = None,
+                                        tone: Optional[str] = None, mention_limits: Optional[str] = None,
+                                        hook: Optional[str] = None, thumbnail: Optional[str] = None,
+                                        notes: Optional[str] = None) -> dict:
+        """
+        Fill in or change creative direction fields that are not locked;
+        omitted fields are kept. Changing a locked field is refused: suggest
+        it with add_decision instead. Choosing a hook or thumbnail is logged.
+        """
+        body = await api_for(ctx).put(f"/storyboards/{storyboard_id}/direction", _fields(
+            working_title=working_title, ab_title=ab_title, title_shortlist=title_shortlist, pillar=pillar,
+            audience=audience, tone=tone, mention_limits=mention_limits, hook=hook, thumbnail=thumbnail,
+            notes=notes))
+        return {"fields": body["fields"], "locked": body["locked"]}
+
+    @server.tool()
+    async def add_decision(ctx: Context, storyboard_id: int, decision: str, why: Optional[str] = None) -> dict:
+        """Add a row to the video's decision log: what was decided and why, credited to your token's name."""
+        return await api_for(ctx).post(f"/storyboards/{storyboard_id}/direction/decisions",
+                                       _fields(decision=decision, why=why))
+
+    @server.tool()
+    async def list_documents(ctx: Context, storyboard_id: int) -> dict:
+        """
+        The video's documents in pipeline order, each with its kind, title,
+        status (draft or done), a one line summary and who wrote it last, and
+        every kind a document can be.
+        """
+        body = await api_for(ctx).get(f"/storyboards/{storyboard_id}/documents")
+        return {"documents": body["documents"], "kinds": [kind["key"] for kind in body["kinds"]]}
+
+    @server.tool()
+    async def read_document(ctx: Context, storyboard_id: int, kind: Optional[str] = None,
+                            document_id: Optional[int] = None) -> dict:
+        """A document's markdown, by its kind (such as "brief" or "fact_check") or its id from list_documents."""
+        api = api_for(ctx)
+        if document_id is not None:
+            return await api.get(f"/storyboards/{storyboard_id}/documents/{document_id}")
+        if not kind:
+            raise ToolError("Give a kind (such as brief) or a document_id from list_documents.")
+        return await api.get(f"/storyboards/{storyboard_id}/documents/kind/{kind}")
+
+    @server.tool()
+    async def write_document(ctx: Context, storyboard_id: int, kind: str, markdown: str,
+                             title: Optional[str] = None, done: bool = False, finish_step: bool = True) -> dict:
+        """
+        Save the whole document of a kind, making it if the video has none.
+        The text it replaces stays in the document's history. done marks it
+        finished. With finish_step, the workflow step of the same key
+        (research, outline, description, blog_post, social_posts, newsletter)
+        is marked done with a link to the document. For a free-form note use
+        add_note.
+        """
+        api = api_for(ctx)
+        document = await api.put(f"/storyboards/{storyboard_id}/documents/kind/{kind}", _fields(
+            markdown=markdown, title=title, status="done" if done else None))
+        result = {key: document[key] for key in ("id", "kind", "title", "status", "words", "versions")}
+        if finish_step:
+            result["step_finished"] = await _finish_step(api, storyboard_id, kind, document["id"])
+        return result
+
+    @server.tool()
+    async def add_note(ctx: Context, storyboard_id: int, title: str, markdown: str) -> dict:
+        """Add a free-form note to the video's documents."""
+        document = await api_for(ctx).post(f"/storyboards/{storyboard_id}/documents",
+                                           {"kind": "note", "title": title, "markdown": markdown})
+        return {key: document[key] for key in ("id", "kind", "title", "status")}
 
     # ---- workflow: stage, steps, shot status (issue #200) ----
 

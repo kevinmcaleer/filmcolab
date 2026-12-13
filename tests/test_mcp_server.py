@@ -359,3 +359,51 @@ class TestHelpers:
         monkeypatch.setenv("FILMCOLAB_EXPORT_DIR", str(tmp_path))
         entry.main()
         assert seen["transport"] == "stdio"
+
+
+class TestDocumentAndDirectionTools:
+    """Issues #454, #455, #463: the pipeline writes into the project, not into files."""
+
+    def test_a_pipeline_run_leaves_every_stage_on_the_project(self, token, storyboard, client, auth_headers):
+        sid = storyboard["id"]
+        direction = call(token, "get_creative_direction", storyboard_id=sid)
+        assert list(direction)[0] == "creative_direction" and direction["locked"] == []
+        stages = ["brief", "talking_points", "research", "outline", "hook", "thumbnail", "script_review",
+                  "fact_check", "impact_score", "blog_post", "description", "social_posts", "newsletter"]
+        for kind in stages:
+            written = call(token, "write_document", storyboard_id=sid, kind=kind, markdown=f"# {kind}\n\nText.")
+            assert written["kind"] == kind
+        listed = call(token, "list_documents", storyboard_id=sid)
+        assert {doc["kind"] for doc in listed["documents"]} == set(stages)
+        assert all(doc["updated_source"] == "assistant" for doc in listed["documents"])
+        steps = {step["key"]: step for step in call(token, "list_steps", storyboard_id=sid)["steps"]}
+        assert steps["research"]["status"] == "done" and steps["research"]["done_by"] == "MCP"
+        assert "/documents#doc-" in steps["newsletter"]["output_url"]
+
+    def test_rewrite_keeps_history_and_reads_back(self, token, storyboard):
+        sid = storyboard["id"]
+        first = call(token, "write_document", storyboard_id=sid, kind="brief", markdown="v1", finish_step=False)
+        assert "step_finished" not in first
+        second = call(token, "write_document", storyboard_id=sid, kind="brief", markdown="v2", done=True,
+                      title="Brief - Grover")
+        assert second["step_finished"] is False and second["status"] == "done"
+        assert call(token, "read_document", storyboard_id=sid, kind="brief")["markdown"] == "v2"
+        assert call(token, "read_document", storyboard_id=sid, document_id=first["id"])["title"] == "Brief - Grover"
+        note = call(token, "add_note", storyboard_id=sid, title="Ideas", markdown="More")
+        assert note["kind"] == "note"
+        assert "Give a kind" in call_error(token, "read_document", storyboard_id=sid)
+        assert "Unknown kind" in call_error(token, "write_document", storyboard_id=sid, kind="poem", markdown="x")
+
+    def test_locked_fields_hold_against_the_assistant(self, token, storyboard, client, auth_headers):
+        sid = storyboard["id"]
+        client.put(f"/api/storyboards/{sid}/direction", json={"working_title": "Mine", "lock": ["working_title"]},
+                   headers=auth_headers)
+        filled = call(token, "update_creative_direction", storyboard_id=sid, hook="Map first", audience="Makers")
+        assert filled["fields"]["hook"] == "Map first" and filled["locked"] == ["working_title"]
+        message = call_error(token, "update_creative_direction", storyboard_id=sid, working_title="Theirs")
+        assert "409" in message and "working title" in message
+        row = call(token, "add_decision", storyboard_id=sid, decision="Try title B", why="Shorter")
+        assert row["decided_by"] == "MCP"
+        context = call(token, "get_creative_direction", storyboard_id=sid)
+        assert context["creative_direction"]["working_title"] == "Mine"
+        assert [d["decision"] for d in context["decisions"]][-1] == "Try title B"

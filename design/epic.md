@@ -2934,3 +2934,22 @@ every agent and assistant reads first (in the vault it was the
   each field saves when you leave it, with a lock beside it, then the log and
   an Add decision row. A locked working title shows on the workflow board tile
   (`working_title` in the project list, `add_working_titles`).
+
+## MCP tools for documents and creative direction (issue #463, epic #464)
+
+So the Claude Code pipeline that wrote into the Obsidian vault writes into
+FilmColab. Tools on the MCP server (`app/mcp_server/server.py`), each a thin
+call to the REST API with the caller's token, so the web app's role checks
+apply and writes are credited to the token's name as "your assistant":
+
+- `get_creative_direction` (the agent context: direction first, locked
+  fields, channel profile, log), `update_creative_direction` (unlocked fields
+  only; a locked one comes back as the 409), `add_decision`.
+- `list_documents`, `read_document` (by kind or id), `write_document` (whole
+  document of a kind; with `finish_step`, the workflow step of the same key is
+  marked done and linked to `/storyboards/{id}/documents#doc-{n}`), `add_note`.
+- The server's instructions tell agents to read the creative direction first
+  and to keep stage outputs as documents, not files.
+- `docs/mcp.rst` maps each vault note to its kind and gives a pipeline prompt
+  that targets these tools. Ideas, findings and the impact verdict get their
+  own tools with their features (#453, #457).
