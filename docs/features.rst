@@ -794,11 +794,16 @@ back to the estimate. Clients on a review link don't see scene names.
 Placeholder Images
 ------------------
 
-Generate grey outline placeholder images for storyboard cards, similar to the
-Final Cut Pro placeholder generator. Provides visual reference for shot
-composition before actual footage is available.
+Every shot card has a picture of what the shot will look like, before any
+footage exists. The page draws it in layers: a setting (a studio, a room, a
+workbench, a cutting mat, outdoors or a screen), then the subject (a
+presenter, people or hands), props, what is on a screen, on-screen text and a
+badge. The picture takes its section's colour, follows the light and dark
+themes and stays sharp at any size. A talking head, a screen recording,
+B-roll and a top-down shot each look different, and so does each film
+framing.
 
-Each card can carry its own placeholder settings, drawn in layers:
+Each card can carry its own settings, which choose the layers:
 
 - **Framing**: wide, medium, medium close-up, close-up, extreme close-up,
   two shot, over the shoulder, point of view
@@ -806,11 +811,13 @@ Each card can carry its own placeholder settings, drawn in layers:
 - **Background**: interior, exterior, studio or none, with an optional sky
 - **Camera**: eye level, high, low or aerial angle, and a pan, tilt, dolly
   or zoom arrow
-- **Orientation**: landscape 16:9, portrait 9:16 or square
-- **Label**: a text overlay of up to 60 characters
+- **Orientation**: landscape 16:9, portrait 9:16 or square (the Final Cut
+  Pro still only; a card's picture is always 16:9)
+- **Label**: a text overlay of up to 60 characters, drawn as a lower third
 
 Cards without their own settings use the picture for their camera
-direction. The Final Cut Pro export uses each card's own image.
+direction. The Final Cut Pro export carries a grey still for each card,
+drawn on the server from the same settings.
 
 To change a card's thumbnail, hover over the preview in the card details
 dialog and click **Edit** (or use the picture button on a shot card). A panel
