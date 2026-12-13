@@ -664,7 +664,8 @@ Full-featured teleprompter mode for reading dialogue during filming:
 - The playhead (the outlined picture in the filmstrip, a highlighted row in
   the markdown editor and the current shot in the storyboard) works with or without the
   teleprompter open
-- Click a line in the markdown editor, or a picture in the filmstrip, to move
+- Click a line in the markdown editor, a shot card, or a picture in the
+  filmstrip (the script scrolls to that shot's own line), to move
   the playhead and any open teleprompter to that line, which lands on the
   reading guide of every teleprompter
 - A teleprompter opened after a line was picked shows the same shot and line

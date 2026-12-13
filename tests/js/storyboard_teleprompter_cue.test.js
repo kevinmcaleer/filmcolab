@@ -275,3 +275,71 @@ describe('syncing a pasted script keeps shots in order', () => {
         assert.deepEqual(scenes[0].shots.map(s => s.title), ['WIDE SHOT', 'CLOSE UP']);
     });
 });
+
+describe('clicking a shot shows it in the script', () => {
+    // Three shots named by the same "! SHOT" line, and two sections with one name
+    const SHOTS = ['### PROBLEMS', '', '! SHOT', 'First.', '', '! SHOT', 'Second.', '', '### PROBLEMS', '', '! SHOT', 'Third.'].join('\n');
+    let window, doc, editor;
+    const selectedLine = () => editor.value.slice(0, editor.selectionStart).split('\n').length - 1;
+    beforeEach(async () => {
+        ({ window } = await loadStoryboardPage());
+        doc = window.document;
+        window.matchMedia = (query) => ({ matches: false, media: query });
+        window.Element.prototype.scrollIntoView = function () {};
+        window.eval(`
+            scenes = [
+                { id: 1, card_type: 'scene', title: 'PROBLEMS', shots: [
+                    { id: 2, card_type: 'shot', title: 'SHOT', camera_direction: 'SHOT', parent_card_id: 1, markdown_content: 'First.' },
+                    { id: 3, card_type: 'shot', title: 'SHOT', camera_direction: 'SHOT', parent_card_id: 1, markdown_content: 'Second.' },
+                ] },
+                { id: 4, card_type: 'scene', title: 'PROBLEMS', shots: [
+                    { id: 5, card_type: 'shot', title: 'SHOT', camera_direction: 'SHOT', parent_card_id: 4, markdown_content: 'Third.' },
+                ] },
+            ];
+            cards = flattenScenes(scenes);
+        `);
+        editor = doc.getElementById('markdown-editor');
+        editor.value = SHOTS;
+        window.renderSwimlanes();
+        window.renderFilmstrip();
+    });
+
+    test('a click on a shot card moves the highlight to that shot and selects its own line', () => {
+        doc.querySelector('.shot-card[data-card-id="5"] .shot-card-title').click();
+        assert.deepEqual({ ...window.eval('playheadCue') }, { card_id: 5, line: -1 });
+        // The third "! SHOT", not the first one that says the same
+        assert.equal(selectedLine(), 10);
+        assert.equal(doc.querySelector('.shot-card.playhead-current').dataset.cardId, '5');
+
+        doc.querySelector('.shot-card[data-card-id="3"] .shot-card-title').click();
+        assert.equal(window.eval('playheadCue').card_id, 3);
+        assert.equal(selectedLine(), 5);
+    });
+
+    test('a click on a filmstrip picture does the same', () => {
+        doc.querySelector('.filmstrip-shot[data-card-id="5"]').click();
+        assert.equal(window.eval('playheadCue').card_id, 5);
+        assert.equal(selectedLine(), 10);
+        doc.querySelector('.filmstrip-shot[data-card-id="2"]').click();
+        assert.equal(selectedLine(), 2);
+    });
+
+    test('a second click on the same shot still goes back to its line', () => {
+        doc.querySelector('.filmstrip-shot[data-card-id="5"]').click();
+        editor.setSelectionRange(0, 0);
+        doc.querySelector('.filmstrip-shot[data-card-id="5"]').click();
+        assert.equal(selectedLine(), 10);
+    });
+
+    test('a section with the same name as another goes to its own heading', () => {
+        doc.querySelector('.scene-group[data-scene-id="4"] .scene-marker-line, .scene-marker[data-scene-id="4"] .scene-marker-line').click();
+        assert.equal(window.eval('playheadCue').card_id, 4);
+        assert.equal(selectedLine(), 8);
+    });
+
+    test('the card\'s menu does not move the highlight', () => {
+        doc.querySelector('.shot-card[data-card-id="5"] .shot-card-menu-button').click();
+        assert.notEqual(window.eval('playheadCue')?.card_id, 5);
+    });
+});
+
