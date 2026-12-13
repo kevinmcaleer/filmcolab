@@ -20,9 +20,44 @@
     gap: var(--fc-space-8);
 }
 
-.projects-header-actions .form-check {
-    margin: 0;
-    font-size: var(--fc-type-ui-size);
+/* Find a project: a search glass, the field, and the key that reaches it */
+.project-find {
+    position: relative;
+    flex: 1 1 240px;
+    max-width: 480px;
+    margin-right: auto;
+}
+
+.project-find .bi-search {
+    position: absolute;
+    top: 50%;
+    left: var(--fc-space-4);
+    transform: translateY(-50%);
+    color: var(--fc-color-muted);
+    pointer-events: none;
+}
+
+.project-find .form-control {
+    padding-left: calc(var(--fc-space-4) * 2 + 1em);
+    padding-right: calc(var(--fc-space-4) * 2 + 1.5em);
+}
+
+.project-find-key {
+    position: absolute;
+    top: 50%;
+    right: var(--fc-space-4);
+    transform: translateY(-50%);
+    padding: 0 var(--fc-space-3);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-sm);
+    background: transparent;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+    pointer-events: none;
+}
+
+.project-find .form-control:focus ~ .project-find-key {
+    display: none;
 }
 
 /* The plan is full: says why New project is off and where to upgrade */
@@ -85,19 +120,6 @@
     margin: 0 0 var(--fc-space-6);
     font-size: var(--fc-type-panel-title-size);
     font-weight: var(--fc-type-ui-strong-weight);
-}
-
-/* Format, series and tag filters above the tiles */
-.project-filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--fc-space-4);
-    margin-bottom: var(--fc-space-6);
-}
-
-.project-filters .form-select {
-    width: auto;
-    max-width: 220px;
 }
 
 .project-grid {

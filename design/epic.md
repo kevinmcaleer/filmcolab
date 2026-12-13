@@ -2629,3 +2629,21 @@ no id, so its field is found by place: which scene, and which shot in it.
 - Leaving the field saves the name and stops.
 - Card edits save one at a time, in order (`cardEditSaving`), so a quick
   Enter waits for the save before it and nothing overtakes.
+
+## Find as you type, and keys (issue #483, epic #484)
+
+- **Find a project** in the page header replaces the Format, Series and Tag
+  menus. Every word typed has to be in the project's name, series, tags
+  (with or without `#`) or format. While finding, the tiles are one grid of
+  everything that matches, wherever it is filed; in the Archive row it
+  looks through the archive. Esc clears.
+- **Keys.** `/` goes to the field. The arrow keys move between tiles (the
+  nearest tile in the row above or below, by where it is on screen), and
+  Enter opens the one in focus because focus sits on its name link. From
+  the field, the down arrow goes to the first tile and Enter opens the
+  first match. `N` starts a project and `P` pins the tile in focus or under
+  the pointer. Keys are off while typing, in a dialog or with a menu open.
+- **Archive** is a row of the rail in place of the Show archived switch.
+  Archived projects are fetched the first time it is opened and show only
+  there. A plan with projects but none live still draws the rail, so the
+  archive stays in reach.
