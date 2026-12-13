@@ -55,4 +55,12 @@ Script and teleprompter (epic #337):
   their address: ``app.js`` keeps it in memory only and removes it from the
   address.
 
+Editing with the script (epic #383):
+
+- The page posts ``{type: "markers", name, count, fcpxml}`` when **Drag N notes
+  to Final Cut** is clicked. A web view can't start a drag Final Cut accepts,
+  so the panel parses it as a ``HostDrop`` and shows a tile over the Script tab
+  that drags the FCPXML in (#384). ``markers.fcpxml`` places each note at its
+  shot's start in the export plus its offset into the shot.
+
 Still to come: a signed, notarised download (#152).

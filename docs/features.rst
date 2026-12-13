@@ -511,8 +511,13 @@ beside Final Cut Pro or an iPad on the desk.
   type a comment and it is saved at the playhead: the shot, the time into
   it and the time in the sequence. Click a comment's time to move there.
   Anyone can reply or resolve. **Markers for Final Cut** turns the open
-  comments made at the playhead into an FCPXML file of to-do markers at
-  their times (inside Final Cut Pro the extension imports it). On the
+  comments made at the playhead into an FCPXML file of to-do markers.
+  Each marker sits at its shot's place in the exported project plus its
+  time into the shot, so the markers line up with a project dragged in from
+  FilmColab even when it has scene cards. Inside Final Cut Pro the button
+  reads **Drag N notes to Final Cut** and the panel shows a tile: drag it to
+  the start of the edit (or connect it above) and the notes become to-do
+  markers in the timeline index. On the
   project page these comments show their time and shot instead of a passage.
 - It updates live as the project changes, comments included. Apart from
   notes, shot status and comments it edits nothing, so it suits viewers too.
