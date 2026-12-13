@@ -2812,6 +2812,24 @@ cover the device-specific needs.
 - No schema change. The breakdown panel (#359) will write the same lines when a
   suggestion is accepted.
 
+## Script breakdown: the physical-things word list (issue #357, epic #368)
+
+- Breakdown finds props without an LLM: a tagger finds nouns (#356) and this
+  list says which nouns are things you can bring to a shoot.
+- `app/static/data/things.txt`: about 22,000 words and phrases, 105 KB
+  gzipped, one a line with a category letter first (p prop, w wardrobe,
+  v vehicle, a animal, s set piece).
+- `scripts/build_things.py <wordnet dict>` builds it from WordNet: a noun is
+  kept when one of its three commonest senses sits under artifact, food,
+  clothing, vehicle or animal, unless its commonest sense is a person. Places
+  are left out; scene headings name those.
+- `scripts/things_overrides.txt` is the hand-kept correction file ("p van",
+  "- pocket"). A test fails if it changes without a rebuild.
+- `js/breakdown_words.js`: `loadThings()` fetches the list once on demand,
+  `thingCategory(things, phrase)` tries the whole phrase and then its last
+  words, with plurals.
+- WordNet's licence notice is in `app/static/data/README.md`.
+
 ## Script breakdown: the scanner (issue #356, epic #368)
 
 - `js/breakdown_scan.js` finds the nouns a script names, with no LLM and no
