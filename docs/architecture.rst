@@ -108,3 +108,19 @@ Subscription-based Feature Access
 API endpoints use decorators to enforce account-level access (Free, Premium,
 Pro), allowing feature gating based on the user's subscription tier managed
 through Stripe.
+
+Speed budget
+------------
+
+``npm run speed`` (``tests/speed/budget.js``) opens the projects page and a
+project in Chromium against a running FilmColab and fails when either needs
+more requests, more API calls, more script or more time than
+``tests/speed/budget.json`` allows. CI runs it as the ``speed`` job. It needs
+what ``npm run a11y`` needs (see :doc:`accessibility`)::
+
+    BASE_URL=http://localhost:8000 npm run speed
+
+Requests and sizes count only what FilmColab itself serves and do not vary
+between runs, so those budgets sit just above the measured numbers. To let a
+page grow on purpose, raise its number in the JSON in the same pull request
+and say why.

@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node --test \"tests/js/**/*.test.js\"",
     "a11y": "node tests/a11y/axe_pages.js",
-    "visual": "node tests/visual/screenshots.js"
+    "visual": "node tests/visual/screenshots.js",
+    "speed": "node tests/speed/budget.js"
   },
   "devDependencies": {
     "axe-core": "^4.14.1",

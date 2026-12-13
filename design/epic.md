@@ -2669,3 +2669,24 @@ projects opened last (`quick_switcher.js`, loaded from `base.html`).
 
 Not here yet: commands (#410) and searching inside scripts (#411) are meant
 to share this panel.
+
+## Speed check in CI (issue #477, epic #484)
+
+`npm run speed` (`tests/speed/budget.js`) opens the projects page and a
+project in Chromium against a running FilmColab and compares what each
+needed with `tests/speed/budget.json`:
+
+| | requests | API calls | script (KB) | ready (ms) |
+|---|---|---|---|---|
+| Projects page, measured | 22 | 3 | 232 | about 150 |
+| Projects page, budget | 24 | 4 | 260 | 2000 |
+| A project, measured | 43 | 9 | 552 | about 200 |
+| A project, budget | 46 | 10 | 600 | 3000 |
+
+Requests, API calls and script size count only what this server sends
+(not the CDN) and are the same on every run, so their budgets sit just
+above today's numbers: one more script tag or one more call on page load
+is fine, a handful fails the `speed` job in CI. Time depends on the
+machine, so its budget is loose. Each number is the median of three loads.
+To let a page grow, raise its number in the JSON in the same pull request
+and say why.
