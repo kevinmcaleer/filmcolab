@@ -1089,3 +1089,73 @@ body {
         transform: none;
     }
 }
+
+/* Quick notes (issue #456) */
+.stage-bar-note {
+    flex: 0 0 auto;
+    position: relative;
+}
+
+.stage-bar-note-count {
+    margin-left: var(--fc-space-1);
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
+}
+
+.quick-note-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--fc-space-2);
+    margin-top: var(--fc-space-2);
+}
+
+.quick-note-status {
+    min-height: 1.25rem;
+    margin: var(--fc-space-2) 0 0;
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
+}
+
+.quick-note-heading {
+    margin-top: var(--fc-space-3);
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
+}
+
+.quick-note-item {
+    padding: var(--fc-space-2) 0;
+    border-top: 1px solid var(--fc-color-line);
+}
+
+.quick-note-item.closed .quick-note-text {
+    color: var(--fc-color-muted);
+    text-decoration: line-through;
+}
+
+.quick-note-item.waiting .quick-note-meta {
+    color: var(--fc-color-warn-ink);
+}
+
+.quick-note-meta {
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
+}
+
+.quick-note-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-2);
+    margin-top: var(--fc-space-2);
+}
+
+.quick-note-place {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-2);
+    margin-top: var(--fc-space-2);
+}
+
+.quick-note-place .form-select {
+    flex: 1 1 12rem;
+}
