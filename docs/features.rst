@@ -574,6 +574,10 @@ Three subscription levels managed through Stripe:
 - **Premium**: Multiple storyboards, up to 1000 cards
 - **Pro**: Unlimited storyboards and cards, advanced features
 
+Every plan can export, Final Cut Pro included, so a new account can try the
+whole script-to-edit path before paying. The Billing page says the same, and
+``tests/test_plan_exports.py`` checks the two agree (issue #335).
+
 Review Cuts
 -----------
 
