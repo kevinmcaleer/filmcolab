@@ -855,6 +855,13 @@ a review link ever sees it, its replies or its marker. It shows a lock and
 Watching your own cut works the same way as reviewing: Space, J, K and L to
 play and shuttle, C to add a note at the playhead.
 
+**The script beside the cut.** On a cut's page, **Script** beside **Notes**
+shows the project's scenes with each shot's storyboard picture and its lines
+(issue #434). As the cut plays, the scene under the playhead is highlighted
+and scrolled into view, using the cut's scene chapters. Press a scene's name
+to play the cut from that scene. Pressing C to add a note brings the notes
+back. Clients on a review link never see the script.
+
 **Replies and done notes.** Anyone who can see a note can reply to it:
 press **Reply** under the note. Owners and editors press **Done** when a note
 is dealt with, or **Won't do** with a reply to say why, and **Reopen** to open

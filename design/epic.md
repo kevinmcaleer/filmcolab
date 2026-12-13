@@ -2928,3 +2928,14 @@ empty) owners and editors tick a note (resolve done) or a pickup (card
 `shot_status` filmed); the page reloads the list on visibilitychange. Creator
 list ticks are browser-only, and script to-do markers wait for #403, so
 neither is included.
+
+**Script beside the cut (#434).** `cut_script.js` (`createCutScript`) on the
+members' cut page only (`cut_review.html`; `review.html` has no pane). It reads
+`/api/storyboards/{id}/cards/hierarchy`, so scenes meet chapters by card id
+rather than by heading text; each shot shows `shotThumbnailSvg` and its
+`markdown_content` lines (the `!` and `##` lines become the shot's name).
+`player.on('frame')` highlights the scene from `chapterAt()` and scrolls only
+the pane. Kev chose (card, 2026-12-13) a Notes | Script tab in the side
+column over a panel under the player; `showCutSide()` keeps the choice in
+`filmcolab.cutSide`, and C switches back to Notes. Notes already name their
+scene (#250).
