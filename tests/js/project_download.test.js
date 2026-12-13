@@ -36,3 +36,15 @@ describe('download as notes', () => {
         assert.deepEqual(flashes, ["Couldn't make the notes. Try again."]);
     });
 });
+
+describe('Download as notes on the project page', () => {
+    test('fetches the download code only when asked', () => {
+        const fs = require('node:fs');
+        const path = require('node:path');
+        const page = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'templates', 'storyboard_detail.html'), 'utf8');
+        assert.ok(!page.includes('project_download.js'), 'not loaded with the page');
+        assert.match(page, /onclick="downloadNotesFolder\(\)"/);
+        const detail = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'static', 'js', 'storyboard_detail.js'), 'utf8');
+        assert.match(detail, /\/static\/js\/project_download\.js/);
+    });
+});

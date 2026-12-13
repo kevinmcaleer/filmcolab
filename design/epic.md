@@ -3242,7 +3242,7 @@ Ideas that are not projects yet, in place of the vault's `Ideas/` notes.
 
 ## Download as notes (issue #462, epic #464)
 
-- **Download as notes** in the project's "..." menu (`project_download.js`)
+- **Download as notes** in the project's "..." menu (`project_download.js`, fetched when the item is pressed, so the project page loads no more than before)
   fetches `GET /api/storyboards/{id}/download/notes`: a zip with one folder
   named after the project (`services/project_download.py`).
 - **Files**: `00 Creative Direction - <Title>.md` (written in the sections
