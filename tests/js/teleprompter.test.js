@@ -150,8 +150,9 @@ describe('applyRemoteControl', () => {
     test('speed updates state and slider', () => {
         window.applyRemoteControl('speed', 120);
         assert.equal(window.eval('scrollSpeed'), 120);
-        assert.equal(doc.getElementById('speed-slider').value, '120');
-        assert.equal(doc.getElementById('speed-value').textContent, '2.4×');
+        // Shown in words a minute; the slider stops at its fastest
+        assert.equal(doc.getElementById('speed-value').textContent, `${window.speedWpm(120)} wpm`);
+        assert.equal(doc.getElementById('speed-slider').value, '300');
     });
 
     test('fontSize updates state, slider and CSS variable', () => {
@@ -543,7 +544,7 @@ describe('joining a room', () => {
         window.eval('scrollSpeed = 70; fontSize = 64; selectedShotIndex = 1;');
         await window.applyTeleprompterState({});
         assert.deepEqual(socket.sent.map(m => [m.control, m.value]), [
-            ['speed', 70], ['fontSize', 64], ['shot', 1],
+            ['names', true], ['directions', false], ['speed', 70], ['fontSize', 64], ['shot', 1],
         ]);
         assert.equal(window.eval('isDriver'), true);
     });
@@ -1072,7 +1073,7 @@ describe('seeking to a line that is not on screen', () => {
         await window.applyTeleprompterState({}, { card_id: 5, line: 1 });
         assert.equal(window.eval('selectedShotIndex'), 2);
         assert.deepEqual(socket.sent.filter(m => m.type === 'control').map(m => m.control),
-            ['speed', 'fontSize', 'shot']);
+            ['names', 'directions', 'speed', 'fontSize', 'shot']);
         assert.deepEqual(socket.sent.filter(m => m.type === 'place').map(m => m.shot), [2]);
         assert.equal(socket.sent.filter(m => m.type === 'cue').length, 0,
             'the storyboard page already shows that line');
@@ -1087,7 +1088,8 @@ describe('reloading the script after an edit', () => {
         scenes = [
             { id: 1, title: 'KITCHEN', shots: [
                 { id: 2, title: 'WIDE', markdown_content: '@KEV\nOne.' },
-                { id: 3, title: 'CLOSE', markdown_content: '@KEV\nTwo.' },
+                // Two speakers, so their names are shown
+                { id: 3, title: 'CLOSE', markdown_content: '@MARA\nTwo.' },
             ] },
         ];
         window.apiRequest = async () => ({ scenes });
@@ -1190,10 +1192,10 @@ describe('control bar', () => {
     test('sliders show their value with a unit', async () => {
         const { window, doc } = await open();
         const speed = doc.getElementById('speed-slider');
-        speed.value = '75';
+        speed.value = '180';
         speed.dispatchEvent(new window.Event('input', { bubbles: true }));
-        assert.equal(doc.getElementById('speed-value').textContent, '1.5×');
-        assert.equal(window.speedText(50), '1.0×');
+        assert.equal(doc.getElementById('speed-value').textContent, '180 wpm');
+        assert.equal(window.speedText(window.speedForWpm(120)), '120 wpm');
         assert.equal(window.fontSizeText(48), '48 px');
     });
 
