@@ -936,6 +936,29 @@ undoes the last one, back to where it was or to the storyboard's estimate,
 and **Esc** or **Done** stops. Scenes you don't mark keep their estimate and
 still say Estimated.
 
+**The final cut.** When a cut is the finished video, choose **Mark as
+final** from its menu on the Edit page (issue #438). A project has one final
+cut, so marking another moves the **Final** badge; **Not the final cut**
+takes it off. The Edit page then shows **Final cut against the plan**: the
+real length beside your target length and the storyboard's plan, and a table
+of each section's planned and real time. Real times come from the cut's
+scene chapters; a scene you have not marked shows "About" until you mark it.
+If you spoke faster or slower than the words a minute the script timings use,
+a button offers to take the measured speed. The same summary shows in the
+project's published videos (the stage bar's Learn), and the performance
+dashboard uses the final cut's length when YouTube has not given one.
+
+**YouTube chapters.** Under the final cut's figures, **YouTube chapters**
+lists each scene at the time it starts in the final cut (issue #439), ready
+for **Copy chapters** and pasting into the video description. Owners and
+editors can give a chapter its own name or untick it to leave it out; the
+script keeps its scene names. The first chapter always starts at 0:00, so
+leaving out the opening scene folds it into the next chapter. FilmColab
+checks YouTube's rules (at least three chapters, each at least ten seconds)
+and says what to fix, and a scene whose start you have not marked on the cut
+says Estimated so a guessed time isn't published by mistake. The same list
+shows in the project's published videos.
+
 **The script beside the cut.** On a cut's page, **Script** beside **Notes**
 shows the project's scenes with each shot's storyboard picture and its lines
 (issue #434). As the cut plays, the scene under the playhead is highlighted

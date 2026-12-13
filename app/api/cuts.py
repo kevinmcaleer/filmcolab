@@ -13,18 +13,23 @@ can load them.
 """
 import logging
 from pathlib import Path
-from typing import List
+from dataclasses import asdict
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
-from app.api.cut_schemas import ALLOWED_VIDEO_EXTENSIONS, CutCreate, CutResponse, CutUpdate
+from app.api.cut_schemas import (
+    ALLOWED_VIDEO_EXTENSIONS, ChapterEdit, CutCreate, CutFinal, CutResponse, CutUpdate, FinalCutReportResponse,
+)
 from app.api.dependencies import get_current_user
-from app.models import Cut, CutStatus, User, VideoNote, get_db
+from app.models import Card, CardType, CollaborationRole, Cut, CutStatus, User, VideoNote, get_db
 from app.services import cut_processing
+from app.services.final_cut import can_be_final, final_cut_report, set_final
 from app.services.media_storage import get_storage
+from app.services.youtube_chapters import edit_chapter
 from app.services.media_tokens import create_media_token, media_token_opens
 from config.settings import settings
 
@@ -63,6 +68,7 @@ def cut_response(cut: Cut, media_token: str = None) -> CutResponse:
         filmstrip_interval=cut.filmstrip_interval,
         uploaded_by=(cut.uploader.full_name or cut.uploader.username) if cut.uploader else None,
         created_at=cut.created_at,
+        is_final=bool(cut.is_final),
     )
     if cut.status == CutStatus.READY:
         token = media_token or create_media_token(cut.id)
@@ -226,6 +232,59 @@ async def rename_cut(
     db.commit()
     db.refresh(cut)
     return cut_response(cut)
+
+
+@router.put("/cuts/{cut_id}/final", response_model=CutResponse)
+async def mark_final(
+    cut_id: int,
+    body: CutFinal,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Mark a cut as the project's final one (any other is unmarked), or unmark it (issue #438)."""
+    cut = await find_cut(cut_id, current_user, db, require_editor=True)
+    if body.final and not can_be_final(cut):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Only a cut that has finished processing can be the final one.")
+    return cut_response(set_final(db, cut, body.final))
+
+
+@router.get("/storyboards/{storyboard_id}/final-cut", response_model=Optional[FinalCutReportResponse])
+async def get_final_cut(
+    storyboard_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """The final cut's real length against the target and each section's planned time, or null."""
+    from app.api.storyboards import get_user_storyboard
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+    return final_cut_response(db, storyboard, current_user)
+
+
+def final_cut_response(db: Session, storyboard, user: User) -> Optional[FinalCutReportResponse]:
+    from app.api.storyboards import get_storyboard_role
+    can_edit = get_storyboard_role(storyboard, user, db) in (CollaborationRole.OWNER, CollaborationRole.EDITOR)
+    report = final_cut_report(db, storyboard, user.words_per_minute or storyboard.words_per_minute, can_edit)
+    return FinalCutReportResponse(**asdict(report)) if report else None
+
+
+@router.put("/storyboards/{storyboard_id}/youtube-chapters/{card_id}",
+            response_model=Optional[FinalCutReportResponse])
+async def change_youtube_chapter(
+    storyboard_id: int,
+    card_id: int,
+    body: ChapterEdit,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Rename a scene's YouTube chapter or leave it out, without changing the script (issue #439)."""
+    from app.api.storyboards import get_user_storyboard
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    scene = db.get(Card, card_id)
+    if scene is None or scene.storyboard_id != storyboard.id or scene.card_type != CardType.SCENE:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="That scene isn't in this project.")
+    edit_chapter(db, storyboard, card_id, title=body.title, skip=body.skip)
+    return final_cut_response(db, storyboard, current_user)
 
 
 @router.delete("/cuts/{cut_id}", status_code=status.HTTP_204_NO_CONTENT)

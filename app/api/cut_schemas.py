@@ -2,7 +2,7 @@
 Schemas for review cuts (issue #236).
 """
 from datetime import datetime
-from typing import Optional
+from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
@@ -48,3 +48,52 @@ class CutResponse(BaseModel):
     uploaded_by: Optional[str] = None
     created_at: Optional[datetime] = None
     open_notes: int = 0
+    is_final: bool = False
+
+
+class CutFinal(BaseModel):
+    """Mark a cut as the project's final one, or unmark it (issue #438)."""
+    final: bool = True
+
+
+class SectionLengthResponse(BaseModel):
+    card_id: int
+    title: str
+    colour: int
+    planned_seconds: int
+    real_seconds: float
+    placed: bool
+
+
+class YouTubeChapterResponse(BaseModel):
+    card_id: int
+    scene_title: str
+    title: str
+    start_seconds: int
+    placed: bool
+    skip: bool
+
+
+class FinalCutReportResponse(BaseModel):
+    """The final cut's real length against the plan."""
+    cut_id: int
+    title: str
+    real_seconds: float
+    target_seconds: Optional[int] = None
+    planned_seconds: int
+    words: int
+    measured_words_per_minute: Optional[int] = None
+    words_per_minute: int
+    suggest_words_per_minute: Optional[int] = None
+    all_placed: bool
+    sections: List[SectionLengthResponse] = []
+    chapters: List[YouTubeChapterResponse] = []
+    chapters_text: str = ""
+    chapter_problems: List[str] = []
+    can_edit: bool = False
+
+
+class ChapterEdit(BaseModel):
+    """Rename a YouTube chapter (empty goes back to the scene's name) or leave it out (issue #439)."""
+    title: Optional[str] = Field(None, max_length=100)
+    skip: Optional[bool] = None
