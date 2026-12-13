@@ -19,28 +19,20 @@ const MAX_RECONNECT_ATTEMPTS = 5;
 
 // Load data on page load
 document.addEventListener('DOMContentLoaded', async () => {
-    // Set teleprompter link
+    // The teleprompter and the cuts for client review (issue #236), in the tools menu
     const teleprompterLink = document.getElementById('teleprompter-link');
-    if (teleprompterLink) {
-        teleprompterLink.href = `/storyboards/${storyboardId}/teleprompter`;
-    }
-    const narrowTeleprompterLink = document.getElementById('teleprompter-link-narrow');
-    if (narrowTeleprompterLink) narrowTeleprompterLink.href = `/storyboards/${storyboardId}/teleprompter`;
-    // Cuts for client review (issue #236)
-    for (const id of ['cuts-link', 'cuts-link-narrow']) {
-        const link = document.getElementById(id);
-        if (link) link.href = `/storyboards/${storyboardId}/cuts`;
-    }
+    if (teleprompterLink) teleprompterLink.href = `/storyboards/${storyboardId}/teleprompter`;
+    const cutsLink = document.getElementById('cuts-link');
+    if (cutsLink) cutsLink.href = `/storyboards/${storyboardId}/cuts`;
     // On this page the brand leads back to the list of projects
     document.querySelector('.navbar-brand')?.setAttribute('href', '/storyboards');
-    restoreWorkspacePrefs();
+    restoreProjectView();
     initStoryboardSheet();
 
     await loadStoryboard();
     await loadCharacters(false);
     await loadLocations(); // Load locations (for Locations section)
     await loadCards(true); // Then load cards and update markdown
-    fitTimelineIfOverflowing();
     await initializeMarkdownEditor();
     // A PDF tab restored on page load opened before the script arrived
     if (sidebarState.open && sidebarState.tab === 'script') renderScript({ quiet: true });
@@ -60,12 +52,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 // shots, the published videos and their numbers, or the Final Cut Pro export
 function openProjectPlace(hash) {
     if (hash === '#script') {
-        if (!editorPaneVisible) toggleEditorPane();
-        document.getElementById('markdown-editor')?.focus();
+        showProjectView('script', { focus: true });
     } else if (hash === '#storyboard') {
-        const shots = document.querySelector('.cards-pane');
-        shots?.scrollIntoView?.({ block: 'nearest' });
-        shots?.querySelector('button, a[href]')?.focus();
+        showProjectView('storyboard', { focus: true });
     } else if (hash === '#videos' || hash === '#stats') {
         if (typeof openVideosModal === 'function') openVideosModal({ stats: hash === '#stats' });
     } else if (hash === '#export-fcpxml') {
@@ -89,6 +78,53 @@ function startWritingIfNew() {
     if (!editor || isViewOnlyProject(storyboard)) return;
     editor.focus();
     editor.setSelectionRange(editor.value.length, editor.value.length);
+}
+
+// ============================================
+// Script view and Storyboard view (issue 370)
+// ============================================
+// The Script and Storyboard stages in the top bar switch what the page shows:
+// the script with the sheet under it, or the shots at full height with the
+// script folded to its status line. Remembered for each project on this device.
+
+const PROJECT_VIEWS = ['script', 'storyboard'];
+let projectView = 'script';
+
+function projectViewKey() {
+    return `filmcolab.view.${storyboardId}`;
+}
+
+function showProjectView(view, { focus = false, remember = true } = {}) {
+    if (!PROJECT_VIEWS.includes(view)) return;
+    projectView = view;
+    const workspace = document.getElementById('workspace');
+    if (workspace) workspace.dataset.projectView = view;
+    if (typeof setStageBarView === 'function') setStageBarView(view);
+    if (remember) {
+        try {
+            localStorage.setItem(projectViewKey(), view);
+        } catch (error) {
+            // Private windows can refuse storage; the view still changes
+        }
+    }
+    if (view === 'script') {
+        // The current-line band is measured from an editor that is on show
+        if (typeof updateEditorCueLine === 'function') updateEditorCueLine();
+        if (focus) document.getElementById('markdown-editor')?.focus();
+    } else if (focus) {
+        // The shots, unless a panel has their place in the sheet
+        document.querySelector('.cards-pane .shot-card, .cards-pane button:not([hidden])')?.focus?.();
+    }
+}
+
+function restoreProjectView() {
+    let saved = null;
+    try {
+        saved = localStorage.getItem(projectViewKey());
+    } catch (error) {
+        // Unreadable: the script view
+    }
+    showProjectView(PROJECT_VIEWS.includes(saved) ? saved : 'script', { remember: false });
 }
 
 // Load storyboard details
@@ -170,10 +206,7 @@ async function loadCards(forceUpdateMarkdown = false) {
         // Update status bar with counts
         updateStatusBar();
 
-        // Update timeline if visible
-        if (timelineVisible) {
-            updateTimeline();
-        }
+        renderFilmstrip();
         updateEditorCueLine();
     } catch (error) {
         console.error('Failed to load cards:', error);
@@ -184,7 +217,7 @@ async function loadCards(forceUpdateMarkdown = false) {
 
 // A scene's colour is one of the eight scene tokens, by its position; they
 // repeat after eight. The class sets --scene for the marker, the tint behind
-// the scene's shots and its timeline block.
+// the scene's shots and its group in the filmstrip.
 const SCENE_COLOURS = 8;
 
 function sceneColourClass(sceneIndex) {
@@ -215,19 +248,14 @@ function renderSwimlanes() {
         const shotsWrapper = document.createElement('div');
         shotsWrapper.className = 'scene-shots-group';
         shotsWrapper.dataset.sceneId = scene.id;
+        // No "+" column (issue 375): a shot is added from the dot beside a card,
+        // the section's "..." menu or, in an empty section, this one quiet line
         shotsWrapper.innerHTML = shots.map((shot, i) => createShotCardHTML(shot, i + 1)).join('')
-            + `<div class="add-shot-card" onclick="addShotToScene(${scene.id})" title="Add shot"><i class="bi bi-plus-lg"></i></div>`;
+            || `<button type="button" class="add-shot-line" onclick="addShotToScene(${scene.id})"><i class="bi bi-plus" aria-hidden="true"></i> Add a shot</button>`;
         sceneGroup.appendChild(shotsWrapper);
 
         container.appendChild(sceneGroup);
     });
-
-    // Add Scene marker at the end
-    const addEl = document.createElement('div');
-    addEl.className = 'scene-marker scene-marker-add';
-    addEl.innerHTML = `<span class="scene-marker-label"><i class="bi bi-plus"></i></span><div class="scene-marker-line"></div>`;
-    addEl.addEventListener('click', () => addSceneFromButton());
-    container.appendChild(addEl);
 
     // Initialize Sortable for shots within each scene group
     initializeSwimlanesSortable();
@@ -235,24 +263,48 @@ function renderSwimlanes() {
     resumeRename(rename);
 }
 
-// Create a scene marker element (vertical line with title above)
+// A section's head, above its shots: a square in its colour (a press shows
+// the section in the script), its number and name (a press renames it), its
+// time, and a "..." menu that shows on hover, on focus and on touch screens
 function createSceneMarkerElement(scene, number) {
     const marker = document.createElement('div');
     marker.className = scene.pending ? 'scene-marker is-pending' : 'scene-marker';
     marker.dataset.sceneId = scene.id;
+    const shots = scene.shots || [];
+    const title = escapeHtml(scene.title);
+    const item = (action, icon, label, extra = '') =>
+        `<li><button type="button" class="dropdown-item${extra}" onclick="${action}"><i class="bi ${icon}" aria-hidden="true"></i> ${label}</button></li>`;
 
     marker.innerHTML = `
-        <span class="scene-marker-label" title="${escapeHtml(scene.title)}" onclick="editSceneTitle(${scene.id})">
-            ${number}. ${escapeHtml(scene.title)}${filmedProgress(scene.shots || []) ? ` · ${filmedProgress(scene.shots || [])}` : ''}
+        <button type="button" class="scene-marker-line" onclick="scrollMarkdownToScene(${scene.id})" title="Show this in the script" aria-label="Show ${title} in the script"></button>
+        <span class="scene-marker-label" title="${title}" onclick="editSceneTitle(${scene.id})">
+            ${number}. ${title}${filmedProgress(shots) ? ` · ${filmedProgress(shots)}` : ''}
         </span>
-        <div class="scene-marker-line" onclick="scrollMarkdownToScene(${scene.id})" title="Show this scene in the script"></div>
-        <div class="scene-marker-actions">
-            <button class="btn btn-light" onclick="event.stopPropagation(); editCard(${scene.id})" title="Edit scene" aria-label="Edit scene"><i class="bi bi-pencil"></i></button>
-            <button class="btn btn-light" onclick="event.stopPropagation(); deleteScene(${scene.id})" title="Delete scene" aria-label="Delete scene"><i class="bi bi-trash"></i></button>
+        <span class="scene-marker-time">${formatTimecode(getSceneDuration(scene))}</span>
+        <div class="dropdown scene-marker-actions">
+            <button type="button" class="btn btn-light scene-marker-menu-button" data-bs-toggle="dropdown" aria-expanded="false" title="More" aria-label="More for ${title}">
+                <i class="bi bi-three-dots" aria-hidden="true"></i>
+            </button>
+            <ul class="dropdown-menu">
+                ${item(`addShotToScene(${scene.id})`, 'bi-plus-lg', 'Add shot')}
+                ${item(`editSceneTitle(${scene.id})`, 'bi-input-cursor-text', 'Rename')}
+                ${item(`editCard(${scene.id})`, 'bi-pencil', 'Edit')}
+                <li><hr class="dropdown-divider"></li>
+                ${item(`deleteScene(${scene.id})`, 'bi-trash', 'Delete', ' text-danger')}
+            </ul>
         </div>
     `;
 
     return marker;
+}
+
+// A shot named only by its "!" line, such as SHOT or TALKING HEAD, reads as a
+// shout on a card: show it in sentence case. A title someone typed is left alone.
+function shotDisplayTitle(shot) {
+    const title = shot.title || '';
+    const shouted = title === title.toUpperCase() && /[A-Z]/.test(title);
+    if (!shouted || title.trim() !== (shot.camera_direction || '').trim()) return title;
+    return title.charAt(0) + title.slice(1).toLowerCase();
 }
 
 // Create shot card HTML
@@ -274,7 +326,7 @@ function createShotCardHTML(shot, number) {
                 </div>
             </div>
             <div class="shot-card-head">
-                <div class="shot-card-title">${escapeHtml(shot.title)}</div>
+                <div class="shot-card-title">${escapeHtml(shotDisplayTitle(shot))}</div>
                 ${shotMenuHTML(shot)}
             </div>
             <div class="shot-card-content">${contentPreview || '&nbsp;'}</div>
@@ -355,13 +407,13 @@ async function setShotStatus(cardId, status) {
 }
 
 // The card footer shows the shot's kind, length and status. A shot with no duration shows
-// the default the timeline uses, muted, so the two always agree.
+// the default the section's time counts, muted, so the two always agree.
 function shotDurationHTML(shot) {
     if (shot.duration) {
-        return `<span><i class="bi bi-clock"></i> ${formatDuration(shot.duration)}</span>`;
+        return `<span class="shot-duration">${formatDuration(shot.duration)}</span>`;
     }
-    return `<span class="shot-duration-default" title="No duration set: the timeline uses ${DEFAULT_SHOT_SECONDS}s">`
-        + `<i class="bi bi-clock"></i> ${formatDuration(DEFAULT_SHOT_SECONDS)}</span>`;
+    return `<span class="shot-duration shot-duration-default" title="No duration set: counted as ${DEFAULT_SHOT_SECONDS}s">`
+        + `${formatDuration(DEFAULT_SHOT_SECONDS)}</span>`;
 }
 
 // Name a scene or shot where it sits: a field over its label. Enter, or
@@ -508,8 +560,11 @@ function applyWritingStyle(root = document) {
     });
     root.querySelectorAll('[data-writing]').forEach(el => {
         el.hidden = el.dataset.writing !== writingStyle();
+        // A hidden <option> still shows in some browsers' menus
+        if (el.tagName === 'OPTION') el.disabled = el.hidden;
     });
     orderListChoices();
+    if (typeof updateSheetTabs === 'function') updateSheetTabs();
 }
 
 // Add new scene from button
@@ -923,8 +978,6 @@ function openCompanion(event) {
 function showOwnerActions() {
     const owner = canManageProject(storyboard);
     document.querySelectorAll('.owner-only').forEach(el => el.closest('li').classList.toggle('d-none', !owner));
-    // The menu holds only Edit details, Archive and Delete on a wide window
-    document.querySelector('.bar-more')?.closest('.dropdown')?.classList.toggle('bar-more-owner', !owner);
     showArchiveState();
 }
 
@@ -1461,14 +1514,6 @@ async function initializeMarkdownEditor() {
             scriptHistory(event.inputType === 'historyUndo' ? 'undo' : 'redo');
         });
 
-        // A pasted script with scene headings refits the timeline once it syncs
-        editor.addEventListener('paste', (e) => {
-            const pasted = e.clipboardData ? e.clipboardData.getData('text') : '';
-            if (containsSceneHeading(pasted)) {
-                timelineFitPending = true;
-            }
-        });
-
         editor.addEventListener('paste', handleEditorPaste);
         document.getElementById('status-bar-action')?.addEventListener('click', makeScenesFromScriptHeadings);
         for (const type of ['select', 'keyup', 'mouseup', 'input', 'focus']) {
@@ -1502,7 +1547,7 @@ function scenesFromEditor() {
     return scenesFromScript(parsed.cards, cardRecords);
 }
 
-// Redraw the storyboard, timeline and counts from the text, without waiting
+// Redraw the storyboard, filmstrip and counts from the text, without waiting
 // for the save (issue #301)
 function renderFromScript() {
     const drawn = scenesFromEditor();
@@ -1516,7 +1561,7 @@ function renderFromScript() {
     containerEl.hidden = scenes.length === 0;
     if (scenes.length) renderSwimlanes();
     updateStatusBar(parseMarkdownToScenes(document.getElementById('markdown-editor').value).warnings);
-    refreshTimelineAfterSync(previousSceneCount);
+    renderFilmstrip();
 }
 
 let scriptRenderTimer = null;
@@ -1756,7 +1801,7 @@ async function syncMarkdownToCardsRealtime() {
             }
         }
 
-        refreshTimelineAfterSync(previousSceneCount);
+        renderFilmstrip();
     } catch (error) {
         console.error('Failed to reload cards after saving the script:', error);
     }
@@ -2215,12 +2260,16 @@ function handleCardReordered(cardId, newPosition, userId) {
     loadCards();
 }
 
-// Live status on the top bar: a small dot and a word, never colour alone
+// Live status on the top bar: a small dot and a word, never colour alone.
+// "Live" only matters with company, so alone it stays out of the bar (issue
+// 371); Offline and a refusal always show.
+let activeUserCount = 1;
+
 function updateConnectionStatus(connected, refusal = null) {
     const statusEl = document.getElementById('ws-status');
     if (!statusEl) return;
     const state = connected ? 'live' : (refusal ? 'refused' : 'offline');
-    statusEl.hidden = false;
+    statusEl.hidden = connected && activeUserCount <= 1;
     statusEl.className = `live-status is-${state}`;
     statusEl.textContent = connected ? 'Live' : (refusal || 'Offline');
     statusEl.title = connected ? 'Changes show for everyone as they happen'
@@ -2230,6 +2279,9 @@ function updateConnectionStatus(connected, refusal = null) {
 function updateActiveUsers(count) {
     const usersEl = document.getElementById('active-users');
     if (!usersEl) return;
+    activeUserCount = count;
+    const statusEl = document.getElementById('ws-status');
+    if (statusEl?.classList.contains('is-live')) statusEl.hidden = count <= 1;
     usersEl.hidden = count <= 1;
     usersEl.innerHTML = `<i class="bi bi-people" aria-hidden="true"></i> ${count}`;
     usersEl.title = count === 1 ? 'Only you are here' : `${count} people are here`;
@@ -2241,35 +2293,6 @@ window.addEventListener('beforeunload', () => {
         websocket.close();
     }
 });
-
-// ============================================
-// Pane Toggle Management
-// ============================================
-
-let editorPaneVisible = true;
-
-// Toggle editor pane visibility
-function toggleEditorPane() {
-    const pane = document.querySelector('.editor-pane');
-    const divider = document.getElementById('pane-divider');
-    const btn = document.getElementById('editor-toggle-btn');
-
-    editorPaneVisible = !editorPaneVisible;
-
-    if (editorPaneVisible) {
-        pane.classList.remove('hidden');
-        pane.style.flex = '';
-        pane.style.width = '';
-        divider.classList.remove('hidden');
-        btn.classList.add('active');
-        btn.setAttribute('aria-pressed', 'true');
-    } else {
-        pane.classList.add('hidden');
-        divider.classList.add('hidden');
-        btn.classList.remove('active');
-        btn.setAttribute('aria-pressed', 'false');
-    }
-}
 
 // ============================================
 // Pane Divider Resize
@@ -2312,17 +2335,14 @@ function toggleEditorPane() {
 })();
 
 // ============================================
-// Mini Timeline
+// Filmstrip
 // ============================================
-
-let timelineVisible = true;
-let timelineZoomLevel = 'reset'; // 'reset' = readable default, 0 = fit to width
-let timelineFitPending = false; // a script was pasted; fit the timeline after it syncs
+// Folded under the script, the storyboard is one row of small pictures in
+// script order, grouped by section (issue 372). It took the place of the
+// timeline band: a press on a picture moves the script and the playhead there.
 
 const DEFAULT_SCENE_SECONDS = 5;
 const DEFAULT_SHOT_SECONDS = 3;
-const READABLE_PIXELS_PER_SECOND = 10;
-const READABLE_MIN_SCENE_WIDTH = 120;
 
 // A scene lasts as long as its own duration or its shots together, whichever is longer
 function getSceneDuration(scene) {
@@ -2335,221 +2355,46 @@ function getTotalDuration(sceneList) {
     return sceneList.reduce((sum, scene) => sum + getSceneDuration(scene), 0);
 }
 
-// Track width at the readable "reset" zoom
-function readableTrackWidth(sceneList) {
-    return Math.max(sceneList.length * READABLE_MIN_SCENE_WIDTH, getTotalDuration(sceneList) * READABLE_PIXELS_PER_SECOND);
+function filmstripShotHTML(shot, number) {
+    const title = shotDisplayTitle(shot) || `Shot ${number}`;
+    return `<button type="button" class="filmstrip-shot${shot.pending ? ' is-pending' : ''}" data-card-id="${shot.id}" onclick="showFilmstripShot(${shot.id})" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"><img src="${placeholderImageUrl(shot)}" alt="" loading="lazy"></button>`;
 }
 
-function containsSceneHeading(text) {
-    return /^\s*###/m.test(text || '');
+function filmstripGroupHTML(scene, index) {
+    const shots = scene.shots || [];
+    const title = scene.title || 'Untitled';
+    return `
+        <div class="filmstrip-group ${sceneColourClass(index)}" role="group" aria-label="${escapeHtml(title)}">
+            <button type="button" class="filmstrip-name" data-scene-id="${scene.id}" onclick="showFilmstripScene(${scene.id})" title="${escapeHtml(title)}: show it in the script">
+                <span class="filmstrip-title">${escapeHtml(title)}</span>
+                <span class="filmstrip-time">${formatTimecode(getSceneDuration(scene))}</span>
+            </button>
+            <div class="filmstrip-shots">${shots.map((shot, i) => filmstripShotHTML(shot, i + 1)).join('') || '<span class="filmstrip-none">No shots</span>'}</div>
+        </div>`;
 }
 
-// A sync replaced the script rather than edited it: fit the whole timeline.
-// Ordinary typing keeps the user's zoom.
-function shouldFitTimeline(previousSceneCount, sceneCount, scriptPasted) {
-    if (sceneCount === 0) return false;
-    return scriptPasted
-        || previousSceneCount === 0
-        || Math.abs(sceneCount - previousSceneCount) > 1;
-}
-
-// Redraw the timeline after the editor synced, fitting it when a new script arrived
-function refreshTimelineAfterSync(previousSceneCount) {
-    if (shouldFitTimeline(previousSceneCount, scenes.length, timelineFitPending)) {
-        timelineZoomLevel = 0;
-    }
-    timelineFitPending = false;
-    if (timelineVisible) {
-        updateTimeline();
-    }
-}
-
-// Open long storyboards fitted rather than overflowing at the readable zoom
-function fitTimelineIfOverflowing() {
-    const container = document.getElementById('timeline-container');
-    if (!container || scenes.length === 0 || timelineZoomLevel !== 'reset') return;
-    if (readableTrackWidth(scenes) > container.clientWidth - 16) {
-        timelineZoomLevel = 0;
-        if (timelineVisible) {
-            updateTimeline();
-        }
-    }
-}
-
-// Show or hide the timeline strip, and remember the choice on this device
-function toggleTimeline() {
-    setTimelineVisible(!timelineVisible);
-    saveWorkspacePrefs();
-}
-
-function setTimelineVisible(visible) {
-    const timeline = document.getElementById('mini-timeline');
-    const btn = document.getElementById('timeline-toggle-btn');
-    timelineVisible = visible;
-    timeline.hidden = !visible;
-    btn.classList.toggle('active', visible);
-    btn.setAttribute('aria-pressed', String(visible));
-    if (visible) updateTimeline();
-}
-
-// ============================================
-// Workspace: what is on show, remembered on this device
-// ============================================
-
-const WORKSPACE_PREFS_KEY = 'filmcolab.workspace';
-
-function saveWorkspacePrefs() {
-    try {
-        localStorage.setItem(WORKSPACE_PREFS_KEY, JSON.stringify({ timeline: timelineVisible }));
-    } catch (error) {
-        // Private windows can refuse storage; the page still works
-    }
-}
-
-function restoreWorkspacePrefs() {
-    try {
-        const prefs = JSON.parse(localStorage.getItem(WORKSPACE_PREFS_KEY) || '{}');
-        if (prefs.timeline === false) setTimelineVisible(false);
-    } catch (error) {
-        // Unreadable: keep the defaults
-    }
-}
-
-// Timeline zoom control
-// direction: -1 = zoom out, 1 = zoom in, 'fit' = fit all, 'reset' = readable default
-function timelineZoom(direction) {
-    if (direction === 'fit') {
-        timelineZoomLevel = 0;
-    } else if (direction === 'reset') {
-        timelineZoomLevel = 'reset';
-    } else {
-        // If coming from a named mode, convert to a numeric level first
-        if (typeof timelineZoomLevel !== 'number') {
-            const container = document.getElementById('timeline-container');
-            const totalSeconds = getTotalDuration(scenes);
-            const containerWidth = container.clientWidth - 16;
-            const basePPS = containerWidth / totalSeconds;
-            const currentPPS = timelineZoomLevel === 'reset' ? READABLE_PIXELS_PER_SECOND : basePPS;
-            timelineZoomLevel = Math.round(Math.log(currentPPS / basePPS) / Math.log(1.5));
-        }
-        timelineZoomLevel = Math.max(-3, Math.min(8, timelineZoomLevel + direction));
-    }
-    updateTimeline();
-}
-
-// Choose smart time marker intervals based on total duration
-function getTimeInterval(totalSeconds) {
-    if (totalSeconds <= 30) return 5;
-    if (totalSeconds <= 60) return 10;
-    if (totalSeconds <= 180) return 15;
-    if (totalSeconds <= 300) return 30;
-    if (totalSeconds <= 600) return 60;
-    if (totalSeconds <= 1800) return 120;
-    if (totalSeconds <= 3600) return 300;
-    return 600;
-}
-
-// Update timeline with current cards (scenes only)
-function updateTimeline() {
-    const track = document.getElementById('timeline-track');
-    const ruler = document.getElementById('timeline-ruler');
-    const container = document.getElementById('timeline-container');
-    const durationEl = document.getElementById('timeline-total-duration');
-
-    if (!track || !scenes || scenes.length === 0) {
-        if (track) track.innerHTML = '<div class="text-muted small p-2">No sections yet</div>';
-        if (ruler) ruler.innerHTML = '';
-        if (durationEl) durationEl.textContent = '0:00';
+function renderFilmstrip() {
+    const strip = document.getElementById('filmstrip');
+    if (!strip) return;
+    if (!scenes || scenes.length === 0) {
+        strip.innerHTML = '<p class="filmstrip-empty">No shots yet. Each ### heading in the script becomes a section with its shots.</p>';
         return;
     }
-
-    // Calculate total duration
-    const totalSeconds = getTotalDuration(scenes);
-
-    if (durationEl) {
-        durationEl.textContent = formatTimecode(totalSeconds) + ' total';
-    }
-
-    // Calculate pixel width
-    const containerWidth = container.clientWidth - 16;
-    const fitToWidth = timelineZoomLevel === 0;
-    let trackWidth;
-
-    if (fitToWidth) {
-        // Fit mode — use 100% of container
-        trackWidth = containerWidth;
-    } else if (timelineZoomLevel === 'reset') {
-        // Reset mode — readable scale (~10px per second, minimum 120px per scene)
-        trackWidth = readableTrackWidth(scenes);
-    } else {
-        // Numeric zoom from fit baseline
-        const basePPS = containerWidth / totalSeconds;
-        const pixelsPerSecond = basePPS * Math.pow(1.5, timelineZoomLevel);
-        trackWidth = Math.ceil(totalSeconds * pixelsPerSecond);
-    }
-
-    // Build ruler (time markers)
-    const interval = getTimeInterval(totalSeconds);
-    let rulerHtml = '';
-    for (let t = 0; t <= totalSeconds; t += interval) {
-        const left = (t / totalSeconds) * 100;
-        const endClass = t === totalSeconds ? ' timeline-tick-end' : '';
-        rulerHtml += `<div class="timeline-tick${endClass}" style="left: ${left}%;">
-            <span class="timeline-tick-label">${formatTimecode(t)}</span>
-        </div>`;
-    }
-    // Always show end marker if not already on an interval
-    if (totalSeconds % interval !== 0) {
-        rulerHtml += `<div class="timeline-tick timeline-tick-end" style="left: 100%;">
-            <span class="timeline-tick-label">${formatTimecode(totalSeconds)}</span>
-        </div>`;
-    }
-
-    ruler.style.width = trackWidth + 'px';
-    ruler.innerHTML = rulerHtml;
-
-    // Build segments proportional to duration
-    let segmentsHtml = '';
-    scenes.forEach((scene, index) => {
-        const duration = getSceneDuration(scene);
-        const widthPct = (duration / totalSeconds) * 100;
-        const title = scene.title || 'Untitled';
-        const shotCount = (scene.shots || []).length;
-
-        segmentsHtml += `
-            <div class="timeline-segment ${sceneColourClass(index)}"
-                 style="width: ${widthPct}%;"
-                 title="${escapeHtml(title)} (${formatTimecode(duration)}, ${shotCount} shot${shotCount !== 1 ? 's' : ''})"
-                 onclick="scrollToCard(${scene.id})">
-                <div class="timeline-segment-title">${escapeHtml(title)}</div>
-                <div class="timeline-segment-meta">${formatTimecode(duration)}</div>
-            </div>
-        `;
-    });
-
-    track.style.width = trackWidth + 'px';
-    track.innerHTML = segmentsHtml;
-    updateTimelinePlayhead();
+    const left = strip.scrollLeft;
+    strip.innerHTML = scenes.map(filmstripGroupHTML).join('');
+    strip.scrollLeft = left;
+    updateStoryboardShotHighlight();
 }
 
-// Scroll to a card in the storyboard view
-function scrollToCard(cardId) {
-    // First check for scene header
-    const sceneHeader = document.querySelector(`.scene-marker[data-scene-id="${cardId}"]`);
-    if (sceneHeader) {
-        sceneHeader.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        sceneHeader.classList.add('highlight');
-        setTimeout(() => sceneHeader.classList.remove('highlight'), 1500);
-        return;
-    }
+// A press on a picture: the script goes to that shot, and so does the playhead
+function showFilmstripShot(cardId) {
+    movePlayhead({ card_id: cardId, line: -1 });
+    scrollMarkdownToCard(cardId);
+}
 
-    // Then check for shot card
-    const shotCard = document.querySelector(`.shot-card[data-card-id="${cardId}"]`);
-    if (shotCard) {
-        shotCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        shotCard.classList.add('highlight');
-        setTimeout(() => shotCard.classList.remove('highlight'), 1500);
-    }
+function showFilmstripScene(sceneId) {
+    movePlayhead({ card_id: sceneId, line: -1 });
+    scrollMarkdownToScene(sceneId);
 }
 
 // ============================================
@@ -2565,7 +2410,7 @@ function scrollMarkdownToCard(cardId) {
     const card = cards.find(c => c.id === cardId);
     if (!card) return;
 
-    ensureEditorPaneVisible();
+    if (!scriptIsOnShow()) return;
 
     const editor = document.getElementById('markdown-editor');
     if (!editor) return;
@@ -2580,7 +2425,7 @@ function scrollMarkdownToScene(sceneId) {
     const scene = scenes.find(s => s.id === sceneId);
     if (!scene) return;
 
-    ensureEditorPaneVisible();
+    if (!scriptIsOnShow()) return;
 
     const editor = document.getElementById('markdown-editor');
     if (!editor) return;
@@ -2689,10 +2534,10 @@ function measureEditorLineTop(editor, charOffset) {
     return top;
 }
 
-function ensureEditorPaneVisible() {
-    if (!editorPaneVisible) {
-        toggleEditorPane();
-    }
+// A press on a shot or scene finds its lines only while the script is on show:
+// in the Storyboard view the press stays with the shots
+function scriptIsOnShow() {
+    return projectView === 'script';
 }
 
 function flashEditorLine(editor, topOffset, lineHeight) {
@@ -2715,11 +2560,11 @@ function flashEditorLine(editor, topOffset, lineHeight) {
 // Playhead
 // ============================================
 // The playhead is a script line, {card_id, line}: line is a line of that
-// card's markdown_content, or -1 for the card's heading. It shows as a marker
-// on the timeline, a highlighted row in the markdown editor and a highlighted
-// shot in the storyboard. Clicking a row or dragging the marker moves it; an
-// open teleprompter follows it, and moves it as it scrolls (it reports the
-// line at the top of its screen).
+// card's markdown_content, or -1 for the card's heading. It shows as a
+// highlighted row in the markdown editor, a highlighted shot in the storyboard
+// and an outlined picture in the filmstrip. Clicking a row or a filmstrip
+// picture moves it; an open teleprompter follows it, and moves it as it
+// scrolls (it reports the line at the top of its screen).
 
 let playheadCue = null;
 let cueLineCache = { cue: null, markdown: null, cards: null, line: -1 }; // skips re-parsing on scroll
@@ -2730,7 +2575,6 @@ let highlightedShotCardId = null;
 function setPlayheadCue(cue) {
     if (!cue) return;
     playheadCue = cue;
-    updateTimelinePlayhead();
     updateEditorCueLine(true);
     updateStoryboardShotHighlight(true);
 }
@@ -2764,33 +2608,6 @@ function cueTimelineSeconds(cue, sceneList) {
             shotStart += shotDuration;
         }
         sceneStart += getSceneDuration(scene);
-    }
-    return null;
-}
-
-// Cue at a time on the timeline: the inverse of cueTimelineSeconds, to the
-// nearest line. Time past a scene's shots belongs to its last shot.
-function cueAtTimelineSeconds(seconds, sceneList) {
-    let sceneStart = 0;
-    for (let s = 0; s < sceneList.length; s++) {
-        const scene = sceneList[s];
-        const sceneDuration = getSceneDuration(scene);
-        if (seconds < sceneStart + sceneDuration || s === sceneList.length - 1) {
-            const shots = scene.shots || [];
-            let shotStart = sceneStart;
-            for (let i = 0; i < shots.length; i++) {
-                const shotDuration = shots[i].duration || DEFAULT_SHOT_SECONDS;
-                if (seconds < shotStart + shotDuration || i === shots.length - 1) {
-                    const lineCount = countLines(shots[i].markdown_content);
-                    const fraction = Math.min(Math.max((seconds - shotStart) / shotDuration, 0), 1);
-                    const line = lineCount ? Math.min(Math.floor(fraction * lineCount), lineCount - 1) : -1;
-                    return { card_id: shots[i].id, line };
-                }
-                shotStart += shotDuration;
-            }
-            return { card_id: scene.id, line: -1 };
-        }
-        sceneStart += sceneDuration;
     }
     return null;
 }
@@ -2834,33 +2651,6 @@ function handleEditorClick() {
     movePlayhead(cueForEditorLine(editor.value, lineIndex));
 }
 
-// Dragging the playhead marker along the timeline moves the playhead
-function initializePlayheadDrag(playhead) {
-    playhead.addEventListener('pointerdown', (event) => {
-        event.preventDefault();
-        if (playhead.setPointerCapture) playhead.setPointerCapture(event.pointerId);
-        playhead.classList.add('dragging');
-        const move = (e) => dragPlayheadTo(e.clientX);
-        const stop = () => {
-            playhead.classList.remove('dragging');
-            playhead.removeEventListener('pointermove', move);
-            playhead.removeEventListener('pointerup', stop);
-            playhead.removeEventListener('pointercancel', stop);
-        };
-        playhead.addEventListener('pointermove', move);
-        playhead.addEventListener('pointerup', stop);
-        playhead.addEventListener('pointercancel', stop);
-    });
-}
-
-function dragPlayheadTo(clientX) {
-    const track = document.getElementById('timeline-track');
-    if (!track || !track.offsetWidth) return;
-    const x = clientX - track.getBoundingClientRect().left;
-    const fraction = Math.min(Math.max(x / track.offsetWidth, 0), 1);
-    movePlayhead(cueAtTimelineSeconds(fraction * getTotalDuration(scenes), scenes));
-}
-
 // Editor line for a cue, or -1. Cards appear in the editor in the same order
 // as the flat card list, so the cued card's place in that list finds its block.
 function editorLineForCue(cue, markdown) {
@@ -2877,50 +2667,30 @@ function editorLineForCue(cue, markdown) {
     return parsed.headerLine ?? (parsed.sourceLines[0] ?? -1);
 }
 
-function updateTimelinePlayhead() {
-    const container = document.getElementById('timeline-container');
-    const track = document.getElementById('timeline-track');
-    if (!container || !track) return;
-
-    let playhead = document.getElementById('timeline-playhead');
-    const seconds = cueTimelineSeconds(ensurePlayheadCue(), scenes);
-    if (seconds === null || !timelineVisible) {
-        if (playhead) playhead.hidden = true;
-        return;
-    }
-    if (!playhead) {
-        playhead = document.createElement('div');
-        playhead.id = 'timeline-playhead';
-        playhead.className = 'timeline-playhead';
-        playhead.title = 'Playhead (drag to move it; an open teleprompter follows)';
-        initializePlayheadDrag(playhead);
-        container.appendChild(playhead);
-    }
-
-    const totalSeconds = getTotalDuration(scenes);
-    const left = track.offsetLeft + (totalSeconds ? seconds / totalSeconds : 0) * track.offsetWidth;
-    playhead.style.left = left + 'px';
-    playhead.hidden = false;
-
-    // Keep the playhead in view as it moves along a zoomed-in timeline
-    if (left < container.scrollLeft || left > container.scrollLeft + container.clientWidth) {
-        container.scrollLeft = Math.max(0, left - container.clientWidth / 3);
-    }
-}
-
 // Highlight the playhead's shot (or scene marker, for a scene heading) in the
-// storyboard. With autoScroll, bring it into view when the playhead reaches a
-// new card, unless the sheet is folded: there is nothing on show to scroll.
+// storyboard and in the filmstrip. With autoScroll, bring it into view when
+// the playhead reaches a new card: along the filmstrip while the sheet is
+// folded, in the storyboard otherwise.
 function updateStoryboardShotHighlight(autoScroll = false) {
-    document.querySelectorAll('.playhead-current').forEach(el => el.classList.remove('playhead-current'));
+    document.querySelectorAll('.playhead-current').forEach(el => {
+        el.classList.remove('playhead-current');
+        el.removeAttribute('aria-current');
+    });
     const cue = ensurePlayheadCue();
     if (!cue) return;
+    const frame = document.querySelector(`.filmstrip-shot[data-card-id="${cue.card_id}"]`)
+        || document.querySelector(`.filmstrip-name[data-scene-id="${cue.card_id}"]`);
+    if (frame) {
+        frame.classList.add('playhead-current');
+        frame.setAttribute('aria-current', 'true');
+    }
     const el = document.querySelector(`.shot-card[data-card-id="${cue.card_id}"]`)
         || document.querySelector(`.scene-marker[data-scene-id="${cue.card_id}"]`);
-    if (!el) return;
-    el.classList.add('playhead-current');
-    if (autoScroll && document.getElementById('workspace')?.dataset.sheet !== 'min' && highlightedShotCardId !== cue.card_id && el.scrollIntoView) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    if (el) el.classList.add('playhead-current');
+    const folded = document.getElementById('workspace')?.dataset.sheet === 'min';
+    const target = folded ? frame : el;
+    if (autoScroll && target && highlightedShotCardId !== cue.card_id && target.scrollIntoView) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
     }
     highlightedShotCardId = cue.card_id;
 }
@@ -3570,6 +3340,13 @@ function refreshOpenList() {
 
 async function loadSelectedList({ quiet = false } = {}) {
     const select = document.getElementById('list-type-select');
+    // Presenters is the Characters panel under its YouTube name (issue 374):
+    // picking it opens that panel and leaves the list that was showing
+    if (select.value === 'presenters') {
+        select.value = currentListType || '';
+        openSidebarTab('characters');
+        return;
+    }
     const listType = select.value;
 
     if (!listType) {
@@ -3951,6 +3728,7 @@ function renderComments() {
     const emptyEl = document.getElementById('comments-empty');
     if (!listEl || !emptyEl) return;
 
+    if (typeof updateSheetTabs === 'function') updateSheetTabs();
     const resolvedCount = comments.filter(t => t.resolved).length;
     const toggle = document.getElementById('comments-show-resolved');
     if (toggle) {

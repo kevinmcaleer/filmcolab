@@ -62,7 +62,9 @@ describe('writing style on the project page (issue 325)', () => {
         const doc = window.document;
         assert.equal(doc.querySelector('#characters-pane .panel-title').textContent, 'Presenters');
         assert.equal(doc.querySelector('#sidebar-tab-characters .sheet-tab-label').textContent, 'Presenters');
-        assert.equal(doc.getElementById('sidebar-tab-characters').getAttribute('title'), 'Presenters (Alt+1)');
+        // Presenters is a choice in Lists, not a tab of its own (issue 374)
+        assert.equal(doc.getElementById('sidebar-tab-characters').hidden, true);
+        assert.equal(doc.querySelector('#list-type-select option[value="presenters"]').disabled, false);
         assert.equal(doc.getElementById('new-character-name').getAttribute('placeholder'), 'Presenter name');
         assert.match(doc.querySelector('.cards-pane .editor-header .btn-primary').textContent, /Add section/);
         assert.equal(doc.querySelector('.script-help [data-writing="youtube"]').hidden, false);
@@ -75,7 +77,9 @@ describe('writing style on the project page (issue 325)', () => {
         window.applyWritingStyle();
         const doc = window.document;
         assert.equal(doc.querySelector('#characters-pane .panel-title').textContent, 'Characters');
+        assert.equal(doc.getElementById('sidebar-tab-characters').hidden, false);
         assert.equal(doc.getElementById('sidebar-tab-characters').getAttribute('title'), 'Characters (Alt+1)');
+        assert.equal(doc.querySelector('#list-type-select option[value="presenters"]').disabled, true);
         assert.match(doc.querySelector('.cards-pane .editor-header .btn-primary').textContent, /Add scene/);
         assert.equal(doc.querySelector('.script-help [data-writing="film"]').hidden, false);
     });

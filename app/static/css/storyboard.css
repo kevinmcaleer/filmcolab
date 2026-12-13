@@ -328,51 +328,16 @@
     background: var(--fc-color-danger);
 }
 
+/* The project's tools are one menu beside the next step (issue 371) */
 .bar-tools {
     display: flex;
     align-items: center;
-    gap: var(--fc-space-4);
     margin-left: auto;
-    padding-left: var(--fc-space-6);
-}
-
-.bar-toggles,
-.bar-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--fc-space-2);
-}
-
-.bar-tools-sep {
-    align-self: stretch;
-    width: 1px;
-    margin: var(--fc-space-3) 0;
-    background: var(--fc-color-line);
-}
-
-/* A pressed toggle wears the soft accent */
-.bar-toggles .btn {
-    border-color: transparent;
-    background: transparent;
-}
-
-.bar-toggles .btn.active,
-.bar-toggles .btn[aria-expanded="true"] {
-    background: var(--fc-color-accent-soft);
-    color: var(--fc-color-accent);
+    padding-left: var(--fc-space-4);
 }
 
 .app-workspace .app-bar-account {
     margin-left: var(--fc-space-4) !important;
-}
-
-.bar-more-narrow {
-    display: none;
-}
-
-/* Collaborators have nothing in the menu until the tools move into it */
-.bar-more-owner {
-    display: none;
 }
 
 /* --- Panes --- */
@@ -418,12 +383,6 @@
     background: var(--fc-color-bar);
 }
 
-/* Undo, redo and the help menu at the end of the script header */
-.editor-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--fc-space-1);
-}
 
 /* Script history (#300): versions on the left, the difference on the right */
 .script-versions-layout {
@@ -502,7 +461,7 @@
     font-weight: var(--fc-type-panel-title-weight);
 }
 
-/* The "?" beside Script: how to write one */
+/* The "?" at the end of the status line: how to write a script */
 .script-help {
     width: 320px;
     max-width: 90vw;
@@ -521,7 +480,12 @@
     overflow: hidden;
 }
 
+/* The script is a readable column, about 80 characters, centred on a wide
+   window (issue 373). The textarea and the highlight under it share the gutter
+   so their lines stay on top of each other. */
 .editor-highlight-wrapper {
+    --script-column: 46rem;
+    --script-gutter: max(1rem, calc((100% - var(--script-column)) / 2));
     flex: 1;
     position: relative;
     overflow: hidden;
@@ -538,7 +502,7 @@
     font-family: var(--fc-font-mono);
     font-size: var(--fc-type-script-size);
     line-height: 1.6;
-    padding: 1rem;
+    padding: 1rem var(--script-gutter);
     background: transparent;
     color: transparent;
     caret-color: var(--fc-color-ink);
@@ -550,7 +514,7 @@
     inset: 0;
     width: 100%;
     height: 100%;
-    padding: 1rem;
+    padding: 1rem var(--script-gutter);
     font-size: var(--fc-type-script-size);
     line-height: 1.6;
     overflow-y: auto;
@@ -636,128 +600,102 @@
     align-items: stretch;
 }
 
-/* Swimlanes Container (Continuous Flow) */
+/* The shots, section by section. Sections flow along the row and wrap. */
 .swimlanes-container {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
-    gap: 0.5rem;
-    padding: 0.75rem;
+    gap: var(--fc-space-5) var(--fc-space-6);
+    padding: var(--fc-space-4);
     overflow-y: auto;
 }
 
-/* Scene group (marker + shots kept together) */
+/* A section: its head, then its shots */
 .scene-group {
     display: flex;
-    align-items: flex-start;
-    gap: 0.5rem;
-    min-width: 200px;
+    flex-direction: column;
+    gap: var(--fc-space-2);
+    min-width: 170px;
+    max-width: 100%;
 }
 
-/* Scene Marker (FCP-style chapter marker) */
+/* The section's head (issue 375): a square in its colour, number and name,
+   time. No tinted lane: the square and the filmstrip's line carry the colour.
+   It never makes the section wider than its shots. */
 .scene-marker {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    align-self: stretch;
-    width: 28px;
-    min-width: 28px;
+    gap: var(--fc-space-2);
+    width: 0;
+    min-width: 100%;
+    min-height: 28px;
     position: relative;
-    cursor: default;
+}
+
+.scene-marker-line {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--fc-radius-sm);
+    background: var(--scene, var(--fc-color-line));
+    cursor: pointer;
 }
 
 .scene-marker-label {
-    font-size: var(--fc-type-micro-size);
-    font-weight: 600;
-    color: var(--fc-color-muted);
-    white-space: nowrap;
-    writing-mode: vertical-rl;
-    text-orientation: mixed;
-    transform: rotate(180deg);
-    padding: 0.25rem 0;
-    cursor: pointer;
-    max-height: 120px;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--fc-color-ink);
+    font-size: var(--fc-type-small-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+    cursor: pointer;
 }
 
 .scene-marker-label:hover {
     color: var(--fc-color-accent);
 }
 
-.scene-marker-line {
-    flex: 1;
-    width: 3px;
-    background: var(--scene, var(--fc-color-line));
-    cursor: pointer;
-    border-radius: var(--fc-radius-pill);
-    min-height: 20px;
-}
-
-/* Scene marker actions (overlay on marker) */
-.scene-marker-actions {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    opacity: 0;
-    transition: opacity 0.15s;
-    z-index: 10;
-    background: rgba(var(--fc-rgb-bar), 0.9);
-    border-radius: var(--fc-radius-sm);
-}
-
-.scene-marker:hover .scene-marker-actions {
-    opacity: 1;
-}
-
-.scene-marker-actions .btn {
-    padding: 0.15rem 0.3rem;
+.scene-marker-time {
+    flex: none;
+    color: var(--fc-color-muted);
     font-size: var(--fc-type-micro-size);
-    width: 22px;
-    height: 22px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border-radius: 50%;
+    font-variant-numeric: tabular-nums;
 }
 
-/* Add Scene marker */
-.scene-marker-add {
-    cursor: pointer;
-    opacity: 0.4;
-    transition: opacity 0.15s;
+/* The section's "..." shows when the section is pointed at or has the focus */
+.scene-marker-actions {
+    flex: none;
+    opacity: 0;
 }
 
-.scene-marker-add:hover {
+.scene-group:hover .scene-marker-actions,
+.scene-marker:focus-within .scene-marker-actions,
+.scene-marker-actions:has(.dropdown-menu.show) {
     opacity: 1;
 }
 
-.scene-marker-add .scene-marker-label {
-    color: var(--fc-color-accent);
-}
-
-.scene-marker-add .scene-marker-line {
-    border: 1px dashed var(--fc-color-line);
+.scene-marker-menu-button {
+    min-height: 24px;
+    width: 24px;
+    padding: 0;
+    border-color: transparent;
     background: transparent;
-    width: 0;
+    color: var(--fc-color-muted);
 }
 
-/* Scene Shots Group (wraps inline with scene markers) */
-/* A scene's shots sit on a light tint of its colour */
+.scene-marker-actions .dropdown-item .bi {
+    margin-right: var(--fc-space-3);
+}
+
 .scene-shots-group {
     display: flex;
     flex-wrap: wrap;
     gap: var(--fc-space-4);
     min-height: 40px;
     min-width: 0;
-    padding: var(--fc-space-3);
-    border-radius: var(--fc-radius-md);
-    background: color-mix(in srgb, var(--scene, transparent) 12%, transparent);
 }
 
 .scene-shots-group.sortable-drag-over {
@@ -765,26 +703,23 @@
     border-radius: var(--fc-radius-sm);
 }
 
-/* Add shot card (dashed placeholder inside each scene group) */
-.add-shot-card {
-    width: 28px;
-    min-width: 28px;
-    align-self: stretch;
-    display: flex;
+/* An empty section: one quiet line where its first card will go */
+.add-shot-line {
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    border: 2px dashed var(--fc-color-line);
-    border-radius: var(--fc-radius-sm);
-    cursor: pointer;
+    gap: var(--fc-space-1);
+    min-height: var(--fc-control);
+    padding: 0 var(--fc-space-3);
+    border: 0;
+    border-radius: var(--fc-radius-md);
+    background: transparent;
     color: var(--fc-color-muted);
-    font-size: var(--fc-type-ui-size);
-    transition: all 0.15s;
+    font-size: var(--fc-type-small-size);
 }
 
-.add-shot-card:hover {
-    border-color: var(--fc-color-accent);
+.add-shot-line:hover {
+    background: var(--fc-color-hover);
     color: var(--fc-color-accent);
-    background: rgba(var(--fc-rgb-accent), 0.05);
 }
 
 /* Shot Card */
@@ -864,7 +799,7 @@
     filter: drop-shadow(0 1px 2px var(--fc-color-scrim));
 }
 
-/* Title and the card's "..." menu, which is always there */
+/* Title and the card's "..." menu */
 .shot-card-head {
     display: flex;
     align-items: center;
@@ -890,6 +825,22 @@
     border-color: transparent;
     background: transparent;
     color: var(--fc-color-muted);
+    /* Shows when the card is pointed at or has the focus (issue 375) */
+    opacity: 0;
+}
+
+.shot-card:hover .shot-card-menu-button,
+.shot-card:focus-within .shot-card-menu-button,
+.shot-card-menu-button[aria-expanded="true"] {
+    opacity: 1;
+}
+
+/* A finger cannot point: both menus are always there (#125) */
+@media (hover: none) {
+    .shot-card-menu-button,
+    .scene-marker-actions {
+        opacity: 1;
+    }
 }
 
 .shot-card-menu .dropdown-item .bi {
@@ -966,12 +917,12 @@
     overflow: hidden;
 }
 
+/* One line: the kind, then the status, and the length at the far end */
 .shot-card-meta {
     display: flex;
+    align-items: center;
     gap: 0.5rem;
     margin-top: 0.5rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--fc-color-line);
     font-size: var(--fc-type-micro-size);
     font-variant-numeric: tabular-nums;
     color: var(--fc-color-muted);
@@ -985,6 +936,11 @@
 }
 
 /* A length nobody set: italic, at full strength so it stays readable */
+.shot-card-meta .shot-duration {
+    flex: none;
+    margin-left: auto;
+}
+
 .shot-card-meta .shot-duration-default {
     font-style: italic;
 }
@@ -1808,31 +1764,15 @@
    and a menu, and the panels move into the storyboard sheet (see the end). */
 @media (max-width: 992px) {
     .app-bar-brand-name,
-    .bar-project-sep,
-    .bar-toggles,
-    .bar-tools-sep,
-    .bar-actions {
+    .bar-project-sep {
         display: none;
-    }
-
-    .bar-more-narrow {
-        display: block;
-    }
-
-    .bar-more-owner {
-        display: block;
-    }
-
-    .bar-tools {
-        padding-left: var(--fc-space-4);
     }
 
     .cards-pane {
         min-width: 0;
     }
 
-    .pane-divider,
-    .timeline-hide {
+    .pane-divider {
         display: none;
     }
 
@@ -1861,10 +1801,6 @@
         min-width: 0;
     }
 
-    .add-shot-card {
-        flex: 1 1 28px;
-        min-height: 36px;
-    }
 
     .shot-card-title {
         font-size: var(--fc-type-ui-size);
@@ -1884,125 +1820,144 @@
     }
 }
 
-/* Timeline */
-.mini-timeline {
+/* Filmstrip: the folded storyboard, one row of the shots' pictures in script
+   order, grouped by section (issue 372). It sits where the sheet's body would. */
+.filmstrip {
+    display: none;
+    grid-area: 3 / 1;
+    align-items: flex-start;
+    gap: var(--fc-space-4);
+    min-width: 0;
+    min-height: 0;
+    padding: 0 var(--fc-space-4) var(--fc-space-3);
+    background: var(--fc-color-rail);
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.filmstrip-group {
     flex: none;
     display: flex;
-    align-items: stretch;
-    gap: 0;
-    padding: 0;
-    background: var(--fc-color-rail);
-    border-bottom: 1px solid var(--fc-color-line);
-    overflow: hidden;
-}
-
-.mini-timeline[hidden] {
-    display: none !important;
-}
-
-.timeline-container {
-    flex: 1;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: thin;
-    padding: 0.25rem 0.5rem 0.5rem;
-    position: relative;
-}
-
-.timeline-container::-webkit-scrollbar {
-    height: 6px;
-}
-
-.timeline-container::-webkit-scrollbar-track {
-    background: var(--fc-color-hover);
-    border-radius: var(--fc-radius-pill);
-}
-
-.timeline-container::-webkit-scrollbar-thumb {
-    background: var(--fc-color-quiet-icon);
-    border-radius: var(--fc-radius-pill);
-}
-
-.timeline-container::-webkit-scrollbar-thumb:hover {
-    background: var(--fc-color-muted);
-}
-
-/* Ruler (time markers) */
-.timeline-ruler {
-    position: relative;
-    height: 18px;
-    border-bottom: 1px solid var(--fc-color-line);
-    margin-bottom: 2px;
-}
-
-.timeline-tick {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 0;
-    border-left: 1px solid var(--fc-color-line);
-}
-
-.timeline-tick-label {
-    position: absolute;
-    top: 1px;
-    left: 3px;
-    font-size: var(--fc-type-micro-size);
-    color: var(--fc-color-muted);
-    white-space: nowrap;
-    line-height: 1;
-}
-
-/* The end label sits inside the ruler so a fitted timeline does not overflow */
-.timeline-tick-end .timeline-tick-label {
-    left: auto;
-    right: 3px;
-}
-
-/* Track (scene segments) */
-.timeline-track {
-    display: flex;
-    align-items: stretch;
-    gap: 1px;
-    min-height: 32px;
-}
-
-.timeline-segment {
-    display: flex;
     flex-direction: column;
-    justify-content: center;
-    min-width: 0;
-    padding: 4px 8px;
+    gap: 2px;
+    min-width: 9rem;
+    padding-bottom: 3px;
+    border-bottom: 2px solid var(--scene);
+}
+
+/* The name can be longer than a one-shot section: it is cut, never the row */
+.filmstrip-name {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+    width: 0;
+    min-width: 100%;
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fc-color-ink);
+    font-size: var(--fc-type-small-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+    text-align: left;
+}
+
+.filmstrip-name::before {
+    content: '';
+    flex: none;
+    width: 8px;
+    height: 8px;
     border-radius: var(--fc-radius-sm);
-    border: none;
-    outline: none;
-    cursor: pointer;
-    transition: opacity 0.15s;
-    overflow: hidden;
-    background: var(--scene, var(--fc-color-scene-1));
-    color: var(--fc-color-on-scene);
+    background: var(--scene);
 }
 
-.timeline-segment:hover {
-    opacity: 0.85;
-}
-
-.timeline-segment-title {
-    font-size: var(--fc-type-micro-size);
-    font-weight: 500;
-    white-space: nowrap;
+.filmstrip-title {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    line-height: 1.2;
-}
-
-/* Full strength: faded text on a scene colour drops under 4.5:1 */
-.timeline-segment-meta {
-    font-size: var(--fc-type-micro-size);
     white-space: nowrap;
 }
 
-/* The storyboard shot (or scene) under the playhead */
+.filmstrip-name:hover .filmstrip-title {
+    text-decoration: underline;
+}
+
+.filmstrip-time {
+    flex: none;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+    font-weight: 400;
+}
+
+.filmstrip-name.playhead-current {
+    color: var(--fc-color-playhead);
+}
+
+.filmstrip-shots {
+    display: flex;
+    gap: var(--fc-space-2);
+    height: 56px;
+}
+
+.filmstrip-shot {
+    flex: none;
+    height: 56px;
+    aspect-ratio: 16 / 9;
+    padding: 0;
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-sm);
+    background: var(--fc-color-thumb-bg);
+    overflow: hidden;
+}
+
+.filmstrip-shot img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.filmstrip-shot:hover {
+    border-color: var(--fc-color-accent);
+}
+
+.filmstrip-shot.playhead-current {
+    outline: 2px solid var(--fc-color-playhead);
+    outline-offset: -1px;
+}
+
+.filmstrip-shot.is-pending {
+    opacity: 0.6;
+}
+
+.filmstrip-none,
+.filmstrip-empty {
+    margin: 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.filmstrip-none {
+    align-self: center;
+}
+
+.filmstrip-empty {
+    padding-top: var(--fc-space-3);
+}
+
+/* Folded in the Script view, the row takes the sheet's body. A phone folds to
+   the bar alone (storyboard_sheet.js). */
+@media (min-width: 768px) {
+    .workspace[data-sheet="min"]:not([data-project-view="storyboard"]) .filmstrip {
+        display: flex;
+    }
+
+    .workspace[data-sheet="min"]:not([data-project-view="storyboard"]) .cards-pane,
+    .workspace[data-sheet="min"]:not([data-project-view="storyboard"]) .side-panel {
+        display: none;
+    }
+}
+
 .shot-card.playhead-current {
     outline: 2px solid var(--fc-color-playhead);
     outline-offset: 2px;
@@ -2011,78 +1966,6 @@
 .scene-marker.playhead-current .scene-marker-label {
     color: var(--fc-color-playhead);
     font-weight: 600;
-}
-
-/* Playhead */
-.timeline-playhead {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 2px;
-    margin-left: -1px;
-    background: var(--fc-color-playhead);
-    z-index: 2;
-    cursor: ew-resize;
-    touch-action: none;
-    transition: left 0.25s linear;
-}
-
-/* A wider grab area than the 2px line */
-.timeline-playhead::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: -6px;
-    width: 14px;
-}
-
-.timeline-playhead.dragging {
-    transition: none;
-}
-
-.timeline-playhead::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -4px;
-    border: 5px solid transparent;
-    border-top-color: var(--fc-color-playhead);
-}
-
-.timeline-playhead[hidden] {
-    display: none;
-}
-
-/* Timeline controls (right side) */
-.timeline-controls {
-    display: flex;
-    align-items: center;
-    gap: var(--fc-space-2);
-    padding: 0 var(--fc-space-4);
-    border-left: 1px solid var(--fc-color-line);
-    background: var(--fc-color-rail);
-}
-
-.timeline-total {
-    margin-right: var(--fc-space-2);
-    color: var(--fc-color-muted);
-    font-size: var(--fc-type-small-size);
-    white-space: nowrap;
-}
-
-/* Responsive timeline */
-@media (max-width: 767.98px) {
-    .mini-timeline {
-        flex-direction: column;
-    }
-
-    .timeline-controls {
-        justify-content: flex-end;
-        padding: var(--fc-space-2) var(--fc-space-4);
-        border-left: none;
-        border-top: 1px solid var(--fc-color-line);
-    }
 }
 
 /* Highlight animation for scrolling to cards */
@@ -2307,6 +2190,52 @@
     background: rgba(var(--fc-rgb-danger), 0.1);
 }
 
+/* The part that is read out as it changes: the message and the counts */
+.status-bar-live {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+}
+
+/* Script history and help: two quiet icons at the end of the line (issue 373) */
+.status-bar-tools {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--fc-space-1);
+    margin-left: var(--fc-space-6);
+}
+
+.status-bar-tool {
+    min-height: 0;
+    padding: var(--fc-space-1) var(--fc-space-2);
+    border-color: transparent;
+    background: transparent;
+    color: var(--fc-color-muted);
+    font-size: inherit;
+    line-height: 1;
+}
+
+.status-bar-tool:hover,
+.status-bar-tool[aria-expanded="true"] {
+    background: var(--fc-color-hover);
+    color: var(--fc-color-ink);
+}
+
+/* A finger needs more to aim at than a mouse does */
+@media (pointer: coarse) {
+    .status-bar-tool {
+        min-width: var(--fc-control);
+        min-height: var(--fc-control);
+    }
+}
+
+.status-bar.has-warnings .status-bar-tool,
+.status-bar.has-errors .status-bar-tool {
+    color: inherit;
+}
+
 .status-bar-text {
     flex: 1;
     white-space: nowrap;
@@ -2402,7 +2331,7 @@
 .scene-marker .inline-rename {
     position: absolute;
     top: 0;
-    left: 0;
+    left: var(--fc-space-5);
     width: 260px;
     z-index: var(--fc-layer-float);
 }
@@ -2484,10 +2413,52 @@
     display: none;
 }
 
-/* The sheet replaces the side-by-side split and its Script toggle */
-.pane-divider,
-#editor-toggle-btn {
+/* The sheet replaces the side-by-side split */
+.pane-divider {
     display: none;
+}
+
+/* Storyboard view (issue 370): the script folds to its status line, which
+   carries the way back, and the shots take the rest of the window */
+.script-fold-name,
+.script-unfold {
+    display: none;
+}
+
+.workspace[data-project-view="storyboard"] .split-pane-container {
+    grid-template-rows: auto var(--sheet-bar-height) minmax(0, 1fr);
+}
+
+.workspace[data-project-view="storyboard"] .editor-pane > .editor-content {
+    display: none;
+}
+
+.workspace[data-project-view="storyboard"] .status-bar {
+    min-height: var(--fc-control);
+    border-top: 0;
+}
+
+.workspace[data-project-view="storyboard"] .script-fold-name {
+    display: inline;
+    margin-right: var(--fc-space-4);
+    color: var(--fc-color-ink);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.workspace[data-project-view="storyboard"] .script-unfold {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    gap: var(--fc-space-2);
+    margin-left: var(--fc-space-8);
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: inherit;
+}
+
+/* Nothing to drag against: the sheet is as tall as it gets */
+.workspace[data-project-view="storyboard"] .sheet-grip {
+    visibility: hidden;
 }
 
 /* The bar already says Storyboard and carries Add scene */
@@ -2551,7 +2522,7 @@
     opacity: 1;
 }
 
-/* The tabs: Storyboard, then the five panels. They scroll sideways when the
+/* The tabs: Shots, then the panels the project calls for. They scroll sideways when the
    bar is too narrow for them, and a drag up or down from a tab still moves
    the sheet. */
 .sheet-tabs {
@@ -2593,15 +2564,26 @@
     outline-offset: -2px;
 }
 
+/* How many comments are open */
+.sheet-tab-count {
+    min-width: 1.25rem;
+    padding: 0 var(--fc-space-2);
+    border-radius: var(--fc-radius-pill);
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-accent);
+    font-size: var(--fc-type-micro-size);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.sheet-tab[aria-selected="true"] .sheet-tab-count {
+    background: var(--fc-color-bar);
+}
+
 .sheet-tab[aria-selected="true"] {
     background: var(--fc-color-accent-soft);
     color: var(--fc-color-accent);
     font-weight: var(--fc-type-ui-strong-weight);
-}
-
-/* Wide windows have the Timeline toggle in the top bar */
-#sheet-timeline-btn {
-    display: none;
 }
 
 /* Add scene belongs to the storyboard */
@@ -2624,12 +2606,6 @@
         display: none;
     }
 
-    #sheet-timeline-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-    }
-
     .sheet-action {
         width: 36px;
         padding: 0;
@@ -2639,14 +2615,32 @@
     .workspace .side-panel {
         border-left: 1px solid var(--fc-color-line);
     }
+}
 
-    /* The timeline is a strip above the script, off until asked for */
-    .workspace .mini-timeline {
-        display: none;
+/* A slimmer bar where a mouse does the pointing (issue 374): the grip is a
+   short strip on the top edge and the tabs sit beside it, not under it.
+   storyboard_sheet.js reads the same query for the folded height. */
+@media (min-width: 768px) and (pointer: fine) {
+    .workspace {
+        --sheet-bar-height: 36px;
     }
 
-    .workspace[data-sheet-timeline="true"] .mini-timeline:not([hidden]) {
-        display: flex;
+    .sheet-bar {
+        padding-top: 0;
+    }
+
+    .sheet-grip {
+        height: 12px;
+    }
+
+    .sheet-tab {
+        min-height: 28px;
+        padding: 0 var(--fc-space-4);
+    }
+
+    .sheet-action {
+        height: 28px;
+        min-height: 28px;
     }
 }
 
@@ -2658,9 +2652,8 @@
 
 /* Viewers: hide the controls that change the storyboard (see applyViewOnly) */
 .view-only .editor-only,
-.view-only .add-shot-card,
+.view-only .add-shot-line,
 .view-only .shot-card-insert,
-.view-only .scene-marker-add,
 .view-only .scene-marker-actions,
 .view-only .shot-card-overlay .btn {
     display: none !important;

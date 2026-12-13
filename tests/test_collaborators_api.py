@@ -37,6 +37,18 @@ def url(sb, user_id=None):
     return base if user_id is None else f"{base}/{user_id}"
 
 
+class TestSharedFlag:
+    """The project page offers the Comments tab once a project is shared (Issue #374)."""
+
+    def test_a_project_of_one_is_not_shared(self, client, auth_headers, board):
+        response = client.get(f"/api/storyboards/{board.id}", headers=auth_headers)
+        assert response.json()["shared"] is False
+
+    def test_a_project_with_a_collaborator_is_shared(self, client, auth_headers, pro_auth_headers, shared):
+        assert client.get(f"/api/storyboards/{shared.id}", headers=auth_headers).json()["shared"] is True
+        assert client.get(f"/api/storyboards/{shared.id}", headers=pro_auth_headers).json()["shared"] is True
+
+
 class TestAdd:
 
     def test_add_by_username(self, client, auth_headers, board, premium_user):

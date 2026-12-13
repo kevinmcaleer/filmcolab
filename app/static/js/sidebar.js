@@ -1,15 +1,19 @@
-// The panels in the storyboard sheet (#314): Characters, PDF, Lists, Notes and
-// Comments are tabs in the sheet bar, beside Storyboard. One shows at a time in
-// the sheet body, in place of the storyboard, and the choice is remembered in
-// localStorage. The sheet's own stops size it, so there is no rail, no width
-// and no maximise.
+// The panels in the storyboard sheet (#314). One shows at a time in the sheet
+// body, in place of the shots, and the choice is remembered in localStorage.
+// The sheet's own stops size it, so there is no rail, no width and no maximise.
+//
+// Lists and Notes always have a tab beside Shots (issue 374). The others have
+// one only when the project calls for it: Characters in the film writing
+// style, Comments once the project is shared or has a comment. A panel without
+// a tab opens from elsewhere (Presenters from Lists, the PDF and Comments from
+// the "..." menu) and shows its tab for as long as it is open.
 
 const SIDEBAR_TABS = [
     { name: 'characters', label: 'Characters' },
-    { name: 'script', label: 'PDF' },
     { name: 'lists', label: 'Lists' },
     { name: 'notes', label: 'Notes' },
     { name: 'comments', label: 'Comments' },
+    { name: 'script', label: 'Script as a PDF' },
 ];
 const SIDEBAR_STORAGE_KEY = 'storyboard_sidebar';
 
@@ -63,10 +67,63 @@ function applySidebarState() {
         button.setAttribute('aria-selected', String(selected));
         button.tabIndex = selected ? 0 : -1;
     });
-    const storyboard = sheetTabButton('storyboard');
-    if (storyboard) {
-        storyboard.setAttribute('aria-selected', String(!open));
-        storyboard.tabIndex = open ? -1 : 0;
+    const shots = sheetTabButton('storyboard');
+    if (shots) {
+        shots.setAttribute('aria-selected', String(!open));
+        shots.tabIndex = open ? -1 : 0;
+    }
+    updateSheetTabs();
+}
+
+// The page's own state, read with care: this file loads before the page's script
+function sheetProject() {
+    return typeof storyboard !== 'undefined' ? storyboard : null;
+}
+
+function openCommentCount() {
+    return typeof comments !== 'undefined' && Array.isArray(comments) ? comments.filter(t => !t.resolved).length : 0;
+}
+
+function commentThreadCount() {
+    return typeof comments !== 'undefined' && Array.isArray(comments) ? comments.length : 0;
+}
+
+// Does this panel have a tab of its own in the bar?
+function sheetTabWanted(name) {
+    if (name === 'lists' || name === 'notes') return true;
+    // Not until the style is known, so a YouTube project never flashes the tab
+    if (name === 'characters') return document.body.dataset.scriptStyle === 'film';
+    if (name === 'comments') {
+        const project = sheetProject();
+        const shared = Boolean(project && (project.shared || (project.role && project.role !== 'owner')));
+        return shared || commentThreadCount() > 0;
+    }
+    return false;
+}
+
+// The panels with a tab on show, in the bar's order
+function visibleSheetTabs() {
+    return SIDEBAR_TABS.filter(({ name }) => sheetTabWanted(name) || (sidebarState.open && sidebarState.tab === name));
+}
+
+// Show the tabs the project calls for, number their Alt shortcuts in the
+// order they show, and put the open comments' count on the Comments tab
+function updateSheetTabs() {
+    const visible = visibleSheetTabs().map(t => t.name);
+    SIDEBAR_TABS.forEach(({ name, label }) => {
+        const button = sheetTabButton(name);
+        if (!button) return;
+        const place = visible.indexOf(name);
+        button.hidden = place < 0;
+        const words = name === 'characters' ? button.querySelector('.sheet-tab-label').textContent : label;
+        button.title = place < 0 ? words : `${words} (Alt+${place + 1})`;
+    });
+    const count = document.getElementById('sheet-comments-count');
+    if (count) {
+        const open = openCommentCount();
+        count.hidden = open === 0;
+        count.textContent = open ? String(open) : '';
+        count.setAttribute('aria-label', open === 1 ? '1 open comment' : `${open} open comments`);
     }
 }
 
@@ -120,10 +177,11 @@ function showSheetTab(name) {
     }
 }
 
-// Alt+1..5 pick a panel. e.code, since Alt+digit types a symbol on a Mac keyboard.
+// Alt+1, Alt+2... pick a panel, counting the tabs on show. e.code, since
+// Alt+digit types a symbol on a Mac keyboard.
 function onSidebarKeydown(event) {
     if (event.altKey && !event.ctrlKey && !event.metaKey && /^Digit[1-9]$/.test(event.code)) {
-        const tab = SIDEBAR_TABS[Number(event.code.slice(5)) - 1];
+        const tab = visibleSheetTabs()[Number(event.code.slice(5)) - 1];
         if (!tab || document.querySelector('.modal.show')) return;
         event.preventDefault();
         openSidebarTab(tab.name);
@@ -134,7 +192,7 @@ function onSidebarKeydown(event) {
 function onSheetTablistKeydown(event) {
     const keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
     if (!(event.key in keys) && event.key !== 'Home' && event.key !== 'End') return;
-    const names = ['storyboard', ...SIDEBAR_TABS.map(t => t.name)];
+    const names = ['storyboard', ...visibleSheetTabs().map(t => t.name)];
     const current = names.indexOf(event.target.dataset.tab);
     if (current < 0) return;
     event.preventDefault();

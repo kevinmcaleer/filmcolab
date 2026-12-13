@@ -104,15 +104,20 @@
 
     <section class="page-panel gallery-section" id="gallery-storyboard" aria-labelledby="gallery-storyboard-title">
         <h2 class="page-section-title" id="gallery-storyboard-title">Scene marker and shot cards</h2>
-        <p class="gallery-note">A scene keeps one colour: <code>.scene-colour-1</code> to <code>-8</code> set <code>--scene</code> for its shots, its timeline block and its strip on a project tile.</p>
+        <p class="gallery-note">A scene keeps one colour: <code>.scene-colour-1</code> to <code>-8</code> set <code>--scene</code> for its shots, its group in the filmstrip and its strip on a project tile.</p>
         <div class="swimlanes-container gallery-well">
             <div class="scene-group scene-colour-1">
                 <div class="scene-marker">
+                    <button type="button" class="scene-marker-line" aria-label="Show INT. WORKSHOP - DAY in the script"></button>
                     <span class="scene-marker-label" title="INT. WORKSHOP - DAY">1. INT. WORKSHOP - DAY</span>
-                    <div class="scene-marker-line"></div>
-                    <div class="scene-marker-actions">
-                        <button type="button" class="btn btn-light" title="Edit scene" aria-label="Edit scene"><i class="bi bi-pencil" aria-hidden="true"></i></button>
-                        <button type="button" class="btn btn-light" title="Delete scene" aria-label="Delete scene"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                    <span class="scene-marker-time">0:14</span>
+                    <div class="dropdown scene-marker-actions">
+                        <button type="button" class="btn btn-light scene-marker-menu-button" data-bs-toggle="dropdown" aria-expanded="false" title="More" aria-label="More for INT. WORKSHOP - DAY"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                        <ul class="dropdown-menu">
+                            <li><button type="button" class="dropdown-item"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add shot</button></li>
+                            <li><button type="button" class="dropdown-item"><i class="bi bi-input-cursor-text" aria-hidden="true"></i> Rename</button></li>
+                            <li><button type="button" class="dropdown-item text-danger"><i class="bi bi-trash" aria-hidden="true"></i> Delete</button></li>
+                        </ul>
                     </div>
                 </div>
                 <div class="scene-shots-group">
@@ -135,7 +140,7 @@
                             </div>
                         </div>
                         <div class="shot-card-content"><p>Kev sits at the bench with a finished robot arm.</p></div>
-                        <div class="shot-card-meta"><span><i class="bi bi-clock" aria-hidden="true"></i> 14s</span></div>
+                        <div class="shot-card-meta"><span class="shot-kind-badge">Wide</span><span class="shot-duration">14s</span></div>
                     </div>
                     <div class="shot-card shot-card-warning">
                         <div class="shot-card-image">
@@ -148,21 +153,25 @@
                             <div class="shot-card-title">Parts on the bench</div>
                         </div>
                         <div class="shot-card-content"><p>Servos and a Pico in a row.</p></div>
-                        <div class="shot-card-meta"><span class="shot-duration-default"><i class="bi bi-clock" aria-hidden="true"></i> 5s</span></div>
+                        <div class="shot-card-meta"><span class="shot-duration shot-duration-default">5s</span></div>
                     </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <section class="page-panel gallery-section" id="gallery-timeline" aria-labelledby="gallery-timeline-title">
-        <h2 class="page-section-title" id="gallery-timeline-title">Timeline blocks</h2>
-        <p class="gallery-note">One block for each scene, in its scene colour with <code>on-scene</code> text. The eight colours hold 4.5:1 in both themes.</p>
-        <div class="timeline-track gallery-track">
-            {% for name in ["Workshop", "Bench", "Assembly", "First move", "Garden", "Kitchen", "Street", "Outro"] %}
-            <div class="timeline-segment scene-colour-{{ loop.index }}">
-                <div class="timeline-segment-title">{{ name }}</div>
-                <div class="timeline-segment-meta">0:{{ "%02d" | format(loop.index * 7) }}</div>
+    <section class="page-panel gallery-section" id="gallery-filmstrip" aria-labelledby="gallery-filmstrip-title">
+        <h2 class="page-section-title" id="gallery-filmstrip-title">Filmstrip</h2>
+        <p class="gallery-note">The folded storyboard: one group for each section, with its name, its time and a line in its scene colour, and one picture for each shot. The outlined picture is the shot at the playhead.</p>
+        <div class="filmstrip gallery-track">
+            {% for name in ["Hook", "Bench", "Assembly", "First move"] %}
+            <div class="filmstrip-group scene-colour-{{ loop.index }}" role="group" aria-label="{{ name }}">
+                <button type="button" class="filmstrip-name"><span class="filmstrip-title">{{ name }}</span><span class="filmstrip-time">0:{{ "%02d" | format(loop.index * 7) }}</span></button>
+                <div class="filmstrip-shots">
+                    {% for shot in range(loop.index) %}
+                    <button type="button" class="filmstrip-shot{% if loop.first and name == 'Bench' %} playhead-current{% endif %}" aria-label="{{ name }}, shot {{ loop.index }}"></button>
+                    {% endfor %}
+                </div>
             </div>
             {% endfor %}
         </div>

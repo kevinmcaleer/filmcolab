@@ -145,19 +145,31 @@ videos it says there is not enough data to judge.
 Stage bar and next step
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-Under the top bar of every project page (the script, the shoot list, cuts and
-the workflow map) a strip shows the video's stages in order: Script,
-Storyboard, Rehearse, Shoot, Edit, Publish and Learn. Finished stages have a
-tick, the stage you are in is highlighted, and each one links to the page where
-its work happens: the teleprompter for Rehearse, the shoot list for Shoot (with
-how many shots are filmed), the edit companion for Edit, published videos for
-Publish and the video's numbers for Learn.
+In the top bar of every project page (the script, the shoot list, cuts and
+the workflow map) a switch shows the video's stages in order: Script,
+Storyboard, Rehearse, Shoot, Edit, Publish and Learn. The place you are is the
+pressed segment, finished stages have a tick, a dot marks the stage the next
+step is in, and each one links to the page where its work happens: the
+teleprompter for Rehearse, the shoot list for Shoot (with how many shots are
+filmed), the edit companion for Edit, published videos for Publish and the
+video's numbers for Learn. Below 1200px the switch is one button that names
+the place you are and opens the stages as a list.
 
-On the right, the steps count opens the workflow map, and one button names the
-next unfinished step, such as **Next: Read it through**, **Next: Film 6
-shots**, **Next: Send to Final Cut Pro** or **Next: Link the published
-video**. It moves on as steps tick, including the ones FilmColab ticks itself.
-The project's "..." menu keeps only Edit details, Archive and Delete.
+On the project page **Script** and **Storyboard** switch the view. Script
+shows the script with the storyboard sheet under it. Storyboard gives the
+shots the whole window and folds the script to one line with its counts and
+**Show the script**. The view is remembered for each project on this device.
+
+On the right, one button names the next unfinished step, such as **Next: Read
+it through**, **Next: Film 6 shots**, **Next: Send to Final Cut Pro** or
+**Next: Link the published video**. It moves on as steps tick, including the
+ones FilmColab ticks itself. The arrow beside it shows how many steps are done
+and opens the workflow map.
+
+The project's "..." menu holds every other tool: Share, Teleprompter, Cuts,
+the exports, and Edit details, Archive and Delete. The
+"Live" mark shows only while someone else is in the project; "Offline" always
+shows.
 
 Writing style and shot kinds
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -269,11 +281,18 @@ Status column.
 Hierarchical Scene/Shot Model
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Storyboards use a swimlane UI where scenes display as horizontal lanes
-containing their shots. Features include:
+Each section's shots sit under its head: a square in the section's colour,
+its number, name and time. Features include:
+
+- Point at a section, or tab to it, for its "..." menu: Add shot, Rename,
+  Edit and Delete. On a touch screen the "..." is always there
+- Add a shot from the dot beside a card, from the section's menu, from "Add
+  a shot" in an empty section, or by typing ``!`` in the script
+- A shot named only by its ``!`` line is shown in sentence case ("Shot",
+  "Talking head")
 
 - Shot cards show the title once and the shot's length in the footer (the
-  timeline's default length, greyed out, when none is set)
+  default length, greyed out, when none is set)
 - Drag-and-drop reordering of scenes and shots
 - Move shots between scenes
 - Collapsible scenes for focused viewing
@@ -282,15 +301,20 @@ containing their shots. Features include:
 Panels in the Storyboard Sheet
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Characters, PDF, Lists, Notes and Comments are tabs in the storyboard sheet's
-bar, beside Storyboard, on a computer, a tablet and a phone:
+The panels are tabs in the storyboard sheet's bar, beside Shots, on a
+computer, a tablet and a phone:
 
-- One tab shows at a time in the sheet; pick Storyboard to go back to the
-  shots
+- The sheet has three tabs: Shots, Lists and Notes. One shows at a time;
+  pick Shots to go back to the shots
+- A film project also has a Characters tab. In the YouTube style, Presenters
+  is a choice in Lists
+- A Comments tab, with the number of open comments, appears once the project
+  is shared or has a comment. Before that, Comments is in the "..." menu
+- **Script as a PDF** is in the "..." menu; its tab shows while it is open
 - Picking a tab raises the sheet if only its bar is showing
 - Drag the sheet's bar to give a panel more or less room
-- Alt+1 to Alt+5 open Characters, PDF, Lists, Notes and Comments, and the
-  arrow keys move along the tabs
+- Alt+1, Alt+2 and so on open the tabs on show, in order, and the arrow keys
+  move along them
 - On a phone the row of tabs scrolls sideways
 - The tab on show is remembered between visits
 - The PDF tab renders the script again each time it is opened, so it always
@@ -314,7 +338,7 @@ project's source of truth, and the scene and shot cards are built from it.
 Changing a card in the storyboard pane writes the change back into the script
 and leaves the rest of the text alone. Every change is also kept on this
 device until it has saved, so if the browser crashes or you are logged out,
-opening the project again offers to restore it. Undo and Redo above the script,
+opening the project again offers to restore it. Undo and Redo in the project's "..." menu,
 or Ctrl+Z and Ctrl+Shift+Z, step through your typing and the edits made for
 you. When someone else's change arrives while you work, Undo still takes back
 only your own edits and leaves theirs in place.
@@ -326,7 +350,7 @@ what you wrote. Each card keeps its picture, status and comments when you type
 scenes above it, because cards are matched to the script by what they say
 rather than where they stand.
 
-The history button above the script lists earlier versions, with who saved
+The history button at the end of the line under the script lists earlier versions, with who saved
 each and when. Saves within five minutes of each other share one version, and
 the last 50 are kept. Picking a version shows the lines that restoring it would
 add and take away; restoring it keeps the current script as a version too, and
@@ -392,9 +416,12 @@ shows what a new comment will be pinned to (with a cursor, choose **Word** or
 - Threads are listed in script order, take replies, and can be resolved
   (which hides the highlight) and reopened
 
-The mini timeline above the editor shows every scene sized by its duration. It
-redraws as the editor syncs and zooms to fit whenever a new script is pasted in,
-while ordinary typing keeps the zoom you chose.
+Folded under the script, the storyboard is a filmstrip: one row of small
+pictures, a group for each section with its name, colour and time. Press a
+picture to move the script to that shot; the shot you are on is outlined. Pull
+the grip up for the full cards. The filmstrip redraws as you type. It replaced
+the timeline band and its zoom buttons. A phone has no room for the row and
+folds the storyboard to its bar.
 
 Script Rendering
 ~~~~~~~~~~~~~~~~
@@ -585,23 +612,22 @@ Full-featured teleprompter mode for reading dialogue during filming:
   in, using a single-use code that expires after 10 minutes. The server draws
   the QR code, so no CDN is needed, and the dialog shows the link the phone
   will open (built on ``APP_BASE_URL``) and any server error word for word
-- The storyboard page follows the teleprompter: a playhead on the timeline
-  and a highlighted row in the markdown editor mark the line on the
+- The storyboard page follows the teleprompter: an outlined picture in the
+  filmstrip and a highlighted row in the markdown editor mark the line on the
   teleprompter's reading guide
-- A playhead on the timeline, synced with a highlighted row in the markdown
-  editor and the current shot in the storyboard, works with or without the
+- The playhead (the outlined picture in the filmstrip, a highlighted row in
+  the markdown editor and the current shot in the storyboard) works with or without the
   teleprompter open
-- Click a line in the markdown editor, or drag the timeline playhead, to move
+- Click a line in the markdown editor, or a picture in the filmstrip, to move
   the playhead and any open teleprompter to that line, which lands on the
   reading guide of every teleprompter
 - A teleprompter opened after a line was picked shows the same shot and line
   as the devices already open; if none was open, it starts at that line
 - The storyboard is a pull-up sheet under the script, on a computer, a tablet
   and a phone. Drag its bar with the mouse or a finger, or press the grip, to
-  rest it minimised, at half or nearly full; it stays wherever it is let go
+  rest it folded to the filmstrip, at half or nearly full; it stays wherever it is let go
   and is drawn onto a stop when one is close. The current shot is outlined and
-  scrolled into view inside the sheet. On a tablet or phone the sheet's bar
-  also has a timeline button, shot cards
+  scrolled into view inside the sheet. Shot cards
   sit two to a row on a phone, and tapping the script folds the sheet to make
   room for the keyboard
 - On a touch screen, swiping over shot cards scrolls the storyboard; press and
@@ -662,7 +688,7 @@ Review Cuts
 -----------
 
 Upload an edit to a project to send to a client for review (epic #252). Open
-**Cuts** on the project's bar and choose **Upload a cut**: MP4 and MOV files
+**Cuts** in the project's "..." menu and choose **Upload a cut**: MP4 and MOV files
 work, ProRes included, up to 20 GB. The file goes up in 50 MB parts; if the
 connection drops, pick the same file again and the upload carries on where it
 stopped.
