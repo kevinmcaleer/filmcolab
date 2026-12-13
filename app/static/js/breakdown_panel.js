@@ -1,6 +1,8 @@
 // The Breakdown list (issue 359): the things the script names, found in the
 // browser, each to add to the script, dismiss, rename or move to another group.
 // breakdown.js decides what is shown; this file draws it and acts on it.
+// The page loads this file and the others it needs when Breakdown is first
+// chosen (loadBreakdownScripts in storyboard_detail.js), not before.
 
 const BREAKDOWN_SEEN_KEY = (id) => `filmcolab.breakdownSeen.${id}`;
 
@@ -19,7 +21,7 @@ function breakdownPeople() {
 }
 
 function breakdownVersion() {
-    return document.getElementById('breakdown-panel-script')?.dataset.version || '';
+    return document.querySelector('#list-type-select option[value="breakdown"]')?.dataset.version || '';
 }
 
 function breakdownCanChange() {
@@ -277,9 +279,8 @@ function onBreakdownSubmit(event) {
 
 function initBreakdownPanel() {
     const content = document.getElementById('lists-content');
-    if (!content) return;
+    if (!content || content.dataset.breakdown) return;
+    content.dataset.breakdown = 'ready';
     content.addEventListener('click', onBreakdownClick);
     content.addEventListener('submit', onBreakdownSubmit);
 }
-
-document.addEventListener('DOMContentLoaded', initBreakdownPanel);
