@@ -143,7 +143,7 @@ alembic history
 
 ### f8c4d6e0b2a3 - Script Versions
 - **Date**: 2026-12-11
-- **Revision ID**: f8c4d6e0b2a3 (revises d9e3b5f2a8c1)
+- **Revision ID**: f8c4d6e0b2a3 (revises e4a7c1d9b3f6, the channel learnings migration, which also follows d9e3b5f2a8c1)
 - **Description**: Earlier versions of a project's script you can restore (epic #303, issue #300).
 - **Changes**:
   - Created `script_versions` (storyboard_id, markdown, user_id, created_at); rows cascade-delete with their storyboard, and `user_id` is set NULL if the user is deleted
