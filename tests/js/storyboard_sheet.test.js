@@ -304,3 +304,27 @@ describe('sheet styles', () => {
         assert.match(sheetCss, /prefers-reduced-motion: reduce\)\s*\{[^}]*\{[^}]*transition:\s*none/);
     });
 });
+
+// Issue 380: the calmer page on a phone and a tablet
+describe('a phone on its side (issue 380)', () => {
+    test('a short screen folds to the bar alone, like a narrow one', async () => {
+        const { window } = await loadSheet({ phone: false });
+        assert.equal(window.sheetFoldedPx(), 154);
+        const queries = [];
+        window.matchMedia = (query) => { queries.push(query); return { matches: query.includes('max-height') }; };
+        assert.equal(window.sheetFoldedPx(), window.sheetBarPx());
+        assert.ok(queries.includes('(max-width: 767.98px), (max-height: 499.98px)'));
+    });
+
+    test('the filmstrip shows only where the screen is wide and tall enough', () => {
+        const css = fs.readFileSync(path.join(__dirname, '../../app/static/css/storyboard.css'), 'utf8');
+        assert.match(css, /@media \(min-width: 768px\) and \(min-height: 500px\) \{\s*\.workspace\[data-sheet="min"\]:not\(\[data-project-view="storyboard"\]\) \.filmstrip/);
+    });
+
+    test('a finger gets full size menu buttons and a bigger target on the section square', () => {
+        const css = fs.readFileSync(path.join(__dirname, '../../app/static/css/storyboard.css'), 'utf8');
+        const coarse = css.slice(css.indexOf('/* A finger needs more to hit'));
+        assert.match(coarse, /@media \(pointer: coarse\) \{\s*\.shot-card-menu-button,\s*\.scene-marker-menu-button \{\s*min-height: var\(--fc-control\);\s*width: var\(--fc-control\)/);
+        assert.match(coarse, /\.scene-marker-line::before \{[^}]*inset: -11px/);
+    });
+});
