@@ -617,7 +617,16 @@ Full-featured teleprompter mode for reading dialogue during filming:
 - Mirror mode for teleprompter hardware, set per device: a phone paired by QR
   code opens mirrored while the laptop stays unmirrored. **Mirror** flips the
   current device and **Mirror phones** flips the paired phones
-- Adjustable scroll speed (0.2× to 4.0× the usual pace) and font size (24-120px)
+- Speed in words a minute (60 to 300), starting at your own reading speed
+  from your profile, and font size (24-120px). A bigger or smaller text keeps
+  the words a minute. The bar shows the time read and the time left at that
+  speed, on the paired phone's controls too
+- For one presenter: when only one person has ``@`` lines (or none do), the
+  speaker's name is left out before each paragraph, headings are small, the
+  section being read sits small in the bottom corner, and directions (action
+  lines and asides such as ``(smiles)``) show as small dimmed cues. **Speaker
+  names** and **Directions** in the **...** menu switch either for every
+  device in the room, and are remembered for you in that browser
 - Keys are named in each button's tooltip and listed under **?**
 - Shot selection and navigation
 - Remote control sync via WebSocket for multi-device control

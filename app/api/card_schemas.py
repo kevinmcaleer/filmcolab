@@ -145,6 +145,8 @@ class HierarchicalCardsResponse(BaseModel):
     scenes: List[SceneWithShots]
     total_scenes: int
     total_shots: int
+    # The reader's speed, else the project owner's (issue 333): the teleprompter starts there
+    words_per_minute: Optional[int] = None
 
 
 class CardMoveRequest(BaseModel):

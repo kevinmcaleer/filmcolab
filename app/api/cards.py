@@ -369,9 +369,11 @@ async def list_cards_hierarchical(
     Returns:
         Hierarchical structure with scenes and their shots
     """
-    await get_storyboard_with_access(storyboard_id, current_user, db)
+    storyboard = await get_storyboard_with_access(storyboard_id, current_user, db)
 
-    return get_hierarchical_cards(db, storyboard_id)
+    result = get_hierarchical_cards(db, storyboard_id)
+    result["words_per_minute"] = current_user.words_per_minute or storyboard.words_per_minute
+    return result
 
 
 @router.get("/{card_id}", response_model=CardResponse)
