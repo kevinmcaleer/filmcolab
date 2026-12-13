@@ -227,6 +227,15 @@ alembic history
 - **Changes**:
   - Added `publish_requirements` (project, the words or link, the documents it must appear in, a note, who added it).
 
+### d8a4c2e6b9f3 - Content calendar
+- **Date**: 2026-12-14
+- **Revision ID**: d8a4c2e6b9f3 (revises c6e2a8d4f1b7)
+- **Description**: Schedule template, fixed stage due dates, embargo and pencilled ideas (epic #464, issue #459).
+- **Changes**:
+  - Added `schedule_templates` (one per user: days before publishing each stage is due, cadence in days, calendar feed token).
+  - Added `storyboards.stage_dues` (due dates kept when the publish date moved without them), `storyboards.embargo_until` and `storyboards.embargo_note`.
+  - Added `ideas.planned_date` (an idea pencilled into a calendar slot).
+
 ## Notes
 
 - All migrations are documented in this directory

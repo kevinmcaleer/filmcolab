@@ -13,8 +13,9 @@ from app.api.storyboards import get_user_storyboard
 from app.api.workflow_schemas import (
     StepListResponse, StepResponse, StepUpdate, TemplateResponse, TemplateUpdate,
 )
-from app.models import ProjectStep, User, WorkflowTemplate, get_db
+from app.models import ProjectStep, ScheduleTemplate, User, WorkflowTemplate, get_db
 from app.services import publish_pack
+from app.services import schedule
 from app.services import script_checks as checks
 from app.services import workflow_steps as wf
 from app.services.project_documents import PERSON, writer_of
@@ -80,7 +81,15 @@ def step_list(storyboard, db: Session, include_hidden: bool = False) -> dict:
         "findings_open": checks.open_count(db, storyboard.id),
         "publish_held": checks.publish_held(db, storyboard.id),
         "requirements_missing": publish_pack.requirements_missing(db, storyboard),
+        **stage_schedule(storyboard, db),
     }
+
+
+def stage_schedule(storyboard, db: Session) -> dict:
+    """Each stage's due date and whether the project's stage is late (issue #459)."""
+    stages = schedule.stages_of(db.query(ScheduleTemplate).filter(ScheduleTemplate.user_id == storyboard.user_id).first())
+    dues = schedule.effective_dues(storyboard, stages)
+    return {"stage_dues": schedule.dues_json(dues), "late_stage": schedule.late_stage(storyboard, dues)}
 
 
 @router.get("/storyboards/{storyboard_id}/steps", response_model=StepListResponse)

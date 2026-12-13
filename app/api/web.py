@@ -203,6 +203,12 @@ async def workflow(request: Request):
     return templates.TemplateResponse(request, "workflow.html", {"user": None})
 
 
+@router.get("/calendar", response_class=HTMLResponse)
+async def calendar_page(request: Request):
+    """The content calendar: projects on their publish dates, by month or as a list (issue #459)."""
+    return templates.TemplateResponse(request, "calendar.html", {"user": None})
+
+
 @router.get("/performance", response_class=HTMLResponse)
 async def performance_page(request: Request):
     """The performance dashboard: published videos compared by format, length and hook."""
