@@ -536,7 +536,11 @@ beside Final Cut Pro or an iPad on the desk.
   FilmColab even when it has scene cards. Inside Final Cut Pro the button
   reads **Drag N notes to Final Cut** and the panel shows a tile: drag it to
   the start of the edit (or connect it above) and the notes become to-do
-  markers in the timeline index. On the
+  markers in the timeline index.
+  Inside Final Cut Pro, an ``// On screen:`` line in the **Script** tab has a
+  grip: click it (or select any text in the script) and the panel shows a
+  tile that drags that text onto the timeline as a Basic Title lasting the
+  shot. On the
   project page these comments show their time and shot instead of a passage.
 - It updates live as the project changes, comments included. Apart from
   notes, shot status and comments it edits nothing, so it suits viewers too.
