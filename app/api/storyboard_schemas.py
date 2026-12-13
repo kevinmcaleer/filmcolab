@@ -153,6 +153,8 @@ class StoryboardResponse(StoryboardBase):
     # Someone else has access, or has been invited: the page then offers the
     # Comments tab (issue #374). Filled in when one project is read.
     shared: bool = False
+    # The notes in the script's `// Notes` block (issue #27). Filled in when one project is read.
+    script_notes: Optional[str] = None
     stage: str = "script"
     # The owner's reading speed, for script timings (issue #326)
     words_per_minute: Optional[int] = None
