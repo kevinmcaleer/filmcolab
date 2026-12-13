@@ -3,7 +3,6 @@ User authentication and account management API endpoints.
 """
 import logging
 from datetime import timedelta
-from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status, BackgroundTasks
 from sqlalchemy.orm import Session
 
@@ -12,7 +11,7 @@ from app.api.schemas import (
     RegisterResponse, UserCreate, UserLogin, UserResponse, UserUpdate,
     Token, AccountResponse, UserWithAccountResponse
 )
-from app.api.dependencies import get_current_user, get_current_active_user, get_session_user
+from app.api.dependencies import get_current_active_user, get_session_user
 from app.services.auth import (
     REFRESH_TOKEN_SCOPE, create_access_token, create_session_tokens, decode_access_token,
     get_password_hash, token_version_matches, verify_password,
@@ -21,7 +20,6 @@ from app.services.email import (
     create_verification_token,
     send_verification_email,
     verify_email_token,
-    resend_verification_email as resend_email,
     is_email_configured,
 )
 from config.settings import settings
