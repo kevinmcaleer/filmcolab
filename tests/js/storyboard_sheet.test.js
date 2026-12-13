@@ -260,7 +260,7 @@ describe('the sheet on a wide window', () => {
     test('the bar carries the tabs and a labelled Add scene', async () => {
         const { doc } = await loadSheet({ phone: false });
         assert.equal(doc.querySelector('.sheet-bar .sheet-title'), null);
-        assert.equal(doc.querySelectorAll('.sheet-bar .sheet-tab').length, 6);
+        assert.equal(doc.querySelectorAll('.sheet-bar .sheet-tab').length, 7);
         assert.equal(doc.querySelector('.sheet-add-scene').textContent.trim(), 'Add scene');
     });
 });

@@ -321,3 +321,67 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* Creative direction (issue #455) */
+.docs-direction-link {
+    margin-bottom: var(--fc-space-2);
+}
+
+.direction {
+    max-width: 52rem;
+}
+
+.direction-fields {
+    display: grid;
+    gap: var(--fc-space-4);
+    margin-top: var(--fc-space-5);
+}
+
+.direction-field .form-label {
+    margin-bottom: var(--fc-space-1);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.direction-field-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--fc-space-2);
+}
+
+.direction-lock.is-locked {
+    color: var(--fc-color-accent);
+}
+
+.direction-locked-mark {
+    padding-top: var(--fc-space-2);
+    color: var(--fc-color-accent);
+}
+
+.direction-log-title {
+    margin: var(--fc-space-7) 0 0;
+    font-size: var(--fc-type-panel-title-size);
+    font-weight: var(--fc-type-panel-title-weight);
+}
+
+.direction-log {
+    margin-top: var(--fc-space-3);
+    font-size: var(--fc-type-small-size);
+}
+
+.direction-source {
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+}
+
+.direction-add {
+    display: grid;
+    grid-template-columns: 2fr 2fr auto;
+    gap: var(--fc-space-2);
+    margin-top: var(--fc-space-3);
+}
+
+@media (max-width: 767.98px) {
+    .direction-add {
+        grid-template-columns: 1fr;
+    }
+}

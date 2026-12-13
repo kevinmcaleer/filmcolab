@@ -26,6 +26,7 @@
 /* All-videos Performance stays in the other pages' navigation; here this
    video's numbers open from Learn on the stage bar (issue 331) */
 .app-workspace #nav-storyboards,
+.app-workspace #nav-ideas,
 .app-workspace #nav-workflow,
 .app-workspace #nav-performance {
     display: none;

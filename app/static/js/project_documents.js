@@ -48,8 +48,11 @@ function missingKinds(documents, kinds) {
 }
 
 // The markdown to show in Read: front matter and Obsidian embeds left out, [[links]] as their words
-function readableMarkdown(markdown) {
+// Imported pictures are written fc-picture:<key>; the server sends a signed link for each
+function readableMarkdown(markdown, pictures) {
+    const links = pictures || {};
     return String(markdown || '')
+        .replace(/fc-picture:([\w/.-]+)/g, (whole, key) => links[key] || whole)
         .replace(/^---\n[\s\S]*?\n---\n/, '')
         .replace(/^!\[\[[^\]]*\]\]\s*$/gm, '')
         .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
@@ -110,11 +113,26 @@ function renderDocsOverview() {
         </a>`).join('');
 }
 
+// One of the overview, a document or the creative direction is on show
+function showDocsPane(pane) {
+    document.getElementById('docs-overview').hidden = pane !== 'overview';
+    document.getElementById('docs-editor').hidden = pane !== 'editor';
+    document.getElementById('direction').hidden = pane !== 'direction';
+    const pack = document.getElementById('publish-pack');
+    if (pack) pack.hidden = pane !== 'publish';
+    for (const [id, name] of [['docs-direction-link', 'direction'], ['docs-publish-link', 'publish']]) {
+        const link = document.getElementById(id);
+        if (!link) continue;
+        link.classList.toggle('here', pane === name);
+        if (pane === name) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+    }
+}
+
 function showOverview() {
     flushDocumentSave();
     docsState.open = null;
-    document.getElementById('docs-overview').hidden = false;
-    document.getElementById('docs-editor').hidden = true;
+    showDocsPane('overview');
     renderDocsList();
     renderDocsOverview();
 }
@@ -136,6 +154,18 @@ async function showFromHash() {
     const match = window.location.hash.match(/^#doc-(\d+)$/);
     if (match) {
         await openDocument(Number(match[1]));
+    } else if (window.location.hash === '#direction') {
+        flushDocumentSave();
+        docsState.open = null;
+        showDocsPane('direction');
+        renderDocsList();
+        await showCreativeDirection(docsState.storyboardId);
+    } else if (window.location.hash === '#publish' && typeof showPublishPack === 'function') {
+        flushDocumentSave();
+        docsState.open = null;
+        showDocsPane('publish');
+        renderDocsList();
+        await showPublishPack(docsState.storyboardId);
     } else {
         showOverview();
     }
@@ -152,8 +182,7 @@ async function openDocument(id) {
         return;
     }
     docsState.open = doc;
-    document.getElementById('docs-overview').hidden = true;
-    document.getElementById('docs-editor').hidden = false;
+    showDocsPane('editor');
     document.getElementById('doc-kind').textContent = doc.kind === 'note' ? 'Note' : doc.kind_label;
     const title = document.getElementById('doc-title');
     title.value = doc.title;
@@ -180,7 +209,8 @@ function setReading(reading) {
     const read = document.getElementById('doc-read');
     read.hidden = !reading;
     if (reading) {
-        const markdown = readableMarkdown(document.getElementById('doc-text').value);
+        const markdown = readableMarkdown(document.getElementById('doc-text').value,
+            docsState.open && docsState.open.pictures);
         read.innerHTML = window.DOMPurify && window.marked
             ? DOMPurify.sanitize(marked.parse(markdown))
             : `<pre>${docsText(markdown)}</pre>`;

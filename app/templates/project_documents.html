@@ -4,6 +4,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', path='/css/documents.css') }}?v={{ app_version }}">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/publish_pack.css') }}?v={{ app_version }}">
 {% endblock %}
 
 {% block stage_bar %}{% include "partials/stage_bar.html" %}{% endblock %}
@@ -16,6 +17,8 @@
             <a class="docs-project" id="docs-project" href="/storyboards/{{ storyboard_id }}">Loading…</a>
             <a class="docs-overview-link" id="docs-overview-link" href="#">All documents</a>
         </div>
+        <a class="docs-item docs-direction-link" id="docs-direction-link" href="#direction"><span class="docs-item-title"><i class="bi bi-compass" aria-hidden="true"></i> Creative direction</span></a>
+        <a class="docs-item docs-direction-link" id="docs-publish-link" href="#publish"><span class="docs-item-title"><i class="bi bi-send" aria-hidden="true"></i> Publish pack</span></a>
         <nav id="docs-groups"></nav>
     </aside>
 
@@ -25,6 +28,56 @@
             <h1 class="docs-title">Documents</h1>
             <p class="docs-hint" id="docs-hint"></p>
             <div class="docs-cards" id="docs-cards"></div>
+        </div>
+
+        <!-- Creative direction (issue #455): the locked decisions every agent reads first, and the decision log -->
+        <div class="direction" id="direction" hidden>
+            <h1 class="docs-title">Creative direction</h1>
+            <p class="docs-hint">Every agent and assistant reads this first. Lock a field and only you can change it; they can still add to the decision log.</p>
+            <form class="direction-fields" id="direction-fields"></form>
+            <h2 class="direction-log-title">Decision log</h2>
+            <p class="docs-hint" id="direction-log-empty" hidden>No decisions yet. Locking a field or choosing a hook adds one.</p>
+            <div class="table-responsive">
+                <table class="table direction-log" id="direction-log" hidden>
+                    <thead>
+                        <tr>
+                            <th scope="col">Date</th>
+                            <th scope="col">Decision</th>
+                            <th scope="col">By</th>
+                            <th scope="col">Why</th>
+                            <th scope="col"><span class="visually-hidden">Remove</span></th>
+                        </tr>
+                    </thead>
+                    <tbody id="direction-log-rows"></tbody>
+                </table>
+            </div>
+            <form class="direction-add editor-only" id="direction-add">
+                <input class="form-control" id="direction-add-decision" aria-label="Decision" placeholder="What was decided" maxlength="2000" required>
+                <input class="form-control" id="direction-add-why" aria-label="Why" placeholder="Why (optional)" maxlength="4000">
+                <button class="btn btn-light" type="submit">Add decision</button>
+            </form>
+        </div>
+
+        <!-- Publish pack (issue #458): write them in order, each linking to the one before; required mentions checked -->
+        <div class="publish-pack" id="publish-pack" hidden>
+            <h1 class="docs-title">Publish pack</h1>
+            <p class="docs-hint">Write them in this order: each one links to the one before.</p>
+            <ol class="list-unstyled publish-pack-items" id="publish-pack-items"></ol>
+            <h2 class="direction-log-title">Required mentions</h2>
+            <p class="docs-hint" id="publish-pack-hint">A sponsor's or client's product name, link or phrase that must appear. Each is checked in the places it names.</p>
+            <ul class="list-unstyled publish-pack-requirements" id="publish-pack-requirements"></ul>
+            <form class="publish-pack-add editor-only" id="publish-pack-add">
+                <input class="form-control" id="publish-pack-mention" aria-label="Required mention" placeholder="Product name or link" maxlength="300" required>
+                <input class="form-control" id="publish-pack-note" aria-label="Note" placeholder="Note (optional)" maxlength="2000">
+                <fieldset class="publish-pack-places">
+                    <legend class="visually-hidden">Where it must appear</legend>
+                    <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" id="publish-pack-in-description" value="description" checked><label class="form-check-label" for="publish-pack-in-description">Description</label></div>
+                    <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" id="publish-pack-in-blog_post" value="blog_post" checked><label class="form-check-label" for="publish-pack-in-blog_post">Blog post</label></div>
+                    <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" id="publish-pack-in-social_posts" value="social_posts" checked><label class="form-check-label" for="publish-pack-in-social_posts">Social posts</label></div>
+                    <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" id="publish-pack-in-newsletter" value="newsletter"><label class="form-check-label" for="publish-pack-in-newsletter">Newsletter</label></div>
+                </fieldset>
+                <button class="btn btn-light" type="submit">Add</button>
+            </form>
         </div>
 
         <!-- One document -->
@@ -92,5 +145,7 @@
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.4.16/dist/purify.min.js"></script>
 <script src="{{ url_for('static', path='/js/script_versions.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/creative_direction.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/publish_pack.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/project_documents.js') }}?v={{ app_version }}"></script>
 {% endblock %}

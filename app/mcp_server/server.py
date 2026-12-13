@@ -42,12 +42,44 @@ script, storyboard, rehearse, shoot, edit, publish and learn. Report your
 progress: set_stage when the video moves on, list_steps then update_step to
 start, finish or skip a step (with a link to what you made and a note), and
 set_shot_status as shots are filmed and edited. Steps you finish are credited
-to your API token's name on the workflow map."""
+to your API token's name on the workflow map.
+
+Before writing anything for a video, call get_creative_direction and honour
+it: locked fields are the creator's decisions and cannot be changed by you.
+When you settle something (a title, a hook, a cut), add_decision logs it.
+Each pipeline stage's output is a project document: write_document with its
+kind (brief, talking_points, research, outline, hook, thumbnail,
+script_review, fact_check, impact_score, shot_list, graphics, build_log,
+script_notes, blog_post, description, social_posts, newsletter) saves the
+whole markdown as that document, keeping the earlier text as a version, and
+finishes the workflow step of the same key when there is one. Read earlier
+stages with read_document instead of asking for files on disk.
+
+Review notes and fact checks go on the script's lines: add_findings with
+kind review or fact_check, each finding quoting the exact script text it is
+about. set_impact_score records the verdict; while it is revise, the Publish
+steps and documents are held for you until a re-score says ship or the
+creator lets it through.
+
+Write the publish pack in order (blog_post, description, social_posts,
+newsletter); get_creative_direction lists required_mentions, and
+get_publish_pack checks them before you finish."""
 
 
 def _fields(**values) -> Dict[str, Any]:
     """Only the values that were given."""
     return {key: value for key, value in values.items() if value is not None}
+
+
+async def _finish_step(api: FilmColabAPI, storyboard_id: int, key: str, document_id: int) -> bool:
+    """Mark the workflow step with this key done, linking to the document; False when there is no such step."""
+    steps = (await api.get(f"/storyboards/{storyboard_id}/steps", include_hidden="true"))["steps"]
+    step = next((item for item in steps if item["key"] == key), None)
+    if step is None:
+        return False
+    await api.put(f"/storyboards/{storyboard_id}/steps/{step['id']}", {
+        "status": "done", "output_url": f"/storyboards/{storyboard_id}/documents#doc-{document_id}"})
+    return True
 
 
 def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServer:
@@ -102,6 +134,210 @@ def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServe
             title=title, description=description, notes=notes, video_format=video_format, series=series,
             tags=tags, target_seconds=target_seconds, hook_style=hook_style,
             target_publish_date=target_publish_date))
+
+    # ---- creative direction and project documents (issues #455, #454, #463) ----
+
+    @server.tool()
+    async def get_creative_direction(ctx: Context, storyboard_id: int) -> dict:
+        """
+        Read this first. The video's creative direction (working title, A/B
+        title, shortlist, pillar, audience, tone, mention limits, hook,
+        thumbnail concept, notes) with the channel profile's defaults filled
+        in, which fields are locked, and the decision log.
+        """
+        return await api_for(ctx).get(f"/storyboards/{storyboard_id}/direction/context")
+
+    @server.tool()
+    async def update_creative_direction(ctx: Context, storyboard_id: int, working_title: Optional[str] = None,
+                                        ab_title: Optional[str] = None, title_shortlist: Optional[List[str]] = None,
+                                        pillar: Optional[str] = None, audience: Optional[str] = None,
+                                        tone: Optional[str] = None, mention_limits: Optional[str] = None,
+                                        hook: Optional[str] = None, thumbnail: Optional[str] = None,
+                                        notes: Optional[str] = None) -> dict:
+        """
+        Fill in or change creative direction fields that are not locked;
+        omitted fields are kept. Changing a locked field is refused: suggest
+        it with add_decision instead. Choosing a hook or thumbnail is logged.
+        """
+        body = await api_for(ctx).put(f"/storyboards/{storyboard_id}/direction", _fields(
+            working_title=working_title, ab_title=ab_title, title_shortlist=title_shortlist, pillar=pillar,
+            audience=audience, tone=tone, mention_limits=mention_limits, hook=hook, thumbnail=thumbnail,
+            notes=notes))
+        return {"fields": body["fields"], "locked": body["locked"]}
+
+    @server.tool()
+    async def add_decision(ctx: Context, storyboard_id: int, decision: str, why: Optional[str] = None) -> dict:
+        """Add a row to the video's decision log: what was decided and why, credited to your token's name."""
+        return await api_for(ctx).post(f"/storyboards/{storyboard_id}/direction/decisions",
+                                       _fields(decision=decision, why=why))
+
+    @server.tool()
+    async def list_documents(ctx: Context, storyboard_id: int) -> dict:
+        """
+        The video's documents in pipeline order, each with its kind, title,
+        status (draft or done), a one line summary and who wrote it last, and
+        every kind a document can be.
+        """
+        body = await api_for(ctx).get(f"/storyboards/{storyboard_id}/documents")
+        return {"documents": body["documents"], "kinds": [kind["key"] for kind in body["kinds"]]}
+
+    @server.tool()
+    async def read_document(ctx: Context, storyboard_id: int, kind: Optional[str] = None,
+                            document_id: Optional[int] = None) -> dict:
+        """A document's markdown, by its kind (such as "brief" or "fact_check") or its id from list_documents."""
+        api = api_for(ctx)
+        if document_id is not None:
+            return await api.get(f"/storyboards/{storyboard_id}/documents/{document_id}")
+        if not kind:
+            raise ToolError("Give a kind (such as brief) or a document_id from list_documents.")
+        return await api.get(f"/storyboards/{storyboard_id}/documents/kind/{kind}")
+
+    @server.tool()
+    async def write_document(ctx: Context, storyboard_id: int, kind: str, markdown: str,
+                             title: Optional[str] = None, done: bool = False, finish_step: bool = True) -> dict:
+        """
+        Save the whole document of a kind, making it if the video has none.
+        The text it replaces stays in the document's history. done marks it
+        finished. With finish_step, the workflow step of the same key
+        (research, outline, description, blog_post, social_posts, newsletter)
+        is marked done with a link to the document. For a free-form note use
+        add_note.
+        """
+        api = api_for(ctx)
+        document = await api.put(f"/storyboards/{storyboard_id}/documents/kind/{kind}", _fields(
+            markdown=markdown, title=title, status="done" if done else None))
+        result = {key: document[key] for key in ("id", "kind", "title", "status", "words", "versions")}
+        if finish_step:
+            result["step_finished"] = await _finish_step(api, storyboard_id, kind, document["id"])
+        return result
+
+    @server.tool()
+    async def add_note(ctx: Context, storyboard_id: int, title: str, markdown: str) -> dict:
+        """Add a free-form note to the video's documents."""
+        document = await api_for(ctx).post(f"/storyboards/{storyboard_id}/documents",
+                                           {"kind": "note", "title": title, "markdown": markdown})
+        return {key: document[key] for key in ("id", "kind", "title", "status")}
+
+    # ---- script checks (issues #457, #463) ----
+
+    @server.tool()
+    async def add_findings(ctx: Context, storyboard_id: int, kind: Literal["review", "fact_check"],
+                           findings: List[Dict[str, Any]], replace_earlier: bool = True) -> dict:
+        """
+        Post a pass of script review notes or fact checks. Each finding is
+        {quote, finding, severity (high, medium or low; reviews), verdict
+        (fact checks), source, suggestion}; quote is the exact script text it
+        is about, so it shows on that line. With replace_earlier, the open
+        findings of your earlier pass close (fixed where the text has gone).
+        """
+        result = await api_for(ctx).post(f"/storyboards/{storyboard_id}/findings", {
+            "kind": kind, "findings": findings, "replace_earlier": replace_earlier})
+        return {"counts": result["counts"],
+                "unplaced": [f["quote"] for f in result["findings"] if f["status"] in ("open", "accepted")
+                             and not f["placed"]]}
+
+    @server.tool()
+    async def list_findings(ctx: Context, storyboard_id: int, open_only: bool = True) -> dict:
+        """The script's review notes and fact checks, with whether each is still on the page, and the impact score."""
+        result = await api_for(ctx).get(f"/storyboards/{storyboard_id}/checks")
+        keep = ("id", "kind", "pass_number", "quote", "finding", "severity", "verdict", "source", "suggestion",
+                "status", "reason", "placed")
+        findings = [{key: f[key] for key in keep} for f in result["findings"]
+                    if not open_only or f["status"] in ("open", "accepted")]
+        return {"findings": findings, "counts": result["counts"], "impact": result["impact"]}
+
+    @server.tool()
+    async def update_finding(ctx: Context, storyboard_id: int, finding_id: int,
+                             status: Literal["open", "accepted", "fixed", "dismissed"],
+                             reason: Optional[str] = None) -> dict:
+        """Mark a finding fixed (after rewriting its line), dismissed with a reason, or open again."""
+        return await api_for(ctx).put(f"/storyboards/{storyboard_id}/findings/{finding_id}",
+                                      _fields(status=status, reason=reason))
+
+    @server.tool()
+    async def set_impact_score(ctx: Context, storyboard_id: int, verdict: Literal["ship", "revise"],
+                               overall: Optional[int] = None, dimensions: Optional[List[Dict[str, Any]]] = None,
+                               summary: Optional[str] = None) -> dict:
+        """
+        Record the impact score: verdict ship or revise, overall 0 to 100, and
+        dimensions as [{name, score, weight, note}]. Revise holds the Publish
+        steps until a later score says ship or the creator lets it through.
+        """
+        return await api_for(ctx).put(f"/storyboards/{storyboard_id}/impact", _fields(
+            verdict=verdict, overall=overall, dimensions=dimensions, summary=summary))
+
+    # ---- publish pack (issue #458) ----
+
+    @server.tool()
+    async def get_publish_pack(ctx: Context, storyboard_id: int) -> dict:
+        """
+        The blog post, description, social posts and newsletter in the order to
+        write them (each links to the one before), with each required mention
+        (a sponsor's product name or link) met or missing in each place.
+        """
+        result = await api_for(ctx).get(f"/storyboards/{storyboard_id}/publish-pack")
+        result.pop("can_edit", None)
+        return result
+
+    @server.tool()
+    async def add_required_mention(ctx: Context, storyboard_id: int, mention: str,
+                                   places: Optional[List[Literal["description", "blog_post", "social_posts",
+                                                                 "newsletter"]]] = None,
+                                   note: Optional[str] = None) -> dict:
+        """
+        Add a must-have from a sponsor or client brief: words or a link that
+        must appear in the given places (description, blog post and social
+        posts unless named), with a note such as "in the first two lines".
+        """
+        return await api_for(ctx).post(f"/storyboards/{storyboard_id}/publish-requirements",
+                                       _fields(mention=mention, places=places, note=note))
+
+    # ---- ideas bank (issues #453, #463) ----
+
+    @server.tool()
+    async def list_ideas(ctx: Context, view: Literal["best", "open", "drafts", "done", "all"] = "best",
+                         sort: Literal["rating", "priority", "date", "rank"] = "rating",
+                         topic: Optional[str] = None, series: Optional[str] = None,
+                         query: Optional[str] = None) -> dict:
+        """
+        Your ideas that are not projects yet. best is rated 4 or more and not
+        done; open is open or in progress. Each has its rating, priority,
+        status, topics and, once started, its storyboard_id.
+        """
+        body = await api_for(ctx).get("/ideas", **_fields(view=view, sort=sort, topic=topic, series=series, q=query))
+        return {"ideas": body["ideas"], "counts": body["counts"], "topics": body["topics"], "series": body["series"]}
+
+    @server.tool()
+    async def add_idea(ctx: Context, title: str, body: Optional[str] = None, rating: Optional[int] = None,
+                       priority: Optional[Literal["high", "medium", "low"]] = None, topics: Optional[List[str]] = None,
+                       pillar: Optional[str] = None, audience: Optional[str] = None,
+                       series: Optional[str] = None) -> dict:
+        """Add an idea to the bank as a draft. rating is 1 to 5."""
+        return await api_for(ctx).post("/ideas", _fields(title=title, body=body, rating=rating, priority=priority,
+                                                         topics=topics, pillar=pillar, audience=audience,
+                                                         series=series))
+
+    @server.tool()
+    async def update_idea(ctx: Context, idea_id: int, title: Optional[str] = None, body: Optional[str] = None,
+                          status: Optional[Literal["draft", "open", "in_progress", "done", "dropped"]] = None,
+                          rating: Optional[int] = None, priority: Optional[Literal["high", "medium", "low"]] = None,
+                          starred: Optional[bool] = None, topics: Optional[List[str]] = None,
+                          pillar: Optional[str] = None, audience: Optional[str] = None,
+                          difficulty: Optional[str] = None, series: Optional[str] = None) -> dict:
+        """Change an idea; omitted fields are kept. topics replaces the whole list."""
+        return await api_for(ctx).put(f"/ideas/{idea_id}", _fields(
+            title=title, body=body, status=status, rating=rating, priority=priority, starred=starred, topics=topics,
+            pillar=pillar, audience=audience, difficulty=difficulty, series=series))
+
+    @server.tool()
+    async def start_project_from_idea(ctx: Context, idea_id: int) -> dict:
+        """
+        Make a storyboard from an idea, in the Develop stage, with its text as
+        a note and its pillar and audience in the creative direction. The idea
+        is marked in progress and linked to it. Returns the storyboard_id.
+        """
+        result = await api_for(ctx).post(f"/ideas/{idea_id}/start")
+        return {"storyboard_id": result["storyboard_id"], "idea": result["idea"]}
 
     # ---- workflow: stage, steps, shot status (issue #200) ----
 
