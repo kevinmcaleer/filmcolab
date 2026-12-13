@@ -48,7 +48,7 @@ async function openVideosModal({ stats = false } = {}) {
     document.getElementById('video-link-error').textContent = '';
     renderVideoList();
     bootstrap.Modal.getOrCreateInstance(document.getElementById('videosModal')).show();
-    await loadProjectVideos();
+    await Promise.all([loadProjectVideos(), typeof loadFinalCut === 'function' ? loadFinalCut(storyboardId) : null]);
     const main = projectVideos.find(video => video.is_main) || projectVideos[0];
     if (stats && main && !openVideoStats.has(main.id) && typeof toggleVideoStats === 'function') toggleVideoStats(main.id);
 }

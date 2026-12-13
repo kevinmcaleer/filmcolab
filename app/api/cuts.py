@@ -13,17 +13,21 @@ can load them.
 """
 import logging
 from pathlib import Path
-from typing import List
+from dataclasses import asdict
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
-from app.api.cut_schemas import ALLOWED_VIDEO_EXTENSIONS, CutCreate, CutResponse, CutUpdate
+from app.api.cut_schemas import (
+    ALLOWED_VIDEO_EXTENSIONS, CutCreate, CutFinal, CutResponse, CutUpdate, FinalCutReportResponse,
+)
 from app.api.dependencies import get_current_user
 from app.models import Cut, CutStatus, User, VideoNote, get_db
 from app.services import cut_processing
+from app.services.final_cut import can_be_final, final_cut_report, set_final
 from app.services.media_storage import get_storage
 from app.services.media_tokens import create_media_token, media_token_opens
 from config.settings import settings
@@ -63,6 +67,7 @@ def cut_response(cut: Cut, media_token: str = None) -> CutResponse:
         filmstrip_interval=cut.filmstrip_interval,
         uploaded_by=(cut.uploader.full_name or cut.uploader.username) if cut.uploader else None,
         created_at=cut.created_at,
+        is_final=bool(cut.is_final),
     )
     if cut.status == CutStatus.READY:
         token = media_token or create_media_token(cut.id)
@@ -226,6 +231,34 @@ async def rename_cut(
     db.commit()
     db.refresh(cut)
     return cut_response(cut)
+
+
+@router.put("/cuts/{cut_id}/final", response_model=CutResponse)
+async def mark_final(
+    cut_id: int,
+    body: CutFinal,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Mark a cut as the project's final one (any other is unmarked), or unmark it (issue #438)."""
+    cut = await find_cut(cut_id, current_user, db, require_editor=True)
+    if body.final and not can_be_final(cut):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Only a cut that has finished processing can be the final one.")
+    return cut_response(set_final(db, cut, body.final))
+
+
+@router.get("/storyboards/{storyboard_id}/final-cut", response_model=Optional[FinalCutReportResponse])
+async def get_final_cut(
+    storyboard_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """The final cut's real length against the target and each section's planned time, or null."""
+    from app.api.storyboards import get_user_storyboard
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+    report = final_cut_report(db, storyboard, current_user.words_per_minute or storyboard.words_per_minute)
+    return FinalCutReportResponse(**asdict(report)) if report else None
 
 
 @router.delete("/cuts/{cut_id}", status_code=status.HTTP_204_NO_CONTENT)

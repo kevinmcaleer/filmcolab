@@ -196,7 +196,14 @@ function cutRow(cut) {
     const status = document.createElement('div');
     status.className = `cut-status cut-status-${cut.status}`;
     status.textContent = cutStatusText(cut, cutUploads.get(cut.id));
-    body.append(title, status);
+    body.append(title);
+    if (cut.is_final) {
+        const badge = document.createElement('span');
+        badge.className = 'cut-final-badge';
+        badge.textContent = 'Final';
+        body.append(' ', badge);
+    }
+    body.append(status);
 
     item.append(thumb, body);
     if (cutsCanEdit) item.append(cutMenu(cut));
@@ -212,10 +219,12 @@ function cutMenu(cut) {
         </button>
         <ul class="dropdown-menu dropdown-menu-end">
             ${cut.status === 'ready' ? '<li><button class="dropdown-item" type="button" data-action="share"><i class="bi bi-link-45deg" aria-hidden="true"></i> Share for review</button></li>' : ''}
+            ${cut.status === 'ready' ? `<li><button class="dropdown-item" type="button" data-action="final"><i class="bi bi-flag" aria-hidden="true"></i> ${cut.is_final ? 'Not the final cut' : 'Mark as final'}</button></li>` : ''}
             <li><button class="dropdown-item" type="button" data-action="rename"><i class="bi bi-pencil" aria-hidden="true"></i> Rename</button></li>
             <li><button class="dropdown-item text-danger" type="button" data-action="delete"><i class="bi bi-trash" aria-hidden="true"></i> Delete</button></li>
         </ul>`;
     menu.querySelector('[data-action="share"]')?.addEventListener('click', () => openReviewLinks(cut));
+    menu.querySelector('[data-action="final"]')?.addEventListener('click', () => markCutFinal(cut, !cut.is_final));
     menu.querySelector('[data-action="rename"]').addEventListener('click', () => renameCut(cut));
     menu.querySelector('[data-action="delete"]').addEventListener('click', () => deleteCut(cut));
     return menu;
@@ -225,6 +234,18 @@ function updateCutStatus(cutId) {
     const cut = cutsById.get(cutId);
     const status = document.querySelector(`.cut-row[data-cut-id="${cutId}"] .cut-status`);
     if (cut && status) status.textContent = cutStatusText(cut, cutUploads.get(cutId));
+}
+
+// One cut per project is the finished video (issue #438); marking one
+// unmarks any other
+async function markCutFinal(cut, final) {
+    try {
+        await apiRequest(`/api/cuts/${cut.id}/final`, { method: 'PUT', body: JSON.stringify({ final }) });
+        await loadCuts();
+        if (typeof loadFinalCut === 'function') await loadFinalCut();
+    } catch (error) {
+        showFlashMessage(`Couldn't change the final cut. ${error.message}`, 'danger');
+    }
 }
 
 async function renameCut(cut) {

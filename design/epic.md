@@ -2949,6 +2949,22 @@ resets to the estimate. Esc or Done ends it. No server change. Starting a
 new version from the previous one's chapters waits for #245, and real shot
 times from a Final Cut import wait for #390.
 
+**Final cut against the plan (#438).** `cuts.is_final` (migration
+f4c8e2a6b9d3 after e3b7d9f1a5c2); `services/final_cut.py` `set_final()`
+unmarks any other cut in the project, so there is one final. `PUT
+/api/cuts/{id}/final {final}` (editors; 400 until the cut is ready) and `GET
+/api/storyboards/{id}/final-cut` (anyone on the project; null without a
+final) give `FinalCutReport`: real seconds, target, planned (sum of
+`project_scenes`), and per scene planned against real seconds from
+`cut_chapters` (`placed` false means an estimate). Spoken words are the shot
+cards' `markdown_content` counted as `script_stats.js` does (no `//` lines);
+words over real length is the measured speed, offered when it is within the
+account's 60-300 and at least 5 away from the current one (PUT
+/api/auth/me). `final_cut.js` renders into any `[data-final-cut]`: the Edit
+page's `#edit-final` and the videos dialog's `#videos-final` (Learn). The
+performance dashboard's length is YouTube's, then the final cut's, then the
+target. Offering to mark an approved version waits for #246.
+
 ## Notes in the script (issue #27, epic #510)
 
 - The sheet's Notes tab edits the script's notes block: a `// Notes` line and

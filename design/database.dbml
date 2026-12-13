@@ -671,6 +671,7 @@ Table cuts {
   filmstrip_key varchar(255)
   filmstrip_frames integer
   filmstrip_interval float [note: 'Seconds between filmstrip frames']
+  is_final boolean [not null, default: false, note: 'The finished video; one per project (#438)']
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
 

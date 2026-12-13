@@ -227,3 +227,14 @@
         grid-column: 1;
     }
 }
+
+/* The project's final cut (issue #438) */
+.cut-final-badge {
+    display: inline-block;
+    padding: 0 var(--fc-space-3);
+    border-radius: var(--fc-radius-pill);
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-ink);
+    font-size: var(--fc-type-micro-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+}

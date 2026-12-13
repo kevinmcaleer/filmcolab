@@ -882,6 +882,18 @@ undoes the last one, back to where it was or to the storyboard's estimate,
 and **Esc** or **Done** stops. Scenes you don't mark keep their estimate and
 still say Estimated.
 
+**The final cut.** When a cut is the finished video, choose **Mark as
+final** from its menu on the Edit page (issue #438). A project has one final
+cut, so marking another moves the **Final** badge; **Not the final cut**
+takes it off. The Edit page then shows **Final cut against the plan**: the
+real length beside your target length and the storyboard's plan, and a table
+of each section's planned and real time. Real times come from the cut's
+scene chapters; a scene you have not marked shows "About" until you mark it.
+If you spoke faster or slower than the words a minute the script timings use,
+a button offers to take the measured speed. The same summary shows in the
+project's published videos (the stage bar's Learn), and the performance
+dashboard uses the final cut's length when YouTube has not given one.
+
 **The script beside the cut.** On a cut's page, **Script** beside **Notes**
 shows the project's scenes with each shot's storyboard picture and its lines
 (issue #434). As the cut plays, the scene under the playhead is highlighted
