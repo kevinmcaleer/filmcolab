@@ -60,6 +60,16 @@ const column = (doc, stage) => doc.querySelector(`.workflow-column[data-stage="$
 const names = (doc, stage) => [...column(doc, stage).querySelectorAll('.workflow-tile-name')].map(a => a.textContent);
 
 describe('workflow board', () => {
+    test('a Build column only when a project has the Build stage (issue 460)', async () => {
+        const { doc } = await loadBoard();
+        assert.equal(column(doc, 'build'), null);
+        const { doc: withBuild } = await loadBoard({ projects: [...PROJECTS, { id: 4, title: 'Arm', role: 'owner', stage: 'build',
+            has_build_stage: true, scene_shots: [] }] });
+        const stages = [...withBuild.querySelectorAll('.workflow-column')].map(c => c.dataset.stage);
+        assert.deepEqual(stages.slice(2, 5), ['storyboard', 'build', 'rehearse']);
+        assert.deepEqual(names(withBuild, 'build'), ['Arm']);
+    });
+
     test('one column per stage, in order, each project in its stage', async () => {
         const { doc } = await loadBoard();
         const stages = [...doc.querySelectorAll('.workflow-column')].map(c => c.dataset.stage);
@@ -181,7 +191,7 @@ describe('steps for new projects', () => {
     test('opens with every stage and its steps', async () => {
         const { doc } = await openEditor();
         assert.ok(doc.getElementById('stepTemplateModal').classList.contains('show'));
-        assert.equal(doc.querySelectorAll('.step-template-stage').length, 8);
+        assert.equal(doc.querySelectorAll('.step-template-stage').length, 9);
         assert.equal(rows(doc, 'script').join('|'), 'Finish the script');
         assert.equal(rows(doc, 'edit').length, 0);
         assert.equal(doc.querySelector('.step-template-stage[data-stage="develop"] select').value, 'agent');

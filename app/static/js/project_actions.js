@@ -58,6 +58,8 @@ function editProjectBody(form) {
         hook_style: form.elements.hook_style.value.trim() || null,
         target_publish_date: form.elements.target_publish_date.value || null,
         ...(form.elements.writing_style ? { writing_style: form.elements.writing_style.value || null } : {}),
+        // The optional Build stage (issue #460): null follows the format
+        ...(form.elements.build_stage ? { build_stage: { on: true, off: false }[form.elements.build_stage.value] ?? null } : {}),
     };
 }
 
@@ -80,6 +82,9 @@ function openEditProjectModal(storyboard, onSaved) {
     form.elements.hook_style.value = storyboard.hook_style || '';
     form.elements.target_publish_date.value = storyboard.target_publish_date || '';
     if (form.elements.writing_style) form.elements.writing_style.value = storyboard.writing_style || '';
+    if (form.elements.build_stage) {
+        form.elements.build_stage.value = storyboard.build_stage == null ? '' : (storyboard.build_stage ? 'on' : 'off');
+    }
     errorEl.textContent = '';
     // Issue 321: a project of your own becomes a starting shape for the next
     const saveTemplate = document.getElementById('edit-project-save-template');

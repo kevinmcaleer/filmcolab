@@ -47,11 +47,96 @@ function setCurrentUser(user) {
     localStorage.setItem('current_user', JSON.stringify(user));
 }
 
-// Logout function
+// Sockets send the token as a subprotocol, not in the URL (#94)
+function socketUrl(path) {
+    return `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host.replace('0.0.0.0', 'localhost')}${path}`;
+}
+function tokenProtocols(token) { return token ? ['bearer', token] : []; }
+function openSocket(path, token = getAuthToken()) { return new WebSocket(socketUrl(path), tokenProtocols(token)); }
+
+// Logout function: forget the refresh cookie too (#94)
 async function logout() {
     removeAuthToken();
+    try {
+        await fetch('/api/auth/logout', { method: 'POST', keepalive: true });
+    } catch (error) {
+        // Logged out on this page either way
+    }
     window.location.href = '/login';
 }
+
+// ---- Sessions (#94): 15-minute tokens, renewed from an httpOnly cookie ----
+
+// Right after logging in or registering: keep the token and get the cookie
+async function startSession(token) {
+    setAuthToken(token);
+    try {
+        await fetch('/api/auth/session', { method: 'POST', headers: { 'Authorization': `Bearer ${token}` } });
+    } catch (error) {
+        console.warn('Could not start a refresh session', error);
+    }
+    scheduleSessionRefresh();
+}
+
+// The claims of a login token, or null for an API token or nonsense
+function tokenClaims(token) {
+    try {
+        const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        return JSON.parse(atob(part));
+    } catch (error) {
+        return null;
+    }
+}
+
+// Only a login token kept by this page can be refreshed
+function canRefreshSession() {
+    const token = hostedAuthToken ? null : localStorage.getItem('auth_token');
+    const claims = token && tokenClaims(token);
+    return !!claims && !claims.scope;
+}
+
+let refreshing = null;
+
+// Swap the refresh cookie for a new login token; true when that worked
+function refreshSession() {
+    if (!canRefreshSession()) return Promise.resolve(false);
+    refreshing ??= (async () => {
+        try {
+            const response = await fetch('/api/auth/refresh', { method: 'POST' });
+            if (!response.ok) return false;
+            setAuthToken((await response.json()).access_token);
+            scheduleSessionRefresh();
+            return true;
+        } catch (error) {
+            return false;
+        } finally {
+            refreshing = null;
+        }
+    })();
+    return refreshing;
+}
+
+// Renew the token a few minutes before it runs out (one timer)
+const REFRESH_MARGIN_SECONDS = 5 * 60;
+let refreshTimer = null;
+
+function scheduleSessionRefresh() {
+    clearTimeout(refreshTimer);
+    refreshTimer = null;
+    if (!canRefreshSession()) return;
+    const claims = tokenClaims(localStorage.getItem('auth_token'));
+    if (!claims.exp) return;
+    const wait = Math.max(0, (claims.exp - REFRESH_MARGIN_SECONDS) * 1000 - Date.now());
+    refreshTimer = setTimeout(async () => {
+        if (await refreshSession()) scheduleSessionRefresh();
+    }, wait);
+}
+
+scheduleSessionRefresh();
+// A laptop waking from sleep: timers may have slept through the refresh
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') scheduleSessionRefresh();
+});
 
 // "1 shot", "3 shots"
 function countOf(count, noun) {
@@ -196,6 +281,10 @@ async function apiRequest(endpoint, options = {}) {
         });
 
         if (response.status === 401) {
+            // Expired: renew once from the refresh cookie and try again
+            if (!options.isRetry && await refreshSession()) {
+                return apiRequest(endpoint, { ...options, isRetry: true, headers: options.headers });
+            }
             // Unauthorized - redirect to login
             removeAuthToken();
             window.location.href = '/login';

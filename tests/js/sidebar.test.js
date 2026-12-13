@@ -53,10 +53,10 @@ describe('panel tabs in the storyboard sheet', () => {
     const shownTabs = (doc) => [...doc.querySelectorAll('#sheet-bar .sheet-tabs .sheet-tab')].filter(t => !t.hidden);
     const names = (doc) => shownTabs(doc).map(t => t.querySelector('.sheet-tab-label').textContent);
 
-    test('a YouTube project has three tabs: Shots, Lists and Notes (issue 374)', async () => {
+    test('a YouTube project has four tabs: Shots, Lists, Notes and the PDF (issue 374)', async () => {
         const { doc } = await loadSidebar(undefined, { style: 'youtube' });
-        assert.deepEqual(names(doc), ['Shots', 'Lists', 'Notes']);
-        assert.deepEqual(shownTabs(doc).slice(1).map(t => t.title), ['Lists (Alt+1)', 'Notes (Alt+2)']);
+        assert.deepEqual(names(doc), ['Shots', 'Lists', 'Notes', 'PDF']);
+        assert.deepEqual(shownTabs(doc).slice(1).map(t => t.title), ['Lists (Alt+1)', 'Notes (Alt+2)', 'Script as a PDF (Alt+3)']);
         for (const tab of doc.querySelectorAll('.sheet-tab')) {
             assert.ok(doc.getElementById(tab.getAttribute('aria-controls')), tab.id);
         }
@@ -64,24 +64,37 @@ describe('panel tabs in the storyboard sheet', () => {
 
     test('a film project keeps a Characters tab', async () => {
         const { doc } = await loadSidebar();
-        assert.deepEqual(names(doc), ['Shots', 'Characters', 'Lists', 'Notes']);
-        assert.deepEqual(shownTabs(doc).slice(1).map(t => t.title), ['Characters (Alt+1)', 'Lists (Alt+2)', 'Notes (Alt+3)']);
+        assert.deepEqual(names(doc), ['Shots', 'Characters', 'Lists', 'Notes', 'PDF']);
+        assert.deepEqual(shownTabs(doc).slice(1).map(t => t.title), ['Characters (Alt+1)', 'Lists (Alt+2)', 'Notes (Alt+3)', 'Script as a PDF (Alt+4)']);
+    });
+
+    test('the PDF tab is always on show, and nothing is rendered until it opens', async () => {
+        const { window, doc, loaded } = await loadSidebar(undefined, { style: 'youtube' });
+        const tab = doc.getElementById('sidebar-tab-script');
+        assert.equal(tab.hidden, false);
+        assert.equal(tab.previousElementSibling.id, 'sidebar-tab-notes');
+        assert.deepEqual(loaded, []);
+        tab.click();
+        assert.deepEqual(visibleTabs(doc), ['script-pane']);
+        assert.deepEqual(loaded, ['script']);
+        // The layout switch is in the panel
+        assert.ok(doc.querySelector('#script-pane #script-layout-screenplay'));
+        assert.ok(doc.querySelector('#script-pane #script-layout-av'));
     });
 
     test('until the writing style is known there is no Characters tab to flash', async () => {
         const { doc } = await loadSidebar(undefined, { style: null });
-        assert.deepEqual(names(doc), ['Shots', 'Lists', 'Notes']);
+        assert.deepEqual(names(doc), ['Shots', 'Lists', 'Notes', 'PDF']);
     });
 
     test('a panel without a tab shows one for as long as it is open', async () => {
         const { window, doc } = await loadSidebar(undefined, { style: 'youtube' });
-        window.openSidebarTab('script');
+        window.openSidebarTab('characters');
+        assert.deepEqual(names(doc), ['Shots', 'Characters', 'Lists', 'Notes', 'PDF']);
+        assert.equal(doc.getElementById('sidebar-tab-script').title, 'Script as a PDF (Alt+4)');
+        window.showSheetTab('storyboard');
         assert.deepEqual(names(doc), ['Shots', 'Lists', 'Notes', 'PDF']);
         assert.equal(doc.getElementById('sidebar-tab-script').title, 'Script as a PDF (Alt+3)');
-        window.openSidebarTab('characters');
-        assert.deepEqual(names(doc), ['Shots', 'Characters', 'Lists', 'Notes']);
-        window.showSheetTab('storyboard');
-        assert.deepEqual(names(doc), ['Shots', 'Lists', 'Notes']);
     });
 
     test('Presenters in Lists opens the presenters and keeps the list that was showing', async () => {
@@ -167,8 +180,8 @@ describe('panel tabs in the storyboard sheet', () => {
         assert.deepEqual(visibleTabs(doc), ['lists-pane']);
         doc.dispatchEvent(new window.KeyboardEvent('keydown', { code: 'Digit3', key: '3', altKey: true, bubbles: true }));
         assert.deepEqual(visibleTabs(doc), ['notes-pane']);
-        // No fourth tab: nothing happens
-        doc.dispatchEvent(new window.KeyboardEvent('keydown', { code: 'Digit4', key: '4', altKey: true, bubbles: true }));
+        // No fifth tab: nothing happens
+        doc.dispatchEvent(new window.KeyboardEvent('keydown', { code: 'Digit5', key: '5', altKey: true, bubbles: true }));
         assert.deepEqual(visibleTabs(doc), ['notes-pane']);
         // Without Alt, digits are just typing
         doc.dispatchEvent(new window.KeyboardEvent('keydown', { code: 'Digit1', key: '1', bubbles: true }));
@@ -178,7 +191,8 @@ describe('panel tabs in the storyboard sheet', () => {
     test('arrow keys move along the tabs, through the storyboard', async () => {
         const { window, doc } = await loadSidebar();
         window.openSidebarTab('notes');
-        const tab = doc.getElementById('sidebar-tab-notes');
+        const tab = doc.getElementById('sidebar-tab-script');
+        window.openSidebarTab('script');
         tab.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
         assert.deepEqual(visibleTabs(doc), []);
         assert.equal(doc.activeElement.id, 'sheet-tab-storyboard');
@@ -186,9 +200,9 @@ describe('panel tabs in the storyboard sheet', () => {
         assert.deepEqual(visibleTabs(doc), ['characters-pane']);
         assert.equal(doc.activeElement.id, 'sidebar-tab-characters');
         doc.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
-        assert.equal(doc.activeElement.id, 'sidebar-tab-notes');
+        assert.equal(doc.activeElement.id, 'sidebar-tab-script');
         // Only the tab on show is in the Tab order
-        assert.deepEqual([...doc.querySelectorAll('.sheet-tab')].filter(t => t.tabIndex === 0).map(t => t.id), ['sidebar-tab-notes']);
+        assert.deepEqual([...doc.querySelectorAll('.sheet-tab')].filter(t => t.tabIndex === 0).map(t => t.id), ['sidebar-tab-script']);
     });
 });
 

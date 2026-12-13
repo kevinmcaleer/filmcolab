@@ -102,7 +102,9 @@ class TestSlidesStep:
         ensure_project_steps(sb, db)
         keys = [key for key, _ in stages(db, sb)]
         assert keys.index("make_slides") == keys.index("check_shots") + 1
-        assert keys.index("make_slides") + 1 == keys.index("read_through")
+        # Then only Build steps (issue #460, hidden unless it is a build video) before the read-through
+        between = stages(db, sb)[keys.index("make_slides") + 1:keys.index("read_through")]
+        assert all(stage == "build" for _, stage in between)
 
     def test_the_first_save_adds_the_step_once(self, db, test_user):
         sb = project(db, test_user)
