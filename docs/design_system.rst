@@ -260,12 +260,19 @@ never scrolls.
   the grip is a ``slider`` that the arrow keys step. There is no side-by-side
   split and no Script toggle.
 - **Sheet tabs.** The sheet's bar carries a ``tablist`` of ``.sheet-tab``
-  buttons at every width: Storyboard, Characters, PDF, Lists, Notes and
-  Comments (``sidebar.js``). The sheet's body holds the storyboard or the
+  buttons at every width: Shots, Lists and Notes (``sidebar.js``). A panel
+  gets a tab of its own only when the project calls for it: Characters in the
+  film writing style, Comments (with ``.sheet-tab-count``, the open threads)
+  once the project is shared or has a comment. A panel without a tab opens
+  from elsewhere (Presenters from the Lists chooser, the PDF and Comments
+  from the "..." menu) and shows its tab while it is open. Do not add a
+  permanent tab: add a list or a menu item. With a mouse on a window 768px or
+  wider the bar is 36px (``--sheet-bar-height``, ``sheetBarPx()``); for a
+  finger it stays 54px. The sheet's body holds the storyboard or the
   chosen panel; ``data-view`` on ``.workspace`` is ``storyboard`` or
   ``panels``. There is no rail, side panel column, resize divider or maximise:
-  the sheet's stops size a panel. The tooltips keep the Alt+1 to Alt+5
-  shortcuts, the row scrolls sideways when it does not fit, and Add scene
+  the sheet's stops size a panel. Alt+1, Alt+2 and so on pick the tabs on
+  show, in order, and the tooltips say which; the row scrolls sideways when it does not fit, and Add scene
   shows on the Storyboard tab only.
 - **Top bar.** The project page's bar holds the name, the stage switch, the
   next step and one "..." menu with every tool (Share, Teleprompter, Cuts,

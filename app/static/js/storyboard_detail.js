@@ -541,8 +541,11 @@ function applyWritingStyle(root = document) {
     });
     root.querySelectorAll('[data-writing]').forEach(el => {
         el.hidden = el.dataset.writing !== writingStyle();
+        // A hidden <option> still shows in some browsers' menus
+        if (el.tagName === 'OPTION') el.disabled = el.hidden;
     });
     orderListChoices();
+    if (typeof updateSheetTabs === 'function') updateSheetTabs();
 }
 
 // Add new scene from button
@@ -3318,6 +3321,13 @@ function refreshOpenList() {
 
 async function loadSelectedList({ quiet = false } = {}) {
     const select = document.getElementById('list-type-select');
+    // Presenters is the Characters panel under its YouTube name (issue 374):
+    // picking it opens that panel and leaves the list that was showing
+    if (select.value === 'presenters') {
+        select.value = currentListType || '';
+        openSidebarTab('characters');
+        return;
+    }
     const listType = select.value;
 
     if (!listType) {
@@ -3699,6 +3709,7 @@ function renderComments() {
     const emptyEl = document.getElementById('comments-empty');
     if (!listEl || !emptyEl) return;
 
+    if (typeof updateSheetTabs === 'function') updateSheetTabs();
     const resolvedCount = comments.filter(t => t.resolved).length;
     const toggle = document.getElementById('comments-show-resolved');
     if (toggle) {

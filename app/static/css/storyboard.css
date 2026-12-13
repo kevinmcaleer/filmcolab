@@ -2534,7 +2534,7 @@
     opacity: 1;
 }
 
-/* The tabs: Storyboard, then the five panels. They scroll sideways when the
+/* The tabs: Shots, then the panels the project calls for. They scroll sideways when the
    bar is too narrow for them, and a drag up or down from a tab still moves
    the sheet. */
 .sheet-tabs {
@@ -2576,6 +2576,22 @@
     outline-offset: -2px;
 }
 
+/* How many comments are open */
+.sheet-tab-count {
+    min-width: 1.25rem;
+    padding: 0 var(--fc-space-2);
+    border-radius: var(--fc-radius-pill);
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-accent);
+    font-size: var(--fc-type-micro-size);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.sheet-tab[aria-selected="true"] .sheet-tab-count {
+    background: var(--fc-color-bar);
+}
+
 .sheet-tab[aria-selected="true"] {
     background: var(--fc-color-accent-soft);
     color: var(--fc-color-accent);
@@ -2610,6 +2626,33 @@
     .workspace .cards-pane,
     .workspace .side-panel {
         border-left: 1px solid var(--fc-color-line);
+    }
+}
+
+/* A slimmer bar where a mouse does the pointing (issue 374): the grip is a
+   short strip on the top edge and the tabs sit beside it, not under it.
+   storyboard_sheet.js reads the same query for the folded height. */
+@media (min-width: 768px) and (pointer: fine) {
+    .workspace {
+        --sheet-bar-height: 36px;
+    }
+
+    .sheet-bar {
+        padding-top: 0;
+    }
+
+    .sheet-grip {
+        height: 12px;
+    }
+
+    .sheet-tab {
+        min-height: 28px;
+        padding: 0 var(--fc-space-4);
+    }
+
+    .sheet-action {
+        height: 28px;
+        min-height: 28px;
     }
 }
 

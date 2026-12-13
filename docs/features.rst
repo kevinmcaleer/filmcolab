@@ -294,15 +294,20 @@ containing their shots. Features include:
 Panels in the Storyboard Sheet
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Characters, PDF, Lists, Notes and Comments are tabs in the storyboard sheet's
-bar, beside Storyboard, on a computer, a tablet and a phone:
+The panels are tabs in the storyboard sheet's bar, beside Shots, on a
+computer, a tablet and a phone:
 
-- One tab shows at a time in the sheet; pick Storyboard to go back to the
-  shots
+- The sheet has three tabs: Shots, Lists and Notes. One shows at a time;
+  pick Shots to go back to the shots
+- A film project also has a Characters tab. In the YouTube style, Presenters
+  is a choice in Lists
+- A Comments tab, with the number of open comments, appears once the project
+  is shared or has a comment. Before that, Comments is in the "..." menu
+- **Script as a PDF** is in the "..." menu; its tab shows while it is open
 - Picking a tab raises the sheet if only its bar is showing
 - Drag the sheet's bar to give a panel more or less room
-- Alt+1 to Alt+5 open Characters, PDF, Lists, Notes and Comments, and the
-  arrow keys move along the tabs
+- Alt+1, Alt+2 and so on open the tabs on show, in order, and the arrow keys
+  move along them
 - On a phone the row of tabs scrolls sideways
 - The tab on show is remembered between visits
 - The PDF tab renders the script again each time it is opened, so it always
