@@ -315,7 +315,8 @@ function renderNotesTab() {
     if (shot?.shoot_note) notes.push(`<span class="companion-note-source">From the shoot:</span> ${companionText(shot.shoot_note)}`);
     const noteCards = shot ? (shot.scene.shots || []).filter(card => card.card_type === 'note')
         .map(card => `<strong>${companionText(card.title)}</strong> ${companionText(card.markdown_content || '')}`) : [];
-    const projectLines = String(companion.project?.notes || '').split('\n').map(line => line.trim()).filter(Boolean);
+    // The script's notes (issue #27), or notes kept on the project before them
+    const projectLines = String(companion.project?.script_notes || companion.project?.notes || '').split('\n').map(line => line.trim()).filter(Boolean);
     panel.innerHTML = `
         ${rows.length ? `<dl class="companion-facts">${rows.map(([term, value]) =>
             `<dt>${term}</dt><dd>${companionText(value)}</dd>`).join('')}</dl>` : ''}
