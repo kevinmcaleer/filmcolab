@@ -38,8 +38,24 @@ async function loadCompanion({ webkit = null, scenes = SCENES, token = 'test-tok
         },
     });
     const requests = [];
+    window.sequenceStarts = {};
     window.apiRequest = async (endpoint, options = {}) => {
         requests.push(endpoint);
+        if (endpoint.includes('/sequence-starts')) {
+            const asList = () => ({ starts: Object.entries(window.sequenceStarts).map(([id, s]) => ({ card_id: Number(id), start_seconds: s })) });
+            const id = Number((endpoint.match(/sequence-starts\/(\d+)/) || [])[1]);
+            if (options.method === 'PUT') {
+                if (refuse) throw new Error('Viewers cannot modify this storyboard');
+                window.lastPin = [endpoint, JSON.parse(options.body)];
+                window.sequenceStarts[id] = JSON.parse(options.body).start_seconds;
+                return asList();
+            }
+            if (options.method === 'DELETE') {
+                delete window.sequenceStarts[id];
+                return null;
+            }
+            return asList();
+        }
         if (options.method === 'PUT') {
             if (refuse) throw new Error('Viewers cannot modify this storyboard');
             window.lastPut = [endpoint, JSON.parse(options.body)];
@@ -308,6 +324,45 @@ describe('companion page', () => {
         assert.equal(doc.querySelector('#tab-script .companion-next'), null, 'the last shot has no next');
     });
 
+    test('pinned starts follow a real cut; unpinned shots follow at their planned length (#390)', async () => {
+        const { window } = await loadCompanion();
+        const shots = window.buildShotTimeline(SCENES, { 12: 10 });
+        assert.equal(JSON.stringify(shots.map(s => [s.id, s.start, s.end, s.pinned])), '[[11,0,10,false],[12,10,14,true],[21,14,17,false]]');
+        const backwards = window.buildShotTimeline(SCENES, { 11: 6, 12: 2 });
+        assert.equal(JSON.stringify(backwards.map(s => s.start)), '[6,6,10]', 'a pin before the shot before it is clamped');
+    });
+
+    test('in a real cut an editor lines shots up with Starts here (#390)', async () => {
+        const { window, doc, requests } = await loadCompanion({ role: 'editor' });
+        const starts = () => JSON.stringify(window.eval('companion.shots').map(s => s.start));
+        await window.FilmColabCompanion.setSequence('Robot arm');
+        assert.equal(doc.querySelector('.companion-starts-here'), null, 'not in the export');
+        await window.FilmColabCompanion.setSequence('Robot arm cut 1', { realCut: true });
+        assert.ok(requests.some(r => r.endsWith('/sequence-starts?sequence=Robot%20arm%20cut%201')));
+        window.FilmColabCompanion.setPlayhead(8);
+        // The playhead is in shot 1.2 by plan (5s + 4s); the next shot is 2.1
+        await window.pinShotStart(2);
+        assert.equal(JSON.stringify(window.lastPin),
+            JSON.stringify(['/api/storyboards/9/sequence-starts/21', { sequence_name: 'Robot arm cut 1', start_seconds: 8 }]));
+        assert.equal(starts(), '[0,5,8]');
+        assert.equal(window.eval('companion.current'), 2, 'the pinned shot is now under the playhead');
+        assert.match(doc.querySelector('#tab-script .companion-script-shot.current .companion-pin').textContent, /Lined up at 0:08/);
+        window.showCompanionTab('timeline');
+        assert.match(doc.getElementById('tab-timeline').textContent, /Following Robot arm cut 1: 1 of 3 shots lined up/);
+        await window.unpinShotStart(2);
+        assert.equal(starts(), '[0,5,9]');
+        // Back to the export: pins are not used there
+        window.sequenceStarts = { 21: 8 };
+        await window.FilmColabCompanion.setSequence('Robot arm');
+        assert.equal(starts(), '[0,5,9]');
+    });
+
+    test('viewers see no Starts here in a real cut', async () => {
+        const { window, doc } = await loadCompanion();
+        await window.FilmColabCompanion.setSequence('Cut', { realCut: true });
+        assert.equal(doc.querySelector('.companion-starts-here'), null);
+    });
+
     test('a refused status change goes back and says why', async () => {
         const { window, doc } = await loadCompanion({ role: 'editor', refuse: true });
         await window.setCompanionShotStatus(0, 'edited');
@@ -432,6 +487,17 @@ describe('companion page', () => {
         window.getSelection = () => '';
         window.offerSelectedTitle();
         assert.equal(posted.length, before);
+    });
+
+    test('inside Final Cut the shot at the playhead is reported once per change (#391)', async () => {
+        const posted = [];
+        const webkit = { messageHandlers: { filmcolab: { postMessage: (m) => posted.push(m) } } };
+        const { window } = await loadCompanion({ webkit });
+        const shots = () => posted.filter(m => m.type === 'shot').map(m => m.id);
+        assert.deepEqual(shots(), [11]);
+        window.FilmColabCompanion.setPlayhead(1);
+        window.FilmColabCompanion.setPlayhead(6);
+        assert.deepEqual(shots(), [11, 12]);
     });
 
     test('markers download as a file without a host, and a 404 is explained', async () => {
