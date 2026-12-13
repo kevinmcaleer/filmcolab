@@ -111,6 +111,18 @@ the readable default (~10 px per second, at least 120 px per scene).
   keeps the current zoom.
 - A storyboard whose readable timeline would overflow the strip opens fitted.
 
+## Shot titles above their marker (Issue #324)
+A `## Title` line names a shot whether it is written above or below the `!`
+line. It is a leading title (`isLeadingShotTitle` in storyboard_detail.js,
+`is_leading_shot_title` in script_parser.py) when the next line with text is a
+`!` marker and the line with text before it is not; otherwise it titles the
+shot it is in, as before. So `! CLOSE\n\n## Hook\n\n! WIDE`, which
+`cards_to_markdown` writes for a titled shot with no text, still gives CLOSE
+the title. A leading title starts its shot's block in `splitScriptGroups` and
+`split_script`, so card actions move, rename and delete it with the shot, and
+a rewritten shot keeps its title above the marker. The parser's `headerLine`
+for that shot is the title's line.
+
 ## Sign up straight into the first project (Issue #320)
 - `POST /api/auth/register` returns `RegisterResponse`: the user plus
   `access_token` (`access_token_for`, shared with login). `auth.js` keeps it

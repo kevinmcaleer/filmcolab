@@ -277,6 +277,10 @@ from headings** button: each heading becomes a scene and each paragraph a
 shot, and Undo puts the text back. The teleprompter reads a script with no
 ``@`` character cues as plain text.
 
+A shot's ``## Title`` can go on the line above its ``!`` marker or below it:
+``## Hook`` then ``! CLOSE ON`` names the close-up "Hook". A title straight
+after a marker always belongs to that marker's shot.
+
 The line under the script shows how many words it has, how long they take to
 say against the project's target length ("2m 45s of your 8m target", or "1m
 10s over"), the time of the shot the cursor is in or of the words you have

@@ -1840,6 +1840,27 @@ function replaceChangedText(editor, text) {
     if (document.activeElement !== editor) editor.setSelectionRange(selectionStart, selectionEnd);
 }
 
+function isShotMarkerLine(trimmed) {
+    return trimmed.startsWith('!') && trimmed.length > 1;
+}
+
+function isShotTitleLine(trimmed) {
+    return trimmed.startsWith('##') && !trimmed.startsWith('###');
+}
+
+// True for a `## Title` written above its shot: the next line with text is a
+// `!` marker and the line with text before it is not (issue #324). A title
+// straight after a marker stays that shot's, as the editor writes cards.
+function isLeadingShotTitle(lines, index) {
+    if (!isShotTitleLine(lines[index].trim())) return false;
+    let before = index - 1;
+    while (before >= 0 && !lines[before].trim()) before--;
+    if (before >= 0 && isShotMarkerLine(lines[before].trim())) return false;
+    let after = index + 1;
+    while (after < lines.length && !lines[after].trim()) after++;
+    return after < lines.length && isShotMarkerLine(lines[after].trim());
+}
+
 // Parse markdown into scene and shot objects
 function parseMarkdownToScenes(markdown) {
     const cards = [];
@@ -1851,6 +1872,7 @@ function parseMarkdownToScenes(markdown) {
     let contentLineNumbers = []; // editor line of each entry in contentLines
     let currentDuration = null;
     let lastSceneTitle = null;
+    let leadingTitle = null; // { title, line } of a `## Title` above the next shot
 
     // Editor line of each line of the trimmed content
     function trimmedSourceLines() {
@@ -1956,13 +1978,20 @@ function parseMarkdownToScenes(markdown) {
             saveCurrentCard();
             const cameraDir = trimmedLine.replace(/^!\s*/, '').trim();
             currentCard = {
-                title: cameraDir || 'Shot',
+                title: (leadingTitle && leadingTitle.title) || cameraDir || 'Shot',
                 type: 'shot',
                 cameraDirection: cameraDir,
                 content: '',
                 duration: null,
-                headerLine: i
+                headerLine: leadingTitle ? leadingTitle.line : i
             };
+            leadingTitle = null;
+            continue;
+        }
+
+        // A shot title above its marker names the shot that follows (#324)
+        if (isLeadingShotTitle(lines, i)) {
+            leadingTitle = { title: trimmedLine.replace(/^##\s*/, '').trim(), line: i };
             continue;
         }
 

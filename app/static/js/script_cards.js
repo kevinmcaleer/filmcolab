@@ -153,9 +153,21 @@ function scenesFromScript(parsedCards, recordScenes) {
 // Card actions as edits to the script
 // ============================================
 
-function isScriptHeading(line) {
-    const text = line.trim();
-    return text.startsWith('###') || (text.startsWith('!') && text.length > 1);
+// A line that starts a card's block: a scene heading, a shot marker, or a
+// shot title written above its marker (#324)
+function isScriptHeading(lines, index) {
+    const text = lines[index].trim();
+    if (text.startsWith('###') || (text.startsWith('!') && text.length > 1)) {
+        // A marker under its own leading title is already in the title's block
+        return !(text.startsWith('!') && leadingTitleAbove(lines, index));
+    }
+    return isLeadingShotTitle(lines, index);
+}
+
+function leadingTitleAbove(lines, index) {
+    let before = index - 1;
+    while (before >= 0 && !lines[before].trim()) before--;
+    return before >= 0 && isLeadingShotTitle(lines, before);
 }
 
 // The script as its text before the first heading and a group per scene, each
@@ -167,8 +179,9 @@ function splitScriptGroups(markdown) {
     const lines = markdown.match(/[^\n]*\n|[^\n]+$/g) || [];
     let preamble = '';
     const blocks = [];
-    for (const line of lines) {
-        if (isScriptHeading(line)) blocks.push({ text: line });
+    const trimmedLines = lines.map(line => line.replace(/\n$/, ''));
+    for (const [index, line] of lines.entries()) {
+        if (isScriptHeading(trimmedLines, index)) blocks.push({ text: line });
         else if (blocks.length) blocks[blocks.length - 1].text += line;
         else preamble += line;
     }
@@ -238,12 +251,17 @@ function renameSceneBlock(block, title) {
 // A shot's `## title` set (or taken out when it is the camera direction)
 function renameShotBlock(block, title) {
     const lines = block.text.split('\n');
-    const camera = lines[0].trim().replace(/^!\s*/, '');
-    const at = lines.findIndex((line, i) => i > 0 && /^\s*##(?!#)/.test(line));
+    // The title may be written above the marker (#324)
+    const marker = Math.max(0, lines.findIndex(line => isShotMarkerLine(line.trim())));
+    const camera = lines[marker].trim().replace(/^!\s*/, '');
+    const at = lines.findIndex((line, i) => i !== marker && /^\s*##(?!#)/.test(line));
     const wanted = title.trim() && title.trim().toUpperCase() !== camera.toUpperCase();
     if (at !== -1) {
         if (wanted) lines[at] = `## ${title.trim()}`;
-        else {
+        else if (at === 0) {
+            lines.splice(0, 1);
+            while (lines.length && lines[0] === '') lines.splice(0, 1);
+        } else {
             lines.splice(at, 1);
             // Leave one blank line where there were two
             if (lines[at - 1] === '' && lines[at] === '') lines.splice(at, 1);
@@ -266,8 +284,14 @@ function rewriteBlock(block, fields) {
         text = `### ${fields.title}\n\n`;
     } else {
         const camera = (fields.camera_direction || 'SHOT').trim();
-        text = `! ${camera}\n\n`;
-        if (fields.title && fields.title.trim().toUpperCase() !== camera.toUpperCase()) text += `## ${fields.title.trim()}\n\n`;
+        const titled = fields.title && fields.title.trim().toUpperCase() !== camera.toUpperCase();
+        if (titled && /^\s*##(?!#)/.test(block.text)) {
+            // Keep a title written above its marker there (#324)
+            text = `## ${fields.title.trim()}\n! ${camera}\n\n`;
+        } else {
+            text = `! ${camera}\n\n`;
+            if (titled) text += `## ${fields.title.trim()}\n\n`;
+        }
     }
     if (comments.length) text += comments.join('\n') + '\n\n';
     const content = (fields.markdown_content || '').trim();

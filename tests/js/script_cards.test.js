@@ -136,6 +136,48 @@ describe('script blocks', () => {
     });
 });
 
+describe('a shot title written above its marker (#324)', () => {
+    let window;
+    beforeEach(async () => { ({ window } = await loadStoryboardPage()); });
+    const TITLE_FIRST = '### INT. WORKSHOP - DAY\n## Hook\n! CLOSE ON\nHello.\n\n## Intro\n! MEDIUM SHOT\nHi robot makers.\n';
+    const TITLE_AFTER = '### INT. WORKSHOP - DAY\n! CLOSE ON\n## Hook\nHello.\n\n! MEDIUM SHOT\n## Intro\nHi robot makers.\n';
+    const shots = (markdown) => window.parseMarkdownToScenes(markdown).cards
+        .filter(c => c.type === 'shot').map(c => [c.title, c.cameraDirection, c.content]);
+
+    test('both orders give the same cards', () => {
+        const expected = [['Hook', 'CLOSE ON', 'Hello.'], ['Intro', 'MEDIUM SHOT', 'Hi robot makers.']];
+        assert.deepEqual(JSON.parse(JSON.stringify(shots(TITLE_FIRST))), expected);
+        assert.deepEqual(JSON.parse(JSON.stringify(shots(TITLE_AFTER))), expected);
+    });
+
+    test('works on the first shot of a scene with blank lines between', () => {
+        const titles = shots('### A\n\n## Hook\n\n! CLOSE ON\n\nHello.\n\n### B\n\n## Outro\n\n! WIDE\n\nBye.').map(s => s[0]);
+        assert.deepEqual(JSON.parse(JSON.stringify(titles)), ['Hook', 'Outro']);
+    });
+
+    test('a title straight after a marker stays with that shot', () => {
+        const titles = shots('### A\n\n! CLOSE\n\n## Hook\n\n! WIDE\n\n## Next\n\nText.').map(s => s[0]);
+        assert.deepEqual(JSON.parse(JSON.stringify(titles)), ['Hook', 'Next']);
+    });
+
+    test('the title starts its shot block, so card actions move and rename it with the shot', () => {
+        const split = window.splitScriptGroups(TITLE_FIRST);
+        const [hook, intro] = split.groups[0].shots;
+        assert.equal(hook.text, '## Hook\n! CLOSE ON\nHello.\n\n');
+        assert.equal(intro.text, '## Intro\n! MEDIUM SHOT\nHi robot makers.\n');
+        assert.equal(window.joinScriptGroups(split), TITLE_FIRST);
+        assert.equal(window.renameShotBlock(hook, 'Opening').text, '## Opening\n! CLOSE ON\nHello.\n\n');
+        assert.equal(window.renameShotBlock(hook, 'close on').text, '! CLOSE ON\nHello.\n\n');
+        const rewritten = window.rewriteBlock(hook, { title: 'Hook', camera_direction: 'WIDE', markdown_content: 'Hello.', duration: window.calculateDuration('Hello.') });
+        assert.equal(rewritten.text, '## Hook\n! WIDE\n\nHello.\n\n');
+    });
+
+    test('the editor points the title line at its shot', () => {
+        const [, hook] = window.parseMarkdownToScenes(TITLE_FIRST).cards;
+        assert.equal(hook.headerLine, 1);
+    });
+});
+
 describe('card actions edit the script', () => {
     let window;
     let api;

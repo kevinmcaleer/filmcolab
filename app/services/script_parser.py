@@ -250,6 +250,30 @@ def insert_missing_shot_markers(markdown: str) -> Tuple[str, int]:
     return "\n".join(out), added
 
 
+def _is_shot_marker(stripped: str) -> bool:
+    return stripped.startswith("!") and len(stripped) > 1
+
+
+def is_leading_shot_title(lines: List[str], index: int) -> bool:
+    """
+    True for a `## Title` written above its shot: the next line with text is a
+    `!` marker and the line with text before it is not (issue #324). A title
+    straight after a marker stays that shot's, as cards_to_markdown writes it.
+    """
+    stripped = lines[index].strip()
+    if not stripped.startswith("##") or stripped.startswith("###"):
+        return False
+    before = index - 1
+    while before >= 0 and not lines[before].strip():
+        before -= 1
+    if before >= 0 and _is_shot_marker(lines[before].strip()):
+        return False
+    after = index + 1
+    while after < len(lines) and not lines[after].strip():
+        after += 1
+    return after < len(lines) and _is_shot_marker(lines[after].strip())
+
+
 def parse_editor_cards(markdown: str, words_per_minute: int = DEFAULT_WORDS_PER_MINUTE) -> List[EditorCard]:
     """
     Scene and shot cards in script order. As in the editor, text that is not
@@ -260,6 +284,7 @@ def parse_editor_cards(markdown: str, words_per_minute: int = DEFAULT_WORDS_PER_
     current: Optional[EditorCard] = None
     content: List[str] = []
     duration: Optional[int] = None
+    leading_title: Optional[str] = None
 
     def save_current():
         nonlocal duration
@@ -271,7 +296,8 @@ def parse_editor_cards(markdown: str, words_per_minute: int = DEFAULT_WORDS_PER_
         content.clear()
         duration = None
 
-    for line in (markdown or "").replace("\r\n", "\n").split("\n"):
+    lines = (markdown or "").replace("\r\n", "\n").split("\n")
+    for index, line in enumerate(lines):
         stripped = line.strip()
         if current is None and not stripped:
             continue
@@ -293,7 +319,11 @@ def parse_editor_cards(markdown: str, words_per_minute: int = DEFAULT_WORDS_PER_
         if stripped.startswith("!") and len(stripped) > 1:
             save_current()
             camera = re.sub(r"^!\s*", "", stripped).strip()
-            current = EditorCard("shot", camera or "Shot", camera)
+            current = EditorCard("shot", leading_title or camera or "Shot", camera)
+            leading_title = None
+            continue
+        if is_leading_shot_title(lines, index):
+            leading_title = re.sub(r"^##\s*", "", stripped).strip() or None
             continue
         if stripped.startswith("##"):
             title = re.sub(r"^##\s*", "", stripped).strip()
