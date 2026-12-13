@@ -520,7 +520,11 @@ async def update_storyboard(
     if storyboard_update.is_public is not None:
         storyboard.is_public = storyboard_update.is_public
     if storyboard_update.breakdown_choices is not None:
-        storyboard.breakdown_choices = storyboard_update.breakdown_choices.model_dump()
+        # The Breakdown list and the tag categories each send their own part: keep the rest
+        sent = storyboard_update.breakdown_choices
+        kept = dict(storyboard.breakdown_choices or {})
+        kept.update({key: value for key, value in sent.model_dump().items() if key in sent.model_fields_set})
+        storyboard.breakdown_choices = kept
     if "folder_id" in storyboard_update.model_fields_set:
         folder = None
         if storyboard_update.folder_id is not None:

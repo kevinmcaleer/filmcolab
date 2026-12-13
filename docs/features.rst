@@ -249,9 +249,8 @@ anywhere and without an AI model:
   **Vehicles**, **Animals** and **Set**.
 * Each thing shows the shots that name it, and whether it is only said aloud
   or only in a screen recording.
-* **Add** writes a ``// Part:`` line (parts and software) or a ``// Prop:``
-  line (everything else) into each of those shots, so the Parts and links list
-  and the Props list fill up. **Add all** does a whole group. Undo takes the
+* **Add** writes a line of the thing's kind, such as ``// Part:``, ``// Tool:``
+  or ``// Wardrobe:``, into each of those shots, so the lists fill up. **Add all** does a whole group. Undo takes the
   lines out, as does **Take out of the script** in the thing's menu.
 * **Dismiss** (the cross) removes a suggestion for good; **Show dismissed**
   brings one back.
@@ -262,6 +261,74 @@ anywhere and without an AI model:
 The list is a set of suggestions: it finds most things a script names and a
 few that are not things at all, so read it through. It is scanned again each
 time the script is saved. The rules are in ``app/static/js/breakdown.js``.
+
+Tagging words in the script
+---------------------------
+
+The scan misses things and you know better, so any words in the script can be
+tagged by hand:
+
+* Select the words and press **Tag as** under the selection, or press
+  **Alt+T**. With nothing selected, Alt+T tags the word the cursor is in.
+* Pick a kind with a click or its number. The YouTube style offers Part, Tool,
+  Software or file and Prop; the Film style offers Prop, Wardrobe, Vehicle,
+  Animal and Set piece.
+* The tag is a line in the shot, such as ``// Tool: soldering iron`` or
+  ``// Wardrobe: red raincoat``. You can type these lines yourself. Because
+  they are part of the script they follow undo, versions and export.
+* Everywhere the script says a tagged name it is tinted in the colour of its
+  kind, plurals included. The **Tags** button in the status line hides and
+  shows the tints, and a legend beside it names the kinds in use.
+* Alt+T on a tinted name offers the other kinds, and **Remove the tag**.
+
+Tagged things show in Breakdown as "In the script", and fill **What each scene
+needs**, **Everything to bring** and the shoot list's **What to bring**, each
+under its own kind. The rules are in ``app/static/js/script_tags.js``.
+
+Your own categories
+~~~~~~~~~~~~~~~~~~~
+
+Each writing style starts with its own categories: parts, tools, software and
+props for YouTube; props, wardrobe, vehicles, animals and set pieces for film.
+A project can change that set:
+
+* **New category** at the end of the Tag as menu asks for a name and one of
+  eight colours, then tags the selected words with it. Its lines start with
+  its name, such as ``// Camera gear: overhead rig``. A project has up to
+  twelve of its own. A name is up to 24 letters, numbers and spaces, and
+  cannot be a word the script already reads, such as Props, Note or B-roll.
+* **Categories**, beside the legend, lists every category with how many things
+  it tags and a switch. Switch off the ones you do not use and they leave the
+  Tag as menu and stop being suggested in Breakdown; anything already tagged
+  with them stays tinted and on the lists. Switch on one from the other
+  writing style, such as Wardrobe in a YouTube project.
+* The pencil beside one of your own renames or recolours it, or deletes it.
+  Renaming rewrites its lines in the script, as one change Undo takes back.
+  Deleting leaves its lines in the script as plain comments.
+* Your own categories have a group in Breakdown and a heading in **What each
+  scene needs** and **Everything to bring**, and a column or a kind in their
+  CSV files.
+
+When you change a project's writing style, FilmColab offers to move its props
+to parts (to YouTube) or its parts to props (to film). It is an offer: choose
+Cancel and they stay as they are.
+
+What each scene needs
+---------------------
+
+Two lists on the Lists tab are read from the ``@NAME`` cues and the tag lines
+of the script (``// Part:``, ``// Prop:``, ``// Tool:`` and the rest), whether
+you typed them, tagged them or added them from Breakdown:
+
+* **What each scene needs** (sections, in the YouTube style) is a breakdown
+  sheet: one block for each scene with who speaks in it and what it needs of
+  each kind, in script order.
+* **Everything to bring** lists each thing once, by kind, with how many and the
+  shots that need it, and a box to tick as you pack.
+
+Both download as CSV. The **shoot list** shows **What to bring** above the
+shots: the parts and props of the shots still to film. A thing drops off the
+list once every shot that needs it is filmed.
 
 Props
 -----
