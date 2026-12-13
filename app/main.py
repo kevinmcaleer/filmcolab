@@ -34,6 +34,7 @@ from app.api.templates import router as templates_router
 from app.api.performance import router as performance_router
 from app.api.whats_new import router as whats_new_router
 from app.api.cuts import router as cuts_router
+from app.api.pictures import router as pictures_router
 from app.api.review_links import router as review_links_router
 from app.api.video_notes import router as video_notes_router
 from app.api.cut_chapters import router as cut_chapters_router
@@ -129,6 +130,7 @@ app.include_router(templates_router, prefix="/api")
 app.include_router(performance_router, prefix="/api")
 app.include_router(whats_new_router, prefix="/api")
 app.include_router(cuts_router, prefix="/api")
+app.include_router(pictures_router, prefix="/api")
 app.include_router(review_links_router, prefix="/api")
 app.include_router(video_notes_router, prefix="/api")
 app.include_router(cut_chapters_router, prefix="/api")

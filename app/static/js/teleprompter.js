@@ -66,7 +66,210 @@ let wakeLock = null;
 // Applying a room snapshot in this order keeps the position: choosing the shot
 // re-renders the script from the top. A seek (the line the room was last sent
 // to from the storyboard page) replaces the position, so it comes after it.
-const SNAPSHOT_ORDER = ['speed', 'fontSize', 'shot', 'position', 'seek', 'play'];
+// Names and directions change the script's height, so they come before the position.
+const SNAPSHOT_ORDER = ['names', 'directions', 'speed', 'fontSize', 'shot', 'position', 'seek', 'play'];
+
+// ---- One presenter (issue 333) ----
+// Speaker names and directions are shown or hidden for the whole room, since
+// they change where each line sits. Each is automatic (null) until someone
+// picks: with one speaker (or none, read as plain text) the names are hidden
+// and the directions shown, with several the other way round. A person's own picks and reading speed are
+// kept in this browser for every project.
+const READING_KEY = 'teleprompter_reading';
+const DEFAULT_WPM = 150;
+const MIN_WPM = 60;
+const MAX_WPM = 300;
+let readingPrefs = { names: null, directions: null, wpm: null };
+// What another device in the room chose; it wins over this device's own pick
+let roomNames = null;
+let roomDirections = null;
+let speakerCount = 0;
+// The reader's speed from their profile (or the project owner's), for a first visit
+let profileWpm = DEFAULT_WPM;
+let lastScenes = [];
+// Card id -> the section it is in, for the label in the corner
+let sectionOfCard = new Map();
+let shownSection = null;
+let shownTimes = '';
+let savedSpeed = false;
+
+function showNames() {
+    return roomNames ?? readingPrefs.names ?? speakerCount !== 1;
+}
+
+// A script read as plain text has one presenter too, just without cues
+function showDirections() {
+    return roomDirections ?? readingPrefs.directions ?? (speakerCount === 1 || readsPlainText);
+}
+
+function speakerKey(cue) {
+    return cue.replace(/\(.*?\)/g, '').trim().toUpperCase();
+}
+
+// How many different people have an @ line in the script
+function countSpeakers(scenes) {
+    const keys = new Set();
+    const add = (markdown) => (markdown || '').split('\n').forEach(line => {
+        const trimmed = line.trim();
+        if (/^@\S/.test(trimmed)) keys.add(speakerKey(trimmed.slice(1)));
+    });
+    for (const scene of scenes) {
+        add(scene.markdown_content);
+        (scene.shots || []).forEach(shot => add(shot.markdown_content));
+    }
+    keys.delete('');
+    return keys.size;
+}
+
+function loadReadingPrefs() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(READING_KEY) || 'null');
+        if (saved && typeof saved === 'object') {
+            if (typeof saved.names === 'boolean') readingPrefs.names = saved.names;
+            if (typeof saved.directions === 'boolean') readingPrefs.directions = saved.directions;
+            if (Number.isFinite(saved.wpm)) readingPrefs.wpm = clampWpm(saved.wpm);
+        }
+    } catch (e) {
+        console.warn('Could not load reading settings:', e);
+    }
+}
+
+function saveReadingPrefs() {
+    try {
+        localStorage.setItem(READING_KEY, JSON.stringify(readingPrefs));
+    } catch (e) {
+        console.warn('Could not save reading settings:', e);
+    }
+}
+
+function clampWpm(wpm) {
+    return Math.min(MAX_WPM, Math.max(MIN_WPM, Math.round(wpm / 5) * 5));
+}
+
+// Words to say per virtual px of script: measured from the page when it has
+// been laid out, else estimated from the text size (about six characters a
+// word, half an em each, lines 1.5 em apart)
+function wordsPerPixel() {
+    const content = document.getElementById('teleprompter-content');
+    const height = content ? content.offsetHeight : 0;
+    const words = spokenWordCount();
+    if (height > 0 && words > 0) return words / height;
+    const wordsPerLine = (VIRTUAL_WIDTH * 0.9) / (fontSize * 0.5 * 6);
+    return wordsPerLine / (fontSize * 1.5);
+}
+
+function spokenWordCount() {
+    let count = 0;
+    document.querySelectorAll('#teleprompter-content .dialogue-text').forEach(el => {
+        count += (el.textContent.match(/\S+/g) || []).length;
+    });
+    return count;
+}
+
+// The speed, as words a minute at the current size and settings
+function speedWpm(speed = scrollSpeed) {
+    return Math.round(speed * 60 * wordsPerPixel());
+}
+
+function speedForWpm(wpm) {
+    return Math.round((wpm / (60 * wordsPerPixel())) * 10) / 10;
+}
+
+// Set the speed in words a minute; this person's speed is remembered
+function updateSpeedWpm(wpm) {
+    const value = clampWpm(Number(wpm));
+    readingPrefs.wpm = value;
+    saveReadingPrefs();
+    updateSpeed(speedForWpm(value));
+}
+
+// After the text size or a setting changes the layout: keep the words a minute
+function keepWordsPerMinute(change) {
+    const wpm = speedWpm();
+    change();
+    if (wpm > 0 && !isRemoteUpdate) updateSpeed(speedForWpm(wpm));
+    else showSpeed();
+}
+
+function clockText(seconds) {
+    const whole = Math.max(0, Math.round(seconds));
+    return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+// Time read so far and time left at this speed, from the scroll position
+function readingTimes() {
+    if (!(scrollSpeed > 0)) return { elapsed: 0, left: 0 };
+    return {
+        elapsed: scrollPosition / scrollSpeed,
+        left: Math.max(0, maxScrollPosition() - scrollPosition) / scrollSpeed,
+    };
+}
+
+function showReadingTimes() {
+    const el = document.getElementById('reading-times');
+    if (!el) return;
+    const { elapsed, left } = readingTimes();
+    const text = `${clockText(elapsed)} · ${clockText(left)} left`;
+    if (text !== shownTimes) {
+        shownTimes = text;
+        el.textContent = text;
+    }
+}
+
+// The section being read, small in the corner, in place of big headings
+function showSection() {
+    const label = document.getElementById('prompter-section');
+    if (!label) return;
+    const cue = typeof cueAtReadingGuide === 'function' ? cueAtReadingGuide() : null;
+    const title = cue ? sectionOfCard.get(cue.cardId) || '' : '';
+    if (title === shownSection) return;
+    shownSection = title;
+    label.textContent = title;
+    label.hidden = !title;
+}
+
+function showReadingSettings() {
+    setPressed(document.getElementById('btn-names'), showNames());
+    setPressed(document.getElementById('btn-directions'), showDirections());
+    document.body.classList.toggle('one-presenter', !showNames());
+}
+
+// Draw the script again with the reader's line kept on the guide
+async function redrawKeepingPlace() {
+    const cue = cueAtReadingGuide();
+    const anchor = cue && elementForCue(cue.cardId, cue.line);
+    const offsetFromAnchor = anchor ? scrollPosition - positionForElement(anchor) : 0;
+    isSeeking = true;
+    try {
+        await renderContent(lastScenes);
+        const el = cue && elementForCue(cue.cardId, cue.line);
+        if (el) setScrollPosition(positionForElement(el) + offsetFromAnchor);
+    } finally {
+        isSeeking = false;
+    }
+    lastTimestamp = null;
+}
+
+// From this device's menu: show or hide speaker names or directions for the room
+async function chooseReadingSetting(name, value) {
+    readingPrefs[name] = value;
+    if (name === 'names') roomNames = null; else roomDirections = null;
+    saveReadingPrefs();
+    await applyReadingSetting(() => {});
+    broadcastControl(name, value);
+}
+
+// Show or hide names or directions, keeping the line on the guide and, on the
+// device that chose it, the words a minute (it tells the room the new speed)
+async function applyReadingSetting(change) {
+    const remote = isRemoteUpdate;
+    const wpm = speedWpm();
+    change();
+    showReadingSettings();
+    await redrawKeepingPlace();
+    if (!remote && wpm > 0) updateSpeed(speedForWpm(wpm));
+    else showSpeed();
+}
 
 // Initialize on load
 document.addEventListener('DOMContentLoaded', async () => {
@@ -180,6 +383,7 @@ async function loadDialogue(keepShotId = null) {
     try {
         const response = await teleprompterRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
         const scenes = response.scenes || [];
+        if (Number.isFinite(response.words_per_minute)) profileWpm = response.words_per_minute;
 
         if (scenes.length === 0) {
             document.getElementById('teleprompter-content').innerHTML = `
@@ -213,6 +417,14 @@ async function loadDialogue(keepShotId = null) {
 
         // Render content for selected shot (or all)
         await renderContent(scenes);
+
+        // A first visit reads at this person's own speed
+        if (!savedSpeed) {
+            savedSpeed = true;
+            const wpm = readingPrefs.wpm || profileWpm;
+            scrollSpeed = speedForWpm(clampWpm(wpm));
+            showSpeed();
+        }
 
     } catch (error) {
         console.error('Failed to load dialogue:', error);
@@ -268,14 +480,21 @@ async function renderContent(scenes = null) {
 
     let html = '';
     renderedCardOrder = [];
+    lastScenes = scenes;
     readsPlainText = scriptReadsPlainText(scenes);
+    speakerCount = countSpeakers(scenes);
+    showReadingSettings();
+    sectionOfCard = new Map();
+    shownSection = null;
+    const headingClass = showNames() ? 'scene-heading' : 'scene-heading is-quiet';
 
     if (selectedShotIndex < 0) {
         // Show all shots
         for (const scene of scenes) {
             renderedCardOrder.push(scene.id, ...(scene.shots || []).map(shot => shot.id));
+            [scene, ...(scene.shots || [])].forEach(card => sectionOfCard.set(card.id, scene.title || ''));
             if (scene.title) {
-                html += `<div class="scene-heading"${cueAttributes(scene.id, HEADING_LINE)}>${escapeHtml(scene.title)}</div>`;
+                html += `<div class="${headingClass}"${cueAttributes(scene.id, HEADING_LINE)}>${escapeHtml(scene.title)}</div>`;
             }
 
             if (scene.markdown_content) {
@@ -293,7 +512,8 @@ async function renderContent(scenes = null) {
         const shot = allShots[selectedShotIndex];
         if (shot) {
             renderedCardOrder.push(shot.id);
-            html += `<div class="scene-heading"${cueAttributes(shot.id, HEADING_LINE)}>${escapeHtml(shot.sceneTitle)} - ${escapeHtml(shot.title)}</div>`;
+            sectionOfCard.set(shot.id, `${shot.sceneTitle} - ${shot.title}`);
+            html += `<div class="${headingClass}"${cueAttributes(shot.id, HEADING_LINE)}>${escapeHtml(shot.sceneTitle)} - ${escapeHtml(shot.title)}</div>`;
             if (shot.markdown_content) {
                 html += extractDialogueHTML(shot.markdown_content, shot.id);
             }
@@ -312,6 +532,7 @@ async function renderContent(scenes = null) {
 
     // Reset scroll position when changing shots
     setScrollPosition(0);
+    showSpeed();
 }
 
 // Select a specific shot
@@ -369,6 +590,8 @@ function extractDialogueHTML(markdown, cardId = null) {
     if (readsPlainText) return extractNarrationHTML(markdown, cardId);
 
     const lines = markdown.split('\n');
+    const names = showNames();
+    const directions = showDirections();
     let html = '';
     let currentCharacter = null;
     let currentCharacterLine = null;
@@ -378,8 +601,10 @@ function extractDialogueHTML(markdown, cardId = null) {
     function flushDialogue() {
         if (currentCharacter && dialogueLines.length > 0) {
             html += `<div class="dialogue-line">`;
-            html += `<div class="character-name"${cueAttributes(cardId, currentCharacterLine)}>${escapeHtml(currentCharacter)}</div>`;
-            if (currentParenthetical) {
+            if (names) {
+                html += `<div class="character-name"${cueAttributes(cardId, currentCharacterLine)}>${escapeHtml(currentCharacter)}</div>`;
+            }
+            if (currentParenthetical && (names || directions)) {
                 html += `<div class="parenthetical">(${escapeHtml(currentParenthetical)})</div>`;
             }
             const spans = dialogueLines.map(({ text, line }) =>
@@ -396,6 +621,13 @@ function extractDialogueHTML(markdown, cardId = null) {
 
     lines.forEach((line, lineIndex) => {
         const trimmed = line.trim();
+
+        // With directions shown, a blank line ends what a character says (the
+        // md2script rule), so the action after it reads as a direction
+        if (!trimmed && directions && currentCharacter) {
+            flushDialogue();
+            return;
+        }
 
         // Skip comments and empty lines
         if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('>')) {
@@ -416,8 +648,8 @@ function extractDialogueHTML(markdown, cardId = null) {
             return;
         }
 
-        // Parenthetical (text in parentheses at start)
-        if (trimmed.startsWith('(') && trimmed.endsWith(')')) {
+        // Parenthetical (text in parentheses at start); outside a speech it is a direction
+        if (trimmed.startsWith('(') && trimmed.endsWith(')') && (currentCharacter || !directions)) {
             currentParenthetical = trimmed.slice(1, -1);
             return;
         }
@@ -425,6 +657,8 @@ function extractDialogueHTML(markdown, cardId = null) {
         // Dialogue line (if we have a character)
         if (currentCharacter) {
             dialogueLines.push({ text: trimmed, line: lineIndex });
+        } else if (directions) {
+            html += directionHTML(trimmed, cardId, lineIndex);
         }
     });
 
@@ -452,6 +686,17 @@ function isDirectionLine(trimmed) {
     return /^(#|!|>|\/\/|[-*+]\s|\d+[.)]\s)/.test(trimmed) || (trimmed.startsWith('(') && trimmed.endsWith(')'));
 }
 
+// What to do rather than say, small and dimmed (issue 333)
+function directionHTML(text, cardId, line) {
+    return `<div class="direction"${cueAttributes(cardId, line)}>${escapeHtml(text)}</div>`;
+}
+
+// Directions in a script with no cues: lists and bracketed asides (headings,
+// shot lines and comments are never read out)
+function isReadableDirection(trimmed) {
+    return !/^(#|!|>|\/\/)/.test(trimmed);
+}
+
 // A shot written without character cues is read as it stands: each paragraph
 // of plain text is a line to say (issue #323)
 function extractNarrationHTML(markdown, cardId = null) {
@@ -464,12 +709,16 @@ function extractNarrationHTML(markdown, cardId = null) {
         }
         paragraph = [];
     };
+    const directions = showDirections();
     markdown.split('\n').forEach((line, lineIndex) => {
         const trimmed = line.trim();
         if (!trimmed) {
             flush();
         } else if (!isDirectionLine(trimmed)) {
             paragraph.push({ text: trimmed, line: lineIndex });
+        } else if (directions && isReadableDirection(trimmed)) {
+            flush();
+            html += directionHTML(trimmed, cardId, lineIndex);
         }
     });
     flush();
@@ -641,6 +890,8 @@ function layoutStage() {
         container.clientWidth, container.clientHeight, scrollPosition, isMirrored
     );
     reportCue();
+    showReadingTimes();
+    showSection();
 }
 
 // The script line being read: the last tagged element that has reached the
@@ -831,11 +1082,9 @@ function restart() {
     }
 }
 
-// A slider's value as the reader sees it: speed against the usual pace, size in pixels
-const DEFAULT_SPEED = 50;
-
+// A slider's value as the reader sees it: speed in words a minute, size in pixels
 function speedText(speed) {
-    return `${(speed / DEFAULT_SPEED).toFixed(1)}×`;
+    return `${speedWpm(speed)} wpm`;
 }
 
 function fontSizeText(size) {
@@ -843,8 +1092,10 @@ function fontSizeText(size) {
 }
 
 function showSpeed() {
-    document.getElementById('speed-slider').value = scrollSpeed;
+    document.getElementById('speed-slider').value = clampWpm(speedWpm());
     document.getElementById('speed-value').textContent = speedText(scrollSpeed);
+    shownTimes = '';
+    showReadingTimes();
 }
 
 function showFontSize() {
@@ -855,7 +1106,7 @@ function showFontSize() {
 
 // Update scroll speed
 function updateSpeed(value) {
-    scrollSpeed = parseInt(value);
+    scrollSpeed = Number(value);
     showSpeed();
     saveUserPreferences();
     broadcastControl('speed', scrollSpeed);
@@ -863,10 +1114,12 @@ function updateSpeed(value) {
 
 // Update font size
 function updateFontSize(value) {
-    fontSize = parseInt(value);
-    showFontSize();
-    saveUserPreferences();
-    broadcastControl('fontSize', fontSize);
+    keepWordsPerMinute(() => {
+        fontSize = parseInt(value);
+        showFontSize();
+        saveUserPreferences();
+        broadcastControl('fontSize', fontSize);
+    });
 }
 
 // Save user preferences to localStorage
@@ -903,6 +1156,7 @@ function setupMirror() {
 
 // Load user preferences from localStorage
 function loadUserPreferences() {
+    loadReadingPrefs();
     try {
         const saved = localStorage.getItem(PREFS_KEY);
         if (saved) {
@@ -910,6 +1164,7 @@ function loadUserPreferences() {
 
             if (prefs.scrollSpeed !== undefined) {
                 scrollSpeed = prefs.scrollSpeed;
+                savedSpeed = true;
                 showSpeed();
             }
 
@@ -966,6 +1221,7 @@ function chooseReadingFace(face) {
 function setMirrored(mirrored) {
     isMirrored = mirrored;
     document.getElementById('teleprompter-content').classList.toggle('mirrored', mirrored);
+    document.getElementById('prompter-section')?.classList.toggle('mirrored', mirrored);
     for (const id of ['btn-mirror', 'btn-display-mirror']) {
         setPressed(document.getElementById(id), mirrored);
     }
@@ -1027,7 +1283,9 @@ function setupControls() {
     on('btn-next-shot', nextShot);
     on('btn-play', togglePlay);
     on('btn-restart', restart);
-    on('speed-slider', (e) => updateSpeed(e.target.value), 'input');
+    on('speed-slider', (e) => updateSpeedWpm(e.target.value), 'input');
+    on('btn-names', () => chooseReadingSetting('names', !showNames()));
+    on('btn-directions', () => chooseReadingSetting('directions', !showDirections()));
     on('font-slider', (e) => updateFontSize(e.target.value), 'input');
     on('btn-mirror', toggleMirror);
     on('btn-display-mirror', toggleMirror);
@@ -1133,7 +1391,7 @@ function setupKeyboardShortcuts() {
                     jumpBy(-lineStep());
                     break;
                 }
-                updateSpeed(Math.min(200, scrollSpeed + 10));
+                updateSpeedWpm(speedWpm() + 10);
                 showControls();
                 break;
             case 'ArrowDown':
@@ -1142,7 +1400,7 @@ function setupKeyboardShortcuts() {
                     jumpBy(lineStep());
                     break;
                 }
-                updateSpeed(Math.max(10, scrollSpeed - 10));
+                updateSpeedWpm(speedWpm() - 10);
                 showControls();
                 break;
             case '+':
@@ -1260,9 +1518,13 @@ function handleWebSocketMessage(data) {
 function applyRemoteControl(control, value) {
     switch (control) {
         case 'speed':
-            scrollSpeed = parseInt(value);
+            scrollSpeed = Number(value);
             showSpeed();
             break;
+        case 'names':
+            return applyReadingSetting(() => { roomNames = typeof value === 'boolean' ? value : null; });
+        case 'directions':
+            return applyReadingSetting(() => { roomDirections = typeof value === 'boolean' ? value : null; });
         case 'fontSize':
             fontSize = parseInt(value);
             showFontSize();
@@ -1319,6 +1581,8 @@ async function applyTeleprompterState(state, seek = null) {
 
 // The first device in a room shares its saved preferences as the room's state
 function seedRoomState(report = true) {
+    sendControl('names', showNames());
+    sendControl('directions', showDirections());
     sendControl('speed', scrollSpeed);
     sendControl('fontSize', fontSize);
     sendControl('shot', selectedShotIndex < 0 ? 'all' : selectedShotIndex);

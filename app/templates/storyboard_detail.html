@@ -426,6 +426,7 @@
                     <div class="thumbnail-panel-preview card-thumbnail-preview">
                         <div id="thumbnail-panel-preview" class="thumbnail-preview-picture"></div>
                     </div>
+                    <input type="file" id="thumbnail-picture-input" class="visually-hidden" accept="image/*" tabindex="-1" aria-label="Choose a picture for this shot">
                     <div id="thumbnail-controls" class="thumbnail-panel-body"></div>
                     <div class="thumbnail-panel-footer">
                         <button type="button" class="btn btn-light" onclick="resetThumbnail()">Reset to automatic</button>
@@ -521,6 +522,8 @@
 {% endblock %}
 
 {% block extra_js %}
+<!-- First, so the project's data is on its way while the rest arrives (issue #471) -->
+<script src="{{ url_for('static', path='/js/project_preload.js') }}?v={{ app_version }}"></script>
 <!-- Marked.js for Markdown rendering -->
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
 <!-- DOMPurify to sanitize rendered Markdown -->
@@ -531,6 +534,7 @@
 <script src="{{ url_for('static', path='/js/project_actions.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_templates.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/share_dialog.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/card_pictures.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/thumbnail_editor.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/sidebar.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/shot_kinds.js') }}?v={{ app_version }}"></script>

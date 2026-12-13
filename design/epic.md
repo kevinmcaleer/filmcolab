@@ -2428,3 +2428,108 @@ Agreed with Kev from mockups on 2026-12-13 ("Build it as shown").
 - Added to the mockup: Side for props, an icon in the swatch of text and
   badge rows, a camera-move badge.
 - Not built: your own picture as the top layer. It waits for #329.
+
+## Opening a project quickly (issue #471, epic #484)
+
+The project page needs five answers before it can show the script and the
+shots: the project, its characters, the locations, the cards and the script.
+`storyboard_detail.js` still reads them in that order, but they are no longer
+asked for in that order.
+
+- `preloadApi(endpoints)` in `app.js` asks for several answers at once. The
+  first `apiRequest` (a GET) for each takes the answer already on its way;
+  later ones ask the server as before. Saves are never answered this way.
+- `project_preload.js` is the first script on the project page. It calls
+  `preloadApi` for the five while the page's other scripts are arriving.
+- On the projects page the same file warms a project: when the pointer rests
+  on a tile for 150 ms, or presses it, the five are fetched and left in
+  `sessionStorage` (`filmcolab.warm`) for 10 seconds. The project page uses a
+  fresh warm copy and then tells the server the project was opened.
+- Warming reads the project with `?peek=true`, which does not move it to the
+  top of the list (`last_accessed_at` is left alone).
+
+The script is never shown from an older visit: an editor that shows old text
+and then swaps it would invite typing into the wrong version.
+
+
+## Your own picture on a shot (epic #336, issue #329)
+
+- `cards.picture_key`, `picture_bytes`, `picture_width`, `picture_height`
+  (migration a7e3c9d1f5b2). One picture per card; scenes can have one too
+  through the API, the board shows shots.
+- `app/services/card_pictures.py`: `prepare_picture` checks the bytes with
+  Pillow (JPEG, PNG, WebP, GIF, BMP; 15 MB; 50 megapixels), applies the EXIF
+  turn, flattens transparency onto white and saves a JPEG of at most 1920
+  pixels. Files go to the cut media storage (`get_storage()`, local or S3)
+  under `pictures/<storyboard>/`.
+- `PUT` and `DELETE /api/storyboards/{id}/cards/{card_id}/picture` (editors,
+  multipart `file`), broadcast as `card_updated`. `GET /api/pictures/{key}`
+  needs `e` and `s`: an HMAC of the key and an expiry at the end of tomorrow
+  (UTC), so the link is the same all day and cacheable (`immutable`, since a
+  new picture gets a new key). `CardResponse.picture_url` carries it;
+  `picture_key` is never sent.
+- Old files go after commit: session events collect the key of a replaced or
+  removed picture and of any deleted card (by hand, by the script sync, or
+  with its project) and delete them in `after_commit`; a rollback keeps them.
+- Page: `shotThumbnailSvg` draws `picture_url` as an SVG `<image>` (slice,
+  like a still) in place of the layers, so the board, filmstrip and editor
+  previews all follow. `card_pictures.js` takes a paste on the board (the
+  card under the pointer, else the one last clicked; never while typing or
+  with a dialog open) and a file dropped on a card. In the thumbnail editor
+  the picture is the top section; with one set the layer list is hidden. A
+  picture chosen or pasted in the dialog waits for Save, like the layers.
+- Final Cut export: a shot with a picture puts `Media/shot_<n>.jpg` in the
+  ZIP in place of the drawn `placeholder_<n>.png`.
+- Not built here: pictures on the shoot list and the edit companion, which
+  show no thumbnails today (a layout change that needs a mockup first), and
+  counting picture bytes against the plan, which is #251.
+
+## Teleprompter for one presenter (epic #336, issue #333)
+
+- Automatic rule: names hidden and directions shown when exactly one person
+  has `@` lines, or the script is read as plain text (#323); otherwise names
+  shown and directions hidden, as before. `readingPrefs` (`teleprompter_reading`
+  in localStorage, for every project) holds the person's own picks and speed.
+- Names and directions change line heights, so they are room controls
+  (`names`, `directions`), kept in the room state (`TELEPROMPTER_STATE_CONTROLS`)
+  and applied before speed and position (`SNAPSHOT_ORDER`). A remote change
+  overrides this device's pick without saving it. Changing either redraws
+  with the line on the reading guide kept in place.
+- With directions on, a blank line ends a speech (the md2script rule, as the
+  character finder in #328 counts words), so the action after it is a cue.
+  With them off the old reading stays: lines after a blank still belong to
+  the speech.
+- Speed is still sent as virtual px a second, so devices stay in step; the
+  page shows and sets it in words a minute: words in `.dialogue-text` over
+  the content's height, or an estimate from the text size before layout.
+  Text size and setting changes keep the words a minute and re-send the
+  speed. A first visit starts at `words_per_minute` from `/cards/hierarchy`
+  (the reader's own, else the owner's, else 150).
+- Time read and time left are the position and the distance to the end over
+  the speed, so they match the scroll position on every device.
+
+## Installable app (PWA)
+
+Kev asked on 2026-12-13 for FilmColab to be installable as an app. It is a
+Progressive Web App rather than a native wrapper: one codebase, updates land
+with each deploy, and the phone teleprompter and Final Cut panel already
+cover the device-specific needs.
+
+- `app/static/manifest.webmanifest`, served at `/manifest.webmanifest`:
+  standalone, `start_url` `/storyboards` (the project list; signed-out users
+  are sent to Log in by `app.js`), scope `/`, purple theme colour, a
+  "New project" shortcut.
+- Icons from `logo.svg`: `icon-192.png`, `icon-512.png`, and
+  `icon-maskable-512.png` with the mark at 85% on a full-bleed purple square
+  so Android's masks don't crop it. `apple-touch-icon.png` stays for iOS.
+- `partials/favicon.html` (on every page, teleprompter and companion too)
+  links the manifest, adds the iOS home screen title, and loads `pwa.js`.
+- `pwa.js` registers `/sw.js?v=<app_version>` and turns the browser's
+  `beforeinstallprompt` into **Install app** in the account menu.
+- `sw.js` handles GET only: navigations go to the network with `/offline` as
+  the fallback; versioned `/static/` files and version-pinned jsDelivr files
+  are cache-first. Nothing under `/api`, no uploads or video, and websockets
+  can't be intercepted by a service worker at all. The cache is named after
+  the version, and older caches are deleted when a new worker activates.
+- `/sw.js` is sent with `Cache-Control: no-cache` so a deploy is picked up on
+  the next visit.

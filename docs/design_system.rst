@@ -489,8 +489,10 @@ The teleprompter is always dark: ``teleprompter.html`` sets
   ``bar``, ``line`` and ``ink``, and the app's own buttons from ``theme.css``.
   Play is the only primary. Mirror and Mirror phones are toggles with
   ``aria-pressed``. ``teleprompter.css`` holds no literal colour.
-- A slider shows its value with a unit in tabular figures: speed against the
-  usual pace ("1.0×") and size in pixels ("48 px").
+- A slider shows its value with a unit in tabular figures: speed in words a
+  minute ("150 wpm") and size in pixels ("48 px"). The time read and the time
+  left ("0:45 · 1:20 left") sit beside Play.
+- Directions and the section label in the corner use ``prompter-muted``.
 - A tooltip names the key, as "Play (Space)". The full list is the Keyboard
   shortcuts sheet (the "?" button or the ``?`` key); there is no legend on
   screen.

@@ -62,5 +62,11 @@ Editing with the script (epic #383):
   so the panel parses it as a ``HostDrop`` and shows a tile over the Script tab
   that drags the FCPXML in (#384). ``markers.fcpxml`` places each note at its
   shot's start in the export plus its offset into the shot.
+- Inside Final Cut, ``// On screen:`` cues in the Script tab get a grip, and
+  text selected in the Script tab is offered too: the page posts
+  ``{type: "title", text, seconds}`` and the panel's tile drags in
+  ``GET /api/export/storyboards/{id}/fcpxml/title?text=…&seconds=…`` (with
+  ``lower_third=true`` for a smaller title low on the frame), a Basic Title in
+  a compound clip. **Break Apart Clip Items** leaves the plain title (#386).
 
 Still to come: a signed, notarised download (#152).
