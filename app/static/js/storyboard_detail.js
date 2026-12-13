@@ -19,21 +19,15 @@ const MAX_RECONNECT_ATTEMPTS = 5;
 
 // Load data on page load
 document.addEventListener('DOMContentLoaded', async () => {
-    // Set teleprompter link
+    // The teleprompter and the cuts for client review (issue #236), in the tools menu
     const teleprompterLink = document.getElementById('teleprompter-link');
-    if (teleprompterLink) {
-        teleprompterLink.href = `/storyboards/${storyboardId}/teleprompter`;
-    }
-    const narrowTeleprompterLink = document.getElementById('teleprompter-link-narrow');
-    if (narrowTeleprompterLink) narrowTeleprompterLink.href = `/storyboards/${storyboardId}/teleprompter`;
-    // Cuts for client review (issue #236)
-    for (const id of ['cuts-link', 'cuts-link-narrow']) {
-        const link = document.getElementById(id);
-        if (link) link.href = `/storyboards/${storyboardId}/cuts`;
-    }
+    if (teleprompterLink) teleprompterLink.href = `/storyboards/${storyboardId}/teleprompter`;
+    const cutsLink = document.getElementById('cuts-link');
+    if (cutsLink) cutsLink.href = `/storyboards/${storyboardId}/cuts`;
     // On this page the brand leads back to the list of projects
     document.querySelector('.navbar-brand')?.setAttribute('href', '/storyboards');
     restoreWorkspacePrefs();
+    restoreProjectView();
     initStoryboardSheet();
 
     await loadStoryboard();
@@ -60,12 +54,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 // shots, the published videos and their numbers, or the Final Cut Pro export
 function openProjectPlace(hash) {
     if (hash === '#script') {
-        if (!editorPaneVisible) toggleEditorPane();
-        document.getElementById('markdown-editor')?.focus();
+        showProjectView('script', { focus: true });
     } else if (hash === '#storyboard') {
-        const shots = document.querySelector('.cards-pane');
-        shots?.scrollIntoView?.({ block: 'nearest' });
-        shots?.querySelector('button, a[href]')?.focus();
+        showProjectView('storyboard', { focus: true });
     } else if (hash === '#videos' || hash === '#stats') {
         if (typeof openVideosModal === 'function') openVideosModal({ stats: hash === '#stats' });
     } else if (hash === '#export-fcpxml') {
@@ -89,6 +80,53 @@ function startWritingIfNew() {
     if (!editor || isViewOnlyProject(storyboard)) return;
     editor.focus();
     editor.setSelectionRange(editor.value.length, editor.value.length);
+}
+
+// ============================================
+// Script view and Storyboard view (issue 370)
+// ============================================
+// The Script and Storyboard stages in the top bar switch what the page shows:
+// the script with the sheet under it, or the shots at full height with the
+// script folded to its status line. Remembered for each project on this device.
+
+const PROJECT_VIEWS = ['script', 'storyboard'];
+let projectView = 'script';
+
+function projectViewKey() {
+    return `filmcolab.view.${storyboardId}`;
+}
+
+function showProjectView(view, { focus = false, remember = true } = {}) {
+    if (!PROJECT_VIEWS.includes(view)) return;
+    projectView = view;
+    const workspace = document.getElementById('workspace');
+    if (workspace) workspace.dataset.projectView = view;
+    if (typeof setStageBarView === 'function') setStageBarView(view);
+    if (remember) {
+        try {
+            localStorage.setItem(projectViewKey(), view);
+        } catch (error) {
+            // Private windows can refuse storage; the view still changes
+        }
+    }
+    if (view === 'script') {
+        // The current-line band is measured from an editor that is on show
+        if (typeof updateEditorCueLine === 'function') updateEditorCueLine();
+        if (focus) document.getElementById('markdown-editor')?.focus();
+    } else if (focus) {
+        // The shots, unless a panel has their place in the sheet
+        document.querySelector('.cards-pane .shot-card, .cards-pane button:not([hidden])')?.focus?.();
+    }
+}
+
+function restoreProjectView() {
+    let saved = null;
+    try {
+        saved = localStorage.getItem(projectViewKey());
+    } catch (error) {
+        // Unreadable: the script view
+    }
+    showProjectView(PROJECT_VIEWS.includes(saved) ? saved : 'script', { remember: false });
 }
 
 // Load storyboard details
@@ -923,8 +961,6 @@ function openCompanion(event) {
 function showOwnerActions() {
     const owner = canManageProject(storyboard);
     document.querySelectorAll('.owner-only').forEach(el => el.closest('li').classList.toggle('d-none', !owner));
-    // The menu holds only Edit details, Archive and Delete on a wide window
-    document.querySelector('.bar-more')?.closest('.dropdown')?.classList.toggle('bar-more-owner', !owner);
     showArchiveState();
 }
 
@@ -2215,12 +2251,16 @@ function handleCardReordered(cardId, newPosition, userId) {
     loadCards();
 }
 
-// Live status on the top bar: a small dot and a word, never colour alone
+// Live status on the top bar: a small dot and a word, never colour alone.
+// "Live" only matters with company, so alone it stays out of the bar (issue
+// 371); Offline and a refusal always show.
+let activeUserCount = 1;
+
 function updateConnectionStatus(connected, refusal = null) {
     const statusEl = document.getElementById('ws-status');
     if (!statusEl) return;
     const state = connected ? 'live' : (refusal ? 'refused' : 'offline');
-    statusEl.hidden = false;
+    statusEl.hidden = connected && activeUserCount <= 1;
     statusEl.className = `live-status is-${state}`;
     statusEl.textContent = connected ? 'Live' : (refusal || 'Offline');
     statusEl.title = connected ? 'Changes show for everyone as they happen'
@@ -2230,6 +2270,9 @@ function updateConnectionStatus(connected, refusal = null) {
 function updateActiveUsers(count) {
     const usersEl = document.getElementById('active-users');
     if (!usersEl) return;
+    activeUserCount = count;
+    const statusEl = document.getElementById('ws-status');
+    if (statusEl?.classList.contains('is-live')) statusEl.hidden = count <= 1;
     usersEl.hidden = count <= 1;
     usersEl.innerHTML = `<i class="bi bi-people" aria-hidden="true"></i> ${count}`;
     usersEl.title = count === 1 ? 'Only you are here' : `${count} people are here`;
@@ -2241,35 +2284,6 @@ window.addEventListener('beforeunload', () => {
         websocket.close();
     }
 });
-
-// ============================================
-// Pane Toggle Management
-// ============================================
-
-let editorPaneVisible = true;
-
-// Toggle editor pane visibility
-function toggleEditorPane() {
-    const pane = document.querySelector('.editor-pane');
-    const divider = document.getElementById('pane-divider');
-    const btn = document.getElementById('editor-toggle-btn');
-
-    editorPaneVisible = !editorPaneVisible;
-
-    if (editorPaneVisible) {
-        pane.classList.remove('hidden');
-        pane.style.flex = '';
-        pane.style.width = '';
-        divider.classList.remove('hidden');
-        btn.classList.add('active');
-        btn.setAttribute('aria-pressed', 'true');
-    } else {
-        pane.classList.add('hidden');
-        divider.classList.add('hidden');
-        btn.classList.remove('active');
-        btn.setAttribute('aria-pressed', 'false');
-    }
-}
 
 // ============================================
 // Pane Divider Resize
@@ -2387,8 +2401,10 @@ function setTimelineVisible(visible) {
     const btn = document.getElementById('timeline-toggle-btn');
     timelineVisible = visible;
     timeline.hidden = !visible;
-    btn.classList.toggle('active', visible);
+    // The switch is an item in the tools menu that says what a press will do
     btn.setAttribute('aria-pressed', String(visible));
+    const label = btn.querySelector('span');
+    if (label) label.textContent = visible ? 'Hide the timeline' : 'Show the timeline';
     if (visible) updateTimeline();
 }
 
@@ -2565,7 +2581,7 @@ function scrollMarkdownToCard(cardId) {
     const card = cards.find(c => c.id === cardId);
     if (!card) return;
 
-    ensureEditorPaneVisible();
+    if (!scriptIsOnShow()) return;
 
     const editor = document.getElementById('markdown-editor');
     if (!editor) return;
@@ -2580,7 +2596,7 @@ function scrollMarkdownToScene(sceneId) {
     const scene = scenes.find(s => s.id === sceneId);
     if (!scene) return;
 
-    ensureEditorPaneVisible();
+    if (!scriptIsOnShow()) return;
 
     const editor = document.getElementById('markdown-editor');
     if (!editor) return;
@@ -2689,10 +2705,10 @@ function measureEditorLineTop(editor, charOffset) {
     return top;
 }
 
-function ensureEditorPaneVisible() {
-    if (!editorPaneVisible) {
-        toggleEditorPane();
-    }
+// A press on a shot or scene finds its lines only while the script is on show:
+// in the Storyboard view the press stays with the shots
+function scriptIsOnShow() {
+    return projectView === 'script';
 }
 
 function flashEditorLine(editor, topOffset, lineHeight) {

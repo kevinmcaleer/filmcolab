@@ -69,7 +69,8 @@ describe('stage bar (issue 331)', () => {
         assert.equal(next.textContent, 'Next: Read it through');
         assert.equal(next.getAttribute('href'), '/storyboards/7/teleprompter');
         assert.ok(next.classList.contains('btn-primary'));
-        assert.equal(doc.getElementById('stage-bar-map').textContent, '2 of 8 steps');
+        assert.equal(doc.getElementById('stage-bar-map').textContent, 'Workflow map: 2 of 8 steps done');
+        assert.ok(doc.getElementById('stage-bar-map').closest('.dropdown-menu'), 'the step count is in the next button\'s menu');
     });
 
     test('the page you are on is marked', async () => {
@@ -115,6 +116,46 @@ describe('stage bar (issue 331)', () => {
         const next = doc.getElementById('stage-bar-next');
         assert.ok(next.classList.contains('btn-light'));
         assert.ok(!next.classList.contains('btn-primary'));
+    });
+
+    test('sits in the top bar, not in a bar of its own (issue 370)', async () => {
+        const { doc } = await loadBar();
+        assert.ok(doc.getElementById('stage-bar').closest('header.app-bar'));
+    });
+
+    test('a narrow window gets one chip that names the place and opens the stages', async () => {
+        const { window, doc } = await loadBar();
+        window.initStageBar();
+        const bar = doc.getElementById('stage-bar');
+        const chip = doc.getElementById('stage-bar-chip');
+        assert.equal(doc.getElementById('stage-bar-chip-label').textContent, 'Shoot');
+        chip.click();
+        assert.ok(bar.classList.contains('open'));
+        assert.equal(chip.getAttribute('aria-expanded'), 'true');
+        doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
+        assert.ok(!bar.classList.contains('open'));
+        assert.equal(chip.getAttribute('aria-expanded'), 'false');
+        chip.click();
+        doc.body.click();
+        assert.ok(!bar.classList.contains('open'));
+    });
+
+    test('on a page that is no stage the chip names the current stage', async () => {
+        const { doc } = await loadBar({ template: 'cuts.html', done: ['finish_script'] });
+        assert.equal(doc.querySelector('.stage-bar a.here'), null);
+        assert.equal(doc.getElementById('stage-bar-chip-label').textContent, 'Storyboard');
+    });
+
+    test('the project page marks the view on show', async () => {
+        const { window, doc } = await loadBar();
+        const bar = doc.getElementById('stage-bar');
+        bar.dataset.page = 'project';
+        window.setStageBarView('storyboard');
+        assert.ok(stage(doc, 'storyboard').classList.contains('here'));
+        assert.ok(!stage(doc, 'shoot').classList.contains('here'));
+        window.setStageBarView('script');
+        assert.ok(stage(doc, 'script').classList.contains('here'));
+        assert.equal(doc.getElementById('stage-bar-chip-label').textContent, 'Script');
     });
 
     test('stays hidden when the steps can not be read', async () => {

@@ -260,8 +260,16 @@ never scrolls.
   the sheet's stops size a panel. The tooltips keep the Alt+1 to Alt+5
   shortcuts, the row scrolls sideways when it does not fit, and Add scene
   shows on the Storyboard tab only.
-- **Narrow windows.** At 992px and below the top bar keeps the name, the
-  status and a "..." menu that holds Teleprompter, Share and Export. The
+- **Top bar.** The project page's bar holds the name, the stage switch, the
+  next step and one "..." menu with every tool (Share, Teleprompter, Cuts,
+  the exports, the timeline switch, Edit details, Archive, Delete). No tool
+  gets a button of its own in the bar: a new one goes in the menu or on its
+  stage's page.
+- **Views.** ``data-project-view`` on ``.workspace`` is ``script`` or
+  ``storyboard`` (``showProjectView``). In the storyboard view the script
+  pane shows only its status line and the sheet takes the rest.
+- **Narrow windows.** At 992px and below the top bar keeps the name and the
+  "..." menu, and at 768px the stage button and next step take a second row. The
   sheet's tabs drop their icons, Add scene becomes an icon and the bar gains a
   timeline button. Focusing the script folds the sheet to leave room for an
   on-screen keyboard.

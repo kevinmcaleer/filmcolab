@@ -166,9 +166,9 @@ describe('shot status', () => {
         assert.equal(flashes[0], "Couldn't change the shot. Viewers cannot modify this storyboard");
     });
 
-    test('on a wide window the project menu holds only Edit details, Archive and Delete (issue 331)', () => {
-        const items = [...doc.querySelectorAll('.bar-more + .dropdown-menu li:not(.bar-more-narrow) .dropdown-item')];
-        assert.deepEqual(items.map(item => item.textContent.trim()), ['Edit details', 'Archive', 'Delete']);
+    test('the project menu holds every tool, and the stage bar the stages (issues 331, 371)', () => {
+        const items = [...doc.querySelectorAll('.bar-more + .dropdown-menu .dropdown-item')];
+        assert.deepEqual(items.map(item => item.textContent.trim()), ['Share', 'Teleprompter', 'Cuts', 'Export to Final Cut Pro', 'Export to JSON', 'Export the script (.md)', 'Hide the timeline', 'Edit details', 'Archive', 'Delete']);
         assert.ok(doc.getElementById('stage-bar'), 'the stage bar takes the shoot list, map and videos');
     });
 });

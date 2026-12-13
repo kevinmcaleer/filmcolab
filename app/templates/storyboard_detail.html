@@ -23,42 +23,23 @@
 {% endblock %}
 
 {% block bar_tools %}
-<div class="bar-tools" role="toolbar" aria-label="Project tools">
-    <div class="bar-toggles">
-        <button class="btn btn-light active" onclick="toggleEditorPane()" id="editor-toggle-btn" aria-pressed="true" title="Show or hide the script">
-            Script
-        </button>
-        <button class="btn btn-light active" onclick="toggleTimeline()" id="timeline-toggle-btn" aria-pressed="true" aria-controls="mini-timeline" title="Show or hide the timeline">
-            Timeline
-        </button>
-    </div>
-    <span class="bar-tools-sep" aria-hidden="true"></span>
-    <div class="bar-actions">
-        <a href="" id="teleprompter-link" class="btn btn-light" target="_blank">Teleprompter</a>
-        <a href="" id="cuts-link" class="btn btn-light" title="Upload cuts for client review">Cuts</a>
-        <button class="btn btn-light" type="button" onclick="shareStoryboard()">Share</button>
-        <div class="dropdown">
-            <button class="btn btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">Export</button>
-            <ul class="dropdown-menu dropdown-menu-end">
-                <li><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Final Cut Pro</a></li>
-                <li><a class="dropdown-item" href="#" onclick="exportJSON()"><i class="bi bi-filetype-json"></i> JSON</a></li>
-                <li><a class="dropdown-item" href="#" onclick="exportMarkdown()"><i class="bi bi-markdown"></i> Script (.md)</a></li>
-            </ul>
-        </div>
-    </div>
+{# Every tool is in one menu: the bar keeps the stages and the next step (issue 371) #}
+<div class="bar-tools">
     <div class="dropdown">
-        <button class="btn btn-light bar-more" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="More" aria-label="More">
+        <button class="btn btn-light bar-more" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Project tools" aria-label="Project tools">
             <i class="bi bi-three-dots"></i>
         </button>
-        <ul class="dropdown-menu dropdown-menu-end">
-            <!-- Narrow windows: the tools that do not fit on the bar -->
-            <li class="bar-more-narrow"><a class="dropdown-item" href="" id="teleprompter-link-narrow" target="_blank"><i class="bi bi-tv"></i> Teleprompter</a></li>
-            <li class="bar-more-narrow"><a class="dropdown-item" href="" id="cuts-link-narrow"><i class="bi bi-camera-reels"></i> Cuts</a></li>
-            <li class="bar-more-narrow"><a class="dropdown-item" href="#" onclick="shareStoryboard()"><i class="bi bi-share"></i> Share</a></li>
-            <li class="bar-more-narrow"><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Export to Final Cut Pro</a></li>
-            <li class="bar-more-narrow"><a class="dropdown-item" href="#" onclick="exportJSON()"><i class="bi bi-filetype-json"></i> Export to JSON</a></li>
-            <li class="bar-more-narrow"><a class="dropdown-item" href="#" onclick="exportMarkdown()"><i class="bi bi-markdown"></i> Export the script (.md)</a></li>
-            <li class="bar-more-narrow owner-only"><hr class="dropdown-divider"></li>
+        <ul class="dropdown-menu dropdown-menu-end" id="project-tools-menu">
+            <li><a class="dropdown-item" href="#" onclick="shareStoryboard()"><i class="bi bi-share"></i> Share</a></li>
+            <li><a class="dropdown-item" href="" id="teleprompter-link" target="_blank"><i class="bi bi-tv"></i> Teleprompter</a></li>
+            <li><a class="dropdown-item" href="" id="cuts-link" title="Upload cuts for client review"><i class="bi bi-camera-reels"></i> Cuts</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Export to Final Cut Pro</a></li>
+            <li><a class="dropdown-item" href="#" onclick="exportJSON()"><i class="bi bi-filetype-json"></i> Export to JSON</a></li>
+            <li><a class="dropdown-item" href="#" onclick="exportMarkdown()"><i class="bi bi-markdown"></i> Export the script (.md)</a></li>
+            <li class="bar-more-wide"><hr class="dropdown-divider"></li>
+            <li class="bar-more-wide"><button class="dropdown-item" type="button" onclick="toggleTimeline()" id="timeline-toggle-btn" aria-pressed="true" aria-controls="mini-timeline"><i class="bi bi-toggles2"></i> <span>Hide the timeline</span></button></li>
+            <li><hr class="dropdown-divider owner-only"></li>
             <li><a class="dropdown-item owner-only" href="#" id="edit-project-item" onclick="editStoryboard()"><i class="bi bi-pencil"></i> Edit details</a></li>
             <li><a class="dropdown-item owner-only" href="#" id="archive-project-item" onclick="toggleArchiveStoryboard()"><i class="bi bi-archive"></i> <span>Archive</span></a></li>
             <li><a class="dropdown-item text-danger owner-only" href="#" id="delete-project-item" onclick="deleteStoryboard()"><i class="bi bi-trash"></i> Delete</a></li>
@@ -132,6 +113,7 @@
         </div>
         <!-- Counts, or the first warning or error from the script -->
         <div id="status-bar" class="status-bar" role="status" aria-live="polite">
+            <strong class="script-fold-name">Script</strong>
             <span id="status-bar-text" class="status-bar-text"></span>
             <span class="status-bar-stats">
                 <span id="script-words"></span>
@@ -140,6 +122,8 @@
                 <span id="script-save-state" data-state="saved">Saved</span>
             </span>
             <button type="button" id="status-bar-action" class="btn btn-light status-bar-action" hidden>Make scenes from headings</button>
+            <!-- Storyboard view: the script is folded to this line -->
+            <button type="button" class="btn btn-light script-unfold" id="script-unfold" onclick="showProjectView('script', { focus: true })">Show the script <i class="bi bi-chevron-down" aria-hidden="true"></i></button>
         </div>
     </div>
 

@@ -170,8 +170,7 @@ for that shot is the title's line.
   404 and makes no project.
 - UI: `partials/template_choice.html` + `script_templates.js` on the welcome
   page and in New project (radio cards, blank first); **Save as a template** is
-  in the Edit project dialog, because the project "..." menu keeps only Edit
-  details, Archive and Delete (#331).
+  in the Edit project dialog, beside the project's other details.
 
 
 ## Automatic Shot Markers (Issue #35)
@@ -2096,6 +2095,7 @@ script (#302).
   again (back from the teleprompter).
 - The project "..." menu keeps Edit details, Archive and Delete; collaborators
   see no menu on a wide window. Performance leaves the project page's top bar.
+  (Changed by #371 below: the menu now holds every tool.)
 - Known gap: the workflow map's "Now" marker and the board still follow the
   project's stage field, which is moved by hand, while the bar follows the
   steps.
@@ -2167,3 +2167,36 @@ script (#302).
   script as ordinary comments.
 - For the script breakdown epic (#368): the props and parts scan (#356 to #359)
   can reuse `find_characters` to keep people out of the props list.
+
+
+## Stages in the top bar, views and one tools menu (issues #370, #371, epic #381)
+
+- The stage bar is no longer a bar of its own: base.html renders the
+  `stage_bar` block inside the top bar, between the page's context and its
+  tools. The stages are a segmented switch (`.stage-bar-stages`); `.here` is
+  the place you are (the pressed segment) and `aria-current="step"` is the
+  stage of the next step (a dot). `stageBarHere` takes the place from
+  `data-page`, or on the project page from `data-view`, which
+  `setStageBarView` sets.
+- The Next button is a split button: its arrow opens a menu with the steps
+  count, which links to the workflow map (`#stage-bar-map`).
+- Below 1200px the switch is `#stage-bar-chip`, which names the place and
+  opens the same list as a menu (`.stage-bar.open`); Escape or a press
+  elsewhere closes it. Below 768px the stages and Next wrap to a second row.
+- Project page views: `showProjectView('script' | 'storyboard')` in
+  storyboard_detail.js sets `data-project-view` on `.workspace` and saves it
+  under `filmcolab.view.<project id>` in localStorage. `openProjectPlace`
+  calls it for `#script` and `#storyboard`. In the storyboard view the CSS
+  hides the script's header and editor, the status line shows "Script" and a
+  **Show the script** button, the sheet's grid row is `1fr` and the sheet
+  cannot be dragged (`sheetIsFull`). A press on a shot does not jump to the
+  script there (`scriptIsOnShow`).
+- Tools (#371): the bar has no tool buttons. Share, Teleprompter, Cuts, the
+  three exports, the timeline switch (`#timeline-toggle-btn`, whose label says
+  what a press does) and the owner's Edit details, Archive and Delete are items
+  of the one "..." menu. The old Script toggle and `toggleEditorPane` are gone.
+- The "Live" status is hidden while `activeUserCount` is 1; Offline and a
+  refusal always show.
+- Still to come in epic #381: the filmstrip that replaces the timeline band
+  (#372), the script header (#373), fewer sheet tabs (#374), quieter cards
+  (#375), the outline (#393) and the phone pass (#380).

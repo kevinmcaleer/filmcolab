@@ -43,8 +43,9 @@ describe('panel tabs in the storyboard sheet', () => {
             assert.equal(doc.getElementById(id), null, id);
         }
         assert.equal(doc.querySelector('.sidebar-tabs'), null);
-        const toggles = Array.from(doc.getElementById('editor-toggle-btn').parentElement.querySelectorAll(':scope > .btn'), el => el.textContent.trim());
-        assert.deepEqual([...toggles], ['Script', 'Timeline']);
+        // The bar keeps one menu of tools; Script and Storyboard are stages (issues 370, 371)
+        assert.equal(doc.getElementById('editor-toggle-btn'), null);
+        assert.deepEqual(Array.from(doc.querySelectorAll('.bar-tools .btn'), el => el.getAttribute('aria-label')), ['Project tools']);
     });
 
     test('the sheet bar carries Storyboard and the five panels, in order', async () => {

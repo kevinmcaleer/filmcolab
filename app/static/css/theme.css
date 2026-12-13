@@ -848,16 +848,17 @@ body {
     }
 }
 
-/* --- Stage bar (issue 331): the stages of one video under the top bar on
-   every project page, with the next step on the right --- */
+/* --- Stage bar (issues 331, 370): the stages of one video in the top bar on
+   every project page. A segmented switch in the middle marks the place you
+   are; the next step is the one primary button on the right. --- */
 .stage-bar {
+    position: relative;
     display: flex;
     align-items: center;
+    flex: 1 1 auto;
     gap: var(--fc-space-4);
-    min-height: var(--fc-control);
-    padding: var(--fc-space-2) var(--fc-space-5);
-    background: var(--fc-color-bar);
-    border-bottom: 1px solid var(--fc-color-line);
+    min-width: 0;
+    margin-left: var(--fc-space-5);
     font-size: var(--fc-type-ui-size);
 }
 
@@ -868,40 +869,31 @@ body {
 .stage-bar-stages {
     display: flex;
     align-items: center;
-    flex: 1 1 auto;
-    min-width: 0;
-    margin: 0;
-    padding: 0;
+    gap: var(--fc-space-1);
+    margin: 0 auto;
+    padding: var(--fc-space-1);
     list-style: none;
-    overflow-x: auto;
-    scrollbar-width: none;
+    background: var(--fc-color-hover);
+    border-radius: var(--fc-radius-md);
 }
 
 .stage-bar-stage {
     display: flex;
-    align-items: center;
     flex: 0 0 auto;
-}
-
-.stage-bar-stage + .stage-bar-stage::before {
-    content: "\203A";
-    padding: 0 var(--fc-space-2);
-    color: var(--fc-color-muted);
 }
 
 .stage-bar-stage a {
     display: inline-flex;
     align-items: center;
     gap: var(--fc-space-2);
-    padding: var(--fc-space-1) var(--fc-space-3);
-    border-radius: var(--fc-radius-pill);
+    padding: var(--fc-space-1) var(--fc-space-4);
+    border-radius: var(--fc-radius-sm);
     color: var(--fc-color-muted);
     text-decoration: none;
     white-space: nowrap;
 }
 
 .stage-bar-stage a:hover {
-    background: var(--fc-color-hover);
     color: var(--fc-color-ink);
 }
 
@@ -913,16 +905,25 @@ body {
     color: var(--fc-color-ok);
 }
 
+/* The stage the next step is in: a dot, so it reads apart from the place you are */
 .stage-bar-stage a[aria-current="step"] {
-    background: var(--fc-color-accent-soft);
-    color: var(--fc-color-accent);
-    font-weight: var(--fc-type-ui-strong-weight);
+    color: var(--fc-color-ink);
 }
 
-/* The page you are on, when it is not the current stage */
-.stage-bar-stage a.here:not([aria-current]) {
-    box-shadow: inset 0 -2px 0 var(--fc-color-accent);
-    border-radius: 0;
+.stage-bar-stage a[aria-current="step"]::before {
+    content: "";
+    width: var(--fc-space-2);
+    height: var(--fc-space-2);
+    border-radius: 50%;
+    background: var(--fc-color-accent);
+}
+
+/* The place you are: the pressed segment */
+.stage-bar-stage a.here {
+    background: var(--fc-color-bar);
+    box-shadow: 0 0 0 1px var(--fc-color-line);
+    color: var(--fc-color-ink);
+    font-weight: var(--fc-type-ui-strong-weight);
 }
 
 .stage-bar-count {
@@ -931,26 +932,83 @@ body {
     font-weight: var(--fc-type-small-weight);
 }
 
-.stage-bar-map {
+/* A split button stays one row on a phone, where style.css stacks button groups */
+.stage-bar .stage-bar-next-group {
     flex: 0 0 auto;
-    color: var(--fc-color-muted);
-    font-size: var(--fc-type-small-size);
-    white-space: nowrap;
+    flex-direction: row;
 }
 
 .stage-bar-next {
-    flex: 0 0 auto;
     white-space: nowrap;
 }
 
-/* Phones: the stages scroll sideways and the step count makes room */
-@media (max-width: 768px) {
-    .stage-bar {
-        padding: var(--fc-space-2) var(--fc-space-3);
-        gap: var(--fc-space-3);
+.stage-bar-chip {
+    display: none;
+}
+
+/* Narrower windows: one chip names the place you are and opens the stages as a list */
+@media (max-width: 1200px) {
+    .stage-bar-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--fc-space-2);
+        margin: 0 auto;
     }
 
-    .stage-bar-map {
+    .stage-bar-stages {
         display: none;
+        position: absolute;
+        top: calc(100% + var(--fc-space-3));
+        left: 50%;
+        z-index: var(--fc-layer-menu);
+        flex-direction: column;
+        align-items: stretch;
+        min-width: 200px;
+        transform: translateX(-50%);
+        border: 1px solid var(--fc-color-line);
+        background: var(--fc-color-bar);
+        box-shadow: var(--fc-shadow-pop);
+    }
+
+    .stage-bar.open .stage-bar-stages {
+        display: flex;
+    }
+
+    .stage-bar-stage a {
+        flex: 1;
+        padding: var(--fc-space-3) var(--fc-space-4);
+    }
+
+    .stage-bar-stage a.here {
+        background: var(--fc-color-hover);
+        box-shadow: none;
+    }
+}
+
+/* Phones: the stages take a row of their own under the bar */
+@media (max-width: 768px) {
+    .app-bar {
+        height: auto;
+        min-height: var(--fc-bar-height);
+    }
+
+    .app-bar > .container-fluid {
+        flex-wrap: wrap;
+    }
+
+    .stage-bar {
+        order: 10;
+        flex: 0 0 100%;
+        margin: 0;
+        padding: var(--fc-space-2) 0;
+    }
+
+    .stage-bar-chip {
+        margin: 0 auto 0 0;
+    }
+
+    .stage-bar-stages {
+        left: 0;
+        transform: none;
     }
 }

@@ -145,19 +145,31 @@ videos it says there is not enough data to judge.
 Stage bar and next step
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-Under the top bar of every project page (the script, the shoot list, cuts and
-the workflow map) a strip shows the video's stages in order: Script,
-Storyboard, Rehearse, Shoot, Edit, Publish and Learn. Finished stages have a
-tick, the stage you are in is highlighted, and each one links to the page where
-its work happens: the teleprompter for Rehearse, the shoot list for Shoot (with
-how many shots are filmed), the edit companion for Edit, published videos for
-Publish and the video's numbers for Learn.
+In the top bar of every project page (the script, the shoot list, cuts and
+the workflow map) a switch shows the video's stages in order: Script,
+Storyboard, Rehearse, Shoot, Edit, Publish and Learn. The place you are is the
+pressed segment, finished stages have a tick, a dot marks the stage the next
+step is in, and each one links to the page where its work happens: the
+teleprompter for Rehearse, the shoot list for Shoot (with how many shots are
+filmed), the edit companion for Edit, published videos for Publish and the
+video's numbers for Learn. Below 1200px the switch is one button that names
+the place you are and opens the stages as a list.
 
-On the right, the steps count opens the workflow map, and one button names the
-next unfinished step, such as **Next: Read it through**, **Next: Film 6
-shots**, **Next: Send to Final Cut Pro** or **Next: Link the published
-video**. It moves on as steps tick, including the ones FilmColab ticks itself.
-The project's "..." menu keeps only Edit details, Archive and Delete.
+On the project page **Script** and **Storyboard** switch the view. Script
+shows the script with the storyboard sheet under it. Storyboard gives the
+shots the whole window and folds the script to one line with its counts and
+**Show the script**. The view is remembered for each project on this device.
+
+On the right, one button names the next unfinished step, such as **Next: Read
+it through**, **Next: Film 6 shots**, **Next: Send to Final Cut Pro** or
+**Next: Link the published video**. It moves on as steps tick, including the
+ones FilmColab ticks itself. The arrow beside it shows how many steps are done
+and opens the workflow map.
+
+The project's "..." menu holds every other tool: Share, Teleprompter, Cuts,
+the exports, the timeline switch, and Edit details, Archive and Delete. The
+"Live" mark shows only while someone else is in the project; "Offline" always
+shows.
 
 Writing style and shot kinds
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -662,7 +674,7 @@ Review Cuts
 -----------
 
 Upload an edit to a project to send to a client for review (epic #252). Open
-**Cuts** on the project's bar and choose **Upload a cut**: MP4 and MOV files
+**Cuts** in the project's "..." menu and choose **Upload a cut**: MP4 and MOV files
 work, ProRes included, up to 20 GB. The file goes up in 50 MB parts; if the
 connection drops, pick the same file again and the upload carries on where it
 stopped.

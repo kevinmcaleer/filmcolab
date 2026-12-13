@@ -1,7 +1,14 @@
-<!-- The stages of one video on every page of a project (issue 331), built by stage_bar.js from the workflow steps. Each page's route sets stage_page. -->
+<!-- The stages of one video, in the top bar on every page of a project (issues 331, 370), built by stage_bar.js from the workflow steps. Each page's route sets stage_page. On the project page Script and Storyboard switch the view. -->
 <nav class="stage-bar" id="stage-bar" aria-label="Stages of this video" data-storyboard-id="{{ storyboard_id }}" data-page="{{ stage_page }}" hidden>
+    <!-- Narrow windows: one chip that opens the list of stages -->
+    <button type="button" class="btn btn-light stage-bar-chip" id="stage-bar-chip" aria-expanded="false" aria-controls="stage-bar-stages"><span id="stage-bar-chip-label">Stages</span> <i class="bi bi-chevron-down" aria-hidden="true"></i></button>
     <ol class="stage-bar-stages" id="stage-bar-stages"></ol>
-    <a class="stage-bar-map" id="stage-bar-map" href="/storyboards/{{ storyboard_id }}/workflow"></a>
-    <a class="btn btn-primary stage-bar-next" id="stage-bar-next" href="" hidden></a>
+    <div class="btn-group stage-bar-next-group">
+        <a class="btn btn-primary stage-bar-next" id="stage-bar-next" href="" hidden></a>
+        <button type="button" class="btn btn-primary dropdown-toggle dropdown-toggle-split" id="stage-bar-steps" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Steps of this video"></button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item stage-bar-map" id="stage-bar-map" href="/storyboards/{{ storyboard_id }}/workflow"></a></li>
+        </ul>
+    </div>
 </nav>
 <script src="{{ url_for('static', path='/js/stage_bar.js') }}?v={{ app_version }}"></script>

@@ -1,5 +1,7 @@
-// The stage bar (issue 331): the stages of one video in order, the current one
-// marked, each a link to its page, and one button that names the next step.
+// The stage bar (issues 331, 370): the stages of one video in the top bar, each
+// a link to its page, the place you are marked like a pressed segment, and one
+// button that names the next step. On the project page Script and Storyboard
+// switch the view (showProjectView in storyboard_detail.js).
 // It reads the workflow map's steps, so steps FilmColab ticks itself (the
 // read-through, filming, the Final Cut Pro export, a linked video) move it on.
 
@@ -72,6 +74,43 @@ function stageCount(stage, list) {
     return `${list.shots_filmed} of ${list.shots_total}`;
 }
 
+// Which stage this page is: on the project page, the view on show
+function stageBarHere(bar) {
+    return bar.dataset.page === 'project' ? (bar.dataset.view || 'script') : bar.dataset.page;
+}
+
+// Mark the place you are, and name it on the narrow window's chip
+function markStageBarHere() {
+    const bar = document.getElementById('stage-bar');
+    if (!bar) return;
+    const here = stageBarHere(bar);
+    let label = '';
+    bar.querySelectorAll('.stage-bar-stage a').forEach(link => {
+        const isHere = link.dataset.stage === here;
+        link.classList.toggle('here', isHere);
+        if (isHere || (!label && link.getAttribute('aria-current') === 'step')) label = link.dataset.label;
+    });
+    const hereLink = bar.querySelector('.stage-bar-stage a.here');
+    if (hereLink) label = hereLink.dataset.label;
+    const chip = document.getElementById('stage-bar-chip-label');
+    if (chip) chip.textContent = label || 'Stages';
+}
+
+// The project page tells the bar which view is on show
+function setStageBarView(view) {
+    const bar = document.getElementById('stage-bar');
+    if (!bar) return;
+    bar.dataset.view = view;
+    markStageBarHere();
+}
+
+function setStageBarOpen(open) {
+    const bar = document.getElementById('stage-bar');
+    if (!bar) return;
+    bar.classList.toggle('open', open);
+    document.getElementById('stage-bar-chip')?.setAttribute('aria-expanded', String(open));
+}
+
 function renderStageBar(bar, list) {
     const steps = list.steps || [];
     const next = nextStageBarStep(steps);
@@ -87,9 +126,9 @@ function renderStageBar(bar, list) {
         const link = document.createElement('a');
         link.href = stageBarHref(bar, STAGE_BAR_PAGES[key]);
         link.dataset.stage = key;
+        link.dataset.label = label;
         if (done) link.classList.add('done');
         if (key === current) link.setAttribute('aria-current', 'step');
-        if (key === page) link.classList.add('here');
         if (done) {
             const tick = document.createElement('i');
             tick.className = 'bi bi-check2';
@@ -116,13 +155,14 @@ function renderStageBar(bar, list) {
     stages.replaceChildren(...items);
 
     const map = document.getElementById('stage-bar-map');
-    map.textContent = `${list.done} of ${countOf(list.total, 'step')}`;
-    map.title = 'Open the workflow map';
+    map.textContent = `Workflow map: ${list.done} of ${countOf(list.total, 'step')} done`;
 
     const button = document.getElementById('stage-bar-next');
     const light = PAGES_WITH_OWN_PRIMARY.includes(page);
-    button.classList.toggle('btn-primary', !light);
-    button.classList.toggle('btn-light', light);
+    for (const el of [button, document.getElementById('stage-bar-steps')]) {
+        el?.classList.toggle('btn-primary', !light);
+        el?.classList.toggle('btn-light', light);
+    }
     if (next) {
         button.textContent = nextStepLabel(next, list);
         button.href = nextStepHref(bar, next);
@@ -131,11 +171,7 @@ function renderStageBar(bar, list) {
         button.hidden = true;
     }
     bar.hidden = false;
-    // On a phone (once the bar shows) the strip scrolls: keep the current stage in view
-    const currentLink = stages.querySelector('[aria-current="step"]');
-    if (currentLink && stages.scrollWidth > stages.clientWidth) {
-        stages.scrollLeft = Math.max(0, currentLink.parentElement.offsetLeft - stages.offsetLeft - 48);
-    }
+    markStageBarHere();
 }
 
 // Read the steps again: after an export, on return from the teleprompter, when a shot is filmed
@@ -155,6 +191,11 @@ async function refreshStageBar() {
 function followStageBarLink(event) {
     const link = event.target.closest('a[href]');
     const bar = document.getElementById('stage-bar');
+    if (event.target.closest('#stage-bar-chip')) {
+        setStageBarOpen(!bar.classList.contains('open'));
+        return;
+    }
+    if (link) setStageBarOpen(false);
     if (!link || !bar || bar.dataset.page !== 'project') return;
     const url = new URL(link.href, window.location.href);
     // The edit companion opens in its narrow window beside Final Cut
@@ -168,13 +209,25 @@ function followStageBarLink(event) {
     openProjectPlace(url.hash);
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+function initStageBar() {
     const bar = document.getElementById('stage-bar');
     if (!bar) return;
     bar.addEventListener('click', followStageBarLink);
+    // The chip's list closes on a press elsewhere or Escape
+    document.addEventListener('click', (event) => {
+        if (!bar.contains(event.target)) setStageBarOpen(false);
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && bar.classList.contains('open')) {
+            setStageBarOpen(false);
+            document.getElementById('stage-bar-chip')?.focus();
+        }
+    });
     refreshStageBar();
     // Steps tick on other pages (the teleprompter, the shoot list on a phone)
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') refreshStageBar();
     });
-});
+}
+
+document.addEventListener('DOMContentLoaded', initStageBar);

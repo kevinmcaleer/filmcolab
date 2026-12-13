@@ -135,7 +135,13 @@ function setSheetSize(size, settle = true, remember = true) {
     if (remember) saveSheetPrefs();
 }
 
+// The Storyboard view (issue 370) gives the sheet the whole column
+function sheetIsFull() {
+    return document.getElementById('workspace')?.dataset.projectView === 'storyboard';
+}
+
 function stepSheet() {
+    if (sheetIsFull()) return;
     setSheetSize(nextSheetSnap(sheetSize, currentSheetSnaps()));
 }
 
@@ -175,6 +181,8 @@ function toggleSheetTimeline() {
 // document, because a mouse leaves the bar as soon as it moves quickly.
 function onSheetPointerDown(event) {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    // In the Storyboard view the sheet already has the whole column
+    if (sheetIsFull()) return;
     const bar = event.currentTarget;
     sheetDrag = {
         id: event.pointerId,

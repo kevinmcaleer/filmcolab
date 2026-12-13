@@ -25,9 +25,11 @@ describe('the top bar carries the project', () => {
         const tools = template.match(/{% block bar_tools %}([\s\S]*?){% endblock %}/)[1];
         assert.match(context, /id="storyboard-title"/);
         assert.match(context, /id="ws-status"/);
-        for (const id of ['editor-toggle-btn', 'timeline-toggle-btn', 'teleprompter-link']) {
+        for (const id of ['timeline-toggle-btn', 'teleprompter-link', 'cuts-link']) {
             assert.match(tools, new RegExp(`id="${id}"`), id);
         }
+        // One menu: no row of tool buttons in the bar (issue 371)
+        assert.equal(tools.match(/class="btn /g).length, 1);
         assert.match(tools, /shareStoryboard\(\)/);
         assert.match(tools, /exportFCPXML\(\)/);
     });
@@ -38,7 +40,14 @@ describe('the top bar carries the project', () => {
         window.updateConnectionStatus(true);
         assert.equal(status.textContent, 'Live');
         assert.equal(status.className, 'live-status is-live');
+        // Alone, "Live" stays out of the bar; it shows once someone else is here (issue 371)
+        assert.equal(status.hidden, true);
+        window.updateActiveUsers(2);
+        assert.equal(status.hidden, false);
+        window.updateActiveUsers(1);
+        assert.equal(status.hidden, true);
         window.updateConnectionStatus(false);
+        assert.equal(status.hidden, false);
         assert.equal(status.textContent, 'Offline');
         assert.equal(status.className, 'live-status is-offline');
         window.updateConnectionStatus(false, 'Access denied');
@@ -103,6 +112,7 @@ describe('timeline strip', () => {
         first.window.toggleTimeline();
         assert.equal(timeline.hidden, true);
         assert.equal(first.doc.getElementById('timeline-toggle-btn').getAttribute('aria-pressed'), 'false');
+        assert.equal(first.doc.getElementById('timeline-toggle-btn').textContent.trim(), 'Show the timeline');
         const saved = JSON.parse(first.window.localStorage.getItem('filmcolab.workspace'));
         assert.deepEqual(saved, { timeline: false });
 
@@ -149,9 +159,58 @@ describe('the sheet holds the storyboard or a panel', () => {
         assert.deepEqual(selected(doc), ['storyboard']);
     });
 
-    test('the narrow layout moves the tools into the menu', () => {
+    test('the narrow layout leaves the timeline switch to the sheet bar', () => {
         const narrow = css.slice(css.indexOf('@media (max-width: 992px)'));
-        assert.match(narrow, /\.bar-more-narrow\s*\{\s*display:\s*block/);
-        assert.match(template, /class="bar-more-narrow"><a class="dropdown-item" href="" id="teleprompter-link-narrow"/);
+        assert.match(narrow, /\.bar-more-wide\s*\{\s*display:\s*none/);
+        assert.match(template, /class="bar-more-wide"><button class="dropdown-item" type="button" onclick="toggleTimeline\(\)"/);
+    });
+});
+
+describe('Script view and Storyboard view (issue 370)', () => {
+    test('the page opens in the script view', async () => {
+        const { window, doc } = await loadWorkspace();
+        window.restoreProjectView();
+        assert.equal(doc.getElementById('workspace').dataset.projectView, 'script');
+    });
+
+    test('the Storyboard stage folds the script and is remembered for this project', async () => {
+        const { window, doc } = await loadWorkspace();
+        window.openProjectPlace('#storyboard');
+        assert.equal(doc.getElementById('workspace').dataset.projectView, 'storyboard');
+        assert.equal(window.localStorage.getItem('filmcolab.view.7'), 'storyboard');
+        assert.equal(window.scriptIsOnShow(), false);
+        // Restored on the next visit
+        window.showProjectView('script', { remember: false });
+        window.restoreProjectView();
+        assert.equal(doc.getElementById('workspace').dataset.projectView, 'storyboard');
+    });
+
+    test('Show the script, and the Script stage, bring the script back with the cursor in it', async () => {
+        const { window, doc } = await loadWorkspace();
+        window.showProjectView('storyboard');
+        doc.getElementById('script-unfold').click();
+        assert.equal(doc.getElementById('workspace').dataset.projectView, 'script');
+        assert.equal(doc.activeElement.id, 'markdown-editor');
+        window.showProjectView('storyboard');
+        window.openProjectPlace('#script');
+        assert.equal(window.scriptIsOnShow(), true);
+    });
+
+    test('an unknown view is ignored', async () => {
+        const { window, doc } = await loadWorkspace();
+        window.restoreProjectView();
+        window.showProjectView('timeline');
+        assert.equal(doc.getElementById('workspace').dataset.projectView, 'script');
+    });
+
+    test('the folded script is its status line, and the sheet cannot be dragged against it', async () => {
+        const { window, doc } = await loadWorkspace();
+        assert.match(css, /\[data-project-view="storyboard"\] \.editor-pane > \.editor-content\s*\{\s*display:\s*none/);
+        assert.match(css, /\[data-project-view="storyboard"\] \.split-pane-container\s*\{\s*grid-template-rows:\s*auto var\(--sheet-bar-height\) minmax\(0, 1fr\)/);
+        assert.ok(doc.querySelector('#status-bar > #script-unfold'));
+        window.showProjectView('storyboard');
+        const before = doc.getElementById('sheet-grip').getAttribute('aria-valuenow');
+        window.stepSheet();
+        assert.equal(doc.getElementById('sheet-grip').getAttribute('aria-valuenow'), before);
     });
 });

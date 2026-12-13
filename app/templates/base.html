@@ -47,6 +47,8 @@
                     </li>
                 </ul>
             </nav>
+            {# The stages of one video sit in the bar on every page of a project (issues 331, 370) #}
+            {% block stage_bar %}{% endblock %}
             {% block bar_tools %}{% endblock %}
             <ul class="navbar-nav ms-auto app-bar-account">
                 <!-- Signed-in account menu (shown by app.js) -->
@@ -79,7 +81,6 @@
             </ul>
         </div>
     </header>
-    {% block stage_bar %}{% endblock %}
 
     <!-- Flash Messages: float over the page, top right -->
     <div id="flash-messages" aria-live="polite"></div>

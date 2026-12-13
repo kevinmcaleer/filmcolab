@@ -274,8 +274,8 @@ describe('sheet styles', () => {
         assert.match(sheetCss, /max\(0px, calc\(var\(--sheet-size, 45\) \* 1% - var\(--sheet-bar-height\)\)\)/);
     });
 
-    test('the side-by-side divider and the Script toggle are gone', () => {
-        assert.match(sheetCss, /\.pane-divider,\s*#editor-toggle-btn\s*\{\s*display:\s*none/);
+    test('the side-by-side divider is gone', () => {
+        assert.match(sheetCss, /\.pane-divider\s*\{\s*display:\s*none/);
     });
 
     test('one column: no rail, divider or maximised panel beside the sheet', () => {

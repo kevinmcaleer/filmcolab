@@ -328,51 +328,16 @@
     background: var(--fc-color-danger);
 }
 
+/* The project's tools are one menu beside the next step (issue 371) */
 .bar-tools {
     display: flex;
     align-items: center;
-    gap: var(--fc-space-4);
     margin-left: auto;
-    padding-left: var(--fc-space-6);
-}
-
-.bar-toggles,
-.bar-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--fc-space-2);
-}
-
-.bar-tools-sep {
-    align-self: stretch;
-    width: 1px;
-    margin: var(--fc-space-3) 0;
-    background: var(--fc-color-line);
-}
-
-/* A pressed toggle wears the soft accent */
-.bar-toggles .btn {
-    border-color: transparent;
-    background: transparent;
-}
-
-.bar-toggles .btn.active,
-.bar-toggles .btn[aria-expanded="true"] {
-    background: var(--fc-color-accent-soft);
-    color: var(--fc-color-accent);
+    padding-left: var(--fc-space-4);
 }
 
 .app-workspace .app-bar-account {
     margin-left: var(--fc-space-4) !important;
-}
-
-.bar-more-narrow {
-    display: none;
-}
-
-/* Collaborators have nothing in the menu until the tools move into it */
-.bar-more-owner {
-    display: none;
 }
 
 /* --- Panes --- */
@@ -1808,23 +1773,13 @@
    and a menu, and the panels move into the storyboard sheet (see the end). */
 @media (max-width: 992px) {
     .app-bar-brand-name,
-    .bar-project-sep,
-    .bar-toggles,
-    .bar-tools-sep,
-    .bar-actions {
+    .bar-project-sep {
         display: none;
     }
 
-    .bar-more-narrow {
-        display: block;
-    }
-
-    .bar-more-owner {
-        display: block;
-    }
-
-    .bar-tools {
-        padding-left: var(--fc-space-4);
+    /* The timeline button is in the sheet's bar here */
+    .bar-more-wide {
+        display: none;
     }
 
     .cards-pane {
@@ -2484,10 +2439,53 @@
     display: none;
 }
 
-/* The sheet replaces the side-by-side split and its Script toggle */
-.pane-divider,
-#editor-toggle-btn {
+/* The sheet replaces the side-by-side split */
+.pane-divider {
     display: none;
+}
+
+/* Storyboard view (issue 370): the script folds to its status line, which
+   carries the way back, and the shots take the rest of the window */
+.script-fold-name,
+.script-unfold {
+    display: none;
+}
+
+.workspace[data-project-view="storyboard"] .split-pane-container {
+    grid-template-rows: auto var(--sheet-bar-height) minmax(0, 1fr);
+}
+
+.workspace[data-project-view="storyboard"] .editor-pane > .editor-header,
+.workspace[data-project-view="storyboard"] .editor-pane > .editor-content {
+    display: none;
+}
+
+.workspace[data-project-view="storyboard"] .status-bar {
+    min-height: var(--fc-control);
+    border-top: 0;
+}
+
+.workspace[data-project-view="storyboard"] .script-fold-name {
+    display: inline;
+    margin-right: var(--fc-space-4);
+    color: var(--fc-color-ink);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.workspace[data-project-view="storyboard"] .script-unfold {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    gap: var(--fc-space-2);
+    margin-left: var(--fc-space-8);
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: inherit;
+}
+
+/* Nothing to drag against: the sheet is as tall as it gets */
+.workspace[data-project-view="storyboard"] .sheet-grip {
+    visibility: hidden;
 }
 
 /* The bar already says Storyboard and carries Add scene */

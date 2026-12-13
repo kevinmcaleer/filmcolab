@@ -203,11 +203,10 @@ def test_icon_only_buttons_have_a_name(path):
 
 def test_storyboard_view_toggles_say_they_are_pressed():
     html = (TEMPLATES / "storyboard_detail.html").read_text(encoding="utf-8")
-    for toggle in ("editor-toggle-btn", "timeline-toggle-btn"):
-        tag = re.search(r"<button[^>]*id=\"%s\"[^>]*>" % toggle, html).group(0)
-        assert 'aria-pressed="true"' in tag
+    tag = re.search(r"<button[^>]*id=\"timeline-toggle-btn\"[^>]*>", html).group(0)
+    assert 'aria-pressed="true"' in tag
     script = (STATIC / "js" / "storyboard_detail.js").read_text(encoding="utf-8")
-    assert script.count("setAttribute('aria-pressed',") >= 3
+    assert script.count("setAttribute('aria-pressed',") >= 1
 
 
 def test_project_page_fills_the_window_under_the_one_bar():
