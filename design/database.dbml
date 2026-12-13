@@ -35,6 +35,7 @@ Table users {
   full_name varchar(255)
   theme varchar(10) [note: 'light, dark or system; null until chosen']
   words_per_minute integer [note: 'reading speed for script timings (issue #326); null means 150']
+  default_slide_style varchar(40) [note: 'style ref new decks use (#447); null is the first built-in']
   writing_style varchar(10) [note: 'film or youtube: default for their projects (issue #325); null means told from the script']
   is_active boolean [default: true]
   is_verified boolean [default: false]
@@ -574,6 +575,20 @@ Table slide_decks {
   markdown text [not null, note: 'Slide markdown as typed (pykeynote format), issue #445']
   saved_by integer [ref: > users.id, note: 'Who saved it last; SET NULL on user delete']
   saved_at timestamp [default: `now()`]
+  style_ref varchar(40) [note: '"builtin:<key>" or "style:<id>"; NULL is the owner\'s default (#447)']
+}
+
+Table slide_styles {
+  id integer [primary key, increment]
+  user_id integer [ref: > users.id, not null, note: 'Cascade delete']
+  name varchar(80) [not null]
+  settings json [not null, note: 'transition and title/subtitle/body/image builds (#447)']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp
+
+  Indexes {
+    user_id
+  }
 }
 
 Table slide_deck_versions {

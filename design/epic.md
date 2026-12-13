@@ -2923,3 +2923,28 @@ cover the device-specific needs.
   picture (from `GET .../cards`) and inserts `![title](shot:<id>)`.
 - `js/slides_download.js` does the downloads for the Slides page and the
   project's tools menu (**Slides for Keynote**).
+
+## Slide styles (issue #447, epic #451)
+
+- `services/slide_styles.py`. A style is a dict: `transition` and
+  `title_build`, `subtitle_build`, `body_build` (with `delivery`),
+  `image_build`, each null or pykeynote arguments. Refs name styles:
+  `builtin:<key>` (`BUILTIN_STYLES`: `wipe-and-fade`, Kev's look, and
+  `plain`) or `style:<id>` (`slide_styles` rows, one person's).
+- A deck's style: `slide_decks.style_ref`, else the project owner's
+  `users.default_slide_style`, else `builtin:wipe-and-fade` (`deck_style`).
+  A person may give a project a built-in, their own style or the owner's
+  (`usable_by`).
+- `build_keynote(..., style)` runs `apply_slide_style` after `from_markdown`
+  with pykeynote's `parse_markdown` of the same text: a slide with a
+  transition comment keeps it; a slide with any build comment keeps its
+  builds. Otherwise `deck.apply_style(slides=[i])` sets title, subtitle and
+  body builds, and each picture gets `image_build`. Directions are dropped
+  for effects that don't move.
+- API: `GET/POST /api/slide-styles`, `PUT/DELETE /api/slide-styles/{id}`,
+  `PUT /api/slide-styles/default`, `PUT /api/storyboards/{id}/slides/style`
+  (`{"ref": null}` goes back to the default). Deleting a style clears it from
+  decks and the default.
+- UI: `js/slide_styles.js` (Style picker on the Slides page, Slide styles
+  dialog with a list and a form built from `STYLE_GROUPS`). It starts on the
+  `slides:ready` event from `slides.js`.

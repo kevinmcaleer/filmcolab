@@ -1057,6 +1057,32 @@ the download says which slide it was on, rather than failing the whole deck.
    still needs checking by hand on a Mac (issue #448). pykeynote's own tests
    open its files in Keynote 14.5.
 
+Slide styles
+~~~~~~~~~~~~
+
+A slide style gives every slide the same transition and builds when the deck
+is downloaded for Keynote, so they are set once instead of on every slide.
+Pick the project's style with **Style** at the top of the Slides page; the
+button beside it opens **Slide styles**.
+
+.. image:: _static/slides/style-form.png
+   :alt: The style form: a transition, then title, subtitle, body and picture builds
+   :width: 640
+
+- A style has a transition (effect, duration, direction) and builds for the
+  title, the subtitle, the body (all at once or by bullet) and pictures, each
+  with Keynote's Build Order settings: start (on click, after previous, with
+  previous), delay, duration and direction. Direction is only offered for
+  effects that move.
+- FilmColab ships **Wipe and fade** (a 0.75s wipe; the title wipes in from the
+  left, the subtitle after it, the body fades and moves in bullet by bullet,
+  pictures dissolve in after) and **No builds**. **Copy** one to make your own.
+- **Make default** sets the style a project uses until it picks one. With no
+  default, projects use Wipe and fade.
+- A slide that sets its own transition keeps it, and a slide with any
+  ``<!-- build: ... -->`` comment keeps its builds and gets none from the style.
+- Deleting a style puts the projects that used it back on your default.
+
 The Slides stage sits between Storyboard and Rehearse, and shows only in
 projects with a **Make the slides** step. Tutorials and explainers get that
 step from the start; any other project gets it when its slides are first

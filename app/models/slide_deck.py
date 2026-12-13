@@ -2,7 +2,7 @@
 A project's slides (epic #451, issue #445): one deck per project, kept as the
 slide markdown pykeynote reads, exactly as typed, with earlier versions.
 """
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, Text
+from sqlalchemy import JSON, Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -19,6 +19,9 @@ class SlideDeck(Base):
     # Who saved it last, so the version it becomes is credited
     saved_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     saved_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    # The style the deck is downloaded in (issue #447): "builtin:<key>" or "style:<id>";
+    # NULL is the project owner's default
+    style_ref = Column(String(40), nullable=True)
 
     storyboard = relationship("Storyboard", back_populates="slide_deck")
     saver = relationship("User", foreign_keys=[saved_by])
@@ -38,3 +41,16 @@ class SlideDeckVersion(Base):
 
     deck = relationship("SlideDeck", back_populates="versions")
     user = relationship("User")
+
+
+class SlideStyle(Base):
+    """A person's slide style (issue #447): a transition and builds for every slide of a deck."""
+    __tablename__ = "slide_styles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(80), nullable=False)
+    # {"transition": {...} | null, "title_build": {...} | null, "subtitle_build", "body_build", "image_build"}
+    settings = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

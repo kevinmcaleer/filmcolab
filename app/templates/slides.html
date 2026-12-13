@@ -18,6 +18,12 @@
         <h1 class="page-title slides-title">Slides</h1>
         <span class="slides-save-state" id="slides-save-state" role="status"></span>
         <div class="slides-actions" id="slides-actions">
+            <div class="slides-style-pick">
+                <label class="slides-style-label" for="slides-style-select">Style</label>
+                <select class="form-select" id="slides-style-select" aria-describedby="slides-style-help"></select>
+                <button type="button" class="btn btn-light" id="slides-styles-button" aria-label="Edit slide styles" title="Edit slide styles"><i class="bi bi-sliders"></i></button>
+                <span class="visually-hidden" id="slides-style-help">The transition and builds every slide gets in Keynote, unless the slide sets its own.</span>
+            </div>
             <div class="dropdown" id="slides-shot-picture" hidden>
                 <button type="button" class="btn btn-light dropdown-toggle" id="slides-shot-picture-button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-image" aria-hidden="true"></i> Shot picture</button>
                 <ul class="dropdown-menu dropdown-menu-end slides-shot-menu" id="slides-shot-menu" aria-labelledby="slides-shot-picture-button"></ul>
@@ -71,10 +77,40 @@
         </div>
     </div>
 </div>
+<!-- Slide styles (issue 447): transitions and builds set once for a whole deck -->
+<div class="modal fade" id="slideStylesModal" tabindex="-1" aria-labelledby="slideStylesModalLabel">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="slideStylesModalLabel">Slide styles</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="slide-styles-list-view">
+                    <p class="page-body">A style gives every slide the same transition and builds when you download for Keynote. A slide that sets its own in a comment keeps them.</p>
+                    <ul class="slide-style-list" id="slide-style-list" aria-label="Slide styles"></ul>
+                    <button type="button" class="btn btn-light" id="slide-style-new"><i class="bi bi-plus-lg" aria-hidden="true"></i> New style</button>
+                </div>
+                <form id="slide-style-form" class="slide-style-form" novalidate hidden>
+                    <div class="form-field">
+                        <label class="form-label" for="slide-style-name">Name</label>
+                        <input type="text" class="form-control" id="slide-style-name" maxlength="80" required>
+                    </div>
+                    <div id="slide-style-groups"></div>
+                    <div class="slide-style-form-actions">
+                        <button type="button" class="btn btn-light" id="slide-style-cancel">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save style</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
 <script src="{{ url_for('static', path='/js/slides_markdown.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/slides_download.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/slides.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/slide_styles.js') }}?v={{ app_version }}"></script>
 {% endblock %}

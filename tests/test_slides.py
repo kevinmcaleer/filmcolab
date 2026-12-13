@@ -129,7 +129,8 @@ class TestSlidesEndpoints:
 
     def test_a_project_with_no_slides_reads_empty(self, client, auth_headers):
         sb = self.new_project(client, auth_headers)
-        assert client.get(url(sb), headers=auth_headers).json() == {
+        read = client.get(url(sb), headers=auth_headers).json()
+        assert {k: read[k] for k in ("markdown", "slides", "saved_at", "saved_by", "exists", "pictures")} == {
             "markdown": "", "slides": 0, "saved_at": None, "saved_by": None, "exists": False, "pictures": {}}
         assert client.get(url(sb, "/versions"), headers=auth_headers).json() == []
 

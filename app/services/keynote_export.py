@@ -14,6 +14,9 @@ from pathlib import Path
 from typing import Callable, List, Optional, Tuple
 
 from pykeynote import from_markdown
+from pykeynote.markdown import parse_markdown
+
+from app.services.slide_styles import apply_slide_style
 
 ASPECTS = ("16:9", "4:3")
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -116,8 +119,12 @@ def gather_pictures(markdown: str, source: PictureSource, folder: Path) -> Tuple
     return "\n".join(out), missing
 
 
-def build_keynote(markdown: str, source: PictureSource, aspect: str = "16:9") -> KeynoteDeck:
-    """Make the .key file. Slow for a big deck: call it off the event loop."""
+def build_keynote(markdown: str, source: PictureSource, aspect: str = "16:9",
+                  style: Optional[dict] = None) -> KeynoteDeck:
+    """
+    Make the .key file, with a slide style's transition and builds where the
+    slides don't set their own (issue #447). Slow for a big deck: call it off the event loop.
+    """
     if aspect not in ASPECTS:
         raise SlidesError(f"Choose 16:9 or 4:3, not {aspect}.")
     with tempfile.TemporaryDirectory(prefix="slides-") as tmp:
@@ -125,6 +132,8 @@ def build_keynote(markdown: str, source: PictureSource, aspect: str = "16:9") ->
         text, missing = gather_pictures(markdown, source, folder)
         try:
             deck = from_markdown(text, aspect=aspect, base_dir=tmp)
+            if style:
+                apply_slide_style(deck, parse_markdown(text), style)
         except (ValueError, KeyError) as error:
             raise SlidesError(f"Couldn't make the slides: {error}") from error
         if len(deck) == 0:

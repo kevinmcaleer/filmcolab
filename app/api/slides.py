@@ -21,6 +21,7 @@ from app.services.card_pictures import picture_bytes, picture_url
 from app.services.keynote_export import (KEYNOTE_MEDIA_TYPE, SHOT_REF, SlidesError, build_keynote,
                                          deck_filename, project_pictures)
 from app.services.slide_decks import count_slides, get_deck, save_slides
+from app.services.slide_styles import deck_style, usable_by
 from app.services.workflow_steps import complete_auto_steps
 
 router = APIRouter(prefix="/storyboards", tags=["slides"])
@@ -39,6 +40,14 @@ class SlidesRead(BaseModel):
     exists: bool
     # A link for each shot picture the slides name as shot:<card id>, for the preview
     pictures: dict[str, str] = {}
+    # The deck's own style ref, or null for the owner's default; and the style it gets (issue #447)
+    style_ref: Optional[str] = None
+    style: Optional[dict] = None
+
+
+class StyleChoice(BaseModel):
+    # null goes back to the project owner's default
+    ref: Optional[str] = Field(None, max_length=40)
 
 
 class SlideVersionSummary(BaseModel):
@@ -52,12 +61,17 @@ class SlideVersionDetail(SlideVersionSummary):
     markdown: str
 
 
-def slides_read(deck, db: Session) -> dict:
+def slides_read(deck, db: Session, storyboard=None) -> dict:
+    storyboard = storyboard or deck.storyboard
+    style = deck_style(db, deck.style_ref if deck else None, storyboard.owner)
+    chosen = {"ref": style["ref"], "name": style["name"]}
     if deck is None:
-        return {"markdown": "", "slides": 0, "saved_at": None, "saved_by": None, "exists": False, "pictures": {}}
+        return {"markdown": "", "slides": 0, "saved_at": None, "saved_by": None, "exists": False, "pictures": {},
+                "style_ref": None, "style": chosen}
     return {"markdown": deck.markdown, "slides": count_slides(deck.markdown), "saved_at": deck.saved_at,
             "saved_by": deck.saver.username if deck.saver else None, "exists": True,
-            "pictures": shot_picture_links(db, deck.storyboard_id, deck.markdown)}
+            "pictures": shot_picture_links(db, deck.storyboard_id, deck.markdown),
+            "style_ref": deck.style_ref, "style": chosen}
 
 
 SHOT_IN_TEXT = re.compile(r"\(\s*(shot:\d+)")
@@ -98,7 +112,7 @@ async def read_slides(storyboard_id: int, current_user: User = Depends(get_curre
                       db: Session = Depends(get_db)):
     """The project's slide markdown, empty when it has no slides."""
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
-    return slides_read(get_deck(db, storyboard), db)
+    return slides_read(get_deck(db, storyboard), db, storyboard)
 
 
 @router.put("/{storyboard_id}/slides", response_model=SlidesRead)
@@ -136,6 +150,19 @@ async def restore_slide_version(storyboard_id: int, version_id: int,
     return slides_read(save_slides(db, storyboard, version.markdown, current_user.id, keep_version=True), db)
 
 
+@router.put("/{storyboard_id}/slides/style", response_model=SlidesRead)
+async def choose_slide_style(storyboard_id: int, body: StyleChoice, current_user: User = Depends(get_current_user),
+                             db: Session = Depends(get_db)):
+    """The style the project's slides are downloaded in: a built-in, yours or the owner's; null for the default."""
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    if body.ref is not None and not usable_by(db, body.ref, current_user, storyboard.user_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="That slide style isn't yours or has gone.")
+    deck = get_deck(db, storyboard) or save_slides(db, storyboard, "", current_user.id)
+    deck.style_ref = body.ref
+    db.commit()
+    return slides_read(deck, db, storyboard)
+
+
 @router.get("/{storyboard_id}/slides/keynote")
 async def download_keynote(storyboard_id: int, aspect: str = Query("16:9"),
                            current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -148,7 +175,8 @@ async def download_keynote(storyboard_id: int, aspect: str = Query("16:9"),
     source = project_pictures(storyboard.id, shot_picture_key(db, storyboard.id), picture_bytes)
     try:
         # pykeynote is CPU-bound; keep the event loop (and live editing) responsive
-        built = await asyncio.to_thread(build_keynote, deck.markdown if deck else "", source, aspect)
+        style = deck_style(db, deck.style_ref if deck else None, storyboard.owner)["settings"]
+        built = await asyncio.to_thread(build_keynote, deck.markdown if deck else "", source, aspect, style)
     except SlidesError as error:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error))
     db.add(ExportHistory(storyboard_id=storyboard.id, user_id=current_user.id, export_type="keynote"))

@@ -36,6 +36,8 @@ class User(Base):
     words_per_minute = Column(Integer, nullable=True)
     # Film or YouTube words and menus for their projects (issue #325); NULL tells it from the script
     writing_style = Column(String(10), nullable=True)
+    # The slide style new decks use, as a style ref ("builtin:<key>" or "style:<id>"); NULL is the first built-in (issue #447)
+    default_slide_style = Column(String(40), nullable=True)
     is_active = Column(Boolean, default=True)
     is_verified = Column(Boolean, default=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
