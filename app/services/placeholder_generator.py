@@ -3,6 +3,7 @@ Placeholder image generator for storyboard cards.
 Generates simple grey silhouette images based on camera direction/shot type.
 Similar to Final Cut Pro's placeholder generator.
 """
+from functools import lru_cache
 import io
 import logging
 from typing import Optional
@@ -438,10 +439,18 @@ def generate_placeholder(camera_direction: Optional[str] = None) -> bytes:
     Returns:
         PNG image as bytes
     """
-    shot_type = normalize_shot_type(camera_direction)
-    generator = SHOT_GENERATORS.get(shot_type, generate_medium_shot)
+    return placeholder_for_shot_type(normalize_shot_type(camera_direction))
 
-    logger.info(f"Generating placeholder for '{camera_direction}' -> {shot_type}")
+
+@lru_cache(maxsize=32)
+def placeholder_for_shot_type(shot_type: str) -> bytes:
+    """
+    The placeholder PNG for one of the eleven shot types, drawn once per
+    process: the image route needs no login, so it shouldn't cost a render per
+    request (#62), and an FCPXML export asks for one per card.
+    """
+    generator = SHOT_GENERATORS.get(shot_type, generate_medium_shot)
+    logger.debug("Drawing the %s placeholder", shot_type)
 
     img = generator()
 

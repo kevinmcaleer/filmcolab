@@ -3784,3 +3784,17 @@ Mockup agreed 2026-12-13 ("Build it as shown"):
   markdown` so the old script is kept in History even when the last version
   is minutes old.
 - PDF import is not part of this.
+
+## Security hardening (issue #62, epic #56)
+
+Each finding from the review, fixed or declined:
+
+1. **Rate limits** (`app/services/rate_limit.py`, in memory, one worker): log in 10 a minute per address, and 5 wrong passwords a minute per username whatever the address; register 10 and resend verification 5 a minute per address; teleprompter pairing 10 a minute per address. Over the limit is a 429 with "Wait a minute and try again."
+2. **Third-party files** stay on jsDelivr, pinned to exact versions with `integrity` (sha384) and `crossorigin`. `tests/test_security_hardening.py` fails on an unpinned URL or a missing hash. Vendoring was declined: the service worker already caches these files, and pinned hashes give the same protection against a changed upstream. The service worker refetches an opaque copy cached before the hashes.
+3. **Errors**: the FCPXML export logs the traceback and tells the browser only what to do next.
+4. **Download names**: every `Content-Disposition` filename is already reduced to letters, digits, spaces, `_` and `-`.
+5. **Placeholders** are drawn once per shot type per process (`placeholder_for_shot_type`, cached).
+6. **Settings**: `DATABASE_URL` has no default and the app stops with a clear message without it; a warning when `ALLOWED_ORIGINS` names localhost with `DEBUG` off.
+7. **Token in WebSocket URLs**: moved to issue #94 with the refresh-token work.
+8. **Headers**: `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` on every response (`app/services/security_headers.py`). A Content-Security-Policy is declined until the inline `onclick` handlers move into the scripts (#68).
+9. **Changing your email** marks the account unverified and sends a new verification link.
