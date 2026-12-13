@@ -225,6 +225,8 @@ function projectMenuHTML(sb) {
                 ${item(`togglePin(${sb.id})`, sb.pinned ? 'bi-pin-angle-fill' : 'bi-pin-angle', sb.pinned ? 'Unpin' : 'Pin to Home')}
                 ${item(`editStoryboardModal(${sb.id})`, 'bi-pencil', 'Edit details')}
                 ${item(`openMoveProjectModal(${sb.id})`, 'bi-folder-symlink', 'Move to series or folder')}
+                ${sb.folder_id != null ? item(`moveEpisodeBy(${sb.id}, -1)`, 'bi-arrow-left', 'Move earlier')
+                    + item(`moveEpisodeBy(${sb.id}, 1)`, 'bi-arrow-right', 'Move later') : ''}
                 ${sb.archived_at
                     ? item(`archiveStoryboard(${sb.id}, false)`, 'bi-box-arrow-up', 'Unarchive')
                     : item(`archiveStoryboard(${sb.id}, true)`, 'bi-archive', 'Archive')}
@@ -388,6 +390,153 @@ function projectSection(section) {
     return el;
 }
 
+// ---- Shelves (issue #482) ----
+// All projects is one shelf per series, season and folder, each in episode
+// order. A tile drags along its shelf to reorder and onto another to move.
+
+const TILE_TOUCH_HOLD_MS = 250; // as shot cards: a swipe scrolls, a press and hold picks up
+let newProjectFolder = null; // the folder whose New episode tile is naming a project
+let shelfSortables = [];
+
+// Placed projects first, in their order; the rest after, as the list had them
+function episodeOrder(projects) {
+    const place = (sb) => sb.series_position ?? Number.MAX_SAFE_INTEGER;
+    return projects.slice().sort((a, b) => place(a) - place(b));
+}
+
+function projectShelves(visible) {
+    if (!folders.length) return null;
+    const filtering = Object.values(projectFilter).some(Boolean);
+    const shelves = [];
+    const add = (folder, trail) => {
+        const projects = episodeOrder(visible.filter(sb => canManageProject(sb) && sb.folder_id === folder.id));
+        // An empty series still shows, so its first episode can be started there
+        if (projects.length || (isSeries(folder) && !filtering)) {
+            shelves.push({ key: `folder-${folder.id}`, folder, title: [...trail, folder.name].join(', '), projects });
+        }
+        childFolders(folder.id).forEach(child => add(child, [...trail, folder.name]));
+    };
+    childFolders(null).forEach(folder => add(folder, []));
+    const loose = visible.filter(sb => canManageProject(sb) && sb.folder_id == null);
+    if (loose.length || (creatingProject && newProjectFolder == null)) {
+        shelves.push({ key: 'loose', folder: null, title: 'Not in a series', projects: loose });
+    }
+    const shared = visible.filter(sb => !canManageProject(sb));
+    if (shared.length) shelves.push({ key: 'shared', shared: true, title: 'Shared with me', projects: shared });
+    // Nothing filed anywhere: one plain grid says it better than one shelf
+    if (shelves.length === 1 && shelves[0].key === 'loose') return null;
+    return shelves;
+}
+
+// "New episode" in a series or season, "New project" in a plain folder
+function newEpisodeTile(folder) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'project-new-episode';
+    button.dataset.newEpisode = folder.id;
+    button.innerHTML = `<i class="bi bi-plus-lg" aria-hidden="true"></i> New ${folderWord(folder) === 'folder' ? 'project' : 'episode'}`;
+    button.addEventListener('click', () => startNewProject(folder.id));
+    return button;
+}
+
+function shelfElement(shelf) {
+    const el = document.createElement('section');
+    el.className = 'project-section project-shelf';
+    el.dataset.section = shelf.key;
+    const title = document.createElement('h3');
+    title.className = 'project-section-title';
+    const published = shelf.projects.filter(sb => stageChipText(sb) === 'Published').length;
+    const count = shelf.projects.length
+        ? `${countOf(shelf.projects.length, 'project')}${published ? `, ${published} published` : ''}` : 'No projects yet';
+    const series = shelf.folder ? seriesOfFolder(shelf.folder.id) : null;
+    const mark = series ? `<span class="series-dot scene-colour-${series.colour || 1}" aria-hidden="true"></span>`
+        : `<i class="bi ${shelf.shared ? 'bi-people' : shelf.folder ? 'bi-folder' : 'bi-collection'}" aria-hidden="true"></i>`;
+    title.innerHTML = `${mark}
+        ${shelf.folder
+            ? `<button type="button" class="btn btn-link project-shelf-name" onclick="selectFolder(${shelf.folder.id})">${escapeHtml(shelf.title)}</button>`
+            : `<span>${shelf.title}</span>`}
+        <span class="project-shelf-count">${count}</span>`;
+    const grid = document.createElement('div');
+    grid.className = 'project-grid';
+    if (!shelf.shared) grid.dataset.shelf = shelf.folder ? shelf.folder.id : '';
+    grid.append(...shelf.projects.map(projectTile));
+    if (shelf.folder && !planIsFull) grid.append(newEpisodeTile(shelf.folder));
+    el.append(title, grid);
+    return el;
+}
+
+// Tiles drag along a shelf and between shelves; on a touch screen after a press and hold
+function makeShelvesSortable() {
+    shelfSortables.forEach(sortable => sortable.destroy());
+    shelfSortables = [];
+    if (typeof Sortable === 'undefined' || Object.values(projectFilter).some(Boolean)) return;
+    document.querySelectorAll('#storyboards-container[data-shelf], #storyboards-container [data-shelf]').forEach((grid) => {
+        shelfSortables.push(new Sortable(grid, {
+            animation: 150,
+            group: 'projects',
+            draggable: '.storyboard-card[data-project-id]',
+            filter: '.dropdown, .project-pin',
+            preventOnFilter: false,
+            ghostClass: 'project-tile-ghost',
+            chosenClass: 'project-tile-picked',
+            delay: TILE_TOUCH_HOLD_MS,
+            delayOnTouchOnly: true,
+            touchStartThreshold: 5,
+            // The rail's rows take the same drag
+            setData: (dataTransfer, tile) => dataTransfer.setData(PROJECT_DRAG_TYPE, tile.dataset.projectId),
+            onEnd: shelfDropped,
+        }));
+    });
+}
+
+function shelfDropped(event) {
+    // Dropped on a row of the rail: that move is already under way
+    if (Date.now() - railDropAt < 500) return undefined;
+    if (event.to === event.from && event.oldIndex === event.newIndex) return undefined;
+    const ids = [...event.to.querySelectorAll('.storyboard-card[data-project-id]')].map(tile => Number(tile.dataset.projectId));
+    if (event.to.dataset.shelf === '') {
+        // Projects outside a series have no order of their own
+        if (event.to === event.from) return refreshProjects();
+        return moveProject(Number(event.item.dataset.projectId), null);
+    }
+    return orderShelf(Number(event.to.dataset.shelf), ids);
+}
+
+// Show a folder's projects in this order at once, then tell the server. A
+// project from elsewhere is filed in the folder.
+async function orderShelf(folderId, ids) {
+    const before = ids.map(id => ({ ...findStoryboard(id) }));
+    const left = projectsInSeries();
+    ids.forEach((id, position) => Object.assign(findStoryboard(id), { folder_id: folderId, series_position: position }));
+    followFolders(left);
+    refreshProjects();
+    try {
+        await apiRequest('/api/storyboards/order', {
+            method: 'PUT',
+            body: JSON.stringify({ folder_id: folderId, storyboard_ids: ids })
+        });
+    } catch (error) {
+        before.forEach(was => Object.assign(findStoryboard(was.id), {
+            folder_id: was.folder_id ?? null, series_position: was.series_position ?? null, series: was.series ?? null,
+        }));
+        followFolders();
+        refreshProjects();
+        showFlashMessage(`Couldn't move the project. ${error.message}`, 'danger');
+    }
+}
+
+// Move earlier and Move later in a tile's menu: the keyboard's way to reorder
+function moveEpisodeBy(id, step) {
+    const project = findStoryboard(id);
+    if (!project || project.folder_id == null) return undefined;
+    const ids = episodeOrder(ownedProjectsIn(project.folder_id).filter(sb => !sb.archived_at || showArchived)).map(sb => sb.id);
+    const from = ids.indexOf(id);
+    const to = from + step;
+    if (to < 0 || to >= ids.length) return undefined;
+    ids.splice(to, 0, ...ids.splice(from, 1));
+    return orderShelf(project.folder_id, ids);
+}
+
 // Render the selected folder's projects as tiles
 function renderStoryboards() {
     const container = document.getElementById('storyboards-container');
@@ -406,14 +555,27 @@ function renderStoryboards() {
     container.hidden = visible.length === 0;
 
     const sections = selectedFolder === HOME ? homeSections(visible) : null;
-    container.classList.toggle('project-grid', !sections);
-    container.classList.toggle('project-sections', Boolean(sections));
+    const shelves = selectedFolder === ALL_PROJECTS ? projectShelves(visible) : null;
+    const inOneFolder = typeof selectedFolder === 'number' ? findFolder(selectedFolder) : null;
+    container.classList.toggle('project-grid', !sections && !shelves);
+    container.classList.toggle('project-sections', Boolean(sections || shelves));
+    delete container.dataset.shelf;
     if (sections) {
         container.append(...sections.map(projectSection));
+    } else if (shelves) {
+        container.append(...shelves.map(shelfElement));
+        container.hidden = shelves.length === 0;
+    } else if (inOneFolder) {
+        // One series, season or folder: its projects in episode order
+        container.dataset.shelf = inOneFolder.id;
+        container.append(...episodeOrder(visible).map(projectTile));
+        if (!planIsFull) container.append(newEpisodeTile(inOneFolder));
+        container.hidden = false;
     } else {
         container.append(...visible.map(projectTile));
     }
     placeNewProjectTile(typing);
+    makeShelvesSortable();
 }
 
 // ---- New project, made in place (issue #474) ----
@@ -426,11 +588,13 @@ let openingNewProject = false;
 
 const newProjectForm = () => document.getElementById('create-storyboard-form');
 
-function startNewProject() {
+// With a folder, the project is named on that folder's shelf and made in it (issue #482)
+function startNewProject(folderId = null) {
     if (planIsFull) {
         showPlanLimit();
         return;
     }
+    newProjectFolder = folderId;
     creatingProject = true;
     renderStoryboards();
     document.getElementById('storyboard-title').focus();
@@ -440,6 +604,7 @@ function startNewProject() {
 
 function cancelNewProject() {
     creatingProject = false;
+    newProjectFolder = null;
     newProjectForm().reset();
     showTemplateChoice();
     renderStoryboards();
@@ -464,10 +629,17 @@ function placeNewProjectTile(typing) {
     const form = newProjectForm();
     const container = document.getElementById('storyboards-container');
     // On Home the tile leads the Recent row, since a new project is the most recent
-    const grid = container.querySelector('[data-section="recent"] .project-grid')
-        || container.querySelector('.project-section:not([data-section="pinned"]) .project-grid')
-        || container.querySelector('.project-grid') || container;
-    grid.prepend(form);
+    const episode = newProjectFolder == null ? null : container.querySelector(`[data-new-episode="${newProjectFolder}"]`);
+    if (episode) {
+        // A new episode is named where it will go: at the end of its shelf
+        episode.replaceWith(form);
+    } else {
+        const grid = container.querySelector('[data-section="recent"] .project-grid')
+            || container.querySelector('[data-shelf=""]')
+            || container.querySelector('.project-section:not([data-section="pinned"]) .project-grid')
+            || container.querySelector('.project-grid') || container;
+        grid.prepend(form);
+    }
     form.hidden = false;
     container.hidden = false;
     // With the tile showing, nothing is empty
@@ -529,7 +701,7 @@ newProjectForm()?.addEventListener('submit', async (e) => {
                 title: name,
                 template: chosenTemplate(form),
                 // Made inside the folder you are looking at
-                folder_id: typeof selectedFolder === 'number' ? selectedFolder : null,
+                folder_id: newProjectFolder ?? (typeof selectedFolder === 'number' ? selectedFolder : null),
             })
         });
         // Straight into the new project's script (#320)

@@ -149,7 +149,7 @@ describe('folder tree', () => {
 
     test('a remembered folder that no longer exists falls back to All projects', async () => {
         const { doc } = await loadChooser({ prefs: { selectedFolder: 999 } });
-        assert.deepEqual(cardIds(doc), [1, 2, 3, 4]);
+        assert.deepEqual(cardIds(doc).sort(), [1, 2, 3, 4]);
     });
 
     test('an empty folder says how to fill it', async () => {
@@ -158,7 +158,8 @@ describe('folder tree', () => {
         await window.loadStoryboards();
         window.selectFolder(10);
         assert.equal(doc.getElementById('folder-empty').hidden, false);
-        assert.equal(doc.getElementById('storyboards-container').hidden, true);
+        assert.equal(cardIds(doc).length, 0);
+        assert.ok(doc.querySelector('#storyboards-container .project-new-episode'), 'and offers to start one there');
     });
 
     test('folder and project names are escaped', async () => {
@@ -473,5 +474,133 @@ describe('reordering folders (issue #481)', () => {
         assert.equal(window.folderDropSide(target, drag(116)), null);
         assert.equal(window.folderDropSide(target, drag(130)), 'after');
         assert.equal(window.folderDropSide(target, { clientY: 102, dataTransfer: { types: ['application/x-filmcolab-project'] } }), null);
+    });
+});
+
+describe('shelves (issue #482)', () => {
+    async function loadShelves() {
+        const page = await loadChooser();
+        const { window, api } = page;
+        api.folders = [
+            { id: 10, name: 'Rover', parent_folder_id: null, position: 0, kind: 'series', colour: 4 },
+            { id: 11, name: 'Season 2', parent_folder_id: 10, position: 0, kind: 'series', colour: null },
+            { id: 12, name: 'Client work', parent_folder_id: null, position: 1, kind: 'folder', colour: null },
+            { id: 13, name: 'Shorts', parent_folder_id: null, position: 2, kind: 'series', colour: 2 },
+        ];
+        api.storyboards = [
+            { id: 1, title: 'Part 1', role: 'owner', folder_id: 10, series_position: 1 },
+            { id: 2, title: 'Part 2', role: 'owner', folder_id: 10, series_position: 0 },
+            { id: 3, title: 'Part 3', role: 'owner', folder_id: 11, series_position: null },
+            { id: 4, title: 'Loose', role: 'owner', folder_id: null },
+            { id: 5, title: 'Guest edit', role: 'editor', folder_id: null },
+        ];
+        api.request = ((request) => async (endpoint, options = {}) => {
+            if (endpoint === '/api/storyboards/order') {
+                api.requests.push(['PUT', endpoint, JSON.parse(options.body)]);
+                return null;
+            }
+            return request.call(api, endpoint, options);
+        })(api.request);
+        await window.loadStoryboards();
+        window.selectFolder('all');
+        return page;
+    }
+    const shelf = (doc, key) => doc.querySelector(`.project-shelf[data-section="${key}"]`);
+    const onShelf = (doc, key) => [...shelf(doc, key).querySelectorAll('.storyboard-card')].map(c => Number(c.dataset.storyboardId));
+    const shelfNames = (doc) => [...doc.querySelectorAll('.project-shelf')].map(el => el.dataset.section);
+
+    test('All projects is a shelf per series, season and folder in use, then the rest', async () => {
+        const { doc } = await loadShelves();
+        assert.deepEqual(shelfNames(doc), ['folder-10', 'folder-11', 'folder-13', 'loose', 'shared']);
+        assert.match(shelf(doc, 'folder-11').querySelector('.project-shelf-name').textContent, /Rover, Season 2/);
+        assert.match(shelf(doc, 'folder-13').textContent, /No projects yet/, 'an empty series still shows');
+        assert.equal(shelf(doc, 'folder-12'), null, 'an empty plain folder does not');
+    });
+
+    test('a shelf is in episode order and says how many it holds', async () => {
+        const { doc } = await loadShelves();
+        assert.deepEqual(onShelf(doc, 'folder-10'), [2, 1]);
+        assert.match(shelf(doc, 'folder-10').querySelector('.project-shelf-count').textContent, /2 projects/);
+    });
+
+    test('Move later reorders at once and tells the server the order', async () => {
+        const { window, doc, api } = await loadShelves();
+        const moving = window.moveEpisodeBy(2, 1);
+        assert.deepEqual(onShelf(doc, 'folder-10'), [1, 2]);
+        await moving;
+        assert.deepEqual(api.requests.at(-1), ['PUT', '/api/storyboards/order', { folder_id: 10, storyboard_ids: [1, 2] }]);
+    });
+
+    test('a tile dropped on another shelf is filed there, in that place', async () => {
+        const { window, doc, api } = await loadShelves();
+        const to = shelf(doc, 'folder-10').querySelector('.project-grid');
+        const item = doc.querySelector('.storyboard-card[data-storyboard-id="4"]');
+        to.insertBefore(item, to.children[1]);
+        await window.shelfDropped({ to, from: shelf(doc, 'loose').querySelector('.project-grid'), item, oldIndex: 0, newIndex: 1 });
+        assert.deepEqual(api.requests.at(-1), ['PUT', '/api/storyboards/order', { folder_id: 10, storyboard_ids: [2, 4, 1] }]);
+        assert.equal(window.findStoryboard(4).series, 'Rover');
+        assert.deepEqual(onShelf(doc, 'folder-10'), [2, 4, 1]);
+    });
+
+    test('a tile dropped on Not in a series leaves its series', async () => {
+        const { window, doc, api } = await loadShelves();
+        const to = shelf(doc, 'loose').querySelector('.project-grid');
+        const item = doc.querySelector('.storyboard-card[data-storyboard-id="1"]');
+        to.append(item);
+        await window.shelfDropped({ to, from: shelf(doc, 'folder-10').querySelector('.project-grid'), item, oldIndex: 1, newIndex: 1 });
+        assert.deepEqual(api.requests.at(-1), ['PUT', '/api/storyboards/1', { folder_id: null }]);
+    });
+
+    test('an order the server refuses goes back and says so', async () => {
+        const { window, doc, api } = await loadShelves();
+        const flashes = [];
+        window.showFlashMessage = (message) => flashes.push(message);
+        window.apiRequest = async (endpoint, options = {}) => {
+            if (endpoint === '/api/storyboards/order') throw new Error('Folder not found');
+            return api.request(endpoint, options);
+        };
+        await window.orderShelf(10, [1, 2, 4]);
+        assert.deepEqual(onShelf(doc, 'folder-10'), [2, 1]);
+        assert.deepEqual(onShelf(doc, 'loose'), [4]);
+        assert.equal(flashes[0], 'Couldn\'t move the project. Folder not found');
+    });
+
+    test('New episode names a project at the end of its shelf and makes it in that series', async () => {
+        const { window, doc, api } = await loadShelves();
+        api.request = ((request) => async (endpoint, options = {}) => {
+            if (endpoint === '/api/storyboards' && options.method === 'POST') {
+                api.requests.push(['POST', endpoint, JSON.parse(options.body)]);
+                throw new Error('stop before leaving the page');
+            }
+            return request(endpoint, options);
+        })(api.request);
+        window.chosenTemplate = () => null; // script_templates.js is not loaded here
+        const button = shelf(doc, 'folder-10').querySelector('.project-new-episode');
+        assert.match(button.textContent, /New episode/);
+        button.click();
+        const form = doc.getElementById('create-storyboard-form');
+        assert.equal(form.hidden, false);
+        assert.equal(form.parentElement, shelf(doc, 'folder-10').querySelector('.project-grid'));
+        assert.equal(form.nextElementSibling, null, 'last on the shelf');
+        doc.getElementById('storyboard-title').value = 'Part 4';
+        form.dispatchEvent(new window.Event('submit', { cancelable: true }));
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(api.requests.find(([method, endpoint]) => method === 'POST' && endpoint === '/api/storyboards')[2].folder_id, 10);
+    });
+
+    test('a plain folder offers New project, and one series alone shows its episodes in order', async () => {
+        const { window, doc } = await loadShelves();
+        window.selectFolder(12);
+        assert.match(doc.querySelector('.project-new-episode').textContent, /New project/);
+        window.selectFolder(10);
+        assert.deepEqual(cardIds(doc), [2, 1]);
+        assert.equal(doc.getElementById('storyboards-container').dataset.shelf, '10');
+    });
+
+    test('tiles in a folder can move earlier and later from their menu', async () => {
+        const { doc } = await loadShelves();
+        const labels = (id) => [...doc.querySelectorAll(`.storyboard-card[data-storyboard-id="${id}"] .dropdown-item`)].map(b => b.textContent.trim());
+        assert.ok(labels(1).includes('Move earlier') && labels(1).includes('Move later'));
+        assert.ok(!labels(4).includes('Move earlier'));
     });
 });

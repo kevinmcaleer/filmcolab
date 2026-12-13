@@ -130,6 +130,8 @@ class StoryboardResponse(StoryboardBase):
     archived_at: Optional[datetime] = None
     # The owner's folder, or None at the root (always None for shared storyboards)
     folder_id: Optional[int] = None
+    # Its place among the projects of its folder, the episode order of a series (issue #482)
+    series_position: Optional[int] = None
     # The colour of the series it is filed in, for its cover; None outside a series (issue #480)
     series_colour: Optional[int] = None
     # What the project chooser shows on a tile (only the list fills these in):
@@ -201,3 +203,10 @@ class StoryboardListResponse(BaseModel):
     page: int
     page_size: int
     plan: PlanLimits
+
+
+class ProjectOrder(BaseModel):
+    """One folder's projects in the order they should show (issue #482); null is
+    no folder. A project listed that was elsewhere is filed here."""
+    folder_id: Optional[int] = None
+    storyboard_ids: List[int] = Field(..., min_length=1, max_length=500)

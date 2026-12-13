@@ -21,6 +21,8 @@ const SERIES_COLOURS = 8;
 let folders = [];
 let selectedFolder = HOME; // HOME, ALL_PROJECTS, SHARED_PROJECTS or a folder id
 let folderPanelCollapsed = false;
+// When a drag last ended on the rail, so the shelf it left does not also reorder (issue #482)
+let railDropAt = 0;
 
 // Remember the selected folder and whether the panel is collapsed
 function readFolderPrefs() {
@@ -423,10 +425,12 @@ function deleteFolder(id) {
 async function moveProject(projectId, folderId) {
     const sb = storyboards.find(s => s.id === projectId);
     if (!sb || (sb.folder_id ?? null) === folderId) return;
-    const before = { folder_id: sb.folder_id ?? null, series: sb.series ?? null };
-    const show = ({ folder_id, series }) => {
+    const before = { folder_id: sb.folder_id ?? null, series: sb.series ?? null, series_position: sb.series_position ?? null };
+    const show = ({ folder_id, series, series_position = null }) => {
         sb.folder_id = folder_id;
         sb.series = series;
+        // Last in the folder it joins, until it is placed (issue #482)
+        sb.series_position = series_position;
         followFolders();
         refreshProjects();
     };
@@ -550,6 +554,7 @@ function setupFolderDragAndDrop() {
         if (!row) return;
         event.preventDefault();
         row.classList.remove(...marks);
+        railDropAt = Date.now();
         handleFolderDrop(row.dataset.dropFolder, event.dataTransfer, folderDropSide(row, event));
     });
 }
