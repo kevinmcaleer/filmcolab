@@ -808,3 +808,22 @@ Enum videonotetype {
   TEXT
   GENERAL
 }
+
+// Where a shot starts in a real Final Cut edit (#390), per Final Cut project
+// (its name). The edit companion follows these; unpinned shots come after the
+// shot before them at their planned length.
+Table sequence_shot_starts {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'Cascade delete']
+  sequence_name varchar(255) [not null, note: 'The Final Cut project name']
+  card_id integer [ref: > cards.id, not null, note: 'The shot; cascade delete']
+  start_seconds float [not null]
+  user_id integer [ref: > users.id, note: 'Who pinned it; SET NULL on user delete']
+  updated_at timestamp [default: `now()`]
+
+  Indexes {
+    storyboard_id
+    card_id
+    (storyboard_id, sequence_name, card_id) [unique]
+  }
+}
