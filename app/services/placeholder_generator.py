@@ -8,6 +8,8 @@ import logging
 from typing import Optional, Tuple
 from PIL import Image, ImageDraw
 
+from app.services.shot_kinds import shot_kind
+
 logger = logging.getLogger(__name__)
 
 # Image dimensions (16:9 aspect ratio)
@@ -22,58 +24,8 @@ ACCENT_COLOR = (240, 240, 240)  # Slightly darker white for details
 
 
 def normalize_shot_type(camera_direction: Optional[str]) -> str:
-    """Normalize camera direction string to a standard shot type."""
-    if not camera_direction:
-        return "medium"
-
-    direction = camera_direction.upper().strip()
-
-    # Wide shots
-    if any(term in direction for term in ["WIDE", "WS", "ESTABLISHING", "MASTER", "FULL"]):
-        return "wide"
-
-    # MCU contains "CU", so check it before close-ups
-    if "MCU" in direction:
-        return "medium_close"
-
-    # Close ups
-    if any(term in direction for term in ["CLOSE UP", "CLOSEUP", "CU", "CLOSE-UP"]):
-        if any(term in direction for term in ["EXTREME", "ECU", "XCU"]):
-            return "extreme_close"
-        return "close"
-
-    # Medium shots
-    if any(term in direction for term in ["MEDIUM", "MS", "MID"]):
-        if "CLOSE" in direction:
-            return "medium_close"
-        return "medium"
-
-    # Over the shoulder
-    if any(term in direction for term in ["OTS", "OVER THE SHOULDER", "OVER-THE-SHOULDER"]):
-        return "ots"
-
-    # Two shot
-    if any(term in direction for term in ["TWO SHOT", "TWO-SHOT", "2-SHOT", "2 SHOT"]):
-        return "two_shot"
-
-    # POV
-    if "POV" in direction or "POINT OF VIEW" in direction:
-        return "pov"
-
-    # High angle
-    if any(term in direction for term in ["HIGH", "BIRD", "OVERHEAD", "TOP"]):
-        return "high_angle"
-
-    # Low angle
-    if any(term in direction for term in ["LOW", "WORM", "GROUND"]):
-        return "low_angle"
-
-    # Aerial/Drone
-    if any(term in direction for term in ["AERIAL", "DRONE", "HELICOPTER"]):
-        return "aerial"
-
-    # Default to medium
-    return "medium"
+    """Normalize camera direction string to a standard shot type (medium when it names none)."""
+    return shot_kind(camera_direction) or "medium"
 
 
 def draw_figure(draw: ImageDraw, center_x: int, scale: float = 1.0, y_offset: int = 0):
@@ -362,8 +314,106 @@ def generate_medium_close() -> Image.Image:
     return img
 
 
+def generate_talking_head() -> Image.Image:
+    """A presenter talking to camera across a desk (issue #325)."""
+    img = Image.new('RGB', (IMAGE_WIDTH, IMAGE_HEIGHT), BACKGROUND_COLOR)
+    draw = ImageDraw.Draw(img)
+    center_x = IMAGE_WIDTH // 2
+
+    # A shelf behind, so it reads as a room
+    draw.rectangle([60, 90, 220, 100], fill=GUIDE_COLOR)
+    draw.rectangle([420, 120, 580, 130], fill=GUIDE_COLOR)
+
+    head_radius = 48
+    head_y = 130
+    draw.ellipse([center_x - head_radius, head_y - head_radius,
+                  center_x + head_radius, head_y + head_radius], fill=FIGURE_COLOR)
+    draw.rectangle([center_x - 110, head_y + head_radius + 4,
+                    center_x + 110, IMAGE_HEIGHT], fill=FIGURE_COLOR)
+
+    # The desk in front
+    draw.rectangle([0, IMAGE_HEIGHT - 50, IMAGE_WIDTH, IMAGE_HEIGHT], fill=GUIDE_COLOR)
+    return img
+
+
+def generate_screen_recording() -> Image.Image:
+    """A window on a screen with a pointer (issue #325)."""
+    img = Image.new('RGB', (IMAGE_WIDTH, IMAGE_HEIGHT), BACKGROUND_COLOR)
+    draw = ImageDraw.Draw(img)
+
+    # Window with a title bar and three dots
+    draw.rectangle([60, 40, 580, 320], fill=FIGURE_COLOR)
+    draw.rectangle([60, 40, 580, 70], fill=ACCENT_COLOR)
+    for i in range(3):
+        x = 80 + i * 22
+        draw.ellipse([x - 6, 49, x + 6, 61], fill=GUIDE_COLOR)
+
+    # A sidebar and lines of code or text
+    draw.rectangle([60, 70, 170, 320], fill=ACCENT_COLOR)
+    for row, width in enumerate([300, 240, 340, 180, 280, 220, 320]):
+        y = 95 + row * 30
+        draw.rectangle([195, y, 195 + width, y + 10], fill=GUIDE_COLOR)
+
+    # Pointer
+    draw.polygon([(430, 200), (430, 250), (443, 238), (455, 262), (464, 257), (452, 234), (470, 232)],
+                 fill=(90, 90, 90))
+    return img
+
+
+def generate_broll() -> Image.Image:
+    """Things on a bench with nobody in shot (issue #325)."""
+    img = Image.new('RGB', (IMAGE_WIDTH, IMAGE_HEIGHT), BACKGROUND_COLOR)
+    draw = ImageDraw.Draw(img)
+
+    bench_y = IMAGE_HEIGHT - 110
+    draw.rectangle([0, bench_y, IMAGE_WIDTH, IMAGE_HEIGHT], fill=ACCENT_COLOR)
+
+    # A box, a board and a reel of wire
+    draw.rectangle([90, bench_y - 120, 230, bench_y + 10], fill=FIGURE_COLOR)
+    draw.rectangle([280, bench_y - 30, 430, bench_y + 30], fill=FIGURE_COLOR)
+    for col in range(5):
+        x = 295 + col * 26
+        draw.rectangle([x, bench_y - 22, x + 14, bench_y - 10], fill=GUIDE_COLOR)
+    draw.ellipse([470, bench_y - 80, 570, bench_y + 20], fill=FIGURE_COLOR)
+    draw.ellipse([505, bench_y - 45, 535, bench_y - 15], fill=GUIDE_COLOR)
+
+    # Film-strip marks: this shot covers what is said
+    for x in range(20, IMAGE_WIDTH, 40):
+        draw.rectangle([x, 10, x + 18, 22], fill=GUIDE_COLOR)
+    return img
+
+
+def generate_top_down() -> Image.Image:
+    """Looking straight down on a bench, hands at work (issue #325)."""
+    img = Image.new('RGB', (IMAGE_WIDTH, IMAGE_HEIGHT), ACCENT_COLOR)
+    draw = ImageDraw.Draw(img)
+
+    # Cutting mat with a grid
+    draw.rectangle([90, 30, 550, 330], fill=BACKGROUND_COLOR)
+    for x in range(90, 551, 46):
+        draw.line([x, 30, x, 330], fill=GUIDE_COLOR)
+    for y in range(30, 331, 50):
+        draw.line([90, y, 550, y], fill=GUIDE_COLOR)
+
+    # A board with parts on it
+    draw.rectangle([230, 110, 410, 230], fill=FIGURE_COLOR)
+    for col in range(4):
+        x = 250 + col * 40
+        draw.rectangle([x, 130, x + 22, 150], fill=GUIDE_COLOR)
+    draw.rectangle([270, 175, 370, 205], fill=GUIDE_COLOR)
+
+    # Two hands coming in from the bottom
+    draw.ellipse([130, 250, 230, 380], fill=FIGURE_COLOR)
+    draw.ellipse([410, 250, 510, 380], fill=FIGURE_COLOR)
+    return img
+
+
 # Mapping of shot types to generator functions
 SHOT_GENERATORS = {
+    "talking_head": generate_talking_head,
+    "screen_recording": generate_screen_recording,
+    "broll": generate_broll,
+    "top_down": generate_top_down,
     "wide": generate_wide_shot,
     "medium": generate_medium_shot,
     "medium_close": generate_medium_close,

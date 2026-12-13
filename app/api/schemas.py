@@ -33,6 +33,7 @@ class UserResponse(UserBase):
     created_at: datetime
     theme: Optional[str] = None
     words_per_minute: Optional[int] = None
+    writing_style: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -52,6 +53,8 @@ class UserUpdate(BaseModel):
     theme: Optional[Literal["light", "dark", "system"]] = None
     # Reading speed for script timings (issue #326)
     words_per_minute: Optional[int] = Field(None, ge=60, le=300)
+    # Default writing style for their projects (issue #325); "auto" tells it from each script
+    writing_style: Optional[Literal["film", "youtube", "auto"]] = None
 
 
 # Token Schemas

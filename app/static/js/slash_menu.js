@@ -128,6 +128,64 @@ const SLASH_COMMANDS = [
     },
 ];
 
+// The YouTube writing style (issue 325): a video's sections, setups and cues
+// come first, then the film elements that still fit, with no INT./EXT. or
+// camera terms to type
+const slashCommandById = (id) => SLASH_COMMANDS.find(c => c.id === id);
+const setupCommand = (id, label, direction, keywords, icon) => ({
+    id, label, keywords: ['!', 'shot', ...keywords], group: 'setups', icon, block: true, blankBefore: true,
+    insert: () => ({ before: `! ${direction}\n\n` }),
+});
+const YOUTUBE_SLASH_COMMANDS = [
+    {
+        id: 'section',
+        label: 'Section',
+        keywords: ['###', 'scene', 'hook', 'intro', 'outro', 'part', 'chapter'],
+        group: 'setups',
+        icon: 'bookmark',
+        block: true,
+        blankBefore: true,
+        insert: () => ({ before: '### ', placeholder: 'Hook' }),
+    },
+    setupCommand('talking-head', 'Talking head', 'TALKING HEAD', ['to camera', 'a-roll', 'presenter', 'face'], 'person-video'),
+    setupCommand('b-roll', 'B-roll', 'B-ROLL', ['broll', 'cutaway', 'footage'], 'film'),
+    setupCommand('screen-recording', 'Screen recording', 'SCREEN RECORDING', ['screencast', 'capture', 'desktop', 'code'], 'display'),
+    setupCommand('top-down', 'Top-down', 'TOP DOWN', ['overhead', 'bench', 'hands', 'flat lay'], 'grid-3x3'),
+    setupCommand('close-up', 'Close-up', 'CLOSE UP', ['detail', 'product', 'macro'], 'zoom-in'),
+    {
+        id: 'on-screen-text',
+        label: 'On-screen text',
+        keywords: ['//', 'title', 'caption', 'graphic', 'lower third', 'text'],
+        group: 'cues',
+        icon: 'fonts',
+        block: true,
+        insert: () => ({ before: '// On screen: ', placeholder: 'Text to show' }),
+    },
+    {
+        id: 'b-roll-cue',
+        label: 'B-roll cue',
+        keywords: ['//', 'broll', 'cutaway', 'insert', 'cue'],
+        group: 'cues',
+        icon: 'camera-reels',
+        block: true,
+        insert: () => ({ before: '// B-roll: ', placeholder: 'What to show' }),
+    },
+    slashCommandById('note'),
+    slashCommandById('shot-title'),
+    { ...slashCommandById('shot'), label: 'Other shot', insert: () => ({ before: '! ', placeholder: 'PRODUCT SHOT' }) },
+    slashCommandById('transition'),
+    slashCommandById('dialogue'),
+    slashCommandById('parenthetical'),
+    slashCommandById('comment'),
+    slashCommandById('duration'),
+    slashCommandById('separator'),
+];
+
+// The "/" menu for a writing style: 'youtube' or 'film'
+function slashCommandsForStyle(style) {
+    return style === 'youtube' ? YOUTUBE_SLASH_COMMANDS : SLASH_COMMANDS;
+}
+
 // A dialogue command for a known character, so "/kev" starts KEV's next line.
 function characterSlashCommand(name) {
     const cue = name.trim().toUpperCase();

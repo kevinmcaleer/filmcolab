@@ -34,6 +34,8 @@ class User(Base):
     theme = Column(String(10))  # 'light', 'dark' or 'system'; null until chosen
     # Reading speed for script timings (issue #326); null means DEFAULT_WORDS_PER_MINUTE
     words_per_minute = Column(Integer, nullable=True)
+    # Film or YouTube words and menus for their projects (issue #325); NULL tells it from the script
+    writing_style = Column(String(10), nullable=True)
     is_active = Column(Boolean, default=True)
     is_verified = Column(Boolean, default=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

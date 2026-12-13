@@ -95,6 +95,10 @@ async def list_shot_types():
     shot_types = get_available_shot_types()
 
     descriptions = {
+        "talking_head": "Talking head - Talking to camera",
+        "screen_recording": "Screen recording - What's on the computer",
+        "broll": "B-roll - Cutaways over what is said",
+        "top_down": "Top-down - Looking down on the bench",
         "wide": "Wide Shot / Establishing Shot - Full scene view",
         "medium": "Medium Shot - Waist up",
         "medium_close": "Medium Close-Up - Chest up",
@@ -123,10 +127,14 @@ async def list_shot_types():
 def get_example_directions(shot_type: str) -> list:
     """Get example camera directions that map to this shot type."""
     examples = {
+        "talking_head": ["TALKING HEAD", "TO CAMERA", "A-ROLL"],
+        "screen_recording": ["SCREEN RECORDING", "SCREENCAST", "SCREEN CAPTURE"],
+        "broll": ["B-ROLL", "CUTAWAY"],
+        "top_down": ["TOP DOWN", "FLAT LAY"],
         "wide": ["WIDE SHOT", "WS", "ESTABLISHING", "MASTER SHOT", "FULL SHOT"],
         "medium": ["MEDIUM SHOT", "MS", "MID SHOT"],
         "medium_close": ["MEDIUM CLOSE-UP", "MCU"],
-        "close": ["CLOSE UP", "CU", "CLOSE-UP"],
+        "close": ["CLOSE UP", "CU", "CLOSE-UP", "CLOSE ON"],
         "extreme_close": ["EXTREME CLOSE UP", "ECU", "XCU"],
         "ots": ["OVER THE SHOULDER", "OTS"],
         "two_shot": ["TWO SHOT", "2-SHOT"],
@@ -151,6 +159,10 @@ async def preview_shot_type(shot_type: str):
     """
     # Map shot type to a representative camera direction
     direction_map = {
+        "talking_head": "TALKING HEAD",
+        "screen_recording": "SCREEN RECORDING",
+        "broll": "B-ROLL",
+        "top_down": "TOP DOWN",
         "wide": "WIDE SHOT",
         "medium": "MEDIUM SHOT",
         "medium_close": "MEDIUM CLOSE UP",

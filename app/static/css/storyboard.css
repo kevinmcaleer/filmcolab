@@ -2009,6 +2009,12 @@
     border-color: var(--fc-color-warn);
 }
 
+/* The shot's kind on the card footer, such as Talking head (issue #325) */
+.shot-card-meta .shot-kind-badge {
+    color: var(--fc-color-ink);
+    font-weight: var(--fc-type-micro-strong-weight);
+}
+
 /* Shot status on the card footer (issue #199) */
 .shot-status-badge {
     margin-left: auto;
@@ -2271,11 +2277,19 @@
 
 .slash-menu-item i { flex: none; color: var(--fc-color-muted); }
 /* A command's icon wears the colour its line gets in the script */
-.slash-menu-item[data-command="scene"] i { color: var(--fc-color-script-scene); }
-.slash-menu-item[data-command="shot"] i { color: var(--fc-color-script-shot); }
+.slash-menu-item[data-command="scene"] i,
+.slash-menu-item[data-command="section"] i { color: var(--fc-color-script-scene); }
+.slash-menu-item[data-command="shot"] i,
+.slash-menu-item[data-command="talking-head"] i,
+.slash-menu-item[data-command="b-roll"] i,
+.slash-menu-item[data-command="screen-recording"] i,
+.slash-menu-item[data-command="top-down"] i,
+.slash-menu-item[data-command="close-up"] i { color: var(--fc-color-script-shot); }
 .slash-menu-item[data-command="shot-title"] i { color: var(--fc-color-script-shot-title); }
 .slash-menu-item[data-command="dialogue"] i { color: var(--fc-color-script-character); }
 .slash-menu-item[data-command="parenthetical"] i { color: var(--fc-color-script-parenthetical); }
+.slash-menu-item[data-command="on-screen-text"] i,
+.slash-menu-item[data-command="b-roll-cue"] i,
 .slash-menu-item[data-command="comment"] i,
 .slash-menu-item[data-command="note"] i,
 .slash-menu-item[data-command="duration"] i { color: var(--fc-color-script-comment); }

@@ -3,12 +3,13 @@ Card schemas for API validation.
 """
 from datetime import datetime
 from typing import Literal, Optional, List
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 # Where a shot is: planned, filmed, then edited (issue #199)
 ShotStatus = Literal["planned", "filmed", "edited"]
 
 from app.services.placeholder_layers import PlaceholderConfig
+from app.services.shot_kinds import shot_kind
 
 
 class CardBase(BaseModel):
@@ -63,6 +64,12 @@ class CardResponse(CardBase):
     updated_at: datetime
     shot_status: str = "planned"
     shoot_note: Optional[str] = None
+
+    @computed_field
+    @property
+    def shot_kind(self) -> Optional[str]:
+        """What the `!` line asks for, such as talking_head or wide (issue #325)."""
+        return shot_kind(self.camera_direction)
     
     class Config:
         from_attributes = True

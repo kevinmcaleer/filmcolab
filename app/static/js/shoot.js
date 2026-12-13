@@ -74,6 +74,25 @@ function shotNotes(markdown) {
         .map(line => line.trim().match(/^\/\/\s*note\s*:\s*(.*)$/i)?.[1]?.trim()).filter(Boolean);
 }
 
+// The shot's kind and its camera direction, without saying the same thing twice:
+// "Talking head" for TALKING HEAD, "Close-up · CLOSE ON THE SERVO" (issue 325)
+function shotSetupText(direction) {
+    const label = typeof shotKindLabel === 'function' ? shotKindLabel(direction) : null;
+    const plain = text => String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!label) return direction || '';
+    return plain(label) === plain(direction) ? label : [label, direction].filter(Boolean).join(' · ');
+}
+
+const CUE_ICONS = { broll: 'bi-camera-reels', on_screen: 'bi-fonts' };
+const CUE_WORDS = { broll: 'B-roll', on_screen: 'On screen' };
+
+// "// B-roll:" and "// On screen:" cues, one line each
+function shotCuesHTML(markdown) {
+    if (typeof shotCues !== 'function') return '';
+    return shotCues(markdown).map(cue => `<p class="shoot-meta"><i class="bi ${CUE_ICONS[cue.kind]}" aria-hidden="true"></i> `
+        + `${CUE_WORDS[cue.kind]}: ${shootText(cue.text)}</p>`).join('');
+}
+
 function shotHTML(shot) {
     const details = shoot.details[shot.id] || {};
     const people = [...(details.cast || [])];
@@ -88,9 +107,10 @@ function shotHTML(shot) {
             </button>
             <div class="shoot-shot-body">
                 <p class="shoot-shot-title"><span class="shoot-number">${shot.number}</span> ${shootText(shot.title)}</p>
-                <p class="shoot-meta">${shootText([shot.camera_direction, formatDuration(shot.duration || 3),
+                <p class="shoot-meta">${shootText([shotSetupText(shot.camera_direction), formatDuration(shot.duration || 3),
                     shot.shot_status === 'edited' ? 'Edited' : ''].filter(Boolean).join(' · '))}</p>
                 ${scriptPreview(shot.markdown_content)}
+                ${shotCuesHTML(shot.markdown_content)}
                 ${shotNotes(shot.markdown_content).map(note => `<p class="shoot-meta"><i class="bi bi-sticky" aria-hidden="true"></i> ${shootText(note)}</p>`).join('')}
                 ${people.length ? `<p class="shoot-meta"><i class="bi bi-person" aria-hidden="true"></i> ${shootText(people.join(', '))}</p>` : ''}
                 ${props.length ? `<p class="shoot-meta"><i class="bi bi-box" aria-hidden="true"></i> ${shootText(props.join(', '))}</p>` : ''}

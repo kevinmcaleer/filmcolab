@@ -163,6 +163,14 @@ alembic history
 - **Changes**:
   - Created `script_templates` (`user_id` FK users ON DELETE CASCADE, `name`, `description`, `markdown` without the title line, `video_format`, `hook_style`, `target_seconds`, `created_at`), indexed on `user_id`. FilmColab's own templates are markdown files in `app/script_templates/`, not rows.
 
+### d4a8e2f6b1c9 - Writing style
+- **Date**: 2026-12-13
+- **Revision ID**: d4a8e2f6b1c9 (revises c7f3a9e5b2d4)
+- **Description**: Film or YouTube words and menus in the script editor (epic #336, issue #325).
+- **Changes**:
+  - Added nullable `storyboards.writing_style` (`film` or `youtube`); NULL means the owner's default.
+  - Added nullable `users.writing_style` (`film` or `youtube`); NULL means it is told from the script: a scene heading starting INT. or EXT. means Film, anything else YouTube.
+
 ## Notes
 
 - All migrations are documented in this directory

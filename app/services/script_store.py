@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
 from app.services.script_parser import (
-    DEFAULT_WORDS_PER_MINUTE, DURATION_COMMENT, NOTE_COMMENT, EditorCard, card_body, card_heading,
+    DEFAULT_WORDS_PER_MINUTE, CUE_COMMENT, DURATION_COMMENT, NOTE_COMMENT, EditorCard, card_body, card_heading,
     is_leading_shot_title, parse_editor_cards,
 )
 
@@ -120,6 +120,7 @@ def kept_comments(block: ScriptBlock) -> List[str]:
         if line.strip().startswith("//")
         and not DURATION_COMMENT.search(line)
         and not NOTE_COMMENT.match(line.strip())
+        and not CUE_COMMENT.match(line.strip())
     ]
 
 

@@ -55,12 +55,19 @@ describe('shot card footer', () => {
         return el;
     }
 
-    test('shows only the duration', () => {
-        const el = card({ title: 'WIDE SHOT', camera_direction: 'WIDE SHOT', duration: 65 });
+    test('shows only the duration when the camera direction names no kind', () => {
+        const el = card({ title: 'PAN LEFT', camera_direction: 'PAN LEFT', duration: 65 });
         const meta = el.querySelector('.shot-card-meta');
         assert.equal(meta.textContent.trim(), '1m 5s');
         assert.ok(meta.querySelector('.bi-clock'));
         assert.equal(meta.querySelector('.bi-camera-video'), null);
+    });
+
+    test('shows the shot kind the ! line names (issue 325)', () => {
+        const el = card({ title: 'Hook', camera_direction: 'TALKING HEAD', duration: 5 });
+        assert.equal(el.querySelector('.shot-kind-badge').textContent, 'Talking head');
+        assert.equal(card({ title: 'Look', camera_direction: 'CLOSE ON THE SERVO', duration: 5 })
+            .querySelector('.shot-kind-badge').textContent, 'Close-up');
     });
 
     test('the title appears once per card', () => {
@@ -167,11 +174,11 @@ describe('shot status', () => {
 });
 
 describe('production notes in the script (issue #209)', () => {
-    test('a // Note: line stays in its shot and takes no time; other comments do not', async () => {
+    test('a // Note: line and a cue stay in their shot and take no time; other comments do not', async () => {
         const { window } = await loadStoryboardPage();
-        const { cards } = window.parseMarkdownToScenes('### A\n// Note: scene level\n\n! WIDE\n## Intro\n// Note: Use the 24mm lens\n// B-roll: desk\nHello.');
+        const { cards } = window.parseMarkdownToScenes('### A\n// Note: scene level\n\n! WIDE\n## Intro\n// Note: Use the 24mm lens\n// B-roll: desk\n// a remark\nHello.');
         const shot = cards.find(c => c.type === 'shot');
-        assert.equal(shot.content, '// Note: Use the 24mm lens\nHello.');
+        assert.equal(shot.content, '// Note: Use the 24mm lens\n// B-roll: desk\nHello.');
         assert.equal(shot.duration, window.calculateDuration('Hello.'));
         assert.ok(!cards.some(c => c.content.includes('scene level')));
     });

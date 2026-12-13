@@ -37,5 +37,6 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{{ url_for('static', path='/js/shot_kinds.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/shoot.js') }}?v={{ app_version }}"></script>
 {% endblock %}

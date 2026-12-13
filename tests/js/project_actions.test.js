@@ -83,7 +83,7 @@ describe('project chooser', () => {
         await form.onsubmit(new window.Event('submit'));
         assert.deepEqual(requests.at(-1), ['PUT', '/api/storyboards/1', {
             title: 'Robot arm build', description: 'Episode 3', video_format: null, series: null, tags: [],
-            target_seconds: null, hook_style: null, target_publish_date: null,
+            target_seconds: null, hook_style: null, target_publish_date: null, writing_style: null,
         }]);
         assert.deepEqual(bootstrap.events.at(-1), ['hide', 'editProjectModal']);
         assert.match(card(doc, 1).querySelector('.project-tile-name').textContent, /Robot arm build/);
