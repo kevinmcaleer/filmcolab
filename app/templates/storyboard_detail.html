@@ -31,26 +31,26 @@
             <i class="bi bi-three-dots"></i>
         </button>
         <ul class="dropdown-menu dropdown-menu-end" id="project-tools-menu">
-            <li><a class="dropdown-item" href="#" onclick="shareStoryboard()"><i class="bi bi-share"></i> Share</a></li>
-            <li><button class="dropdown-item" type="button" id="comments-item" onclick="openSidebarTab('comments')"><i class="bi bi-chat-dots"></i> Comments</button></li>
+            <li><a class="dropdown-item" href="#" data-page-action="shareStoryboard"><i class="bi bi-share"></i> Share</a></li>
+            <li><button class="dropdown-item" type="button" id="comments-item" data-page-action="openSidebarTab" data-page-arg="comments"><i class="bi bi-chat-dots"></i> Comments</button></li>
             <li><a class="dropdown-item" href="" id="teleprompter-link" target="_blank"><i class="bi bi-tv"></i> Teleprompter</a></li>
             <li><a class="dropdown-item" href="" id="documents-link"><i class="bi bi-journal-text"></i> Documents</a></li>
             <li><a class="dropdown-item" href="" id="slides-link"><i class="bi bi-easel"></i> Slides</a></li>
             <li><hr class="dropdown-divider"></li>
-            <li><button class="dropdown-item" type="button" id="script-pdf-item" onclick="openSidebarTab('script')"><i class="bi bi-file-pdf"></i> Script as a PDF</button></li>
-            <li><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Export to Final Cut Pro</a></li>
-            <li><button class="dropdown-item" type="button" id="slides-keynote-item" onclick="downloadProjectSlides()"><i class="bi bi-easel"></i> Slides for Keynote</button></li>
-            <li><a class="dropdown-item" href="#" onclick="exportJSON()"><i class="bi bi-filetype-json"></i> Export to JSON</a></li>
-            <li><a class="dropdown-item" href="#" onclick="exportMarkdown()"><i class="bi bi-markdown"></i> Export the script (.md)</a></li>
-            <li><button class="dropdown-item" type="button" id="download-notes-item" onclick="downloadNotesFolder()" title="A zip of markdown notes, as an Obsidian production folder"><i class="bi bi-file-earmark-zip"></i> Download as notes</button></li>
-            <li><button class="dropdown-item editor-only" type="button" id="import-script-item" data-version="{{ app_version }}" onclick="importScript()"><i class="bi bi-file-earmark-arrow-up"></i> Import a script</button></li>
+            <li><button class="dropdown-item" type="button" id="script-pdf-item" data-page-action="openSidebarTab" data-page-arg="script"><i class="bi bi-file-pdf"></i> Script as a PDF</button></li>
+            <li><a class="dropdown-item" href="#" data-page-action="exportFCPXML"><i class="bi bi-film"></i> Export to Final Cut Pro</a></li>
+            <li><button class="dropdown-item" type="button" id="slides-keynote-item" data-page-action="downloadProjectSlides"><i class="bi bi-easel"></i> Slides for Keynote</button></li>
+            <li><a class="dropdown-item" href="#" data-page-action="exportJSON"><i class="bi bi-filetype-json"></i> Export to JSON</a></li>
+            <li><a class="dropdown-item" href="#" data-page-action="exportMarkdown"><i class="bi bi-markdown"></i> Export the script (.md)</a></li>
+            <li><button class="dropdown-item" type="button" id="download-notes-item" data-page-action="downloadNotesFolder" title="A zip of markdown notes, as an Obsidian production folder"><i class="bi bi-file-earmark-zip"></i> Download as notes</button></li>
+            <li><button class="dropdown-item editor-only" type="button" id="import-script-item" data-version="{{ app_version }}" data-page-action="importScript"><i class="bi bi-file-earmark-arrow-up"></i> Import a script</button></li>
             <li><hr class="dropdown-divider editor-only"></li>
-            <li><button class="dropdown-item editor-only script-history-button" type="button" id="script-undo" disabled onclick="scriptHistory('undo')"><i class="bi bi-arrow-counterclockwise"></i> Undo in the script</button></li>
-            <li><button class="dropdown-item editor-only script-history-button" type="button" id="script-redo" disabled onclick="scriptHistory('redo')"><i class="bi bi-arrow-clockwise"></i> Redo in the script</button></li>
+            <li><button class="dropdown-item editor-only script-history-button" type="button" id="script-undo" disabled data-page-action="scriptHistory" data-page-arg="undo"><i class="bi bi-arrow-counterclockwise"></i> Undo in the script</button></li>
+            <li><button class="dropdown-item editor-only script-history-button" type="button" id="script-redo" disabled data-page-action="scriptHistory" data-page-arg="redo"><i class="bi bi-arrow-clockwise"></i> Redo in the script</button></li>
             <li><hr class="dropdown-divider owner-only"></li>
-            <li><a class="dropdown-item owner-only" href="#" id="edit-project-item" onclick="editStoryboard()"><i class="bi bi-pencil"></i> Edit details</a></li>
-            <li><a class="dropdown-item owner-only" href="#" id="archive-project-item" onclick="toggleArchiveStoryboard()"><i class="bi bi-archive"></i> <span>Archive</span></a></li>
-            <li><a class="dropdown-item text-danger owner-only" href="#" id="delete-project-item" onclick="deleteStoryboard()"><i class="bi bi-trash"></i> Delete</a></li>
+            <li><a class="dropdown-item owner-only" href="#" id="edit-project-item" data-page-action="editStoryboard"><i class="bi bi-pencil"></i> Edit details</a></li>
+            <li><a class="dropdown-item owner-only" href="#" id="archive-project-item" data-page-action="toggleArchiveStoryboard"><i class="bi bi-archive"></i> <span>Archive</span></a></li>
+            <li><a class="dropdown-item text-danger owner-only" href="#" id="delete-project-item" data-page-action="deleteStoryboard"><i class="bi bi-trash"></i> Delete</a></li>
         </ul>
     </div>
 </div>
@@ -100,7 +100,7 @@
             <button type="button" id="tag-categories-button" class="btn btn-light status-bar-tool" aria-haspopup="dialog" aria-expanded="false" title="Show, hide and add categories for tagged things" hidden><i class="bi bi-sliders" aria-hidden="true"></i> Categories</button>
             <button type="button" id="tags-toggle" class="btn btn-light status-bar-tool tags-toggle" aria-pressed="true" title="Show or hide the tints on tagged words" hidden><i class="bi bi-tag" aria-hidden="true"></i> Tags</button>
             <span class="status-bar-tools">
-                <button class="btn btn-light status-bar-tool script-history-button" type="button" onclick="openScriptVersions()" title="Script history" aria-label="Script history"><i class="bi bi-clock-history"></i></button>
+                <button class="btn btn-light status-bar-tool script-history-button" type="button" data-page-action="openScriptVersions" title="Script history" aria-label="Script history"><i class="bi bi-clock-history"></i></button>
                 <span class="dropup">
                     <button class="btn btn-light status-bar-tool" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="How to write the script" aria-label="How to write the script"><i class="bi bi-question-circle"></i></button>
                     <div class="dropdown-menu dropdown-menu-end script-help">
@@ -124,7 +124,7 @@
             </span>
             <button type="button" id="status-bar-action" class="btn btn-light status-bar-action" hidden>Make scenes from headings</button>
             <!-- Storyboard view: the script is folded to this line -->
-            <button type="button" class="btn btn-light script-unfold" id="script-unfold" onclick="showProjectView('script', { focus: true })">Show the script <i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+            <button type="button" class="btn btn-light script-unfold" id="script-unfold" data-page-action="openScriptView">Show the script <i class="bi bi-chevron-down" aria-hidden="true"></i></button>
         </div>
         <!-- The timeline: a thin rail with each section to scale. It grows into a
              labelled band when pointed at, focused or, on a touch screen, tapped. -->
@@ -141,20 +141,20 @@
 
     <!-- The storyboard is a pull-up sheet under the script, and this is its bar (#233) -->
     <div class="sheet-bar" id="sheet-bar">
-        <button type="button" class="sheet-grip" id="sheet-grip" role="slider" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="78" aria-valuenow="45" onclick="stepSheet()" title="Drag to resize, or press to step between the filmstrip, half and full" aria-label="Resize the storyboard sheet">
+        <button type="button" class="sheet-grip" id="sheet-grip" role="slider" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="78" aria-valuenow="45" data-page-action="stepSheet" title="Drag to resize, or press to step between the filmstrip, half and full" aria-label="Resize the storyboard sheet">
             <span aria-hidden="true"></span>
         </button>
         <div class="sheet-tabs" id="sheet-tabs" role="tablist" aria-label="Shots and panels">
-            <button type="button" class="sheet-tab" role="tab" id="sheet-tab-storyboard" data-tab="storyboard" aria-controls="cards-pane" aria-selected="true" onclick="showSheetTab('storyboard')"><i class="bi bi-grid-3x2-gap" aria-hidden="true"></i><span class="sheet-tab-label">Shots</span></button>
+            <button type="button" class="sheet-tab" role="tab" id="sheet-tab-storyboard" data-tab="storyboard" aria-controls="cards-pane" aria-selected="true" data-page-action="showSheetTab" data-page-arg="storyboard"><i class="bi bi-grid-3x2-gap" aria-hidden="true"></i><span class="sheet-tab-label">Shots</span></button>
             {# Lists and Notes always have a tab. The others show when the project calls for them, or while they are open (issue 374, sidebar.js) #}
-            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-characters" data-tab="characters" aria-controls="characters-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('characters')"><i class="bi bi-people" aria-hidden="true"></i><span class="sheet-tab-label" data-youtube-text="Presenters">Characters</span></button>
-            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-lists" data-tab="lists" aria-controls="lists-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('lists')"><i class="bi bi-list-check" aria-hidden="true"></i><span class="sheet-tab-label">Lists</span></button>
-            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-notes" data-tab="notes" aria-controls="notes-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('notes')"><i class="bi bi-journal-text" aria-hidden="true"></i><span class="sheet-tab-label">Notes</span></button>
-            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-script" data-tab="script" aria-controls="script-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('script')"><i class="bi bi-file-pdf" aria-hidden="true"></i><span class="sheet-tab-label">PDF</span></button>
-            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-comments" data-tab="comments" aria-controls="comments-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('comments')" hidden><i class="bi bi-chat-dots" aria-hidden="true"></i><span class="sheet-tab-label">Comments</span><span class="sheet-tab-count" id="sheet-comments-count" hidden></span></button>
-            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-checks" data-tab="checks" aria-controls="checks-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('checks')" hidden><i class="bi bi-clipboard-check" aria-hidden="true"></i><span class="sheet-tab-label">Checks</span><span class="sheet-tab-count" id="sheet-checks-count" hidden></span></button>
+            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-characters" data-tab="characters" aria-controls="characters-pane" aria-selected="false" tabindex="-1" data-page-action="showSheetTab" data-page-arg="characters"><i class="bi bi-people" aria-hidden="true"></i><span class="sheet-tab-label" data-youtube-text="Presenters">Characters</span></button>
+            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-lists" data-tab="lists" aria-controls="lists-pane" aria-selected="false" tabindex="-1" data-page-action="showSheetTab" data-page-arg="lists"><i class="bi bi-list-check" aria-hidden="true"></i><span class="sheet-tab-label">Lists</span></button>
+            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-notes" data-tab="notes" aria-controls="notes-pane" aria-selected="false" tabindex="-1" data-page-action="showSheetTab" data-page-arg="notes"><i class="bi bi-journal-text" aria-hidden="true"></i><span class="sheet-tab-label">Notes</span></button>
+            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-script" data-tab="script" aria-controls="script-pane" aria-selected="false" tabindex="-1" data-page-action="showSheetTab" data-page-arg="script"><i class="bi bi-file-pdf" aria-hidden="true"></i><span class="sheet-tab-label">PDF</span></button>
+            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-comments" data-tab="comments" aria-controls="comments-pane" aria-selected="false" tabindex="-1" data-page-action="showSheetTab" data-page-arg="comments" hidden><i class="bi bi-chat-dots" aria-hidden="true"></i><span class="sheet-tab-label">Comments</span><span class="sheet-tab-count" id="sheet-comments-count" hidden></span></button>
+            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-checks" data-tab="checks" aria-controls="checks-pane" aria-selected="false" tabindex="-1" data-page-action="showSheetTab" data-page-arg="checks" hidden><i class="bi bi-clipboard-check" aria-hidden="true"></i><span class="sheet-tab-label">Checks</span><span class="sheet-tab-count" id="sheet-checks-count" hidden></span></button>
         </div>
-        <button type="button" class="btn btn-light sheet-action sheet-add-scene editor-only" onclick="raiseSheetIfFolded(); addSceneFromButton()" title="Add scene" aria-label="Add scene" data-youtube-title="Add section"><i class="bi bi-plus-lg"></i><span class="sheet-add-label" data-youtube-text=" Add section"> Add scene</span></button>
+        <button type="button" class="btn btn-light sheet-action sheet-add-scene editor-only" data-page-action="addSceneFromSheet" title="Add scene" aria-label="Add scene" data-youtube-title="Add section"><i class="bi bi-plus-lg"></i><span class="sheet-add-label" data-youtube-text=" Add section"> Add scene</span></button>
     </div>
 
     <!-- Folded, the storyboard is one row of the shots' pictures (issue 372) -->
@@ -164,7 +164,7 @@
     <div class="cards-pane" id="cards-pane" role="tabpanel" aria-labelledby="sheet-tab-storyboard">
         <div class="editor-header">
             <h2 class="panel-title">Storyboard</h2>
-            <button class="btn btn-primary editor-only" onclick="addSceneFromButton()">
+            <button class="btn btn-primary editor-only" data-page-action="addSceneFromButton">
                 <i class="bi bi-plus-lg"></i> <span data-youtube-text="Add section">Add scene</span>
             </button>
         </div>
@@ -182,7 +182,7 @@
         <div id="cards-empty" class="text-center my-5" hidden>
             <i class="bi bi-grid empty-icon" aria-hidden="true"></i>
             <p class="text-muted mt-3">No shots yet. Each ### heading in the script becomes a section with its shots, or add one here.</p>
-            <button class="btn btn-light editor-only" onclick="addSceneFromButton()">
+            <button class="btn btn-light editor-only" data-page-action="addSceneFromButton">
                 <i class="bi bi-plus-lg"></i> <span data-youtube-text="Add section">Add scene</span>
             </button>
         </div>
@@ -195,7 +195,7 @@
             <section class="sidebar-tab-panel" id="characters-pane" role="tabpanel" aria-labelledby="sidebar-tab-characters" hidden>
                 <div class="editor-header">
                     <h2 class="panel-title" data-youtube-text="Presenters">Characters</h2>
-                    <button class="btn btn-light editor-only" onclick="showAddCharacterForm()">
+                    <button class="btn btn-light editor-only" data-page-action="showAddCharacterForm">
                         <i class="bi bi-plus-lg" aria-hidden="true"></i> <span data-youtube-text="Add presenter">Add character</span>
                     </button>
                 </div>
@@ -211,7 +211,7 @@
                         </div>
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary">Save</button>
-                            <button type="button" class="btn btn-light" onclick="hideAddCharacterForm()">Cancel</button>
+                            <button type="button" class="btn btn-light" data-page-action="hideAddCharacterForm">Cancel</button>
                         </div>
                     </form>
                 </div>
@@ -236,13 +236,13 @@
                     <h2 class="panel-title">Script PDF</h2>
                     <div class="d-flex gap-1">
                         <div class="btn-group" role="group" aria-label="Script layout">
-                            <button type="button" class="btn btn-light" id="script-layout-screenplay" aria-pressed="false" onclick="setScriptLayout('screenplay')">Screenplay</button>
-                            <button type="button" class="btn btn-light" id="script-layout-av" aria-pressed="false" title="What is seen beside what is said" onclick="setScriptLayout('av')">Two-column</button>
+                            <button type="button" class="btn btn-light" id="script-layout-screenplay" aria-pressed="false" data-page-action="setScriptLayout" data-page-arg="screenplay">Screenplay</button>
+                            <button type="button" class="btn btn-light" id="script-layout-av" aria-pressed="false" title="What is seen beside what is said" data-page-action="setScriptLayout" data-page-arg="av">Two-column</button>
                         </div>
-                        <button class="btn btn-light" onclick="renderScript()" id="render-script-btn">
+                        <button class="btn btn-light" data-page-action="renderScript" id="render-script-btn">
                             <i class="bi bi-arrow-clockwise"></i> Render
                         </button>
-                        <button class="btn btn-light" onclick="downloadScript()" id="download-script-btn" title="Download the script" aria-label="Download the script" disabled>
+                        <button class="btn btn-light" data-page-action="downloadScript" id="download-script-btn" title="Download the script" aria-label="Download the script" disabled>
                             <i class="bi bi-download"></i>
                         </button>
                     </div>
@@ -269,7 +269,7 @@
                 <div class="editor-header">
                     <h2 class="panel-title">Production lists</h2>
                     <div class="d-flex gap-1">
-                        <button class="btn btn-light" onclick="downloadCurrentList()" id="download-list-btn" disabled>
+                        <button class="btn btn-light" data-page-action="downloadCurrentList" id="download-list-btn" disabled>
                             <i class="bi bi-download"></i> CSV
                         </button>
                     </div>
@@ -461,7 +461,7 @@
                             <div class="card-thumbnail-preview thumbnail-editor">
                                 <div id="card-thumbnail-preview" class="thumbnail-preview-picture"></div>
                                 <button type="button" id="thumbnail-edit-btn" class="btn btn-light thumbnail-edit-btn"
-                                        onclick="openThumbnailPanel()" aria-controls="thumbnail-panel" aria-expanded="false">
+                                        data-page-action="openThumbnailPanel" aria-controls="thumbnail-panel" aria-expanded="false">
                                     <i class="bi bi-sliders"></i> Edit
                                 </button>
                             </div>
@@ -478,7 +478,7 @@
                 <aside id="thumbnail-panel" class="thumbnail-panel" aria-hidden="true" aria-labelledby="thumbnail-panel-title">
                     <div class="thumbnail-panel-header">
                         <h6 id="thumbnail-panel-title" class="mb-0">Thumbnail</h6>
-                        <button type="button" class="btn-close" aria-label="Close thumbnail editor" onclick="closeThumbnailPanel()"></button>
+                        <button type="button" class="btn-close" aria-label="Close thumbnail editor" data-page-action="closeThumbnailPanel"></button>
                     </div>
                     <div class="thumbnail-panel-preview card-thumbnail-preview">
                         <div id="thumbnail-panel-preview" class="thumbnail-preview-picture"></div>
@@ -486,12 +486,12 @@
                     <input type="file" id="thumbnail-picture-input" class="visually-hidden" accept="image/*" tabindex="-1" aria-label="Choose a picture for this shot">
                     <div id="thumbnail-controls" class="thumbnail-panel-body"></div>
                     <div class="thumbnail-panel-footer">
-                        <button type="button" class="btn btn-light" onclick="resetThumbnail()">Reset to automatic</button>
+                        <button type="button" class="btn btn-light" data-page-action="resetThumbnail">Reset to automatic</button>
                     </div>
                 </aside>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                    <button type="button" class="btn btn-danger" id="delete-card-btn" onclick="deleteCard()" hidden>Delete</button>
+                    <button type="button" class="btn btn-danger" id="delete-card-btn" data-page-action="deleteCard" hidden>Delete</button>
                     <button type="submit" class="btn btn-primary">Save</button>
                 </div>
             </form>
@@ -532,14 +532,14 @@
                             <select class="form-select" id="merge-character-into" aria-describedby="merge-character-help">
                                 <option value="">Choose who this is…</option>
                             </select>
-                            <button type="button" class="btn btn-light" onclick="mergeCharacter()">Merge</button>
+                            <button type="button" class="btn btn-light" data-page-action="mergeCharacter">Merge</button>
                         </div>
                         <div class="form-text" id="merge-character-help">For two names for the same person: both names then count as one, in every shot.</div>
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                    <button type="button" class="btn btn-danger" onclick="deleteCharacter()">Delete</button>
+                    <button type="button" class="btn btn-danger" data-page-action="deleteCharacter">Delete</button>
                     <button type="submit" class="btn btn-primary">Save</button>
                 </div>
             </form>
@@ -567,7 +567,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
-                <button type="button" class="btn btn-primary" id="restore-script-version" onclick="restoreScriptVersion()" disabled>Restore this version</button>
+                <button type="button" class="btn btn-primary" id="restore-script-version" data-page-action="restoreScriptVersion" disabled>Restore this version</button>
             </div>
         </div>
     </div>

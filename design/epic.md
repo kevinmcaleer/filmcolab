@@ -3880,3 +3880,11 @@ Each finding from the review, fixed or declined:
 7. **Token in WebSocket URLs**: moved to issue #94 with the refresh-token work.
 8. **Headers**: `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` on every response (`app/services/security_headers.py`). A Content-Security-Policy is declined until the inline `onclick` handlers move into the scripts (#68).
 9. **Changing your email** marks the account unverified and sends a new verification link.
+
+## Splitting the project page's script (issue #68, epic #56)
+
+- `storyboard_detail.js` is built from eleven parts in `app/static/js/storyboard/` by `scripts/build_storyboard_js.py`; a test fails when the built file is stale. One file still reaches the browser, so the speed budget's request count is unchanged.
+- ES modules were not used: they would add a request per part, and the parts share globals with the other page scripts.
+- The template's 41 inline `onclick` handlers are now `data-page-action` attributes with one delegated listener. The cards, filmstrip and comments that the script draws still use inline handlers; moving those is the next step before a Content-Security-Policy.
+- The bulk card-sync endpoint is no longer needed: since epic #303 the script is saved as one `PUT` of its markdown and the server parses it.
+- `innerHTML` audit: every user-written field goes through `escapeHtml`; a character's initials did not and now do. Lists come from the server already escaped.

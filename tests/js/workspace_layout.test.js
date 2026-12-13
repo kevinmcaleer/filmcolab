@@ -28,8 +28,8 @@ describe('the top bar carries the project', () => {
         assert.doesNotMatch(tools, /id="cuts-link"/);
         // One menu: no row of tool buttons in the bar (issue 371)
         assert.equal(tools.match(/class="btn /g).length, 1);
-        assert.match(tools, /shareStoryboard\(\)/);
-        assert.match(tools, /exportFCPXML\(\)/);
+        assert.match(tools, /data-page-action="shareStoryboard"/);
+        assert.match(tools, /data-page-action="exportFCPXML"/);
     });
 
     test('live status is a dot and a word, not a badge', async () => {
