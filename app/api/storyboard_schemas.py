@@ -241,6 +241,8 @@ class StoryboardResponse(StoryboardBase):
     edited_at: Optional[datetime] = None
     # The project's main published video, for the tile (only the list fills it in)
     main_video: Optional[TileVideo] = None
+    # The working title from the creative direction, when set (issue #455; only the list fills it in)
+    working_title: Optional[str] = None
     # Shots filmed (filmed or edited) and shots edited, for progress (only the list fills these in)
     shots_filmed: Optional[int] = None
     shots_edited: Optional[int] = None
@@ -254,6 +256,11 @@ class StoryboardResponse(StoryboardBase):
     # Workflow steps finished and shown (issue #198; only the list fills these in)
     steps_done: Optional[int] = None
     steps_total: Optional[int] = None
+    # Schedule (issue #459): the embargo, and the due date of the stage it is in and whether that has passed
+    embargo_until: Optional[datetime] = None
+    embargo_note: Optional[str] = None
+    stage_due: Optional[date] = None
+    stage_late: bool = False
 
     class Config:
         from_attributes = True

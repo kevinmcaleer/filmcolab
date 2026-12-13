@@ -71,9 +71,15 @@ function nextStepHref(bar, step) {
     return stageBarHref(bar, STAGE_BAR_PAGES[step.stage] || '/workflow');
 }
 
-// "1 of 6" beside Shoot while shots are still to film; "3 left" beside Edit (issue 436)
+// "1 of 6" beside Shoot while shots are still to film; "3 left" beside Edit
+// (issue 436); review notes and fact checks to deal with beside Script, and
+// Held beside Publish (issue #457)
 function stageCount(stage, list) {
-    if (stage === 'edit') return list.edit_left ? `${list.edit_left} left` : '';
+    if (stage === 'edit' && list.edit_left) return `${list.edit_left} left`;
+    if (stage === 'script' && list.findings_open) return `${list.findings_open} to check`;
+    if (stage === 'publish' && list.publish_held) return 'Held';
+    if (stage === 'publish' && list.requirements_missing) return `${list.requirements_missing} missing`;
+    if (list.late_stage === stage) return 'Late';
     if (stage !== 'shoot' || !list.shots_total) return '';
     return `${list.shots_filmed} of ${list.shots_total}`;
 }
@@ -133,6 +139,10 @@ function renderStageBar(bar, list) {
         link.dataset.label = label;
         if (done) link.classList.add('done');
         if (key === current) link.setAttribute('aria-current', 'step');
+        // Its due date from the schedule (issue #459)
+        const due = (list.stage_dues || {})[key];
+        if (due && !done) link.title = `${label} due ${formatDate(`${due}T00:00:00`)}`;
+        if (list.late_stage === key) link.classList.add('late');
         if (done) {
             const tick = document.createElement('i');
             tick.className = 'bi bi-check2';

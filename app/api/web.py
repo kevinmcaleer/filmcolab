@@ -209,6 +209,12 @@ async def workflow(request: Request):
     return templates.TemplateResponse(request, "workflow.html", {"user": None})
 
 
+@router.get("/calendar", response_class=HTMLResponse)
+async def calendar_page(request: Request):
+    """The content calendar: projects on their publish dates, by month or as a list (issue #459)."""
+    return templates.TemplateResponse(request, "calendar.html", {"user": None})
+
+
 @router.get("/performance", response_class=HTMLResponse)
 async def performance_page(request: Request):
     """The performance dashboard: published videos compared by format, length and hook."""
@@ -225,3 +231,15 @@ async def shoot(request: Request, storyboard_id: int):
 async def workflow_map(request: Request, storyboard_id: int):
     """One project's workflow map: every step, by stage, with who did it and what it produced."""
     return templates.TemplateResponse(request, "workflow_map.html", {"user": None, "storyboard_id": storyboard_id, "stage_page": "map"})
+
+
+@router.get("/storyboards/{storyboard_id}/documents", response_class=HTMLResponse)
+async def project_documents(request: Request, storyboard_id: int):
+    """The project's documents: brief, research, outline and the rest, each opened beside the list."""
+    return templates.TemplateResponse(request, "project_documents.html", {"user": None, "storyboard_id": storyboard_id, "stage_page": "documents"})
+
+
+@router.get("/ideas", response_class=HTMLResponse)
+async def ideas_page(request: Request):
+    """Your ideas bank: ideas that are not projects yet, rated and ranked."""
+    return templates.TemplateResponse(request, "ideas.html", {"user": None})

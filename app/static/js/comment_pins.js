@@ -239,9 +239,14 @@ function markedLineHtml(line, lineStart, marks) {
         const tag = covering.find(m => m.tag);
         const tinted = tag ? `<span class="script-tag script-tag-${typeof tagClass === 'function' ? tagClass(tag.tag) : tag.tag}">${text}</span>` : text;
         const mark = covering.filter(m => !m.tag).sort((x, y) => (x.to - x.from) - (y.to - y.from))[0];
-        html += mark
-            ? `<mark class="comment-mark${mark.active ? ' active' : ''}" data-comment-id="${mark.id}">${tinted}</mark>`
-            : tinted;
+        if (mark && mark.finding) {
+            // A review note or fact check (issue #457), in its own colour
+            html += `<mark class="finding-mark finding-${mark.level}${mark.active ? ' active' : ''}" data-finding-id="${mark.id}">${tinted}</mark>`;
+        } else {
+            html += mark
+                ? `<mark class="comment-mark${mark.active ? ' active' : ''}" data-comment-id="${mark.id}">${tinted}</mark>`
+                : tinted;
+        }
     }
     return html;
 }

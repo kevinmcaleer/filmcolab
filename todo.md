@@ -242,6 +242,18 @@
 
 
 - [ ] #434, #435, #438, #439, #440, #441, #442, #443
+## Epic #464: Run a video from idea to distribution in FilmColab
+- [x] #454 Project documents: brief, research, outline and the rest as notes on the project
+- [x] #455 Creative direction and a decision log on each project
+- [x] #463 MCP tools for ideas, documents and creative direction
+- [x] #453 Ideas bank: keep, rate and rank ideas that are not projects yet
+- [x] #461 Import ideas and production folders from Obsidian
+- [x] #457 Review and fact-check findings on the script lines, with the verdict
+- [x] #458 Blog post and newsletter in the publish pack, with sponsor checks
+- [x] #459 Content calendar and a production schedule template
+- [ ] #456 Quick notes while building and filming
+- [ ] #460 An optional Build stage for maker videos
+- [ ] #462 Download a project as a folder of markdown notes
 ## Epic #56: Card order and positions
 - [x] #59 Card positions are scene-scoped on every write (delete, reorder, insert, move, update)
 - [ ] #59 item 6: card limit counts against the owner's plan, not the editor's (left for the collaborator work)

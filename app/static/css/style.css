@@ -304,9 +304,41 @@ main {
     font-size: inherit;
 }
 
-#quick-switcher-button {
+#quick-switcher-button,
+#quick-idea-button {
     border: 0;
     background: transparent;
+}
+
+/* Quick idea (issue #453): one line from the top bar */
+.quick-idea {
+    width: min(22rem, 90vw);
+    padding: var(--fc-space-3);
+}
+
+/* On a phone the box spans the screen under the bar, and Ideas is reached from it */
+@media (max-width: 575.98px) {
+    #nav-ideas {
+        display: none;
+    }
+
+    .navbar .navbar-nav .quick-idea.show {
+        position: fixed;
+        top: var(--fc-bar-height);
+        right: var(--fc-space-3);
+        left: var(--fc-space-3);
+        width: auto;
+    }
+}
+
+.quick-idea .form-label {
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.quick-idea-hint {
+    margin: var(--fc-space-2) 0 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
 }
 
 @media (max-width: 575.98px) {

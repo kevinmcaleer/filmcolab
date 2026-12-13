@@ -22,6 +22,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     // The teleprompter, in the tools menu
     const teleprompterLink = document.getElementById('teleprompter-link');
     if (teleprompterLink) teleprompterLink.href = `/storyboards/${storyboardId}/teleprompter`;
+    // The brief, research and the rest of the video's notes (issue #454)
+    const documentsLink = document.getElementById('documents-link');
+    if (documentsLink) documentsLink.href = `/storyboards/${storyboardId}/documents`;
     // On this page the brand leads back to the list of projects
     document.querySelector('.navbar-brand')?.setAttribute('href', '/storyboards');
     restoreProjectView();
@@ -1782,9 +1785,11 @@ function updateHighlight() {
     const highlight = document.getElementById('markdown-highlight');
     if (!editor || !highlight) return;
     trackCommentAnchors(editor.value);
-    // Comment pins, and the tints on tagged words (issue #361, script_tags.js)
+    // Comment pins, the tints on tagged words (issue #361, script_tags.js) and
+    // review notes and fact checks (issue #457)
     const tagMarksNow = typeof scriptTagMarks === 'function' ? scriptTagMarks(editor.value) : [];
-    highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow]);
+    const findings = typeof scriptFindingMarks === 'function' ? scriptFindingMarks(editor.value) : [];
+    highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow, ...findings]);
     if (typeof renderTagLegend === 'function') renderTagLegend();
     updateEditorCueLine();
 }
