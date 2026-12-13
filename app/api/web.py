@@ -90,6 +90,12 @@ async def storyboard_detail(request: Request, storyboard_id: int):
     return templates.TemplateResponse(request, "storyboard_detail.html", {"user": None, "storyboard_id": storyboard_id, "stage_page": "project"})
 
 
+@router.get("/welcome", response_class=HTMLResponse)
+async def welcome(request: Request):
+    """A new account's first screen: one question, then the script (issue #320)."""
+    return templates.TemplateResponse(request, "welcome.html", {"user": None})
+
+
 @router.get("/profile", response_class=HTMLResponse)
 async def profile(request: Request):
     """User profile page."""

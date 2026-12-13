@@ -58,32 +58,36 @@ function planCountText(plan) {
     return `${plan.storyboard_count} of ${plan.storyboard_limit} ${planName}`;
 }
 
-// Show how much of the plan is used. At the limit New project is switched off
-// and a notice beside it says why, with a link to upgrade.
+// Show how much of the plan is used as a quiet count. At the limit, New
+// project says why it can't start one when it is pressed, with a link to
+// upgrade, rather than greeting a first project with "you have run out" (#320).
+let planIsFull = false;
 function updatePlanInfo(plan) {
     const countEl = document.getElementById('plan-count');
-    const newBtn = document.getElementById('new-storyboard-btn');
     const noticeEl = document.getElementById('plan-limit-message');
     if (!countEl) return;
 
     countEl.textContent = planCountText(plan);
     countEl.hidden = false;
 
-    const full = !plan.can_create;
-    noticeEl.hidden = !full;
-    newBtn.classList.toggle('disabled', full);
-    if (full) {
-        document.getElementById('plan-limit-text').textContent =
-            `You have used every project on your plan. ${plan.upgrade_message || ''}`.trim();
-        newBtn.setAttribute('aria-disabled', 'true');
-        newBtn.setAttribute('aria-describedby', 'plan-limit-message');
-        newBtn.setAttribute('tabindex', '-1');
-    } else {
-        newBtn.removeAttribute('aria-disabled');
-        newBtn.removeAttribute('aria-describedby');
-        newBtn.removeAttribute('tabindex');
-    }
+    planIsFull = !plan.can_create;
+    document.getElementById('plan-limit-text').textContent =
+        `You have used every project on your plan. ${plan.upgrade_message || ''}`.trim();
+    if (!planIsFull) noticeEl.hidden = true;
 }
+
+// New project at the limit shows the notice instead of the dialog
+function showPlanLimit() {
+    const noticeEl = document.getElementById('plan-limit-message');
+    noticeEl.hidden = false;
+    noticeEl.querySelector('a')?.focus();
+}
+
+document.getElementById('new-storyboard-btn')?.addEventListener('click', (event) => {
+    if (!planIsFull) return;
+    event.preventDefault();
+    showPlanLimit();
+});
 
 // The scene colours repeat after eight scenes, as they do on the timeline
 const SCENE_COLOURS = 8;
@@ -255,29 +259,35 @@ document.getElementById('create-storyboard-form')?.addEventListener('submit', as
         });
         
         
-        // Close modal
-        const modal = bootstrap.Modal.getInstance(document.getElementById('createStoryboardModal'));
-        modal.hide();
-        
-        // Redirect to new storyboard
-        setTimeout(() => {
-            window.location.href = `/storyboards/${newStoryboard.id}`;
-        }, 500);
-        
+        // Straight into the new project's script (#320)
+        openingNewProject = true;
+        window.location.href = `/storyboards/${newStoryboard.id}?start=1`;
+
     } catch (error) {
         console.error('Failed to create storyboard:', error);
+        if (planIsFull) {
+            bootstrap.Modal.getInstance(document.getElementById('createStoryboardModal'))?.hide();
+            showPlanLimit();
+            return;
+        }
         showFlashMessage("Couldn't create the project. Check your connection and try again.", 'danger');
     }
+});
+
+// The Title field has focus as the dialog opens, so typing names the project
+let openingNewProject = false;
+document.getElementById('createStoryboardModal')?.addEventListener('shown.bs.modal', () => {
+    document.getElementById('storyboard-title').focus();
 });
 
 // Handle /storyboards/new route
 if (window.location.pathname === '/storyboards/new') {
     const modal = new bootstrap.Modal(document.getElementById('createStoryboardModal'));
     modal.show();
-    
-    // Redirect to /storyboards when modal is closed
+
+    // Back to /storyboards when the dialog is closed without making a project
     document.getElementById('createStoryboardModal').addEventListener('hidden.bs.modal', () => {
-        window.location.href = '/storyboards';
+        if (!openingNewProject && !planIsFull) window.location.href = '/storyboards';
     });
 }
 

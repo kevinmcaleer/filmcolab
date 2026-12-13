@@ -14,6 +14,21 @@ film productions.
 - Share with collaborators as editors or viewers (see *Sharing* below)
 - Real-time collaborative editing via WebSockets
 
+Getting started
+~~~~~~~~~~~~~~~
+
+Creating an account signs you in straight away (the register response carries
+the same token as logging in) and asks one question, "What's your next
+video about?", at ``/welcome``. **Start writing** makes the project and opens
+it with the cursor in the script. An account that already has a project skips
+the question; an invitation link (``?next=``) is followed instead.
+
+**New project** on the Projects page opens with the Title field focused, and
+Enter makes the project and opens it. When the plan has no room for another
+project the count says so quietly ("1 of 1 on the Free plan"), and the
+"You have used every project on your plan" notice with its Upgrade link shows
+when you press New project.
+
 Project chooser
 ~~~~~~~~~~~~~~~
 
@@ -240,6 +255,15 @@ The editor supports syntax highlighting and real-time sync between the markdown
 source and the visual card view. If a scene heading is followed straight by
 dialogue or action, the editor adds a ``! SHOT`` marker after the heading for
 you, both when you paste a script and as you type.
+
+The line under the script shows how many words it has, how long they take to
+say against the project's target length ("2m 45s of your 8m target", or "1m
+10s over"), the time of the shot the cursor is in or of the words you have
+selected, and whether the script is saved: Saved, Saving…, "Not saved,
+retrying" after a failed save (tried again three times), or "Offline, kept on
+this device". Timings use the project owner's reading speed, set on the
+Profile page in words a minute (150 until they set it); shot lengths on cards,
+the timeline and the shoot list follow it once the script next saves.
 
 Typing ``/`` at the start of a line (or after a space) opens a menu of script
 elements: scene heading, shot, shot title, transition, action, dialogue,

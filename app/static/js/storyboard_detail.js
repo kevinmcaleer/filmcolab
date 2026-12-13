@@ -53,6 +53,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     loadComments();
     // The workflow map and the stage bar on other pages link here with a place
     if (window.location.hash) openProjectPlace(window.location.hash);
+    startWritingIfNew();
 });
 
 // A place on this page from the stage bar (issue 331): the script, the
@@ -76,11 +77,30 @@ function openProjectPlace(hash) {
     history.replaceState(null, '', window.location.pathname + window.location.search);
 }
 
+// A project just made (?start=1, issue #320) opens with the cursor at the end
+// of its script, ready to type
+function startWritingIfNew() {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('start')) return;
+    params.delete('start');
+    const query = params.toString();
+    history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : '') + window.location.hash);
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || isViewOnlyProject(storyboard)) return;
+    editor.focus();
+    editor.setSelectionRange(editor.value.length, editor.value.length);
+}
+
 // Load storyboard details
 async function loadStoryboard() {
     try {
         storyboard = await apiRequest(`/api/storyboards/${storyboardId}`);
         document.getElementById('storyboard-title').textContent = storyboard.title;
+        // Timings use the owner's reading speed; redraw if it isn't the usual one
+        const speedBefore = readingWordsPerMinute;
+        setReadingSpeed(storyboard.words_per_minute);
+        if (readingWordsPerMinute !== speedBefore && savedScript !== null) scheduleScriptRender();
+        updateScriptStats();
         showOwnerActions();
         applyViewOnly();
         if (typeof loadProjectVideos === 'function') loadProjectVideos();
@@ -1058,6 +1078,42 @@ function updateStatusBar(warnings, errors) {
         const progress = filmedProgress((scenes || []).flatMap(s => s.shots || []));
         text.innerHTML = `${sceneCount} scene${sceneCount !== 1 ? 's' : ''}, ${shotCount} shot${shotCount !== 1 ? 's' : ''}${progress ? `, ${progress}` : ''}`;
     }
+    updateScriptStats();
+}
+
+// Words, time against the target and the shot or selection you are on (#326)
+function updateScriptStats() {
+    const editor = document.getElementById('markdown-editor');
+    const words = document.getElementById('script-words');
+    if (!editor || !words) return;
+    const parsedCards = parseMarkdownToScenes(editor.value).cards;
+    const totals = scriptTotals(parsedCards);
+    words.textContent = countOf(totals.words, 'word');
+    const time = document.getElementById('script-time');
+    const progress = targetProgress(totals.seconds, storyboard?.target_seconds);
+    time.textContent = progress.text;
+    time.classList.toggle('is-over', progress.over);
+    document.getElementById('script-focus').textContent =
+        focusStat(editor.value, parsedCards, editor.selectionStart, editor.selectionEnd);
+}
+
+let scriptStatsFrame = null;
+function scheduleScriptStats() {
+    if (scriptStatsFrame !== null) return;
+    scriptStatsFrame = requestAnimationFrame(() => {
+        scriptStatsFrame = null;
+        updateScriptStats();
+    });
+}
+
+// Saved, Saving…, Not saved, retrying, or offline (#326)
+let scriptSaveState = 'saved';
+function setScriptSaveState(state) {
+    scriptSaveState = state;
+    const el = document.getElementById('script-save-state');
+    if (!el) return;
+    el.textContent = saveStateText(state);
+    el.dataset.state = state;
 }
 
 function escapeHtml(text) {
@@ -1333,6 +1389,10 @@ async function initializeMarkdownEditor() {
         });
 
         editor.addEventListener('paste', handleEditorPaste);
+        for (const type of ['select', 'keyup', 'mouseup', 'input', 'focus']) {
+            editor.addEventListener(type, scheduleScriptStats);
+        }
+        watchConnectionForScript();
         editor.addEventListener('click', handleEditorClick);
 
         // Sync scroll between editor and highlight backdrop
@@ -1392,6 +1452,8 @@ function scheduleScriptSave() {
     const editor = document.getElementById('markdown-editor');
     isEditingMarkdown = true;
     lastMarkdownEditTime = Date.now();
+    if (scriptSaveState !== 'offline') setScriptSaveState('saving');
+    scriptSaveRetriesLeft = SCRIPT_SAVE_RETRIES;
     clearTimeout(scriptSaveTimer);
     scriptSaveTimer = setTimeout(async () => {
         scriptSaveTimer = null;
@@ -1567,6 +1629,9 @@ async function syncMarkdownToCardsRealtime() {
         });
         savedScript = markdown;
         settleScriptDraft(storyboardId, markdown);
+        scriptSaveRetryDelay = SCRIPT_SAVE_RETRY_FIRST_MS;
+        scriptSaveRetriesLeft = SCRIPT_SAVE_RETRIES;
+        if (scriptSaveTimer === null) setScriptSaveState('saved');
         if (scriptSaveError) {
             scriptSaveError = false;
             updateStatusBar(parsed.warnings);
@@ -1575,6 +1640,7 @@ async function syncMarkdownToCardsRealtime() {
         console.error('Failed to save the script:', error);
         scriptSaveError = true;
         showScriptSaveError(error);
+        retryScriptSave();
     }
 
     try {
@@ -1607,6 +1673,44 @@ async function syncMarkdownToCardsRealtime() {
     } catch (error) {
         console.error('Failed to reload cards after saving the script:', error);
     }
+}
+
+// A failed save is tried again three times, waiting longer each time, then
+// waits for your next edit; it is tried at once when the browser comes back online
+const SCRIPT_SAVE_RETRY_FIRST_MS = 5000;
+const SCRIPT_SAVE_RETRIES = 3;
+let scriptSaveRetryDelay = SCRIPT_SAVE_RETRY_FIRST_MS;
+let scriptSaveRetriesLeft = SCRIPT_SAVE_RETRIES;
+let scriptSaveRetryTimer = null;
+function retryScriptSave() {
+    clearTimeout(scriptSaveRetryTimer);
+    if (navigator.onLine === false) {
+        setScriptSaveState('offline');
+        return;
+    }
+    if (scriptSaveRetriesLeft <= 0) {
+        setScriptSaveState('unsaved');
+        return;
+    }
+    setScriptSaveState('retrying');
+    scriptSaveRetriesLeft--;
+    scriptSaveRetryTimer = setTimeout(() => {
+        scriptSaveRetryTimer = null;
+        if (scriptSaveTimer === null) saveScriptNow();
+    }, scriptSaveRetryDelay);
+    scriptSaveRetryDelay *= 2;
+}
+
+function watchConnectionForScript() {
+    window.addEventListener('offline', () => setScriptSaveState('offline'));
+    window.addEventListener('online', () => {
+        if (scriptSavePending() || scriptSaveError) {
+            setScriptSaveState('saving');
+            saveScriptNow();
+        } else {
+            setScriptSaveState('saved');
+        }
+    });
 }
 
 function showScriptSaveError(error) {
@@ -1846,21 +1950,17 @@ function parseMarkdownToScenes(markdown) {
 // A `// Note:` line: a production note kept in its shot's text (issue #209)
 const NOTE_LINE = /^\/\/\s*note\s*:/i;
 
-// Calculate duration from text content
-// Based on average speaking pace of ~150 words per minute (2.5 words/second)
-// Plus pause at beginning (1s) and end (1s)
+// Calculate duration from text content, at the project owner's reading speed
+// (150 words a minute unless they set their own, issue #326), plus a pause at
+// the beginning (1s) and end (1s)
 function calculateDuration(text) {
     if (!text || text.trim().length === 0) {
         return 3; // Minimum 3 seconds for empty/visual-only scenes
     }
 
-    // Count words (split on whitespace), leaving out // comment and note lines
-    const spoken = text.split('\n').filter(line => !line.trim().startsWith('//')).join(' ');
-    const words = spoken.trim().split(/\s+/).filter(w => w.length > 0);
-    const wordCount = words.length;
-
-    // Calculate speaking time: ~150 words per minute = 2.5 words per second
-    const speakingTime = Math.ceil(wordCount / 2.5);
+    const wordCount = countSpokenWords(text);
+    if (!wordCount) return 3;
+    const speakingTime = speakingSeconds(wordCount);
 
     // Add pause at beginning (1s) and end (1s)
     const totalDuration = speakingTime + 2;
