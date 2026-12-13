@@ -2871,3 +2871,38 @@ cover the device-specific needs.
   "Raspberry Pi Pico".
 - Category (part, tool, software or screen) is the panel's job (#359, #362):
   it knows the shot kind each mention sits in.
+
+## Script breakdown: the Breakdown list (issue #359, epic #368)
+
+- Breakdown is the first choice in the Lists tab ("Breakdown: what the script
+  needs"). It is worked out in the browser: `js/breakdown_panel.js` scans the
+  script (#356), finds names (#358), loads the word list (#357) and hands all
+  three to `buildBreakdown` in `js/breakdown.js`, which decides what is shown.
+  Nothing is sent to a server or a model. The list follows the script: it is
+  scanned again shortly after each save.
+- Groups follow the writing style. YouTube: Parts, Tools, Software and files.
+  Film: Props, Wardrobe, Vehicles, Animals, Set (the word list's categories).
+  In the YouTube style a short list of tools sorts the Tools, file names and
+  known software sort the Software, as does a name found only in screen
+  recording shots; set dressing (desks, walls) is left out.
+- Joining rules: a noun run is looked up whole, then word by word from its end
+  ("van rolls past" is a van); a word inside a longer found name is that name
+  ("Pico" is the Raspberry Pi Pico); a single word joins the one longer item
+  that ends with it ("the servo" is the SG90 servos). Things only said aloud
+  come after things seen.
+- Add writes a line into each shot that names the thing: `// Part: name` for
+  parts and software, `// Prop: name` for everything else (tools, and every
+  film group), so the Parts and links list and the Props list fill from the
+  same script. One undoable edit through `rewriteScriptText`. Add all does a
+  whole group. A thing added by hand goes into the first shot. A thing with a
+  line is shown as "In the script"; its menu takes the lines out again.
+- Dismiss, Rename or merge (the name of another thing merges the two) and
+  Move to another group are kept on the project in
+  `storyboards.breakdown_choices` (JSON, migration `e9b4d6f8a1c3`), saved
+  with `PUT /api/storyboards/{id}`; editors may save it, as they may the
+  notes. Dismissed things are listed under "Show N dismissed" to bring back.
+- "New" marks a thing found for the first time since the list was last opened
+  in this browser (`filmcolab.breakdownSeen.<id>` in localStorage).
+- A viewer sees the list without its buttons.
+- `findNames` takes `known` names so software at the start of a sentence
+  ("Thonny opens") is found.

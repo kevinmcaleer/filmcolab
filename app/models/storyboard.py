@@ -61,6 +61,9 @@ class Storyboard(Base):
     writing_style = Column(String(10), nullable=True)
     # Names found in capitals that the owner deleted, so they are not found again (issue #355)
     dismissed_characters = Column(JSON, nullable=True)
+    # What the owner decided about the script breakdown (issue #359):
+    # {"dismissed": [key], "names": {key: name}, "groups": {key: group}}
+    breakdown_choices = Column(JSON, nullable=True)
 
     # Relationships
     owner = relationship("User", back_populates="storyboards", foreign_keys=[user_id])

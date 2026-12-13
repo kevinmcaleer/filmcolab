@@ -2,7 +2,7 @@
 Storyboard schemas for API validation.
 """
 from datetime import date, datetime
-from typing import Literal, Optional, List, get_args
+from typing import Dict, Literal, Optional, List, get_args
 from pydantic import BaseModel, Field, field_validator
 
 # The workflow stages, in order (issue #197; #161 lists the first six)
@@ -64,6 +64,35 @@ class VideoAttributes(BaseModel):
         return clean_tags(value)
 
 
+BreakdownGroup = Literal["parts", "tools", "software", "props", "wardrobe", "vehicles", "animals", "set"]
+# A breakdown holds at most this many decisions of each kind
+MAX_BREAKDOWN_CHOICES = 500
+BREAKDOWN_NAME_LENGTH = 120
+
+
+class BreakdownChoices(BaseModel):
+    """What was decided about the things the script breakdown found (issue #359)."""
+    # Things not to suggest again, by the name they were found under, in lower case
+    dismissed: List[str] = Field(default_factory=list, max_length=MAX_BREAKDOWN_CHOICES)
+    # A better name for a thing; two things given the same name are shown as one
+    names: Dict[str, str] = Field(default_factory=dict, max_length=MAX_BREAKDOWN_CHOICES)
+    # The group a thing was moved to
+    groups: Dict[str, BreakdownGroup] = Field(default_factory=dict, max_length=MAX_BREAKDOWN_CHOICES)
+
+    @field_validator("dismissed")
+    @classmethod
+    def tidy_dismissed(cls, value):
+        return sorted({" ".join(str(key).lower().split())[:BREAKDOWN_NAME_LENGTH] for key in value} - {""})
+
+    @field_validator("names")
+    @classmethod
+    def tidy_names(cls, value):
+        return {
+            " ".join(str(key).lower().split())[:BREAKDOWN_NAME_LENGTH]: " ".join(str(name).split())[:BREAKDOWN_NAME_LENGTH]
+            for key, name in value.items() if str(key).strip() and str(name).strip()
+        }
+
+
 class StoryboardBase(VideoAttributes):
     """Base storyboard schema."""
     title: str = Field(..., min_length=1, max_length=255)
@@ -91,6 +120,8 @@ class StoryboardUpdate(VideoAttributes):
     folder_id: Optional[int] = None
     # The shot drawn as the cover on the project's tile; null goes back to automatic (issue #479)
     cover_card_id: Optional[int] = None
+    # The script breakdown's dismissed, renamed and moved things (issue #359); editors may save it
+    breakdown_choices: Optional[BreakdownChoices] = None
 
 
 class TileVideo(BaseModel):
@@ -128,6 +159,8 @@ class StoryboardResponse(StoryboardBase):
     # The style the editor uses: the project's, the owner's default or told from the script (issue #325)
     effective_writing_style: Optional[str] = None
     archived_at: Optional[datetime] = None
+    # What was decided about the script breakdown (issue #359)
+    breakdown_choices: Optional[BreakdownChoices] = None
     # The owner's folder, or None at the root (always None for shared storyboards)
     folder_id: Optional[int] = None
     # Its place among the projects of its folder, the episode order of a series (issue #482)

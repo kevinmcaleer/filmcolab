@@ -237,6 +237,32 @@ them, and **Merge with** in a character's editor joins two names for one
 person, such as BOB and ROBERT, with every shot either was in. Deleting a name
 found in capitals stops it being found again; an ``@`` line brings it back.
 
+Breakdown
+---------
+
+**Breakdown** is the first choice on the Lists tab. It reads the script in
+your browser and lists the things it names, without sending the script
+anywhere and without an AI model:
+
+* In the YouTube writing style the groups are **Parts**, **Tools** and
+  **Software and files**. In the Film style they are **Props**, **Wardrobe**,
+  **Vehicles**, **Animals** and **Set**.
+* Each thing shows the shots that name it, and whether it is only said aloud
+  or only in a screen recording.
+* **Add** writes a ``// Part:`` line (parts and software) or a ``// Prop:``
+  line (everything else) into each of those shots, so the Parts and links list
+  and the Props list fill up. **Add all** does a whole group. Undo takes the
+  lines out, as does **Take out of the script** in the thing's menu.
+* **Dismiss** (the cross) removes a suggestion for good; **Show dismissed**
+  brings one back.
+* The ``...`` menu renames a thing (give it the name of another to merge the
+  two) or moves it to another group.
+* **Add by hand** is for something the scan missed.
+
+The list is a set of suggestions: it finds most things a script names and a
+few that are not things at all, so read it through. It is scanned again each
+time the script is saved. The rules are in ``app/static/js/breakdown.js``.
+
 Props
 -----
 

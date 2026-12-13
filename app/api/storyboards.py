@@ -499,9 +499,10 @@ async def update_storyboard(
 ):
     """
     Update a storyboard. Owner only, except that editors may save the notes
-    on their own (the editor's Notes pane sends nothing else).
+    and the breakdown's choices on their own (the Notes pane and the
+    Breakdown list send nothing else).
     """
-    notes_only = storyboard_update.model_fields_set == {"notes"}
+    notes_only = bool(storyboard_update.model_fields_set) and storyboard_update.model_fields_set <= {"notes", "breakdown_choices"}
     storyboard = await get_user_storyboard(
         storyboard_id, current_user, db, require_owner=not notes_only, require_editor=notes_only
     )
@@ -516,6 +517,8 @@ async def update_storyboard(
         storyboard.notes = storyboard_update.notes
     if storyboard_update.is_public is not None:
         storyboard.is_public = storyboard_update.is_public
+    if storyboard_update.breakdown_choices is not None:
+        storyboard.breakdown_choices = storyboard_update.breakdown_choices.model_dump()
     if "folder_id" in storyboard_update.model_fields_set:
         folder = None
         if storyboard_update.folder_id is not None:

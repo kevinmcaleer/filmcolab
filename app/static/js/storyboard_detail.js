@@ -1880,6 +1880,26 @@ async function editScript(change, { shown = null } = {}) {
     return true;
 }
 
+// Changes the script's text for a tool such as the breakdown (issue #359).
+// `transform(text)` returns the new text, or null to leave it. One undoable
+// edit, redrawn and saved as editScript does. Resolves true when it was saved.
+async function rewriteScriptText(transform) {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || isViewOnlyProject(storyboard)) return false;
+    await cardEditSaving;
+    if (typeof finishPendingUndoToasts === 'function') await finishPendingUndoToasts();
+    await flushScriptSave();
+    const text = transform(editor.value);
+    if (text === null || text === undefined || text === editor.value) return false;
+    replaceWholeScript(editor, text);
+    saveScriptDraft(storyboardId, editor.value);
+    renderFromScript();
+    const saving = saveScriptNow(editor);
+    cardEditSaving = saving.catch(() => {});
+    await saving;
+    return true;
+}
+
 // One undoable edit where the browser allows it without pulling the keyboard
 // up on a touch screen; otherwise the text is set in place
 function replaceWholeScript(editor, text) {
@@ -3609,6 +3629,7 @@ const listTitles = {
     'screen': 'Screen recordings list',
     'graphics': 'Graphics list',
     'links': 'Parts and links list',
+    'breakdown': 'Breakdown',
 };
 
 // The creator lists (issue 327) come first in the YouTube writing style,
@@ -3684,6 +3705,14 @@ async function loadSelectedList({ quiet = false } = {}) {
         return;
     }
     const listType = select.value;
+
+    // The breakdown is worked out in the browser (issue #359, breakdown_panel.js)
+    if (listType === 'breakdown') {
+        currentListType = listType;
+        document.getElementById('download-list-btn').disabled = true;
+        loadBreakdown({ quiet });
+        return;
+    }
 
     if (!listType) {
         document.getElementById('lists-content').innerHTML = `
