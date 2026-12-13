@@ -200,6 +200,8 @@ directly:
 - ``PUT /api/script/storyboards/{id}/markdown`` with ``{"markdown": ...}``
   stores the script, syncs the cards and returns counts (``created``,
   ``updated``, ``deleted``) and any warnings. It needs edit access, and card
-  limits apply; the script is stored even when the limit stops a card.
+  limits apply; the script is stored even when the limit stops a card. Add
+  ``"keep_version": true`` to keep the script it replaces in History even
+  when the last version is recent.
 - ``GET /api/export/storyboards/{id}/markdown`` downloads the script as a
   ``.md`` file
