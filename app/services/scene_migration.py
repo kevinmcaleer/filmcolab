@@ -255,6 +255,9 @@ def get_hierarchical_cards(db: Session, storyboard_id: int) -> Dict[str, Any]:
             "camera_direction": scene.camera_direction,
             "dialogue": scene.dialogue,
             "placeholder_config": scene.placeholder_config,
+            "picture_key": scene.picture_key,
+            "picture_width": scene.picture_width,
+            "picture_height": scene.picture_height,
             "created_at": scene.created_at,
             "updated_at": scene.updated_at,
             "shots": [
@@ -272,6 +275,9 @@ def get_hierarchical_cards(db: Session, storyboard_id: int) -> Dict[str, Any]:
                     "placeholder_config": shot.placeholder_config,
                     "shot_status": shot.shot_status or "planned",
                     "shoot_note": shot.shoot_note,
+                    "picture_key": shot.picture_key,
+                    "picture_width": shot.picture_width,
+                    "picture_height": shot.picture_height,
                     "created_at": shot.created_at,
                     "updated_at": shot.updated_at
                 }

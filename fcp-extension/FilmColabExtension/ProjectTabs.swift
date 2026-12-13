@@ -61,8 +61,8 @@ struct HostDropTile: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "bookmark.fill")
-                .foregroundStyle(.red)
+            Image(systemName: drop.symbol)
+                .foregroundStyle(drop.isTitle ? Color.accentColor : .red)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(drop.heading)
@@ -84,7 +84,8 @@ struct HostDropTile: View {
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .windowBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.red.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder((drop.isTitle ? Color.accentColor : Color.red).opacity(0.7),
+                                                                 style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
         .shadow(color: .black.opacity(0.2), radius: 6, y: 2)
         .padding(10)
         .onDrag { model.dragProvider(for: drop) }
@@ -92,4 +93,13 @@ struct HostDropTile: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint("Drag onto the Final Cut timeline")
     }
+}
+
+private extension HostDrop {
+    var isTitle: Bool {
+        if case .title = self { return true }
+        return false
+    }
+
+    var symbol: String { isTitle ? "textformat" : "bookmark.fill" }
 }

@@ -3270,3 +3270,33 @@ body.is-resizing {
     background: var(--fc-color-hover);
     color: var(--fc-color-muted);
 }
+
+/* Your own picture on a shot (issue 329). A card shows where a dropped
+   picture will land, and dims while one is being sent. */
+.shot-card.is-picture-drop .shot-card-image {
+    outline: 3px dashed var(--fc-color-accent);
+    outline-offset: -3px;
+}
+
+.shot-card.is-picture-loading .shot-card-image {
+    opacity: 0.5;
+}
+
+.thumbnail-picture {
+    margin: 0 0 var(--fc-space-5);
+    padding-bottom: var(--fc-space-4);
+    border-bottom: 1px solid var(--fc-color-line);
+}
+
+.thumbnail-picture-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-2);
+}
+
+.thumbnail-picture-hint {
+    margin: var(--fc-space-2) 0 0;
+    font-size: var(--fc-type-micro-size);
+    line-height: var(--fc-type-micro-line);
+    color: var(--fc-color-muted);
+}

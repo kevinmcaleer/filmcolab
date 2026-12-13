@@ -201,6 +201,24 @@ Parts list`` are one-line cues: they stay with the shot, show on the shoot list
 and in the clip's note in Final Cut, and are left out of the teleprompter and
 the timing like other ``//`` lines.
 
+Your own picture on a shot
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A shot can show a real picture in place of the drawing: a screenshot of the
+code, a photo of the bench, a render or a sketch. Three ways to add one:
+
+* **Paste**: copy a screenshot, point at a shot card (or click it) and paste.
+* **Drop**: drag a picture file onto a shot card.
+* **Choose**: in **Edit thumbnail**, press **Use your own picture**. On a
+  phone this offers the camera. A picture pasted while the shot's editor is
+  open goes on that shot when you save.
+
+JPEG, PNG, WebP and GIF pictures up to 15 MB are taken. They are turned the
+right way up and made smaller (1920 pixels on the long edge) before they are
+kept. **Remove picture** or **Reset to automatic** brings the drawing back.
+Everyone who can see the project sees the picture; only editors can change it.
+The picture is also the still for that shot in the Final Cut export.
+
 Characters from the script
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -536,7 +554,11 @@ beside Final Cut Pro or an iPad on the desk.
   FilmColab even when it has scene cards. Inside Final Cut Pro the button
   reads **Drag N notes to Final Cut** and the panel shows a tile: drag it to
   the start of the edit (or connect it above) and the notes become to-do
-  markers in the timeline index. On the
+  markers in the timeline index.
+  Inside Final Cut Pro, an ``// On screen:`` line in the **Script** tab has a
+  grip: click it (or select any text in the script) and the panel shows a
+  tile that drags that text onto the timeline as a Basic Title lasting the
+  shot. On the
   project page these comments show their time and shot instead of a passage.
 - It updates live as the project changes, comments included. Apart from
   notes, shot status and comments it edits nothing, so it suits viewers too.
@@ -642,7 +664,8 @@ Full-featured teleprompter mode for reading dialogue during filming:
 - The playhead (the outlined picture in the filmstrip, a highlighted row in
   the markdown editor and the current shot in the storyboard) works with or without the
   teleprompter open
-- Click a line in the markdown editor, or a picture in the filmstrip, to move
+- Click a line in the markdown editor, a shot card, or a picture in the
+  filmstrip (the script scrolls to that shot's own line), to move
   the playhead and any open teleprompter to that line, which lands on the
   reading guide of every teleprompter
 - A teleprompter opened after a line was picked shows the same shot and line
