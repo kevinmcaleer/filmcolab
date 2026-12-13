@@ -3,9 +3,19 @@
 // API base URL
 const API_BASE_URL = '';
 
-// Get auth token from localStorage
+// A personal API token (fc_...) handed over in #token=... by a host such as the
+// Final Cut panel (issue #338). It is kept in memory only, never in
+// localStorage, and taken out of the address as soon as it is read.
+const hostedAuthToken = (() => {
+    const match = window.location.hash.match(/[#&]token=(fc_[^&]+)/);
+    if (!match) return null;
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    return decodeURIComponent(match[1]);
+})();
+
+// The hosted token if there is one, else the login token from localStorage
 function getAuthToken() {
-    return localStorage.getItem('auth_token');
+    return hostedAuthToken || localStorage.getItem('auth_token');
 }
 
 // Set auth token in localStorage
