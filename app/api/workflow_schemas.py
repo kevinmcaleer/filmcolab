@@ -2,7 +2,7 @@
 Schemas for workflow templates and project steps (issue #198).
 """
 from datetime import datetime
-from typing import List, Literal, Optional
+from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -99,3 +99,8 @@ class StepListResponse(BaseModel):
     agent_steps_hidden: int  # agent steps left out because no agent has run yet
     shots_total: int = 0  # shot cards in the project, for "Film 6 shots" in the stage bar
     shots_filmed: int = 0  # of those, filmed or edited
+    findings_open: int = 0  # review notes and fact checks still to deal with (issue #457)
+    publish_held: bool = False  # the impact score says revise and nobody has let it through
+    requirements_missing: int = 0  # required mentions missing from a written pack document (issue #458)
+    stage_dues: Dict[str, str] = {}  # each stage's due date, ISO (issue #459)
+    late_stage: Optional[str] = None  # the project's own stage, when its due date has passed

@@ -86,6 +86,13 @@ describe('pure helpers', () => {
         const text = window.readableMarkdown('---\ntags: x\n---\n![[Nav - Grover]]\nSee [[Snakie]] and [[Grove|the Grove kit]].');
         assert.equal(text.trim(), 'See Snakie and the Grove kit.');
     });
+
+    test('Read shows imported pictures through their signed links', async () => {
+        const { window } = await loadDocs();
+        const text = window.readableMarkdown('![w](fc-picture:pictures/1/doc-a.jpg) ![x](fc-picture:pictures/1/doc-b.jpg)',
+            { 'pictures/1/doc-a.jpg': '/api/pictures/pictures/1/doc-a.jpg?e=1&s=2' });
+        assert.equal(text, '![w](/api/pictures/pictures/1/doc-a.jpg?e=1&s=2) ![x](fc-picture:pictures/1/doc-b.jpg)');
+    });
 });
 
 describe('documents page', () => {

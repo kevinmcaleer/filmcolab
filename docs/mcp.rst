@@ -127,6 +127,12 @@ Tools
        on the workflow map as done by the token's name
    * - ``set_shot_status``
      - Mark a shot ``planned``, ``filmed`` or ``edited``, with a note
+   * - ``list_ideas``, ``add_idea``, ``update_idea``
+     - The ideas bank: best, open, drafts, done or all, sorted and filtered;
+       add an idea as a draft, or change one
+   * - ``start_project_from_idea``
+     - Make a storyboard in Develop from an idea, carrying its text, series,
+       topics, pillar and audience over
    * - ``get_creative_direction``
      - Read first: the video's creative direction with the channel profile's
        defaults filled in, which fields are locked, and the decision log
@@ -139,6 +145,20 @@ Tools
    * - ``write_document``, ``add_note``
      - Save the whole document of a kind (earlier text stays in its history)
        and finish the workflow step of the same key; or add a free-form note
+   * - ``add_findings``, ``list_findings``, ``update_finding``
+     - Post a pass of script review notes or fact checks, each quoting the
+       script text it is about so it shows on that line (earlier open ones
+       close: fixed where the text has gone); list them with whether each is
+       still in the script; mark one fixed or dismissed
+   * - ``get_publish_pack``, ``add_required_mention``
+     - The blog post, description, social posts and newsletter in the order
+       to write them with their state, and each required mention (a
+       sponsor's product name or link) met or missing in each place; add one
+       from a sponsor brief
+   * - ``set_impact_score``
+     - Record the verdict (ship or revise), overall score and dimensions.
+       Revise holds the Publish steps and documents for agents until a later
+       score says ship or the creator lets it through
    * - ``get_channel_learnings``
      - What the channel's published videos say so far: best and weakest
        formats, lengths and hook styles with sample sizes, and the top videos,
@@ -212,6 +232,23 @@ creative direction:
      - ``description``, ``blog_post``, ``social_posts``, ``newsletter``
      - description, blog_post, social_posts, newsletter
 
+Script review and fact check findings belong on the script's lines: post
+them with ``add_findings`` (each ``quote`` exact script text). A
+``fact_check`` document written with a table (``Claim``, ``Verdict``,
+``Source``, ``Note`` columns) also becomes findings, leaving out claims whose
+verdict is OK or verified, and an ``impact_score`` document with
+``VERDICT: SHIP`` or ``REVISE`` and ``Overall: 73/100`` lines becomes the
+score. They show in the script's **Checks** tab, where each can be rewritten,
+marked fixed or dismissed; the stage bar shows how many are left beside
+Script and *Held* beside Publish while a Revise holds it.
+
+The publish pack is written in order: blog post, description, social posts,
+newsletter. ``get_creative_direction`` returns ``required_mentions`` (a
+sponsor's product name or link and where it must appear) and
+``get_publish_pack`` checks them; the Documents page's **Publish pack**
+shows the same, and downloads the blog post as a Jekyll draft
+(``published: false``) for the site's ``_posts`` folder.
+
 Make an API token named after the pipeline (for example *Claude pipeline*):
 documents and decisions it writes show that name, marked as your assistant.
 A version of the pipeline prompt that targets FilmColab in place of vault paths:
@@ -230,12 +267,53 @@ A version of the pipeline prompt that targets FilmColab in place of vault paths:
    (and get_script) and saves its whole output with write_document:
    1. brief, 2. talking_points, 3. research, 4. outline, 5. hook,
    6. thumbnail, 7. the script with set_script, 8. script_review,
-   9. fact_check, 10. a revision of the script with set_script,
-   11. impact_score, then if the verdict is SHIP: 12. blog_post,
+   9. fact_check (and its claims with add_findings), 10. a revision of the script with set_script,
+   11. impact_score with set_impact_score too, then if the verdict is SHIP: 12. blog_post,
    13. description, 14. social_posts, 15. newsletter.
    If the impact score says REVISE, stop after it and tell me why.
    Mark a stage's document done only when it is final. Report progress with
    update_step and set_stage as you go.
+
+Bringing your vault across
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+To start from what the vault already holds (issue #461), use **Import** on
+the Ideas page to pick the ``Ideas`` folder, and **Import** on the Projects
+page to pick a production folder (one video) or a folder of them. Nothing
+changes until you press Import: first a list says what each note becomes.
+
+- An idea note keeps its status (``Open``, ``🧠 Draft``, ``🔄 In Progress``,
+  ``✅ Done``, Paused and Sleeping as open, Duplicate as dropped), rating,
+  priority, rank, starred, topics, pillar, audience, difficulty, series and
+  date, whichever way the keys are spelt and whether values are lists.
+- In a production folder the note's name decides: ``01 Script`` is the
+  script, ``00 Creative Direction`` fills the creative direction (the working
+  title locked), its decision log becomes decisions and the note is kept as a
+  note, ``Nav`` notes are left out, and the rest become documents of their
+  kind. Unnumbered notes, and a second note of a kind, become notes.
+- Pictures the notes show (``![[wiring.png]]``) are uploaded with them when
+  they are in the folder picked; a missing one is listed.
+- Importing again updates what the last import made (keeping the text it
+  replaces as a version) or, if you choose, leaves it alone. Decisions are
+  not added twice.
+
+The same thing is ``POST /api/import/obsidian`` with ``what`` (ideas or
+production), ``files`` (each ``{path, text}`` for a note or ``{path, data}``
+with base64 for a picture), ``on_existing`` and ``dry_run``.
+
+Planning on the calendar
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+The content calendar (**Calendar** on the workflow board, issue #459) puts
+each project on its publish date, by month or as a list, with the fortnights
+that have no video yet marked as empty slots. Pick an idea for an empty slot
+to pencil it in without making a project. **Schedule** sets how many days
+before publishing each stage is due (a two week rhythm to start with) and
+how often you publish; the board and the stage bar then show each stage's
+due date and mark a late one. Moving a publish date asks whether the due
+dates move too. An embargo holds a time and a note, such as *publish the
+moment it lifts*. **Add to your calendar** gives a private link your
+calendar app can subscribe to.
 
 Learning from published videos
 ------------------------------

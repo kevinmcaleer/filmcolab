@@ -394,6 +394,36 @@ class TestDocumentAndDirectionTools:
         assert "Give a kind" in call_error(token, "read_document", storyboard_id=sid)
         assert "Unknown kind" in call_error(token, "write_document", storyboard_id=sid, kind="poem", markdown="x")
 
+    def test_findings_and_the_impact_score(self, token, storyboard, client, auth_headers):
+        sid = storyboard["id"]
+        call(token, "set_script", storyboard_id=sid, markdown="### Hook\n! TALKING HEAD\nIt runs at 150 megahertz.\n")
+        posted = call(token, "add_findings", storyboard_id=sid, kind="fact_check", findings=[
+            {"quote": "150 megahertz", "finding": "Check the clock", "verdict": "Unclear"},
+            {"quote": "not in the script", "finding": "Lost"}])
+        assert posted["counts"]["open"] == 2 and posted["unplaced"] == ["not in the script"]
+        listed = call(token, "list_findings", storyboard_id=sid)
+        assert [f["placed"] for f in listed["findings"]] == [True, False]
+        fixed = call(token, "update_finding", storyboard_id=sid, finding_id=listed["findings"][1]["id"], status="dismissed",
+                     reason="Cut")
+        assert fixed["status"] == "dismissed"
+        score = call(token, "set_impact_score", storyboard_id=sid, verdict="revise", overall=50,
+                     dimensions=[{"name": "Hook", "score": 5}])
+        assert score["holds_publish"] is True
+        assert "409" in call_error(token, "write_document", storyboard_id=sid, kind="newsletter", markdown="x")
+        assert call(token, "list_findings", storyboard_id=sid, open_only=False)["impact"]["verdict"] == "revise"
+
+    def test_publish_pack_and_required_mentions(self, token, storyboard):
+        sid = storyboard["id"]
+        added = call(token, "add_required_mention", storyboard_id=sid, mention="XIAO RP2350", places=["description"],
+                     note="First two lines")
+        assert added["requirements"][0]["checks"] == {"description": "not_written"}
+        assert call(token, "get_creative_direction", storyboard_id=sid)["required_mentions"][0]["mention"] == \
+            "XIAO RP2350"
+        call(token, "write_document", storyboard_id=sid, kind="description", markdown="No name here")
+        packed = call(token, "get_publish_pack", storyboard_id=sid)
+        assert packed["missing"] == 1 and [i["kind"] for i in packed["items"]][0] == "blog_post"
+        assert "can_edit" not in packed
+
     def test_locked_fields_hold_against_the_assistant(self, token, storyboard, client, auth_headers):
         sid = storyboard["id"]
         client.put(f"/api/storyboards/{sid}/direction", json={"working_title": "Mine", "lock": ["working_title"]},
@@ -407,3 +437,23 @@ class TestDocumentAndDirectionTools:
         context = call(token, "get_creative_direction", storyboard_id=sid)
         assert context["creative_direction"]["working_title"] == "Mine"
         assert [d["decision"] for d in context["decisions"]][-1] == "Try title B"
+
+
+class TestIdeaTools:
+    """Issues #453, #463: the ideation agent keeps ideas in the bank."""
+
+    def test_add_rank_and_start(self, token, client, auth_headers):
+        idea = call(token, "add_idea", title="Pico W arm", body="Servo arm.\n\nMore.", rating=5, priority="high",
+                    topics=["Robots"], pillar="Hero")
+        call(token, "add_idea", title="Quiet one", rating=2)
+        best = call(token, "list_ideas")
+        assert [i["title"] for i in best["ideas"]] == ["Pico W arm"] and best["counts"]["all"] == 2
+        changed = call(token, "update_idea", idea_id=idea["id"], status="open", starred=True)
+        assert changed["status"] == "open" and changed["starred"] is True
+        started = call(token, "start_project_from_idea", idea_id=idea["id"])
+        assert started["idea"]["status"] == "in_progress"
+        sid = started["storyboard_id"]
+        assert client.get(f"/api/storyboards/{sid}", headers=auth_headers).json()["stage"] == "develop"
+        again = call_error(token, "start_project_from_idea", idea_id=idea["id"])
+        assert "already a project" in again
+        assert call(token, "list_ideas", view="all", query="quiet")["ideas"][0]["title"] == "Quiet one"
