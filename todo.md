@@ -233,7 +233,9 @@
 - [x] #433 Cuts for working alone (notes to self; script pane in #434)
 - [x] #436 Edit checklist (to-do markers wait for #403)
 - [x] #434 Script beside the cut
-- [ ] #435, #438, #439, #440, #441, #442, #443
+- [x] #435 Mark chapters as you watch (versions #245, FCP import #390 later)
+- [ ] #438, #439, #440, #441, #442, #443
+
 
 - [ ] #434, #435, #438, #439, #440, #441, #442, #443
 ## Epic #56: Card order and positions

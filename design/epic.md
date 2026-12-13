@@ -3018,6 +3018,15 @@ column over a panel under the player; `showCutSide()` keeps the choice in
 `filmcolab.cutSide`, and C switches back to Notes. Notes already name their
 scene (#250).
 
+**Mark chapters as you watch (#435).** In `cut_chapters.js`, `startMarking()`
+records the scene order (chapters by start), seeks to 0 and plays; S (or the
+bar's "Start here") calls `markNext()`, which places the next scene at the
+playhead with the existing `PUT /api/cuts/{id}/chapters/{card}` and keeps
+what it replaced, so `undoMark()` (Backspace) puts the old start back or
+resets to the estimate. Esc or Done ends it. No server change. Starting a
+new version from the previous one's chapters waits for #245, and real shot
+times from a Final Cut import wait for #390.
+
 ## Notes in the script (issue #27, epic #510)
 
 - The sheet's Notes tab edits the script's notes block: a `// Notes` line and
