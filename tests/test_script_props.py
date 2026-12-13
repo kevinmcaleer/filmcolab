@@ -37,9 +37,9 @@ def test_storyboard(db, test_user):
     return storyboard
 
 
-def _shot(db, storyboard, position, title, content):
+def _shot(db, storyboard, position, title, content, scene=None):
     card = Card(storyboard_id=storyboard.id, card_type=CardType.SHOT, position=position,
-                title=title, markdown_content=content)
+                title=title, markdown_content=content, parent_card_id=scene.id if scene else None)
     db.add(card)
     db.commit()
     db.refresh(card)
@@ -47,8 +47,12 @@ def _shot(db, storyboard, position, title, content):
 
 
 def test_props_list_reads_the_script(db, test_storyboard):
-    _shot(db, test_storyboard, 0, "Break in", "Mara lifts it.\n// Prop: crowbar\n// Prop: torch x2")
-    _shot(db, test_storyboard, 1, "Run", "// Props: Crowbar, map")
+    # Shots in a scene, so the lazy migration leaves their positions alone (#58)
+    scene = Card(storyboard_id=test_storyboard.id, card_type=CardType.SCENE, position=0, title="Vault")
+    db.add(scene)
+    db.commit()
+    _shot(db, test_storyboard, 0, "Break in", "Mara lifts it.\n// Prop: crowbar\n// Prop: torch x2", scene)
+    _shot(db, test_storyboard, 1, "Run", "// Props: Crowbar, map", scene)
 
     items = PropsListGenerator(db, test_storyboard.id).generate()
 
@@ -83,7 +87,8 @@ def test_empty_props_list_says_how_to_add_one(db, test_storyboard):
 def test_shot_list_shows_script_props(db, test_storyboard):
     _shot(db, test_storyboard, 0, "Bench", "// Prop: servo x4")
     shots = ShotListGenerator(db, test_storyboard.id).generate()
-    assert shots[0].props == [{"name": "servo", "quantity": 4}]
+    bench = next(shot for shot in shots if shot.title == "Bench")
+    assert bench.props == [{"name": "servo", "quantity": 4}]
 
 
 def test_prop_lines_stay_in_the_shot_when_the_script_is_saved():
