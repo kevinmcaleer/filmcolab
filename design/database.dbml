@@ -106,6 +106,7 @@ Table storyboards {
   stage_dues json [note: 'Stage due dates kept when the publish date moved without them, {stage: YYYY-MM-DD} (#459)']
   embargo_until timestamptz [note: 'Not to be published before this (#459)']
   embargo_note text [note: 'For example: publish the moment it lifts (#459)']
+  build_stage boolean [note: 'Optional Build stage; NULL follows the format, on for build videos (#460)']
   stage varchar(20) [not null, default: 'script', note: 'Workflow stage: develop, script, storyboard, rehearse, shoot, edit, publish or learn (#197)']
   script_markdown text [note: 'The script exactly as typed in the editor, the source of truth for scenes and shots (#295). NULL until the first save since; then built from cards']
   script_saved_by integer [ref: > users.id, note: 'Who saved the current script (#300); SET NULL on user delete']
@@ -417,6 +418,20 @@ Table schedule_templates {
   feed_token varchar(64) [unique, note: 'Secret in the ICS calendar feed link']
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null, default: `now()`]
+}
+
+Table build_items {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'ON DELETE CASCADE (#460)']
+  text varchar(300) [not null]
+  needed boolean [not null, note: 'Needed for the video, else nice to have']
+  done boolean [not null, default: false]
+  position integer [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    storyboard_id
+  }
 }
 
 Table quick_notes {

@@ -33,6 +33,7 @@ from app.models.creative_direction import ChannelProfile, CreativeDecision, Crea
 from app.models.script_finding import ImpactScore, ScriptFinding
 from app.models.publish_requirement import PublishRequirement
 from app.models.quick_note import QuickNote
+from app.models.build_item import BuildItem
 from app.models.schedule import ScheduleTemplate
 from app.models.idea import Idea
 
@@ -59,6 +60,7 @@ __all__ = [
     "ImpactScore",
     "PublishRequirement",
     "QuickNote",
+    "BuildItem",
     "ScheduleTemplate",
     "ChannelProfile",
     "Idea",

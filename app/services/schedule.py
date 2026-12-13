@@ -18,11 +18,11 @@ from sqlalchemy.orm import Session
 
 from app.models import Idea, ScheduleTemplate, Storyboard, StoryboardCollaborator
 
-SCHEDULED_STAGES = ["develop", "script", "storyboard", "rehearse", "shoot", "edit", "publish"]
-STAGE_NAMES = {"develop": "Develop", "script": "Script", "storyboard": "Storyboard", "rehearse": "Rehearse",
+SCHEDULED_STAGES = ["develop", "script", "storyboard", "build", "rehearse", "shoot", "edit", "publish"]
+STAGE_NAMES = {"develop": "Develop", "script": "Script", "storyboard": "Storyboard", "build": "Build", "rehearse": "Rehearse",
                "shoot": "Shoot", "edit": "Edit", "publish": "Publish"}
 # The two week rhythm: idea and research, script, build, film, edit, publish
-DEFAULT_STAGES = {"develop": 12, "script": 9, "storyboard": 8, "rehearse": 7, "shoot": 6, "edit": 3, "publish": 0}
+DEFAULT_STAGES = {"develop": 12, "script": 9, "storyboard": 8, "build": 7, "rehearse": 7, "shoot": 6, "edit": 3, "publish": 0}
 DEFAULT_CADENCE = 14
 
 
@@ -68,6 +68,10 @@ def effective_dues(storyboard: Storyboard, stages: Dict[str, int]) -> Dict[str, 
         when = _parse(value)
         if stage in SCHEDULED_STAGES and when:
             dues[stage] = when
+    # The Build stage only on projects that have it (issue #460)
+    from app.services.build_stage import has_build_stage
+    if not has_build_stage(storyboard):
+        dues.pop("build", None)
     return dues
 
 

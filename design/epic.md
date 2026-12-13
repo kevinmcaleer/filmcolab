@@ -3114,6 +3114,10 @@ Ideas that are not projects yet, in place of the vault's `Ideas/` notes.
   against the live editor text): the quote exactly, else its words in order
   with spacing, case and markup between them ignored. Not found is
   *unplaced* and listed apart, never dropped.
+- **Loading**: `script_checks.js` (the marks and counts) loads with the
+  project page; the Checks tab's list and buttons are in
+  `script_checks_pane.js`, fetched the first time the tab opens, so the page
+  stays inside the speed budget (#460 needed the room).
 - **Passes**: each post of a kind is a pass; the open findings of earlier
   passes close as fixed (quote gone) or replaced (still there), recording the
   script's saved time, so history shows what each script fixed.
@@ -3217,6 +3221,49 @@ Ideas that are not projects yet, in place of the vault's `Ideas/` notes.
   "2 notes" beside Script in the stage bar.
 - **API**: `GET/POST /api/storyboards/{id}/quick-notes`,
   `PUT/DELETE .../quick-notes/{note_id}`, `POST .../quick-notes/{note_id}/place`.
+
+## Build stage (issue #460, epic #464)
+
+- **Optional stage** `build`, between Storyboard and Rehearse, in
+  `ProjectStage`, the default template, the schedule (7 days before
+  publishing) and every stage list in the JS. A project has it when
+  `storyboards.build_stage` says so, or when that is NULL and its format is
+  `build` (`services/build_stage.py`, `Storyboard.has_build_stage`). The Edit
+  project dialog has the choice (By format, On, Off).
+- **Projects without it look as before**: their Build steps are dropped from
+  the steps list, the tile's step count and the due dates; the stage bar and
+  the board leave the Build segment and column out (the board shows the
+  column only when some project has the stage or is in it).
+- **Steps**: electronics, print, code, wire up, test, with `page: build`.
+  A project that has the stage but no Build steps (made before it existed)
+  gets them before Rehearse when its steps are next read.
+- **Build page** `/storyboards/{id}/build` (`build.html`, `build.js`): the
+  Build steps to tick, what the video needs against nice to have
+  (`build_items`, `GET/POST/PUT/DELETE /api/storyboards/{id}/build...`),
+  parts and links from the script (#327) and the Build log document, with
+  *Add a note* opening the quick note dialog (#456) set to the Build log.
+  Things needed and not done show as "2 needed" beside Build.
+
+## Download as notes (issue #462, epic #464)
+
+- **Download as notes** in the project's "..." menu (`project_download.js`, fetched when the item is pressed, so the project page loads no more than before)
+  fetches `GET /api/storyboards/{id}/download/notes`: a zip with one folder
+  named after the project (`services/project_download.py`).
+- **Files**: `00 Creative Direction - <Title>.md` (written in the sections
+  and bullets `direction_from_note` reads, decision log as a table; pipes and
+  line breaks in a cell become `/` and a space), `01 Script - <Title>.md`,
+  each document as `NN <Kind label> - <Title>.md` by its vault number, notes
+  as `<Note title>.md`, and the pictures they show in `attachments/`, the
+  `fc-picture:<key>` links rewritten to `attachments/<name>`.
+- **Front matter** on every file: `tags` (filmcolab and the kind), `series`
+  as `"[[Series]]"`, `topics` (the project's tags), `date` (publish date,
+  else when the project was made).
+- **Round trip**: `tests/test_project_download.py` imports the zip back
+  with the Obsidian import and compares script, documents, creative
+  direction, decisions, series and tags. Not kept: a document's own title
+  (the file is named by its kind), locks other than the working title, and
+  line breaks in the hook or thumbnail. No schema change.
+- #416 (download all projects) can call `project_files` per project.
 ## Slides in a project (issue #445, epic #451)
 
 - One deck per project in `slide_decks` (`app/models/slide_deck.py`): slide

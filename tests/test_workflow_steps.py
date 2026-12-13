@@ -44,7 +44,7 @@ class TestTemplate:
         assert template["is_default"] is True
         assert [s["key"] for s in template["steps"]] == [s["key"] for s in wf.DEFAULT_STEPS]
         assert {s["stage"] for s in template["steps"]} == {
-            "develop", "script", "storyboard", "rehearse", "shoot", "edit", "publish", "learn"}
+            "develop", "script", "storyboard", "build", "rehearse", "shoot", "edit", "publish", "learn"}
 
     def test_rename_reorder_add_and_remove(self, client, auth_headers):
         body = {"steps": [
@@ -101,7 +101,7 @@ class TestProjectSteps:
         listed = steps(client, auth_headers, project["id"])
         # Client review steps wait for a review link (issue #437)
         assert [s["key"] for s in listed["steps"]] == [
-            s["key"] for s in wf.DEFAULT_STEPS if s["kind"] == "human" and s["auto"] not in wf.CLIENT_EVENTS]
+            s["key"] for s in wf.DEFAULT_STEPS if s["kind"] == "human" and s["stage"] != "build" and s["auto"] not in wf.CLIENT_EVENTS]
         assert listed["done"] == 0 and listed["total"] == len(listed["steps"])
         assert listed["agent_steps_hidden"] == sum(s["kind"] == "agent" for s in wf.DEFAULT_STEPS)
         assert all(s["status"] == "todo" for s in listed["steps"])
@@ -265,8 +265,10 @@ def test_actor_name_prefers_the_token_name(test_user):
 
 def test_include_hidden_lists_the_agent_steps(client, auth_headers, project):
     listed = client.get(f"/api/storyboards/{project['id']}/steps?include_hidden=true", headers=auth_headers).json()
-    client_steps = sum(s["auto"] in wf.CLIENT_EVENTS for s in wf.DEFAULT_STEPS)
-    assert len(listed["steps"]) == len(wf.DEFAULT_STEPS) - client_steps and listed["agent_steps_hidden"] == 0
+    # Not a build video: its Build steps are left out (issue #460)
+    client_steps = sum(s["auto"] in wf.CLIENT_EVENTS for s in wf.DEFAULT_STEPS if s["stage"] != "build")
+    assert len(listed["steps"]) == sum(s["stage"] != "build" for s in wf.DEFAULT_STEPS) - client_steps
+    assert listed["agent_steps_hidden"] == 0
 
 
 def test_a_step_finished_with_a_token_is_credited_to_its_name(client, auth_headers, project):

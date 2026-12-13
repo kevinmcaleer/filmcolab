@@ -4,7 +4,7 @@
 
 const calState = { month: null, view: 'month', data: null, template: null, ideas: null, editing: null };
 const CAL_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const CAL_STAGES = { develop: 'Develop', script: 'Script', storyboard: 'Storyboard', rehearse: 'Rehearse',
+const CAL_STAGES = { develop: 'Develop', script: 'Script', storyboard: 'Storyboard', build: 'Build', rehearse: 'Rehearse',
     shoot: 'Shoot', edit: 'Edit', publish: 'Publish', learn: 'Learn' };
 const CAL_VIEW_KEY = 'filmcolab.calendar';
 
