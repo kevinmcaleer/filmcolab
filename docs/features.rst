@@ -303,6 +303,16 @@ appear once an AI agent works on the project.
 rename, reorder, add or remove steps in each stage, or go back to the default.
 Projects you already have keep their steps.
 
+Shot colours
+~~~~~~~~~~~~
+
+Give a shot card a soft background colour to group shots by eye: the shots
+that need the drone, say, or the ones still to rewrite. Pick one of eight
+pastels (Rose, Peach, Lemon, Mint, Aqua, Sky, Lavender, Sand) under
+**Colour** in the shot's "..." menu or in **Edit shot**; **No colour** takes it
+off. The colour belongs to the card, not the script, so it stays when you edit
+the shot's words. Everyone on the project sees it, in light and dark.
+
 Shot status and the shoot list
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

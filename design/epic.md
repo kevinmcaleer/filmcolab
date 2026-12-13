@@ -2871,3 +2871,23 @@ cover the device-specific needs.
   "Raspberry Pi Pico".
 - Category (part, tool, software or screen) is the panel's job (#359, #362):
   it knows the shot kind each mention sits in.
+
+## Shot colours (issue #22, epic #510)
+
+- `cards.colour` (nullable string): `rose`, `peach`, `lemon`, `mint`, `aqua`,
+  `sky`, `lavender` or `sand` (`SHOT_COLOURS` in `card_schemas.py`; the API
+  refuses anything else with 422). NULL is no colour. Set it with
+  `PUT /api/storyboards/{id}/cards/{card_id}` `{"colour": "mint"}`; null clears
+  it. The hierarchy, card responses and the live `card_updated` message carry
+  it. It is the card's own, like its picture: not in the script, and kept when
+  the script saves because the card keeps its id.
+- Tokens `shot-<name>` (light pastels, dark muted tints). `.shot-colour-<name>`
+  sets `--shot-colour`; a shot card with one takes it as its background.
+- `storyboard_detail.js`: `SHOT_COLOURS`, `shotColourClass`,
+  `shotColourSwatchesHTML(current, action)` (No colour then the eight, the
+  current one `aria-pressed`). The shot card's "..." menu has a Colour row that
+  calls `setShotColour`; Edit shot has a Colour field (`#card-colour-field`,
+  hidden for scenes) that keeps the pick in `#card-colour` and sends it with
+  the picture in one PUT, only when it changed.
+- Gallery: "Shot colour swatches" and a coloured card in "Scene marker and
+  shot cards".

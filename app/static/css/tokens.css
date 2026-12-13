@@ -182,6 +182,30 @@
   /* Text on any `scene-*` fill. */
   --fc-color-on-scene: #ffffff;
   --fc-rgb-on-scene: 255, 255, 255;
+  /* Shot colour "Rose", one of 8 pastels a person can give a shot card (issue #22): the card's background and its swatch. Text on it is `ink`. */
+  --fc-color-shot-rose: #fbe1e4;
+  --fc-rgb-shot-rose: 251, 225, 228;
+  /* Shot colour "Peach", one of 8 pastels a person can give a shot card (issue #22): the card's background and its swatch. Text on it is `ink`. */
+  --fc-color-shot-peach: #fde6d2;
+  --fc-rgb-shot-peach: 253, 230, 210;
+  /* Shot colour "Lemon", one of 8 pastels a person can give a shot card (issue #22): the card's background and its swatch. Text on it is `ink`. */
+  --fc-color-shot-lemon: #fbf1c2;
+  --fc-rgb-shot-lemon: 251, 241, 194;
+  /* Shot colour "Mint", one of 8 pastels a person can give a shot card (issue #22): the card's background and its swatch. Text on it is `ink`. */
+  --fc-color-shot-mint: #dbf1e1;
+  --fc-rgb-shot-mint: 219, 241, 225;
+  /* Shot colour "Aqua", one of 8 pastels a person can give a shot card (issue #22): the card's background and its swatch. Text on it is `ink`. */
+  --fc-color-shot-aqua: #d4eff0;
+  --fc-rgb-shot-aqua: 212, 239, 240;
+  /* Shot colour "Sky", one of 8 pastels a person can give a shot card (issue #22): the card's background and its swatch. Text on it is `ink`. */
+  --fc-color-shot-sky: #dbe7fb;
+  --fc-rgb-shot-sky: 219, 231, 251;
+  /* Shot colour "Lavender", one of 8 pastels a person can give a shot card (issue #22): the card's background and its swatch. Text on it is `ink`. */
+  --fc-color-shot-lavender: #e8e1fb;
+  --fc-rgb-shot-lavender: 232, 225, 251;
+  /* Shot colour "Sand", one of 8 pastels a person can give a shot card (issue #22): the card's background and its swatch. Text on it is `ink`. */
+  --fc-color-shot-sand: #ece6dd;
+  --fc-rgb-shot-sand: 236, 230, 221;
   /* Script editor: a scene heading (### INT. KITCHEN - DAY), on `bar`. */
   --fc-color-script-scene: #1a5fc4;
   --fc-rgb-script-scene: 26, 95, 196;
@@ -305,6 +329,22 @@
   --fc-rgb-scene-8: 84, 96, 143;
   --fc-color-on-scene: #ffffff;
   --fc-rgb-on-scene: 255, 255, 255;
+  --fc-color-shot-rose: #3b252a;
+  --fc-rgb-shot-rose: 59, 37, 42;
+  --fc-color-shot-peach: #3b2c20;
+  --fc-rgb-shot-peach: 59, 44, 32;
+  --fc-color-shot-lemon: #36321d;
+  --fc-rgb-shot-lemon: 54, 50, 29;
+  --fc-color-shot-mint: #1f3328;
+  --fc-rgb-shot-mint: 31, 51, 40;
+  --fc-color-shot-aqua: #1b3234;
+  --fc-rgb-shot-aqua: 27, 50, 52;
+  --fc-color-shot-sky: #1f2a3e;
+  --fc-rgb-shot-sky: 31, 42, 62;
+  --fc-color-shot-lavender: #2b2541;
+  --fc-rgb-shot-lavender: 43, 37, 65;
+  --fc-color-shot-sand: #302c26;
+  --fc-rgb-shot-sand: 48, 44, 38;
   --fc-color-script-scene: #7aa2ff;
   --fc-rgb-script-scene: 122, 162, 255;
   --fc-color-script-shot: #ff8fc0;

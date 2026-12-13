@@ -188,6 +188,13 @@ alembic history
   - Added nullable `cards.picture_key` (string 255): the file in the media storage, `pictures/<storyboard>/<card>-<random>.jpg`. A new picture gets a new key.
   - Added nullable `cards.picture_bytes`, `cards.picture_width`, `cards.picture_height` (integers): the kept JPEG's size, for storage per plan (issue #251), and its pixels.
 
+### e3f7a9c1d5b8 - Shot colour
+- **Date**: 2026-12-13
+- **Revision ID**: e3f7a9c1d5b8 (revises d7a1c3e5b8f2)
+- **Description**: A pastel a person gives a shot card to organise the storyboard (epic #510, issue #22).
+- **Changes**:
+  - Added nullable `cards.colour` (string 16): `rose`, `peach`, `lemon`, `mint`, `aqua`, `sky`, `lavender` or `sand`, checked by the API. NULL means no colour. Drawn with the `--fc-color-shot-<name>` tokens.
+
 ## Notes
 
 - All migrations are documented in this directory
