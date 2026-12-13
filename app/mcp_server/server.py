@@ -59,7 +59,11 @@ Review notes and fact checks go on the script's lines: add_findings with
 kind review or fact_check, each finding quoting the exact script text it is
 about. set_impact_score records the verdict; while it is revise, the Publish
 steps and documents are held for you until a re-score says ship or the
-creator lets it through."""
+creator lets it through.
+
+Write the publish pack in order (blog_post, description, social_posts,
+newsletter); get_creative_direction lists required_mentions, and
+get_publish_pack checks them before you finish."""
 
 
 def _fields(**values) -> Dict[str, Any]:
@@ -261,6 +265,32 @@ def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServe
         """
         return await api_for(ctx).put(f"/storyboards/{storyboard_id}/impact", _fields(
             verdict=verdict, overall=overall, dimensions=dimensions, summary=summary))
+
+    # ---- publish pack (issue #458) ----
+
+    @server.tool()
+    async def get_publish_pack(ctx: Context, storyboard_id: int) -> dict:
+        """
+        The blog post, description, social posts and newsletter in the order to
+        write them (each links to the one before), with each required mention
+        (a sponsor's product name or link) met or missing in each place.
+        """
+        result = await api_for(ctx).get(f"/storyboards/{storyboard_id}/publish-pack")
+        result.pop("can_edit", None)
+        return result
+
+    @server.tool()
+    async def add_required_mention(ctx: Context, storyboard_id: int, mention: str,
+                                   places: Optional[List[Literal["description", "blog_post", "social_posts",
+                                                                 "newsletter"]]] = None,
+                                   note: Optional[str] = None) -> dict:
+        """
+        Add a must-have from a sponsor or client brief: words or a link that
+        must appear in the given places (description, blog post and social
+        posts unless named), with a note such as "in the first two lines".
+        """
+        return await api_for(ctx).post(f"/storyboards/{storyboard_id}/publish-requirements",
+                                       _fields(mention=mention, places=places, note=note))
 
     # ---- ideas bank (issues #453, #463) ----
 

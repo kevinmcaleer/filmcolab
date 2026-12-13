@@ -29,6 +29,8 @@ from app.models.project_user_state import ProjectUserState
 from app.models.project_document import ProjectDocument, ProjectDocumentVersion
 from app.models.creative_direction import ChannelProfile, CreativeDecision, CreativeDirection
 from app.models.script_finding import ImpactScore, ScriptFinding
+from app.models.publish_requirement import PublishRequirement
+from app.models.schedule import ScheduleTemplate
 from app.models.idea import Idea
 
 __all__ = [
@@ -52,6 +54,8 @@ __all__ = [
     "CreativeDecision",
     "ScriptFinding",
     "ImpactScore",
+    "PublishRequirement",
+    "ScheduleTemplate",
     "ChannelProfile",
     "Idea",
     "SequenceShotStart",

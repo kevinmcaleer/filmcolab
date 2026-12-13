@@ -73,6 +73,8 @@ function nextStepHref(bar, step) {
 function stageCount(stage, list) {
     if (stage === 'script' && list.findings_open) return `${list.findings_open} to check`;
     if (stage === 'publish' && list.publish_held) return 'Held';
+    if (stage === 'publish' && list.requirements_missing) return `${list.requirements_missing} missing`;
+    if (list.late_stage === stage) return 'Late';
     if (stage !== 'shoot' || !list.shots_total) return '';
     return `${list.shots_filmed} of ${list.shots_total}`;
 }
@@ -132,6 +134,10 @@ function renderStageBar(bar, list) {
         link.dataset.label = label;
         if (done) link.classList.add('done');
         if (key === current) link.setAttribute('aria-current', 'step');
+        // Its due date from the schedule (issue #459)
+        const due = (list.stage_dues || {})[key];
+        if (due && !done) link.title = `${label} due ${formatDate(`${due}T00:00:00`)}`;
+        if (list.late_stage === key) link.classList.add('late');
         if (done) {
             const tick = document.createElement('i');
             tick.className = 'bi bi-check2';

@@ -13,6 +13,7 @@ from typing import Dict, List, Optional
 from sqlalchemy.orm import Session
 
 from app.models import ChannelProfile, CreativeDecision, CreativeDirection, Storyboard
+from app.services.publish_pack import agent_mentions
 
 # (field, label), in the order the page and the markdown show them
 FIELDS = [
@@ -148,7 +149,10 @@ def agent_context(db: Session, storyboard: Storyboard) -> dict:
         "locked": locked_of(direction),
         "channel_profile": profile,
         "decisions": [decision_dict(row) for row in storyboard.creative_decisions],
-        "rule": "Honour every locked field. Add a decision row when you settle something; never change a locked field.",
+        # A sponsor's or client's must-haves for the description, blog post and social posts (issue #458)
+        "required_mentions": agent_mentions(storyboard),
+        "rule": "Honour every locked field. Add a decision row when you settle something; never change a locked field. "
+                "Put every required mention in the places it names.",
     }
 
 

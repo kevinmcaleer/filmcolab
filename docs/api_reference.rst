@@ -111,6 +111,24 @@ Ideas bank
 .. automodule:: app.services.ideas
    :members:
 
+Publish pack
+~~~~~~~~~~~~
+
+.. automodule:: app.api.publish_pack
+   :members:
+
+.. automodule:: app.services.publish_pack
+   :members:
+
+Content calendar
+~~~~~~~~~~~~~~~~
+
+.. automodule:: app.api.schedule
+   :members:
+
+.. automodule:: app.services.schedule
+   :members:
+
 Script checks
 ~~~~~~~~~~~~~
 

@@ -40,6 +40,7 @@ class IdeaFields(BaseModel):
     difficulty: Optional[str] = Field(None, max_length=30)
     series: Optional[str] = Field(None, max_length=100)
     idea_date: Optional[date] = None
+    planned_date: Optional[date] = None   # pencilled into a calendar slot (issue #459)
 
 
 class IdeaCreate(IdeaFields):
@@ -65,6 +66,7 @@ class IdeaResponse(BaseModel):
     difficulty: Optional[str] = None
     series: Optional[str] = None
     idea_date: Optional[date] = None
+    planned_date: Optional[date] = None
     storyboard_id: Optional[int] = None
     project_title: Optional[str] = None
     created_at: datetime
@@ -75,7 +77,7 @@ def idea_response(idea: Idea) -> dict:
     return {
         **{name: getattr(idea, name) for name in (
             "id", "title", "body", "status", "rating", "priority", "rank", "starred", "pillar", "audience",
-            "difficulty", "series", "idea_date", "storyboard_id", "created_at", "updated_at")},
+            "difficulty", "series", "idea_date", "planned_date", "storyboard_id", "created_at", "updated_at")},
         "body": idea.body or "", "starred": bool(idea.starred), "topics": list(idea.topics or []),
         "project_title": idea.storyboard.title if idea.storyboard else None,
         "updated_at": idea.updated_at or idea.created_at,
