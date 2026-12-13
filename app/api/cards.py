@@ -49,6 +49,11 @@ def dump_placeholder_config(config):
 router = APIRouter(prefix="/storyboards/{storyboard_id}/cards", tags=["cards"])
 
 
+def card_payload(card: Card) -> dict:
+    """A card as WebSocket clients receive it: the same fields as the REST response (#64)."""
+    return CardResponse.model_validate(card).model_dump(mode="json")
+
+
 async def check_card_limit(storyboard: Storyboard, user: User, db: Session) -> None:
     """
     Refuse a new card once the storyboard reaches its card limit.
@@ -161,16 +166,7 @@ async def create_card(
     # Broadcast to connected clients
     await ws_manager.broadcast_card_created(
         storyboard_id,
-        {
-            "id": card.id,
-            "title": card.title,
-            "markdown_content": card.markdown_content,
-            "card_type": card.card_type.value,
-            "position": card.position,
-            "duration": card.duration,
-            "camera_direction": card.camera_direction,
-            "placeholder_config": card.placeholder_config
-        },
+        card_payload(card),
         current_user.id
     )
 
@@ -260,16 +256,7 @@ async def insert_card(
     # Broadcast to connected clients
     await ws_manager.broadcast_card_created(
         storyboard_id,
-        {
-            "id": card.id,
-            "title": card.title,
-            "markdown_content": card.markdown_content,
-            "card_type": card.card_type.value,
-            "position": card.position,
-            "duration": card.duration,
-            "camera_direction": card.camera_direction,
-            "placeholder_config": card.placeholder_config
-        },
+        card_payload(card),
         current_user.id
     )
 
@@ -479,19 +466,7 @@ async def update_card(
     # Broadcast to connected clients
     await ws_manager.broadcast_card_updated(
         storyboard_id,
-        {
-            "id": card.id,
-            "title": card.title,
-            "markdown_content": card.markdown_content,
-            "card_type": card.card_type.value,
-            "position": card.position,
-            "duration": card.duration,
-            "camera_direction": card.camera_direction,
-            "placeholder_config": card.placeholder_config,
-            "shot_status": card.shot_status,
-            "shoot_note": card.shoot_note,
-            "colour": card.colour
-        },
+        card_payload(card),
         current_user.id
     )
 
@@ -753,17 +728,7 @@ async def move_card_to_scene(
     # Broadcast to connected clients
     await ws_manager.broadcast_card_updated(
         storyboard_id,
-        {
-            "id": card.id,
-            "title": card.title,
-            "markdown_content": card.markdown_content,
-            "card_type": card.card_type.value,
-            "position": card.position,
-            "parent_card_id": card.parent_card_id,
-            "duration": card.duration,
-            "camera_direction": card.camera_direction,
-            "placeholder_config": card.placeholder_config
-        },
+        card_payload(card),
         current_user.id
     )
 
