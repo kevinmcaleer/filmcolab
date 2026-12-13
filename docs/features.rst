@@ -860,7 +860,15 @@ Final Cut Pro timeline and says when it was last sent; **Open the companion**
 opens the script, notes and comments in a narrow window beside Final Cut.
 Under it are the project's cuts. A line at the top names the one thing to do
 next: send the shots to Final Cut Pro, upload a cut once you have, or open
-the notes on the newest cut that still has some. The old ``/cuts`` address
+the notes on the newest cut that still has some.
+
+**Left to do** (issue #436) lists everything left in the edit: open notes on
+your cuts, with the cut, the time and who wrote it, and shots marked as
+needing a pickup. Each row links to its place. Owners and editors can tick a
+row here: a note is marked done, a pickup shot is marked filmed. Notes done on
+a cut's page leave the list when you come back to it. The count shows beside
+**Edit** in the stage bar, as "3 left". Ticks in the B-roll and graphics lists
+stay in your browser, so those lists aren't part of it. The old ``/cuts`` address
 opens the Edit page, and a cut's page leads back to it.
 
 Review Cuts

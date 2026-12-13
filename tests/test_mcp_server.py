@@ -121,6 +121,12 @@ class TestWorkflowTools:
         marked = call(token, "set_shot_status", storyboard_id=sid, card_id=shot["id"], status="filmed", note="Take 2")
         assert marked["shot_status"] == "filmed" and marked["shoot_note"] == "Take 2"
 
+        # The Edit checklist (#436) names the pickup
+        call(token, "set_shot_status", storyboard_id=sid, card_id=shot["id"], status="pickup", note="Mic was off")
+        checklist = call(token, "get_edit_checklist", storyboard_id=sid)
+        assert checklist["count"] == 1
+        assert checklist["items"][0]["kind"] == "pickup" and checklist["items"][0]["detail"] == "Mic was off"
+
     def test_unknown_step_lists_the_keys(self, token, storyboard):
         message = call_error(token, "update_step", storyboard_id=storyboard["id"], step="dance", status="done")
         assert 'No step "dance"' in message and "draft_script" in message

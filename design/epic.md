@@ -2995,6 +2995,18 @@ filter. The notes panel shows an "Only me" box when the API has `onlyMe`
 "Share for review" stays one action in a cut's menu. The watch-through view is
 the cut page as it is (J/K/L, C); the script pane comes with #434.
 
+**Edit checklist (#436).** `app/services/edit_checklist.py` builds the list:
+open top-level notes on ready cuts that the user can see (`only_me` filter),
+newest cut first, then shot cards with `shot_status == "pickup"` by position.
+`GET /api/storyboards/{id}/edit-checklist` returns `{items, count}`
+(`EditChecklistItem`: kind note/pickup, id, label, detail, url) and the steps
+list adds `edit_left`, which the stage bar shows as "N left" beside Edit. MCP
+tool `get_edit_checklist`. On the Edit page (`#edit-checklist`, hidden when
+empty) owners and editors tick a note (resolve done) or a pickup (card
+`shot_status` filmed); the page reloads the list on visibilitychange. Creator
+list ticks are browser-only, and script to-do markers wait for #403, so
+neither is included.
+
 ## Notes in the script (issue #27, epic #510)
 
 - The sheet's Notes tab edits the script's notes block: a `// Notes` line and
