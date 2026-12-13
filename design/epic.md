@@ -111,6 +111,21 @@ the readable default (~10 px per second, at least 120 px per scene).
   keeps the current zoom.
 - A storyboard whose readable timeline would overflow the strip opens fitted.
 
+## Script status line and reading speed (Issue #326)
+- `users.words_per_minute` (NULL = 150, 60–300 via PUT /api/auth/me, a field
+  on Profile). `Storyboard.words_per_minute` is the owner's, sent with the
+  project; every timing in a project uses it so collaborators agree:
+  `calculate_duration(text, wpm)`, `parse_editor_cards/scenes(..., wpm)`,
+  `split_script` and `merge_cards_into_script` (signatures include duration)
+  on the server, and `readingWordsPerMinute` in `script_stats.js` behind
+  `calculateDuration` in the editor. Stored card durations change at the next
+  script save.
+- `script_stats.js`: words (as `calculateDuration` counts them), total shot
+  time against `target_seconds`, the shot under the caret or the selection,
+  and the save state (`setScriptSaveState`: saved, saving, retrying, unsaved,
+  offline). A failed save retries after 5s, 10s and 20s, then waits for the
+  next edit; `online` saves at once. Below 768px only time and save state show.
+
 ## Automatic Shot Markers (Issue #35)
 Every scene's content belongs to a shot declared with `!`. When a `###` scene
 heading is followed by content (dialogue, action, notes) with no `!` line, the

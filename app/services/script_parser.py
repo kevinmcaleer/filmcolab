@@ -193,12 +193,16 @@ class EditorScene:
     shots: List[EditorCard] = field(default_factory=list)
 
 
-def calculate_duration(text: str) -> int:
-    """Seconds to speak the text at ~150 words a minute, plus a second either side (3–300)."""
+DEFAULT_WORDS_PER_MINUTE = 150
+
+
+def calculate_duration(text: str, words_per_minute: int = DEFAULT_WORDS_PER_MINUTE) -> int:
+    """Seconds to speak the text at the reading speed, plus a second either side (3–300)."""
     words = len(without_comments(text).split())
     if not words:
         return 3
-    return max(3, min(math.ceil(words / 2.5) + 2, 300))
+    per_second = (words_per_minute or DEFAULT_WORDS_PER_MINUTE) / 60
+    return max(3, min(math.ceil(round(words / per_second, 6)) + 2, 300))
 
 
 DEFAULT_SHOT_MARKER = "! SHOT"
@@ -246,7 +250,7 @@ def insert_missing_shot_markers(markdown: str) -> Tuple[str, int]:
     return "\n".join(out), added
 
 
-def parse_editor_cards(markdown: str) -> List[EditorCard]:
+def parse_editor_cards(markdown: str, words_per_minute: int = DEFAULT_WORDS_PER_MINUTE) -> List[EditorCard]:
     """
     Scene and shot cards in script order. As in the editor, text that is not
     under a shot marker (`!`) is not part of any card; run
@@ -261,7 +265,7 @@ def parse_editor_cards(markdown: str) -> List[EditorCard]:
         nonlocal duration
         if current is not None:
             current.content = "\n".join(content).strip()
-            current.duration = duration if duration is not None else calculate_duration(current.content)
+            current.duration = duration if duration is not None else calculate_duration(current.content, words_per_minute)
             if current.title:
                 cards.append(current)
         content.clear()
@@ -306,10 +310,10 @@ def parse_editor_cards(markdown: str) -> List[EditorCard]:
     return cards
 
 
-def parse_editor_scenes(markdown: str) -> List[EditorScene]:
+def parse_editor_scenes(markdown: str, words_per_minute: int = DEFAULT_WORDS_PER_MINUTE) -> List[EditorScene]:
     """Shots grouped under their scene; shots before any scene get an 'Untitled Scene'."""
     scenes: List[EditorScene] = []
-    for card in parse_editor_cards(markdown):
+    for card in parse_editor_cards(markdown, words_per_minute):
         if card.type == "scene":
             scenes.append(EditorScene(card.title, card.content))
         else:

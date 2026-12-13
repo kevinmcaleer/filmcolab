@@ -168,6 +168,7 @@ async def get_current_user_info(
         "is_verified": current_user.is_verified,
         "created_at": current_user.created_at,
         "theme": current_user.theme,
+        "words_per_minute": current_user.words_per_minute,
         "account": account
     }
 
@@ -207,6 +208,9 @@ async def update_current_user(
     
     if user_update.theme is not None:
         current_user.theme = user_update.theme
+
+    if user_update.words_per_minute is not None:
+        current_user.words_per_minute = user_update.words_per_minute
 
     if user_update.password:
         current_user.hashed_password = get_password_hash(user_update.password)

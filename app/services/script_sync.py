@@ -76,12 +76,13 @@ async def write_script(db: Session, storyboard_id: int, markdown: str, user: Use
     """Store the markdown, then sync the cards to it; returns counts and parser warnings."""
     # As in the editor, text that is in no shot gets a `! SHOT` line
     markdown, markers_added = insert_missing_shot_markers(markdown)
-    parsed = parse_editor_scenes(markdown)
+    storyboard = db.query(Storyboard).filter(Storyboard.id == storyboard_id).first()
+    # Timed at the owner's reading speed, as the editor times it (issue #326)
+    parsed = parse_editor_scenes(markdown, storyboard.words_per_minute)
     warnings = []
     if markers_added:
         warnings.append(f"Added {markers_added} ! SHOT line{'s' if markers_added != 1 else ''} so all of the text is in a shot")
 
-    storyboard = db.query(Storyboard).filter(Storyboard.id == storyboard_id).first()
     save_script(db, storyboard, markdown, user.id, keep_version=keep_version)
 
     with writing_script():
@@ -201,7 +202,8 @@ def merge_card_changes(db: Session, storyboard_id: int, user_id: Optional[int] =
     if storyboard is None or storyboard.script_markdown is None:
         return
     merged = merge_cards_into_script(
-        storyboard.script_markdown, get_hierarchical_cards(db, storyboard_id)["scenes"]
+        storyboard.script_markdown, get_hierarchical_cards(db, storyboard_id)["scenes"],
+        storyboard.words_per_minute,
     )
     if merged != storyboard.script_markdown:
         save_script(db, storyboard, merged, user_id)

@@ -35,6 +35,11 @@
                     <label for="edit-fullname" class="form-label">Full name</label>
                     <input type="text" class="form-control" id="edit-fullname" name="full_name" autocomplete="name">
                 </div>
+                <div class="form-field">
+                    <label for="edit-wpm" class="form-label">Reading speed</label>
+                    <input type="number" class="form-control" id="edit-wpm" name="words_per_minute" min="60" max="300" step="5" placeholder="150" aria-describedby="edit-wpm-help">
+                    <div class="form-text" id="edit-wpm-help">Words a minute you read your scripts at. Shot lengths and the time under the script use it. Most people read 130 to 170.</div>
+                </div>
                 <button type="submit" class="btn btn-primary">Save changes</button>
             </form>
         </section>
