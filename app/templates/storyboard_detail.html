@@ -224,6 +224,10 @@
                 <div class="editor-header">
                     <h2 class="panel-title">Script PDF</h2>
                     <div class="d-flex gap-1">
+                        <div class="btn-group" role="group" aria-label="Script layout">
+                            <button type="button" class="btn btn-light" id="script-layout-screenplay" aria-pressed="false" onclick="setScriptLayout('screenplay')">Screenplay</button>
+                            <button type="button" class="btn btn-light" id="script-layout-av" aria-pressed="false" title="What is seen beside what is said" onclick="setScriptLayout('av')">Two-column</button>
+                        </div>
                         <button class="btn btn-light" onclick="renderScript()" id="render-script-btn">
                             <i class="bi bi-arrow-clockwise"></i> Render
                         </button>

@@ -2895,3 +2895,27 @@ cover the device-specific needs.
 - `GET /api/storyboards/{id}` returns `script_notes` (`app/services/
   script_notes.py`); the edit companion lists it as project notes, or the old
   `notes` while a project has none in its script.
+
+## Two-column AV view of a script (issue #367, epic #368)
+
+- The PDF tab has a layout switch, Screenplay or Two-column. The tab shows the
+  PDF itself, so what is on screen and what downloads are the same file.
+- `app/services/av_script.py`: `av_script(markdown, title, words_per_minute)`
+  groups the script into sections of rows, one row per shot, from
+  `parse_editor_scenes` (so rows and times match the shot cards).
+  `split_shot` sorts a shot's lines: picture is the shot kind and title
+  ("Talking head: Hook"), action, `// B-roll:` and `// On screen:` cues and
+  transitions; sound is each `@NAME` with its lines and parentheticals. In a
+  script with no `@` cue anywhere the plain text is the sound, as the
+  teleprompter reads it. Other comments are left out.
+- `render_av_pdf` draws A4 in Helvetica: Time (shot number, running start,
+  seconds), Picture, Sound, with the column names on every page, a section
+  heading kept with its first row, and rows of up to eight lines kept whole.
+- `POST /api/script/render` takes `layout` (`screenplay` default, or `av`)
+  and `words_per_minute` (60 to 400, default 150).
+  `POST /api/script/storyboards/{id}/render?layout=av` uses the owner's
+  speed. The two-column layout is always drawn in-process, also when
+  `MD2SCRIPT_URL` is set.
+- Page: `scriptLayout()` is the choice kept for the project on this device
+  (`filmcolab.scriptLayout.<id>`), else two-column for the YouTube writing
+  style and screenplay for film. `setScriptLayout` saves and renders.

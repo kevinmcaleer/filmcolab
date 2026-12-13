@@ -524,6 +524,22 @@ without an internet connection:
 To use the hosted md2script converter instead, set ``MD2SCRIPT_URL`` (see
 :doc:`deployment`).
 
+The PDF tab has two layouts, chosen at the top of the tab:
+
+- **Screenplay** is the layout above.
+- **Two-column** puts what is seen beside what is said, the way YouTube and
+  commercial scripts are often read. Each shot is a row: the shot kind, its
+  title, the action and any ``// B-roll:`` and ``// On screen:`` cues on the
+  left, the spoken lines on the right, and down the side the shot number,
+  when it starts and how long it runs at your reading speed. A script with no
+  ``@NAME`` cues is read as the presenter's words, so its text goes on the
+  right.
+
+A project in the YouTube writing style opens in Two-column and a screenplay in
+Screenplay. A layout you choose is remembered for that project on this device,
+and Download saves the layout on show. Two-column is always made inside the
+app, also when ``MD2SCRIPT_URL`` is set.
+
 Agents and API Tokens
 ~~~~~~~~~~~~~~~~~~~~~
 
