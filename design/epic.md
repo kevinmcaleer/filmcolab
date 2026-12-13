@@ -2501,6 +2501,7 @@ page first and tell the server behind it. None of them reloads the list.
   first, so a fresh list never shows a project that is about to go.
 
 
+
 ## Your own picture on a shot (epic #336, issue #329)
 
 - `cards.picture_key`, `picture_bytes`, `picture_width`, `picture_height`
