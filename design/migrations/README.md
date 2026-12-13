@@ -190,7 +190,7 @@ alembic history
 
 ### e2b7d4f9a6c1 - Slides in a project
 - **Date**: 2026-12-13
-- **Revision ID**: e2b7d4f9a6c1 (revises d7a1c3e5b8f2)
+- **Revision ID**: e2b7d4f9a6c1 (revises e4b8d2f6a1c3)
 - **Description**: A project's slides as slide markdown, with earlier versions (epic #451, issue #445).
 - **Changes**:
   - Added `slide_decks`: one row per project (`storyboard_id` unique, cascade delete), `markdown` as typed, `saved_by` and `saved_at`.
