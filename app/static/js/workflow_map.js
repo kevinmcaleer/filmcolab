@@ -9,7 +9,7 @@ if (!requireAuth()) {
 
 const mapStoryboardId = Number(document.getElementById('wmap').dataset.storyboardId);
 const MAP_STAGES = [
-    ['develop', 'Develop'], ['script', 'Script'], ['storyboard', 'Storyboard'], ['build', 'Build'], ['slides', 'Slides'], ['rehearse', 'Rehearse'],
+    ['develop', 'Develop'], ['script', 'Script'], ['storyboard', 'Storyboard'], ['slides', 'Slides'], ['build', 'Build'], ['rehearse', 'Rehearse'],
     ['shoot', 'Shoot'], ['edit', 'Edit'], ['publish', 'Publish'], ['learn', 'Learn'],
 ];
 // [status, label, icon, menu action]

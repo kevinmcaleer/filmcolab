@@ -6,9 +6,9 @@
 // read-through, filming, the Final Cut Pro export, a linked video) move it on.
 
 // The stages in the bar. Develop is agent work before the script, so it stays on the map.
-// Build (issue #460) and Slides (issue 445) show only in projects that have them.
+// Slides (issue 445) and Build (issue #460) show only in projects that have them.
 const STAGE_BAR_STAGES = [
-    ['script', 'Script'], ['storyboard', 'Storyboard'], ['build', 'Build'], ['slides', 'Slides'], ['rehearse', 'Rehearse'],
+    ['script', 'Script'], ['storyboard', 'Storyboard'], ['slides', 'Slides'], ['build', 'Build'], ['rehearse', 'Rehearse'],
     ['shoot', 'Shoot'], ['edit', 'Edit'], ['publish', 'Publish'], ['learn', 'Learn'],
 ];
 

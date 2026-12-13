@@ -43,10 +43,11 @@ class TestSteps:
         db.commit()
         listed = steps(client, auth_headers, project.id)
         assert listed["build_stage"] is False and "build" not in {s["stage"] for s in listed["steps"]}
-        assert listed["total"] == 8 and "build" not in listed["stage_dues"]
+        # Eight steps, plus Make the slides, which a tutorial has (issue #445)
+        assert listed["total"] == 9 and "build" not in listed["stage_dues"]
         tile = next(p for p in client.get("/api/storyboards", headers=auth_headers).json()["storyboards"]
                     if p["id"] == project.id)
-        assert tile["steps_total"] == 8 and tile["has_build_stage"] is False
+        assert tile["steps_total"] == 9 and tile["has_build_stage"] is False
 
     def test_turning_it_on_later_adds_the_steps_before_rehearse(self, client, auth_headers, project, db):
         project.build_stage = False
