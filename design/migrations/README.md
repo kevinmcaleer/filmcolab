@@ -188,6 +188,13 @@ alembic history
   - Added nullable `cards.picture_key` (string 255): the file in the media storage, `pictures/<storyboard>/<card>-<random>.jpg`. A new picture gets a new key.
   - Added nullable `cards.picture_bytes`, `cards.picture_width`, `cards.picture_height` (integers): the kept JPEG's size, for storage per plan (issue #251), and its pixels.
 
+### e9b4d6f8a1c3 - Breakdown choices
+- **Date**: 2026-12-13
+- **Revision ID**: e9b4d6f8a1c3 (revises d7a1c3e5b8f2)
+- **Description**: What was decided about the things the script breakdown found (epic #368, issue #359).
+- **Changes**:
+  - Added nullable `storyboards.breakdown_choices` (JSON): `{"dismissed": [key], "names": {key: name}, "groups": {key: group}}`. NULL until the first decision.
+
 ## Notes
 
 - All migrations are documented in this directory

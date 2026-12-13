@@ -63,6 +63,9 @@ class Storyboard(Base):
     dismissed_characters = Column(JSON, nullable=True)
     # YouTube chapter names and scenes left out, by scene card id (#439): {"12": {"title": "...", "skip": true}}
     chapter_edits = Column(JSON, nullable=True)
+    # What the owner decided about the script breakdown (issue #359):
+    # {"dismissed": [key], "names": {key: name}, "groups": {key: group}}
+    breakdown_choices = Column(JSON, nullable=True)
 
     # Relationships
     owner = relationship("User", back_populates="storyboards", foreign_keys=[user_id])

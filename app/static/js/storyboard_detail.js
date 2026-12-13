@@ -1211,9 +1211,15 @@ function editStoryboard() {
         .then(list => fillSeriesOptions(list.storyboards))
         .catch(() => {});
     openEditProjectModal(storyboard, (updated) => {
+        const styleBefore = writingStyle();
         storyboard = { ...storyboard, ...updated };
         document.getElementById('storyboard-title').textContent = storyboard.title;
         applyWritingStyle();
+        if (typeof renderTagLegend === 'function') renderTagLegend();
+        // Props in one style are parts in the other: offer to carry them across (#362)
+        if (styleBefore !== writingStyle() && typeof loadTagMenu === 'function') {
+            loadTagMenu().then(() => offerTagMoveForStyle(styleBefore, writingStyle())).catch(error => console.error(error));
+        }
     });
 }
 
@@ -1704,7 +1710,10 @@ function updateHighlight() {
     const highlight = document.getElementById('markdown-highlight');
     if (!editor || !highlight) return;
     trackCommentAnchors(editor.value);
-    highlight.innerHTML = highlightMarkdown(editor.value, scriptCommentMarks());
+    // Comment pins, and the tints on tagged words (issue #361, script_tags.js)
+    const tagMarksNow = typeof scriptTagMarks === 'function' ? scriptTagMarks(editor.value) : [];
+    highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow]);
+    if (typeof renderTagLegend === 'function') renderTagLegend();
     updateEditorCueLine();
 }
 
@@ -1931,6 +1940,26 @@ async function editScript(change, { shown = null } = {}) {
     saveScriptDraft(storyboardId, editor.value);
     renderFromScript();
     if (shown) shown();
+    const saving = saveScriptNow(editor);
+    cardEditSaving = saving.catch(() => {});
+    await saving;
+    return true;
+}
+
+// Changes the script's text for a tool such as the breakdown (issue #359).
+// `transform(text)` returns the new text, or null to leave it. One undoable
+// edit, redrawn and saved as editScript does. Resolves true when it was saved.
+async function rewriteScriptText(transform) {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || isViewOnlyProject(storyboard)) return false;
+    await cardEditSaving;
+    if (typeof finishPendingUndoToasts === 'function') await finishPendingUndoToasts();
+    await flushScriptSave();
+    const text = transform(editor.value);
+    if (text === null || text === undefined || text === editor.value) return false;
+    replaceWholeScript(editor, text);
+    saveScriptDraft(storyboardId, editor.value);
+    renderFromScript();
     const saving = saveScriptNow(editor);
     cardEditSaving = saving.catch(() => {});
     await saving;
@@ -3670,6 +3699,9 @@ const listTitles = {
     'screen': 'Screen recordings list',
     'graphics': 'Graphics list',
     'links': 'Parts and links list',
+    'breakdown': 'Breakdown',
+    'byscene': 'What each scene needs',
+    'bring': 'Everything to bring',
 };
 
 // The creator lists (issue 327) come first in the YouTube writing style,
@@ -3735,6 +3767,28 @@ function refreshOpenList() {
 }
 
 
+// The Breakdown list's code (issue #359) is fetched when the list is first
+// chosen, so the project page does not pay for it on every visit
+const BREAKDOWN_SCRIPTS = ['breakdown_words.js', 'breakdown_names.js', 'breakdown_scan.js', 'breakdown.js', 'breakdown_panel.js'];
+let breakdownScriptsLoading = null;
+function loadBreakdownScripts() {
+    if (typeof loadBreakdown === 'function') return Promise.resolve();
+    if (!breakdownScriptsLoading) {
+        const version = document.querySelector('#list-type-select option[value="breakdown"]')?.dataset.version || '';
+        breakdownScriptsLoading = BREAKDOWN_SCRIPTS.reduce((before, name) => before.then(() => new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = `/static/js/${name}?v=${encodeURIComponent(version)}`;
+            script.onload = resolve;
+            script.onerror = () => reject(new Error(`${name} did not load`));
+            document.head.append(script);
+        })), Promise.resolve()).catch(error => {
+            breakdownScriptsLoading = null; // let the next ask try again
+            throw error;
+        });
+    }
+    return breakdownScriptsLoading;
+}
+
 async function loadSelectedList({ quiet = false } = {}) {
     const select = document.getElementById('list-type-select');
     // Presenters is the Characters panel under its YouTube name (issue 374):
@@ -3745,6 +3799,31 @@ async function loadSelectedList({ quiet = false } = {}) {
         return;
     }
     const listType = select.value;
+
+    // The breakdown is worked out in the browser (issue #359, breakdown_panel.js)
+    if (listType === 'breakdown') {
+        currentListType = listType;
+        document.getElementById('download-list-btn').disabled = true;
+        if (!quiet) {
+            document.getElementById('lists-loading').hidden = false;
+            document.getElementById('lists-content').innerHTML = '';
+        }
+        try {
+            await loadBreakdownScripts();
+        } catch (error) {
+            console.error('Failed to load the breakdown:', error);
+            document.getElementById('lists-loading').hidden = true;
+            document.getElementById('lists-content').innerHTML = `
+                <div class="alert alert-danger m-2">
+                    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Couldn't load the breakdown. Check your connection and try again.
+                </div>`;
+            return;
+        }
+        if (currentListType !== listType) return;
+        initBreakdownPanel();
+        await loadBreakdown({ quiet });
+        return;
+    }
 
     if (!listType) {
         document.getElementById('lists-content').innerHTML = `
