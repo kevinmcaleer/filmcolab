@@ -205,6 +205,37 @@ alembic history
   - Added `creative_decisions` (the decision log: what, why, by whom, person or assistant, when).
   - Added `channel_profiles` (one per user: voice, pillars, audiences, notes).
 
+### a3c9e5b7d1f4 - Ideas bank
+- **Date**: 2026-12-13
+- **Revision ID**: a3c9e5b7d1f4 (revises f2b8d4a6c9e3)
+- **Description**: Ideas that are not projects yet (epic #464, issue #453).
+- **Changes**:
+  - Added `ideas` (owner, title, text, status, rating, priority, rank, starred, topics, pillar, audience, difficulty, series, date, the project it became, and an import key for #461).
+
+### b4d8f1a3c6e9 - Script checks
+- **Date**: 2026-12-14
+- **Revision ID**: b4d8f1a3c6e9 (revises a3c9e5b7d1f4)
+- **Description**: Review notes and fact checks on script lines, and impact scores (epic #464, issue #457).
+- **Changes**:
+  - Added `script_findings` (kind, pass, quote, finding, severity or verdict, source, suggestion, status, who wrote and closed it, the script it was written against and the one that closed it).
+  - Added `impact_scores` (verdict, overall, dimensions, summary, who wrote it, who let a Revise through).
+
+### c6e2a8d4f1b7 - Required mentions
+- **Date**: 2026-12-14
+- **Revision ID**: c6e2a8d4f1b7 (revises b4d8f1a3c6e9)
+- **Description**: A sponsor's or client's required mentions, checked in the publish pack (epic #464, issue #458).
+- **Changes**:
+  - Added `publish_requirements` (project, the words or link, the documents it must appear in, a note, who added it).
+
+### d8a4c2e6b9f3 - Content calendar
+- **Date**: 2026-12-14
+- **Revision ID**: d8a4c2e6b9f3 (revises c6e2a8d4f1b7)
+- **Description**: Schedule template, fixed stage due dates, embargo and pencilled ideas (epic #464, issue #459).
+- **Changes**:
+  - Added `schedule_templates` (one per user: days before publishing each stage is due, cadence in days, calendar feed token).
+  - Added `storyboards.stage_dues` (due dates kept when the publish date moved without them), `storyboards.embargo_until` and `storyboards.embargo_note`.
+  - Added `ideas.planned_date` (an idea pencilled into a calendar slot).
+
 ## Notes
 
 - All migrations are documented in this directory

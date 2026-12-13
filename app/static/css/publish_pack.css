@@ -1,0 +1,104 @@
+/* Publish pack (issue #458) */
+
+.publish-pack-items {
+    margin: var(--fc-space-3) 0 0;
+    border-top: 1px solid var(--fc-color-line);
+}
+
+.publish-pack-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--fc-space-3);
+    padding: var(--fc-space-2) 0;
+    border-bottom: 1px solid var(--fc-color-line);
+}
+
+.publish-pack-name {
+    flex: 1 1 10rem;
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.publish-pack-actions {
+    display: flex;
+    gap: var(--fc-space-2);
+}
+
+.publish-pack-missing {
+    color: var(--fc-color-warn);
+}
+
+.publish-pack-requirements {
+    margin: var(--fc-space-3) 0 0;
+}
+
+.publish-pack-requirement {
+    padding: var(--fc-space-2) var(--fc-space-3);
+    margin-bottom: var(--fc-space-2);
+    border: 1px solid var(--fc-color-line);
+    border-left: 3px solid var(--fc-color-warn);
+    border-radius: var(--fc-radius-sm);
+}
+
+.publish-pack-requirement.met {
+    border-left-color: var(--fc-color-ok);
+}
+
+.publish-pack-requirement-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--fc-space-2);
+}
+
+.publish-pack-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-1) var(--fc-space-3);
+    margin: var(--fc-space-1) 0 0;
+    font-size: var(--fc-type-small-size);
+}
+
+.publish-pack-check.met {
+    color: var(--fc-color-ok);
+}
+
+.publish-pack-check.missing {
+    color: var(--fc-color-danger);
+}
+
+.publish-pack-check.not_written {
+    color: var(--fc-color-muted);
+}
+
+.publish-pack-add {
+    display: grid;
+    grid-template-columns: 2fr 2fr auto;
+    gap: var(--fc-space-2);
+    margin-top: var(--fc-space-3);
+}
+
+.publish-pack-places {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 0;
+}
+
+@media (max-width: 767.98px) {
+    .publish-pack-add {
+        grid-template-columns: 1fr;
+    }
+
+    .publish-pack-places {
+        grid-row: auto;
+    }
+}
+
+.publish-pack-item .docs-pill {
+    font-size: var(--fc-type-small-size);
+    background: var(--fc-color-stage);
+}
+
+.publish-pack-item .docs-pill.done {
+    background: var(--fc-color-ok);
+}

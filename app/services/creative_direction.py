@@ -13,6 +13,7 @@ from typing import Dict, List, Optional
 from sqlalchemy.orm import Session
 
 from app.models import ChannelProfile, CreativeDecision, CreativeDirection, Storyboard
+from app.services.publish_pack import agent_mentions
 
 # (field, label), in the order the page and the markdown show them
 FIELDS = [
@@ -85,10 +86,11 @@ def add_decision(db: Session, storyboard: Storyboard, decision: str, why: Option
 
 
 def change_direction(db: Session, storyboard: Storyboard, changes: Dict[str, object], writer: str, source: str,
-                     lock: List[str] = (), unlock: List[str] = ()) -> CreativeDirection:
+                     lock: List[str] = (), unlock: List[str] = (), log: bool = True) -> CreativeDirection:
     """
     Apply `changes` (field -> value) and lock or unlock fields, logging the
-    decisions they make. Raises PeopleOnly or LockedField before changing anything.
+    decisions they make (unless `log` is off, as for an import that brings its
+    own log). Raises PeopleOnly or LockedField before changing anything.
     Commits.
     """
     direction = direction_of(db, storyboard)
@@ -106,18 +108,20 @@ def change_direction(db: Session, storyboard: Storyboard, changes: Dict[str, obj
         db.add(direction)
     for name, value in changes.items():
         before = getattr(direction, name)
-        if name in CHOICES and value and value != before:
+        if log and name in CHOICES and value and value != before:
             add_decision(db, storyboard, f"{CHOICES[name]}: {_short(value)}", None, writer, source)
         setattr(direction, name, value)
     for name in unlock:
         if name in locked:
             locked.discard(name)
-            add_decision(db, storyboard, f"Unlocked the {LABELS[name].lower()}", None, writer, source)
+            if log:
+                add_decision(db, storyboard, f"Unlocked the {LABELS[name].lower()}", None, writer, source)
     for name in lock:
         if name not in locked:
             locked.add(name)
-            add_decision(db, storyboard, f"Locked the {LABELS[name].lower()}: {_short(getattr(direction, name))}",
-                         None, writer, source)
+            if log:
+                add_decision(db, storyboard, f"Locked the {LABELS[name].lower()}: {_short(getattr(direction, name))}",
+                             None, writer, source)
     direction.locked = [name for name in FIELD_NAMES if name in locked]
     direction.updated_by = writer
     db.commit()
@@ -145,7 +149,10 @@ def agent_context(db: Session, storyboard: Storyboard) -> dict:
         "locked": locked_of(direction),
         "channel_profile": profile,
         "decisions": [decision_dict(row) for row in storyboard.creative_decisions],
-        "rule": "Honour every locked field. Add a decision row when you settle something; never change a locked field.",
+        # A sponsor's or client's must-haves for the description, blog post and social posts (issue #458)
+        "required_mentions": agent_mentions(storyboard),
+        "rule": "Honour every locked field. Add a decision row when you settle something; never change a locked field. "
+                "Put every required mention in the places it names.",
     }
 
 
