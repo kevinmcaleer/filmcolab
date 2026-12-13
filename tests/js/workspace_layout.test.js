@@ -8,14 +8,12 @@ const read = (file) => fs.readFileSync(path.join(__dirname, '../../app', file), 
 const css = read('static/css/storyboard.css').replace(/\/\*[\s\S]*?\*\//g, '');
 const template = read('templates/storyboard_detail.html');
 
-async function loadWorkspace(prefs) {
+async function loadWorkspace() {
     const { window } = await loadStoryboardPage();
-    if (prefs) window.localStorage.setItem('filmcolab.workspace', JSON.stringify(prefs));
     window.loadCharacters = () => {};
     window.loadNotes = () => {};
     window.loadComments = () => {};
     window.initSidebar();
-    window.restoreWorkspacePrefs();
     return { window, doc: window.document };
 }
 
@@ -25,7 +23,7 @@ describe('the top bar carries the project', () => {
         const tools = template.match(/{% block bar_tools %}([\s\S]*?){% endblock %}/)[1];
         assert.match(context, /id="storyboard-title"/);
         assert.match(context, /id="ws-status"/);
-        for (const id of ['timeline-toggle-btn', 'teleprompter-link', 'cuts-link']) {
+        for (const id of ['teleprompter-link', 'cuts-link']) {
             assert.match(tools, new RegExp(`id="${id}"`), id);
         }
         // One menu: no row of tool buttons in the bar (issue 371)
@@ -118,36 +116,10 @@ describe('the work fills the window', () => {
 
     test('the panels are tabs in the sheet bar, with the Alt shortcuts in the tooltips', async () => {
         const { doc } = await loadWorkspace();
-        const tabs = [...doc.querySelectorAll('.sheet-tabs .sheet-tab')];
-        assert.deepEqual(tabs.map(t => t.querySelector('.sheet-tab-label').textContent), ['Storyboard', 'Characters', 'PDF', 'Lists', 'Notes', 'Comments']);
-        assert.deepEqual(tabs.slice(1).map(t => t.title.match(/Alt\+\d/)[0]), ['Alt+1', 'Alt+2', 'Alt+3', 'Alt+4', 'Alt+5']);
+        const tabs = [...doc.querySelectorAll('.sheet-tabs .sheet-tab')].filter(t => !t.hidden);
+        assert.deepEqual(tabs.map(t => t.querySelector('.sheet-tab-label').textContent), ['Shots', 'Lists', 'Notes']);
+        assert.deepEqual(tabs.slice(1).map(t => t.title), ['Lists (Alt+1)', 'Notes (Alt+2)']);
         assert.doesNotMatch(css, /\.sidebar-tabs/);
-    });
-});
-
-describe('timeline strip', () => {
-    test('hiding it is remembered on this device', async () => {
-        const first = await loadWorkspace();
-        const timeline = first.doc.getElementById('mini-timeline');
-        assert.equal(timeline.hidden, false);
-        first.window.toggleTimeline();
-        assert.equal(timeline.hidden, true);
-        assert.equal(first.doc.getElementById('timeline-toggle-btn').getAttribute('aria-pressed'), 'false');
-        assert.equal(first.doc.getElementById('timeline-toggle-btn').textContent.trim(), 'Show the timeline');
-        const saved = JSON.parse(first.window.localStorage.getItem('filmcolab.workspace'));
-        assert.deepEqual(saved, { timeline: false });
-
-        const second = await loadWorkspace(saved);
-        assert.equal(second.doc.getElementById('mini-timeline').hidden, true);
-        second.window.toggleTimeline();
-        assert.equal(second.doc.getElementById('mini-timeline').hidden, false);
-    });
-
-    test('its zoom buttons are in one row with a button to hide it', async () => {
-        const { doc } = await loadWorkspace();
-        const labels = [...doc.querySelectorAll('.timeline-controls .btn')].map(b => b.title);
-        assert.deepEqual(labels, ['Zoom out', 'Fit all to width', 'Readable zoom', 'Zoom in', 'Hide the timeline']);
-        assert.doesNotMatch(css.match(/\.timeline-controls\s*\{[^}]*\}/)[0], /flex-direction:\s*column/);
     });
 });
 
@@ -178,12 +150,6 @@ describe('the sheet holds the storyboard or a panel', () => {
         assert.equal(doc.getElementById('side-panel').classList.contains('collapsed'), true);
         assert.equal(doc.getElementById('workspace').dataset.view, 'storyboard');
         assert.deepEqual(selected(doc), ['storyboard']);
-    });
-
-    test('the narrow layout leaves the timeline switch to the sheet bar', () => {
-        const narrow = css.slice(css.indexOf('@media (max-width: 992px)'));
-        assert.match(narrow, /\.bar-more-wide\s*\{\s*display:\s*none/);
-        assert.match(template, /class="bar-more-wide"><button class="dropdown-item" type="button" onclick="toggleTimeline\(\)"/);
     });
 });
 

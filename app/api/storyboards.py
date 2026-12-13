@@ -429,7 +429,11 @@ async def get_storyboard(
     db.commit()
     db.refresh(storyboard)
 
-    return with_role(storyboard, get_storyboard_role(storyboard, current_user, db))
+    response = with_role(storyboard, get_storyboard_role(storyboard, current_user, db))
+    response.shared = db.query(StoryboardCollaborator.id).filter(
+        StoryboardCollaborator.storyboard_id == storyboard.id
+    ).first() is not None
+    return response
 
 
 @router.put("/{storyboard_id}", response_model=StoryboardResponse)

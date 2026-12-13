@@ -140,11 +140,6 @@ async function loadStoryboardPage() {
     return { window, api };
 }
 
-function setTimelineWidth(window, width) {
-    const container = window.document.getElementById('timeline-container');
-    Object.defineProperty(container, 'clientWidth', { value: width, configurable: true });
-}
-
 // Build a script with `count` scenes, each holding one shot
 function scriptWithScenes(count, prefix = 'SCENE') {
     return Array.from({ length: count }, (_, i) =>
@@ -152,4 +147,4 @@ function scriptWithScenes(count, prefix = 'SCENE') {
     ).join('\n');
 }
 
-module.exports = { loadStoryboardPage, setTimelineWidth, scriptWithScenes, STORYBOARD_ID };
+module.exports = { loadStoryboardPage, scriptWithScenes, STORYBOARD_ID };

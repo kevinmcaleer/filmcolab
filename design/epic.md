@@ -99,6 +99,9 @@ Users should be able to create cards, edit their content, and rearrange them wit
 Comments and discussions on each card should be possible, allowing users to provide feedback or ask questions about specific parts of the storyboard.
 
 ## Mini Timeline
+**Replaced by the filmstrip (issue #372, below).** What follows is how the
+band worked until then; the duration rule still gives a section its time.
+
 The strip above the panes shows each scene as a segment sized by its duration
 (the longer of the scene's own duration and its shots' total; 5 s per scene and
 3 s per shot when unset). Zoom buttons: fit all to width, zoom in, zoom out and
@@ -749,8 +752,9 @@ on a laptop and on a phone on the mirror rig.
   `auth_token`, so reloading keeps working and the phone is never logged in.
 
 ## Teleprompter Position in the Editor
-- The storyboard page always has a playhead, teleprompter or not: a red marker
-  on the timeline, a highlighted editor row and an outlined shot in the
+- The storyboard page always has a playhead, teleprompter or not: an outlined
+  picture in the filmstrip (a red marker on the timeline until #372), a
+  highlighted editor row and an outlined shot in the
   storyboard (the scene marker for a scene heading). It starts at the first
   scene, returns there if its card is deleted, and stays put when the last
   teleprompter closes. Clicking an editor row or dragging the marker moves it.
@@ -781,8 +785,9 @@ on a laptop and on a phone on the mirror rig.
   focusing it (which would open the keyboard). Below 768px each scene takes a
   row with two squareish shot cards side by side and a one-line dialogue
   preview (issue #120).
-- It works the other way too: clicking a row in the editor, or dragging the
-  playhead along the timeline, moves the highlight and the teleprompter to
+- It works the other way too: clicking a row in the editor, or a picture in
+  the filmstrip (dragging the timeline marker until #372, when
+  `cueAtTimelineSeconds` went with it), moves the highlight and the teleprompter to
   that line. The page sends `{type: "teleprompter_seek", card_id, line}` on the
   storyboard socket (`cueForEditorLine` / `cueAtTimelineSeconds` invert the
   mappings above). The server ignores it unless a teleprompter is open, stores
@@ -2197,8 +2202,7 @@ script (#302).
   of the one "..." menu. The old Script toggle and `toggleEditorPane` are gone.
 - The "Live" status is hidden while `activeUserCount` is 1; Offline and a
   refusal always show.
-- Still to come in epic #381: the filmstrip that replaces the timeline band
-  (#372), the script header (#373), fewer sheet tabs (#374), quieter cards
+- Still to come in epic #381: the script header (#373), fewer sheet tabs (#374), quieter cards
   (#375), the outline (#393) and the phone pass (#380).
 
 
@@ -2216,4 +2220,74 @@ script (#302).
   the textarea and `.editor-highlight` both take their side padding from the
   gutter, which keeps the two layers on the same lines. Below the column's
   width the gutter is the old 1rem.
+
+
+## The filmstrip (issue #372, epic #381)
+
+Kev chose on 2026-12-13 to replace the timeline band outright, not to keep it
+as an option.
+
+- `#filmstrip` (`nav.filmstrip`) is a grid item in the sheet's body row. It
+  shows only while `.workspace` has `data-sheet="min"` and is not in the
+  Storyboard view, at 768px and wider; `.cards-pane` and `.side-panel` are
+  hidden then. Folding with a panel tab open returns to the Storyboard tab
+  (`setSheetSize`), since the row is the storyboard.
+- The sheet's lowest stop is its bar plus `SHEET_FILMSTRIP_PX` (100px):
+  `sheetFoldedPx()` feeds `sheetSnaps`. A phone keeps the bar alone.
+- `renderFilmstrip()` draws a `.filmstrip-group` per section (name, time from
+  `getSceneDuration`, scene colour) and a `.filmstrip-shot` button per shot
+  with the same picture as its card. It runs after every load and editor sync
+  and keeps the row's scroll position.
+- A press calls `showFilmstripShot` / `showFilmstripScene`: `movePlayhead` to
+  the card's heading (an open teleprompter follows) and the script scrolls to
+  it. `updateStoryboardShotHighlight` outlines the playhead's picture
+  (`playhead-current`, `aria-current`) and scrolls the row to it while folded.
+- Gone: `#mini-timeline`, the ruler and its overlapping end labels, the five
+  zoom buttons, `timelineZoom`, the Timeline item in the tools menu, the
+  sheet bar's timeline button, the `filmcolab.workspace` preference, the
+  draggable marker and `cueAtTimelineSeconds`.
+- Left for later: a to-scale view for rehearsed times (#170) and retention
+  (#204) is decided in those issues. The Edit companion keeps its own
+  timeline tab.
+
+
+## Three tabs in the sheet (issue #374, epic #381)
+
+Kev chose on 2026-12-13 to fold Presenters into Lists for YouTube projects.
+
+- The bar's tabs are Shots (was Storyboard; ids and `data-tab="storyboard"`
+  are unchanged), Lists and Notes. `sheetTabWanted(name)` in `sidebar.js`
+  decides the rest: Characters only when `body[data-script-style="film"]`,
+  Comments when `storyboard.shared`, the user is not the owner, or there is a
+  comment. `updateSheetTabs()` hides the others, numbers the Alt shortcuts by
+  the tabs on show and fills `#sheet-comments-count` with the open threads.
+- A panel without a tab still opens with `openSidebarTab`, and its tab shows
+  for as long as it is open. Presenters is an option in the Lists chooser
+  (`loadSelectedList` hands it to the Characters panel); "Script as a PDF" and
+  "Comments" are items in the "..." menu.
+- `GET /api/storyboards/{id}` returns `shared` (true when the project has a
+  collaborator). The share dialog updates it on the page as people are added.
+- The bar is 36px where `(min-width: 768px) and (pointer: fine)` matches, in
+  the stylesheet and in `sheetBarPx()`; elsewhere it stays 54px so the tabs
+  remain finger-sized under the grip.
+
+
+## Quieter shot cards (issue #375, epic #381)
+
+- A section is a column: `.scene-marker` is now its horizontal head (square
+  `.scene-marker-line`, which shows the section in the script; the label,
+  which renames it; `.scene-marker-time`; a Bootstrap dropdown in
+  `.scene-marker-actions`) above `.scene-shots-group`. The tint behind the
+  shots is gone.
+- Kev (2026-12-13) did not want the always-visible "+" at the end of each
+  section: `.add-shot-card` and the trailing `.scene-marker-add` are removed.
+  Shots are added from the hover dot beside a card, the section menu's Add
+  shot, or `.add-shot-line` in an empty section.
+- The card's and the section's "..." have `opacity: 0` until hover or
+  `:focus-within`, and are always shown under `@media (hover: none)`.
+- `shotDisplayTitle(shot)` shows a title that is only the camera direction in
+  sentence case, on the card and in the filmstrip's labels. The stored title
+  is unchanged.
+- The footer drops the clock icon and the rule; `.shot-duration` is pushed to
+  the end of the line.
 

@@ -564,7 +564,7 @@ body {
 
 /* --- Scene colours -----------------------------------------------------------
    A scene wears one of the eight scene tokens, by its position. The class sets
-   --scene; the timeline block, scene marker, shot tint and project strip read it. */
+   --scene; the filmstrip group, scene marker, shot tint and project strip read it. */
 .scene-colour-1 { --scene: var(--fc-color-scene-1); }
 .scene-colour-2 { --scene: var(--fc-color-scene-2); }
 .scene-colour-3 { --scene: var(--fc-color-scene-3); }
