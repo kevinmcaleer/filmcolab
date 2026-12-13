@@ -103,7 +103,8 @@ class TestTeleprompterMarkup:
         assert f'id="{element_id}"' in page_html
 
     def test_speed_slider_range(self, page_html):
-        assert re.search(r'id="speed-slider" min="10" max="200"', page_html)
+        # Words a minute (issue #333)
+        assert re.search(r'id="speed-slider" min="60" max="300" step="5"', page_html)
 
     def test_font_slider_range(self, page_html):
         assert re.search(r'id="font-slider" min="24" max="120"', page_html)
