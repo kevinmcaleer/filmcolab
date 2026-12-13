@@ -239,6 +239,15 @@ source and the visual card view. If a scene heading is followed straight by
 dialogue or action, the editor adds a ``! SHOT`` marker after the heading for
 you, both when you paste a script and as you type.
 
+The line under the script shows how many words it has, how long they take to
+say against the project's target length ("2m 45s of your 8m target", or "1m
+10s over"), the time of the shot the cursor is in or of the words you have
+selected, and whether the script is saved: Saved, Saving…, "Not saved,
+retrying" after a failed save (tried again three times), or "Offline, kept on
+this device". Timings use the project owner's reading speed, set on the
+Profile page in words a minute (150 until they set it); shot lengths on cards,
+the timeline and the shoot list follow it once the script next saves.
+
 Typing ``/`` at the start of a line (or after a space) opens a menu of script
 elements: scene heading, shot, shot title, transition, action, dialogue,
 parenthetical, comment, note, duration and separator, plus a dialogue entry for

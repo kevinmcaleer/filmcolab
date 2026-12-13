@@ -32,6 +32,7 @@ class UserResponse(UserBase):
     is_verified: bool
     created_at: datetime
     theme: Optional[str] = None
+    words_per_minute: Optional[int] = None
 
     class Config:
         from_attributes = True
@@ -49,6 +50,8 @@ class UserUpdate(BaseModel):
     full_name: Optional[str] = None
     password: Optional[str] = Field(None, min_length=8, max_length=100)
     theme: Optional[Literal["light", "dark", "system"]] = None
+    # Reading speed for script timings (issue #326)
+    words_per_minute: Optional[int] = Field(None, ge=60, le=300)
 
 
 # Token Schemas

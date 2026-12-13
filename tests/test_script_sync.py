@@ -108,3 +108,34 @@ class TestMarkdownEndpoints:
         response = client.put(f"/api/script/storyboards/{sb['id']}/markdown", headers=auth_headers,
                               json={"markdown": markdown})
         assert response.status_code == status.HTTP_403_FORBIDDEN
+
+
+class TestReadingSpeed:
+    """Issue #326: timings use the project owner's words a minute."""
+
+    def test_duration_follows_the_reading_speed(self):
+        words = " ".join(["word"] * 30)
+        assert calculate_duration(words) == 12 + 2
+        assert calculate_duration(words, 180) == 10 + 2
+        assert calculate_duration(words, 120) == 15 + 2
+
+    def test_profile_sets_it_and_projects_report_the_owners(self, client, auth_headers):
+        assert client.put("/api/auth/me", headers=auth_headers, json={"words_per_minute": 30}).status_code == 422
+        me = client.put("/api/auth/me", headers=auth_headers, json={"words_per_minute": 180}).json()
+        assert me["words_per_minute"] == 180
+        assert client.get("/api/auth/me", headers=auth_headers).json()["words_per_minute"] == 180
+        sb = client.post("/api/storyboards", headers=auth_headers, json={"title": "Arm"}).json()
+        assert client.get(f"/api/storyboards/{sb['id']}", headers=auth_headers).json()["words_per_minute"] == 180
+
+    def test_projects_default_to_150(self, client, auth_headers):
+        sb = client.post("/api/storyboards", headers=auth_headers, json={"title": "Arm"}).json()
+        assert sb["words_per_minute"] == 150
+
+    def test_the_script_is_timed_at_the_owners_speed(self, client, auth_headers):
+        client.put("/api/auth/me", headers=auth_headers, json={"words_per_minute": 180})
+        sb = client.post("/api/storyboards", headers=auth_headers, json={"title": "Arm"}).json()
+        words = " ".join(["word"] * 30)
+        client.put(f"/api/script/storyboards/{sb['id']}/markdown", headers=auth_headers,
+                   json={"markdown": f"### A\n\n! WIDE\n\n{words}\n"})
+        shot = client.get(f"/api/storyboards/{sb['id']}/cards/hierarchy", headers=auth_headers).json()["scenes"][0]["shots"][0]
+        assert shot["duration"] == 12

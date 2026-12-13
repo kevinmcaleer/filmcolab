@@ -102,6 +102,8 @@ class StoryboardResponse(StoryboardBase):
     # knows whether to offer owner-only actions such as rename and delete
     role: Optional[str] = None
     stage: str = "script"
+    # The owner's reading speed, for script timings (issue #326)
+    words_per_minute: Optional[int] = None
     archived_at: Optional[datetime] = None
     # The owner's folder, or None at the root (always None for shared storyboards)
     folder_id: Optional[int] = None
