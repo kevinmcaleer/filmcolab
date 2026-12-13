@@ -27,8 +27,14 @@
     font-size: var(--fc-type-small-size);
 }
 
+.ideas-header-actions {
+    display: flex;
+    flex: 0 1 32rem;
+    gap: var(--fc-space-2);
+}
+
 .ideas-add {
-    flex: 0 1 24rem;
+    flex: 1 1 auto;
 }
 
 .ideas-controls {

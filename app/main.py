@@ -41,6 +41,7 @@ from app.api.cut_chapters import router as cut_chapters_router
 from app.api.documents import router as documents_router
 from app.api.creative_direction import router as creative_direction_router
 from app.api.ideas import router as ideas_router
+from app.api.obsidian_import import router as obsidian_import_router
 from app.mcp_server.http import mcp_endpoint
 
 # Configure logging
@@ -140,6 +141,7 @@ app.include_router(cut_chapters_router, prefix="/api")
 app.include_router(documents_router, prefix="/api")
 app.include_router(creative_direction_router, prefix="/api")
 app.include_router(ideas_router, prefix="/api")
+app.include_router(obsidian_import_router, prefix="/api")
 
 # MCP server for agents (Issue #80), ahead of the page routes
 mcp_endpoint.attach(app)

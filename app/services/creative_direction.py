@@ -85,10 +85,11 @@ def add_decision(db: Session, storyboard: Storyboard, decision: str, why: Option
 
 
 def change_direction(db: Session, storyboard: Storyboard, changes: Dict[str, object], writer: str, source: str,
-                     lock: List[str] = (), unlock: List[str] = ()) -> CreativeDirection:
+                     lock: List[str] = (), unlock: List[str] = (), log: bool = True) -> CreativeDirection:
     """
     Apply `changes` (field -> value) and lock or unlock fields, logging the
-    decisions they make. Raises PeopleOnly or LockedField before changing anything.
+    decisions they make (unless `log` is off, as for an import that brings its
+    own log). Raises PeopleOnly or LockedField before changing anything.
     Commits.
     """
     direction = direction_of(db, storyboard)
@@ -106,18 +107,20 @@ def change_direction(db: Session, storyboard: Storyboard, changes: Dict[str, obj
         db.add(direction)
     for name, value in changes.items():
         before = getattr(direction, name)
-        if name in CHOICES and value and value != before:
+        if log and name in CHOICES and value and value != before:
             add_decision(db, storyboard, f"{CHOICES[name]}: {_short(value)}", None, writer, source)
         setattr(direction, name, value)
     for name in unlock:
         if name in locked:
             locked.discard(name)
-            add_decision(db, storyboard, f"Unlocked the {LABELS[name].lower()}", None, writer, source)
+            if log:
+                add_decision(db, storyboard, f"Unlocked the {LABELS[name].lower()}", None, writer, source)
     for name in lock:
         if name not in locked:
             locked.add(name)
-            add_decision(db, storyboard, f"Locked the {LABELS[name].lower()}: {_short(getattr(direction, name))}",
-                         None, writer, source)
+            if log:
+                add_decision(db, storyboard, f"Locked the {LABELS[name].lower()}: {_short(getattr(direction, name))}",
+                             None, writer, source)
     direction.locked = [name for name in FIELD_NAMES if name in locked]
     direction.updated_by = writer
     db.commit()

@@ -243,6 +243,33 @@ A version of the pipeline prompt that targets FilmColab in place of vault paths:
    Mark a stage's document done only when it is final. Report progress with
    update_step and set_stage as you go.
 
+Bringing your vault across
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+To start from what the vault already holds (issue #461), use **Import** on
+the Ideas page to pick the ``Ideas`` folder, and **Import** on the Projects
+page to pick a production folder (one video) or a folder of them. Nothing
+changes until you press Import: first a list says what each note becomes.
+
+- An idea note keeps its status (``Open``, ``🧠 Draft``, ``🔄 In Progress``,
+  ``✅ Done``, Paused and Sleeping as open, Duplicate as dropped), rating,
+  priority, rank, starred, topics, pillar, audience, difficulty, series and
+  date, whichever way the keys are spelt and whether values are lists.
+- In a production folder the note's name decides: ``01 Script`` is the
+  script, ``00 Creative Direction`` fills the creative direction (the working
+  title locked), its decision log becomes decisions and the note is kept as a
+  note, ``Nav`` notes are left out, and the rest become documents of their
+  kind. Unnumbered notes, and a second note of a kind, become notes.
+- Pictures the notes show (``![[wiring.png]]``) are uploaded with them when
+  they are in the folder picked; a missing one is listed.
+- Importing again updates what the last import made (keeping the text it
+  replaces as a version) or, if you choose, leaves it alone. Decisions are
+  not added twice.
+
+The same thing is ``POST /api/import/obsidian`` with ``what`` (ideas or
+production), ``files`` (each ``{path, text}`` for a note or ``{path, data}``
+with base64 for a picture), ``on_existing`` and ``dry_run``.
+
 Learning from published videos
 ------------------------------
 

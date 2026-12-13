@@ -5,6 +5,8 @@ and owners write. A pipeline step writes the document of its kind with
 PUT .../documents/kind/{kind}, which keeps the text it replaces as a version.
 """
 import logging
+import re
+from typing import Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -18,6 +20,7 @@ from app.api.storyboards import get_storyboard_role, get_user_storyboard
 from app.models import CollaborationRole, ProjectDocument, ProjectDocumentVersion, User, get_db
 from app.services import document_kinds as kinds
 from app.services import project_documents as docs
+from app.services.card_pictures import is_picture_key, picture_url
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +37,16 @@ def document_response(document: ProjectDocument, with_markdown: bool = False) ->
     }
     if with_markdown:
         body["markdown"] = document.markdown or ""
+        body["pictures"] = picture_links(document.markdown)
     return body
+
+
+PICTURE_REF = re.compile(r"fc-picture:([\w/.-]+)")
+
+
+def picture_links(markdown: Optional[str]) -> Dict[str, str]:
+    """Signed links for the pictures a document shows (`fc-picture:<key>`, from an import)."""
+    return {key: picture_url(key) for key in PICTURE_REF.findall(markdown or "") if is_picture_key(key)}
 
 
 def check_kind(kind: str) -> None:

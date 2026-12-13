@@ -2984,3 +2984,36 @@ Ideas that are not projects yet, in place of the vault's `Ideas/` notes.
   bar on every page opens a one line box; Enter saves a draft. The Ideas nav
   link hides under 576px (reach Ideas from the box) and on the project page.
 - **MCP**: `list_ideas`, `add_idea`, `update_idea`, `start_project_from_idea`.
+
+## Import from Obsidian (issue #461, epic #464)
+
+- **Reading notes** (`app/services/obsidian_notes.py`, shared with the
+  download in #462): a small front matter reader for the shapes a vault uses
+  (`key: value`, `- item` lists, `[a, b]`, quoted values), keys in any case,
+  `[[links]]` unlinked, `![[Nav - X]]` embeds dropped. Status words with or
+  without emoji map to the five statuses; unknown words are reported.
+- **What a production note becomes** is decided by its name first, then its
+  number (`NUMBER_KINDS`), so a renamed or renumbered note still lands; the
+  creative direction note fills fields from its sections (Locked title,
+  Pillar & audience, Tone, Mention caps, Chosen options, Open items) and its
+  Decision Log table, whose columns are found by their headings.
+- **Transport**: the page reads the picked folder (`webkitdirectory`) and
+  posts JSON, notes as text and pictures as base64, to
+  `POST /api/import/obsidian` (`what`, `files`, `on_existing`, `dry_run`), at
+  most 3,000 files. JSON avoids multipart's 1,000 file limit. `.obsidian`,
+  `.trash` and `..` paths are dropped.
+- **Video folders**: a folder holding a numbered stage note is one video; a
+  pick with none is one video named after its top folder. A project of the
+  same name (owned, any case) is updated or skipped; otherwise one is created
+  with `create_storyboard` (plan limit applies, reported per video) in Script
+  when there is a script, else Develop, with the series and topics of its
+  notes. The script goes through `write_script`; documents through
+  `create_document` / `save_document(keep_version=True)`.
+- **Pictures** shown with `![[name.png]]` or `![](name.png)` are found by
+  file name anywhere in the pick, stored as `pictures/<project>/doc-<hex>.jpg`
+  and written `fc-picture:<key>`; a document's detail carries `pictures`
+  (key to signed link) and Read swaps them in. Deleting a document does not
+  delete its pictures yet.
+- **Ideas** keep `source_key = obsidian:<path>`; an import matches on it, then
+  on the title of an idea with no key (one typed in by hand). An idea that is
+  already a project keeps its status.

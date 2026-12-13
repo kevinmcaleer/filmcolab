@@ -4,6 +4,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', path='/css/ideas.css') }}?v={{ app_version }}">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/obsidian_import.css') }}?v={{ app_version }}">
 {% endblock %}
 
 {% block content %}
@@ -14,9 +15,14 @@
             <h1 class="ideas-title">Ideas</h1>
             <p class="ideas-hint" id="ideas-summary" role="status"></p>
         </div>
-        <form class="ideas-add" id="ideas-add">
-            <input class="form-control" id="ideas-add-title" maxlength="200" placeholder="New idea, then Enter" aria-label="New idea" autocomplete="off">
-        </form>
+        <div class="ideas-header-actions">
+            <form class="ideas-add" id="ideas-add">
+                <input class="form-control" id="ideas-add-title" maxlength="200" placeholder="New idea, then Enter" aria-label="New idea" autocomplete="off">
+            </form>
+            <button type="button" class="btn btn-light" data-bs-toggle="modal" data-bs-target="#obsidianImportModal" id="ideas-import">
+                <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Import
+            </button>
+        </div>
     </div>
 
     <div class="ideas-controls">
@@ -132,8 +138,11 @@
         <p class="ideas-hint" id="idea-saved" role="status"></p>
     </div>
 </div>
+{% set import_what = "ideas" %}
+{% include "partials/obsidian_import.html" %}
 {% endblock %}
 
 {% block extra_js %}
 <script src="{{ url_for('static', path='/js/ideas.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/obsidian_import.js') }}?v={{ app_version }}"></script>
 {% endblock %}

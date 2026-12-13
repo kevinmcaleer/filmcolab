@@ -48,8 +48,11 @@ function missingKinds(documents, kinds) {
 }
 
 // The markdown to show in Read: front matter and Obsidian embeds left out, [[links]] as their words
-function readableMarkdown(markdown) {
+// Imported pictures are written fc-picture:<key>; the server sends a signed link for each
+function readableMarkdown(markdown, pictures) {
+    const links = pictures || {};
     return String(markdown || '')
+        .replace(/fc-picture:([\w/.-]+)/g, (whole, key) => links[key] || whole)
         .replace(/^---\n[\s\S]*?\n---\n/, '')
         .replace(/^!\[\[[^\]]*\]\]\s*$/gm, '')
         .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
@@ -195,7 +198,8 @@ function setReading(reading) {
     const read = document.getElementById('doc-read');
     read.hidden = !reading;
     if (reading) {
-        const markdown = readableMarkdown(document.getElementById('doc-text').value);
+        const markdown = readableMarkdown(document.getElementById('doc-text').value,
+            docsState.open && docsState.open.pictures);
         read.innerHTML = window.DOMPurify && window.marked
             ? DOMPurify.sanitize(marked.parse(markdown))
             : `<pre>${docsText(markdown)}</pre>`;

@@ -111,6 +111,18 @@ Ideas bank
 .. automodule:: app.services.ideas
    :members:
 
+Import from Obsidian
+~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: app.api.obsidian_import
+   :members:
+
+.. automodule:: app.services.obsidian_import
+   :members:
+
+.. automodule:: app.services.obsidian_notes
+   :members:
+
 Export
 ~~~~~~
 
