@@ -41,6 +41,7 @@
             <li><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Export to Final Cut Pro</a></li>
             <li><a class="dropdown-item" href="#" onclick="exportJSON()"><i class="bi bi-filetype-json"></i> Export to JSON</a></li>
             <li><a class="dropdown-item" href="#" onclick="exportMarkdown()"><i class="bi bi-markdown"></i> Export the script (.md)</a></li>
+            <li><button class="dropdown-item" type="button" id="download-notes-item" onclick="downloadProjectNotes()" title="A zip of markdown notes, as an Obsidian production folder"><i class="bi bi-file-earmark-zip"></i> Download as notes</button></li>
             <li><hr class="dropdown-divider editor-only"></li>
             <li><button class="dropdown-item editor-only script-history-button" type="button" id="script-undo" disabled onclick="scriptHistory('undo')"><i class="bi bi-arrow-counterclockwise"></i> Undo in the script</button></li>
             <li><button class="dropdown-item editor-only script-history-button" type="button" id="script-redo" disabled onclick="scriptHistory('redo')"><i class="bi bi-arrow-clockwise"></i> Redo in the script</button></li>
@@ -586,6 +587,7 @@
 <script src="{{ url_for('static', path='/js/script_versions.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_outline.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/storyboard_sheet.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/project_download.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/storyboard_detail.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/published_videos.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/video_stats.js') }}?v={{ app_version }}"></script>

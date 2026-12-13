@@ -129,6 +129,12 @@ Content calendar
 .. automodule:: app.services.schedule
    :members:
 
+Download as notes
+~~~~~~~~~~~~~~~~~
+
+.. automodule:: app.services.project_download
+   :members:
+
 Build stage
 ~~~~~~~~~~~
 

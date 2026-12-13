@@ -337,6 +337,16 @@ dates move too. An embargo holds a time and a note, such as *publish the
 moment it lifts*. **Add to your calendar** gives a private link your
 calendar app can subscribe to.
 
+Taking a project back out
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Download as notes** in a project's menu (issue #462) gives a zip with one
+folder in the vault's shape: ``00 Creative Direction``, ``01 Script``, each
+document under its number, notes by their titles and the pictures they
+show in ``attachments``, each file with front matter (tags, series, topics,
+date). Drop the folder into the vault to keep it as an archive; importing
+it again gives back an equal project.
+
 Learning from published videos
 ------------------------------
 
