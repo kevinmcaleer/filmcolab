@@ -210,6 +210,14 @@ describe('companion page', () => {
         assert.equal(doc.querySelectorAll('.companion-project-note:not([hidden])').length, 3);
     });
 
+    test('project notes come from the script once it has them (issue #27)', async () => {
+        const { window, doc } = await loadCompanion({ projectNotes: 'Old note' });
+        assert.deepEqual([...doc.querySelectorAll('.companion-project-note')].map(li => li.textContent), ['Old note']);
+        window.eval('companion.project.script_notes = "Talk about servos\\n\\nSponsor read"');
+        window.renderCompanion();
+        assert.deepEqual([...doc.querySelectorAll('.companion-project-note')].map(li => li.textContent), ['Talk about servos', 'Sponsor read']);
+    });
+
     test('Timeline lists every shot by scene and marks the current one', async () => {
         const { window, doc } = await loadCompanion();
         window.FilmColabCompanion.setPlayhead(10);
@@ -278,6 +286,26 @@ describe('companion page', () => {
         assert.equal(body.content, 'needs B-roll');
         assert.equal(body.card_id, 12);
         assert.equal(body.sequence_seconds, 7.2);
+    });
+
+    test('the next shot shows under the one at the playhead, with its cues and countdown (#387)', async () => {
+        const scenes = [{ id: 1, title: 'INT. BENCH - DAY', markdown_content: '', shots: [
+            { id: 11, title: 'Pins', duration: 4, camera_direction: 'CLOSE UP', markdown_content: 'Three pins.' },
+            { id: 12, title: 'Wires', duration: 5, camera_direction: 'TOP SHOT',
+              markdown_content: 'Now the wires.\n// B-roll: jumper wires going in\n// On screen: 3.3V not 5V' },
+        ] }];
+        const { window, doc } = await loadCompanion({ scenes });
+        window.FilmColabCompanion.setPlayhead(1);
+        const next = doc.querySelector('#tab-script .companion-next');
+        assert.match(next.textContent, /Next\s+1\.2 Wires/);
+        assert.match(next.textContent, /TOP SHOT/);
+        assert.match(next.textContent, /jumper wires going in/);
+        assert.match(next.textContent, /3\.3V not 5V/);
+        assert.equal(doc.getElementById('companion-next-in').textContent, 'in 0:03');
+        window.FilmColabCompanion.setPlayhead(2.5);
+        assert.equal(doc.getElementById('companion-next-in').textContent, 'in 0:02');
+        window.FilmColabCompanion.setPlayhead(5);
+        assert.equal(doc.querySelector('#tab-script .companion-next'), null, 'the last shot has no next');
     });
 
     test('a refused status change goes back and says why', async () => {
