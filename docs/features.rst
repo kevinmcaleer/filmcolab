@@ -614,6 +614,10 @@ beside Final Cut Pro or an iPad on the desk.
   two-line chunks, timed to your real cut when one is open. The same captions
   download as SRT from
   ``GET /api/export/storyboards/{id}/fcpxml/captions?format=srt``.
+- **Find the best take.** The Final Cut panel's Takes tab transcribes the
+  clips you drop in, on your Mac (nothing is uploaded), and lists where each
+  line of the shot at the playhead was said, best take first. Drag a take onto
+  the timeline; a line in no take can mark the shot Needs pickup.
   **Comments** lists comments made at the playhead in time order, then
   those quoting the current shot's script, then the rest. Owners and editors
   type a comment and it is saved at the playhead: the shot, the time into

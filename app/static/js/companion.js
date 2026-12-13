@@ -791,9 +791,19 @@ function renderCompanion() {
     renderNotesTab();
     renderTimelineTab();
     renderCommentsTab();
+    reportCurrentShot();
     const message = document.getElementById('companion-message');
     message.hidden = companion.shots.length > 0 || !companion.project;
     message.textContent = 'This project has no shots yet. Write the script on the project page and they appear here.';
+}
+
+// Tell the Final Cut panel which shot is at the playhead, for its Takes tab (issue #391)
+let reportedShotId = null;
+function reportCurrentShot() {
+    const id = currentShot()?.id ?? null;
+    if (id === reportedShotId || !inFinalCut()) return;
+    reportedShotId = id;
+    window.webkit.messageHandlers.filmcolab.postMessage({ type: 'shot', id });
 }
 
 function showCompanionTab(tab) {

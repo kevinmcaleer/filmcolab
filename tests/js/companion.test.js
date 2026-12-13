@@ -489,6 +489,17 @@ describe('companion page', () => {
         assert.equal(posted.length, before);
     });
 
+    test('inside Final Cut the shot at the playhead is reported once per change (#391)', async () => {
+        const posted = [];
+        const webkit = { messageHandlers: { filmcolab: { postMessage: (m) => posted.push(m) } } };
+        const { window } = await loadCompanion({ webkit });
+        const shots = () => posted.filter(m => m.type === 'shot').map(m => m.id);
+        assert.deepEqual(shots(), [11]);
+        window.FilmColabCompanion.setPlayhead(1);
+        window.FilmColabCompanion.setPlayhead(6);
+        assert.deepEqual(shots(), [11, 12]);
+    });
+
     test('markers download as a file without a host, and a 404 is explained', async () => {
         const { window, doc } = await loadCompanion({ comments: TIMED });
         window.URL.createObjectURL = () => 'blob:markers';

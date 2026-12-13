@@ -127,6 +127,12 @@ public struct FilmColabClient: Sendable {
         try await get("api/export/storyboards/\(storyboardID)/fcpxml/timeline")
     }
 
+    /// Sets a shot's status, such as "pickup" (issue #391's shortcut).
+    public func setShotStatus(storyboardID: Int, cardID: Int, status: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["shot_status": status])
+        _ = try await fetch("api/storyboards/\(storyboardID)/cards/\(cardID)", method: "PUT", body: body)
+    }
+
     /// A fresh phone pairing code for the project's teleprompter.
     public func pairing(for storyboardID: Int) async throws -> Pairing {
         try await get("api/storyboards/\(storyboardID)/teleprompter/pairing", method: "POST")
@@ -151,7 +157,7 @@ public struct FilmColabClient: Sendable {
         return allowed
     }()
 
-    func request(_ path: String, query: [URLQueryItem] = [], method: String = "GET") -> URLRequest {
+    func request(_ path: String, query: [URLQueryItem] = [], method: String = "GET", body: Data? = nil) -> URLRequest {
         var parts = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty {
             // URLComponents leaves "&", "=" and "+" alone in values; a title's text can hold them
@@ -164,6 +170,10 @@ public struct FilmColabClient: Sendable {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.timeoutInterval = 20
+        if let body {
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
         return request
     }
 
@@ -176,11 +186,12 @@ public struct FilmColabClient: Sendable {
         }
     }
 
-    private func fetch(_ path: String, query: [URLQueryItem] = [], method: String = "GET") async throws -> Data {
+    private func fetch(_ path: String, query: [URLQueryItem] = [], method: String = "GET",
+                       body: Data? = nil) async throws -> Data {
         let data: Data
         let response: HTTPURLResponse
         do {
-            (data, response) = try await transport.send(request(path, query: query, method: method))
+            (data, response) = try await transport.send(request(path, query: query, method: method, body: body))
         } catch let error as FilmColabError {
             throw error
         } catch {

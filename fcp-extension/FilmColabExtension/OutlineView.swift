@@ -73,6 +73,10 @@ struct OutlineView: View {
             }
         case .teleprompter:
             TeleprompterTab(model: model, storyboard: storyboard)
+        case .takes:
+            FollowBar(model: model, followsRealCut: true)
+            Divider()
+            TakesTab(model: model, takes: model.takes, storyboard: storyboard)
         }
     }
 

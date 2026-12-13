@@ -75,5 +75,17 @@ Editing with the script (epic #383):
   unconverted too. Shot starts tapped in the page are stored per project name
   in ``sequence_shot_starts`` (``GET/PUT/DELETE
   /api/storyboards/{id}/sequence-starts[/{card_id}]``) (#390).
+- The **Takes** tab (#391) transcribes recorded clips on the Mac with
+  Apple's on-device speech recognition (``requiresOnDeviceRecognition``), so
+  no media leaves it. Clips dragged from Final Cut's browser arrive as FCPXML
+  and the panel reads their ``media-rep`` files; the sandbox only lets it open
+  files dragged from Finder or picked in **Choose…**
+  (``files.user-selected.read-only``). Transcripts are JSON in the
+  extension's Application Support folder. ``TakeMatcher`` in FilmColabKit
+  finds each spoken line in them by the longest common run of words (at least
+  half the line), best take first, and ``takeFCPXML`` drags a take in as an
+  asset clip trimmed to it. The companion posts ``{type: "shot", id}`` so the
+  tab follows the shot at the playhead; a line in no take offers **Mark Needs
+  pickup** (``PUT /api/storyboards/{id}/cards/{card_id}``).
 
 Still to come: a signed, notarised download (#152).
