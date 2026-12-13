@@ -2311,3 +2311,32 @@ Kev chose on 2026-12-13 to fold Presenters into Lists for YouTube projects.
 - The footer drops the clock icon and the rule; `.shot-duration` is pushed to
   the end of the line.
 
+## Shot thumbnails as SVG layers (issue #376, epic #382)
+
+Kev asked on 2026-12-13 for more interesting thumbnails, layered like Final
+Cut Pro. Style: flat colour with the section's colour as the accent
+(his choice on a decision card).
+
+- `app/static/js/shot_thumbnails.js` holds the model and the art. A layer is
+  `{ slot, art, ...options }`; `THUMBNAIL_SLOTS` is the drawing order
+  (setting, subject, props, screen, text, badge) and `THUMBNAIL_ART[slot][art]`
+  returns that layer's SVG. Unknown layers are skipped, numbers are coerced
+  and text is escaped and cut to fit.
+- `thumbnailLayersForKind(kind)` gives the default layers for each kind from
+  `shot_kinds.js`. `thumbnailLayersFromConfig(config)` maps a thumbnail saved
+  with the #78/#79 editor (`placeholder_config`: framing, people, background,
+  sky, angle, move, label) onto layers, so saved thumbnails keep their
+  meaning. `figure` (male/female) and `orientation` have no layer.
+- `shotThumbnailSvg(card, { label })` is what cards, the filmstrip and both
+  previews in the Edit shot dialog draw. Nothing on the project page fetches
+  `/api/placeholders/image` any more.
+- Colours are classes (`.shot-thumb .th-*` in `theme.css`) mixed with
+  `color-mix` from tokens and `--scene`. The parts that must not flip with
+  the theme use the two constant tokens, `prompter-bg` and `on-scene`. No new
+  tokens.
+- The server keeps both Pillow generators unchanged: the Final Cut Pro export
+  and `/api/placeholders/image` still draw grey stills from the same
+  `placeholder_config`. Stored data is unchanged; a stored layer list comes
+  with the layer editor (#378). Composing layers from the script's own lines
+  is #377 and the prop art library is #379.
+

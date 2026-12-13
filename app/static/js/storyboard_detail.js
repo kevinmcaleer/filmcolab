@@ -310,7 +310,6 @@ function shotDisplayTitle(shot) {
 
 // Create shot card HTML
 function createShotCardHTML(shot, number) {
-    const placeholderUrl = placeholderImageUrl(shot);
     const contentPreview = shot.markdown_content ? renderMarkdown(shot.markdown_content) : '';
     const missingCameraDir = shot.card_type === 'shot' && !shot.camera_direction;
     const sceneId = shot.parent_card_id || (scenes.find(s => (s.shots || []).some(sh => sh.id === shot.id)) || {}).id;
@@ -321,7 +320,7 @@ function createShotCardHTML(shot, number) {
                 <i class="bi bi-plus"></i>
             </div>
             <div class="shot-card-image">
-                <img src="${placeholderUrl}" alt="Shot ${number}" loading="lazy">
+                ${shotThumbnailSvg(shot, { label: `Shot ${number}` })}
                 <div class="shot-card-overlay">
                     ${missingCameraDir ? '<span class="shot-warning-badge" title="No camera direction: start the shot with a line such as ! WIDE SHOT"><i class="bi bi-exclamation-triangle"></i></span>' : ''}
                 </div>
@@ -2358,7 +2357,7 @@ function getTotalDuration(sceneList) {
 
 function filmstripShotHTML(shot, number) {
     const title = shotDisplayTitle(shot) || `Shot ${number}`;
-    return `<button type="button" class="filmstrip-shot${shot.pending ? ' is-pending' : ''}" data-card-id="${shot.id}" onclick="showFilmstripShot(${shot.id})" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"><img src="${placeholderImageUrl(shot)}" alt="" loading="lazy"></button>`;
+    return `<button type="button" class="filmstrip-shot${shot.pending ? ' is-pending' : ''}" data-card-id="${shot.id}" onclick="showFilmstripShot(${shot.id})" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">${shotThumbnailSvg(shot)}</button>`;
 }
 
 function filmstripGroupHTML(scene, index) {
