@@ -2,8 +2,7 @@
 Database connection and session management.
 """
 from sqlalchemy import create_engine
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from config.settings import settings
 
 # Stop with a clear message rather than a SQLAlchemy URL error (#62)
@@ -20,7 +19,8 @@ engine = create_engine(
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 # Create base class for models
-Base = declarative_base()
+class Base(DeclarativeBase):
+    """Base class for every model."""
 
 
 def get_db():

@@ -90,16 +90,17 @@ async def register(
         is_verified=False
     )
     db.add(user)
-    db.commit()
-    db.refresh(user)
+    db.flush()  # for user.id
 
-    # Create free account
+    # Create free account, in the same transaction: a user is never left
+    # without one, which every later request would refuse (#65)
     account = Account(
         user_id=user.id,
         account_type=AccountType.FREE
     )
     db.add(account)
     db.commit()
+    db.refresh(user)
 
     # Send verification email in background
     if is_email_configured():

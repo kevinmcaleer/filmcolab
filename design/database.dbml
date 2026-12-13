@@ -62,7 +62,7 @@ Table accounts {
   updated_at timestamp [default: `now()`]
 
   Indexes {
-    user_id
+    user_id [unique, name: 'uq_accounts_user_id', note: 'one account per user (#65)']
     stripe_customer_id [unique]
   }
 }

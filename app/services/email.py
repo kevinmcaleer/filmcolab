@@ -48,7 +48,7 @@ def create_verification_token(db: Session, user: User) -> EmailVerificationToken
     Returns:
         Created verification token
     """
-    expires_at = datetime.utcnow() + timedelta(days=settings.EMAIL_VERIFICATION_EXPIRE_DAYS)
+    expires_at = datetime.now(timezone.utc) + timedelta(days=settings.EMAIL_VERIFICATION_EXPIRE_DAYS)
 
     token = EmailVerificationToken(
         user_id=user.id,
@@ -113,7 +113,7 @@ def verify_email_token(db: Session, token: str) -> tuple[bool, str, Optional[Use
         return False, "Email is already verified", user
 
     # Mark token as used
-    verification_token.used_at = datetime.utcnow()
+    verification_token.used_at = datetime.now(timezone.utc)
 
     # Mark user as verified
     user.is_verified = True

@@ -2,7 +2,7 @@
 User, Account, and Email Verification Token models.
 """
 import secrets
-from sqlalchemy import Boolean, Column, Integer, String, DateTime, Enum, ForeignKey
+from sqlalchemy import UniqueConstraint, Boolean, Column, Integer, String, DateTime, Enum, ForeignKey
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
@@ -64,6 +64,8 @@ class User(Base):
 class Account(Base):
     """Account model for subscription management."""
     __tablename__ = "accounts"
+    # One account per user, which everything assumes (#65)
+    __table_args__ = (UniqueConstraint("user_id", name="uq_accounts_user_id"),)
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
@@ -85,7 +87,7 @@ class EmailVerificationToken(Base):
     __tablename__ = "email_verification_tokens"
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     token = Column(String(64), unique=True, nullable=False, default=generate_verification_token, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     expires_at = Column(DateTime(timezone=True), nullable=False)

@@ -3857,6 +3857,12 @@ Mockup agreed 2026-12-13 ("Build it as shown"):
   is minutes old.
 - PDF import is not part of this.
 
+## Database integrity (issue #65, epic #56)
+
+- Registration adds the user and their Free account in one transaction, so a failure can't leave a user with no account. The card handlers already commit once each since #59.
+- The database enforces one account per user and one link per card for a character, location or prop (migration `b9e5d2a8c4f6`), and indexes the foreign keys list pages filter on.
+- Models use SQLAlchemy 2.0's `DeclarativeBase`; email verification times are timezone-aware.
+- Declined for now: `ON DELETE CASCADE` on every child foreign key. Postgres named those constraints itself when the tables were made, so changing them means finding each name on the live database; the ORM cascades already delete children with their storyboard, and nothing deletes rows by hand.
 ## Security hardening (issue #62, epic #56)
 
 Each finding from the review, fixed or declined:
