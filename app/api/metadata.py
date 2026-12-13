@@ -7,8 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models import (
-    get_db, User, Storyboard, Card,
-    Location, CardLocation, Prop, CardProp, Character, CardCast
+    get_db, User, Storyboard, Location, CardLocation, Prop, CardProp, Character, CardCast
 )
 from app.api.metadata_schemas import (
     LocationCreate, LocationUpdate, LocationResponse, LocationListResponse,
@@ -18,6 +17,7 @@ from app.api.metadata_schemas import (
     CardCastAssign, CardCastResponse
 )
 from app.api.dependencies import get_current_user
+from app.services.access import get_card_with_access, get_user_storyboard
 
 logger = logging.getLogger(__name__)
 
@@ -32,22 +32,7 @@ async def get_storyboard_with_access(
     storyboard_id: int, user: User, db: Session, require_editor: bool = False
 ) -> Storyboard:
     """Get storyboard if user has access."""
-    from app.api.storyboards import get_user_storyboard
     return await get_user_storyboard(storyboard_id, user, db, require_editor=require_editor)
-
-
-async def get_card_with_access(
-    storyboard_id: int, card_id: int, user: User, db: Session, require_editor: bool = False
-) -> Card:
-    """Get card if user has access to its storyboard (edit access if require_editor)."""
-    await get_storyboard_with_access(storyboard_id, user, db, require_editor=require_editor)
-    card = db.query(Card).filter(
-        Card.id == card_id,
-        Card.storyboard_id == storyboard_id
-    ).first()
-    if not card:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Card not found")
-    return card
 
 
 # ============================================

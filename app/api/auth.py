@@ -22,14 +22,27 @@ from app.services.email import (
     verify_email_token,
     is_email_configured,
 )
+from app.services.rate_limit import check_rate, over_limit, rate_limited
 from config.settings import settings
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
+# Credential stuffing and sign-up spam (#62): per client address, and for
+# logins also per username so many addresses can't hammer one account
+login_rate = rate_limited("login", limit=10)
+register_rate = rate_limited("register", limit=10)
+resend_rate = rate_limited("resend-verification", limit=5)
+FAILED_LOGINS_PER_USERNAME = 5
 
-@router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
+
+def failed_login_key(username: str) -> str:
+    return f"login-failed:{username.strip().lower()}"
+
+
+@router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED,
+             dependencies=[Depends(register_rate)])
 async def register(
     user_data: UserCreate,
     background_tasks: BackgroundTasks,
@@ -108,7 +121,7 @@ def access_token_for(user: User) -> str:
     )
 
 
-@router.post("/login", response_model=Token)
+@router.post("/login", response_model=Token, dependencies=[Depends(login_rate)])
 async def login(credentials: UserLogin, db: Session = Depends(get_db)):
     """
     Login user and return access token.
@@ -123,10 +136,15 @@ async def login(credentials: UserLogin, db: Session = Depends(get_db)):
     Raises:
         HTTPException: If credentials are invalid
     """
+    if over_limit(failed_login_key(credentials.username), FAILED_LOGINS_PER_USERNAME, 60):
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                            detail="Too many wrong passwords for this account. Wait a minute and try again.")
+
     # Find user by username
     user = db.query(User).filter(User.username == credentials.username).first()
-    
+
     if not user or not verify_password(credentials.password, user.hashed_password):
+        check_rate(failed_login_key(credentials.username), FAILED_LOGINS_PER_USERNAME, 60)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
@@ -183,6 +201,7 @@ async def update_current_user(
     user_update: UserUpdate,
     request: Request,
     response: Response,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db)
 ):
@@ -197,7 +216,8 @@ async def update_current_user(
     Returns:
         Updated user
     """
-    if user_update.email:
+    email_changed = bool(user_update.email) and user_update.email != current_user.email
+    if email_changed:
         # Check if email is already taken by another user
         existing = db.query(User).filter(
             User.email == user_update.email,
@@ -209,6 +229,8 @@ async def update_current_user(
                 detail="Email already registered"
             )
         current_user.email = user_update.email
+        # A new address is unproven until its owner clicks the link (#62)
+        current_user.is_verified = False
     
     if user_update.full_name is not None:
         current_user.full_name = user_update.full_name
@@ -231,7 +253,11 @@ async def update_current_user(
     
     db.commit()
     db.refresh(current_user)
-    
+
+    if email_changed and is_email_configured():
+        token = create_verification_token(db, current_user)
+        background_tasks.add_task(send_verification_email, current_user, token)
+
     logger.info(f"User updated: {current_user.username} (ID: {current_user.id})")
     return current_user
 
@@ -287,7 +313,7 @@ async def verify_email(token: str, db: Session = Depends(get_db)):
     return {"message": message, "email": user.email}
 
 
-@router.post("/resend-verification")
+@router.post("/resend-verification", dependencies=[Depends(resend_rate)])
 async def resend_verification(
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_active_user),
