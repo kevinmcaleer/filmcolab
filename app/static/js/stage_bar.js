@@ -14,16 +14,17 @@ const STAGE_BAR_STAGES = [
 // Where each stage's work happens, under /storyboards/{id}
 const STAGE_BAR_PAGES = {
     script: '#script', storyboard: '#storyboard', rehearse: '/teleprompter', shoot: '/shoot',
-    edit: '/companion', publish: '#videos', learn: '#stats',
+    edit: '/edit', publish: '#videos', learn: '#stats',
 };
 
 // Pages a step can name (workflow_steps.STEP_PAGES)
 const STEP_BAR_PAGES = {
-    project: '#script', teleprompter: '/teleprompter', shoot: '/shoot', companion: '/companion', videos: '#videos',
+    project: '#script', teleprompter: '/teleprompter', shoot: '/shoot', companion: '/companion', edit: '/edit',
+    videos: '#videos',
 };
 
 // Pages with a primary button of their own: the next step is a light button there
-const PAGES_WITH_OWN_PRIMARY = ['cuts'];
+const PAGES_WITH_OWN_PRIMARY = ['edit'];
 
 let stageBarSteps = null;
 
@@ -54,22 +55,25 @@ function nextStepLabel(step, list) {
         case 'read_through': return 'Next: Read it through';
         case 'film': return left ? `Next: Film ${countOf(left, 'shot')}` : 'Next: Film the shots';
         case 'export_fcpxml': return 'Next: Send to Final Cut Pro';
-        case 'edit': return 'Next: Edit the video';
+        case 'edit': return 'Next: Edit and upload a cut';
+        case 'share_cut': return 'Next: Send the cut for review';
+        case 'review_notes': return 'Next: Work through the notes';
         case 'upload': return 'Next: Link the published video';
         case 'review_results': return 'Next: See how it did';
         default: return `Next: ${step.name}`;
     }
 }
 
-// Where the button goes; the Final Cut Pro export runs from the project page
+// Where the button goes; the Final Cut Pro export is on the Edit page
 function nextStepHref(bar, step) {
-    if (step.key === 'export_fcpxml') return stageBarHref(bar, '#export-fcpxml');
+    if (step.key === 'export_fcpxml') return stageBarHref(bar, '/edit');
     if (step.page && STEP_BAR_PAGES[step.page]) return stageBarHref(bar, STEP_BAR_PAGES[step.page]);
     return stageBarHref(bar, STAGE_BAR_PAGES[step.stage] || '/workflow');
 }
 
-// "1 of 6" beside Shoot while shots are still to film
+// "1 of 6" beside Shoot while shots are still to film; "3 left" beside Edit (issue 436)
 function stageCount(stage, list) {
+    if (stage === 'edit') return list.edit_left ? `${list.edit_left} left` : '';
     if (stage !== 'shoot' || !list.shots_total) return '';
     return `${list.shots_filmed} of ${list.shots_total}`;
 }

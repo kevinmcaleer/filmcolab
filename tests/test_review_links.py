@@ -254,8 +254,8 @@ class TestPage:
         assert response.status_code == 200
         assert 'data-review-token="abc123"' in response.text
 
-    def test_cuts_page_renders(self, client):
-        response = client.get("/storyboards/4/cuts")
+    def test_edit_page_renders(self, client):
+        response = client.get("/storyboards/4/edit")
         assert response.status_code == 200
         assert 'data-storyboard-id="4"' in response.text
 

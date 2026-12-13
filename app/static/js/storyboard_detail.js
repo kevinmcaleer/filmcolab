@@ -19,11 +19,9 @@ const MAX_RECONNECT_ATTEMPTS = 5;
 
 // Load data on page load
 document.addEventListener('DOMContentLoaded', async () => {
-    // The teleprompter and the cuts for client review (issue #236), in the tools menu
+    // The teleprompter, in the tools menu
     const teleprompterLink = document.getElementById('teleprompter-link');
     if (teleprompterLink) teleprompterLink.href = `/storyboards/${storyboardId}/teleprompter`;
-    const cutsLink = document.getElementById('cuts-link');
-    if (cutsLink) cutsLink.href = `/storyboards/${storyboardId}/cuts`;
     // On this page the brand leads back to the list of projects
     document.querySelector('.navbar-brand')?.setAttribute('href', '/storyboards');
     restoreProjectView();

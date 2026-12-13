@@ -145,13 +145,13 @@ videos it says there is not enough data to judge.
 Stage bar and next step
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-In the top bar of every project page (the script, the shoot list, cuts and
-the workflow map) a switch shows the video's stages in order: Script,
+In the top bar of every project page (the script, the shoot list, the Edit
+page and the workflow map) a switch shows the video's stages in order: Script,
 Storyboard, Rehearse, Shoot, Edit, Publish and Learn. The place you are is the
 pressed segment, finished stages have a tick, a dot marks the stage the next
 step is in, and each one links to the page where its work happens: the
 teleprompter for Rehearse, the shoot list for Shoot (with how many shots are
-filmed), the edit companion for Edit, published videos for Publish and the
+filmed), the Edit page for Edit, published videos for Publish and the
 video's numbers for Learn. Below 1200px the switch is one button that names
 the place you are and opens the stages as a list.
 
@@ -166,7 +166,7 @@ it through**, **Next: Film 6 shots**, **Next: Send to Final Cut Pro** or
 ones FilmColab ticks itself. The arrow beside it shows how many steps are done
 and opens the workflow map.
 
-The project's "..." menu holds every other tool: Share, Teleprompter, Cuts,
+The project's "..." menu holds every other tool: Share, Teleprompter,
 the exports, and Edit details, Archive and Delete. The
 "Live" mark shows only while someone else is in the project; "Offline" always
 shows.
@@ -295,8 +295,13 @@ link or a note. Viewers see the map only.
 
 Some steps tick themselves: the read-through when the teleprompter reaches
 the end, filming when every shot is marked filmed, sending to Final Cut Pro
-when you export FCPXML, and uploading when you link the published video.
-Agent steps (research, drafting, titles, the YouTube thumbnail and so on)
+when you export FCPXML, editing when a cut you uploaded is ready to play,
+and uploading when you link the published video. Once a cut has a review
+link, two client steps join the Edit stage: **Send the cut for review** ticks
+straight away, and **Work through the review notes** ticks when every note
+on the newest cut is done or set aside. Projects you already have pick these
+up without losing ticks; a template of your own gets them only if it has
+them. Agent steps (research, drafting, titles, the YouTube thumbnail and so on)
 appear once an AI agent works on the project.
 
 **Steps** on the workflow board changes the steps new projects start with:
@@ -846,11 +851,31 @@ Every plan can export, Final Cut Pro included, so a new account can try the
 whole script-to-edit path before paying. The Billing page says the same, and
 ``tests/test_plan_exports.py`` checks the two agree (issue #335).
 
+The Edit stage
+--------------
+
+**Edit** in the stage bar opens the Edit page (issue #432), which holds the
+whole edit in one place. **Send to Final Cut Pro** downloads the shots as a
+Final Cut Pro timeline and says when it was last sent; **Open the companion**
+opens the script, notes and comments in a narrow window beside Final Cut.
+Under it are the project's cuts. A line at the top names the one thing to do
+next: send the shots to Final Cut Pro, upload a cut once you have, or open
+the notes on the newest cut that still has some.
+
+**Left to do** (issue #436) lists everything left in the edit: open notes on
+your cuts, with the cut, the time and who wrote it, and shots marked as
+needing a pickup. Each row links to its place. Owners and editors can tick a
+row here: a note is marked done, a pickup shot is marked filmed. Notes done on
+a cut's page leave the list when you come back to it. The count shows beside
+**Edit** in the stage bar, as "3 left". Ticks in the B-roll and graphics lists
+stay in your browser, so those lists aren't part of it. The old ``/cuts`` address
+opens the Edit page, and a cut's page leads back to it.
+
 Review Cuts
 -----------
 
-Upload an edit to a project to send to a client for review (epic #252). Open
-**Cuts** in the project's "..." menu and choose **Upload a cut**: MP4 and MOV files
+Upload an edit to a project to watch it or send to a client for review
+(epic #252). On the Edit page choose **Upload a cut**: MP4 and MOV files
 work, ProRes included, up to 20 GB. The file goes up in 50 MB parts; if the
 connection drops, pick the same file again and the upload carries on where it
 stopped.
@@ -895,6 +920,51 @@ the order they come in the cut and marked on the scrub bar in their type's
 colour; click one to go to it. Clients see everyone's notes by name, and the
 project's members also see each reviewer's email. Anyone can delete their
 own notes; owners and editors can delete any.
+
+**Notes to self.** On a cut's page, tick **Only me** before adding a note to
+keep it to yourself (issue #433): no one else on the project and no client on
+a review link ever sees it, its replies or its marker. It shows a lock and
+"Only me" in your list, and counts among your open notes on the Edit page.
+Watching your own cut works the same way as reviewing: Space, J, K and L to
+play and shuttle, C to add a note at the playhead.
+
+**Mark chapters as you watch.** Owners and editors press **Mark chapters**
+above the Scenes list (issue #435). The cut plays from the start and the bar
+names the next scene; press **S** where it starts and the bar moves on to the
+next one, so every scene can be placed in one play-through. **Backspace**
+undoes the last one, back to where it was or to the storyboard's estimate,
+and **Esc** or **Done** stops. Scenes you don't mark keep their estimate and
+still say Estimated.
+
+**The final cut.** When a cut is the finished video, choose **Mark as
+final** from its menu on the Edit page (issue #438). A project has one final
+cut, so marking another moves the **Final** badge; **Not the final cut**
+takes it off. The Edit page then shows **Final cut against the plan**: the
+real length beside your target length and the storyboard's plan, and a table
+of each section's planned and real time. Real times come from the cut's
+scene chapters; a scene you have not marked shows "About" until you mark it.
+If you spoke faster or slower than the words a minute the script timings use,
+a button offers to take the measured speed. The same summary shows in the
+project's published videos (the stage bar's Learn), and the performance
+dashboard uses the final cut's length when YouTube has not given one.
+
+**YouTube chapters.** Under the final cut's figures, **YouTube chapters**
+lists each scene at the time it starts in the final cut (issue #439), ready
+for **Copy chapters** and pasting into the video description. Owners and
+editors can give a chapter its own name or untick it to leave it out; the
+script keeps its scene names. The first chapter always starts at 0:00, so
+leaving out the opening scene folds it into the next chapter. FilmColab
+checks YouTube's rules (at least three chapters, each at least ten seconds)
+and says what to fix, and a scene whose start you have not marked on the cut
+says Estimated so a guessed time isn't published by mistake. The same list
+shows in the project's published videos.
+
+**The script beside the cut.** On a cut's page, **Script** beside **Notes**
+shows the project's scenes with each shot's storyboard picture and its lines
+(issue #434). As the cut plays, the scene under the playhead is highlighted
+and scrolled into view, using the cut's scene chapters. Press a scene's name
+to play the cut from that scene. Pressing C to add a note brings the notes
+back. Clients on a review link never see the script.
 
 **Replies and done notes.** Anyone who can see a note can reply to it:
 press **Reply** under the note. Owners and editors press **Done** when a note

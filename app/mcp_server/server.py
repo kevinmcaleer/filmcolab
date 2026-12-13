@@ -160,6 +160,14 @@ def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServe
         return await api_for(ctx).put(f"/storyboards/{storyboard_id}/cards/{card_id}", _fields(
             shot_status=status, shoot_note=note))
 
+    @server.tool()
+    async def get_edit_checklist(ctx: Context, storyboard_id: int) -> dict:
+        """
+        Everything left to do in the edit: open notes on the video's cuts (with
+        the cut, the time and who wrote it) and shots that need a pickup.
+        """
+        return await api_for(ctx).get(f"/storyboards/{storyboard_id}/edit-checklist")
+
     # ---- published videos ----
 
     @server.tool()

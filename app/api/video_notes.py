@@ -7,6 +7,10 @@ its author or by an owner or editor. Guest reviewers use
 ``/api/review/{token}/notes``: they see every note on the link's cut (with
 names, not emails) and can delete only their own.
 
+Notes to self (#433): a member's note marked ``only_me`` (and its replies) is
+seen by its author alone; every other member and every guest gets a 404 or
+a list without it.
+
 Replies and status (#243): anyone who can see a note can reply to it
 (``/api/video-notes/{id}/replies`` or ``/api/review/{token}/notes/{id}/replies``).
 Owners and editors mark a thread done or won't do
@@ -20,6 +24,7 @@ from typing import List, Optional
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.api.cuts import find_cut
@@ -52,6 +57,7 @@ def note_response(note: VideoNote, user: Optional[User] = None, guest: Optional[
         author_email=note.author_email if guest is None else None,
         author_kind="guest" if note.user_id is None else "member",
         mine=mine,
+        only_me=note.only_me,
         created_at=note.created_at,
         parent_id=note.parent_id,
         status=note.status,
@@ -63,9 +69,23 @@ def note_response(note: VideoNote, user: Optional[User] = None, guest: Optional[
     )
 
 
-def cut_notes(db: Session, cut_id: int) -> List[VideoNote]:
-    """The cut's threads (first notes, with their replies), in the order they come."""
-    return db.query(VideoNote).filter(VideoNote.cut_id == cut_id, VideoNote.parent_id.is_(None)).order_by(
+def visible_to(user_id: Optional[int]):
+    """Notes a member (by id) or a guest (None) may see: not someone else's notes to self."""
+    if user_id is None:
+        return VideoNote.only_me.is_(False)
+    return or_(VideoNote.only_me.is_(False), VideoNote.user_id == user_id)
+
+
+def can_see(note: VideoNote, user_id: Optional[int]) -> bool:
+    thread = note.parent or note
+    return not thread.only_me or (user_id is not None and thread.user_id == user_id)
+
+
+def cut_notes(db: Session, cut_id: int, user_id: Optional[int] = None) -> List[VideoNote]:
+    """The cut's threads (first notes, with their replies) that a member or a guest (None) may see, in order."""
+    return db.query(VideoNote).filter(
+        VideoNote.cut_id == cut_id, VideoNote.parent_id.is_(None), visible_to(user_id),
+    ).order_by(
         VideoNote.start_frame, VideoNote.created_at, VideoNote.id
     ).all()
 
@@ -77,7 +97,7 @@ def check_on_cut(cut: Cut, body: VideoNoteCreate) -> None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="That note is past the end of the cut.")
 
 
-def add_note(db: Session, cut: Cut, body: VideoNoteCreate, **author) -> VideoNote:
+def add_note(db: Session, cut: Cut, body: VideoNoteCreate, only_me: bool = False, **author) -> VideoNote:
     check_on_cut(cut, body)
     note = VideoNote(
         cut_id=cut.id,
@@ -87,6 +107,7 @@ def add_note(db: Session, cut: Cut, body: VideoNoteCreate, **author) -> VideoNot
         pos_y=body.pos_y,
         note_type=body.note_type,
         content=body.content.strip(),
+        only_me=only_me,
         **author,
     )
     db.add(note)
@@ -104,6 +125,7 @@ def add_reply(db: Session, parent: VideoNote, body: VideoNoteReply, **author) ->
         start_frame=thread.start_frame,
         end_frame=thread.end_frame,
         note_type=thread.note_type,
+        only_me=thread.only_me,
         content=body.content.strip(),
         **author,
     )
@@ -125,7 +147,7 @@ async def find_member_note(note_id: int, user: User, db: Session):
     """A note on a cut the member can open, with their role, or 404."""
     from app.api.storyboards import get_storyboard_role
     note = db.get(VideoNote, note_id)
-    if note is None:
+    if note is None or not can_see(note, user.id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Note not found")
     cut = await find_cut(note.cut_id, user, db)
     return note, get_storyboard_role(cut.storyboard, user, db)
@@ -133,7 +155,7 @@ async def find_member_note(note_id: int, user: User, db: Session):
 
 def find_guest_note(note_id: int, reviewer: GuestReviewer, db: Session) -> VideoNote:
     note = db.get(VideoNote, note_id)
-    if note is None or note.cut_id != reviewer.review_link.cut_id:
+    if note is None or note.cut_id != reviewer.review_link.cut_id or not can_see(note, None):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Note not found")
     return note
 
@@ -144,7 +166,7 @@ def find_guest_note(note_id: int, reviewer: GuestReviewer, db: Session) -> Video
 async def list_notes(cut_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Every note on the cut, in the order they come in the cut."""
     cut = await find_cut(cut_id, current_user, db)
-    return [note_response(note, user=current_user) for note in cut_notes(db, cut.id)]
+    return [note_response(note, user=current_user) for note in cut_notes(db, cut.id, current_user.id)]
 
 
 @router.get("/cuts/{cut_id}/notes/fcpxml")
@@ -156,7 +178,7 @@ async def notes_for_final_cut(cut_id: int, current_user: User = Depends(get_curr
     cut = await find_cut(cut_id, current_user, db)
     if cut.status != CutStatus.READY:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This cut is still being processed.")
-    text = cut_markers_fcpxml(cut, cut_notes(db, cut.id), cut_chapters(db, cut))
+    text = cut_markers_fcpxml(cut, cut_notes(db, cut.id, current_user.id), cut_chapters(db, cut))
     filename = f"{cut.title} notes.fcpxml"
     return Response(
         content=text,
@@ -176,6 +198,7 @@ async def create_note(
     cut = await find_cut(cut_id, current_user, db)
     note = add_note(
         db, cut, body,
+        only_me=body.only_me,
         user_id=current_user.id,
         author_name=current_user.full_name or current_user.username,
         author_email=current_user.email,

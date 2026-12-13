@@ -14,6 +14,7 @@
 - [Epic #212: Run the whole YouTube workflow in FilmColab](https://github.com/kevinmcaleer/filmcolab/issues/212) - Epic
 - [Epic #252: Client video review links](https://github.com/kevinmcaleer/filmcolab/issues/252) - Epic
 - [Epic #303: The script markdown is the source of truth](https://github.com/kevinmcaleer/filmcolab/issues/303) - Epic
+- [Epic #444: Make Edit a real stage, with the cut at its centre](https://github.com/kevinmcaleer/filmcolab/issues/444) - Epic
 - [x] Installable app (PWA): manifest, icons, app-shell service worker, offline page, Install app menu item
 
 ---
@@ -226,6 +227,21 @@
 - [ ] #476 Quick switcher
 - [ ] #477 Speed check in CI
 
+## Epic #444: Make Edit a real stage, with the cut at its centre
+- [x] #432 Edit stage page: Final Cut hand-off and cuts in one place
+- [x] #437 Tick Edit steps on their own (cut_approved waits for #246)
+- [x] #433 Cuts for working alone (notes to self; script pane in #434)
+- [x] #436 Edit checklist (to-do markers wait for #403)
+- [x] #434 Script beside the cut
+- [x] #435 Mark chapters as you watch (versions #245, FCP import #390 later)
+- [x] #438 Mark a cut as final and compare it with the plan (approval offer waits for #246)
+- [x] #439 YouTube chapters from the final cut (publish pack #172 not built yet)
+- [ ] #440, #441, #442, #443
+- [ ] #439, #440, #441, #442, #443
+- [ ] #438, #439, #440, #441, #442, #443
+
+
+- [ ] #434, #435, #438, #439, #440, #441, #442, #443
 ## Epic #56: Card order and positions
 - [x] #59 Card positions are scene-scoped on every write (delete, reorder, insert, move, update)
 - [ ] #59 item 6: card limit counts against the owner's plan, not the editor's (left for the collaborator work)
