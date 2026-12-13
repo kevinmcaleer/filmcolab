@@ -38,6 +38,10 @@ class TestEditorParser:
             "### A\n## Title\n": "### A\n## Title\n",
             "### A\n---\n": "### A\n---\n",
             "### A\n": "### A\n",
+            "// Title: T\nIntro.\n### B\n! W\n": "// Title: T\n! SHOT\n\nIntro.\n### B\n! W\n",
+            "### A\n! W\nHi\n---\nLoose": "### A\n! W\nHi\n---\n! SHOT\n\nLoose",
+            "### A\n## Opening\nWords": "### A\n## Opening\n! SHOT\n\nWords",
+            "// Title: T\n## Only a title": "// Title: T\n## Only a title",
         }
         for markdown, expected in cases.items():
             assert insert_missing_shot_markers(markdown)[0] == expected
@@ -98,9 +102,23 @@ class TestMarkdownEndpoints:
         assert response.status_code == status.HTTP_200_OK
         body = response.json()
         assert (body["scenes"], body["shots"], body["created"]) == (1, 1, 2)
-        assert body["warnings"] == ["Added ! SHOT after 1 scene heading(s) followed directly by text"]
+        assert body["warnings"] == ["Added 1 ! SHOT line so all of the text is in a shot"]
         hierarchy = client.get(f"/api/storyboards/{sb['id']}/cards/hierarchy", headers=auth_headers).json()
         assert len(hierarchy["scenes"][0]["title"]) == 255
+
+    def test_plain_text_with_no_scene_heading_gives_a_scene_and_shot(self, client, auth_headers):
+        # Issue #323: a script written as plain headings and paragraphs
+        sb = client.post("/api/storyboards", headers=auth_headers, json={"title": "Arm"}).json()
+        markdown = ("# Hook\nEver wanted a robot arm on your desk?\n\n"
+                    "# Intro\nHi robot makers, Kev here.\n\n- show the finished arm\n")
+        body = client.put(f"/api/script/storyboards/{sb['id']}/markdown", headers=auth_headers,
+                          json={"markdown": markdown}).json()
+        assert (body["scenes"], body["shots"]) == (1, 1)
+        scene = client.get(f"/api/storyboards/{sb['id']}/cards/hierarchy", headers=auth_headers).json()["scenes"][0]
+        assert scene["title"] == "Untitled Scene"
+        assert "Hi robot makers, Kev here." in scene["shots"][0]["markdown_content"]
+        stored = client.get(f"/api/script/storyboards/{sb['id']}/markdown", headers=auth_headers).json()["markdown"]
+        assert stored == "! SHOT\n\n" + markdown
 
     def test_card_limit_applies(self, client, auth_headers):
         sb = client.post("/api/storyboards", headers=auth_headers, json={"title": "Pilot"}).json()

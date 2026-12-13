@@ -2174,6 +2174,14 @@
     margin-right: 0.25rem;
 }
 
+.status-bar-action {
+    flex: none;
+    margin-left: var(--fc-space-8);
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: inherit;
+}
+
 /* "/" menu of md2script elements in the script editor */
 .slash-menu {
     position: fixed;

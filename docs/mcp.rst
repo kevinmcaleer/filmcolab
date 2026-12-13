@@ -94,8 +94,9 @@ Tools
      - Replace the script, which is kept exactly as given. Scene and shot cards
        are matched to it by content, as in the editor: unchanged and moved
        cards keep their ids and pictures, changed ones are updated, new ones
-       created and missing ones deleted. Text straight after a scene
-       heading gets a ``! SHOT`` marker, as the editor adds one when you type
+       created and missing ones deleted. Text in no shot (straight after a
+       scene heading, or above the first one) gets a ``! SHOT`` marker, as the
+       editor adds one when you type
    * - ``list_cards``
      - Scenes with their shots, including the ids the card tools need
    * - ``create_card``, ``update_card``, ``delete_card``, ``move_card``

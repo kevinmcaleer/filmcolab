@@ -268,6 +268,7 @@ async function renderContent(scenes = null) {
 
     let html = '';
     renderedCardOrder = [];
+    readsPlainText = scriptReadsPlainText(scenes);
 
     if (selectedShotIndex < 0) {
         // Show all shots
@@ -365,6 +366,7 @@ function cueAttributes(cardId, line) {
 // remembers which line of that card's markdown it came from.
 function extractDialogueHTML(markdown, cardId = null) {
     if (!markdown) return '';
+    if (readsPlainText) return extractNarrationHTML(markdown, cardId);
 
     const lines = markdown.split('\n');
     let html = '';
@@ -429,6 +431,48 @@ function extractDialogueHTML(markdown, cardId = null) {
     // Flush remaining dialogue
     flushDialogue();
 
+    return html;
+}
+
+function hasCharacterCue(markdown) {
+    return (markdown || '').split('\n').some(line => /^@\S/.test(line.trim()));
+}
+
+// A script with no character cues anywhere is read as plain text (issue #323);
+// one with cues shows only what the characters say
+let readsPlainText = false;
+function scriptReadsPlainText(scenes) {
+    return !scenes.some(scene => hasCharacterCue(scene.markdown_content)
+        || (scene.shots || []).some(shot => hasCharacterCue(shot.markdown_content)));
+}
+
+// Lines that are directions, not words to say: headings, markers, comments,
+// lists and bracketed asides
+function isDirectionLine(trimmed) {
+    return /^(#|!|>|\/\/|[-*+]\s|\d+[.)]\s)/.test(trimmed) || (trimmed.startsWith('(') && trimmed.endsWith(')'));
+}
+
+// A shot written without character cues is read as it stands: each paragraph
+// of plain text is a line to say (issue #323)
+function extractNarrationHTML(markdown, cardId = null) {
+    let html = '';
+    let paragraph = []; // {text, line}
+    const flush = () => {
+        if (paragraph.length) {
+            const spans = paragraph.map(({ text, line }) => `<span${cueAttributes(cardId, line)}>${escapeHtml(text)}</span>`);
+            html += `<div class="dialogue-line"><div class="dialogue-text">${spans.join(' ')}</div></div>`;
+        }
+        paragraph = [];
+    };
+    markdown.split('\n').forEach((line, lineIndex) => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+            flush();
+        } else if (!isDirectionLine(trimmed)) {
+            paragraph.push({ text: trimmed, line: lineIndex });
+        }
+    });
+    flush();
     return html;
 }
 

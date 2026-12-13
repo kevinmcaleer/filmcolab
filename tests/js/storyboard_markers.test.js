@@ -41,8 +41,28 @@ describe('insertMissingShotMarkers', () => {
         assert.deepEqual([...insertions].map(i => i.at), [5, 38]);
     });
 
-    test('leaves content before the first heading alone', () => {
-        assert.equal(fix('// Title: Demo\nSome intro.\n\n### A\n\n! WIDE\nHi'), '// Title: Demo\nSome intro.\n\n### A\n\n! WIDE\nHi');
+    test('gives text before the first heading a shot, below the front matter (#323)', () => {
+        assert.equal(fix('// Title: Demo\nSome intro.\n\n### A\n\n! WIDE\nHi'), '// Title: Demo\n! SHOT\n\nSome intro.\n\n### A\n\n! WIDE\nHi');
+    });
+
+    test('a plainly written script becomes one shot (#323)', () => {
+        const plain = '# Hook\nEver wanted a robot arm?\n\n# Intro\nHi robot makers.';
+        assert.equal(fix(plain), `! SHOT\n\n${plain}`);
+        const cards = window.parseMarkdownToScenes(fix(plain)).cards;
+        assert.equal(cards.length, 1);
+        assert.ok(cards[0].content.includes('Hi robot makers.'));
+        assert.ok(!cards[0].missingMarker);
+    });
+
+    test('gives text after a separator or a shot title its own shot (#323)', () => {
+        assert.equal(fix('### A\n\n! WIDE\nHi\n\n---\n\nLoose text'), '### A\n\n! WIDE\nHi\n\n---\n\n! SHOT\n\nLoose text');
+        assert.equal(fix('### A\n## Opening\nWords'), '### A\n## Opening\n! SHOT\n\nWords');
+    });
+
+    test('leaves headings, titles and comments with no text after them alone', () => {
+        for (const markdown of ['// Title: Demo\n// Author: Kev\n', '## Only a title', '', '### A\n\n! WIDE']) {
+            assert.equal(fix(markdown), markdown);
+        }
     });
 
     test('is idempotent', () => {

@@ -1025,10 +1025,18 @@ function updateStatusBar(warnings, errors) {
     if (!bar || !text) return;
 
     bar.classList.remove('has-warnings', 'has-errors', 'has-messages');
+    const action = document.getElementById('status-bar-action');
+    const editor = document.getElementById('markdown-editor');
+    const hint = editor ? sceneHint(editor.value) : null;
+    if (action) action.hidden = !(hint && hint.canMakeScenes && !(errors && errors.length) && !isViewOnlyProject(storyboard));
 
     if (errors && errors.length > 0) {
         bar.classList.add('has-errors', 'has-messages');
         text.innerHTML = `<i class="bi bi-x-circle"></i> ${escapeHtml(errors[0])}${errors.length > 1 ? ` (+${errors.length - 1} more)` : ''}`;
+    } else if (hint) {
+        // Words but no scene heading: say so rather than count an untitled scene (#323)
+        bar.classList.add('has-warnings', 'has-messages');
+        text.innerHTML = `<i class="bi bi-exclamation-triangle"></i> ${escapeHtml(hint.text)}`;
     } else if (warnings && warnings.length > 0) {
         bar.classList.add('has-warnings', 'has-messages');
         text.innerHTML = `<i class="bi bi-exclamation-triangle"></i> ${escapeHtml(warnings[0])}${warnings.length > 1 ? ` (+${warnings.length - 1} more)` : ''}`;
@@ -1039,6 +1047,17 @@ function updateStatusBar(warnings, errors) {
         const progress = filmedProgress((scenes || []).flatMap(s => s.shots || []));
         text.innerHTML = `${sceneCount} scene${sceneCount !== 1 ? 's' : ''}, ${shotCount} shot${shotCount !== 1 ? 's' : ''}${progress ? `, ${progress}` : ''}`;
     }
+}
+
+// Turns plain `#` headings into scenes and paragraphs into shots, as one
+// change Undo takes back (#323)
+function makeScenesFromScriptHeadings() {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || isViewOnlyProject(storyboard)) return;
+    const made = makeScenesFromHeadings(editor.value);
+    if (!made) return;
+    replaceScriptText(editor, made.markdown);
+    showFlashMessage(`Made ${countOf(made.scenes, 'scene')} and ${countOf(made.shots, 'shot')} from your headings. Undo puts the text back.`, 'success');
 }
 
 function escapeHtml(text) {
@@ -1062,25 +1081,34 @@ function isShotOrSceneBoundary(trimmed) {
 }
 
 /**
- * Insert a `! SHOT` marker after every `###` scene heading that is followed
- * directly by content, so that content becomes a declared shot instead of an
- * implicit one. Blank lines and `//` comments are looked past when deciding,
- * but the marker goes directly after the heading (before any comments) so the
- * shot owns them, as cardsToMarkdown places `// Duration` inside the shot.
- * Headings followed by a shot (`!`), shot title (`##`), separator (`---`),
- * another heading or nothing are left alone.
+ * Insert a `! SHOT` marker wherever text would otherwise belong to no shot:
+ *
+ * - after every `###` scene heading that is followed directly by content.
+ *   Blank lines and `//` comments are looked past when deciding, but the
+ *   marker goes directly after the heading (before any comments) so the shot
+ *   owns them, as cardsToMarkdown places `// Duration` inside the shot.
+ *   Headings followed by a shot (`!`), shot title (`##`), separator (`---`),
+ *   another heading or nothing are left alone.
+ * - before text that no shot is open for: text above the first heading, after
+ *   a `---` separator, or after a scene heading's shot title (issue 323), so
+ *   plainly written scripts still give a scene, a shot and teleprompter text.
+ *
+ * With looseText false, only the first rule applies (for pasted text).
  *
  * Returns the fixed markdown and the insertions as {at, text}, where `at` is
  * an offset in the original markdown.
  */
-function insertMissingShotMarkers(markdown) {
+function insertMissingShotMarkers(markdown, { looseText = true } = {}) {
     const lines = markdown.split('\n');
     const insertions = [];
     let lineStart = 0;
+    let inShot = false;
 
     lines.forEach((line, i) => {
         const lineEnd = lineStart + line.length;
-        if (line.trim().startsWith('###')) {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('###')) {
+            inShot = false;
             let next = i + 1;
             while (next < lines.length && (!lines[next].trim() || lines[next].trim().startsWith('//'))) {
                 next++;
@@ -1090,7 +1118,15 @@ function insertMissingShotMarkers(markdown) {
                 const followedByBlank = i + 1 < lines.length && !lines[i + 1].trim();
                 const text = `\n\n${DEFAULT_SHOT_MARKER}${followedByBlank ? '' : '\n'}`;
                 insertions.push({ at: lineEnd, text });
+                inShot = true;
             }
+        } else if (trimmed.startsWith('!') && trimmed.length > 1) {
+            inShot = true;
+        } else if (trimmed === '---') {
+            inShot = false;
+        } else if (looseText && trimmed && !trimmed.startsWith('//') && !trimmed.startsWith('##') && !inShot) {
+            insertions.push({ at: lineStart, text: `${DEFAULT_SHOT_MARKER}\n\n` });
+            inShot = true;
         }
         lineStart = lineEnd + 1;
     });
@@ -1135,6 +1171,10 @@ function fixMissingShotMarkers(editor) {
         insertEditorText(editor, at, at, text);
     }
     isInsertingShotMarkers = false;
+    // Undo takes the markers back with the typing (a no-op when `input` recorded them)
+    noteScriptEdit(editor);
+    // The draft kept on this device matches what is about to be saved
+    if (readScriptDraft(storyboardId) !== null) saveScriptDraft(storyboardId, editor.value);
     editor.setSelectionRange(caret + shift, caret + shift);
     updateHighlight();
     return true;
@@ -1143,7 +1183,8 @@ function fixMissingShotMarkers(editor) {
 // Paste with missing shot markers already added, as one undoable edit
 function handleEditorPaste(e) {
     const pasted = e.clipboardData ? e.clipboardData.getData('text') : '';
-    const { markdown: fixed, insertions } = insertMissingShotMarkers(pasted);
+    // Pasted text lands inside the script, so only its own scene headings are looked at
+    const { markdown: fixed, insertions } = insertMissingShotMarkers(pasted, { looseText: false });
     if (insertions.length === 0) return;
 
     e.preventDefault();
@@ -1314,6 +1355,7 @@ async function initializeMarkdownEditor() {
         });
 
         editor.addEventListener('paste', handleEditorPaste);
+        document.getElementById('status-bar-action')?.addEventListener('click', makeScenesFromScriptHeadings);
         editor.addEventListener('click', handleEditorClick);
 
         // Sync scroll between editor and highlight backdrop

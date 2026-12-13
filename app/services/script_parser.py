@@ -206,28 +206,43 @@ DEFAULT_SHOT_MARKER = "! SHOT"
 
 def insert_missing_shot_markers(markdown: str) -> Tuple[str, int]:
     """
-    Add `! SHOT` after each `###` heading that is followed directly by content
-    (looking past blank lines and comments), as the editor does when typing or
-    pasting; otherwise that content would not belong to any shot. Returns the
-    fixed markdown and how many markers were added.
+    Add `! SHOT` wherever text would otherwise belong to no shot, as the editor
+    does when saving or pasting (insertMissingShotMarkers in storyboard_detail.js):
+    after each `###` heading followed directly by content (looking past blank
+    lines and comments), and before text no shot is open for, such as text
+    above the first heading (issue #323). Returns the fixed markdown and how
+    many markers were added.
     """
     lines = (markdown or "").split("\n")
     out: List[str] = []
     added = 0
+    in_shot = False
     for i, line in enumerate(lines):
-        out.append(line)
-        if not line.strip().startswith("###"):
+        stripped = line.strip()
+        if stripped.startswith("###"):
+            out.append(line)
+            in_shot = False
+            following = i + 1
+            while following < len(lines) and (not lines[following].strip() or lines[following].strip().startswith("//")):
+                following += 1
+            if following < len(lines):
+                nxt = lines[following].strip()
+                if not (nxt.startswith("!") or nxt.startswith("##") or nxt == "---"):
+                    # Keep one blank line either side of the marker
+                    followed_by_blank = i + 1 < len(lines) and not lines[i + 1].strip()
+                    out.extend(["", DEFAULT_SHOT_MARKER] + ([] if followed_by_blank else [""]))
+                    added += 1
+                    in_shot = True
             continue
-        following = i + 1
-        while following < len(lines) and (not lines[following].strip() or lines[following].strip().startswith("//")):
-            following += 1
-        if following < len(lines):
-            nxt = lines[following].strip()
-            if not (nxt.startswith("!") or nxt.startswith("##") or nxt == "---"):
-                # Keep one blank line either side of the marker
-                followed_by_blank = i + 1 < len(lines) and not lines[i + 1].strip()
-                out.extend(["", DEFAULT_SHOT_MARKER] + ([] if followed_by_blank else [""]))
-                added += 1
+        if stripped.startswith("!") and len(stripped) > 1:
+            in_shot = True
+        elif stripped == "---":
+            in_shot = False
+        elif stripped and not stripped.startswith("//") and not stripped.startswith("##") and not in_shot:
+            out.extend([DEFAULT_SHOT_MARKER, ""])
+            added += 1
+            in_shot = True
+        out.append(line)
     return "\n".join(out), added
 
 
@@ -235,7 +250,7 @@ def parse_editor_cards(markdown: str) -> List[EditorCard]:
     """
     Scene and shot cards in script order. As in the editor, text that is not
     under a shot marker (`!`) is not part of any card; run
-    insert_missing_shot_markers first to keep text that follows a heading.
+    insert_missing_shot_markers first to give all text a shot.
     """
     cards: List[EditorCard] = []
     current: Optional[EditorCard] = None
