@@ -22,7 +22,7 @@ from app.services.creator_lists import (
     to_html as creator_list_html,
 )
 from app.services.breakdown_sheet import (
-    all_needs, bring_csv, bring_dict, bring_html, by_scene_csv, by_scene_dict, by_scene_html, scene_needs,
+    all_needs, bring_csv, bring_dict, bring_html, by_scene_csv, by_scene_dict, by_scene_html, own_names, scene_needs,
 )
 from app.services.script_sync import storyboard_markdown
 
@@ -265,7 +265,8 @@ def needs_list_response(storyboard: Storyboard, markdown: str, list_key: str, fo
     """What the script needs, scene by scene (`byscene`) or all together (`bring`) (issue #363)."""
     style = storyboard.effective_writing_style
     by_scene = list_key == "byscene"
-    data = scene_needs(markdown) if by_scene else all_needs(markdown)
+    own = own_names(storyboard.breakdown_choices)
+    data = scene_needs(markdown, own) if by_scene else all_needs(markdown, own)
     if format == "html":
         return Response(content=(by_scene_html if by_scene else bring_html)(data, style), media_type="text/html")
     if format == "csv":

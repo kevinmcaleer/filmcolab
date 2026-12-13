@@ -67,6 +67,7 @@ async function loadBreakdown({ quiet = false, again = false } = {}) {
 
 function buildBreakdownNow() {
     const style = writingStyle();
+    setBreakdownCategories(storyboard && storyboard.breakdown_choices);
     const screenShots = scriptShots(breakdownScan.markdown)
         .filter(shot => shotKind(shot.direction) === 'screen_recording').map(shot => shot.label);
     return buildBreakdown({ ...breakdownScan, style, screenShots, choices: breakdownChoicesNow() });
@@ -104,7 +105,7 @@ function breakdownRowHtml(item, groups) {
         ? menuItem('remove', 'bi-dash-circle', 'Take out of the script')
         : menuItem('rename', 'bi-pencil', 'Rename or merge')
             + groups.filter(([id]) => id !== item.group).map(([id, title]) =>
-                menuItem('move', 'bi-arrow-right', `Move to ${escapeHtml(title)}`, ` data-group="${id}"`)).join('');
+                menuItem('move', 'bi-arrow-right', `Move to ${escapeHtml(title)}`, ` data-group="${escapeHtml(id)}"`)).join('');
     const actions = !canChange ? '' : `
         ${item.inScript ? '' : `
         <button type="button" class="btn btn-light" data-breakdown="add" data-key="${key}">Add<span class="visually-hidden"> ${name}</span></button>
@@ -129,8 +130,9 @@ function renderBreakdown({ fresh = false } = {}) {
     const content = document.getElementById('lists-content');
     if (!content || !breakdownScan) return;
     const style = writingStyle();
-    const groups = BREAKDOWN_GROUPS[style] || BREAKDOWN_GROUPS.film;
     breakdownShown = buildBreakdownNow();
+    // Where a thing can be moved: every category the project has switched on
+    const groups = breakdownGroups(style).filter(group => !group.hidden).map(group => [group.id, group.title]);
     if (fresh) noteNewBreakdownItems(breakdownShown);
     const canChange = breakdownCanChange();
     const hint = canChange
@@ -143,7 +145,7 @@ function renderBreakdown({ fresh = false } = {}) {
             <div class="breakdown-group-head">
                 <h4 class="breakdown-group-title">${escapeHtml(group.title)}</h4>
                 <span class="creator-list-count">${group.items.length}</span>
-                ${canChange && toAdd > 1 ? `<button type="button" class="btn btn-light breakdown-all" data-breakdown="add-all" data-group="${group.id}">Add all<span class="visually-hidden"> ${escapeHtml(group.title)}</span></button>` : ''}
+                ${canChange && toAdd > 1 ? `<button type="button" class="btn btn-light breakdown-all" data-breakdown="add-all" data-group="${escapeHtml(group.id)}">Add all<span class="visually-hidden"> ${escapeHtml(group.title)}</span></button>` : ''}
             </div>
             <ul class="breakdown-rows">${group.items.map(item => breakdownRowHtml(item, groups)).join('')}</ul>
         </section>`;
@@ -180,7 +182,8 @@ function renderBreakdown({ fresh = false } = {}) {
 }
 
 async function saveBreakdownChoices(choices) {
-    storyboard.breakdown_choices = choices;
+    // The tag categories live beside these choices: keep them (issue 362)
+    storyboard.breakdown_choices = { ...(storyboard.breakdown_choices || {}), ...choices };
     renderBreakdown();
     try {
         await apiRequest(`/api/storyboards/${storyboardId}`, { method: 'PUT', body: JSON.stringify({ breakdown_choices: choices }) });

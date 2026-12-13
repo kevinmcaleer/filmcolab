@@ -237,7 +237,7 @@ function markedLineHtml(line, lineStart, marks) {
         const covering = here.filter(m => m.from <= lineStart + a && m.to >= lineStart + b);
         // A tagged word (issue 361) is tinted inside any comment mark over it
         const tag = covering.find(m => m.tag);
-        const tinted = tag ? `<span class="script-tag script-tag-${tag.tag}">${text}</span>` : text;
+        const tinted = tag ? `<span class="script-tag script-tag-${typeof tagClass === 'function' ? tagClass(tag.tag) : tag.tag}">${text}</span>` : text;
         const mark = covering.filter(m => !m.tag).sort((x, y) => (x.to - x.from) - (y.to - y.from))[0];
         html += mark
             ? `<mark class="comment-mark${mark.active ? ' active' : ''}" data-comment-id="${mark.id}">${tinted}</mark>`

@@ -285,6 +285,34 @@ Tagged things show in Breakdown as "In the script", and fill **What each scene
 needs**, **Everything to bring** and the shoot list's **What to bring**, each
 under its own kind. The rules are in ``app/static/js/script_tags.js``.
 
+Your own categories
+~~~~~~~~~~~~~~~~~~~
+
+Each writing style starts with its own categories: parts, tools, software and
+props for YouTube; props, wardrobe, vehicles, animals and set pieces for film.
+A project can change that set:
+
+* **New category** at the end of the Tag as menu asks for a name and one of
+  eight colours, then tags the selected words with it. Its lines start with
+  its name, such as ``// Camera gear: overhead rig``. A project has up to
+  twelve of its own. A name is up to 24 letters, numbers and spaces, and
+  cannot be a word the script already reads, such as Props, Note or B-roll.
+* **Categories**, beside the legend, lists every category with how many things
+  it tags and a switch. Switch off the ones you do not use and they leave the
+  Tag as menu and stop being suggested in Breakdown; anything already tagged
+  with them stays tinted and on the lists. Switch on one from the other
+  writing style, such as Wardrobe in a YouTube project.
+* The pencil beside one of your own renames or recolours it, or deletes it.
+  Renaming rewrites its lines in the script, as one change Undo takes back.
+  Deleting leaves its lines in the script as plain comments.
+* Your own categories have a group in Breakdown and a heading in **What each
+  scene needs** and **Everything to bring**, and a column or a kind in their
+  CSV files.
+
+When you change a project's writing style, FilmColab offers to move its props
+to parts (to YouTube) or its parts to props (to film). It is an offer: choose
+Cancel and they stay as they are.
+
 What each scene needs
 ---------------------
 

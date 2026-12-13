@@ -45,6 +45,50 @@ const BREAKDOWN_CUE_WORDS = {
     wardrobe: 'Wardrobe', vehicle: 'Vehicle', animal: 'Animal', set: 'Set',
 };
 
+// A project's own categories (issue 362), set from its stored choices before a
+// breakdown is built: { own: [{ name }], show: [group], hide: [group or "own:key"] }.
+// An own category's group and cue are both "own:" and its name in lower case,
+// and its lines start with its name: "// Camera gear: overhead rig".
+const BREAKDOWN_OWN_LINE = /^\/\/\s*([^:/]{1,40}?)\s*:\s*(.*)$/;
+let breakdownCategories = { own: [], show: [], hide: [] };
+
+function setBreakdownCategories(choices) {
+    const own = [];
+    for (const category of (choices && choices.own) || []) {
+        const name = String((category && category.name) || '').replace(/\s+/g, ' ').trim();
+        if (name && !own.some(other => breakdownKey(other.name) === breakdownKey(name))) own.push({ name });
+    }
+    breakdownCategories = { own, show: [...((choices && choices.show) || [])], hide: [...((choices && choices.hide) || [])] };
+}
+
+function ownGroup(name) {
+    return `own:${breakdownKey(name)}`;
+}
+
+function ownCategory(group) {
+    return breakdownCategories.own.find(category => ownGroup(category.name) === group) || null;
+}
+
+// A line read as one that lists things: { cue, text } or null
+function readCueLine(raw) {
+    const line = raw.trim();
+    const match = line.match(BREAKDOWN_CUE_LINE);
+    if (match) return { cue: cueKind(match[1]), text: match[2] };
+    const mine = line.match(BREAKDOWN_OWN_LINE);
+    return mine && ownCategory(ownGroup(mine[1])) ? { cue: ownGroup(mine[1]), text: mine[2] } : null;
+}
+
+// The groups a project works with, in the order the list shows them: its
+// style's, any built-in one it shows as well, then its own. `hidden: true`
+// marks the ones it has switched off, which only show what is already in the script.
+function breakdownGroups(style) {
+    const usual = BREAKDOWN_GROUPS[style] || BREAKDOWN_GROUPS.film;
+    const others = Object.values(BREAKDOWN_GROUPS).flat().filter(([id]) => !usual.some(([own]) => own === id));
+    const extra = others.filter(([id], index) => breakdownCategories.show.includes(id) && others.findIndex(([other]) => other === id) === index);
+    return [...usual, ...extra, ...breakdownCategories.own.map(category => [ownGroup(category.name), category.name])]
+        .map(([id, title]) => ({ id, title, hidden: breakdownCategories.hide.includes(id) }));
+}
+
 function cueKind(word) {
     const lower = word.toLowerCase();
     return BREAKDOWN_CUE_GROUPS[lower] ? lower : lower.replace(/s$/, '');
@@ -104,30 +148,32 @@ function scriptCues(markdown) {
     const shots = scriptShots(markdown);
     const cues = [];
     lines.forEach((raw, index) => {
-        const match = raw.trim().match(BREAKDOWN_CUE_LINE);
-        if (!match) return;
-        const cue = cueKind(match[1]);
+        const read = readCueLine(raw);
+        if (!read) return;
         const shot = shots.find(s => index > s.start && index < s.end);
-        for (const name of cueNames(cue, match[2])) cues.push({ name, cue, shot: shot ? shot.label : '', line: index });
+        for (const name of cueNames(read.cue, read.text)) cues.push({ name, cue: read.cue, shot: shot ? shot.label : '', line: index });
     });
     return cues;
 }
 
 // Which line a group's things are written as
 function cueForGroup(group) {
+    if (ownCategory(group)) return group;
     return Object.keys(BREAKDOWN_CUE_GROUPS).find(cue => BREAKDOWN_CUE_GROUPS[cue] === group) || 'prop';
 }
 
 // The group a line written by hand belongs to. A kind the style has no group
 // for goes in its first group: a "// Part:" line in a film script is a prop.
 function groupForCue(cue, style) {
+    if (ownCategory(cue)) return cue;
     const groups = (BREAKDOWN_GROUPS[style] || BREAKDOWN_GROUPS.film).map(([id]) => id);
     const group = BREAKDOWN_CUE_GROUPS[cue];
     return groups.includes(group) ? group : groups[0];
 }
 
 function cueLine(cue, name) {
-    return `// ${BREAKDOWN_CUE_WORDS[cue] || 'Prop'}: ${name}`;
+    const own = ownCategory(cue);
+    return `// ${own ? own.name : BREAKDOWN_CUE_WORDS[cue] || 'Prop'}: ${name}`;
 }
 
 // The script with a line for `name` in each of these shots that has none yet.
@@ -153,9 +199,10 @@ function removeCueLines(markdown, name) {
     const out = [];
     let removed = 0;
     for (const raw of String(markdown || '').replace(/\r\n/g, '\n').split('\n')) {
-        const match = raw.trim().match(BREAKDOWN_CUE_LINE);
-        if (!match) { out.push(raw); continue; }
-        const cue = cueKind(match[1]);
+        const read = readCueLine(raw);
+        if (!read) { out.push(raw); continue; }
+        const cue = read.cue;
+        const match = [raw, cue, read.text];
         const names = cueNames(cue, match[2]);
         if (!names.some(n => breakdownKey(n) === key)) { out.push(raw); continue; }
         removed += 1;
@@ -315,7 +362,8 @@ function buildBreakdown({ candidates = [], names = [], things = new Map(), style
     }
 
     const dismissedKeys = new Set(choices.dismissed || []);
-    const known = new Set((BREAKDOWN_GROUPS[style] || BREAKDOWN_GROUPS.film).map(([id]) => id));
+    const shownGroups = breakdownGroups(style);
+    const known = new Set(shownGroups.map(group => group.id));
     const all = [...items.values()].filter(item => known.has(item.group)).map(item => ({
         key: item.key,
         keys: [...item.keys],
@@ -334,10 +382,11 @@ function buildBreakdown({ candidates = [], names = [], things = new Map(), style
     // What is seen comes before what is only said, each in script order
     const showing = all.filter(item => !isDismissed(item))
         .sort((a, b) => Number(a.saidOnly) - Number(b.saidOnly) || a.first - b.first);
-    const groups = (BREAKDOWN_GROUPS[style] || BREAKDOWN_GROUPS.film)
-        .map(([id, title]) => ({ id, title, items: showing.filter(item => item.group === id) }))
+    // A category switched off suggests nothing, but still lists what the script already has
+    const groups = shownGroups
+        .map(({ id, title, hidden }) => ({ id, title, items: showing.filter(item => item.group === id && (!hidden || item.inScript)) }))
         .filter(group => group.items.length);
-    return { groups, dismissed: all.filter(isDismissed).sort((a, b) => a.first - b.first), total: showing.length };
+    return { groups, dismissed: all.filter(isDismissed).sort((a, b) => a.first - b.first), total: groups.reduce((sum, group) => sum + group.items.length, 0) };
 }
 
 // "Shots 2.1, 4.1 · said aloud": where a thing is, in the panel's words
@@ -353,7 +402,7 @@ function breakdownWhere(item) {
 
 if (typeof module !== 'undefined') {
     module.exports = {
-        BREAKDOWN_GROUPS, BREAKDOWN_KNOWN_NAMES, breakdownKey, scriptShots, scriptCues, cueForGroup, groupForCue,
+        BREAKDOWN_GROUPS, setBreakdownCategories, breakdownGroups, BREAKDOWN_KNOWN_NAMES, breakdownKey, scriptShots, scriptCues, cueForGroup, groupForCue,
         addCueLines, removeCueLines, classifyCandidate, buildBreakdown, breakdownWhere,
     };
 }
