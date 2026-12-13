@@ -51,7 +51,8 @@ async function seed(browser) {
 }
 
 // A page in the given theme, signed in unless `signedOut`
-async function openPage(browser, { theme, token, signedOut = false, viewport = { width: 1280, height: 800 } }) {
+async function openPage(browser, { theme, token, signedOut = false, viewport }) {
+    viewport = viewport || { width: 1280, height: 800 };
     const context = await browser.newContext({ colorScheme: theme, viewport });
     if (CDN_DIR) await serveCdnLocally(context);
     if (!signedOut) {

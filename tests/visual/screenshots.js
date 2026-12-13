@@ -31,6 +31,11 @@ function pagesToShoot(projectId) {
         ['profile', '/profile'],
         ['billing', '/billing'],
         ['teleprompter', `${project}/teleprompter`],
+        // Edit shot with the thumbnail editor open beside its fields (#330)
+        ['edit-shot-thumbnail', project, {
+            viewport: { width: 1440, height: 900 },
+            before: (page) => page.evaluate(() => editCardThumbnail(cards.find(c => c.card_type === 'shot').id)),
+        }],
     ];
 }
 
@@ -68,8 +73,12 @@ async function main() {
 
     for (const theme of ['light', 'dark']) {
         for (const [name, url, options = {}] of pagesToShoot(projectId)) {
-            const page = await openPage(browser, { theme, token, signedOut: options.signedOut });
+            const page = await openPage(browser, { theme, token, signedOut: options.signedOut, viewport: options.viewport });
             await page.goto(BASE + url, { waitUntil: 'networkidle' });
+            if (options.before) {
+                await options.before(page);
+                await page.waitForTimeout(800);
+            }
             await page.addStyleTag({ content: `${VOLATILE} { visibility: hidden !important; } * { caret-color: transparent !important; }` });
             await page.waitForTimeout(500);
             const actual = await page.screenshot({ fullPage: Boolean(options.fullPage), animations: 'disabled' });

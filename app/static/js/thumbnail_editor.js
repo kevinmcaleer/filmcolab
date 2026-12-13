@@ -175,6 +175,7 @@ async function openThumbnailPanel() {
     showThumbnailCustomised();
 
     panel.classList.add('open');
+    panel.closest('.modal-dialog')?.classList.add('thumbnail-open');
     panel.setAttribute('aria-hidden', 'false');
     panel.inert = false;
     document.getElementById('thumbnail-edit-btn')?.setAttribute('aria-expanded', 'true');
@@ -185,6 +186,7 @@ function closeThumbnailPanel() {
     const panel = thumbnailPanel();
     if (!panel) return;
     panel.classList.remove('open');
+    panel.closest('.modal-dialog')?.classList.remove('thumbnail-open');
     panel.setAttribute('aria-hidden', 'true');
     panel.inert = true;
     const button = document.getElementById('thumbnail-edit-btn');
@@ -212,26 +214,14 @@ function clearThumbnail() {
     showThumbnailCustomised();
 }
 
-// Esc closes the panel before the modal; Tab stays inside the open panel
+// Esc closes the panel before the modal. Tab moves on to the dialog's
+// footer: the panel is a column of the dialog, not a layer over it (#330)
 function onThumbnailPanelKeydown(event) {
     if (!isThumbnailPanelOpen()) return;
     if (event.key === 'Escape') {
         event.preventDefault();
         event.stopImmediatePropagation();
         closeThumbnailPanel();
-        return;
-    }
-    if (event.key !== 'Tab') return;
-    const focusable = Array.from(thumbnailPanel().querySelectorAll('button, input, select, textarea'))
-        .filter(el => !el.disabled);
-    if (!focusable.length) return;
-    const first = focusable[0], last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
     }
 }
 

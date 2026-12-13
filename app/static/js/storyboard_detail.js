@@ -762,10 +762,20 @@ function initShotTypeSync() {
 }
 
 // Edit card; with openThumbnail the thumbnail panel opens straight away
+// Closes any open "..." menu, so it doesn't stay up behind a dialog (#330)
+function closeOpenMenus() {
+    document.querySelectorAll('.dropdown-menu.show').forEach(menu => {
+        const toggle = menu.parentElement?.querySelector('[data-bs-toggle="dropdown"]');
+        if (toggle && bootstrap.Dropdown) bootstrap.Dropdown.getOrCreateInstance(toggle).hide();
+        else menu.classList.remove('show');
+    });
+}
+
 async function editCard(cardId, { openThumbnail = false } = {}) {
     if (isViewOnlyProject(storyboard)) return;
     const card = cards.find(c => c.id === cardId);
     if (!card) return;
+    closeOpenMenus();
 
     document.getElementById('card-id').value = card.id;
     document.getElementById('card-title').value = card.title;
