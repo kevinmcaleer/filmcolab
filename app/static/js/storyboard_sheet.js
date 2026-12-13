@@ -5,9 +5,14 @@
 //   top   the sheet nearly fills the column; the script keeps a strip so you
 //         can still see where you are.
 //   mid   roughly half and half.
-//   min   just the sheet's own bar, sitting on the bottom edge.
+//   min   the sheet's own bar and, under it, the filmstrip: one row of the
+//         shots' pictures (issue 372). A phone has no room for the row.
 
 const SHEET_BAR_PX = 54;
+// With a mouse on a wide window the bar is slimmer (issue 374); the stylesheet
+// sets the same height under the same media query
+const SHEET_SLIM_BAR_PX = 36;
+const SHEET_SLIM_MEDIA = '(min-width: 768px) and (pointer: fine)';
 const SHEET_MID = 45;
 const SHEET_TOP = 78;
 // Movement (px) below which a press on the bar is a tap, not a drag
@@ -18,8 +23,12 @@ const SHEET_PULL_PX = 40;
 const SHEET_FOLDED_SLACK_PX = 48;
 const SHEET_SETTLE_MS = 220;
 const SHEET_PREFS_KEY = 'filmcolab.sheet';
-// Narrow windows put the timeline button in the sheet's bar and fold the sheet for typing
+// The filmstrip's row under the bar while the sheet is folded
+const SHEET_FILMSTRIP_PX = 100;
+// Narrow windows fold the sheet for typing
 const SHEET_NARROW_MEDIA = '(max-width: 992px)';
+// Phones fold the sheet to its bar alone
+const SHEET_PHONE_MEDIA = '(max-width: 767.98px)';
 
 // The three stops for a column `columnPx` tall. `min` is a pixel height, so its
 // percentage depends on the column: about 7% on a phone upright, 16% on its side.
@@ -73,7 +82,6 @@ function isSheetFolded(size, snaps, columnPx) {
 // ============================================
 
 let sheetSize = SHEET_MID;
-let sheetTimelineShown = false;
 let sheetDrag = null;
 let sheetDraggedAt = 0;
 let sheetSettleTimer = null;
@@ -87,13 +95,24 @@ function sheetColumn() {
     return rect ? { top: rect.top, height: rect.height } : { top: 0, height: 0 };
 }
 
+// How tall the folded sheet is: its bar, and the filmstrip where there is room
+function sheetBarPx() {
+    const slim = typeof window.matchMedia === 'function' && window.matchMedia(SHEET_SLIM_MEDIA).matches;
+    return slim ? SHEET_SLIM_BAR_PX : SHEET_BAR_PX;
+}
+
+function sheetFoldedPx() {
+    const phone = typeof window.matchMedia === 'function' && window.matchMedia(SHEET_PHONE_MEDIA).matches;
+    return phone ? sheetBarPx() : sheetBarPx() + SHEET_FILMSTRIP_PX;
+}
+
 function currentSheetSnaps() {
-    return sheetSnaps(sheetColumn().height);
+    return sheetSnaps(sheetColumn().height, sheetFoldedPx());
 }
 
 function saveSheetPrefs() {
     try {
-        localStorage.setItem(SHEET_PREFS_KEY, JSON.stringify({ size: Math.round(sheetSize), timeline: sheetTimelineShown }));
+        localStorage.setItem(SHEET_PREFS_KEY, JSON.stringify({ size: Math.round(sheetSize) }));
     } catch (error) {
         // Private windows can refuse storage; the sheet still works
     }
@@ -103,7 +122,6 @@ function restoreSheetPrefs() {
     try {
         const prefs = JSON.parse(localStorage.getItem(SHEET_PREFS_KEY) || '{}');
         if (typeof prefs.size === 'number') sheetSize = prefs.size;
-        sheetTimelineShown = prefs.timeline === true;
     } catch (error) {
         // Unreadable: keep the defaults
     }
@@ -125,6 +143,12 @@ function setSheetSize(size, settle = true, remember = true) {
         grip.setAttribute('aria-valuetext', folded ? 'Minimised' : sheetSize >= SHEET_TOP - 2 ? 'Full' : sheetSize === SHEET_MID ? 'Half' : `${Math.round(sheetSize)}%`);
     }
     if (!settle) return;
+    // Folded, the sheet shows the filmstrip, which is the storyboard: a panel
+    // left open would leave its tab lit over the shots
+    if (folded && !sheetIsFull() && sheetFoldedPx() > sheetBarPx()
+        && workspace.dataset.view === 'panels' && typeof closeSidebar === 'function') {
+        closeSidebar();
+    }
     workspace.dataset.sheetSettling = 'true';
     clearTimeout(sheetSettleTimer);
     sheetSettleTimer = setTimeout(() => {
@@ -158,23 +182,6 @@ function foldSheet() {
     setSheetSize(currentSheetSnaps()[0], true, false);
 }
 
-function setSheetTimeline(shown) {
-    const workspace = document.getElementById('workspace');
-    const btn = document.getElementById('sheet-timeline-btn');
-    sheetTimelineShown = shown;
-    if (workspace) workspace.dataset.sheetTimeline = String(shown);
-    if (btn) btn.setAttribute('aria-pressed', String(shown));
-    if (!shown || !isNarrowSheet()) return;
-    // A timeline hidden on a wide window is still wanted here
-    if (document.getElementById('mini-timeline')?.hidden) setTimelineVisible(true);
-    else updateTimeline();
-}
-
-function toggleSheetTimeline() {
-    setSheetTimeline(!sheetTimelineShown);
-    saveSheetPrefs();
-}
-
 // Dragging the bar. The press may land on a tab: it only becomes a drag once
 // the pointer has moved, and then the click that follows is swallowed, so a
 // tab is never switched by the end of a drag. The moves are followed on the
@@ -206,7 +213,7 @@ function onSheetPointerMove(event) {
         drag.moved = true;
         document.getElementById('workspace').dataset.sheetDragging = 'true';
     }
-    drag.size = sheetSizeAt(event.clientY, drag.grab, drag.column, sheetSnaps(drag.column.height));
+    drag.size = sheetSizeAt(event.clientY, drag.grab, drag.column, sheetSnaps(drag.column.height, sheetFoldedPx()));
     setSheetSize(drag.size, false);
 }
 
@@ -220,7 +227,7 @@ function onSheetPointerUp(event) {
     if (!drag.moved) return;
     delete document.getElementById('workspace').dataset.sheetDragging;
     sheetDraggedAt = Date.now();
-    setSheetSize(sheetRestAt(drag.size, sheetSnaps(drag.column.height), drag.column.height));
+    setSheetSize(sheetRestAt(drag.size, sheetSnaps(drag.column.height, sheetFoldedPx()), drag.column.height));
 }
 
 function onSheetClickCapture(event) {
@@ -250,6 +257,5 @@ function initStoryboardSheet() {
     document.getElementById('markdown-editor')?.addEventListener('focus', foldSheet);
     // min is a pixel height, so its percentage changes when the phone turns
     window.addEventListener('resize', () => setSheetSize(sheetSize, false));
-    setSheetTimeline(sheetTimelineShown);
     setSheetSize(sheetSize, false);
 }

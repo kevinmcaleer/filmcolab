@@ -201,14 +201,6 @@ def test_icon_only_buttons_have_a_name(path):
     assert unnamed == [], f"{path.name}: icon-only buttons need an aria-label: {unnamed}"
 
 
-def test_storyboard_view_toggles_say_they_are_pressed():
-    html = (TEMPLATES / "storyboard_detail.html").read_text(encoding="utf-8")
-    tag = re.search(r"<button[^>]*id=\"timeline-toggle-btn\"[^>]*>", html).group(0)
-    assert 'aria-pressed="true"' in tag
-    script = (STATIC / "js" / "storyboard_detail.js").read_text(encoding="utf-8")
-    assert script.count("setAttribute('aria-pressed',") >= 1
-
-
 def test_project_page_fills_the_window_under_the_one_bar():
     base = (TEMPLATES / "base.html").read_text(encoding="utf-8")
     assert "{% block bar_context %}" in base and "{% block bar_tools %}" in base
@@ -461,7 +453,7 @@ def test_close_buttons_have_a_name(path):
 
 def test_editor_status_is_a_live_region():
     html = (TEMPLATES / "storyboard_detail.html").read_text(encoding="utf-8")
-    assert re.search(r'id="status-bar"[^>]*role="status"', html)
+    assert re.search(r'class="status-bar-live" role="status"', html)
     assert re.search(r'id="ws-status"[^>]*role="status"', html)
     assert 'id="flash-messages" aria-live="polite"' in (TEMPLATES / "base.html").read_text(encoding="utf-8")
 

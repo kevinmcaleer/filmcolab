@@ -84,11 +84,9 @@ describe('showing the teleprompter cue', () => {
         assert.equal(window.editorLineForCue({ card_id: 42, line: 0 }, SCRIPT), -1);
     });
 
-    test('a cue message shows the playhead and highlights the row', () => {
+    test('a cue message moves the playhead and highlights the row', () => {
         window.handleWebSocketMessage({ type: 'teleprompter_cue', cue: { card_id: 3, line: 0 } });
-        const playhead = doc.getElementById('timeline-playhead');
-        assert.ok(playhead);
-        assert.equal(playhead.hidden, false);
+        assert.deepEqual({ ...window.eval('playheadCue') }, { card_id: 3, line: 0 });
         const band = doc.querySelector('.editor-highlight-wrapper .editor-teleprompter-line');
         assert.ok(band);
         assert.equal(band.hidden, false);
@@ -99,21 +97,20 @@ describe('showing the teleprompter cue', () => {
     test('closing the teleprompter leaves the playhead where it was', () => {
         window.handleWebSocketMessage({ type: 'teleprompter_cue', cue: { card_id: 3, line: 0 } });
         window.handleWebSocketMessage({ type: 'teleprompter_cue', cue: null });
-        assert.equal(doc.getElementById('timeline-playhead').hidden, false);
         assert.equal(window.eval('playheadCue.card_id'), 3);
         assert.equal(doc.querySelector('.editor-teleprompter-line').hidden, false);
     });
 
     test('with no teleprompter the playhead starts at the first scene', () => {
-        window.updateTimeline();
-        assert.equal(doc.getElementById('timeline-playhead').hidden, false);
+        window.renderFilmstrip();
         assert.deepEqual({ ...window.eval('playheadCue') }, { card_id: 1, line: -1 });
+        assert.ok(doc.querySelector('.filmstrip-name[data-scene-id="1"]').classList.contains('playhead-current'));
     });
 
     test('a deleted card sends the playhead back to the first scene', () => {
         window.setPlayheadCue({ card_id: 3, line: 0 });
         window.eval('scenes[0].shots.pop(); cards = flattenScenes(scenes)');
-        window.updateTimeline();
+        window.renderFilmstrip();
         assert.deepEqual({ ...window.eval('playheadCue') }, { card_id: 1, line: -1 });
     });
 
@@ -134,43 +131,6 @@ describe('showing the teleprompter cue', () => {
         assert.equal(doc.querySelector('.playhead-current').dataset.cardId, '2');
     });
 
-    test('the playhead survives a timeline redraw', () => {
-        window.setPlayheadCue({ card_id: 2, line: 0 });
-        window.updateTimeline();
-        assert.equal(doc.getElementById('timeline-playhead').hidden, false);
-    });
-});
-
-describe('cueAtTimelineSeconds', () => {
-    let window;
-    beforeEach(async () => { ({ window } = await loadStoryboardPage()); });
-    const sceneList = [
-        { id: 1, duration: 10, shots: [] },
-        { id: 2, duration: 5, shots: [
-            { id: 3, duration: 4, markdown_content: 'a\nb\nc\nd' },
-            { id: 4, duration: 6, markdown_content: 'e\nf' },
-        ] },
-    ];
-    const at = (seconds) => ({ ...window.cueAtTimelineSeconds(seconds, sceneList) });
-
-    test('a scene without shots is its heading', () => {
-        assert.deepEqual(at(3), { card_id: 1, line: -1 });
-    });
-
-    test('a time inside a shot is the line that far through it', () => {
-        assert.deepEqual(at(10), { card_id: 3, line: 0 });
-        assert.deepEqual(at(12.5), { card_id: 3, line: 2 });
-        assert.deepEqual(at(17), { card_id: 4, line: 1 });
-    });
-
-    test('round-trips with cueTimelineSeconds', () => {
-        const cue = { card_id: 3, line: 3 };
-        assert.deepEqual(at(window.cueTimelineSeconds(cue, sceneList)), cue);
-    });
-
-    test('the very end is the last line', () => {
-        assert.deepEqual(at(20), { card_id: 4, line: 1 });
-    });
 });
 
 describe('moving the teleprompter from the storyboard page', () => {
@@ -225,19 +185,6 @@ describe('moving the teleprompter from the storyboard page', () => {
         assert.deepEqual({ ...window.eval('playheadCue') }, { card_id: 2, line: 1 });
         assert.equal(window.eval('cueLineCache.line'), 6);
     });
-
-    test('dragging the playhead sends the teleprompter to the line at that time', () => {
-        window.setPlayheadCue({ card_id: 2, line: 0 });
-        const track = doc.getElementById('timeline-track');
-        Object.defineProperty(track, 'offsetWidth', { value: 600, configurable: true });
-        track.getBoundingClientRect = () => ({ left: 100, right: 700 });
-        // 6 s of 6 s total: the end of the close up
-        window.dragPlayheadTo(700);
-        assert.deepEqual(JSON.parse(JSON.stringify(sent)), [{ type: 'teleprompter_seek', card_id: 3, line: 1 }]);
-        // Moving within the same line sends nothing more
-        window.dragPlayheadTo(695);
-        assert.equal(sent.length, 1);
-    });
 });
 
 // The storyboard is a sheet under the script that scrolls itself, so the
@@ -277,11 +224,11 @@ describe('following the playhead on a small screen', () => {
         assert.deepEqual(scrolled.map(el => el.dataset.cardId), ['3']);
     });
 
-    test('with the sheet folded a cue highlights the shot without scrolling', () => {
+    test('with the sheet folded a cue highlights the shot without scrolling the storyboard', () => {
         useLayout(true);
         doc.getElementById('workspace').dataset.sheet = 'min';
         window.setPlayheadCue({ card_id: 3, line: 0 });
-        assert.equal(doc.querySelector('.playhead-current').dataset.cardId, '3');
+        assert.equal(doc.querySelector('.shot-card.playhead-current').dataset.cardId, '3');
         assert.deepEqual(scrolled, []);
     });
 

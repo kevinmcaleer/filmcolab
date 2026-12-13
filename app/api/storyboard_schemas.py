@@ -106,6 +106,9 @@ class StoryboardResponse(StoryboardBase):
     # The current user's role on it (owner, editor or viewer), so the client
     # knows whether to offer owner-only actions such as rename and delete
     role: Optional[str] = None
+    # Someone else has access, or has been invited: the page then offers the
+    # Comments tab (issue #374). Filled in when one project is read.
+    shared: bool = False
     stage: str = "script"
     # The owner's reading speed, for script timings (issue #326)
     words_per_minute: Optional[int] = None
