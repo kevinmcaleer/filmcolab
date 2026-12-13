@@ -2481,3 +2481,21 @@ puts the tile away.
   folders, else 404), so a project made while a folder is open starts there.
 - `/storyboards/new` still works for links: it opens the tile, and Esc
   changes the address back to `/storyboards`.
+
+## Tile actions happen at once (issue #473, epic #484)
+
+On the projects page Delete, Archive, Unarchive and Move to folder change the
+page first and tell the server behind it. None of them reloads the list.
+
+- **Delete** (`deleteProjectFromTile`): the tile goes and an Undo toast shows
+  for six seconds (`showUndoToast`). The `DELETE` is sent when the toast
+  ends, or when the page is left. Undo only puts the tile back. There is no
+  dialog on this page; the project page keeps its Delete dialog.
+- **Archive** (`archiveStoryboard`): the tile goes (or dims, with Show
+  archived on) and the server is told at once. Undo unarchives.
+- **Move** (`moveProject`): the tile and the folder counts change at once.
+- If the server refuses, the tile goes back and a message says why.
+- `refreshProjects()` redraws from the list in memory and saves it for the
+  next visit (#470). The plan count follows deletes (`adjustPlanCount`).
+- `loadStoryboards` carries out any delete still waiting behind its toast
+  first, so a fresh list never shows a project that is about to go.

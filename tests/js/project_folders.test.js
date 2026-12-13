@@ -69,7 +69,7 @@ async function loadChooser({ prefs } = {}) {
     const window = await loadPage({
         template: 'storyboards.html',
         url: 'http://localhost/storyboards',
-        scripts: ['app.js', 'project_actions.js', 'project_folders.js', 'storyboards.js'],
+        scripts: ['app.js', 'dialogs.js', 'project_actions.js', 'project_folders.js', 'storyboards.js'],
         stubs: { bootstrap },
         setup: (w) => {
             w.localStorage.setItem('auth_token', 'test-token');
@@ -88,6 +88,28 @@ async function loadChooser({ prefs } = {}) {
 
 const cardIds = (doc) => [...doc.querySelectorAll('#storyboards-container .storyboard-card')].map(c => Number(c.dataset.storyboardId));
 const row = (doc, key) => doc.querySelector(typeof key === 'number' ? `.folder-row[data-folder-id="${key}"]` : `.folder-row[onclick="selectFolder('${key}')"]`);
+
+describe('moving a project (issue #473)', () => {
+    test('the tile moves before the server answers', async () => {
+        const { window, doc } = await loadChooser();
+        const moving = window.moveProject(2, 10);
+        assert.equal(row(doc, 10).querySelector('.folder-count').textContent, '2');
+        await moving;
+    });
+
+    test('a move the server refuses goes back and says so', async () => {
+        const { window, doc, api } = await loadChooser();
+        const flashes = [];
+        window.showFlashMessage = (message) => flashes.push(message);
+        window.apiRequest = async (endpoint, options = {}) => {
+            if (options.method === 'PUT') throw new Error('Folder not found');
+            return api.request(endpoint, options);
+        };
+        await window.moveProject(2, 10);
+        assert.equal(row(doc, 10).querySelector('.folder-count').textContent, '1');
+        assert.equal(flashes[0], 'Couldn\'t move "NAS review". Folder not found');
+    });
+});
 
 describe('folder tree', () => {
     test('shows folders nested with their counts, and shared projects apart', async () => {

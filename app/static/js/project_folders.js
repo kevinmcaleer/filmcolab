@@ -227,20 +227,25 @@ function confirmDeleteFolder(id) {
 
 // ---- Moving projects and folders ----
 
+// The tile moves at once; the server is told behind it (issue #473)
 async function moveProject(projectId, folderId) {
     const sb = storyboards.find(s => s.id === projectId);
     if (!sb || (sb.folder_id ?? null) === folderId) return;
+    const before = sb.folder_id ?? null;
+    const show = (value) => {
+        sb.folder_id = value;
+        refreshProjects();
+    };
+    show(folderId);
     try {
-        const updated = await apiRequest(`/api/storyboards/${projectId}`, {
+        await apiRequest(`/api/storyboards/${projectId}`, {
             method: 'PUT',
             body: JSON.stringify({ folder_id: folderId })
         });
-        sb.folder_id = updated.folder_id;
     } catch (error) {
-        showFlashMessage(error.message, 'danger');
+        show(before);
+        showFlashMessage(`Couldn't move "${sb.title}". ${error.message}`, 'danger');
     }
-    renderFolderTree();
-    renderStoryboards();
 }
 
 function moveFolder(folderId, parentId) {
