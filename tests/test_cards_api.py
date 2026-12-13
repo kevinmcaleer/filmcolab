@@ -1,7 +1,6 @@
 """
 Tests for card API endpoints.
 """
-import pytest
 from fastapi import status
 
 from app.models import Storyboard, Card, CardImage
