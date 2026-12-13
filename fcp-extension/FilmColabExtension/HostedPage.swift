@@ -48,8 +48,10 @@ final class HostedPage: NSObject, ObservableObject, WKScriptMessageHandler, WKNa
     }
 
     nonisolated func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
-        MainActor.assumeIsolated { onMessage?(type, body) }
+        MainActor.assumeIsolated {
+            guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
+            onMessage?(type, body)
+        }
     }
 
     nonisolated func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
