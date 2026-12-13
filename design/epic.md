@@ -618,6 +618,37 @@ When loading a storyboard for the first time after the hierarchy feature is enab
 }
 ```
 
+## Card Positions (Issue #59)
+A card's `position` is **scene-scoped**, never a count across the whole storyboard:
+- Scenes are numbered 1..N among the storyboard's scenes.
+- A scene's shots and notes are numbered 1..N among the cards with that
+  `parent_card_id` (a note under a shot is numbered among that shot's notes;
+  top-level notes and orphan shots form one group with no parent).
+
+Every write keeps every group 1..N with no gaps or ties. The helpers in
+`app/services/scene_migration.py` do it: `place_among_siblings` puts a card at
+a position in its group (the end when none is given or it is past the end) and
+renumbers the group; `renumber_siblings` closes the gap in a group a card left.
+- `POST /cards` with `position` shifts the card's own group only.
+- `POST /cards/insert` puts the new card just after `insert_after_card_id` in
+  its group. A shot or note with no `parent_card_id` takes the scene of the card
+  it follows (inserted after a scene, it goes first in that scene); a scene
+  inserted after a shot goes after that shot's scene. The parent is checked with
+  the same rules as create.
+- `PUT /cards/{id}/reorder` takes a position within the card's group and
+  refuses one outside 1..N for that group.
+- `POST /cards/{id}/move` makes room in the target scene and closes the gap in
+  the old one; a position past the end puts the shot last, below 1 is refused.
+- `PUT /cards/{id}` with a new `parent_card_id` or `card_type` checks the
+  parent with the create rules (a shot's parent must be a scene in the same
+  storyboard), refuses a card inside itself or its own children, and refuses
+  turning a scene with shots into anything else (its shots would be left with no
+  scene). Turning a card into a scene clears its parent. The card goes last in
+  its new group and its old group is renumbered.
+- `DELETE /cards/{id}` renumbers only the deleted card's group.
+- `PUT /scenes/reorder` numbers the listed scenes first; any scene left out of
+  the list keeps its order after them.
+
 ## Card Creation Rules
 - When creating a **scene**: `parent_card_id` must be null
 - When creating a **shot**: `parent_card_id` must reference a valid scene (or auto-creates "Untitled Scene")
