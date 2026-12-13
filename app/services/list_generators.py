@@ -14,9 +14,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from sqlalchemy.orm import Session, joinedload
 
-from app.models import Card, Storyboard
-from app.models.character import Character, CardCast, CharacterActor, Actor
-from app.models.production import Location, CardLocation, Prop, CardProp
+from app.models import Card
+from app.models.character import Character, CardCast, CharacterActor
+from app.models.production import CardLocation, CardProp
 from app.services.script_props import props_in
 from app.services.card_order import ordered_cards, story_index
 

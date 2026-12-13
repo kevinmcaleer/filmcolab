@@ -130,7 +130,7 @@ async def set_impact(storyboard_id: int, body: ScoreIn, current_user: User = Dep
 async def clear_hold(storyboard_id: int, current_user: User = Depends(get_current_user),
                      db: Session = Depends(get_db)):
     """Let the Publish steps go ahead in spite of a Revise verdict (people only)."""
-    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
     score = checks.latest_score(db, storyboard_id)
     if score is None or score.verdict != "revise":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Nothing is holding Publish.")

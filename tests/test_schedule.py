@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from app.models import CollaborationRole, Idea, ScheduleTemplate, Storyboard, StoryboardCollaborator, User
+from app.models import CollaborationRole, Idea, Storyboard, StoryboardCollaborator, User
 from app.services import schedule as sched
 from app.services.auth import get_password_hash
 
