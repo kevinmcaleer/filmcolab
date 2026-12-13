@@ -197,6 +197,9 @@ function renderTime() {
     const commentLabelEl = document.getElementById('companion-comment-label');
     if (commentLabelEl && currentShot()) commentLabelEl.textContent = commentLabel(currentShot());
     placeStripPlayhead();
+    const nextIn = document.getElementById('companion-next-in');
+    const next = companion.shots[companion.current + 1];
+    if (nextIn && next) nextIn.textContent = nextShotIn(next);
 }
 
 // The current shot's scene: its heading, then each of its shots, the current one marked
@@ -223,6 +226,7 @@ function renderScriptTab() {
                 ${scriptLinesHTML(s.markdown_content, s.length)}
                 ${s === shot ? currentShotToolsHTML(s, companion.shots.indexOf(s)) : ''}
             </article>`).join('')}
+        ${nextShotHTML(companion.shots.indexOf(shot))}
     `;
     const note = document.getElementById('companion-script-note');
     if (note) {
@@ -230,6 +234,43 @@ function renderScriptTab() {
         if (typing) note.focus();
     }
     panel.querySelector('.companion-script-shot.current')?.scrollIntoView?.({ block: 'nearest' });
+}
+
+// ---- what's next (issue #387) ----
+
+// `// B-roll: ...` and `// On screen: ...` cues in a shot's text, as [kind, text]
+const SHOT_CUE = /^\/\/\s*(b[- ]?roll|on[- ]screen(?: text)?)\s*:\s*(.+)$/i;
+function shotCues(markdown) {
+    return String(markdown || '').split('\n')
+        .map(line => line.trim().match(SHOT_CUE))
+        .filter(Boolean)
+        .map(match => [/^b/i.test(match[1]) ? 'broll' : 'on_screen', match[2].trim()]);
+}
+
+// "in 0:07": how long until the next shot starts
+function nextShotIn(next) {
+    return `in ${formatTimecode(Math.max(0, Math.ceil(next.start - companion.playhead)))}`;
+}
+
+// Under the shot at the playhead: the next shot, its camera direction and its
+// B-roll and on-screen cues, so the editor has them ready before it comes up
+function nextShotHTML(index) {
+    const next = companion.shots[index + 1];
+    if (!next) return '';
+    const cues = shotCues(next.markdown_content);
+    const icon = { broll: 'bi-camera-reels', on_screen: 'bi-fonts' };
+    const label = { broll: 'B-roll', on_screen: 'On screen' };
+    return `
+        <aside class="companion-next" aria-label="Next shot">
+            <button type="button" class="companion-next-head" onclick="seekToShot(${index + 1})">
+                <span class="companion-next-label">Next</span>
+                <span>${shotNumber(next)} ${companionText(next.title)}</span>
+                <span class="companion-time-tag" id="companion-next-in">${nextShotIn(next)}</span>
+            </button>
+            ${next.camera_direction ? `<p class="companion-next-direction">${companionText(next.camera_direction)}</p>` : ''}
+            ${cues.length ? `<ul class="companion-next-cues list-unstyled">${cues.map(([kind, text]) =>
+                `<li><i class="bi ${icon[kind]}" aria-hidden="true"></i> <span class="visually-hidden">${label[kind]}:</span>${companionText(text)}</li>`).join('')}</ul>` : ''}
+        </aside>`;
 }
 
 // What the edit needs to know about the current shot, then the project's notes
