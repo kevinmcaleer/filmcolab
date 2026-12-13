@@ -3493,6 +3493,19 @@ API `GET /cuts/{id}/script-match`, `POST .../script-match/chapters
 tab. Moved lines are reported but not reordered in the script. The optional
 AI tidy-up through the gateway is not built.
 
+**Shorts on the cut (#442).** Table `cut_shorts` (migration c3f9a7e1d5b8
+after b7e2c4a9d1f6): title, start_frame, end_frame (inclusive). `services/
+cut_shorts.py`: `frames_to_timecode` (drop frame too), in/out on the cut's
+own clock (out = the frame after the last), `SHORT_LIMIT_SECONDS` 60 until
+#415's setting exists, text from the transcript words in the range, CSV.
+API `GET|POST /cuts/{id}/shorts`, `PUT|DELETE /cuts/{id}/shorts/{short}`,
+`GET /cuts/{id}/shorts.csv` (member routes; editors change). FCPXML markers
+take `shorts` (plain marker across the range, "Short: name"). UI
+`cut_shorts.js`: fourth side tab, `.player-scrub-shorts` band with grips
+dragged by pointer (saves on release). Not built: Shorts marked in the
+script (#415 not built), carrying ranges to a new cut version (#271 not
+built).
+
 ## Notes in the script (issue #27, epic #510)
 
 - The sheet's Notes tab edits the script's notes block: a `// Notes` line and

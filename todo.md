@@ -239,7 +239,7 @@
 - [x] #443 Frame grab for a shot card or the thumbnail (thumbnail ideas #171 not built: frame downloads instead)
 - [x] #440 Transcribe a cut (faster-whisper on the server; guest access not built)
 - [x] #441 Compare the script with what was said (text matching; optional AI tidy-up not built)
-- [ ] #442
+- [x] #442 Shorts on the cut (by hand; script-marked Shorts wait for #415, carrying to a new version waits for #271)
 
 ## Epic #464: Run a video from idea to distribution in FilmColab
 - [x] #454 Project documents: brief, research, outline and the rest as notes on the project

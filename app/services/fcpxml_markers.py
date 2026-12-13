@@ -7,7 +7,8 @@ one project holding the cut as a clip, with:
 - each open note as a to-do marker (red in Final Cut), each done note as a
   completed to-do (green) and each won't do note as a plain marker (blue),
   across the note's frames when it covers a range;
-- each scene chapter (#250) as a chapter marker (orange).
+- each scene chapter (#250) as a chapter marker (orange);
+- each Short (#442) as a plain marker across its range, named "Short: ...".
 
 The clip points at the cut's original file name; Final Cut asks to relink it
 to the editor's copy on import, and the markers line up because they are
@@ -96,8 +97,18 @@ def chapter_marker(chapter, clip_start: int, fps_num: int, fps_den: int):
     }
 
 
-def cut_markers_fcpxml(cut, notes: Iterable, chapters: Iterable = ()) -> str:
-    """The FCPXML text for a cut with its notes and scene chapters as markers."""
+def short_marker(short, clip_start: int, fps_num: int, fps_den: int, last_frame: int):
+    start = min(max(0, short.start_frame), last_frame)
+    end = min(max(start, short.end_frame), last_frame)
+    return "marker", {
+        "start": rational(clip_start + start, fps_num, fps_den),
+        "duration": rational(end - start + 1, fps_num, fps_den),
+        "value": clean(f"Short: {short.title}")[:250],
+    }
+
+
+def cut_markers_fcpxml(cut, notes: Iterable, chapters: Iterable = (), shorts: Iterable = ()) -> str:
+    """The FCPXML text for a cut with its notes, scene chapters and Shorts as markers."""
     fps_num, fps_den = cut.fps_num or 25, cut.fps_den or 1
     frames = max(1, cut.frame_count or round((cut.duration_seconds or 1) * fps_num / fps_den))
     last_frame = frames - 1
@@ -133,6 +144,7 @@ def cut_markers_fcpxml(cut, notes: Iterable, chapters: Iterable = ()) -> str:
     # Final Cut wants markers in time order
     markers: List[tuple] = [note_marker(n, clip_start, fps_num, fps_den, last_frame) for n in notes]
     markers += [chapter_marker(c, clip_start, fps_num, fps_den) for c in chapters]
+    markers += [short_marker(s, clip_start, fps_num, fps_den, last_frame) for s in shorts]
     markers.sort(key=lambda m: _time_value(m[1]["start"]))
     for tag, attributes in markers:
         ET.SubElement(clip, tag, **attributes)

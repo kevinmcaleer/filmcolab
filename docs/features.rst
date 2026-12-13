@@ -1112,6 +1112,15 @@ ticked changes as one new version of the script, keeping the old one in its
 history. If the script changed since the comparison was made, both are
 refused; compare again.
 
+**Shorts on the cut.** The **Shorts** tab on a cut's page lists the moments
+cut out as Shorts (issue #442). Owners and editors press **Add a Short at the
+playhead** for a 30 second range, then set its ends with **Start here** and
+**End here** or drag them on the band above the scrub bar. Each Short shows
+its in and out timecodes on the cut's own clock, its length (with a warning
+over 60 seconds) and what is said in it when the cut has a transcript.
+**Copy** gives the list as text and **CSV** downloads it. **Download markers
+for Final Cut Pro** includes each Short as a marker across its range.
+
 **The script beside the cut.** On a cut's page, **Script** beside **Notes**
 shows the project's scenes with each shot's storyboard picture and its lines
 (issue #434). As the cut plays, the scene under the playhead is highlighted
