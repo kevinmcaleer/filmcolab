@@ -18,7 +18,7 @@ import io
 import re
 from dataclasses import asdict, dataclass
 from html import escape
-from typing import Dict, List, Optional
+from typing import Dict, List
 
 from app.services.script_parser import CUE_COMMENT, parse_editor_cards, without_comments
 from app.services.shot_kinds import shot_kind

@@ -1,13 +1,13 @@
 """
 Review links for clients: create, revoke, expire, password, guest join (issue #237).
 """
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.models import Cut, CutStatus, GuestReviewer, ReviewLink, Storyboard, StoryboardCollaborator, CollaborationRole
+from app.models import CutStatus, GuestReviewer, ReviewLink, Storyboard, StoryboardCollaborator, CollaborationRole
 from app.services import email as email_service
 from app.services import rate_limit
 from tests.conftest import make_ready_cut

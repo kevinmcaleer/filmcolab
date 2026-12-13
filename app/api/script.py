@@ -15,7 +15,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.models import get_db, User, Storyboard
+from app.models import get_db, User
 from app.api.dependencies import get_current_user
 from app.services.script_renderer import render_script_pdf
 from config.settings import settings
