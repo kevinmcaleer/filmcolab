@@ -2429,6 +2429,28 @@ Agreed with Kev from mockups on 2026-12-13 ("Build it as shown").
   badge rows, a camera-move badge.
 - Not built: your own picture as the top layer. It waits for #329.
 
+## Opening a project quickly (issue #471, epic #484)
+
+The project page needs five answers before it can show the script and the
+shots: the project, its characters, the locations, the cards and the script.
+`storyboard_detail.js` still reads them in that order, but they are no longer
+asked for in that order.
+
+- `preloadApi(endpoints)` in `app.js` asks for several answers at once. The
+  first `apiRequest` (a GET) for each takes the answer already on its way;
+  later ones ask the server as before. Saves are never answered this way.
+- `project_preload.js` is the first script on the project page. It calls
+  `preloadApi` for the five while the page's other scripts are arriving.
+- On the projects page the same file warms a project: when the pointer rests
+  on a tile for 150 ms, or presses it, the five are fetched and left in
+  `sessionStorage` (`filmcolab.warm`) for 10 seconds. The project page uses a
+  fresh warm copy and then tells the server the project was opened.
+- Warming reads the project with `?peek=true`, which does not move it to the
+  top of the list (`last_accessed_at` is left alone).
+
+The script is never shown from an older visit: an editor that shows old text
+and then swaps it would invite typing into the wrong version.
+
 
 ## Your own picture on a shot (epic #336, issue #329)
 

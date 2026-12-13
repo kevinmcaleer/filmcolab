@@ -609,3 +609,21 @@ class TestProjectTileSummaries:
         storyboard = self._project(db, test_user)
         fetched = client.get(f"/api/storyboards/{storyboard.id}", headers=auth_headers).json()
         assert fetched["scene_shots"] is None
+
+
+def test_peeking_at_a_project_does_not_count_as_opening_it(client, auth_headers, db):
+    """The projects page reads a project while the pointer is on its tile (issue #471)."""
+    from datetime import datetime, timezone
+    from app.models import Storyboard
+    created = client.post("/api/storyboards", json={"title": "Peeked"}, headers=auth_headers).json()
+    long_ago = datetime(2020, 1, 1, tzinfo=timezone.utc)
+    db.query(Storyboard).filter(Storyboard.id == created["id"]).update({"last_accessed_at": long_ago})
+    db.commit()
+
+    assert client.get(f"/api/storyboards/{created['id']}?peek=true", headers=auth_headers).status_code == 200
+    db.expire_all()
+    assert db.get(Storyboard, created["id"]).last_accessed_at.year == 2020
+
+    assert client.get(f"/api/storyboards/{created['id']}", headers=auth_headers).status_code == 200
+    db.expire_all()
+    assert db.get(Storyboard, created["id"]).last_accessed_at.year > 2020

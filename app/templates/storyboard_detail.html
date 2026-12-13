@@ -522,6 +522,8 @@
 {% endblock %}
 
 {% block extra_js %}
+<!-- First, so the project's data is on its way while the rest arrives (issue #471) -->
+<script src="{{ url_for('static', path='/js/project_preload.js') }}?v={{ app_version }}"></script>
 <!-- Marked.js for Markdown rendering -->
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
 <!-- DOMPurify to sanitize rendered Markdown -->

@@ -15,6 +15,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     readFolderPrefs();
     applyFolderPanelState();
     setupFolderDragAndDrop();
+    // A project starts loading while the pointer is still on its tile (issue #471)
+    warmProjectsOnHover(document.getElementById('storyboards-container'));
     await loadStoryboards();
 });
 
