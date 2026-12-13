@@ -2246,6 +2246,19 @@ as an option.
   zoom buttons, `timelineZoom`, the Timeline item in the tools menu, the
   sheet bar's timeline button, the `filmcolab.workspace` preference, the
   draggable marker and `cueAtTimelineSeconds`.
+- Back as a rail (Kev, 2026-12-13: "I miss the timeline"; he chose the thin
+  rail that grows into a slim band on hover). `#time-rail` sits in
+  `.editor-pane` after the status line. `renderTimeRail()` runs from
+  `renderFilmstrip()`: a `.time-rail-part` button per section with
+  `flex-grow` set to `getSceneDuration`, `#time-rail-playhead` placed by
+  `updateTimeRailPlayhead()` (from `setPlayheadCue`) with
+  `cueTimelineSeconds`, and the total in `#time-rail-total`. The rail is 6px
+  in the layout; `.time-rail-track` is absolute and grows to 30px on
+  `:hover` (inside `@media (hover: hover)`, after 0.12s), `:focus-within` or
+  `.is-open`. `onTimeRailClick` makes the first tap open it where
+  `(hover: none)` matches, and a press on a part calls `showFilmstripScene`.
+  A `pointerdown` outside closes it. Roving tabindex, arrow keys, Home, End,
+  Escape. No zoom, no ruler, no drag, no preference.
 - Left for later: a to-scale view for rehearsed times (#170) and retention
   (#204) is decided in those issues. The Edit companion keeps its own
   timeline tab.

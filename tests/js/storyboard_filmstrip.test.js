@@ -155,3 +155,174 @@ describe('the filmstrip replaced the timeline band', () => {
         assert.match(css, /\.filmstrip-group\s*\{[^}]*border-bottom:\s*2px solid var\(--scene\)/);
     });
 });
+
+// The timeline came back as a thin rail under the script (epic 381): each
+// section as wide as its share of the time, the playhead as a tick. It grows
+// into a labelled band under the pointer, on focus, or after a tap on a
+// touch screen.
+describe('the time rail', () => {
+    let window;
+    let doc;
+    let rail;
+    beforeEach(async () => {
+        ({ window } = await loadStoryboardPage());
+        doc = window.document;
+        window.eval(`
+            scenes = [
+                { id: 1, title: 'Hook <i>', duration: 5, shots: [
+                    { id: 2, card_type: 'shot', title: 'Wide', camera_direction: 'WIDE SHOT', duration: 4, markdown_content: 'Hello there.' },
+                    { id: 3, card_type: 'shot', title: '', camera_direction: 'CLOSE UP', duration: 6, markdown_content: 'Hi.' },
+                ] },
+                { id: 4, title: 'Outro', shots: [] },
+                { id: 5, title: '', duration: 15, shots: [] },
+            ];
+            cards = flattenScenes(scenes);
+            projectView = 'script';
+        `);
+        doc.getElementById('markdown-editor').value = '### Hook\n\n## Wide\n! WIDE SHOT\nHello there.\n\n! CLOSE UP\nHi.\n\n### Outro\n\n###\n';
+        window.initTimeRail();
+        window.renderFilmstrip();
+        rail = doc.getElementById('time-rail');
+    });
+
+    const parts = () => [...rail.querySelectorAll('.time-rail-part')];
+    const touchScreen = (yes) => { window.matchMedia = (q) => ({ matches: yes && q === '(hover: none)' }); };
+
+    test('sits in the script pane, under the status line', () => {
+        assert.ok(rail.closest('.editor-pane'));
+        assert.equal(rail.hidden, false);
+    });
+
+    test('has one part for each section, as wide as its share of the time', () => {
+        assert.deepEqual(parts().map(p => p.dataset.sceneId), ['1', '4', '5']);
+        assert.deepEqual(parts().map(p => p.style.flexGrow), ['10', '5', '15']);
+        assert.deepEqual(parts().map(p => p.querySelector('.time-rail-name').textContent), ['Hook <i>', 'Outro', 'Untitled']);
+        assert.deepEqual(parts().map(p => p.querySelector('.time-rail-time').textContent), ['0:10', '0:05', '0:15']);
+        // Named by its own text, so the spoken name holds what is on show
+        assert.deepEqual(parts().map(p => p.getAttribute('aria-label')), [null, null, null]);
+        assert.deepEqual(parts().map(p => p.textContent), ['Hook <i> 0:10', 'Outro 0:05', 'Untitled 0:15']);
+        assert.ok(parts()[0].classList.contains('scene-colour-1'));
+        assert.ok(parts()[1].classList.contains('scene-colour-2'));
+        // Names are text, never markup
+        assert.equal(rail.querySelector('i'), null);
+    });
+
+    test('shows the planned length of the whole video', () => {
+        assert.equal(doc.getElementById('time-rail-total').textContent, '0:30');
+    });
+
+    test('is hidden while the script has no sections', () => {
+        window.eval('scenes = []; cards = [];');
+        window.renderFilmstrip();
+        assert.equal(rail.hidden, true);
+        assert.equal(parts().length, 0);
+    });
+
+    test('the tick stands where the playhead is in time', () => {
+        const tick = doc.getElementById('time-rail-playhead');
+        window.setPlayheadCue({ card_id: 3, line: -1 });
+        // The second shot starts 4 s into a 30 s plan
+        assert.equal(tick.hidden, false);
+        assert.equal(tick.style.left, '13.33%');
+        window.setPlayheadCue({ card_id: 2, line: -1 });
+        assert.equal(parseFloat(tick.style.left), 0);
+    });
+
+    test('a press on a part moves the script and the playhead to that section', () => {
+        const shown = [];
+        window.scrollMarkdownToScene = (id) => shown.push(id);
+        window.scrollMarkdownToCard = (id) => shown.push(`card ${id}`);
+        parts()[1].click();
+        assert.deepEqual({ ...window.eval('playheadCue') }, { card_id: 4, line: -1 });
+        assert.deepEqual(shown, [4]);
+        // 10 s into a 30 s plan
+        assert.equal(doc.getElementById('time-rail-playhead').style.left, '33.33%');
+    });
+
+    test('one part is in the Tab order and the arrow keys move along the rail', () => {
+        assert.deepEqual(parts().map(p => p.tabIndex), [0, -1, -1]);
+        const key = (el, k) => el.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+        parts()[0].focus();
+        key(parts()[0], 'ArrowRight');
+        assert.equal(doc.activeElement, parts()[1]);
+        assert.deepEqual(parts().map(p => p.tabIndex), [-1, 0, -1]);
+        key(parts()[1], 'End');
+        assert.equal(doc.activeElement, parts()[2]);
+        key(parts()[2], 'ArrowRight');
+        assert.equal(doc.activeElement, parts()[2]);
+        key(parts()[2], 'Home');
+        assert.equal(doc.activeElement, parts()[0]);
+        key(parts()[0], 'Escape');
+        assert.notEqual(doc.activeElement, parts()[0]);
+    });
+
+    test('keeps the focused part through a redraw', () => {
+        parts()[1].focus();
+        window.renderFilmstrip();
+        assert.equal(doc.activeElement, parts()[1]);
+        assert.equal(parts()[1].tabIndex, 0);
+    });
+
+    test('with a mouse, a press jumps at once and nothing is held open', () => {
+        touchScreen(false);
+        parts()[1].click();
+        assert.equal(rail.classList.contains('is-open'), false);
+    });
+
+    test('on a touch screen the first tap only opens the rail', () => {
+        touchScreen(true);
+        const before = JSON.stringify(window.eval('playheadCue'));
+        parts()[0].click();
+        assert.equal(rail.classList.contains('is-open'), true);
+        assert.equal(JSON.stringify(window.eval('playheadCue')), before);
+    });
+
+    test('on a touch screen a tap on a part of the open rail jumps there and closes it', () => {
+        touchScreen(true);
+        window.scrollMarkdownToScene = () => {};
+        window.scrollMarkdownToCard = () => {};
+        parts()[0].click();
+        parts()[2].click();
+        assert.equal(window.eval('playheadCue').card_id, 5);
+        assert.equal(rail.classList.contains('is-open'), false);
+    });
+
+    test('a tap anywhere else closes the open rail', () => {
+        touchScreen(true);
+        parts()[0].click();
+        doc.getElementById('markdown-editor').dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+        assert.equal(rail.classList.contains('is-open'), false);
+    });
+
+    test('a tap inside the open rail does not close it before the press lands', () => {
+        touchScreen(true);
+        parts()[0].click();
+        parts()[1].dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
+        assert.equal(rail.classList.contains('is-open'), true);
+    });
+
+    describe('styles', () => {
+        const css = fs.readFileSync(path.join(__dirname, '../../app/static/css/storyboard.css'), 'utf8');
+        const block = css.slice(css.indexOf('/* Time rail'), css.indexOf('/* Filmstrip'));
+
+        test('rests at 6px and takes no more room when it grows', () => {
+            assert.match(block, /\.time-rail \{[^}]*height: 6px/);
+            assert.match(block, /\.time-rail-track \{[^}]*position: absolute/);
+        });
+
+        test('grows under a pointer only where there is one to hover with', () => {
+            const hover = block.slice(block.indexOf('@media (hover: hover)'), block.indexOf('@media (hover: none)'));
+            assert.match(hover, /\.time-rail:hover \.time-rail-track/);
+            assert.equal(block.slice(0, block.indexOf('@media (hover: hover)')).includes(':hover'), false);
+        });
+
+        test('grows on keyboard focus and when tapped open', () => {
+            assert.match(block, /\.time-rail:focus-within \.time-rail-track,\s*\.time-rail\.is-open \.time-rail-track/);
+        });
+
+        test('has a bigger tap target on a touch screen and respects reduced motion', () => {
+            assert.match(block, /@media \(hover: none\) \{\s*\.time-rail::before/);
+            assert.match(block, /prefers-reduced-motion/);
+        });
+    });
+});

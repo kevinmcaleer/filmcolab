@@ -249,6 +249,16 @@ never scrolls.
   picture or a name moves the script and the playhead there. It replaced the
   timeline band, so there is no zoom and nothing to hide. A phone folds the
   sheet to its bar alone.
+- **Time rail.** ``.time-rail`` is the timeline at rest: a 6px line under the
+  status line, a ``.time-rail-part`` for each section in its scene colour, as
+  wide as its share of the planned time, and a ``playhead`` tick. Under a
+  pointer or on keyboard focus its track grows upward to a 30px band with
+  each section's name and time and the total, over the status line, so
+  nothing below moves; it shrinks when the pointer leaves. Where there is no
+  hover (``@media (hover: none)``) a tap opens it (``.is-open``), a tap on a
+  section jumps there and closes it, and a tap anywhere else closes it. A
+  section under 88px drops its time. A press moves the script and the
+  playhead to that section. No ruler, no zoom, no switch.
 - **Storyboard sheet.** At every width the script fills the column and the
   storyboard is a pull-up sheet under it (``storyboard_sheet.js``, ported from
   the console sheet in Snakie). ``.split-pane-container`` is a grid: the
