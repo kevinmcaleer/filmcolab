@@ -18,6 +18,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     // A project starts loading while the pointer is still on its tile (issue #471)
     warmProjectsOnHover(document.getElementById('storyboards-container'));
     await loadStoryboards();
+    // A link to /storyboards/new opens the tile
+    if (window.location.pathname === '/storyboards/new') startNewProject();
 });
 
 // The chooser builds its folder tree from one page of every project
@@ -122,12 +124,6 @@ function showPlanLimit() {
     noticeEl.hidden = false;
     noticeEl.querySelector('a')?.focus();
 }
-
-document.getElementById('new-storyboard-btn')?.addEventListener('click', (event) => {
-    if (!planIsFull) return;
-    event.preventDefault();
-    showPlanLimit();
-});
 
 // The scene colours repeat after eight scenes, as they do on the timeline
 const SCENE_COLOURS = 8;
@@ -247,6 +243,7 @@ function renderStoryboards() {
     const inFolder = visibleStoryboards();
     const visible = inFolder.filter(matchesProjectFilter);
     const none = storyboards.length === 0;
+    const typing = parkNewProjectTile();
     container.innerHTML = '';
     document.getElementById('folder-heading').textContent = selectedFolderName();
     document.getElementById('storyboards-empty').hidden = !none;
@@ -280,34 +277,130 @@ function renderStoryboards() {
         tile.prepend(sceneStrip(sb));
         container.appendChild(tile);
     });
+    placeNewProjectTile(typing);
 }
 
-// Create storyboard form handler
-document.getElementById('create-storyboard-form')?.addEventListener('submit', async (e) => {
+// ---- New project, made in place (issue #474) ----
+// New project, or the N key, puts a tile with a name field first in the grid.
+// Enter makes the project and opens its script; Esc puts the tile away.
+
+const NEW_TEMPLATE_KEY = 'filmcolab.newProjectTemplate';
+let creatingProject = false;
+let openingNewProject = false;
+
+const newProjectForm = () => document.getElementById('create-storyboard-form');
+
+function startNewProject() {
+    if (planIsFull) {
+        showPlanLimit();
+        return;
+    }
+    creatingProject = true;
+    renderStoryboards();
+    document.getElementById('storyboard-title').focus();
+    // Your own templates can change on a project page, so read them each time
+    if (typeof loadTemplateChoices === 'function') loadTemplateChoices().then(restoreTemplateChoice);
+}
+
+function cancelNewProject() {
+    creatingProject = false;
+    newProjectForm().reset();
+    showTemplateChoice();
+    renderStoryboards();
+    // /storyboards/new was only ever this tile
+    if (window.location.pathname === '/storyboards/new') history.replaceState(null, '', '/storyboards');
+    document.getElementById('new-storyboard-btn')?.focus();
+}
+
+// Show the tile first in the grid while a project is being named. Called at
+// the start and end of every redraw, because a redraw empties the grid.
+function parkNewProjectTile() {
+    const form = newProjectForm();
+    if (!form) return false;
+    const typing = form.contains(document.activeElement) ? document.activeElement : null;
+    document.querySelector('.chooser-projects').prepend(form);
+    form.hidden = true;
+    return typing;
+}
+
+function placeNewProjectTile(typing) {
+    if (!creatingProject) return;
+    const form = newProjectForm();
+    const container = document.getElementById('storyboards-container');
+    container.prepend(form);
+    form.hidden = false;
+    container.hidden = false;
+    // With the tile showing, nothing is empty
+    ['storyboards-empty', 'folder-empty', 'filter-empty'].forEach(id => { document.getElementById(id).hidden = true; });
+    document.getElementById('chooser-layout').hidden = false;
+    if (typing) typing.focus();
+}
+
+// The chosen template's name on the button, remembered for next time
+function showTemplateChoice() {
+    const chosen = newProjectForm().querySelector('input[name="template"]:checked');
+    const name = chosen?.closest('label')?.querySelector('strong')?.textContent || 'A blank script';
+    document.getElementById('new-project-template-name').textContent = name;
+}
+
+function restoreTemplateChoice() {
+    let kept = '';
+    try {
+        kept = localStorage.getItem(NEW_TEMPLATE_KEY) || '';
+    } catch (error) {
+        // A blank script
+    }
+    const option = [...newProjectForm().querySelectorAll('input[name="template"]')].find(input => input.value === kept);
+    if (option) option.checked = true;
+    showTemplateChoice();
+}
+
+newProjectForm()?.addEventListener('change', (event) => {
+    if (event.target.name !== 'template') return;
+    try {
+        localStorage.setItem(NEW_TEMPLATE_KEY, event.target.value);
+    } catch (error) {
+        // Not remembered
+    }
+    showTemplateChoice();
+});
+
+newProjectForm()?.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+        event.preventDefault();
+        cancelNewProject();
+    }
+});
+
+newProjectForm()?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    
-    const formData = new FormData(e.target);
-    const data = {
-        title: formData.get('title'),
-        description: formData.get('description') || null,
-        template: chosenTemplate(e.target),
-    };
-    
+    const form = e.target;
+    const title = document.getElementById('storyboard-title');
+    const name = title.value.trim();
+    if (!name || openingNewProject) return;
+    openingNewProject = true;
+    title.readOnly = true;
+    document.getElementById('new-project-hint').textContent = 'Opening…';
+
     try {
         const newStoryboard = await apiRequest('/api/storyboards', {
             method: 'POST',
-            body: JSON.stringify(data)
+            body: JSON.stringify({
+                title: name,
+                template: chosenTemplate(form),
+                // Made inside the folder you are looking at
+                folder_id: typeof selectedFolder === 'number' ? selectedFolder : null,
+            })
         });
-        
-        
         // Straight into the new project's script (#320)
-        openingNewProject = true;
         window.location.href = `/storyboards/${newStoryboard.id}?start=1`;
-
     } catch (error) {
         console.error('Failed to create storyboard:', error);
+        openingNewProject = false;
+        title.readOnly = false;
+        document.getElementById('new-project-hint').textContent = 'Enter to start writing. Esc to cancel.';
         if (planIsFull) {
-            bootstrap.Modal.getInstance(document.getElementById('createStoryboardModal'))?.hide();
+            cancelNewProject();
             showPlanLimit();
             return;
         }
@@ -315,26 +408,23 @@ document.getElementById('create-storyboard-form')?.addEventListener('submit', as
     }
 });
 
-// The Title field has focus as the dialog opens, so typing names the project
-let openingNewProject = false;
-document.getElementById('createStoryboardModal')?.addEventListener('shown.bs.modal', () => {
-    document.getElementById('storyboard-title').focus();
-});
-// Your own templates can change on a project page, so read them each time
-document.getElementById('createStoryboardModal')?.addEventListener('show.bs.modal', () => {
-    if (typeof loadTemplateChoices === 'function') loadTemplateChoices();
+// New project on the page and in the empty state, and the N key
+document.addEventListener('click', (event) => {
+    if (!event.target.closest?.('[data-new-project]')) return;
+    event.preventDefault();
+    startNewProject();
 });
 
-// Handle /storyboards/new route
-if (window.location.pathname === '/storyboards/new') {
-    const modal = new bootstrap.Modal(document.getElementById('createStoryboardModal'));
-    modal.show();
-
-    // Back to /storyboards when the dialog is closed without making a project
-    document.getElementById('createStoryboardModal').addEventListener('hidden.bs.modal', () => {
-        if (!openingNewProject && !planIsFull) window.location.href = '/storyboards';
-    });
+function isTypingTarget(element) {
+    return Boolean(element?.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable=""]'));
 }
+
+document.addEventListener('keydown', (event) => {
+    if (event.key.toLowerCase() !== 'n' || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (isTypingTarget(event.target) || document.querySelector('.modal.show')) return;
+    event.preventDefault();
+    startNewProject();
+});
 
 function findStoryboard(id) {
     return storyboards.find(sb => sb.id === id);

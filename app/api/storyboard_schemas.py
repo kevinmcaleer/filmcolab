@@ -77,6 +77,8 @@ class StoryboardCreate(StoryboardBase):
     stage: Optional[ProjectStage] = None
     # A script template's key (issue #321): "tutorial" or a person's own "mine-3"; none is a blank script
     template: Optional[str] = Field(None, max_length=40)
+    # One of your own folders to start it in (issue #474); none is the root
+    folder_id: Optional[int] = None
 
 
 class StoryboardUpdate(VideoAttributes):

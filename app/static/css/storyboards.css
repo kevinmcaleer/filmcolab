@@ -362,3 +362,40 @@
         max-height: none;
     }
 }
+
+/* A project being named in place (issue #474): a tile with a name field */
+.project-tile-new {
+    border-color: var(--fc-color-accent);
+    box-shadow: 0 0 0 3px var(--fc-color-accent-soft);
+}
+
+.project-tile-new[hidden] {
+    display: none;
+}
+
+.project-tile-new .project-tile-body {
+    display: grid;
+    gap: var(--fc-space-4);
+}
+
+.project-tile-new .form-control {
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.project-new-template {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.project-new-templates {
+    width: min(440px, 90vw);
+    padding: var(--fc-space-6);
+}
+
+.project-new-templates .template-choice {
+    margin-bottom: 0;
+}

@@ -2462,3 +2462,22 @@ flicker. The spinner is only seen on a first visit.
 The kept list is marked with the end of the login token. A new login does not
 match it and `removeAuthToken` (log out, or an expired login) deletes it. The
 Show archived view is never kept.
+
+## New project in place (issue #474, epic #484)
+
+There is no New project dialog. `startNewProject()` in `storyboards.js` (the
+New project button, the empty state's button and the N key) shows the form
+`#create-storyboard-form` as the first tile in the grid: a name field, a
+"Start from" button that opens the template choices, and a hint. Enter posts
+`{ title, template, folder_id }` and opens `/storyboards/{id}?start=1`; Esc
+puts the tile away.
+
+- The grid is emptied on every redraw, so `renderStoryboards` parks the form
+  outside the grid first and puts it back after, keeping the name typed and
+  the cursor.
+- The template chosen last is kept in `localStorage`
+  (`filmcolab.newProjectTemplate`).
+- `POST /api/storyboards` takes an optional `folder_id` (one of your own
+  folders, else 404), so a project made while a folder is open starts there.
+- `/storyboards/new` still works for links: it opens the tile, and Esc
+  changes the address back to `/storyboards`.

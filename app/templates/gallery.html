@@ -222,6 +222,15 @@
                     <p class="project-tile-meta">Edited 2 hours ago</p>
                 </div>
             </article>
+            <form class="project-tile project-tile-new" onsubmit="return false">
+                <div class="project-strip" aria-hidden="true"></div>
+                <div class="project-tile-body">
+                    <label class="visually-hidden" for="gallery-new-project">Project name</label>
+                    <input type="text" class="form-control" id="gallery-new-project" placeholder="Name the video" value="Rover part 4">
+                    <button type="button" class="btn btn-light project-new-template">Start from: A blank script</button>
+                    <p class="project-tile-meta">Enter to start writing. Esc to cancel.</p>
+                </div>
+            </form>
             <section class="plan-card is-current" aria-labelledby="gallery-plan-name">
                 <h3 class="plan-card-name" id="gallery-plan-name">Premium</h3>
                 <p class="plan-card-price"><strong>$9.99</strong> a month</p>

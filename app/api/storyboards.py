@@ -286,9 +286,13 @@ async def create_storyboard(
             if field not in storyboard_data.model_fields_set and template.get(field) is not None:
                 attributes[field] = template[field]
 
+    if storyboard_data.folder_id is not None:
+        get_user_folder(storyboard_data.folder_id, current_user, db)
+
     # Create storyboard
     storyboard = Storyboard(
         user_id=current_user.id,
+        folder_id=storyboard_data.folder_id,
         title=storyboard_data.title,
         description=storyboard_data.description,
         notes=storyboard_data.notes,

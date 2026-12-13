@@ -139,3 +139,20 @@ class TestMoveProject:
         listed = client.get("/api/storyboards", headers=premium_auth_headers).json()["storyboards"]
         assert [(s["title"], s["folder_id"]) for s in listed] == [("Robot build", None)]
         assert move(client, premium_auth_headers, board.id, None).status_code == status.HTTP_403_FORBIDDEN
+
+
+class TestNewProjectInAFolder:
+    """A project can start inside one of your own folders (issue #474)."""
+
+    def test_a_new_project_starts_in_the_folder_given(self, client, auth_headers):
+        folder = client.post("/api/folders", json={"name": "Rover"}, headers=auth_headers).json()
+        created = client.post("/api/storyboards", json={"title": "Rover part 4", "folder_id": folder["id"]},
+                              headers=auth_headers)
+        assert created.status_code == 201
+        assert created.json()["folder_id"] == folder["id"]
+
+    def test_not_in_someone_elses_folder(self, client, auth_headers, premium_auth_headers):
+        theirs = client.post("/api/folders", json={"name": "Theirs"}, headers=premium_auth_headers).json()
+        created = client.post("/api/storyboards", json={"title": "Sneaky", "folder_id": theirs["id"]},
+                              headers=auth_headers)
+        assert created.status_code == 404

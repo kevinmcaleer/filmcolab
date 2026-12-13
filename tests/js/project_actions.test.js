@@ -271,7 +271,7 @@ describe('plan count and limit', () => {
         assert.equal(notice.hidden, true);
         const open = new window.MouseEvent('click', { bubbles: true, cancelable: true });
         button.dispatchEvent(open);
-        assert.equal(open.defaultPrevented, false);
+        assert.equal(doc.getElementById('create-storyboard-form').hidden, false, 'with room, the name tile opens (#474)');
         assert.equal(doc.getElementById('plan-count').textContent, '1 of 10 on the Premium plan');
     });
 });
