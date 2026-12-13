@@ -190,7 +190,7 @@ alembic history
 
 ### e3f7a9c1d5b8 - Shot colour
 - **Date**: 2026-12-13
-- **Revision ID**: e3f7a9c1d5b8 (revises d7a1c3e5b8f2)
+- **Revision ID**: e3f7a9c1d5b8 (revises e4b8d2f6a1c3)
 - **Description**: A pastel a person gives a shot card to organise the storyboard (epic #510, issue #22).
 - **Changes**:
   - Added nullable `cards.colour` (string 16): `rose`, `peach`, `lemon`, `mint`, `aqua`, `sky`, `lavender` or `sand`, checked by the API. NULL means no colour. Drawn with the `--fc-color-shot-<name>` tokens.
