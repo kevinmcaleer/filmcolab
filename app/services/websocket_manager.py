@@ -193,8 +193,9 @@ class ConnectionManager:
 
 
 # Controls whose latest value makes up a teleprompter room's state. Mirroring
-# is per device, so it is not shared with devices that join.
-TELEPROMPTER_STATE_CONTROLS = {"speed", "fontSize", "shot", "play", "position"}
+# is per device, so it is not shared with devices that join. Speaker names and
+# directions change where lines sit, so every device shows the same (issue 333).
+TELEPROMPTER_STATE_CONTROLS = {"speed", "fontSize", "shot", "play", "position", "names", "directions"}
 
 
 class TeleprompterManager:

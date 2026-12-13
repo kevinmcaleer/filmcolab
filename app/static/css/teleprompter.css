@@ -263,6 +263,45 @@ body.face-sans {
     padding-bottom: 0.5em;
 }
 
+/* One presenter (issue 333): the heading steps back, since the section is in
+   the corner, and directions are small dimmed cues between the lines */
+.scene-heading.is-quiet {
+    font-weight: normal;
+    text-transform: none;
+    color: var(--fc-color-prompter-muted);
+    border-bottom: 0;
+    margin-top: 1.5em;
+    margin-bottom: 0.5em;
+    font-size: 0.8em;
+}
+
+.direction {
+    margin-bottom: 1em;
+    font-size: calc(var(--font-size) * 0.5px);
+    font-style: italic;
+    color: var(--fc-color-prompter-muted);
+}
+
+.prompter-section {
+    position: fixed;
+    left: var(--fc-space-5);
+    bottom: var(--fc-space-5);
+    max-width: 40vw;
+    font-size: var(--fc-type-micro-size);
+    line-height: var(--fc-type-micro-line);
+    color: var(--fc-color-prompter-muted);
+    pointer-events: none;
+    z-index: var(--fc-layer-panel);
+}
+
+.prompter-section.mirrored {
+    transform: scaleX(-1);
+}
+
+.reading-times {
+    min-width: 13ch;
+}
+
 /* Reading guide line */
 .reading-guide {
     position: fixed;
