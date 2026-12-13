@@ -29,6 +29,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     restoreProjectView();
     initStoryboardSheet();
     initTimeRail();
+    initInsertDots();
     initScriptOutline();
 
     await loadStoryboard();
@@ -308,6 +309,31 @@ function shotDisplayTitle(shot) {
     const shouted = title === title.toUpperCase() && /[A-Z]/.test(title);
     if (!shouted || title.trim() !== (shot.camera_direction || '').trim()) return title;
     return title.charAt(0) + title.slice(1).toLowerCase();
+}
+
+// The "+" on each side of a shot card fades with the pointer: the nearer one is
+// full strength and the other falls away to INSERT_DOT_FAINT at the far edge.
+const INSERT_DOT_FAINT = 0.15;
+
+function insertDotOpacities(pointerX, cardLeft, cardWidth) {
+    const along = cardWidth > 0 ? Math.min(1, Math.max(0, (pointerX - cardLeft) / cardWidth)) : 0.5;
+    // Full strength at its own edge, faintest at the far edge
+    const fade = distance => Math.round((1 - (1 - INSERT_DOT_FAINT) * distance) * 100) / 100;
+    return { left: fade(along), right: fade(1 - along) };
+}
+
+function updateInsertDots(event) {
+    const card = event.target.closest && event.target.closest('.shot-card');
+    if (!card) return;
+    const box = card.getBoundingClientRect();
+    const { left, right } = insertDotOpacities(event.clientX, box.left, box.width);
+    card.style.setProperty('--insert-left', left);
+    card.style.setProperty('--insert-right', right);
+}
+
+function initInsertDots() {
+    const container = document.getElementById('scenes-container');
+    if (container) container.addEventListener('mousemove', updateInsertDots);
 }
 
 // Create shot card HTML
