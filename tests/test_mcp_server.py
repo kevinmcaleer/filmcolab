@@ -16,7 +16,7 @@ from mcp import Client
 from app.main import app
 from app.mcp_server.api import FilmColabAPI, error_detail
 from app.mcp_server.http import bearer_token
-from app.mcp_server.server import _attachment_name, build_server
+from app.mcp_server.server import _attachment_name, _missing_pictures, build_server, replace_slide
 from app.services.websocket_manager import manager as ws_manager
 
 SCRIPT = """// Title: Robot build
@@ -292,6 +292,74 @@ class TestExportTools:
         assert isinstance(shots, dict) and shots
         sheet = call(token, "get_call_sheet", storyboard_id=storyboard["id"])
         assert isinstance(sheet, dict)
+
+
+DECK = """# Robot arm
+
+## Under fifty pounds
+
+---
+
+# What you need
+
+- A Pico
+- Four servos
+"""
+
+
+class TestSlideTools:
+    """Issue #450: an agent drafts and exports the project's slides."""
+
+    def test_set_get_and_one_slide(self, token, storyboard, client, auth_headers):
+        sb = storyboard["id"]
+        assert call(token, "get_slides", storyboard_id=sb)["exists"] is False
+        assert call(token, "set_slides", storyboard_id=sb, markdown=DECK)["slides"] == 2
+        deck = call(token, "get_slides", storyboard_id=sb)
+        assert (deck["markdown"], deck["slides"], deck["exists"]) == (DECK, 2, True)
+        assert deck["style"]["ref"] == "builtin:wipe-and-fade"
+
+        assert call(token, "set_slides", storyboard_id=sb, markdown="# Parts\n\n- A Pico", slide_number=2)["slides"] == 2
+        assert call(token, "set_slides", storyboard_id=sb, markdown="# Thanks", slide_number=3)["slides"] == 3
+        text = call(token, "get_slides", storyboard_id=sb)["markdown"]
+        assert "# Parts\n\n- A Pico" in text and text.endswith("---\n\n# Thanks\n") and "Four servos" not in text
+        # Every write keeps the deck before, even seconds apart, so each can be put back
+        versions = client.get(f"/api/storyboards/{sb}/slides/versions", headers=auth_headers).json()
+        assert len(versions) == 2
+        assert "There is no slide 9" in call_error(token, "set_slides", storyboard_id=sb, markdown="# X", slide_number=9)
+
+    def test_viewers_read_but_cannot_write(self, token, client, premium_auth_headers):
+        other = client.post("/api/storyboards", headers=premium_auth_headers, json={"title": "Shared"}).json()
+        client.put(f"/api/storyboards/{other['id']}/slides", headers=premium_auth_headers, json={"markdown": DECK})
+        client.post(f"/api/storyboards/{other['id']}/collaborators", headers=premium_auth_headers,
+                    json={"username": "testuser", "role": "viewer"})
+        assert call(token, "get_slides", storyboard_id=other["id"])["slides"] == 2
+        assert "403" in call_error(token, "set_slides", storyboard_id=other["id"], markdown="# Mine")
+
+    def test_list_styles(self, token):
+        styles = call(token, "list_slide_styles")
+        assert styles["default_ref"] is None or styles["default_ref"].startswith("builtin:")
+        assert [s["ref"] for s in styles["styles"]][:2] == ["builtin:wipe-and-fade", "builtin:plain"]
+
+    def test_export_keynote_base64_and_saved(self, token, storyboard, tmp_path):
+        sb = storyboard["id"]
+        call(token, "set_slides", storyboard_id=sb, markdown=DECK + "\n![](https://example.com/x.png)\n")
+        result = call(token, "export_keynote", storyboard_id=sb, aspect="4:3")
+        assert result["filename"] == "Robot build.key"
+        assert result["slides_page"] == f"http://test/storyboards/{sb}/slides"
+        assert zipfile.is_zipfile(io.BytesIO(base64.b64decode(result["key_base64"])))
+        assert [m["slide"] for m in result["missing_pictures"]] == [2]
+        saved = call(token, "export_keynote", export_dir=tmp_path, storyboard_id=sb)
+        assert saved["path"] == str(tmp_path / "Robot build.key") and zipfile.is_zipfile(saved["path"])
+        steps = {s["key"]: s for s in call(token, "list_steps", storyboard_id=sb)["steps"]}
+        assert steps["make_slides"]["status"] == "done"
+
+    def test_replace_slide_keeps_the_rest_as_typed(self):
+        assert replace_slide("", 1, "# Only\n") == "# Only\n"
+        assert replace_slide("# A\n\n- one\n", 2, "# B") == "# A\n\n- one\n\n---\n\n# B\n"
+        assert replace_slide("# A\n\n---\n\n# B\n", 1, "# Z") == "# Z\n\n---\n\n# B\n"
+        with pytest.raises(Exception):
+            replace_slide("# A", 0, "# B")
+        assert _missing_pictures("not json") == [] and _missing_pictures(None) == []
 
 
 class TestHttpEndpoint:

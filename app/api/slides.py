@@ -30,6 +30,8 @@ router = APIRouter(prefix="/storyboards", tags=["slides"])
 
 class SlidesWrite(BaseModel):
     markdown: str = Field(..., max_length=1_000_000)
+    # Always keep the deck it replaces as a version, as MCP writes do (issue #450)
+    keep_version: bool = False
 
 
 class SlidesRead(BaseModel):
@@ -132,7 +134,8 @@ async def write_slides(storyboard_id: int, body: SlidesWrite, current_user: User
                        db: Session = Depends(get_db)):
     """Store the slide markdown as typed. The deck it replaces is kept as a version."""
     storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
-    return slides_read(save_slides(db, storyboard, body.markdown, current_user.id), db)
+    return slides_read(save_slides(db, storyboard, body.markdown, current_user.id,
+                                   keep_version=body.keep_version), db)
 
 
 @router.get("/{storyboard_id}/slides/versions", response_model=list[SlideVersionSummary])

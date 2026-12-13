@@ -2998,3 +2998,18 @@ cover the device-specific needs.
 - Not done here: the Edit checklist (#436, epic #444) does not exist yet; it
   can list the deck's slides when it lands.
 
+## Slide tools for agents (issue #450, epic #451)
+
+- MCP tools in `app/mcp_server/server.py`: `get_slides`, `set_slides`
+  (whole deck, or one slide by 1-based `slide_number`; count + 1 appends),
+  `list_slide_styles`, `export_keynote` (aspect 16:9 or 4:3; file saved under
+  `FILMCOLAB_EXPORT_DIR` over stdio, `key_base64` over HTTP, plus
+  `slides_page` and `missing_pictures` from `X-Slides-Missing`).
+- `replace_slide(deck, n, markdown)` uses `split_blocks`/`join_blocks` from
+  `slides_from_script.py`, so other slides and the `---` lines stay as typed.
+- `PUT /api/storyboards/{id}/slides` takes `keep_version`; MCP writes always
+  set it, so each agent write is its own History entry (the editor's autosave
+  still coalesces within 5 minutes).
+- Role checks are the API's: viewers can read, only editors can write.
+- The Slides page does not update live when an agent writes; reload it.
+
