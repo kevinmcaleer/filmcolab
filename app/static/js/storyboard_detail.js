@@ -165,6 +165,7 @@ function flattenScenes(sceneList) {
             duration: scene.duration,
             camera_direction: scene.camera_direction,
             placeholder_config: scene.placeholder_config,
+            picture_url: scene.picture_url,
             created_at: scene.created_at,
             updated_at: scene.updated_at
         });
@@ -925,12 +926,14 @@ document.getElementById('card-editor-form')?.addEventListener('submit', async (e
                     body: JSON.stringify({ placeholder_config: data.placeholder_config })
                 });
             }
+            await saveThumbnailPicture(id);
         } else {
             // Create new card
-            await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
+            const created = await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
                 method: 'POST',
                 body: JSON.stringify(data)
             });
+            await saveThumbnailPicture(created?.id);
         }
         
         const modal = bootstrap.Modal.getInstance(document.getElementById('cardEditorModal'));

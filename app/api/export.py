@@ -16,6 +16,7 @@ from app.services.workflow_steps import complete_auto_steps
 from app.api.dependencies import get_current_user
 from app.services.fcpxml_generator import FCPXMLGenerator, FCPXMLCard
 from app.services.placeholder_layers import card_placeholder
+from app.services.card_pictures import picture_bytes
 from app.services.script_sync import storyboard_markdown
 
 logger = logging.getLogger(__name__)
@@ -242,8 +243,14 @@ async def export_fcpxml(
             fcpxml_cards = []
             for i, card in enumerate(cards):
                 # Generate placeholder image
-                placeholder_filename = f"placeholder_{i+1}.png"
-                placeholder_bytes = card_placeholder(card.placeholder_config, card.camera_direction)
+                # Your own picture when the shot has one (issue #329), else the drawn still
+                own = picture_bytes(card.picture_key) if card.picture_key else None
+                if own:
+                    placeholder_filename = f"shot_{i+1}.jpg"
+                    placeholder_bytes = own
+                else:
+                    placeholder_filename = f"placeholder_{i+1}.png"
+                    placeholder_bytes = card_placeholder(card.placeholder_config, card.camera_direction)
 
                 # Add placeholder to ZIP
                 zip_file.writestr(f"Media/{placeholder_filename}", placeholder_bytes)

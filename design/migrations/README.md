@@ -180,6 +180,14 @@ alembic history
   - Added nullable `characters.aliases` (JSON list of names merged into it).
   - Added nullable `storyboards.dismissed_characters` (JSON list of matching keys): names found in capitals that the owner deleted.
 
+### a7e3c9d1f5b2 - Your own picture on a shot
+- **Date**: 2026-12-13
+- **Revision ID**: a7e3c9d1f5b2 (revises f1d4b8e2c6a9)
+- **Description**: A picture you paste, drop or choose in place of a shot's drawn thumbnail (epic #336, issue #329).
+- **Changes**:
+  - Added nullable `cards.picture_key` (string 255): the file in the media storage, `pictures/<storyboard>/<card>-<random>.jpg`. A new picture gets a new key.
+  - Added nullable `cards.picture_bytes`, `cards.picture_width`, `cards.picture_height` (integers): the kept JPEG's size, for storage per plan (issue #251), and its pixels.
+
 ## Notes
 
 - All migrations are documented in this directory
