@@ -48,12 +48,13 @@
             <button type="button" class="btn btn-light btn-icon" id="btn-restart" title="Start again (R)" aria-label="Start again">
                 <i class="bi bi-skip-backward-fill" aria-hidden="true"></i>
             </button>
+            <output class="control-value reading-times" id="reading-times" title="Time read and time left at this speed">0:00 · 0:00 left</output>
         </div>
 
         <div class="control-group">
             <label for="speed-slider">Speed</label>
-            <input type="range" class="form-range" id="speed-slider" min="10" max="200" value="50" title="Speed (↑ ↓)">
-            <output class="control-value" id="speed-value" for="speed-slider">1.0×</output>
+            <input type="range" class="form-range" id="speed-slider" min="60" max="300" step="5" value="150" title="Speed in words a minute (↑ ↓)">
+            <output class="control-value" id="speed-value" for="speed-slider">150 wpm</output>
         </div>
 
         <div class="control-group">
@@ -92,6 +93,16 @@
                         </button>
                         <button type="button" class="prompter-menu-item" data-face="sans" aria-pressed="false">
                             <i class="bi bi-check-lg" aria-hidden="true"></i> Sans
+                        </button>
+                    </div>
+                    <hr class="prompter-menu-rule">
+                    <p class="prompter-menu-title" id="show-title">Show</p>
+                    <div role="group" aria-labelledby="show-title">
+                        <button type="button" class="prompter-menu-item" id="btn-names" aria-pressed="false">
+                            <i class="bi bi-check-lg" aria-hidden="true"></i> Speaker names
+                        </button>
+                        <button type="button" class="prompter-menu-item" id="btn-directions" aria-pressed="true">
+                            <i class="bi bi-check-lg" aria-hidden="true"></i> Directions
                         </button>
                     </div>
                     <hr class="prompter-menu-rule">
@@ -148,6 +159,9 @@
             <button type="button" class="btn btn-light" id="btn-shortcuts-close">Done</button>
         </div>
     </div>
+
+    <!-- The section being read, small in a corner (issue 333) -->
+    <div class="prompter-section" id="prompter-section" hidden></div>
 
     <!-- Reading guide line -->
     <div class="reading-guide" id="reading-guide"></div>
