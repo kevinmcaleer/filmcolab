@@ -1400,6 +1400,25 @@
     text-overflow: ellipsis;
 }
 
+/* Shots and speaking time, from the script (issue #328) */
+.character-stats {
+    font-size: var(--fc-type-small-size);
+    font-variant-numeric: tabular-nums;
+}
+
+.character-aliases {
+    font-weight: var(--fc-type-small-weight);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.characters-summary {
+    margin: 0;
+    padding: var(--fc-space-2) var(--fc-space-4);
+    border-bottom: 1px solid var(--fc-color-line);
+    font-size: var(--fc-type-small-size);
+}
+
 .character-description {
     font-size: var(--fc-type-small-size);
     color: var(--fc-color-muted);

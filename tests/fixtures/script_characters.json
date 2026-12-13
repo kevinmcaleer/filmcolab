@@ -1,0 +1,164 @@
+[
+  {
+    "name": "film sample from the script breakdown research",
+    "script": "// Title: The Last Delivery\n\n### INT. KITCHEN - NIGHT\n\n## Kettle boils\n! CLOSE ON\nA kettle whistles on the stove. MARA, 30s, in a red raincoat, grabs a chipped mug from the shelf and drops a teabag into it.\n\n@MARA\n(quietly)\nOne more job. Then I'm done.\n\nShe pulls a crumpled envelope from her pocket and slides it across the table. A set of car keys lands next to a half-eaten sandwich.\n\n! WIDE\nJONAH leans in the doorway holding a torch and a battered suitcase. His dog, BISCUIT, sniffs at the bin.\n\n@JONAH\nYou said that last time. Did you bring the map?\n\n@MARA\nIt's in the van. Under the toolbox.\n\n>> CUT TO:\n\n### EXT. DOCKS - DAWN\n\n! AERIAL\nA white van rolls past stacked shipping containers. Seagulls scatter.\n\nMara steps out, pulls on leather gloves and takes a crowbar from the toolbox. Jonah checks his watch, then hands her a walkie-talkie.\n\n@JONAH (V.O.)\nWe had ten minutes before the guard came back with his coffee.\n\nA SECURITY GUARD rounds the corner carrying a clipboard and a thermos. Mara hides the crowbar behind her back and waves a fake passport at him.\n",
+    "action_capitals": true,
+    "known": [],
+    "expected": [
+      {
+        "name": "Mara",
+        "speaks": true,
+        "shots": [
+          0,
+          1,
+          2
+        ],
+        "words": 13
+      },
+      {
+        "name": "Jonah",
+        "speaks": true,
+        "shots": [
+          1,
+          2
+        ],
+        "words": 22
+      },
+      {
+        "name": "Biscuit",
+        "speaks": false,
+        "shots": [
+          1
+        ],
+        "words": 0
+      },
+      {
+        "name": "Security Guard",
+        "speaks": false,
+        "shots": [
+          2
+        ],
+        "words": 0
+      }
+    ]
+  },
+  {
+    "name": "maker sample",
+    "script": "// Title: Build a Robot Arm with a Raspberry Pi Pico\n// Style: youtube\n\n### Intro\n\n## Hook\n! TALKING HEAD\n@KEV\nToday we're building a robot arm that can pick up a sweet and hand it to you. It costs less than twenty pounds, and you can 3D print every part yourself.\n\n! B-ROLL\nThe finished robot arm picks up a jelly bean and drops it into a cup.\n\n### What you need\n\n! TOP DOWN\nParts laid out on the cutting mat: a Raspberry Pi Pico, four SG90 servos, a breadboard, jumper wires, a USB cable and a battery pack.\n\n@KEV\nYou'll need a Raspberry Pi Pico, four servos, a breadboard and some jumper wires. I'm also using a servo driver board, but that's optional. The idea is to keep the cost down.\n\n### Printing the parts\n\n! B-ROLL\nTimelapse of the 3D printer laying down the base in orange filament.\n\n@KEV\nThe parts take about three hours to print. I used PLA filament with no supports. Clean up the holes with a small screwdriver or a craft knife.\n\n! CLOSE ON\nKev pushes a servo into the printed bracket and tightens the screws with a screwdriver.\n\n### Wiring\n\n! TOP DOWN\nKev solders header pins onto the Pico with a soldering iron, then plugs it into the breadboard.\n\n@KEV\nConnect the signal wire from each servo to a GPIO pin. Power comes from the battery pack, not the Pico, otherwise the board will reset every time a motor moves.\n\n### The code\n\n! SCREEN RECORDING\nThonny open with main.py. Kev types the servo class and runs the program.\n\n@KEV\nIn MicroPython we set up PWM on each pin at fifty hertz. Then one function moves the arm to an angle. There's a link to the code on GitHub in the description.\n\n### Outro\n\n! TALKING HEAD\n@KEV\nIf you build one, send me a photo. And if you want to see the gripper upgrade, check out the next video.\n",
+    "action_capitals": false,
+    "known": [],
+    "expected": [
+      {
+        "name": "Kev",
+        "speaks": true,
+        "shots": [
+          0,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "words": 174
+      }
+    ]
+  },
+  {
+    "name": "one name for every spelling",
+    "script": "! WIDE\n@KEV\nHi there.\n\n! CLOSE ON\nKev waves.\n@Kev (V.O.)\nAnd bye.\n",
+    "action_capitals": true,
+    "known": [],
+    "expected": [
+      {
+        "name": "Kev",
+        "speaks": true,
+        "shots": [
+          0,
+          1
+        ],
+        "words": 4
+      }
+    ]
+  },
+  {
+    "name": "mentions inside a line, not emails",
+    "script": "! WIDE\nEmail kev@example.com and ask @bob about it.\n",
+    "action_capitals": true,
+    "known": [],
+    "expected": [
+      {
+        "name": "Bob",
+        "speaks": false,
+        "shots": [
+          0
+        ],
+        "words": 0
+      }
+    ]
+  },
+  {
+    "name": "capitals that are not people",
+    "script": "### INT. SHED - NIGHT\n! WIDE\nPlug the USB cable into the GPIO header. The LED blinks.\n>> CUT TO:\n",
+    "action_capitals": true,
+    "known": [],
+    "expected": []
+  },
+  {
+    "name": "a short name is a character once a cue or the list has it",
+    "script": "! WIDE\nJO picks up the board.\nBEN waves.\n",
+    "action_capitals": true,
+    "known": [
+      "Ben"
+    ],
+    "expected": [
+      {
+        "name": "Ben",
+        "speaks": false,
+        "shots": [
+          0
+        ],
+        "words": 0
+      }
+    ]
+  },
+  {
+    "name": "shouted lines are not names",
+    "script": "! WIDE\nTHE WHOLE ROOM GOES DARK AT ONCE.\n",
+    "action_capitals": true,
+    "known": [],
+    "expected": []
+  },
+  {
+    "name": "YouTube style reads only cues",
+    "script": "! TALKING HEAD\n@KEV\nThis PICO W is great.\n\n! B-ROLL\nThe ROBOT ARM moves.\n",
+    "action_capitals": false,
+    "known": [],
+    "expected": [
+      {
+        "name": "Kev",
+        "speaks": true,
+        "shots": [
+          0
+        ],
+        "words": 5
+      }
+    ]
+  },
+  {
+    "name": "parentheticals and comments are not words",
+    "script": "! WIDE\n@MARA\n(quietly)\nOne more job.\n// Note: MARA whispers\n",
+    "action_capitals": true,
+    "known": [],
+    "expected": [
+      {
+        "name": "Mara",
+        "speaks": true,
+        "shots": [
+          0
+        ],
+        "words": 3
+      }
+    ]
+  }
+]

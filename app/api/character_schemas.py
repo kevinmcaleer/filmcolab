@@ -3,7 +3,7 @@ Character schemas for API validation.
 """
 from datetime import datetime
 from typing import Optional, List
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class CharacterBase(BaseModel):
@@ -30,11 +30,24 @@ class CharacterResponse(CharacterBase):
     id: int
     storyboard_id: Optional[int]
     user_id: int
+    # Added by the script and not edited since (issue #328); and names merged into it (#355)
+    from_script: bool = False
+    aliases: List[str] = []
+
+    @field_validator("aliases", mode="before")
+    @classmethod
+    def no_aliases_is_empty(cls, value):
+        return value or []
     created_at: datetime
     updated_at: datetime
 
     class Config:
         from_attributes = True
+
+
+class CharacterMerge(BaseModel):
+    """Merge this character into another, which keeps both names (issue #355)."""
+    into_id: int
 
 
 class CharacterListResponse(BaseModel):

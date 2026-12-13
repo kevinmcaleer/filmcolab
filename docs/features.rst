@@ -189,6 +189,24 @@ Parts list`` are one-line cues: they stay with the shot, show on the shoot list
 and in the clip's note in Final Cut, and are left out of the teleprompter and
 the timing like other ``//`` lines.
 
+Characters from the script
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The Characters tab (Presenters in the YouTube style) fills itself as the
+script is saved. Everyone with an ``@NAME`` line is listed with how many shots
+they are in and how long they speak; when one person does all the talking it
+says so, for example "Kev speaks in every shot". In the Film style a name
+written in capitals in an action line counts too, the screenplay way of
+bringing someone in (``MARA, 30s, grabs a mug``), so people who never speak are
+listed as well. Capitals that are not people, such as INT, CUT TO, USB or GPIO,
+are skipped. ``@KEV``, ``Kev`` and ``@KEV (V.O.)`` are the same person.
+
+When the script stops naming someone it added, they go. Anyone you added or
+edited yourself stays. Renaming someone keeps the old name as another name for
+them, and **Merge with** in a character's editor joins two names for one
+person, such as BOB and ROBERT, with every shot either was in. Deleting a name
+found in capitals stops it being found again; an ``@`` line brings it back.
+
 Lists for a creator
 ~~~~~~~~~~~~~~~~~~~
 

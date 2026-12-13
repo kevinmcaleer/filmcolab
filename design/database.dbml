@@ -105,6 +105,7 @@ Table storyboards {
   script_saved_by integer [ref: > users.id, note: 'Who saved the current script (#300); SET NULL on user delete']
   script_saved_at timestamp [note: 'When the current script was saved (#300)']
   writing_style varchar(10) [note: 'film or youtube: words and menus in the script editor (#325); null means the owner default']
+  dismissed_characters json [note: 'Character names found in capitals that the owner deleted, not found again (#355)']
 
   Indexes {
     user_id
@@ -374,6 +375,8 @@ Table characters {
   name varchar(255) [not null]
   description text
   character_notes text
+  from_script boolean [not null, default: false, note: 'Added because the script names them and not edited since; removed when the script stops naming them (#328)']
+  aliases json [note: 'Names merged into this character (#355)']
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
   

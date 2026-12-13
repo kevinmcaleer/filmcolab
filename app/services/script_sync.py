@@ -88,8 +88,14 @@ async def write_script(db: Session, storyboard_id: int, markdown: str, user: Use
     with writing_script():
         counts = await _sync_cards(db, storyboard_id, parsed, user)
 
+    # Characters follow the script too (issues #328 and #355)
+    from app.services.character_sync import sync_characters
+    db.refresh(storyboard)
+    characters = sync_characters(db, storyboard, markdown)
+
     logger.info("Script written to storyboard %s by user %s: %s", storyboard_id, user.id, counts)
-    return {**counts, "scenes": len(parsed), "shots": sum(len(s.shots) for s in parsed), "warnings": warnings}
+    return {**counts, "scenes": len(parsed), "shots": sum(len(s.shots) for s in parsed), "warnings": warnings,
+            "characters_added": characters["added"], "characters_removed": characters["removed"]}
 
 
 async def _sync_cards(db: Session, storyboard_id: int, parsed: List[EditorScene], user: User) -> Dict:
