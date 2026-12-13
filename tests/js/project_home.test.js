@@ -11,7 +11,7 @@ async function loadChooser(storyboards, { prefs, fail = false } = {}) {
     const window = await loadPage({
         template: 'storyboards.html',
         url: 'http://localhost/storyboards',
-        scripts: ['app.js', 'dialogs.js', 'shot_kinds.js', 'shot_thumbnails.js', 'project_actions.js', 'project_folders.js', 'storyboards.js'],
+        scripts: ['app.js', 'dialogs.js', 'shot_kinds.js', 'shot_thumbnails.js', 'project_actions.js', 'project_folders.js', 'project_covers.js', 'storyboards.js'],
         stubs: { bootstrap: { Modal: { getOrCreateInstance: () => ({ show() {}, hide() {} }) } } },
         setup: (w) => {
             w.localStorage.setItem('auth_token', 'test-token');

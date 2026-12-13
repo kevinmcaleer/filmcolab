@@ -148,56 +148,11 @@ function sceneStrip(sb) {
     return strip;
 }
 
-// ---- Covers (issue #479) ----
-// Every tile has a 16:9 cover so projects can be told apart at a glance: the
-// published video's own thumbnail, else a shot of the project drawn with the
-// layered thumbnails (shot_thumbnails.js).
-
-// Kinds of shot that show the subject of the video, not just someone talking
-const COVER_TELLING_KINDS = ['screen_recording', 'top_down', 'broll'];
-
-function isTellingShot(shot) {
-    return Boolean(shot.placeholder_config)
-        || COVER_TELLING_KINDS.includes(shotKind(shot.camera_direction))
-        || thumbnailPropsIn(`${shot.title || ''} ${shot.markdown_content || ''}`).length > 0;
-}
-
-// The shot a cover is drawn from: the one chosen on the project page, else
-// the first that shows something, else the first; null when there are no shots
-function coverShot(sb) {
-    const shots = sb.cover_shots || [];
-    return shots.find(shot => shot.id === sb.cover_card_id) || shots.find(isTellingShot) || shots[0] || null;
-}
-
-// A colour for the cover's tint: its series' colour, so a series reads as a
-// set (issue #480), else one that is the same every time for the project
-function coverColour(sb) {
-    return sb.series_colour || (sb.id % SCENE_COLOURS) + 1;
-}
-
-const STAGE_CHIPS = {
-    develop: 'Develop', script: 'Script', storyboard: 'Storyboard', rehearse: 'Rehearse',
-    shoot: 'Shoot', edit: 'Edit', publish: 'Publish', learn: 'Published',
-};
-
-// Where the video is: "Script", "Shoot 3 of 14", "Published"
-function stageChipText(sb) {
-    const shots = (sb.scene_shots || []).reduce((sum, n) => sum + n, 0);
-    if (sb.stage === 'shoot' && shots) return `Shoot ${sb.shots_filmed || 0} of ${shots}`;
-    if (sb.stage === 'publish' && sb.main_video) return 'Published';
-    return STAGE_CHIPS[sb.stage] || STAGE_CHIPS.script;
-}
-
+// A tile's cover and its stage chip; the picture itself is drawn in project_covers.js
 function coverHTML(sb) {
-    const video = sb.main_video;
-    const shot = coverShot(sb);
-    // With no shots yet the cover is drawn from the project's name
-    const picture = video && video.thumbnail_url
-        ? `<img src="${escapeHtml(video.thumbnail_url)}" alt="" loading="lazy">`
-        : shotThumbnailSvg(shot || { id: sb.id, title: sb.title }, { title: !shot });
     const chip = stageChipText(sb);
     return `
-        <div class="project-cover scene-colour-${coverColour(sb)}" aria-hidden="true">${picture}</div>
+        <div class="project-cover scene-colour-${coverColour(sb)}" aria-hidden="true">${coverPictureHTML(sb)}</div>
         <span class="project-stage${chip === 'Published' ? ' is-done' : ''}">${chip}</span>`;
 }
 

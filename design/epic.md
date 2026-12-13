@@ -2647,3 +2647,25 @@ no id, so its field is found by place: which scene, and which shot in it.
   Archived projects are fetched the first time it is opened and show only
   there. A plan with projects but none live still draws the rail, so the
   archive stays in reach.
+
+## Quick switcher (issue #476, epic #484)
+
+`B` on any page, or the search glass in the top bar, opens a panel of the
+projects opened last (`quick_switcher.js`, loaded from `base.html`).
+
+- **What it lists.** Up to seven projects in last-opened order, without
+  archived ones or the project you are on. Once something is typed: series
+  whose name matches (opens the projects page on that series) and a last
+  row, "New project called …", which makes it and opens its script.
+- **Speed.** It draws at once from the list the projects page keeps in the
+  browser (#470) and then asks the server. Covers are drawn with the same
+  code as the tiles (`project_covers.js`); on a page without the thumbnail
+  scripts they are fetched the first time the panel opens.
+- **Keys.** Up and down move and wrap, Enter opens, Esc closes and gives
+  focus back. B is a letter while typing and does nothing in a dialog.
+- The panel is a dialog with one field that owns a listbox
+  (`aria-activedescendant`), so a screen reader hears each row as it is
+  chosen.
+
+Not here yet: commands (#410) and searching inside scripts (#411) are meant
+to share this panel.
