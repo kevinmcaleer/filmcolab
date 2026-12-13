@@ -1,7 +1,6 @@
 """
 Tests for authentication service.
 """
-import pytest
 from datetime import timedelta
 
 from app.services.auth import (

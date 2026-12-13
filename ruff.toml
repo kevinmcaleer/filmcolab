@@ -1,0 +1,11 @@
+# Lint rules checked by tests/test_lint.py (#69). Pyflakes only for now:
+# unused imports and variables, undefined names, redefinitions.
+target-version = "py311"
+extend-exclude = ["alembic/versions"]
+
+[lint]
+select = ["F", "E9"]
+
+[lint.per-file-ignores]
+# Tests import shared fixtures from other test modules and take them as arguments
+"tests/**" = ["F811"]

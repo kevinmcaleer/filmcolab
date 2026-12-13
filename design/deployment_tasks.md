@@ -121,3 +121,8 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
   `video_notes` (#243). Live notes use new WebSocket paths `/ws/cuts/{id}/notes`
   and `/ws/review/{token}/notes`: if a proxy only forwards `/ws/storyboard`,
   forward all of `/ws/`.
+- Slides (epic #451): migration `e2b7d4f9a6c1` adds `slide_decks` and
+  `slide_deck_versions` (#445). The Keynote download (#448) adds the Python
+  dependency `pykeynote==0.5.0` (with `keynote-parser`, `protobuf`,
+  `python-snappy`); the image picks it up from `requirements.txt`. No new
+  settings, no outbound network.
