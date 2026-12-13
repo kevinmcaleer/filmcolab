@@ -165,6 +165,7 @@ function flattenScenes(sceneList) {
             duration: scene.duration,
             camera_direction: scene.camera_direction,
             placeholder_config: scene.placeholder_config,
+            picture_url: scene.picture_url,
             created_at: scene.created_at,
             updated_at: scene.updated_at
         });
@@ -278,7 +279,7 @@ function createSceneMarkerElement(scene, number) {
         `<li><button type="button" class="dropdown-item${extra}" onclick="${action}"><i class="bi ${icon}" aria-hidden="true"></i> ${label}</button></li>`;
 
     marker.innerHTML = `
-        <button type="button" class="scene-marker-line" onclick="scrollMarkdownToScene(${scene.id})" title="Show this in the script" aria-label="Show ${title} in the script"></button>
+        <button type="button" class="scene-marker-line" onclick="showFilmstripScene(${scene.id})" title="Show this in the script" aria-label="Show ${title} in the script"></button>
         <span class="scene-marker-label" title="${title}" onclick="editSceneTitle(${scene.id})">
             ${number}. ${title}${filmedProgress(shots) ? ` · ${filmedProgress(shots)}` : ''}
         </span>
@@ -362,13 +363,17 @@ function shotMenuHTML(shot) {
         </div>`;
 }
 
-// Shot status (issue #199): [status, badge, menu action]
+// Shot status (issues #199, #385): [status, badge, menu action]
 const SHOT_STATUSES = [
     ['planned', 'Planned', 'Mark as planned'],
     ['filmed', 'Filmed', 'Mark as filmed'],
+    ['pickup', 'Needs pickup', 'Mark as needing a pickup'],
     ['edited', 'Edited', 'Mark as edited'],
+    ['cut', 'Cut', 'Mark as cut from the edit'],
 ];
-const SHOT_STATUS_ICONS = { planned: 'bi-circle', filmed: 'bi-camera-video', edited: 'bi-check2-circle' };
+const SHOT_STATUS_ICONS = {
+    planned: 'bi-circle', filmed: 'bi-camera-video', pickup: 'bi-arrow-repeat', edited: 'bi-check2-circle', cut: 'bi-scissors',
+};
 
 // The shot's kind, such as Talking head or B-roll, from its "!" line (issue 325)
 function shotKindBadgeHTML(shot) {
@@ -385,9 +390,9 @@ function shotStatusBadgeHTML(shot) {
     return `<span class="shot-status-badge is-${status}"${note}><i class="bi ${SHOT_STATUS_ICONS[status]}" aria-hidden="true"></i> ${label}</span>`;
 }
 
-// How many of these shots are filmed (edited counts as filmed)
+// How many of these shots need no more filming (edited and cut count as filmed)
 function filmedCount(shots) {
-    return shots.filter(shot => ['filmed', 'edited'].includes(shot.shot_status)).length;
+    return shots.filter(shot => ['filmed', 'edited', 'cut'].includes(shot.shot_status)).length;
 }
 
 // "2 of 3 filmed", or '' while nothing is filmed
@@ -925,12 +930,14 @@ document.getElementById('card-editor-form')?.addEventListener('submit', async (e
                     body: JSON.stringify({ placeholder_config: data.placeholder_config })
                 });
             }
+            await saveThumbnailPicture(id);
         } else {
             // Create new card
-            await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
+            const created = await apiRequest(`/api/storyboards/${storyboardId}/cards`, {
                 method: 'POST',
                 body: JSON.stringify(data)
             });
+            await saveThumbnailPicture(created?.id);
         }
         
         const modal = bootstrap.Modal.getInstance(document.getElementById('cardEditorModal'));
@@ -2491,8 +2498,7 @@ function initTimeRail() {
 
 // A press on a picture: the script goes to that shot, and so does the playhead
 function showFilmstripShot(cardId) {
-    movePlayhead({ card_id: cardId, line: -1 });
-    scrollMarkdownToCard(cardId);
+    showShotInScript(cardId);
 }
 
 function showFilmstripScene(sceneId) {
@@ -2505,10 +2511,21 @@ function showFilmstripScene(sceneId) {
 // ============================================
 
 function handleShotCardClick(event, cardId) {
-    if (event.target.closest('.shot-card-overlay') || event.target.closest('.shot-card-insert')) return;
+    if (event.target.closest('.shot-card-overlay') || event.target.closest('.shot-card-insert')
+        || event.target.closest('.shot-card-menu')) return;
+    showShotInScript(cardId);
+}
+
+// Clicking a shot, on its card or in the filmstrip, shows it in the script:
+// the highlight moves to the shot and the script scrolls to its line
+function showShotInScript(cardId) {
+    movePlayhead({ card_id: cardId, line: -1 });
     scrollMarkdownToCard(cardId);
 }
 
+// The card's own line in the script. Shots are found by their place, not by
+// their words: a script often has several "! SHOT" lines, and searching for
+// the words always found the first.
 function scrollMarkdownToCard(cardId) {
     const card = cards.find(c => c.id === cardId);
     if (!card) return;
@@ -2518,7 +2535,7 @@ function scrollMarkdownToCard(cardId) {
     const editor = document.getElementById('markdown-editor');
     if (!editor) return;
 
-    const lineIndex = findCardLineInMarkdown(card);
+    const lineIndex = editorLineForCue({ card_id: cardId, line: -1 }, editor.value);
     if (lineIndex === -1) return;
 
     scrollEditorToLine(editor, lineIndex);
@@ -2533,14 +2550,8 @@ function scrollMarkdownToScene(sceneId) {
     const editor = document.getElementById('markdown-editor');
     if (!editor) return;
 
-    const lines = editor.value.split('\n');
-    const searchTitle = scene.title.toUpperCase().trim();
-
-    const lineIndex = lines.findIndex(line => {
-        const trimmed = line.trim();
-        return trimmed.startsWith('### ') && trimmed.substring(4).trim().toUpperCase() === searchTitle;
-    });
-
+    // By its place, so two sections with one name each scroll to their own heading
+    const lineIndex = editorLineForCue({ card_id: sceneId, line: -1 }, editor.value);
     if (lineIndex === -1) return;
     scrollEditorToLine(editor, lineIndex);
 }

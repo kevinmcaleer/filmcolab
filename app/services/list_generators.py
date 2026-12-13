@@ -21,6 +21,10 @@ from app.models.production import Location, CardLocation, Prop, CardProp
 logger = logging.getLogger(__name__)
 
 
+# How a shot status reads in the HTML shot list (#385)
+STATUS_WORDS = {"pickup": "Needs pickup", "cut": "Cut from the edit"}
+
+
 @dataclass
 class ShotListItem:
     """A single shot/scene in the shot list."""
@@ -217,7 +221,7 @@ class ShotListGenerator:
                 <td>{i + 1}</td>
                 <td><span class="badge bg-secondary">{shot.card_type.upper()}</span></td>
                 <td>{escape(shot.title or '')}</td>
-                <td>{escape(shot.status.capitalize()) if shot.card_type == 'shot' else '-'}</td>
+                <td>{escape(STATUS_WORDS.get(shot.status, shot.status.capitalize())) if shot.card_type == 'shot' else '-'}</td>
                 <td>{escape(shot.camera_direction or '-')}</td>
                 <td>{shot.duration or 0}s</td>
                 <td>{cast_str}</td>

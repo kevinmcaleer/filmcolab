@@ -459,3 +459,67 @@
     gap: var(--fc-space-2);
     margin-top: var(--fc-space-3);
 }
+
+/* The shot at the playhead in the Script tab: status buttons and a quick note (issue #385) */
+.companion-status-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-2);
+    margin-top: var(--fc-space-4);
+}
+
+.companion-status-button {
+    padding: var(--fc-space-1) var(--fc-space-5);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-pill);
+    background: var(--fc-color-bar);
+    color: var(--fc-color-ink);
+    font-size: var(--fc-type-small-size);
+}
+
+.companion-status-button:hover {
+    background: var(--fc-color-hover);
+}
+
+.companion-status-button.on {
+    border-color: var(--fc-color-accent);
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-accent);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.companion-status-button.is-pickup.on {
+    border-color: var(--fc-color-warn);
+    background: var(--fc-color-warn-soft);
+    color: var(--fc-color-warn-ink);
+}
+
+.companion-status.is-pickup {
+    color: var(--fc-color-warn-ink);
+}
+
+.companion-script-note {
+    display: flex;
+    gap: var(--fc-space-2);
+    margin-top: var(--fc-space-4);
+}
+
+.companion-script-note .form-control {
+    flex: 1;
+    min-width: 0;
+}
+
+/* An on-screen text cue offered as a title inside Final Cut (issue #386) */
+.companion-title-grip {
+    margin-right: var(--fc-space-2);
+    padding: 0 var(--fc-space-1);
+    border: 1px dashed var(--fc-color-accent);
+    border-radius: var(--fc-radius-sm);
+    background: var(--fc-color-bar);
+    color: var(--fc-color-accent);
+    cursor: grab;
+}
+
+.companion-title-grip:hover {
+    background: var(--fc-color-accent-soft);
+}

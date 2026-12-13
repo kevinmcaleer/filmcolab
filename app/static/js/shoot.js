@@ -29,9 +29,12 @@ function canMarkShots() {
     return Boolean(shoot.project) && shoot.project.role !== 'viewer';
 }
 
+// Needs no more filming: a shot needing a pickup still does, a cut one doesn't (#385)
 function isFilmed(shot) {
-    return shot.shot_status === 'filmed' || shot.shot_status === 'edited';
+    return ['filmed', 'edited', 'cut'].includes(shot.shot_status);
 }
+
+const SHOOT_STATUS_WORDS = { pickup: 'Needs pickup', edited: 'Edited', cut: 'Cut from the edit' };
 
 // "WORKSHOP" from "INT. WORKSHOP - DAY"; the whole heading when it has no INT./EXT.
 function sceneLocation(title) {
@@ -108,7 +111,7 @@ function shotHTML(shot) {
             <div class="shoot-shot-body">
                 <p class="shoot-shot-title"><span class="shoot-number">${shot.number}</span> ${shootText(shot.title)}</p>
                 <p class="shoot-meta">${shootText([shotSetupText(shot.camera_direction), formatDuration(shot.duration || 3),
-                    shot.shot_status === 'edited' ? 'Edited' : ''].filter(Boolean).join(' · '))}</p>
+                    SHOOT_STATUS_WORDS[shot.shot_status] || ''].filter(Boolean).join(' · '))}</p>
                 ${scriptPreview(shot.markdown_content)}
                 ${shotCuesHTML(shot.markdown_content)}
                 ${shotNotes(shot.markdown_content).map(note => `<p class="shoot-meta"><i class="bi bi-sticky" aria-hidden="true"></i> ${shootText(note)}</p>`).join('')}
