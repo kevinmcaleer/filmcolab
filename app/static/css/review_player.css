@@ -274,3 +274,46 @@
         margin-left: -9px;
     }
 }
+
+/* Shorts (#442): bands above the track, with grips to drag their ends */
+.player-scrub-shorts {
+    position: absolute;
+    top: 2px;
+    left: 0;
+    right: 0;
+    height: 6px;
+    pointer-events: none;
+}
+
+.player-short {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: var(--fc-radius-sm);
+    background: var(--fc-color-accent);
+    opacity: 0.55;
+}
+
+.player-short.is-long {
+    background: var(--fc-color-warn);
+}
+
+.player-short-grip {
+    position: absolute;
+    top: -3px;
+    width: 8px;
+    height: 12px;
+    border-radius: var(--fc-radius-sm);
+    background: var(--fc-color-ink);
+    cursor: ew-resize;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+.player-short-grip.is-start {
+    left: -4px;
+}
+
+.player-short-grip.is-end {
+    right: -4px;
+}

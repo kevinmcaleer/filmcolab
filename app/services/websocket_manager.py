@@ -28,16 +28,11 @@ class ConnectionManager:
         # Told when a storyboard's cards change, so open teleprompters reload
         self.teleprompters: Optional["TeleprompterManager"] = None
 
-    async def connect(self, websocket: WebSocket, storyboard_id: int, user_id: int):
-        """Accept a WebSocket connection and add to the storyboard room."""
-        await websocket.accept()
-        await self.join(websocket, storyboard_id, user_id)
-
     async def join(self, websocket: WebSocket, storyboard_id: int, user_id: int):
         """Add an already accepted WebSocket to the storyboard room and tell the others."""
         self.active_connections.setdefault(storyboard_id, set()).add(websocket)
         self.socket_users[websocket] = user_id
-        logger.info(f"User {user_id} connected to storyboard {storyboard_id}")
+        logger.info("User %s connected to storyboard %s", user_id, storyboard_id)
 
         # Notify others that a user joined
         await self.broadcast(
@@ -60,7 +55,16 @@ class ConnectionManager:
             if not self.active_connections[storyboard_id]:
                 del self.active_connections[storyboard_id]
 
-        logger.info(f"User {user_id} disconnected from storyboard {storyboard_id}")
+        logger.info("User %s disconnected from storyboard %s", user_id, storyboard_id)
+
+    async def leave(self, websocket: WebSocket, storyboard_id: int, user_id: int):
+        """Remove a socket however it closed, and tell the others how many are left."""
+        self.disconnect(websocket, storyboard_id, user_id)
+        await self.broadcast(storyboard_id, {
+            "type": "user_left",
+            "user_id": user_id,
+            "active_users": self.get_active_user_count(storyboard_id),
+        })
 
     async def broadcast(
         self,
@@ -74,11 +78,12 @@ class ConnectionManager:
             await self.teleprompters.broadcast(storyboard_id, {"type": "script_changed"})
 
         if storyboard_id not in self.active_connections:
-            logger.info(f"No active connections for storyboard {storyboard_id}")
+            logger.debug("No active connections for storyboard %s", storyboard_id)
             return
 
         num_connections = len(self.active_connections[storyboard_id])
-        logger.info(f"Broadcasting {message.get('type')} to {num_connections} connections for storyboard {storyboard_id}")
+        logger.debug("Broadcasting %s to %s connections for storyboard %s",
+                     message.get("type"), num_connections, storyboard_id)
 
         disconnected = set()
         message_json = json.dumps(message)
@@ -88,9 +93,8 @@ class ConnectionManager:
                 continue
             try:
                 await connection.send_text(message_json)
-                logger.info("Message sent successfully")
             except Exception as e:
-                logger.warning(f"Failed to send message: {e}")
+                logger.warning("Failed to send message: %s", e)
                 disconnected.add(connection)
 
         # Clean up disconnected clients
@@ -197,6 +201,26 @@ class ConnectionManager:
 # directions change where lines sit, so every device shows the same (issue 333).
 TELEPROMPTER_STATE_CONTROLS = {"speed", "fontSize", "shot", "play", "position", "names", "directions"}
 
+# Controls a device may send, and the values each takes (#64). Anything else is dropped.
+NUMBER_CONTROLS = {"speed": (0, 10_000), "fontSize": (1, 1_000), "position": (0, 100_000_000)}
+FLAG_CONTROLS = {"play", "names", "directions", "restart", "display_mirror"}
+
+
+def valid_control(control: Any, value: Any) -> bool:
+    """Whether a teleprompter control message is one the devices understand."""
+    if control in NUMBER_CONTROLS:
+        low, high = NUMBER_CONTROLS[control]
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return False
+        return not isinstance(value, bool) and low <= number <= high
+    if control in FLAG_CONTROLS:
+        return value is None or isinstance(value, bool)
+    if control == "shot":
+        return value == "all" or (str(value).isdigit() and int(value) < 100_000)
+    return False
+
 
 class TeleprompterManager:
     """Manages WebSocket connections for teleprompter remote control."""
@@ -221,7 +245,7 @@ class TeleprompterManager:
 
         self.active_connections[storyboard_id].add(websocket)
         self.socket_users[websocket] = user_id
-        logger.info(f"Teleprompter: User {user_id} connected to storyboard {storyboard_id}")
+        logger.info("Teleprompter: user %s connected to storyboard %s", user_id, storyboard_id)
 
         # Bring the new device up to date; an empty state asks it to seed the room
         state = self.room_state.get(storyboard_id, {})
@@ -240,7 +264,7 @@ class TeleprompterManager:
             self.active_connections[storyboard_id].discard(websocket)
             self._forget_room_if_empty(storyboard_id)
 
-        logger.info(f"Teleprompter: User {user_id} disconnected from storyboard {storyboard_id}")
+        logger.info("Teleprompter: user %s disconnected from storyboard %s", user_id, storyboard_id)
 
     def _forget_room_if_empty(self, storyboard_id: int):
         """Drop a room and its state once its last device has gone."""

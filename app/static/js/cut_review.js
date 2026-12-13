@@ -56,10 +56,15 @@ async function downloadFinalCutMarkers(cut) {
 // Notes or the script in the side column (issue #434), remembered on this device
 const CUT_SIDE_KEY = 'filmcolab.cutSide';
 
+// Each side's panel; the transcript (issue #440) is the third, Shorts (#442) the fourth
+const CUT_SIDE_PANELS = { notes: 'review-notes', script: 'cut-script', transcript: 'cut-transcript', shorts: 'cut-shorts' };
+
 function showCutSide(side) {
-    const script = side === 'script';
-    document.getElementById('review-notes').hidden = script;
-    document.getElementById('cut-script').hidden = !script;
+    if (!CUT_SIDE_PANELS[side] || !document.getElementById(CUT_SIDE_PANELS[side])) side = 'notes';
+    for (const [name, id] of Object.entries(CUT_SIDE_PANELS)) {
+        const panel = document.getElementById(id);
+        if (panel) panel.hidden = name !== side;
+    }
     for (const tab of document.querySelectorAll('.cut-side-tabs [role="tab"]')) {
         const on = tab.dataset.side === side;
         tab.classList.toggle('active', on);
@@ -77,7 +82,7 @@ function initCutSideTabs() {
         if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return;
         if (event.key === 'c' || event.key === 'C') showCutSide('notes');
     }, true);
-    showCutSide(localStorage.getItem(CUT_SIDE_KEY) === 'script' ? 'script' : 'notes');
+    showCutSide(localStorage.getItem(CUT_SIDE_KEY) || 'notes');
 }
 
 async function initCutReview() {
@@ -105,6 +110,11 @@ async function initCutReview() {
         canEdit,
         onChange: () => cutReviewNotes?.refresh(),
     });
+    const frameTools = document.getElementById('cut-frame-tools');
+    if (frameTools && typeof createFrameTools === 'function') {
+        createFrameTools(frameTools, cutReviewPlayer, frameToolsApi(cut.id), { canEdit, cutTitle: cut.title });
+        frameTools.hidden = false;
+    }
     cutReviewNotes = createVideoNotes(document.getElementById('review-notes'), cutReviewPlayer, memberNotesApi(cut.id, project.role), {
         sceneAt: (frame) => cutReviewChapters.sceneAt(frame),
     });
@@ -113,6 +123,24 @@ async function initCutReview() {
         load: () => apiRequest(`/api/storyboards/${cut.storyboard_id}/cards/hierarchy`),
         chapters: () => cutReviewChapters.chapters,
     });
+    const transcriptPane = document.getElementById('cut-transcript');
+    if (transcriptPane && typeof createCutTranscript === 'function') {
+        const matchDialog = document.getElementById('script-match-dialog');
+        const scriptMatch = matchDialog && typeof createScriptMatch === 'function'
+            ? createScriptMatch(matchDialog, cutReviewPlayer, scriptMatchApi(cut.id), {
+                onChapters: () => cutReviewChapters.load().catch(() => {}),
+            })
+            : null;
+        createCutTranscript(transcriptPane, cutReviewPlayer, cutTranscriptApi(cut.id), {
+            canEdit, cutTitle: cut.title, onCompare: scriptMatch ? () => scriptMatch.open() : null,
+        })
+            .load().catch((error) => showFlashMessage(`Couldn't load the transcript. ${error.message}`, 'danger'));
+    }
+    const shortsPane = document.getElementById('cut-shorts');
+    if (shortsPane && typeof createCutShorts === 'function') {
+        createCutShorts(shortsPane, cutReviewPlayer, cutShortsApi(cut.id), { canEdit, cutTitle: cut.title })
+            .load().catch((error) => showFlashMessage(`Couldn't load the Shorts. ${error.message}`, 'danger'));
+    }
     await Promise.all([
         cutReviewChapters.load().catch((error) => showFlashMessage(`Couldn't load the scenes. ${error.message}`, 'danger')),
         cutReviewNotes.load(),

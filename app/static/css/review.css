@@ -61,3 +61,43 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* Use this frame (issue #443) */
+.cut-frame-tools {
+    position: relative;
+    margin-top: var(--fc-space-3);
+}
+
+.cut-frame-menu {
+    position: absolute;
+    z-index: 10;
+    top: 100%;
+    left: 0;
+    min-width: 16rem;
+    margin: var(--fc-space-1) 0 0;
+    padding: var(--fc-space-1) 0;
+    list-style: none;
+    background: var(--fc-color-bar);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    box-shadow: var(--fc-shadow-pop);
+}
+
+.cut-frame-choice {
+    display: block;
+    width: 100%;
+    padding: var(--fc-space-2) var(--fc-space-4);
+    border: 0;
+    background: none;
+    color: var(--fc-color-ink);
+    text-align: left;
+}
+
+.cut-frame-choice:hover,
+.cut-frame-choice:focus-visible {
+    background: var(--fc-color-hover);
+}
+
+.cut-frame-choice .bi {
+    margin-right: var(--fc-space-2);
+}
