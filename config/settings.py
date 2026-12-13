@@ -37,8 +37,10 @@ class Settings:
     JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "")
     JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "HS256")
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(
-        os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60")
+        os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "15")
     )
+    # The refresh cookie that renews access tokens while someone keeps working (#94)
+    REFRESH_TOKEN_EXPIRE_DAYS: int = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "14"))
 
     # Teleprompter phone pairing
     TELEPROMPTER_PAIRING_MINUTES: int = int(os.getenv("TELEPROMPTER_PAIRING_MINUTES", "10"))

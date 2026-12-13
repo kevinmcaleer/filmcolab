@@ -40,6 +40,9 @@ class User(Base):
     default_slide_style = Column(String(40), nullable=True)
     is_active = Column(Boolean, default=True)
     is_verified = Column(Boolean, default=False)
+    # In every login token; raised on a password change or "Log out everywhere",
+    # which turns all older tokens away (#94)
+    token_version = Column(Integer, nullable=False, default=0, server_default="0")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

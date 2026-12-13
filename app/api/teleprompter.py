@@ -161,7 +161,7 @@ async def pair_display(request: PairRequest, db: Session = Depends(get_db)):
 
     logger.info(f"Teleprompter display paired for storyboard {pairing.storyboard_id}")
     return DisplayTokenResponse(
-        access_token=create_display_token(user.username, pairing.storyboard_id),
+        access_token=create_display_token(user.username, pairing.storyboard_id, user.token_version or 0),
         storyboard_id=pairing.storyboard_id,
         expires_in=settings.TELEPROMPTER_DISPLAY_TOKEN_HOURS * 3600
     )
