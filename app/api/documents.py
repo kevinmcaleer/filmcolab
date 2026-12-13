@@ -213,3 +213,23 @@ async def restore_version(storyboard_id: int, document_id: int, version_id: int,
     docs.save_document(db, document, version.markdown, writer, source, current_user.id, keep_version=True)
     db.refresh(document)
     return document_response(document, with_markdown=True)
+
+
+@router.get("/storyboards/{storyboard_id}/download/notes")
+async def download_notes(storyboard_id: int, current_user: User = Depends(get_current_user),
+                         db: Session = Depends(get_db)):
+    """
+    The project as a zip of markdown notes in an Obsidian production
+    folder's shape (issue #462): creative direction, script, each document
+    by its vault number, notes and the pictures they show. The Obsidian
+    import reads it back.
+    """
+    from fastapi.responses import Response
+    from urllib.parse import quote
+
+    from app.services.project_download import project_zip
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+    name, data = project_zip(db, storyboard)
+    return Response(content=data, media_type="application/zip", headers={
+        "Content-Disposition": f"attachment; filename=\"{name.encode('ascii', 'replace').decode().replace('?', '_')}\"; "
+                               f"filename*=UTF-8''{quote(name)}"})

@@ -3243,6 +3243,27 @@ Ideas that are not projects yet, in place of the vault's `Ideas/` notes.
   parts and links from the script (#327) and the Build log document, with
   *Add a note* opening the quick note dialog (#456) set to the Build log.
   Things needed and not done show as "2 needed" beside Build.
+
+## Download as notes (issue #462, epic #464)
+
+- **Download as notes** in the project's "..." menu (`project_download.js`, fetched when the item is pressed, so the project page loads no more than before)
+  fetches `GET /api/storyboards/{id}/download/notes`: a zip with one folder
+  named after the project (`services/project_download.py`).
+- **Files**: `00 Creative Direction - <Title>.md` (written in the sections
+  and bullets `direction_from_note` reads, decision log as a table; pipes and
+  line breaks in a cell become `/` and a space), `01 Script - <Title>.md`,
+  each document as `NN <Kind label> - <Title>.md` by its vault number, notes
+  as `<Note title>.md`, and the pictures they show in `attachments/`, the
+  `fc-picture:<key>` links rewritten to `attachments/<name>`.
+- **Front matter** on every file: `tags` (filmcolab and the kind), `series`
+  as `"[[Series]]"`, `topics` (the project's tags), `date` (publish date,
+  else when the project was made).
+- **Round trip**: `tests/test_project_download.py` imports the zip back
+  with the Obsidian import and compares script, documents, creative
+  direction, decisions, series and tags. Not kept: a document's own title
+  (the file is named by its kind), locks other than the working title, and
+  line breaks in the hook or thumbnail. No schema change.
+- #416 (download all projects) can call `project_files` per project.
 ## Slides in a project (issue #445, epic #451)
 
 - One deck per project in `slide_decks` (`app/models/slide_deck.py`): slide

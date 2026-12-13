@@ -382,6 +382,16 @@ A sample prompt that drafts a deck from the approved script:
    and the line to add there, such as "// Slide: What you need". Finally call
    export_keynote and give me the slides_page link.
 
+Taking a project back out
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Download as notes** in a project's menu (issue #462) gives a zip with one
+folder in the vault's shape: ``00 Creative Direction``, ``01 Script``, each
+document under its number, notes by their titles and the pictures they
+show in ``attachments``, each file with front matter (tags, series, topics,
+date). Drop the folder into the vault to keep it as an archive; importing
+it again gives back an equal project.
+
 Learning from published videos
 ------------------------------
 

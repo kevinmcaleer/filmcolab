@@ -251,7 +251,7 @@
 - [x] #459 Content calendar and a production schedule template
 - [x] #456 Quick notes while building and filming
 - [x] #460 An optional Build stage for maker videos
-- [ ] #462 Download a project as a folder of markdown notes
+- [x] #462 Download a project as a folder of markdown notes
 ## Epic #451: Slides for a video, exported to Keynote
 - [x] #445 Slides in a project: slide markdown and a Slides view
 - [x] #448 Download the slides as a Keynote file
