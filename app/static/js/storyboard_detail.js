@@ -25,6 +25,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     // The brief, research and the rest of the video's notes (issue #454)
     const documentsLink = document.getElementById('documents-link');
     if (documentsLink) documentsLink.href = `/storyboards/${storyboardId}/documents`;
+    const slidesLink = document.getElementById('slides-link');
+    if (slidesLink) slidesLink.href = `/storyboards/${storyboardId}/slides`;
     // On this page the brand leads back to the list of projects
     document.querySelector('.navbar-brand')?.setAttribute('href', '/storyboards');
     restoreProjectView();
@@ -2508,7 +2510,7 @@ function parseMarkdownToScenes(markdown) {
 
 // A `// Note:` line: a production note kept in its shot's text (issue #209),
 // and so are the `// B-roll:` and `// On screen:` cues (issue 325)
-const NOTE_LINE = /^\/\/\s*(?:note|props?|b[- ]?roll|on[- ]screen(?: text)?)\s*:/i;
+const NOTE_LINE = /^\/\/\s*(?:note|props?|b[- ]?roll|on[- ]screen(?: text)?|slide)\s*:/i;
 
 // Calculate duration from text content, at the project owner's reading speed
 // (150 words a minute unless they set their own, issue #326), plus a pause at
@@ -4634,4 +4636,17 @@ function deleteComment(commentId) {
             }
         },
     });
+}
+
+// Slides for Keynote in the tools menu (issue 448): the download code is only
+// fetched when asked for, so the project page loads no more than before
+const SLIDES_SCRIPT_VERSION = new URLSearchParams((document.currentScript?.src || '').split('?')[1] || '').get('v') || '';
+
+function downloadProjectSlides() {
+    if (typeof downloadSlidesKeynote === 'function') return downloadSlidesKeynote(storyboardId);
+    const script = document.createElement('script');
+    script.src = `/static/js/slides_download.js${SLIDES_SCRIPT_VERSION ? `?v=${SLIDES_SCRIPT_VERSION}` : ''}`;
+    script.onload = () => downloadSlidesKeynote(storyboardId);
+    script.onerror = () => showFlashMessage('Couldn\'t download the slides. Check your connection and try again.', 'danger');
+    document.body.appendChild(script);
 }

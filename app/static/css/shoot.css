@@ -184,4 +184,7 @@
     display: block;
     color: var(--fc-color-muted);
     font-size: var(--fc-type-small-size);
+/* The slides a group's shots show (issue 449) */
+.shoot-group-slides {
+    margin: 0 0 var(--fc-space-3);
 }

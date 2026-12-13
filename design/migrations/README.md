@@ -247,6 +247,21 @@ alembic history
   - Added `schedule_templates` (one per user: days before publishing each stage is due, cadence in days, calendar feed token).
   - Added `storyboards.stage_dues` (due dates kept when the publish date moved without them), `storyboards.embargo_until` and `storyboards.embargo_note`.
   - Added `ideas.planned_date` (an idea pencilled into a calendar slot).
+### e2b7d4f9a6c1 - Slides in a project
+- **Date**: 2026-12-13
+- **Revision ID**: e2b7d4f9a6c1 (revises e4b8d2f6a1c3)
+- **Description**: A project's slides as slide markdown, with earlier versions (epic #451, issue #445).
+- **Changes**:
+  - Added `slide_decks`: one row per project (`storyboard_id` unique, cascade delete), `markdown` as typed, `saved_by` and `saved_at`.
+  - Added `slide_deck_versions`: the deck as it was before a stretch of editing (`deck_id`, `markdown`, `user_id`, `created_at`), newest 50 kept.
+
+### f4c8a1d6e3b9 - Slide styles
+- **Date**: 2026-12-13
+- **Revision ID**: f4c8a1d6e3b9 (revises e2b7d4f9a6c1)
+- **Description**: Transitions and builds set once for a whole deck (epic #451, issue #447).
+- **Changes**:
+  - Added `slide_styles` (`user_id` cascade, `name`, `settings` JSON).
+  - Added nullable `slide_decks.style_ref` (string 40) and `users.default_slide_style` (string 40).
 
 ## Notes
 

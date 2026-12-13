@@ -108,6 +108,8 @@ class Storyboard(Base):
     stage_changes = relationship("ProjectStageChange", back_populates="storyboard", cascade="all, delete-orphan")
     script_versions = relationship("ScriptVersion", back_populates="storyboard", cascade="all, delete-orphan",
                                    order_by="ScriptVersion.created_at.desc()")
+    # The project's slides, if it has any (issue #445)
+    slide_deck = relationship("SlideDeck", back_populates="storyboard", uselist=False, cascade="all, delete-orphan")
     # Each person's pin and last-opened time (issue #478)
     documents = relationship("ProjectDocument", back_populates="storyboard", cascade="all, delete-orphan")
     creative_direction = relationship("CreativeDirection", back_populates="storyboard", uselist=False,

@@ -197,7 +197,7 @@ shot's card and on the shoot list, and goes to Final Cut Pro as a keyword on
 the clip and a "Kind:" line in its note.
 
 Inside a talking-head shot, ``// B-roll: servo close-up`` and ``// On screen:
-Parts list`` are one-line cues: they stay with the shot, show on the shoot list
+Parts list`` are one-line cues (so is ``// Slide:``, see `Slide cues`_): they stay with the shot, show on the shoot list
 and in the clip's note in Final Cut, and are left out of the teleprompter and
 the timing like other ``//`` lines.
 
@@ -365,8 +365,8 @@ locations) and four built from the script for filming on your own:
   the line it covers.
 * **Screen recordings**: ``! SCREEN RECORDING`` shots, named by their ``##``
   title, such as ``## Thonny``.
-* **Graphics and on-screen text**: ``// On screen:`` cues and shots that name a
-  graphic, title card or lower third.
+* **Graphics and on-screen text**: ``// On screen:`` and ``// Slide:`` cues
+  and shots that name a graphic, title card or lower third.
 * **Parts and links**: ``// Part: BME280 sensor - https://…`` and ``// Link:``
   lines, and links written as ``[Raspberry Pi Pico W](https://…)``. **Copy for
   the description** copies them as plain text, ready to paste under a video.
@@ -1235,3 +1235,170 @@ square for Android's shaped icons), drawn from ``logo.svg``.
 
 The phone teleprompter display and the Final Cut Pro panel are unchanged and
 still open from their own links.
+
+Slides
+------
+
+A project can have one deck of slides, kept beside its script (epic #451).
+Open it from **Slides** in the project's tools menu, or from the Slides stage
+in the top bar.
+
+.. image:: _static/slides/slides-view.png
+   :alt: The Slides view: slide markdown on the left, a preview of each slide on the right
+   :width: 640
+
+The deck is written as slide markdown, the format the ``pykeynote`` library
+reads and writes, so a deck made in FilmColab opens in Keynote and one exported
+from Keynote can be pasted in:
+
+.. code-block:: markdown
+
+   <!-- transition: wipe 0.75s -->
+   # Build a robot arm
+   ## For under £50
+
+   ---
+
+   <!-- build: body, fade and move, by bullet -->
+   # What you need
+
+   - A Raspberry Pi Pico
+     - or a Pico W
+   - Four servos
+
+   ![The arm](https://example.com/arm.jpg)
+
+   ???
+   Hold up each part as you name it.
+
+- A line of ``---`` starts a new slide.
+- ``#`` is the slide's title; a ``##`` straight after it is the subtitle.
+- ``-`` is a bullet; two spaces before it indent it a level.
+- ``![alt](address)`` is a picture; a ``.mp4`` or ``.mov`` is a video.
+- Pipe tables become Keynote tables.
+- Everything after ``???`` is presenter notes.
+- Settings go in HTML comments: ``layout``, ``transition``, ``build`` and
+  ``skipped``, as pykeynote's README describes.
+
+The preview beside the markdown is simple, not pixel exact: it shows each
+slide's text, pictures, settings and notes, and marks the slide the cursor is
+in. Press a slide to put the cursor on it. The deck saves a second after you
+stop typing, exactly as typed. **History** keeps the deck as it was before
+each stretch of editing (the newest 50), and **Put back** restores one; the
+deck it replaces is kept too. Viewers can read the slides but not change them.
+
+Slides from the script
+~~~~~~~~~~~~~~~~~~~~~~
+
+**From the script** (or **Make slides from the script** on an empty deck)
+makes a first deck with no AI: a title slide from the project's title and the
+first line of its description, then a slide for each ``###`` section with
+bullets from the section's ``// On screen:`` cues and its list lines
+(``- A Pico``, ``1. Print the parts``). B-roll cues and notes are left out.
+
+Each slide made this way starts with a comment that links it to its section,
+such as ``<!-- section: what-you-need d0b2775b -->``; Keynote never sees it.
+Run it again after adding sections to the script and only the new sections
+get slides, each after the slide of the section before it. Slides already in
+the deck, and slides you wrote yourself, are never changed or duplicated. The
+deck before is kept in History.
+
+When a section changes in the script, its slide shows **Script changed**.
+**Review** shows what the script would make now beside your slide:
+
+.. image:: _static/slides/script-changed.png
+   :alt: The Script changed dialog: the slide and the script's version, line by line
+   :width: 640
+
+**Use the script's version** replaces the slide's title and bullets and keeps
+its settings and notes; **Keep my slide** leaves it as it is and stops
+marking it. A slide whose section has gone from the script says **Not in the
+script now**; delete it or keep it.
+
+**Copy cue** under a slide copies ``// Slide: What you need``, to paste into
+the script where that slide comes up.
+
+Slide cues
+~~~~~~~~~~
+
+A ``// Slide: What you need`` line in a shot says that slide is up from that
+point. Type ``/`` and pick **Slide cue** to add one. Like other ``//`` cues it
+is never read out and doesn't change the timing, and because it is a line in
+the script it moves with the words around it when you edit.
+
+- **Teleprompter**: a small easel marker with the slide's title shows
+  where to change slide. It is never part of the words to read.
+- **Shoot list**: each group lists the slides it shows, and each shot shows
+  its slide cue with the other cues.
+- **Final Cut companion**: under the scene's heading, "Slide up" names the
+  slide that is up at the current shot. A cue on the scene counts from its
+  first shot, and a slide stays up until the next cue.
+- **Graphics list** and the clip's note in Final Cut name the slide as
+  "Slide: What you need".
+
+.. image:: _static/slides/slide-cues.png
+   :alt: The teleprompter with a slide marker between two lines of the script
+   :width: 640
+
+Downloading the slides
+~~~~~~~~~~~~~~~~~~~~~~
+
+**Download** on the Slides page makes a Keynote file on the server with
+``pykeynote``, so no Mac is needed: widescreen (16:9) or standard (4:3), in
+Keynote's Basic White theme. **Slides for Keynote** in the project's tools
+menu downloads the widescreen one. **Slide markdown (.md)** downloads the deck
+as typed. Titles, subtitles, bullets with their levels, tables, pictures,
+notes, transitions and builds written in the slide comments all go into the
+file. The first Keynote download ticks the **Make the slides** step.
+
+Pictures come only from the project:
+
+.. image:: _static/slides/shot-picture.png
+   :alt: The Shot picture menu listing a shot with its picture
+   :width: 640
+
+- **Shot picture** on the Slides page lists the shots that have a picture of
+  their own and puts one on the slide at the cursor, as
+  ``![Arm close up](shot:12)``. The preview shows it.
+- A link to a shot's picture copied from FilmColab works too, and so do
+  FilmColab's own files under ``/static/``.
+
+Any other picture (a web address, a file on your computer) is left out, and
+the download says which slide it was on, rather than failing the whole deck.
+
+.. note::
+
+   Opening the downloaded file in Keynote, with its builds and transitions,
+   still needs checking by hand on a Mac (issue #448). pykeynote's own tests
+   open its files in Keynote 14.5.
+
+Slide styles
+~~~~~~~~~~~~
+
+A slide style gives every slide the same transition and builds when the deck
+is downloaded for Keynote, so they are set once instead of on every slide.
+Pick the project's style with **Style** at the top of the Slides page; the
+button beside it opens **Slide styles**.
+
+.. image:: _static/slides/style-form.png
+   :alt: The style form: a transition, then title, subtitle, body and picture builds
+   :width: 640
+
+- A style has a transition (effect, duration, direction) and builds for the
+  title, the subtitle, the body (all at once or by bullet) and pictures, each
+  with Keynote's Build Order settings: start (on click, after previous, with
+  previous), delay, duration and direction. Direction is only offered for
+  effects that move.
+- FilmColab ships **Wipe and fade** (a 0.75s wipe; the title wipes in from the
+  left, the subtitle after it, the body fades and moves in bullet by bullet,
+  pictures dissolve in after) and **No builds**. **Copy** one to make your own.
+- **Make default** sets the style a project uses until it picks one. With no
+  default, projects use Wipe and fade.
+- A slide that sets its own transition keeps it, and a slide with any
+  ``<!-- build: ... -->`` comment keeps its builds and gets none from the style.
+- Deleting a style puts the projects that used it back on your default.
+
+The Slides stage sits between Storyboard and Rehearse, and shows only in
+projects with a **Make the slides** step. Tutorials and explainers get that
+step from the start; any other project gets it when its slides are first
+saved. A project without slides shows nothing extra.

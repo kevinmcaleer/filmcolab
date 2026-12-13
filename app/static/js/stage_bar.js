@@ -6,20 +6,21 @@
 // read-through, filming, the Final Cut Pro export, a linked video) move it on.
 
 // The stages in the bar. Develop is agent work before the script, so it stays on the map.
+// Slides shows only in projects that have a Slides step (issue 445).
 const STAGE_BAR_STAGES = [
-    ['script', 'Script'], ['storyboard', 'Storyboard'], ['rehearse', 'Rehearse'],
+    ['script', 'Script'], ['storyboard', 'Storyboard'], ['slides', 'Slides'], ['rehearse', 'Rehearse'],
     ['shoot', 'Shoot'], ['edit', 'Edit'], ['publish', 'Publish'], ['learn', 'Learn'],
 ];
 
 // Where each stage's work happens, under /storyboards/{id}
 const STAGE_BAR_PAGES = {
-    script: '#script', storyboard: '#storyboard', rehearse: '/teleprompter', shoot: '/shoot',
+    script: '#script', storyboard: '#storyboard', slides: '/slides', rehearse: '/teleprompter', shoot: '/shoot',
     edit: '/edit', publish: '#videos', learn: '#stats',
 };
 
 // Pages a step can name (workflow_steps.STEP_PAGES)
 const STEP_BAR_PAGES = {
-    project: '#script', teleprompter: '/teleprompter', shoot: '/shoot', companion: '/companion', edit: '/edit',
+    project: '#script', slides: '/slides', teleprompter: '/teleprompter', shoot: '/shoot', companion: '/companion', edit: '/edit',
     videos: '#videos',
 };
 
@@ -52,6 +53,7 @@ function nextStepLabel(step, list) {
     switch (step.key) {
         case 'finish_script': return 'Next: Finish the script';
         case 'check_shots': return 'Next: Check the shots';
+        case 'make_slides': return 'Next: Make the slides';
         case 'read_through': return 'Next: Read it through';
         case 'film': return left ? `Next: Film ${countOf(left, 'shot')}` : 'Next: Film the shots';
         case 'export_fcpxml': return 'Next: Send to Final Cut Pro';
@@ -121,13 +123,20 @@ function setStageBarOpen(open) {
     document.getElementById('stage-bar-chip')?.setAttribute('aria-expanded', String(open));
 }
 
+// The stages this project shows: Slides only when it has a Slides step
+function stageBarStages(steps) {
+    const hasSlides = steps.some(step => step.stage === 'slides');
+    return STAGE_BAR_STAGES.filter(([key]) => key !== 'slides' || hasSlides);
+}
+
 function renderStageBar(bar, list) {
     const steps = list.steps || [];
     const next = nextStageBarStep(steps);
     const current = next ? next.stage : 'learn';
-    const currentIndex = STAGE_BAR_STAGES.findIndex(([key]) => key === current);
+    const stages = stageBarStages(steps);
+    const currentIndex = stages.findIndex(([key]) => key === current);
     const page = bar.dataset.page;
-    const items = STAGE_BAR_STAGES.map(([key, label], index) => {
+    const items = stages.map(([key, label], index) => {
         const inStage = steps.filter(step => step.stage === key);
         const done = inStage.length > 0 ? inStage.every(stageBarFinished) : index < currentIndex;
         const count = stageCount(key, list);
@@ -165,8 +174,7 @@ function renderStageBar(bar, list) {
         li.append(link);
         return li;
     });
-    const stages = document.getElementById('stage-bar-stages');
-    stages.replaceChildren(...items);
+    document.getElementById('stage-bar-stages').replaceChildren(...items);
 
     const map = document.getElementById('stage-bar-map');
     map.textContent = `Workflow map: ${list.done} of ${countOf(list.total, 'step')} done`;

@@ -3192,6 +3192,147 @@ Ideas that are not projects yet, in place of the vault's `Ideas/` notes.
 - **API** (`app/api/schedule.py`): `GET /api/calendar?start&end`,
   `GET/PUT/DELETE /api/schedule-template`,
   `GET/PUT /api/storyboards/{id}/schedule`, `GET /api/calendar/feed`.
+## Slides in a project (issue #445, epic #451)
+
+- One deck per project in `slide_decks` (`app/models/slide_deck.py`): slide
+  markdown in the format `pykeynote` reads, stored exactly as typed. Saves go
+  through `services/slide_decks.save_slides`, which keeps versions in
+  `slide_deck_versions` with the script's rules (#300): the deck before each
+  stretch of editing (5-minute gap), newest 50, always on a restore.
+- API (`app/api/slides.py`): `GET/PUT /api/storyboards/{id}/slides`,
+  `GET .../slides/versions`, `GET .../slides/versions/{v}`,
+  `POST .../slides/versions/{v}/restore`. Reading needs access; writing needs
+  owner or editor.
+- Page `/storyboards/{id}/slides` (`slides.html`, `js/slides.js`,
+  `css/slides.css`): markdown left, preview right. `js/slides_markdown.js`
+  splits the markdown into slides the way pykeynote's `parse_markdown` does
+  (--- not in a code fence, comments as settings, `#`/`##`, bullets by two
+  spaces, images, pipe tables, `???` notes). The preview is HTML, sized from
+  the slide's width with container units, not pixel exact.
+- Workflow: Slides is a step stage (`StepStage` in `workflow_schemas.py`),
+  not a project stage, so the projects board keeps its columns. The step is
+  `make_slides` (`SLIDES_STEP`), placed after the storyboard steps by
+  `add_slides_step`. `ensure_project_steps` adds it for formats in
+  `SLIDE_FORMATS` (tutorial, explainer) or projects that already have a deck;
+  the first save adds it to projects whose steps were already copied. The
+  stage bar shows Slides only when a step has that stage.
+- Duplicate project (#404) and download all (#416) don't exist yet; when they
+  do, they should carry `slide_decks` too.
+
+## Download the slides as a Keynote file (issue #448, epic #451)
+
+- `pykeynote==0.5.0` (MIT, pure Python, needs `keynote-parser`) writes the
+  `.key` file: `services/keynote_export.build_keynote` runs `from_markdown`
+  in a temporary folder and returns the bytes, the slide count and the
+  pictures left out. The endpoint runs it with `asyncio.to_thread`.
+- Pictures: `gather_pictures` rewrites each image line (not in notes or code)
+  to a file saved in the temporary folder. `project_pictures` is the only
+  source: `shot:<card id>` (that card's `picture_key`, in this project), a
+  signed `/api/pictures/pictures/<this project>/...` link, or a file under
+  `/static/`. Nothing is fetched from the web, so the server can't be pointed
+  at other hosts. A picture it can't find is dropped and reported as
+  `{slide, src, reason}` in the `X-Slides-Missing` header (JSON).
+- Endpoints: `GET /api/storyboards/{id}/slides/keynote?aspect=16:9|4:3` and
+  `GET .../slides/markdown`. Anyone who can read the project can download.
+  A deck pykeynote can't build (no slides, a layout without the text it is
+  given) is a 422 with a sentence to show.
+- A Keynote download adds `ExportHistory(export_type="keynote")` and fires the
+  `slides_exported` auto event, which completes `make_slides`.
+- `GET/PUT .../slides` return `pictures`: `shot:<id>` to a signed link, for
+  the preview. The Slides page's **Shot picture** menu lists shots with a
+  picture (from `GET .../cards`) and inserts `![title](shot:<id>)`.
+- `js/slides_download.js` does the downloads for the Slides page and the
+  project's tools menu (**Slides for Keynote**).
+
+## Slide styles (issue #447, epic #451)
+
+- `services/slide_styles.py`. A style is a dict: `transition` and
+  `title_build`, `subtitle_build`, `body_build` (with `delivery`),
+  `image_build`, each null or pykeynote arguments. Refs name styles:
+  `builtin:<key>` (`BUILTIN_STYLES`: `wipe-and-fade`, Kev's look, and
+  `plain`) or `style:<id>` (`slide_styles` rows, one person's).
+- A deck's style: `slide_decks.style_ref`, else the project owner's
+  `users.default_slide_style`, else `builtin:wipe-and-fade` (`deck_style`).
+  A person may give a project a built-in, their own style or the owner's
+  (`usable_by`).
+- `build_keynote(..., style)` runs `apply_slide_style` after `from_markdown`
+  with pykeynote's `parse_markdown` of the same text: a slide with a
+  transition comment keeps it; a slide with any build comment keeps its
+  builds. Otherwise `deck.apply_style(slides=[i])` sets title, subtitle and
+  body builds, and each picture gets `image_build`. Directions are dropped
+  for effects that don't move.
+- API: `GET/POST /api/slide-styles`, `PUT/DELETE /api/slide-styles/{id}`,
+  `PUT /api/slide-styles/default`, `PUT /api/storyboards/{id}/slides/style`
+  (`{"ref": null}` goes back to the default). Deleting a style clears it from
+  decks and the default.
+- UI: `js/slide_styles.js` (Style picker on the Slides page, Slide styles
+  dialog with a list and a form built from `STYLE_GROUPS`). It starts on the
+  `slides:ready` event from `slides.js`.
+
+## Slides from the script (issue #446, epic #451)
+
+- `services/slides_from_script.py`, no AI. `script_sections(script, title,
+  description)`: a `title` section from the project, then one per `###`
+  heading with bullets from `// On screen:` cues (`CUE_COMMENT`, not B-roll)
+  and list lines. Keys are slugs of the heading, unique (`what-you-need-2`);
+  the hash is the first 8 hex of SHA-1 of the section's text with trailing
+  spaces trimmed.
+- A made slide starts `<!-- section: <key> <hash> -->`. pykeynote ignores
+  unknown comments. `merge_sections(deck, sections)` splits the deck into
+  blocks between `---` lines (not in code fences), keeping every block and
+  separator exactly as typed, and inserts a slide only for sections whose key
+  no block has: after the block of the nearest earlier section, else at the
+  end (the title slide goes first). Nothing is replaced, so running twice is a
+  no-op.
+- API: `GET /api/storyboards/{id}/slides/script-sections` (what each section
+  makes now) and `POST .../slides/from-script` (merge and save, keeping the
+  deck before as a version; returns `added`).
+- `js/slides_script.js`: compares each slide's `section` setting with the
+  sections now: "Script changed" when the hash differs, "Not in the script
+  now" when the key has gone. Review uses `diffScriptLines` from
+  `script_versions.js`. "Use the script's version" puts in the new section
+  markdown but keeps the slide's other setting comments and its notes; "Keep
+  my slide" only rewrites the hash. Sections reload when the tab comes back.
+- Copy cue copies `// Slide: <title>`; issue #449 reads those cues.
+
+## Slide cues in the teleprompter, shoot list and companion (issue #449, epic #451)
+
+- A cue is a `// Slide: <title>` line in a shot (or a scene's own text), so it
+  moves with the script when it is edited and needs no table. `CUE_COMMENT` in
+  `script_parser.py` takes `slide`; `cue_kind(word)` gives `broll`,
+  `on_screen` or `slide`; `CUE_LABELS["slide"] = "Slide"`. The FCPXML note
+  gets "Slide: <title>" through `shot_cues`.
+- JS: `SHOT_CUE_LINE`/`shotCueKind` in `shot_kinds.js`; `script_cards.js` and
+  the `NOTE_LINE` in `storyboard_detail.js` keep the line in card content.
+- Teleprompter: `slideMarkerHTML` draws `.prompter-slide` (a block between
+  lines, or inline inside dialogue and narration) instead of dropping the
+  comment; it is not counted as words to read.
+- Shoot list: `groupSlides(shots)` / `groupSlidesHTML` under each group
+  heading; the shot's cue list shows it with the `bi-easel` icon.
+- Companion: `slideAtShot(shots, shot)` walks the timeline: a scene's cue
+  counts from its first shot, a shot's cue from that shot, and it stays up
+  until the next cue. `slideNowHTML` sits under the scene heading.
+- Creator lists put slide cues in Graphics as "Slide: <title>".
+  `slides_from_script` ignores them (only `// On screen:` makes bullets).
+- `/` menu: `slide-cue` in the notes group (film) and the cues group (YouTube).
+- Not done here: the Edit checklist (#436, epic #444) does not exist yet; it
+  can list the deck's slides when it lands.
+
+## Slide tools for agents (issue #450, epic #451)
+
+- MCP tools in `app/mcp_server/server.py`: `get_slides`, `set_slides`
+  (whole deck, or one slide by 1-based `slide_number`; count + 1 appends),
+  `list_slide_styles`, `export_keynote` (aspect 16:9 or 4:3; file saved under
+  `FILMCOLAB_EXPORT_DIR` over stdio, `key_base64` over HTTP, plus
+  `slides_page` and `missing_pictures` from `X-Slides-Missing`).
+- `replace_slide(deck, n, markdown)` uses `split_blocks`/`join_blocks` from
+  `slides_from_script.py`, so other slides and the `---` lines stay as typed.
+- `PUT /api/storyboards/{id}/slides` takes `keep_version`; MCP writes always
+  set it, so each agent write is its own History entry (the editor's autosave
+  still coalesces within 5 minutes).
+- Role checks are the API's: viewers can read, only editors can write.
+- The Slides page does not update live when an agent writes; reload it.
+
 ## Shot length from the words (issue #16, epic #510)
 
 - A shot's length is `calculateDuration(content)` (`calculate_duration` on the

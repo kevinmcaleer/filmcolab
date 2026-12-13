@@ -6,11 +6,13 @@ from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.api.storyboard_schemas import ProjectStage
 from app.services.workflow_steps import MAX_TEMPLATE_STEPS
 
 StepStatus = Literal["todo", "running", "waiting", "done", "skipped"]
 StepKind = Literal["human", "agent"]
+# A step's stage: a project stage, or Slides, an optional stage of its own between
+# Storyboard and Rehearse that only projects with slides show (issue #445)
+StepStage = Literal["develop", "script", "storyboard", "slides", "rehearse", "shoot", "edit", "publish", "learn"]
 
 
 def clean_name(value: str) -> str:
@@ -24,7 +26,7 @@ class TemplateStep(BaseModel):
     """A step in a template. A step without a key is new; a key from the template keeps its auto and page."""
     key: Optional[str] = Field(None, max_length=40)
     name: str = Field(..., max_length=120)
-    stage: ProjectStage
+    stage: StepStage
     kind: StepKind = "human"
 
     @field_validator("name")

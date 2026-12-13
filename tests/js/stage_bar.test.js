@@ -43,6 +43,26 @@ async function loadBar({ template = 'shoot.html', done = [], shots = [0, 6], ste
 
 const stage = (doc, key) => doc.querySelector(`.stage-bar a[data-stage="${key}"]`);
 
+describe('the Slides stage (issue 445)', () => {
+    test('shows between Storyboard and Rehearse only when the project has a Slides step', async () => {
+        const steps = defaultSteps(['finish_script', 'check_shots']);
+        steps.splice(2, 0, { id: 99, key: 'make_slides', name: 'Make the slides', stage: 'slides', page: 'slides', kind: 'human', status: 'todo' });
+        const { doc } = await loadBar({ steps });
+        const links = [...doc.querySelectorAll('.stage-bar-stage a')].map(a => a.dataset.stage);
+        assert.deepEqual(links.slice(0, 4), ['script', 'storyboard', 'slides', 'rehearse']);
+        assert.equal(stage(doc, 'slides').getAttribute('href'), '/storyboards/7/slides');
+        assert.equal(stage(doc, 'slides').getAttribute('aria-current'), 'step');
+        const next = doc.getElementById('stage-bar-next');
+        assert.equal(next.textContent, 'Next: Make the slides');
+        assert.equal(next.getAttribute('href'), '/storyboards/7/slides');
+    });
+
+    test('is left out of projects without slides', async () => {
+        const { doc } = await loadBar();
+        assert.equal(stage(doc, 'slides'), null);
+    });
+});
+
 describe('stage bar (issue 331)', () => {
     test('counts checks beside Script and shows Held beside Publish (issue 457)', async () => {
         const { window } = await loadBar();

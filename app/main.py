@@ -47,6 +47,8 @@ from app.api.script_checks import router as script_checks_router
 from app.api.publish_pack import router as publish_pack_router
 from app.api.schedule import feed_router as calendar_feed_router
 from app.api.schedule import router as schedule_router
+from app.api.slides import router as slides_router
+from app.api.slide_styles import router as slide_styles_router
 from app.mcp_server.http import mcp_endpoint
 
 # Configure logging
@@ -152,6 +154,8 @@ app.include_router(script_checks_router, prefix="/api")
 app.include_router(publish_pack_router, prefix="/api")
 app.include_router(schedule_router, prefix="/api")
 app.include_router(calendar_feed_router)
+app.include_router(slides_router, prefix="/api")
+app.include_router(slide_styles_router, prefix="/api")
 
 # MCP server for agents (Issue #80), ahead of the page routes
 mcp_endpoint.attach(app)

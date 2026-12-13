@@ -23,6 +23,9 @@ from app.models.cut_chapter import CutSceneMarker
 from app.models.stage import ProjectStageChange
 from app.models.workflow import WorkflowTemplate, ProjectStep
 from app.models.script_version import ScriptVersion
+from app.models.slide_deck import SlideDeck, SlideDeckVersion, SlideStyle
+
+from app.models.slide_deck import SlideDeck, SlideDeckVersion
 from app.models.sequence_shot_start import SequenceShotStart
 from app.models.script_template import ScriptTemplate
 from app.models.project_user_state import ProjectUserState
@@ -58,6 +61,10 @@ __all__ = [
     "ScheduleTemplate",
     "ChannelProfile",
     "Idea",
+    "SlideDeck",
+    "SlideDeckVersion",
+    "SlideStyle",
+
     "SequenceShotStart",
     "PublishedVideo",
     "VideoStat",

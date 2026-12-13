@@ -35,9 +35,11 @@
             <li><button class="dropdown-item" type="button" id="comments-item" onclick="openSidebarTab('comments')"><i class="bi bi-chat-dots"></i> Comments</button></li>
             <li><a class="dropdown-item" href="" id="teleprompter-link" target="_blank"><i class="bi bi-tv"></i> Teleprompter</a></li>
             <li><a class="dropdown-item" href="" id="documents-link"><i class="bi bi-journal-text"></i> Documents</a></li>
+            <li><a class="dropdown-item" href="" id="slides-link"><i class="bi bi-easel"></i> Slides</a></li>
             <li><hr class="dropdown-divider"></li>
             <li><button class="dropdown-item" type="button" id="script-pdf-item" onclick="openSidebarTab('script')"><i class="bi bi-file-pdf"></i> Script as a PDF</button></li>
             <li><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Export to Final Cut Pro</a></li>
+            <li><button class="dropdown-item" type="button" id="slides-keynote-item" onclick="downloadProjectSlides()"><i class="bi bi-easel"></i> Slides for Keynote</button></li>
             <li><a class="dropdown-item" href="#" onclick="exportJSON()"><i class="bi bi-filetype-json"></i> Export to JSON</a></li>
             <li><a class="dropdown-item" href="#" onclick="exportMarkdown()"><i class="bi bi-markdown"></i> Export the script (.md)</a></li>
             <li><button class="dropdown-item editor-only" type="button" id="import-script-item" data-version="{{ app_version }}" onclick="importScript()"><i class="bi bi-file-earmark-arrow-up"></i> Import a script</button></li>

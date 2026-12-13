@@ -175,6 +175,14 @@ async def edit_page(request: Request, storyboard_id: int):
 async def cuts_page(storyboard_id: int):
     """The old Cuts page (issue #236) is now part of the Edit stage."""
     return RedirectResponse(f"/storyboards/{storyboard_id}/edit", status_code=301)
+@router.get("/storyboards/{storyboard_id}/slides", response_class=HTMLResponse)
+async def slides_page(request: Request, storyboard_id: int):
+    """A project's slides: the slide markdown beside a preview of each slide (issue #445)."""
+    return templates.TemplateResponse(
+        request,
+        "slides.html",
+        {"user": None, "storyboard_id": storyboard_id, "stage_page": "slides"}
+    )
 
 
 @router.get("/review/{token}", response_class=HTMLResponse)
