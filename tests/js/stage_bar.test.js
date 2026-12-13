@@ -20,7 +20,7 @@ function defaultSteps(done = []) {
 
 const PAGES = { 'shoot.html': 'shoot', 'edit.html': 'edit' };
 
-async function loadBar({ template = 'shoot.html', done = [], shots = [0, 6], steps = null, refuse = false } = {}) {
+async function loadBar({ template = 'shoot.html', done = [], shots = [0, 6], steps = null, refuse = false, editLeft = 0 } = {}) {
     const window = await loadPage({
         template,
         context: { storyboard_id: 7, stage_page: PAGES[template] },
@@ -34,7 +34,7 @@ async function loadBar({ template = 'shoot.html', done = [], shots = [0, 6], ste
         assert.equal(endpoint, '/api/storyboards/7/steps');
         return {
             steps: list, done: list.filter(s => s.status === 'done').length, total: list.length,
-            agent_steps_hidden: 0, shots_filmed: shots[0], shots_total: shots[1],
+            agent_steps_hidden: 0, shots_filmed: shots[0], shots_total: shots[1], edit_left: editLeft,
         };
     };
     await window.refreshStageBar();
@@ -97,6 +97,13 @@ describe('stage bar (issue 331)', () => {
         ({ doc } = await loadBar({ done: defaultSteps().map(s => s.key) }));
         assert.equal(doc.getElementById('stage-bar-next').hidden, true);
         assert.ok(stage(doc, 'learn').classList.contains('done'));
+    });
+
+    test('counts what is left in the edit beside Edit (issue 436)', async () => {
+        let { doc } = await loadBar({ editLeft: 3 });
+        assert.equal(stage(doc, 'edit').querySelector('.stage-bar-count').textContent, '3 left');
+        ({ doc } = await loadBar());
+        assert.equal(stage(doc, 'edit').querySelector('.stage-bar-count'), null);
     });
 
     test('the Edit steps point at the Edit page (issue 437)', async () => {

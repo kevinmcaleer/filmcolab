@@ -10,7 +10,7 @@ from typing import Dict, List, Optional
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.models import PublishedVideo, Storyboard, StoryboardCollaborator, User, VideoStat
+from app.models import Cut, PublishedVideo, Storyboard, StoryboardCollaborator, User, VideoStat
 from app.services import youtube
 from app.services.video_stats import milestones
 
@@ -84,9 +84,14 @@ def video_performance(db: Session, user: User) -> List[VideoPerformance]:
     if videos:
         for row in db.query(VideoStat).filter(VideoStat.published_video_id.in_(list(stats))).order_by(VideoStat.day):
             stats[row.published_video_id].append(row)
+    # A final cut's real length (#438) beats the target when YouTube gave none
+    final_lengths = dict(db.query(Cut.storyboard_id, Cut.duration_seconds).filter(
+        Cut.storyboard_id.in_(list(storyboards)), Cut.is_final.is_(True), Cut.duration_seconds.isnot(None)
+    ).all())
     result = []
     for video in videos:
         project = storyboards[video.storyboard_id]
+        final_length = round(final_lengths[project.id]) if final_lengths.get(project.id) else None
         rows = stats[video.id]
         marks = milestones(video, rows)
         result.append(VideoPerformance(
@@ -94,7 +99,7 @@ def video_performance(db: Session, user: User) -> List[VideoPerformance]:
             video_title=video.title, thumbnail_url=video.thumbnail_url,
             url=youtube.watch_url(video.video_id, video.kind),
             video_format=project.video_format, series=project.series, tags=list(project.tags or []),
-            hook_style=project.hook_style, length_seconds=video.duration_seconds or project.target_seconds,
+            hook_style=project.hook_style, length_seconds=video.duration_seconds or final_length or project.target_seconds,
             published_at=video.published_at.isoformat() if video.published_at else None,
             views_7d=marks["7d"].views if marks["7d"] else None,
             views_28d=marks["28d"].views if marks["28d"] else None,

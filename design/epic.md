@@ -2984,6 +2984,80 @@ every one resolved. The output link is the cut's page. `cut_approved` waits for
 #246. The stage bar names them "Next: Edit and upload a cut", "Next: Send the
 cut for review" and "Next: Work through the notes", all pointing at the Edit page.
 
+**Cuts for working alone (#433).** `video_notes.only_me` (migration
+e3b7d9f1a5c2): a member's note to self. `VideoNoteCreate.only_me` is honoured
+on the member route only; replies inherit their thread's flag. `visible_to()`
+filters lists (members see others' notes plus their own private ones, guests
+see none), `can_see()` makes every single-note route 404 for anyone but the
+author, and the FCPXML markers and the Edit page's `open_notes` use the same
+filter. The notes panel shows an "Only me" box when the API has `onlyMe`
+(the members' cut page). The Edit page and cut page carry no client wording;
+"Share for review" stays one action in a cut's menu. The watch-through view is
+the cut page as it is (J/K/L, C); the script pane comes with #434.
+
+**Edit checklist (#436).** `app/services/edit_checklist.py` builds the list:
+open top-level notes on ready cuts that the user can see (`only_me` filter),
+newest cut first, then shot cards with `shot_status == "pickup"` by position.
+`GET /api/storyboards/{id}/edit-checklist` returns `{items, count}`
+(`EditChecklistItem`: kind note/pickup, id, label, detail, url) and the steps
+list adds `edit_left`, which the stage bar shows as "N left" beside Edit. MCP
+tool `get_edit_checklist`. On the Edit page (`#edit-checklist`, hidden when
+empty) owners and editors tick a note (resolve done) or a pickup (card
+`shot_status` filmed); the page reloads the list on visibilitychange. Creator
+list ticks are browser-only, and script to-do markers wait for #403, so
+neither is included.
+
+**Script beside the cut (#434).** `cut_script.js` (`createCutScript`) on the
+members' cut page only (`cut_review.html`; `review.html` has no pane). It reads
+`/api/storyboards/{id}/cards/hierarchy`, so scenes meet chapters by card id
+rather than by heading text; each shot shows `shotThumbnailSvg` and its
+`markdown_content` lines (the `!` and `##` lines become the shot's name).
+`player.on('frame')` highlights the scene from `chapterAt()` and scrolls only
+the pane. Kev chose (card, 2026-12-13) a Notes | Script tab in the side
+column over a panel under the player; `showCutSide()` keeps the choice in
+`filmcolab.cutSide`, and C switches back to Notes. Notes already name their
+scene (#250).
+
+**Mark chapters as you watch (#435).** In `cut_chapters.js`, `startMarking()`
+records the scene order (chapters by start), seeks to 0 and plays; S (or the
+bar's "Start here") calls `markNext()`, which places the next scene at the
+playhead with the existing `PUT /api/cuts/{id}/chapters/{card}` and keeps
+what it replaced, so `undoMark()` (Backspace) puts the old start back or
+resets to the estimate. Esc or Done ends it. No server change. Starting a
+new version from the previous one's chapters waits for #245, and real shot
+times from a Final Cut import wait for #390.
+
+**Final cut against the plan (#438).** `cuts.is_final` (migration
+f4c8e2a6b9d3 after e3b7d9f1a5c2); `services/final_cut.py` `set_final()`
+unmarks any other cut in the project, so there is one final. `PUT
+/api/cuts/{id}/final {final}` (editors; 400 until the cut is ready) and `GET
+/api/storyboards/{id}/final-cut` (anyone on the project; null without a
+final) give `FinalCutReport`: real seconds, target, planned (sum of
+`project_scenes`), and per scene planned against real seconds from
+`cut_chapters` (`placed` false means an estimate). Spoken words are the shot
+cards' `markdown_content` counted as `script_stats.js` does (no `//` lines);
+words over real length is the measured speed, offered when it is within the
+account's 60-300 and at least 5 away from the current one (PUT
+/api/auth/me). `final_cut.js` renders into any `[data-final-cut]`: the Edit
+page's `#edit-final` and the videos dialog's `#videos-final` (Learn). The
+performance dashboard's length is YouTube's, then the final cut's, then the
+target. Offering to mark an approved version waits for #246.
+
+**YouTube chapters from the final cut (#439).** `services/youtube_chapters.py`
+turns `cut_chapters()` of the final cut into `YouTubeChapter`s (start in whole
+seconds, rounded down). Names and left-out scenes live in
+`storyboards.chapter_edits` (JSON by scene card id, migration a6d1f3b8c5e2
+after f4c8e2a6b9d3), so the script is untouched; `PUT
+/api/storyboards/{id}/youtube-chapters/{card} {title?, skip?}` (editors)
+edits them and returns the report. The first kept chapter is forced to 0:00.
+`chapter_problems()` checks three or more chapters, ten seconds each (the
+last runs to the end of the cut) and names kept chapters after the first
+whose start is an estimate. The report (`GET .../final-cut`) carries
+`chapters`, `chapters_text`, `chapter_problems` and `can_edit`;
+`final_cut.js` draws the list, problems, a read-only textarea and Copy. The
+Publish view is the videos dialog, which already shows the final cut block.
+The publish pack (#172) isn't built, so it has nothing to switch over yet.
+
 ## Notes in the script (issue #27, epic #510)
 
 - The sheet's Notes tab edits the script's notes block: a `// Notes` line and

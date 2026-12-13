@@ -4,7 +4,7 @@ const { loadPage, fakeBootstrap } = require('./helpers');
 
 const READY = { id: 7, storyboard_id: 3, title: 'Rough cut', status: 'ready', progress: 100, size_bytes: 10, received_bytes: 10, chunk_size: 4, open_notes: 0 };
 
-async function loadEditPage({ cuts = [], role = 'owner', exportStep = { auto: 'fcpxml_exported', status: 'todo' } } = {}) {
+async function loadEditPage({ cuts = [], role = 'owner', exportStep = { auto: 'fcpxml_exported', status: 'todo' }, checklist = { items: [], count: 0 }, fail = null } = {}) {
     const window = await loadPage({
         template: 'edit.html',
         context: { storyboard_id: 3 },
@@ -17,7 +17,11 @@ async function loadEditPage({ cuts = [], role = 'owner', exportStep = { auto: 'f
     window.bootstrap = fakeBootstrap(window);
     window.showFlashMessage = (message, type) => flashes.push([type, message]);
     window.open = (...args) => opened.push(args);
-    window.apiRequest = async (endpoint) => {
+    const requests = [];
+    window.apiRequest = async (endpoint, options = {}) => {
+        requests.push([options.method || 'GET', endpoint, options.body ? JSON.parse(options.body) : null]);
+        if (fail && endpoint === fail) throw new Error('No.');
+        if (endpoint === '/api/storyboards/3/edit-checklist') return checklist;
         if (endpoint === '/api/storyboards/3') return { id: 3, title: 'Launch film', role };
         if (endpoint === '/api/storyboards/3/cuts') return cuts;
         if (endpoint === '/api/storyboards/3/steps?include_hidden=true') return { steps: exportStep ? [exportStep] : [] };
@@ -25,7 +29,7 @@ async function loadEditPage({ cuts = [], role = 'owner', exportStep = { auto: 'f
     };
     await window.initCutsPage();
     await window.initEditStage();
-    return { window, doc: window.document, flashes, opened };
+    return { window, doc: window.document, flashes, opened, requests, setChecklist: (c) => { checklist = c; } };
 }
 
 const primary = (el) => el.classList.contains('btn-primary');
@@ -114,5 +118,62 @@ describe('the Final Cut Pro download', () => {
     test('downloadName falls back to a plain name', async () => {
         const { window } = await loadEditPage();
         assert.equal(window.downloadName({ headers: { get: () => null } }), 'project_fcpxml.zip');
+    });
+});
+
+const ITEMS = {
+    items: [
+        { kind: 'note', id: 4, label: 'Louder here', detail: 'Rough cut at 1:07 · Sam', url: '/cuts/7' },
+        { kind: 'pickup', id: 9, label: 'Close up', detail: 'Out of focus', url: '/storyboards/3/shoot' },
+    ],
+    count: 2,
+};
+
+describe('the Edit checklist (issue 436)', () => {
+    test('hidden while there is nothing left to do', async () => {
+        const { doc } = await loadEditPage();
+        assert.equal(doc.getElementById('edit-checklist').hidden, true);
+    });
+
+    test('lists notes and pickups, each linking to its place', async () => {
+        const { doc } = await loadEditPage({ checklist: ITEMS });
+        assert.equal(doc.getElementById('edit-checklist').hidden, false);
+        assert.equal(doc.getElementById('edit-checklist-count').textContent, '(2)');
+        const rows = [...doc.querySelectorAll('.edit-checklist-item')];
+        assert.equal(rows.length, 2);
+        assert.equal(rows[0].querySelector('a').getAttribute('href'), '/cuts/7');
+        assert.match(rows[0].querySelector('.edit-checklist-detail').textContent, /Note · Rough cut at 1:07 · Sam/);
+        assert.match(rows[1].querySelector('.edit-checklist-detail').textContent, /Pickup · Out of focus/);
+        assert.equal(rows[0].querySelector('input').getAttribute('aria-label'), 'Mark done: Louder here');
+    });
+
+    test('ticking a note marks it done, and a pickup marks the shot filmed', async () => {
+        const { window, doc, requests, setChecklist } = await loadEditPage({ checklist: ITEMS });
+        setChecklist({ items: [ITEMS.items[1]], count: 1 });
+        await window.tickChecklistItem(ITEMS.items[0], doc.querySelector('.edit-checklist-item input'));
+        assert.ok(requests.some(([m, e, b]) => m === 'POST' && e === '/api/video-notes/4/resolve' && b.resolution === 'done'));
+        assert.equal(doc.querySelectorAll('.edit-checklist-item').length, 1);
+        await window.tickChecklistItem(ITEMS.items[1], doc.querySelector('.edit-checklist-item input'));
+        assert.ok(requests.some(([m, e, b]) => m === 'PUT' && e === '/api/storyboards/3/cards/9' && b.shot_status === 'filmed'));
+    });
+
+    test('a failed tick unticks the box and says so', async () => {
+        const { window, doc, flashes } = await loadEditPage({ checklist: ITEMS, fail: '/api/video-notes/4/resolve' });
+        const box = doc.querySelector('.edit-checklist-item input');
+        box.checked = true;
+        await window.tickChecklistItem(ITEMS.items[0], box);
+        assert.equal(box.checked, false);
+        assert.equal(box.disabled, false);
+        assert.match(flashes[0][1], /^Couldn't tick that off\./);
+    });
+
+    test('a viewer sees the list without tick boxes', async () => {
+        const { doc } = await loadEditPage({ checklist: ITEMS, role: 'viewer' });
+        assert.equal(doc.querySelectorAll('.edit-checklist-item input').length, 0);
+    });
+
+    test('the list goes when it cannot be read', async () => {
+        const { doc } = await loadEditPage({ checklist: ITEMS, fail: '/api/storyboards/3/edit-checklist' });
+        assert.equal(doc.getElementById('edit-checklist').hidden, true);
     });
 });

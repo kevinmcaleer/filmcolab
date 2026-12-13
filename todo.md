@@ -230,8 +230,17 @@
 ## Epic #444: Make Edit a real stage, with the cut at its centre
 - [x] #432 Edit stage page: Final Cut hand-off and cuts in one place
 - [x] #437 Tick Edit steps on their own (cut_approved waits for #246)
-- [ ] #433 Cuts for working alone
-- [ ] #436 Edit checklist
+- [x] #433 Cuts for working alone (notes to self; script pane in #434)
+- [x] #436 Edit checklist (to-do markers wait for #403)
+- [x] #434 Script beside the cut
+- [x] #435 Mark chapters as you watch (versions #245, FCP import #390 later)
+- [x] #438 Mark a cut as final and compare it with the plan (approval offer waits for #246)
+- [x] #439 YouTube chapters from the final cut (publish pack #172 not built yet)
+- [ ] #440, #441, #442, #443
+- [ ] #439, #440, #441, #442, #443
+- [ ] #438, #439, #440, #441, #442, #443
+
+
 - [ ] #434, #435, #438, #439, #440, #441, #442, #443
 ## Epic #56: Card order and positions
 - [x] #59 Card positions are scene-scoped on every write (delete, reorder, insert, move, update)

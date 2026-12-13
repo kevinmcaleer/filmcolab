@@ -50,6 +50,45 @@
     }
 }
 
+/* Everything left to do in the edit (issue #436) */
+.edit-checklist-count {
+    color: var(--fc-color-muted);
+    font-weight: var(--fc-type-ui-weight);
+}
+
+.edit-checklist-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fc-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.edit-checklist-item {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--fc-space-5);
+}
+
+.edit-checklist-item .form-check-input {
+    flex: none;
+    margin-top: var(--fc-space-2);
+}
+
+.edit-checklist-body {
+    min-width: 0;
+}
+
+.edit-checklist-label {
+    display: block;
+}
+
+.edit-checklist-detail {
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
 /* A project's cuts (issue #236): a list of videos with their status */
 .cuts-back {
     margin: 0 0 var(--fc-space-4);
@@ -187,4 +226,15 @@
         grid-row: auto;
         grid-column: 1;
     }
+}
+
+/* The project's final cut (issue #438) */
+.cut-final-badge {
+    display: inline-block;
+    padding: 0 var(--fc-space-3);
+    border-radius: var(--fc-radius-pill);
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-ink);
+    font-size: var(--fc-type-micro-size);
+    font-weight: var(--fc-type-ui-strong-weight);
 }
