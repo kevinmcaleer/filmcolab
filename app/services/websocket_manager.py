@@ -88,7 +88,7 @@ class ConnectionManager:
                 continue
             try:
                 await connection.send_text(message_json)
-                logger.info(f"Message sent successfully")
+                logger.info("Message sent successfully")
             except Exception as e:
                 logger.warning(f"Failed to send message: {e}")
                 disconnected.add(connection)
