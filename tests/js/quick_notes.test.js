@@ -127,3 +127,37 @@ describe('quick notes', () => {
         assert.equal(doc.getElementById('quick-note-count').textContent, '1');
     });
 });
+
+describe('quick notes load when needed', () => {
+    async function page(queued = []) {
+        const window = await loadPage({
+            template: 'shoot.html',
+            context: { storyboard_id: 7, stage_page: 'shoot' },
+            url: 'http://localhost/storyboards/7/shoot',
+            scripts: ['app.js', 'stage_bar.js'],
+            setup: (w) => {
+                w.localStorage.setItem('auth_token', 'test-token');
+                if (queued.length) w.localStorage.setItem('filmcolab.quickNotes', JSON.stringify(queued));
+            },
+        });
+        window.bootstrap = fakeBootstrap(window);
+        window.apiRequest = async () => ({ steps: [], done: 0, total: 0 });
+        window.initQuickNoteButton();
+        return window;
+    }
+    const loaded = (window) => [...window.document.querySelectorAll('script[src]')]
+        .filter(s => s.getAttribute('src').startsWith('/static/js/quick_notes.js')).length;
+
+    test('the page does not fetch the note code until the pencil is pressed', async () => {
+        const window = await page();
+        assert.equal(loaded(window), 0);
+        window.document.getElementById('quick-note-button').click();
+        window.document.getElementById('quick-note-button').click();
+        assert.equal(loaded(window), 1);
+    });
+
+    test('notes still waiting from an offline moment fetch it straight away', async () => {
+        const window = await page([{ text: 'Waiting', target: 'script_notes', client_key: 'k1' }]);
+        assert.equal(loaded(window), 1);
+    });
+});

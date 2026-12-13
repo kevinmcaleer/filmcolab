@@ -253,6 +253,43 @@ function followStageBarLink(event) {
     openProjectPlace(url.hash);
 }
 
+// Quick notes (issue #456) fetch their code when the pencil is first pressed,
+// or straight away when notes typed offline are still waiting to be sent
+const STAGE_BAR_VERSION = new URLSearchParams((document.currentScript?.src || '').split('?')[1] || '').get('v') || '';
+let quickNoteScript = null;
+
+function loadQuickNoteScript() {
+    if (typeof wireQuickNotes === 'function') return Promise.resolve();
+    if (!quickNoteScript) {
+        quickNoteScript = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = `/static/js/quick_notes.js${STAGE_BAR_VERSION ? `?v=${STAGE_BAR_VERSION}` : ''}`;
+            script.onload = () => { wireQuickNotes(); resolve(); };
+            script.onerror = () => { quickNoteScript = null; reject(new Error('not loaded')); };
+            document.body.appendChild(script);
+        });
+    }
+    return quickNoteScript;
+}
+
+async function openQuickNote() {
+    try {
+        await loadQuickNoteScript();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('quickNoteModal')).show();
+    } catch (error) {
+        showFlashMessage('Couldn\'t open quick notes. Check your connection and try again.', 'danger');
+    }
+}
+
+function initQuickNoteButton() {
+    const button = document.getElementById('quick-note-button');
+    if (!button || !document.getElementById('quickNoteModal')) return;
+    button.addEventListener('click', openQuickNote);
+    let waiting = false;
+    try { waiting = JSON.parse(localStorage.getItem('filmcolab.quickNotes') || '[]').length > 0; } catch (e) { /* private mode */ }
+    if (waiting) loadQuickNoteScript().catch(() => {});
+}
+
 function initStageBar() {
     const bar = document.getElementById('stage-bar');
     if (!bar) return;
@@ -267,6 +304,7 @@ function initStageBar() {
             document.getElementById('stage-bar-chip')?.focus();
         }
     });
+    initQuickNoteButton();
     refreshStageBar();
     // Steps tick on other pages (the teleprompter, the shoot list on a phone)
     document.addEventListener('visibilitychange', () => {

@@ -336,7 +336,9 @@ The pencil button beside the stages, on every page of a project and on the
 phone shoot list, takes a quick note (issue #456): type it, press Enter. It
 goes to the project's Script notes or Build log document, so the pipeline's
 agents read it there with ``read_document``. With no signal the note waits
-on the phone and is sent when the connection comes back. Each note can then
+on the phone and is sent when the connection comes back. The note box's code
+is fetched the first time the pencil is pressed, to keep project pages light,
+so open it once with a connection before heading somewhere without one. Each note can then
 go into the script as a to-do (``[TODO ...]``) in a section or a
 ``// Note:`` on a shot, or be ticked as done; script notes not yet dealt with
 are counted beside Script in the stage bar.
