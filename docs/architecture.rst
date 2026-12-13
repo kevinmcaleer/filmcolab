@@ -131,6 +131,7 @@ version 0. Personal API tokens are separate and are revoked one by one.
 
 uvicorn logs WebSocket URLs, which can carry ``?token=``;
 ``app/services/log_redaction.py`` blanks the value in its logs.
+
 Storyboard access
 ~~~~~~~~~~~~~~~~~
 
