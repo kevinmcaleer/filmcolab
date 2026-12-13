@@ -231,7 +231,8 @@
 - [x] #434 Script beside the cut
 - [x] #435 Mark chapters as you watch (versions #245, FCP import #390 later)
 - [x] #438 Mark a cut as final and compare it with the plan (approval offer waits for #246)
-- [ ] #439, #440, #441, #442, #443
+- [x] #439 YouTube chapters from the final cut (publish pack #172 not built yet)
+- [ ] #440, #441, #442, #443
 
 ## Epic #510: Loose ends from 2025
 - [x] #27 Notes tab kept in the script as `// Notes` lines

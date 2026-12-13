@@ -108,6 +108,129 @@ function renderFinalCut(container, report) {
     }
     const offer = speedOffer(report);
     if (offer) body.append(offer);
+    if (report.chapters && report.chapters.length) body.append(chaptersBlock(report));
+}
+
+// YouTube chapters from the final cut (issue #439): "0:00 Intro" etc.
+function chapterTimestamp(seconds) {
+    const total = Math.max(0, Math.floor(seconds));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const secs = String(total % 60).padStart(2, '0');
+    return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${secs}` : `${minutes}:${secs}`;
+}
+
+let chapterBlockCount = 0;
+
+function chapterRow(chapter, canEdit, first) {
+    const row = document.createElement('li');
+    row.className = 'final-cut-chapter';
+    row.classList.toggle('is-skipped', chapter.skip);
+    row.dataset.cardId = chapter.card_id;
+    const id = `final-chapter-${++chapterBlockCount}`;
+    const time = document.createElement('span');
+    time.className = 'final-cut-chapter-time';
+    time.textContent = chapter.skip ? '' : chapterTimestamp(first ? 0 : chapter.start_seconds);
+    if (canEdit) {
+        const include = document.createElement('input');
+        include.type = 'checkbox';
+        include.className = 'form-check-input';
+        include.checked = !chapter.skip;
+        include.setAttribute('aria-label', `Include ${chapter.scene_title}`);
+        include.addEventListener('change', () => editYouTubeChapter(chapter.card_id, { skip: !include.checked }));
+        const name = document.createElement('input');
+        name.type = 'text';
+        name.className = 'form-control';
+        name.id = id;
+        name.value = chapter.title;
+        name.placeholder = chapter.scene_title;
+        name.maxLength = 100;
+        name.setAttribute('aria-label', `Chapter name for ${chapter.scene_title}`);
+        name.addEventListener('change', () => editYouTubeChapter(chapter.card_id, { title: name.value }));
+        name.addEventListener('keydown', (event) => { if (event.key === 'Enter') name.blur(); });
+        row.append(include, time, name);
+    } else {
+        const name = document.createElement('span');
+        name.className = 'final-cut-chapter-name';
+        name.textContent = chapter.title;
+        row.append(time, name);
+    }
+    if (!chapter.placed && !chapter.skip && !first) {
+        const chip = document.createElement('span');
+        chip.className = 'final-cut-estimated-chip';
+        chip.textContent = 'Estimated';
+        row.append(chip);
+    }
+    return row;
+}
+
+function chaptersBlock(report) {
+    const block = document.createElement('div');
+    block.className = 'final-cut-chapters';
+    const titleId = `final-chapters-title-${++chapterBlockCount}`;
+    block.innerHTML = `<div class="final-cut-subtitle" id="${titleId}">YouTube chapters</div>`;
+    const list = document.createElement('ul');
+    list.className = 'final-cut-chapter-list';
+    list.setAttribute('aria-labelledby', titleId);
+    const firstKept = report.chapters.find(chapter => !chapter.skip);
+    list.append(...report.chapters.map(chapter => chapterRow(chapter, report.can_edit, chapter === firstKept)));
+    block.append(list);
+    if (report.chapter_problems.length) {
+        const problems = document.createElement('ul');
+        problems.className = 'final-cut-problems';
+        problems.setAttribute('role', 'status');
+        problems.append(...report.chapter_problems.map(text => {
+            const item = document.createElement('li');
+            item.textContent = text;
+            return item;
+        }));
+        block.append(problems);
+    }
+    const textId = `final-chapters-text-${chapterBlockCount}`;
+    const label = document.createElement('label');
+    label.className = 'visually-hidden';
+    label.htmlFor = textId;
+    label.textContent = 'Chapters for the video description';
+    const text = document.createElement('textarea');
+    text.className = 'form-control final-cut-chapters-text';
+    text.id = textId;
+    text.readOnly = true;
+    text.rows = Math.max(2, report.chapters_text.split('\n').length);
+    text.value = report.chapters_text;
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'btn btn-light';
+    copy.innerHTML = '<i class="bi bi-clipboard" aria-hidden="true"></i> Copy chapters';
+    copy.addEventListener('click', () => copyChapters(report));
+    block.append(label, text, copy);
+    return block;
+}
+
+function renderAllFinalCuts() {
+    document.querySelectorAll('[data-final-cut]').forEach(container => renderFinalCut(container, finalCutReport));
+}
+
+async function editYouTubeChapter(cardId, change) {
+    try {
+        finalCutReport = await apiRequest(`/api/storyboards/${finalCutProjectId}/youtube-chapters/${cardId}`, {
+            method: 'PUT', body: JSON.stringify(change),
+        });
+        renderAllFinalCuts();
+    } catch (error) {
+        if (typeof showFlashMessage === 'function') showFlashMessage(`Couldn't change the chapter. ${error.message}`, 'danger');
+    }
+}
+
+async function copyChapters(report) {
+    try {
+        await navigator.clipboard.writeText(report.chapters_text);
+        const message = report.chapter_problems.length
+            ? 'Chapters copied. Fix the problems listed first, or YouTube may not show them.'
+            : 'Chapters copied. Paste them into the video description.';
+        if (typeof showFlashMessage === 'function') showFlashMessage(message, report.chapter_problems.length ? 'warning' : 'success');
+    } catch (error) {
+        if (typeof showFlashMessage === 'function') showFlashMessage("Couldn't copy. Select the chapters and copy them yourself.", 'danger');
+    }
 }
 
 async function loadFinalCut(projectId = finalCutProjectId) {
@@ -118,7 +241,7 @@ async function loadFinalCut(projectId = finalCutProjectId) {
     } catch (error) {
         finalCutReport = null;
     }
-    document.querySelectorAll('[data-final-cut]').forEach(container => renderFinalCut(container, finalCutReport));
+    renderAllFinalCuts();
     return finalCutReport;
 }
 

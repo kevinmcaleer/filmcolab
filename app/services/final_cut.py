@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Card, CardType, Cut, CutStatus, Storyboard
 from app.services.cut_chapters import cut_chapters, project_scenes
+from app.services.youtube_chapters import YouTubeChapter, youtube_chapters
 
 # The speeds the account page accepts (UserUpdate.words_per_minute)
 MIN_WORDS_PER_MINUTE = 60
@@ -47,6 +48,11 @@ class FinalCutReport:
     suggest_words_per_minute: Optional[int]
     all_placed: bool
     sections: List[SectionLength] = field(default_factory=list)
+    # YouTube chapters from the cut (#439)
+    chapters: List[YouTubeChapter] = field(default_factory=list)
+    chapters_text: str = ""
+    chapter_problems: List[str] = field(default_factory=list)
+    can_edit: bool = False
 
 
 def final_cut(db: Session, storyboard_id: int) -> Optional[Cut]:
@@ -105,7 +111,8 @@ def suggested_speed(measured: Optional[int], current: int) -> Optional[int]:
     return measured if abs(measured - current) >= WORDS_PER_MINUTE_MARGIN else None
 
 
-def final_cut_report(db: Session, storyboard: Storyboard, words_per_minute: int) -> Optional[FinalCutReport]:
+def final_cut_report(db: Session, storyboard: Storyboard, words_per_minute: int,
+                     can_edit: bool = False) -> Optional[FinalCutReport]:
     """Planned against real length for the project's final cut, or None when no cut is final."""
     cut = final_cut(db, storyboard.id)
     if cut is None:
@@ -126,6 +133,7 @@ def final_cut_report(db: Session, storyboard: Storyboard, words_per_minute: int)
     real = round(cut_seconds(cut), 2)
     words = spoken_words(db, storyboard.id)
     measured = round(words * 60 / real) if words and real else None
+    chapters = youtube_chapters(db, storyboard, cut)
     return FinalCutReport(
         cut_id=cut.id,
         title=cut.title,
@@ -138,6 +146,10 @@ def final_cut_report(db: Session, storyboard: Storyboard, words_per_minute: int)
         suggest_words_per_minute=suggested_speed(measured, words_per_minute),
         all_placed=bool(sections) and all(section.placed for section in sections),
         sections=sections,
+        chapters=chapters.chapters,
+        chapters_text=chapters.text,
+        chapter_problems=chapters.problems,
+        can_edit=can_edit,
     )
 
 

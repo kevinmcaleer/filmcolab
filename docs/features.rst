@@ -894,6 +894,17 @@ a button offers to take the measured speed. The same summary shows in the
 project's published videos (the stage bar's Learn), and the performance
 dashboard uses the final cut's length when YouTube has not given one.
 
+**YouTube chapters.** Under the final cut's figures, **YouTube chapters**
+lists each scene at the time it starts in the final cut (issue #439), ready
+for **Copy chapters** and pasting into the video description. Owners and
+editors can give a chapter its own name or untick it to leave it out; the
+script keeps its scene names. The first chapter always starts at 0:00, so
+leaving out the opening scene folds it into the next chapter. FilmColab
+checks YouTube's rules (at least three chapters, each at least ten seconds)
+and says what to fix, and a scene whose start you have not marked on the cut
+says Estimated so a guessed time isn't published by mistake. The same list
+shows in the project's published videos.
+
 **The script beside the cut.** On a cut's page, **Script** beside **Notes**
 shows the project's scenes with each shot's storyboard picture and its lines
 (issue #434). As the cut plays, the scene under the playhead is highlighted
