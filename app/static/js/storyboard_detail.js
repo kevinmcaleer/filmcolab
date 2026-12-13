@@ -4350,3 +4350,16 @@ function deleteComment(commentId) {
         },
     });
 }
+
+// Slides for Keynote in the tools menu (issue 448): the download code is only
+// fetched when asked for, so the project page loads no more than before
+const SLIDES_SCRIPT_VERSION = new URLSearchParams((document.currentScript?.src || '').split('?')[1] || '').get('v') || '';
+
+function downloadProjectSlides() {
+    if (typeof downloadSlidesKeynote === 'function') return downloadSlidesKeynote(storyboardId);
+    const script = document.createElement('script');
+    script.src = `/static/js/slides_download.js${SLIDES_SCRIPT_VERSION ? `?v=${SLIDES_SCRIPT_VERSION}` : ''}`;
+    script.onload = () => downloadSlidesKeynote(storyboardId);
+    script.onerror = () => showFlashMessage('Couldn\'t download the slides. Check your connection and try again.', 'danger');
+    document.body.appendChild(script);
+}
