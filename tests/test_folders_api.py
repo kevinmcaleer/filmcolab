@@ -139,3 +139,55 @@ class TestMoveProject:
         listed = client.get("/api/storyboards", headers=premium_auth_headers).json()["storyboards"]
         assert [(s["title"], s["folder_id"]) for s in listed] == [("Robot build", None)]
         assert move(client, premium_auth_headers, board.id, None).status_code == status.HTTP_403_FORBIDDEN
+
+
+class TestNewProjectInAFolder:
+    """A project can start inside one of your own folders (issue #474)."""
+
+    def test_a_new_project_starts_in_the_folder_given(self, client, auth_headers):
+        folder = client.post("/api/folders", json={"name": "Rover"}, headers=auth_headers).json()
+        created = client.post("/api/storyboards", json={"title": "Rover part 4", "folder_id": folder["id"]},
+                              headers=auth_headers)
+        assert created.status_code == 201
+        assert created.json()["folder_id"] == folder["id"]
+
+    def test_not_in_someone_elses_folder(self, client, auth_headers, premium_auth_headers):
+        theirs = client.post("/api/folders", json={"name": "Theirs"}, headers=premium_auth_headers).json()
+        created = client.post("/api/storyboards", json={"title": "Sneaky", "folder_id": theirs["id"]},
+                              headers=auth_headers)
+        assert created.status_code == 404
+
+
+class TestOrderFolders:
+    """Reordering by dragging: one parent's folders in the order given (issue #481)."""
+
+    def order(self, client, headers, ids, parent=None):
+        return client.put("/api/folders/order", headers=headers, json={"parent_folder_id": parent, "folder_ids": ids})
+
+    def test_the_order_given_is_the_order_listed(self, client, auth_headers):
+        a, b, c = (create(client, auth_headers, name) for name in "ABC")
+        response = self.order(client, auth_headers, [c["id"], a["id"], b["id"]])
+        assert [f["name"] for f in response.json()["folders"]] == ["C", "A", "B"]
+        assert folder_names(client, auth_headers) == ["C", "A", "B"]
+
+    def test_a_folder_from_elsewhere_moves_in(self, client, db, auth_headers, board):
+        series = create(client, auth_headers, "Rover")
+        season = create(client, auth_headers, "Season 1", parent=series["id"])
+        other = create(client, auth_headers, "Extras")
+        move(client, auth_headers, board.id, other["id"])
+        self.order(client, auth_headers, [other["id"], season["id"]], parent=series["id"])
+        rows = {f["name"]: f for f in client.get("/api/folders", headers=auth_headers).json()["folders"]}
+        assert rows["Extras"]["parent_folder_id"] == series["id"]
+        assert (rows["Extras"]["position"], rows["Season 1"]["position"]) == (0, 1)
+        db.refresh(board)
+        assert board.series == "Rover", "its projects joined the series"
+
+    def test_not_into_itself(self, client, auth_headers):
+        a = create(client, auth_headers, "A")
+        inside = create(client, auth_headers, "Inside", parent=a["id"])
+        response = self.order(client, auth_headers, [a["id"]], parent=inside["id"])
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_not_someone_elses(self, client, auth_headers, premium_auth_headers):
+        theirs = create(client, premium_auth_headers, "Theirs")
+        assert self.order(client, auth_headers, [theirs["id"]]).status_code == status.HTTP_404_NOT_FOUND

@@ -22,5 +22,13 @@ function setupGalleryThumbnails() {
         + `<figcaption><span class="gallery-thumb-name">${item.name}</span> <span class="gallery-thumb-slot">${slotNames[item.slot]}</span></figcaption></figure>`).join('');
 }
 
+// The project tile's cover, drawn from a shot as the projects page does
+function setupGalleryCover() {
+    const cover = document.getElementById('gallery-project-cover');
+    if (!cover || typeof shotThumbnailSvg !== 'function') return;
+    cover.innerHTML = shotThumbnailSvg({ id: 1, camera_direction: 'B-ROLL', markdown_content: 'The robot arm and its servo.' }, { title: false });
+}
+
 document.addEventListener('DOMContentLoaded', setupGallery);
+document.addEventListener('DOMContentLoaded', setupGalleryCover);
 document.addEventListener('DOMContentLoaded', setupGalleryThumbnails);

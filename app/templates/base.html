@@ -51,6 +51,12 @@
             {% block stage_bar %}{% endblock %}
             {% block bar_tools %}{% endblock %}
             <ul class="navbar-nav ms-auto app-bar-account">
+                <!-- Quick switcher (issue #476): any project from any page; B opens it too -->
+                <li class="nav-item" id="nav-switcher" hidden>
+                    <button type="button" class="nav-link" id="quick-switcher-button" title="Switch project (B)" aria-label="Switch project">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                    </button>
+                </li>
                 <!-- Signed-in account menu (shown by app.js) -->
                 <li class="nav-item dropdown" id="nav-user-menu" hidden>
                     <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu">
@@ -107,6 +113,7 @@
     <script src="{{ url_for('static', path='/js/app.js') }}?v={{ app_version }}"></script>
     <script src="{{ url_for('static', path='/js/dialogs.js') }}?v={{ app_version }}"></script>
     <script src="{{ url_for('static', path='/js/whats_new.js') }}?v={{ app_version }}"></script>
+    <script src="{{ url_for('static', path='/js/quick_switcher.js') }}?v={{ app_version }}"></script>
     
     {% block extra_js %}{% endblock %}
 </body>

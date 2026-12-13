@@ -17,14 +17,17 @@ from app.services.workflow_steps import FINISHED_STATUSES, ensure_project_steps,
 from app.api.storyboard_schemas import (
     StoryboardCreate, StoryboardUpdate, StoryboardResponse,
     StoryboardListResponse,
-    PlanLimits, TileVideo, VIDEO_ATTRIBUTES, StageChange, StageHistoryResponse
+    PlanLimits, TileVideo, CoverShot, PinChange, ProjectOrder, VIDEO_ATTRIBUTES, StageChange, StageHistoryResponse
 )
 from app.api.dependencies import get_current_user
 from app.api.folders import get_user_folder
+from app.services.project_series import file_project, next_position, order_projects, series_name
 from config.settings import settings
 
 from app.services.script_store import with_script_title
 from app.services.shot_status import nothing_to_film
+from app.services.project_user_states import add_user_states, last_opened, mark_opened, set_pinned
+from app.services.project_covers import cover_candidates, cover_shots_for, shots_in_script_order
 from app.services.script_templates import find_template, script_for_project
 logger = logging.getLogger(__name__)
 
@@ -170,8 +173,18 @@ def add_tile_summaries(responses: List[StoryboardResponse], db: Session) -> None
             scenes[("loose", card.id)] = 1
     for response in responses:
         response.scene_shots = list(scene_shots[response.id].values())
+    add_cover_shots(by_id, cards, db)
     add_main_videos(by_id, db)
     add_step_progress(by_id, db)
+
+
+def add_cover_shots(by_id: dict, cards: list, db: Session) -> None:
+    """The shots each tile can draw its cover from (issue #479), in one query."""
+    in_order = shots_in_script_order(cards)
+    wanted = {storyboard_id: cover_candidates(in_order.get(storyboard_id, []), response.cover_card_id)
+              for storyboard_id, response in by_id.items()}
+    for storyboard_id, shots in cover_shots_for(wanted, db).items():
+        by_id[storyboard_id].cover_shots = [CoverShot(**shot) for shot in shots]
 
 
 def add_step_progress(by_id: dict, db: Session) -> None:
@@ -286,9 +299,16 @@ async def create_storyboard(
             if field not in storyboard_data.model_fields_set and template.get(field) is not None:
                 attributes[field] = template[field]
 
+    if storyboard_data.folder_id is not None:
+        folder = get_user_folder(storyboard_data.folder_id, current_user, db)
+        # A project started in a series belongs to it (issue #480)
+        attributes["series"] = series_name(folder) or attributes.get("series")
+        attributes["series_position"] = next_position(folder.id, db)  # a new episode goes last
+
     # Create storyboard
     storyboard = Storyboard(
         user_id=current_user.id,
+        folder_id=storyboard_data.folder_id,
         title=storyboard_data.title,
         description=storyboard_data.description,
         notes=storyboard_data.notes,
@@ -360,11 +380,9 @@ async def list_storyboards(
     # Get total count
     total = all_storyboards.count()
 
-    # Paginate and sort by last_accessed_at (most recent first)
+    # Most recently opened by this person first (issue #478)
     offset = (page - 1) * page_size
-    storyboards = all_storyboards.order_by(
-        Storyboard.last_accessed_at.desc().nullslast()
-    ).offset(offset).limit(page_size).all()
+    storyboards = last_opened(all_storyboards, current_user).offset(offset).limit(page_size).all()
 
     # Get plan limits
     account = db.query(Account).filter(Account.user_id == current_user.id).first()
@@ -397,6 +415,7 @@ async def list_storyboards(
     roles = list_roles(storyboards, current_user, db)
     responses = [with_role(sb, roles.get(sb.id)) for sb in storyboards]
     add_tile_summaries(responses, db)
+    add_user_states(responses, current_user, db)
     return {
         "storyboards": responses,
         "total": total,
@@ -429,8 +448,8 @@ async def get_storyboard(
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
 
     if not peek:
-        # Opening it moves it to the top of the projects page
-        storyboard.last_accessed_at = func.now()
+        # Opening it moves it to the top of this person's projects page (issue #478)
+        mark_opened(storyboard, current_user, db)
         db.commit()
         db.refresh(storyboard)
 
@@ -439,6 +458,36 @@ async def get_storyboard(
         StoryboardCollaborator.storyboard_id == storyboard.id
     ).first() is not None
     return response
+
+
+def cover_shot_of(storyboard: Storyboard, card_id: Optional[int], db: Session) -> Optional[int]:
+    """The id of one of the project's own shots to use as its cover; None is automatic."""
+    if card_id is None:
+        return None
+    shot = db.query(Card.id).filter(
+        Card.id == card_id, Card.storyboard_id == storyboard.id, Card.card_type == CardType.SHOT
+    ).first()
+    if not shot:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="That shot is not in this project")
+    return card_id
+
+
+@router.put("/order", status_code=status.HTTP_204_NO_CONTENT)
+async def order_storyboards(
+    order: ProjectOrder,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Put one folder's projects in episode order (issue #482). A project of
+    yours listed that was elsewhere is filed in the folder, so a drop on a
+    shelf is one request."""
+    folder = get_user_folder(order.folder_id, current_user, db) if order.folder_id is not None else None
+    owned = {sb.id: sb for sb in db.query(Storyboard).filter(
+        Storyboard.user_id == current_user.id, Storyboard.id.in_(order.storyboard_ids))}
+    if len(owned) != len(set(order.storyboard_ids)):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Storyboard not found")
+    order_projects([owned[sb_id] for sb_id in dict.fromkeys(order.storyboard_ids)], folder)
+    db.commit()
 
 
 @router.put("/{storyboard_id}", response_model=StoryboardResponse)
@@ -468,13 +517,19 @@ async def update_storyboard(
     if storyboard_update.is_public is not None:
         storyboard.is_public = storyboard_update.is_public
     if "folder_id" in storyboard_update.model_fields_set:
+        folder = None
         if storyboard_update.folder_id is not None:
-            get_user_folder(storyboard_update.folder_id, current_user, db)
-        storyboard.folder_id = storyboard_update.folder_id
+            folder = get_user_folder(storyboard_update.folder_id, current_user, db)
+        if storyboard.user_id == current_user.id:  # folders belong to the owner
+            file_project(storyboard, folder)
+    if "cover_card_id" in storyboard_update.model_fields_set:
+        storyboard.cover_card_id = cover_shot_of(storyboard, storyboard_update.cover_card_id, db)
     for field in VIDEO_ATTRIBUTES:
         if field in storyboard_update.model_fields_set:
             setattr(storyboard, field, getattr(storyboard_update, field))
-    
+    # In a series the Series field is the series' name, whatever was typed (issue #480)
+    storyboard.series = series_name(storyboard.folder) or storyboard.series
+
     db.commit()
     db.refresh(storyboard)
     
@@ -516,6 +571,23 @@ async def stage_history(
         ProjectStageChange.storyboard_id == storyboard_id
     ).order_by(ProjectStageChange.changed_at, ProjectStageChange.id).all()
     return {"changes": changes}
+
+
+@router.put("/{storyboard_id}/pin", response_model=StoryboardResponse)
+async def pin_storyboard(
+    storyboard_id: int,
+    change: PinChange,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Pin or unpin a project on your own projects page. Anyone who can open it can pin it."""
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+    state = set_pinned(storyboard, current_user, change.pinned, db)
+    db.commit()
+    response = with_role(storyboard, get_storyboard_role(storyboard, current_user, db))
+    response.pinned = state.pinned_at is not None
+    response.opened_at = state.last_opened_at
+    return response
 
 
 @router.post("/{storyboard_id}/archive", response_model=StoryboardResponse)

@@ -21,7 +21,7 @@ async function loadChooser(storyboards = [OWNED, SHARED]) {
     const window = await loadPage({
         template: 'storyboards.html',
         url: 'http://localhost/storyboards',
-        scripts: ['app.js', 'project_actions.js', 'project_folders.js', 'storyboards.js'],
+        scripts: ['app.js', 'dialogs.js', 'shot_kinds.js', 'shot_thumbnails.js', 'project_actions.js', 'project_folders.js', 'project_covers.js', 'storyboards.js'],
         stubs: { bootstrap },
         setup: (w) => w.localStorage.setItem('auth_token', 'test-token'),
     });
@@ -99,17 +99,55 @@ describe('project chooser', () => {
         assert.deepEqual(bootstrap.events, [['show', 'editProjectModal']]);
     });
 
-    test('Delete asks in a modal naming the project, then refreshes the list', async () => {
+    test('Delete takes the tile away at once and offers Undo; nothing is deleted until the toast ends (#473)', async () => {
         const { window, doc, requests, bootstrap } = await loadChooser();
-        window.deleteStoryboardConfirm(1);
-        assert.equal(doc.getElementById('delete-project-name').textContent, 'Robot build');
-        assert.deepEqual(bootstrap.events, [['show', 'deleteProjectModal']]);
-        assert.ok(!requests.some(([method]) => method === 'DELETE'), 'nothing deleted before confirming');
-
-        await doc.getElementById('delete-project-confirm').onclick();
-        assert.ok(requests.some(([method, endpoint]) => method === 'DELETE' && endpoint === '/api/storyboards/1'));
+        window.deleteProjectFromTile(1);
         assert.equal(card(doc, 1), null);
         assert.ok(card(doc, 2));
+        assert.deepEqual(bootstrap.events, [], 'no dialog');
+        assert.match(doc.querySelector('.undo-toast').textContent, /Deleted "Robot build"/);
+        assert.ok(!requests.some(([method]) => method === 'DELETE'), 'nothing deleted yet');
+
+        await window.finishPendingUndoToasts();
+        assert.ok(requests.some(([method, endpoint]) => method === 'DELETE' && endpoint === '/api/storyboards/1'));
+        assert.equal(card(doc, 1), null);
+        assert.equal(requests.filter(([method, endpoint]) => method === 'GET' && endpoint.startsWith('/api/storyboards')).length, 1, 'the list is not reloaded');
+    });
+
+    test('Undo puts a deleted tile back where it was and deletes nothing', async () => {
+        const { window, doc, requests } = await loadChooser();
+        window.deleteProjectFromTile(1);
+        doc.querySelector('.undo-toast-action').click();
+        assert.deepEqual([...doc.querySelectorAll('.storyboard-card')].map(c => c.dataset.storyboardId), ['1', '2']);
+        await window.finishPendingUndoToasts();
+        assert.ok(!requests.some(([method]) => method === 'DELETE'));
+    });
+
+    test('a delete the server refuses puts the tile back and says so', async () => {
+        const { window, doc } = await loadChooser();
+        const flashes = [];
+        window.showFlashMessage = (message) => flashes.push(message);
+        const api = window.apiRequest;
+        window.apiRequest = async (endpoint, options = {}) => {
+            if (options.method === 'DELETE') throw new Error('Only the owner can do that');
+            return api(endpoint, options);
+        };
+        window.deleteProjectFromTile(1);
+        await window.finishPendingUndoToasts();
+        assert.ok(card(doc, 1));
+        assert.equal(flashes[0], 'Couldn\'t delete "Robot build". Only the owner can do that');
+    });
+
+    test('deleting a project frees a place on the plan at once', async () => {
+        const { window, doc } = await loadChooser();
+        window.showProjects({
+            storyboards: [{ ...OWNED }], folders: [],
+            plan: { account_type: 'free', storyboard_limit: 1, storyboard_count: 1, can_create: false },
+        });
+        window.deleteProjectFromTile(1);
+        assert.equal(doc.getElementById('plan-count').textContent, '0 of 1 on the Free plan');
+        doc.querySelector('.undo-toast-action').click();
+        assert.equal(doc.getElementById('plan-count').textContent, '1 of 1 on the Free plan');
     });
 
     test('project titles are escaped in the card actions', async () => {
@@ -145,7 +183,7 @@ describe('project tiles', () => {
         const { doc } = await loadChooser([FULL]);
         assert.equal(card(doc, 1).querySelector('.project-tile-name').getAttribute('href'), '/storyboards/1');
         const labels = [...card(doc, 1).querySelectorAll('.dropdown-item')].map(b => b.textContent.trim());
-        assert.deepEqual(labels, ['Edit details', 'Move to folder', 'Archive', 'Delete']);
+        assert.deepEqual(labels, ['Pin to Home', 'Edit details', 'Move to series or folder', 'Archive', 'Delete']);
         assert.equal(card(doc, 1).querySelector('.project-menu-button').getAttribute('aria-label'), 'More for Robot build');
     });
 
@@ -154,7 +192,7 @@ describe('project tiles', () => {
         const { doc } = await loadChooser([{ ...FULL, main_video: video }, { ...OWNED, id: 5, title: 'New' }]);
         const link = card(doc, 1).querySelector('.project-tile-video');
         assert.equal(link.getAttribute('href'), video.url);
-        assert.equal(link.querySelector('img').getAttribute('src'), video.thumbnail_url);
+        assert.equal(card(doc, 1).querySelector('.project-cover img').getAttribute('src'), video.thumbnail_url, 'its thumbnail is the cover (#479)');
         assert.match(link.textContent, /Robot arm build/);
         assert.equal(card(doc, 5).querySelector('.project-tile-video'), null);
     });
@@ -218,25 +256,59 @@ describe('video attributes', () => {
         assert.match(tile.textContent, /8m 0s planned, publish by Dec 20, 2026/);
     });
 
-    test('filters offer only what is used and narrow the tiles', async () => {
+    test('typing in Find narrows the tiles by name, series, tag or format (issue #483)', async () => {
         const { window, doc } = await loadChooser([PICO, ARDUINO, SHARED]);
-        assert.equal(doc.getElementById('project-filters').hidden, false);
-        const options = (id) => [...doc.getElementById(id).options].map(o => o.textContent);
-        assert.deepEqual(options('filter-format'), ['All formats', 'Review', 'Tutorial']);
-        assert.deepEqual(options('filter-tag'), ['All tags', 'micropython', 'robots']);
-
-        window.setProjectFilter('tag', 'robots');
-        assert.ok(card(doc, 1) && card(doc, 3));
-        assert.equal(card(doc, 2), null);
-        window.setProjectFilter('format', 'review');
-        assert.equal(card(doc, 1), null);
-        window.setProjectFilter('series', 'Pico');
+        const shown = () => [...doc.querySelectorAll('.storyboard-card')].map(c => Number(c.dataset.storyboardId)).sort();
+        const find = doc.getElementById('project-find');
+        const type = (text) => {
+            find.value = text;
+            find.dispatchEvent(new window.Event('input', { bubbles: true }));
+        };
+        type('robots');
+        assert.deepEqual(shown(), [1, 3], 'by tag');
+        assert.equal(doc.getElementById('folder-heading').textContent, '2 projects found');
+        type('TUTORIAL');
+        assert.deepEqual(shown(), [1], 'by format, whatever the capitals');
+        type('pico');
+        assert.deepEqual(shown(), [1], 'by series');
+        type('kev');
+        assert.deepEqual(shown(), [2], 'by name, shared projects too');
+        type('robots tutorial');
+        assert.deepEqual(shown(), [1], 'every word has to match');
+        type('#micropython');
+        assert.deepEqual(shown(), [1]);
+        type('nothing like this');
         assert.equal(doc.getElementById('filter-empty').hidden, false);
+        assert.equal(doc.getElementById('folder-heading').textContent, 'No projects found');
+        find.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
+        assert.equal(find.value, '');
+        assert.deepEqual(shown(), [1, 2, 3], 'Esc clears');
     });
 
-    test('filters stay hidden while no project has attributes', async () => {
-        const { doc } = await loadChooser();
-        assert.equal(doc.getElementById('project-filters').hidden, true);
+    test('keys: / finds, arrows move between tiles, P pins the one in focus', async () => {
+        const { window, doc, requests } = await loadChooser([PICO, ARDUINO]);
+        const press = (key, target = doc.body) => target.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        const focused = () => Number(doc.activeElement.closest('.storyboard-card')?.dataset.storyboardId);
+        press('/');
+        assert.equal(doc.activeElement, doc.getElementById('project-find'));
+        press('ArrowDown', doc.getElementById('project-find'));
+        assert.equal(focused(), 1, 'down from the field goes to the first tile');
+        press('ArrowRight', doc.activeElement);
+        assert.equal(focused(), 3);
+        press('ArrowLeft', doc.activeElement);
+        assert.equal(focused(), 1);
+        press('p', doc.activeElement);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.ok(requests.some(([method, endpoint]) => method === 'PUT' && endpoint === '/api/storyboards/1/pin'));
+        assert.equal(focused(), 1, 'focus stays on the tile');
+    });
+
+    test('typing a letter in the field is not a key', async () => {
+        const { window, doc } = await loadChooser([PICO]);
+        const find = doc.getElementById('project-find');
+        find.focus();
+        find.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'n', bubbles: true }));
+        assert.equal(doc.getElementById('create-storyboard-form').hidden, true);
     });
 
     test('the series field suggests series already in use', async () => {
@@ -271,7 +343,7 @@ describe('plan count and limit', () => {
         assert.equal(notice.hidden, true);
         const open = new window.MouseEvent('click', { bubbles: true, cancelable: true });
         button.dispatchEvent(open);
-        assert.equal(open.defaultPrevented, false);
+        assert.equal(doc.getElementById('create-storyboard-form').hidden, false, 'with room, the name tile opens (#474)');
         assert.equal(doc.getElementById('plan-count').textContent, '1 of 10 on the Premium plan');
     });
 });
@@ -279,46 +351,73 @@ describe('plan count and limit', () => {
 describe('archiving from the chooser', () => {
     const ARCHIVED = { id: 3, title: 'Finished', role: 'owner', archived_at: '2026-10-01T00:00:00Z', created_at: '2026-09-01T00:00:00Z' };
 
-    test('archived projects are hidden until Show archived is on, then dimmed', async () => {
+    test('archived projects are in the Archive row, fetched when it is first opened (issue #483)', async () => {
         const { window, doc, requests } = await loadChooser([OWNED, ARCHIVED]);
         assert.equal(card(doc, 3), null);
-        await window.toggleShowArchived(true);
+        const row = () => doc.querySelector('.folder-row[data-folder-key="archive"]');
+        assert.equal(row().querySelector('.folder-count').textContent, '', 'no count before it is fetched');
+        await window.openArchive();
         assert.ok(requests.some(([, endpoint]) => endpoint === '/api/storyboards?page_size=100&include_archived=true'));
+        assert.equal(doc.getElementById('folder-heading').textContent, 'Archive');
         assert.ok(card(doc, 3).classList.contains('storyboard-archived'));
-        assert.match(card(doc, 3).textContent, /Archived/);
+        assert.equal(card(doc, 1), null, 'only archived projects are here');
+        assert.equal(row().querySelector('.folder-count').textContent, '1');
+        window.selectFolder('all');
+        assert.ok(card(doc, 1));
+        assert.equal(card(doc, 3), null, 'and they stay out of every other row');
+    });
+
+    test('Archive on a card drops it from the list at once and tells the server', async () => {
+        const { window, doc, requests } = await loadChooser();
+        assert.match(card(doc, 1).querySelector('.dropdown-menu').textContent, /Archive/);
+        const done = window.archiveStoryboard(1, true);
+        assert.equal(card(doc, 1), null, 'gone before the server answers');
+        await done;
+        assert.ok(requests.some(([method, endpoint]) => method === 'POST' && endpoint === '/api/storyboards/1/archive'));
+        assert.equal(requests.filter(([method, endpoint]) => method === 'GET' && endpoint.startsWith('/api/storyboards')).length, 1, 'the list is not reloaded');
+    });
+
+    test('Undo after Archive brings the tile back and unarchives it', async () => {
+        const { window, doc, requests } = await loadChooser();
+        await window.archiveStoryboard(1, true);
+        assert.match(doc.querySelector('.undo-toast').textContent, /Archived "Robot build"/);
+        doc.querySelector('.undo-toast-action').click();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.ok(card(doc, 1));
+        assert.ok(requests.some(([method, endpoint]) => method === 'POST' && endpoint === '/api/storyboards/1/unarchive'));
+    });
+
+    test('an archive the server refuses puts the tile back', async () => {
+        const { window, doc } = await loadChooser();
+        const api = window.apiRequest;
+        window.apiRequest = async (endpoint, options = {}) => {
+            if (endpoint.endsWith('/archive')) throw new Error('Only the owner can do that');
+            return api(endpoint, options);
+        };
+        await window.archiveStoryboard(1, true);
+        assert.ok(card(doc, 1));
         assert.ok(!card(doc, 1).classList.contains('storyboard-archived'));
     });
 
-    test('Archive on a card archives it and drops it from the list', async () => {
-        const { window, doc, requests } = await loadChooser();
-        assert.match(card(doc, 1).querySelector('.dropdown-menu').textContent, /Archive/);
-        await window.archiveStoryboard(1, true);
-        assert.ok(requests.some(([method, endpoint]) => method === 'POST' && endpoint === '/api/storyboards/1/archive'));
-        assert.equal(card(doc, 1), null);
-    });
-
-    test('Unarchive brings it back', async () => {
+    test('Unarchive in the Archive row sends it back to the other rows', async () => {
         const { window, doc } = await loadChooser([ARCHIVED]);
-        await window.toggleShowArchived(true);
+        await window.openArchive();
         assert.match(card(doc, 3).querySelector('.dropdown-menu').textContent, /Unarchive/);
         await window.archiveStoryboard(3, false);
-        await window.toggleShowArchived(false);
-        assert.ok(card(doc, 3));
+        assert.equal(card(doc, 3), null, 'gone from the archive at once');
+        assert.equal(doc.getElementById('archive-empty').hidden, false);
+        window.selectFolder('all');
+        assert.ok(!card(doc, 3).classList.contains('storyboard-archived'));
     });
 
-    test('the delete dialog offers Archive instead, only for unarchived projects', async () => {
-        const { window, doc, requests } = await loadChooser([OWNED, ARCHIVED]);
-        window.deleteStoryboardConfirm(1);
-        const archiveBtn = doc.getElementById('delete-project-archive');
-        assert.ok(!archiveBtn.classList.contains('d-none'));
-        await archiveBtn.onclick();
-        assert.ok(requests.some(([method, endpoint]) => method === 'POST' && endpoint === '/api/storyboards/1/archive'));
-        assert.ok(!requests.some(([method]) => method === 'DELETE'));
+    test('a project archived while the archive is loaded shows there', async () => {
+        const { window, doc } = await loadChooser();
+        await window.openArchive();
+        window.selectFolder('all');
+        await window.archiveStoryboard(1, true);
         assert.equal(card(doc, 1), null);
-
-        await window.toggleShowArchived(true);
-        window.deleteStoryboardConfirm(3);
-        assert.ok(archiveBtn.classList.contains('d-none'));
+        window.selectFolder('archive');
+        assert.ok(card(doc, 1).classList.contains('storyboard-archived'));
     });
 });
 

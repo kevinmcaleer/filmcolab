@@ -12,12 +12,14 @@
         <h1 class="page-title">Projects</h1>
         <p class="projects-count" id="plan-count" hidden></p>
     </div>
+    <!-- Find as you type (issue #483): by name, series, tag or format -->
+    <div class="project-find">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input type="search" class="form-control" id="project-find" placeholder="Find a project" aria-label="Find a project by name, series, tag or format" autocomplete="off" title="Find a project (/)">
+        <kbd class="project-find-key" aria-hidden="true">/</kbd>
+    </div>
     <div class="projects-header-actions">
-        <div class="form-check form-switch">
-            <input class="form-check-input" type="checkbox" role="switch" id="show-archived" onchange="toggleShowArchived(this.checked)">
-            <label class="form-check-label" for="show-archived">Show archived</label>
-        </div>
-        <a href="/storyboards/new" class="btn btn-primary" id="new-storyboard-btn">
+        <a href="/storyboards/new" class="btn btn-primary" id="new-storyboard-btn" data-new-project title="New project (N)">
             <i class="bi bi-plus-lg"></i> New project
         </a>
     </div>
@@ -39,18 +41,18 @@
 <div id="storyboards-empty" class="empty-state" hidden>
     <i class="bi bi-film" aria-hidden="true"></i>
     <p>Start a project to write a script and plan its shots.</p>
-    <a href="/storyboards/new" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New project</a>
+    <a href="/storyboards/new" class="btn btn-primary" data-new-project><i class="bi bi-plus-lg"></i> New project</a>
 </div>
 
 <div class="chooser-layout" id="chooser-layout" hidden>
     <!-- Folders, beside the project tiles -->
-    <aside class="folder-panel" id="folder-panel" aria-label="Folders">
+    <aside class="folder-panel" id="folder-panel" aria-label="Series and folders">
         <div class="folder-panel-header">
-            <button class="btn btn-light" id="folder-panel-toggle" onclick="toggleFolderPanel()" title="Show or hide folders" aria-expanded="true" aria-label="Show or hide folders">
+            <button class="btn btn-light" id="folder-panel-toggle" onclick="toggleFolderPanel()" title="Show or hide series" aria-expanded="true" aria-label="Show or hide series">
                 <i class="bi bi-layout-sidebar"></i>
             </button>
             <button class="btn btn-light folder-panel-body" id="new-folder-btn" onclick="startNewFolder()">
-                <i class="bi bi-folder-plus"></i> New folder
+                <i class="bi bi-plus-lg"></i> <span id="new-folder-label">New series</span>
             </button>
         </div>
         <ul class="folder-tree list-unstyled folder-panel-body" id="folder-tree" role="tree"></ul>
@@ -59,32 +61,46 @@
     <div class="chooser-projects">
         <h2 class="chooser-heading" id="folder-heading">All projects</h2>
 
-        <!-- Narrow the tiles to one kind of video; shown once a project has a format, series or tag -->
-        <div class="project-filters" id="project-filters" role="group" aria-label="Filter projects" hidden>
-            <select class="form-select form-select-sm" id="filter-format" aria-label="Format" onchange="setProjectFilter('format', this.value)"></select>
-            <select class="form-select form-select-sm" id="filter-series" aria-label="Series" onchange="setProjectFilter('series', this.value)"></select>
-            <select class="form-select form-select-sm" id="filter-tag" aria-label="Tag" onchange="setProjectFilter('tag', this.value)"></select>
-        </div>
+        <!-- New project, made in place (issue #474): storyboards.js puts this tile first in the grid -->
+        <form class="project-tile project-tile-new" id="create-storyboard-form" hidden>
+            <div class="project-tile-top"><div class="project-cover" aria-hidden="true"></div></div>
+            <div class="project-tile-body">
+                <label class="visually-hidden" for="storyboard-title">Project name</label>
+                <input type="text" class="form-control" id="storyboard-title" name="title" maxlength="255" placeholder="Name the video" autocomplete="off" required>
+                <div class="dropdown">
+                    <button type="button" class="btn btn-light project-new-template" id="new-project-template" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                        Start from: <span id="new-project-template-name">A blank script</span>
+                    </button>
+                    <div class="dropdown-menu project-new-templates">
+                        {% include "partials/template_choice.html" %}
+                    </div>
+                </div>
+                <p class="project-tile-meta" id="new-project-hint">Enter to start writing. Esc to cancel.</p>
+            </div>
+        </form>
 
         <div id="storyboards-container" class="project-grid" hidden>
             <!-- Project tiles are added here by storyboards.js -->
         </div>
 
         <p class="empty-state" id="folder-empty" hidden>
-            This folder is empty. Drag a project onto it, or choose Move to folder from a project's menu.
+            This <span id="folder-empty-word">folder</span> has no projects yet. Drag a project onto it, or choose Move to series or folder from a project's menu.
+        </p>
+        <p class="empty-state" id="archive-empty" hidden>
+            Nothing is archived. A finished project can be archived from its menu, which keeps it here and out of the way.
         </p>
         <p class="empty-state" id="filter-empty" hidden>
-            No projects here match these filters.
+            No project matches. Try fewer words, or press Esc to clear.
         </p>
     </div>
 </div>
 
-<!-- Move a project to a folder (the touch-friendly alternative to dragging) -->
+<!-- Move a project to a series or folder (the touch-friendly alternative to dragging) -->
 <div class="modal fade" id="moveProjectModal" tabindex="-1" aria-labelledby="moveProjectModalLabel">
     <div class="modal-dialog modal-sm">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="moveProjectModalLabel">Move to folder</h5>
+                <h5 class="modal-title" id="moveProjectModalLabel">Move to series or folder</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
@@ -99,59 +115,15 @@
     </div>
 </div>
 
-<!-- Delete a folder: its projects move to the root -->
-<div class="modal fade" id="deleteFolderModal" tabindex="-1" aria-labelledby="deleteFolderModalLabel">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="deleteFolderModalLabel">Delete folder?</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <p class="mb-0">Delete the folder <strong id="delete-folder-name"></strong> and any folders inside it?
-                No projects are deleted: the projects inside move back to <em>All projects</em>.</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-danger" id="delete-folder-confirm"><i class="bi bi-trash"></i> Delete folder</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Create Storyboard Modal -->
-<div class="modal fade" id="createStoryboardModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">New project</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form id="create-storyboard-form">
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label for="storyboard-title" class="form-label">Title</label>
-                        <input type="text" class="form-control" id="storyboard-title" name="title" required>
-                    </div>
-                    <div class="mb-3">
-                        <label for="storyboard-description" class="form-label">Description (optional)</label>
-                        <textarea class="form-control" id="storyboard-description" name="description" rows="3"></textarea>
-                    </div>
-                    {% include "partials/template_choice.html" %}
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Create</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
 {% include "partials/project_modals.html" %}
 {% endblock %}
 
 {% block extra_js %}
+<!-- Sortable.js: tiles drag along and between shelves -->
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
+<script src="{{ url_for('static', path='/js/shot_kinds.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/shot_thumbnails.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/project_covers.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/project_preload.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/project_actions.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/project_folders.js') }}?v={{ app_version }}"></script>

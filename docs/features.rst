@@ -54,13 +54,13 @@ The **My Storyboards** page lists every project you own or collaborate on.
   without a reload. The same dialog opens from the project page's **Edit
   details** and updates the page title in place.
 - A tile shows the format and series, the planned length and publish date,
-  and the topic tags. Once any project has them, **Format**, **Series** and
-  **Tag** filters appear above the tiles.
+  and the topic tags. **Find a project** above the tiles narrows them as
+  you type, by name, series, tag or format; press ``/`` to reach it.
 - **Delete** (trash) asks in a dialog that names the project and warns that
   deleting is permanent.
-- **Archive** (box) hides a project from the list without deleting it. Turn
-  on **Show archived** to list archived projects, dimmed, each with an
-  **Unarchive** button. The delete dialog offers **Archive instead**, and the
+- **Archive** (box) hides a project from the list without deleting it. Open
+  the **Archive** row at the side to list archived projects, each with
+  **Unarchive** in its menu. The delete dialog offers **Archive instead**, and the
   project page's "..." menu has Archive/Unarchive too. Archived projects still
   open from a link and still count towards your plan's storyboard limit.
 - **Folders** sit in a panel on the left: a tree of your folders with a
@@ -120,7 +120,7 @@ When a video is finished, its owner chooses **Archive** from the tile's "..."
 menu. An archived project leaves the board and the Projects page but is not
 deleted: turn on **Show archived** to see archived projects (dimmed) and
 choose **Unarchive** to bring one back. The Projects page has the same
-Archive item and switch.
+Archive item, and lists archived projects in its **Archive** row.
 
 Performance dashboard
 ~~~~~~~~~~~~~~~~~~~~~
