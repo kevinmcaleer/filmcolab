@@ -249,9 +249,8 @@ anywhere and without an AI model:
   **Vehicles**, **Animals** and **Set**.
 * Each thing shows the shots that name it, and whether it is only said aloud
   or only in a screen recording.
-* **Add** writes a ``// Part:`` line (parts and software) or a ``// Prop:``
-  line (everything else) into each of those shots, so the Parts and links list
-  and the Props list fill up. **Add all** does a whole group. Undo takes the
+* **Add** writes a line of the thing's kind, such as ``// Part:``, ``// Tool:``
+  or ``// Wardrobe:``, into each of those shots, so the lists fill up. **Add all** does a whole group. Undo takes the
   lines out, as does **Take out of the script** in the thing's menu.
 * **Dismiss** (the cross) removes a suggestion for good; **Show dismissed**
   brings one back.
@@ -262,6 +261,74 @@ anywhere and without an AI model:
 The list is a set of suggestions: it finds most things a script names and a
 few that are not things at all, so read it through. It is scanned again each
 time the script is saved. The rules are in ``app/static/js/breakdown.js``.
+
+Tagging words in the script
+---------------------------
+
+The scan misses things and you know better, so any words in the script can be
+tagged by hand:
+
+* Select the words and press **Tag as** under the selection, or press
+  **Alt+T**. With nothing selected, Alt+T tags the word the cursor is in.
+* Pick a kind with a click or its number. The YouTube style offers Part, Tool,
+  Software or file and Prop; the Film style offers Prop, Wardrobe, Vehicle,
+  Animal and Set piece.
+* The tag is a line in the shot, such as ``// Tool: soldering iron`` or
+  ``// Wardrobe: red raincoat``. You can type these lines yourself. Because
+  they are part of the script they follow undo, versions and export.
+* Everywhere the script says a tagged name it is tinted in the colour of its
+  kind, plurals included. The **Tags** button in the status line hides and
+  shows the tints, and a legend beside it names the kinds in use.
+* Alt+T on a tinted name offers the other kinds, and **Remove the tag**.
+
+Tagged things show in Breakdown as "In the script", and fill **What each scene
+needs**, **Everything to bring** and the shoot list's **What to bring**, each
+under its own kind. The rules are in ``app/static/js/script_tags.js``.
+
+Your own categories
+~~~~~~~~~~~~~~~~~~~
+
+Each writing style starts with its own categories: parts, tools, software and
+props for YouTube; props, wardrobe, vehicles, animals and set pieces for film.
+A project can change that set:
+
+* **New category** at the end of the Tag as menu asks for a name and one of
+  eight colours, then tags the selected words with it. Its lines start with
+  its name, such as ``// Camera gear: overhead rig``. A project has up to
+  twelve of its own. A name is up to 24 letters, numbers and spaces, and
+  cannot be a word the script already reads, such as Props, Note or B-roll.
+* **Categories**, beside the legend, lists every category with how many things
+  it tags and a switch. Switch off the ones you do not use and they leave the
+  Tag as menu and stop being suggested in Breakdown; anything already tagged
+  with them stays tinted and on the lists. Switch on one from the other
+  writing style, such as Wardrobe in a YouTube project.
+* The pencil beside one of your own renames or recolours it, or deletes it.
+  Renaming rewrites its lines in the script, as one change Undo takes back.
+  Deleting leaves its lines in the script as plain comments.
+* Your own categories have a group in Breakdown and a heading in **What each
+  scene needs** and **Everything to bring**, and a column or a kind in their
+  CSV files.
+
+When you change a project's writing style, FilmColab offers to move its props
+to parts (to YouTube) or its parts to props (to film). It is an offer: choose
+Cancel and they stay as they are.
+
+What each scene needs
+---------------------
+
+Two lists on the Lists tab are read from the ``@NAME`` cues and the tag lines
+of the script (``// Part:``, ``// Prop:``, ``// Tool:`` and the rest), whether
+you typed them, tagged them or added them from Breakdown:
+
+* **What each scene needs** (sections, in the YouTube style) is a breakdown
+  sheet: one block for each scene with who speaks in it and what it needs of
+  each kind, in script order.
+* **Everything to bring** lists each thing once, by kind, with how many and the
+  shots that need it, and a box to tick as you pack.
+
+Both download as CSV. The **shoot list** shows **What to bring** above the
+shots: the parts and props of the shots still to film. A thing drops off the
+list once every shot that needs it is filmed.
 
 Props
 -----
@@ -449,6 +516,15 @@ the last 50 are kept. Picking a version shows the lines that restoring it would
 add and take away; restoring it keeps the current script as a version too, and
 Undo in the script takes the restore back.
 
+**Import a script** in the project's "..." menu brings in a script written
+elsewhere: a Fountain file (``.fountain``, or Fountain saved as ``.txt``) or a
+Final Draft file (``.fdx``). Scene headings, character cues, parentheticals,
+dialogue, transitions and notes come across as the lines above, and a line
+such as ``CLOSE ON THE ENVELOPE`` becomes a shot. Before anything changes you
+are told how many scenes, shots and characters were found. Importing over a
+script replaces it: the script as it was is kept in History, and Undo puts it
+back. The file is read in your browser. PDF files are not read.
+
 The editor supports syntax highlighting and real-time sync between the markdown
 source and the visual card view. If a scene heading is followed straight by
 dialogue or action, the editor adds a ``! SHOT`` marker after the heading for
@@ -474,6 +550,13 @@ retrying" after a failed save (tried again three times), or "Offline, kept on
 this device". Timings use the project owner's reading speed, set on the
 Profile page in words a minute (150 until they set it); shot lengths on cards,
 the timeline and the shoot list follow it once the script next saves.
+
+A shot's length is worked out from its words at the same reading speed, plus
+a second either side (3s at least). You don't type it: the Length field in
+**Edit shot** is blank, shows the worked-out length under it and follows the
+words as you type. Type a number there to set your own length, which goes in
+the script as a ``// Duration: 12s`` line and shows on the card with a pin;
+clear the field to hand the length back to the words.
 
 Typing ``/`` at the start of a line (or after a space) opens a menu of script
 elements: scene heading, shot, shot title, transition, action, dialogue,
@@ -524,6 +607,17 @@ Fold a section from its arrow, and drag a section's row to move the whole
 section. With the keyboard, the arrow keys walk the list, Right and Left
 unfold and fold. The outline stays closed until you ask for it, remembers your
 choice on this device, and is left out on windows narrower than 1100 px.
+
+To change a shot's type, rest the pointer on the shot for half a second: on
+its ``!`` line in the script, its row in the outline, its picture in the
+filmstrip or its card in the storyboard. A list of shot types opens beside it
+with the current one ticked; pick one and the shot's ``!`` line is rewritten
+(``! SHOT`` becomes ``! B-ROLL``), as one change that Undo takes back. A
+pointer passing over shows nothing. Selecting the text of a ``!`` line opens
+the list too, and so does tabbing to a shot in the outline or filmstrip: Tab
+again goes into the list, the arrow keys move and Escape closes it. A YouTube
+project lists its setups first, a film project its framings. People who can
+only view a project don't get the list.
 
 A thin timeline runs under the script: one coloured line for each section, as
 long as its share of the video, with a red tick where you are. Point at it and
@@ -621,6 +715,29 @@ beside Final Cut Pro or an iPad on the desk.
   Under the shot at the playhead, **Next** shows the next shot, how long
   until it starts, its camera direction and its ``// B-roll:`` and
   ``// On screen:`` cues; click it to jump there.
+  **Following your real cut.** Shot times come from the script until you line
+  them up with an edit. In Final Cut Pro, open your edited project (any
+  project that isn't FilmColab's export) and the Script tab follows its
+  playhead. As the playhead reaches a shot, tap **Starts here** on it (or on
+  the Next box); the shot is pinned there for that Final Cut project, and the
+  shots after it follow at their planned lengths until the next one you pin.
+  **Unpin** puts a shot back. Each Final Cut project keeps its own times.
+- **Markers from the script.** In the Final Cut panel, drag the bookmark next
+  to the project's name to the start of your edit: each scene becomes a
+  chapter marker and each ``// B-roll:`` or ``// On screen:`` cue a to-do on
+  its shot, so the timeline index is the edit's checklist. With a real cut
+  open they follow its Starts here times
+  (``GET /api/export/storyboards/{id}/fcpxml/script-markers[?sequence=…]``).
+- **Captions from the script.** Drag the captions bubble in the Final Cut
+  panel to the start of your edit: each shot's spoken lines (not directions,
+  speakers, parentheticals or cues) become captions shared over the shot, in
+  two-line chunks, timed to your real cut when one is open. The same captions
+  download as SRT from
+  ``GET /api/export/storyboards/{id}/fcpxml/captions?format=srt``.
+- **Find the best take.** The Final Cut panel's Takes tab transcribes the
+  clips you drop in, on your Mac (nothing is uploaded), and lists where each
+  line of the shot at the playhead was said, best take first. Drag a take onto
+  the timeline; a line in no take can mark the shot Needs pickup.
   **Comments** lists comments made at the playhead in time order, then
   those quoting the current shot's script, then the rest. Owners and editors
   type a comment and it is saved at the playhead: the shot, the time into
@@ -672,6 +789,10 @@ Export storyboards to FCPXML 1.11 format:
 - Scene chapter markers for navigation
 - Automatic 2-line caption splitting for FCP compliance
 - Downloads as ZIP containing ``.fcpxml`` and ``Media/`` folder
+- Scenes and shots in story order: each scene, then its shots
+- Note cards stay off the timeline; their text goes in their scene's clip note
+- No library location in the file, so Final Cut imports it into the library you
+  choose on any Mac
 
 JSON Export
 ~~~~~~~~~~~
