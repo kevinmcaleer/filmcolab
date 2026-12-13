@@ -148,8 +148,38 @@ function showFlashMessage(message, type = 'info') {
     return alert;
 }
 
+// Answers asked for ahead of time (issue #471). A page asks for everything it
+// needs at once with preloadApi; the first apiRequest for each of them takes
+// the answer that is already on its way, so nothing waits its turn.
+const preloadedApi = new Map();
+
+function preloadApi(endpoints) {
+    endpoints.forEach((endpoint) => {
+        if (preloadedApi.has(endpoint)) return;
+        const answer = apiRequest(endpoint);
+        // Whoever takes the answer handles a failure; nobody taking it is not an error
+        answer.catch(() => {});
+        preloadedApi.set(endpoint, answer);
+    });
+}
+
+// An answer already in hand, such as one the last page fetched
+function givePreloadedApi(endpoint, data) {
+    preloadedApi.set(endpoint, Promise.resolve(data));
+}
+
+function takePreloadedApi(endpoint, options) {
+    if (options.method && options.method !== 'GET') return null;
+    const answer = preloadedApi.get(endpoint);
+    preloadedApi.delete(endpoint);
+    return answer || null;
+}
+
 // API request wrapper
 async function apiRequest(endpoint, options = {}) {
+    const preloaded = takePreloadedApi(endpoint, options);
+    if (preloaded) return preloaded;
+
     const token = getAuthToken();
     const headers = {
         'Content-Type': 'application/json',

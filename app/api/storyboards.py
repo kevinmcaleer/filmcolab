@@ -409,6 +409,7 @@ async def list_storyboards(
 @router.get("/{storyboard_id}", response_model=StoryboardResponse)
 async def get_storyboard(
     storyboard_id: int,
+    peek: bool = Query(False),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -417,6 +418,8 @@ async def get_storyboard(
 
     Args:
         storyboard_id: Storyboard ID
+        peek: Read it without counting as opening it (the projects page
+            fetches a project while the pointer is over its tile, issue #471)
         current_user: Current authenticated user
         db: Database session
 
@@ -425,10 +428,11 @@ async def get_storyboard(
     """
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
 
-    # Update last_accessed_at timestamp
-    storyboard.last_accessed_at = func.now()
-    db.commit()
-    db.refresh(storyboard)
+    if not peek:
+        # Opening it moves it to the top of the projects page
+        storyboard.last_accessed_at = func.now()
+        db.commit()
+        db.refresh(storyboard)
 
     response = with_role(storyboard, get_storyboard_role(storyboard, current_user, db))
     response.shared = db.query(StoryboardCollaborator.id).filter(
