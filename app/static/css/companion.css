@@ -560,3 +560,22 @@
     margin: var(--fc-space-2) 0 0;
     font-size: var(--fc-type-small-size);
 }
+
+/* Lining shots up with a real cut (issue #390) */
+.companion-starts-here {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-3);
+    align-items: center;
+    margin-top: var(--fc-space-4);
+}
+
+.companion-pin {
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.companion-pin .btn-link {
+    padding: 0 var(--fc-space-2);
+    font-size: inherit;
+}
