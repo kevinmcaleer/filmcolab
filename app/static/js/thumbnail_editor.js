@@ -13,6 +13,11 @@ let thumbnailLegacy = null;
 // Which layer's options are open, by its place in the list; -1 for none
 let thumbnailOpenLayer = -1;
 let thumbnailPreviewTimer = null;
+// Your own picture (issue 329): a file chosen or pasted, sent when the shot is
+// saved, or the card's picture marked to go; a local link shows the new one
+let thumbnailPictureFile = null;
+let thumbnailPictureRemoved = false;
+let thumbnailPictureLocalUrl = null;
 const THUMBNAIL_PREVIEW_DELAY = 150;
 
 // Base64url JSON, as /api/placeholders/image?config= expects
@@ -45,7 +50,80 @@ function thumbnailFormCard() {
         title: value('card-title'),
         markdown_content: value('card-content'),
         camera_direction: value('card-camera'),
+        picture_url: thumbnailPictureUrl(),
     };
+}
+
+// ---- Your own picture ----
+
+// The picture the shot will have once saved, or null for the drawing
+function thumbnailPictureUrl() {
+    if (thumbnailPictureFile) return thumbnailPictureLocalUrl;
+    if (thumbnailPictureRemoved) return null;
+    return thumbnailCard?.picture_url || null;
+}
+
+function forgetThumbnailPictureFile() {
+    if (thumbnailPictureLocalUrl && typeof URL !== 'undefined' && URL.revokeObjectURL) URL.revokeObjectURL(thumbnailPictureLocalUrl);
+    thumbnailPictureFile = null;
+    thumbnailPictureLocalUrl = null;
+}
+
+// A picture chosen, pasted or dropped in the dialog; kept until Save
+function useThumbnailPicture(file) {
+    const problem = typeof pictureProblem === 'function' ? pictureProblem(file) : null;
+    if (problem) {
+        showFlashMessage(problem, 'danger');
+        return;
+    }
+    forgetThumbnailPictureFile();
+    thumbnailPictureFile = file;
+    thumbnailPictureLocalUrl = URL.createObjectURL(file);
+    thumbnailPictureRemoved = false;
+    renderThumbnailLayers();
+    refreshThumbnailPreview();
+    showThumbnailCustomised();
+}
+
+function removeThumbnailPicture() {
+    forgetThumbnailPictureFile();
+    thumbnailPictureRemoved = true;
+    renderThumbnailLayers();
+    refreshThumbnailPreview();
+    showThumbnailCustomised();
+    document.querySelector('#thumbnail-controls [data-action="choose-picture"]')?.focus();
+}
+
+function chooseThumbnailPicture() {
+    document.getElementById('thumbnail-picture-input')?.click();
+}
+
+// Called by the card form after the shot is saved: send or remove the picture
+async function saveThumbnailPicture(cardId) {
+    if (!cardId) return;
+    try {
+        if (thumbnailPictureFile) {
+            await uploadCardPicture(cardId, thumbnailPictureFile);
+        } else if (thumbnailPictureRemoved && thumbnailCard?.picture_url) {
+            await removeCardPicture(cardId);
+        }
+    } catch (error) {
+        // The shot itself is saved; only the picture didn't go
+        showFlashMessage(error.message || "Couldn't save the picture. Try again.", 'danger');
+    }
+    forgetThumbnailPictureFile();
+    thumbnailPictureRemoved = false;
+}
+
+function thumbnailPictureSection() {
+    const has = !!thumbnailPictureUrl();
+    const choose = `<button type="button" class="btn btn-light" data-action="choose-picture" data-focus="choose-picture"><i class="bi bi-image" aria-hidden="true"></i> ${has ? 'Replace picture' : 'Use your own picture'}</button>`;
+    return `<div class="thumbnail-picture">
+        ${has
+            ? `<p class="thumbnail-layers-note">Your picture is on this shot. Remove it to see the drawing again.</p>
+               <div class="thumbnail-picture-actions">${choose}<button type="button" class="btn btn-light" data-action="remove-picture" data-focus="remove-picture"><i class="bi bi-x-lg" aria-hidden="true"></i> Remove picture</button></div>`
+            : `${choose}<p class="thumbnail-picture-hint">Or paste a screenshot, or drop a picture on the shot card.</p>`}
+    </div>`;
 }
 
 // What the card form saves: null for an automatic picture
@@ -162,7 +240,9 @@ function renderThumbnailLayers() {
     const note = thumbnailLayers || thumbnailLegacy
         ? 'Set by you. Reset to automatic to choose it from the script again.'
         : 'Chosen from the script. Change anything and it stays as you set it.';
-    controls.innerHTML = `<p class="thumbnail-layers-note">${note}</p><ul class="thumbnail-layers">${rows.join('')}</ul>`;
+    // With your own picture on the shot the drawing is out of sight, so its layers are too
+    controls.innerHTML = thumbnailPictureSection()
+        + (thumbnailPictureUrl() ? '' : `<p class="thumbnail-layers-note">${note}</p><ul class="thumbnail-layers">${rows.join('')}</ul>`);
     if (focused) controls.querySelector(`[data-focus="${focused}"]`)?.focus();
 }
 
@@ -184,7 +264,11 @@ function onThumbnailLayerClick(event) {
     if (!button) return;
     const index = Number(button.dataset.index);
     const { action, key, value } = button.dataset;
-    if (action === 'open') {
+    if (action === 'choose-picture') {
+        chooseThumbnailPicture();
+    } else if (action === 'remove-picture') {
+        removeThumbnailPicture();
+    } else if (action === 'open') {
         // Looking is not changing: the picture stays automatic
         thumbnailOpenLayer = thumbnailOpenLayer === index ? -1 : index;
         renderThumbnailLayers();
@@ -268,7 +352,7 @@ function onThumbnailShotInput() {
 
 function showThumbnailCustomised() {
     const badge = document.getElementById('thumbnail-custom-badge');
-    if (badge) badge.classList.toggle('d-none', !thumbnailConfigForSave());
+    if (badge) badge.classList.toggle('d-none', !thumbnailConfigForSave() && !thumbnailPictureUrl());
 }
 
 // ---- Panel open/close ----
@@ -307,8 +391,10 @@ function closeThumbnailPanel() {
     if (panel.contains(document.activeElement)) button?.focus();
 }
 
-// Back to the picture chosen from the script
+// Back to the picture chosen from the script, without your own picture
 function resetThumbnail() {
+    forgetThumbnailPictureFile();
+    thumbnailPictureRemoved = !!thumbnailCard?.picture_url;
     thumbnailLayers = null;
     thumbnailLegacy = null;
     thumbnailOpenLayer = -1;
@@ -335,10 +421,19 @@ function resetThumbnailEditor(card) {
     thumbnailLayers = config && Array.isArray(config.layers) ? config.layers.map(layer => ({ ...layer })) : null;
     thumbnailLegacy = config && !thumbnailLayers ? { ...config } : null;
     thumbnailOpenLayer = -1;
+    forgetThumbnailPictureFile();
+    thumbnailPictureRemoved = false;
     closeThumbnailPanel();
     paintThumbnailScene();
     showThumbnailCustomised();
     refreshThumbnailPreview();
+}
+
+function onThumbnailPaste(event) {
+    const file = typeof pictureFromTransfer === 'function' ? pictureFromTransfer(event.clipboardData) : null;
+    if (!file) return;
+    event.preventDefault();
+    useThumbnailPicture(file);
 }
 
 function initThumbnailEditor() {
@@ -351,7 +446,15 @@ function initThumbnailEditor() {
     controls.addEventListener('change', onThumbnailLayerInput);
     ['card-title', 'card-content'].forEach(id => document.getElementById(id)?.addEventListener('input', onThumbnailShotInput));
     // Capture phase, so Esc is handled before Bootstrap's modal handler sees it
-    document.getElementById('cardEditorModal').addEventListener('keydown', onThumbnailPanelKeydown, true);
+    const modal = document.getElementById('cardEditorModal');
+    modal.addEventListener('keydown', onThumbnailPanelKeydown, true);
+    // A screenshot pasted anywhere in the dialog becomes the shot's picture
+    modal.addEventListener('paste', onThumbnailPaste);
+    document.getElementById('thumbnail-picture-input')?.addEventListener('change', (event) => {
+        const file = event.target.files && event.target.files[0];
+        if (file) useThumbnailPicture(file);
+        event.target.value = '';
+    });
 }
 
 document.addEventListener('DOMContentLoaded', initThumbnailEditor);

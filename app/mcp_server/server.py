@@ -151,8 +151,12 @@ def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServe
 
     @server.tool()
     async def set_shot_status(ctx: Context, storyboard_id: int, card_id: int,
-                              status: Literal["planned", "filmed", "edited"], note: Optional[str] = None) -> dict:
-        """Mark a shot planned, filmed or edited, with an optional note such as "take 3 is the one"."""
+                              status: Literal["planned", "filmed", "pickup", "edited", "cut"],
+                              note: Optional[str] = None) -> dict:
+        """
+        Mark a shot planned, filmed, pickup (needs a pickup shot), edited or cut
+        (left out of the edit), with an optional note such as "take 3 is the one".
+        """
         return await api_for(ctx).put(f"/storyboards/{storyboard_id}/cards/{card_id}", _fields(
             shot_status=status, shoot_note=note))
 

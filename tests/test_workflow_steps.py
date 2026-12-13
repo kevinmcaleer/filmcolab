@@ -193,6 +193,17 @@ class TestStepsThatCompleteThemselves:
         assert film["status"] == "done" and film["done_by"] == "FilmColab"
         assert film["output_url"] == f"/storyboards/{project['id']}/shoot"
 
+    def test_a_pickup_is_still_to_film_and_a_cut_shot_is_not(self, client, auth_headers, project):
+        """Issue #385"""
+        client.put(f"/api/script/storyboards/{project['id']}/markdown", headers=auth_headers, json={"markdown": SCRIPT})
+        scenes = client.get(f"/api/storyboards/{project['id']}/cards/hierarchy", headers=auth_headers).json()["scenes"]
+        shot = scenes[0]["shots"][0]
+        url = f"/api/storyboards/{project['id']}/cards/{shot['id']}"
+        client.put(url, headers=auth_headers, json={"shot_status": "pickup"})
+        assert step(client, auth_headers, project["id"], "film")["status"] == "todo"
+        client.put(url, headers=auth_headers, json={"shot_status": "cut"})
+        assert step(client, auth_headers, project["id"], "film")["status"] == "done"
+
     def test_the_list_counts_filmed_shots_for_the_stage_bar(self, client, auth_headers, project):
         assert steps(client, auth_headers, project["id"])["shots_total"] == 0
         client.put(f"/api/script/storyboards/{project['id']}/markdown", headers=auth_headers, json={"markdown": SCRIPT})

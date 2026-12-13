@@ -211,6 +211,37 @@ class FCPXMLGenerator:
         )
         return self._prettify(fcpxml)
 
+    def generate_title_clip(self, text: str, seconds: float, lower_third: bool = False) -> str:
+        """
+        FCPXML for dragging a line of the script onto a Final Cut timeline as a
+        Basic Title (issue #386): white text, centred, or low on the frame for
+        a lower third. It arrives as a compound clip, like shot drags; Break
+        Apart Clip Items leaves the plain title.
+        """
+        text = self._clean_text_for_xml(" ".join(str(text).split()))
+        frames = max(self.FRAME_RATE // 2, round(seconds * self.FRAME_RATE))
+        duration = self._frames_to_fcptime(frames)
+        fcpxml, resources, format_id, title_effect_id = self._document()
+        name = text[:60] or "Title"
+        media = ET.SubElement(resources, 'media', id=self._next_resource_id(), name=name, uid=self._generate_uid())
+        sequence = ET.SubElement(media, 'sequence', format=format_id, duration=duration, tcStart="0s",
+                                 tcFormat="NDF", audioLayout="stereo", audioRate="48k")
+        spine = ET.SubElement(sequence, 'spine')
+        title = ET.SubElement(spine, 'title', name=name, offset="0s", ref=title_effect_id,
+                              duration=duration, start="0s")
+        if lower_third:
+            ET.SubElement(title, 'param', name="Position", key="9999/999166631/999166633/1/100/101",
+                          value="0 -380")
+        ET.SubElement(title, 'param', name="Alignment", key="9999/999166631/999166633/2/354/999169573/401",
+                      value="1 (Center)")
+        style_id = "ts1"
+        ET.SubElement(ET.SubElement(title, 'text'), 'text-style', ref=style_id).text = text
+        style_def = ET.SubElement(title, 'text-style-def', id=style_id)
+        ET.SubElement(style_def, 'text-style', font="Helvetica Neue", fontSize="48" if lower_third else "72",
+                      fontFace="Medium", fontColor="1 1 1 1", alignment="center")
+        ET.SubElement(fcpxml, 'ref-clip', ref=media.get('id'), name=name, duration=duration)
+        return self._prettify(fcpxml)
+
     def _fill_spine(self, spine: ET.Element, cards: List[FCPXMLCard], title_effect_id: str) -> None:
         """Each card as a gap with its note, captions, header title and marker."""
         # Track current offset and scene info
@@ -461,13 +492,14 @@ def generate_fcpxml_from_storyboard(storyboard, cards) -> str:
 
 def shot_marker_attributes(card) -> dict:
     """
-    The marker on a shot. Planned shots get a plain marker; filmed shots an open
-    to-do (still to edit) and edited shots a completed to-do.
+    The marker on a shot. Planned shots get a plain marker; filmed shots and
+    shots needing a pickup an open to-do (still to do), and edited and cut
+    shots a completed to-do (#385).
     """
     attributes = {"start": "0s", "duration": "100/2500s", "value": card.title}
     status = getattr(card, "shot_status", None) or "planned"
-    if status in ("filmed", "edited"):
-        attributes["completed"] = "1" if status == "edited" else "0"
+    if status in ("filmed", "pickup", "edited", "cut"):
+        attributes["completed"] = "1" if status in ("edited", "cut") else "0"
         note = getattr(card, "shoot_note", None)
         if note:
             attributes["note"] = note
