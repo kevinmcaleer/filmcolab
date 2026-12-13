@@ -9,11 +9,12 @@
 <link rel="stylesheet" href="{{ url_for('static', path='/css/video_notes.css') }}?v={{ app_version }}">
 <link rel="stylesheet" href="{{ url_for('static', path='/css/cut_chapters.css') }}?v={{ app_version }}">
 <link rel="stylesheet" href="{{ url_for('static', path='/css/review.css') }}?v={{ app_version }}">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/cut_script.css') }}?v={{ app_version }}">
 {% endblock %}
 
 {% block content %}
 <div class="review" id="cut-review">
-    <p class="review-back"><a href="#" id="cut-back-link"><i class="bi bi-arrow-left" aria-hidden="true"></i> Cuts</a></p>
+    <p class="review-back"><a href="#" id="cut-back-link"><i class="bi bi-arrow-left" aria-hidden="true"></i> Edit</a></p>
     <div class="review-head">
         <h1 class="page-title" id="review-title">Loading…</h1>
         <span class="review-who" id="cut-facts"></span>
@@ -24,11 +25,17 @@
     <div class="review-body">
         <div class="review-stage" id="review-stage">
             <div id="review-player"></div>
-            <p class="review-keys">Space plays and pauses. J, K and L shuttle. Arrows step one frame. Pause and click the picture to add a note on that spot, or press C. I and O mark a range. [ and ] go to the previous and next scene. Download markers for Final Cut Pro gives open notes as to-do markers, done notes as completed ones and scenes as chapter markers.</p>
+            <p class="review-keys">Space plays and pauses. J, K and L shuttle. Arrows step one frame. Pause and click the picture to add a note on that spot, or press C. I and O mark a range. [ and ] go to the previous and next scene. While marking chapters, S starts the next scene at the playhead and Backspace undoes it. Download markers for Final Cut Pro gives open notes as to-do markers, done notes as completed ones and scenes as chapter markers.</p>
         </div>
         <div class="review-side">
             <section class="cut-chapters" id="cut-chapters" aria-label="Scenes"></section>
-            <aside class="review-notes" id="review-notes" aria-label="Notes"></aside>
+            <!-- Notes, or the script following the playhead (issue #434); members only, never on a review link -->
+            <div class="btn-group cut-side-tabs" role="tablist" aria-label="Notes or script">
+                <button type="button" class="btn btn-light active" role="tab" id="cut-tab-notes" aria-selected="true" aria-controls="review-notes" data-side="notes">Notes</button>
+                <button type="button" class="btn btn-light" role="tab" id="cut-tab-script" aria-selected="false" aria-controls="cut-script" data-side="script">Script</button>
+            </div>
+            <aside class="review-notes" id="review-notes" role="tabpanel" aria-labelledby="cut-tab-notes"></aside>
+            <section class="cut-script" id="cut-script" role="tabpanel" aria-labelledby="cut-tab-script" hidden></section>
         </div>
     </div>
 </div>
@@ -38,5 +45,7 @@
 <script src="{{ url_for('static', path='/js/review_player.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/video_notes.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/cut_chapters.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/shot_thumbnails.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/cut_script.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/cut_review.js') }}?v={{ app_version }}"></script>
 {% endblock %}

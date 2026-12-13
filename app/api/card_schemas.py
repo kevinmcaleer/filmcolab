@@ -50,6 +50,11 @@ class CardThumbnail(PlaceholderConfig):
     layers: Optional[List[ThumbnailLayer]] = Field(None, max_length=MAX_THUMBNAIL_LAYERS)
 
 
+# The pastels a shot card can wear (issue #22); tokens --fc-color-shot-<name>
+SHOT_COLOURS = ("rose", "peach", "lemon", "mint", "aqua", "sky", "lavender", "sand")
+ShotColour = Literal[SHOT_COLOURS]
+
+
 class CardBase(BaseModel):
     """Base card schema."""
     title: str = Field(..., min_length=1, max_length=255)
@@ -60,6 +65,7 @@ class CardBase(BaseModel):
     camera_direction: Optional[str] = None
     dialogue: Optional[str] = None
     placeholder_config: Optional[CardThumbnail] = None
+    colour: Optional[ShotColour] = None
 
 
 class CardCreate(CardBase):
@@ -81,6 +87,8 @@ class CardUpdate(BaseModel):
     shot_status: Optional[ShotStatus] = None
     # Sent fields are set, so null clears the note
     shoot_note: Optional[str] = Field(None, max_length=2000)
+    # Sent fields are set, so null takes the colour off
+    colour: Optional[ShotColour] = None
 
 
 class CardReorder(BaseModel):

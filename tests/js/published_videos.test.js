@@ -157,3 +157,24 @@ describe('published videos', () => {
         assert.equal(doc.querySelector('.video-row-title img'), null);
     });
 });
+
+describe('the final cut in the Learn view (issue 438)', () => {
+    test('opening the videos shows the final cut against the plan', async () => {
+        const window = await loadPage({
+            template: 'storyboard_detail.html',
+            url: 'http://localhost/storyboards/7',
+            scripts: ['app.js', 'dialogs.js', 'final_cut.js', 'published_videos.js'],
+            setup: (w) => { w.bootstrap = fakeBootstrap(w); },
+        });
+        window.eval("var storyboardId = 7; var storyboard = { id: 7, role: 'owner' };");
+        const report = { cut_id: 4, title: 'Final', real_seconds: 615, target_seconds: 600, planned_seconds: 590,
+            words: 0, measured_words_per_minute: null, words_per_minute: 150, suggest_words_per_minute: null,
+            all_placed: true, sections: [] };
+        window.apiRequest = async (endpoint) => (endpoint === '/api/storyboards/7/final-cut' ? report : { videos: [] });
+        await window.openVideosModal();
+        const section = window.document.getElementById('videos-final');
+        assert.equal(section.hidden, false);
+        assert.equal(section.querySelector('.final-cut-summary').textContent,
+            '"Final" runs 10m 15s. Your target was 10m, so it is 15s long. The storyboard planned 9m 50s.');
+    });
+});

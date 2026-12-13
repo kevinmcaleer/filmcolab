@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app.models import Cut, CutStatus, Storyboard, StoryboardCollaborator, CollaborationRole
+from app.models import Cut, CutStatus, Storyboard, StoryboardCollaborator, CollaborationRole, VideoNote, VideoNoteResolution
 from app.services import cut_processing, media_storage
 from app.services.media_tokens import create_media_token, media_token_opens
 from tests.conftest import upload_cut
@@ -129,6 +129,19 @@ class TestAccess:
 
 
 class TestManage:
+    def test_list_counts_open_notes(self, client, auth_headers, board, cut_storage, sample_video, db):
+        """The Edit page points at a cut whose notes are still open (issue #432)"""
+        cut = upload_cut(client, auth_headers, board.id, sample_video)
+        thread = VideoNote(cut_id=cut["id"], start_frame=1, content="Trim", author_name="Sam")
+        done = VideoNote(cut_id=cut["id"], start_frame=2, content="Louder", author_name="Sam",
+                         resolution=VideoNoteResolution.DONE)
+        db.add_all([thread, done])
+        db.commit()
+        db.add(VideoNote(cut_id=cut["id"], start_frame=1, content="Agreed", author_name="Kev", parent_id=thread.id))
+        db.commit()
+        listed = client.get(f"/api/storyboards/{board.id}/cuts", headers=auth_headers).json()
+        assert listed[0]["open_notes"] == 1
+
     def test_list_rename_delete(self, client, auth_headers, board, cut_storage, sample_video):
         cut = upload_cut(client, auth_headers, board.id, sample_video)
         listed = client.get(f"/api/storyboards/{board.id}/cuts", headers=auth_headers).json()
