@@ -92,7 +92,7 @@ class Settings:
     MAIL_FROM: str = os.getenv("MAIL_FROM", "no-reply@markdownfilm.kevs.wtf")
     MAIL_PORT: int = int(os.getenv("MAIL_PORT", "587"))
     MAIL_SERVER: str = os.getenv("MAIL_SERVER", "smtp.office365.com")
-    MAIL_FROM_NAME: str = os.getenv("MAIL_FROM_NAME", "MarkdownFilm")
+    MAIL_FROM_NAME: str = os.getenv("MAIL_FROM_NAME", "FilmColab")
     MAIL_STARTTLS: bool = os.getenv("MAIL_STARTTLS", "True").lower() == "true"
     MAIL_SSL_TLS: bool = os.getenv("MAIL_SSL_TLS", "False").lower() == "true"
 
