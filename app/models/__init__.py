@@ -24,6 +24,7 @@ from app.models.stage import ProjectStageChange
 from app.models.workflow import WorkflowTemplate, ProjectStep
 from app.models.script_version import ScriptVersion
 from app.models.slide_deck import SlideDeck, SlideDeckVersion
+from app.models.sequence_shot_start import SequenceShotStart
 from app.models.script_template import ScriptTemplate
 from app.models.project_user_state import ProjectUserState
 
@@ -44,6 +45,7 @@ __all__ = [
     "ScriptVersion",
     "SlideDeck",
     "SlideDeckVersion",
+    "SequenceShotStart",
     "PublishedVideo",
     "VideoStat",
     "JobRun",

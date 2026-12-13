@@ -3,7 +3,7 @@
 A project's slides as markdown, with earlier versions (epic #451, issue #445).
 
 Revision ID: e2b7d4f9a6c1
-Revises: d7a1c3e5b8f2
+Revises: e4b8d2f6a1c3
 Create Date: 2026-12-13 21:00:00.000000
 
 """
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'e2b7d4f9a6c1'
-down_revision: Union[str, None] = 'd7a1c3e5b8f2'
+down_revision: Union[str, None] = 'e4b8d2f6a1c3'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
