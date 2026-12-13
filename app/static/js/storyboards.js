@@ -221,6 +221,7 @@ function projectMenuHTML(sb) {
                 <i class="bi bi-three-dots"></i>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
+                ${item(`togglePin(${sb.id})`, sb.pinned ? 'bi-pin-angle-fill' : 'bi-pin-angle', sb.pinned ? 'Unpin' : 'Pin to Home')}
                 ${item(`editStoryboardModal(${sb.id})`, 'bi-pencil', 'Edit details')}
                 ${item(`openMoveProjectModal(${sb.id})`, 'bi-folder-symlink', 'Move to folder')}
                 ${sb.archived_at
@@ -293,6 +294,99 @@ function mainVideoHTML(sb) {
         </a>`;
 }
 
+// ---- Pins (issue #478) ----
+// A pin is your own: it puts the project in the Pinned row on Home, for you only.
+
+function pinButtonHTML(sb) {
+    const label = `${sb.pinned ? 'Unpin' : 'Pin'} ${escapeHtml(sb.title)}`;
+    return `<button type="button" class="btn btn-light project-pin${sb.pinned ? ' is-pinned' : ''}" onclick="togglePin(${sb.id})"
+                aria-pressed="${sb.pinned ? 'true' : 'false'}" title="${sb.pinned ? 'Unpin' : 'Pin to Home'}" aria-label="${label}">
+                <i class="bi ${sb.pinned ? 'bi-pin-angle-fill' : 'bi-pin-angle'}" aria-hidden="true"></i>
+            </button>`;
+}
+
+// The tile changes at once; the server is told behind it
+async function togglePin(id) {
+    const project = findStoryboard(id);
+    if (!project) return;
+    const show = (pinned) => {
+        project.pinned = pinned;
+        refreshProjects();
+    };
+    const pinned = !project.pinned;
+    show(pinned);
+    try {
+        await apiRequest(`/api/storyboards/${id}/pin`, { method: 'PUT', body: JSON.stringify({ pinned }) });
+    } catch (error) {
+        show(!pinned);
+        showFlashMessage(`Couldn't ${pinned ? 'pin' : 'unpin'} "${project.title}". ${error.message}`, 'danger');
+    }
+}
+
+// ---- Tiles ----
+
+// Home shows this many of the projects you opened last
+const RECENT_PROJECTS = 5;
+
+function projectTile(sb) {
+    const tile = document.createElement('article');
+    tile.className = `project-tile storyboard-card${sb.archived_at ? ' storyboard-archived' : ''}`;
+    tile.dataset.storyboardId = sb.id;
+    if (canManageProject(sb)) {
+        tile.draggable = true;
+        tile.dataset.projectId = sb.id;
+    }
+    tile.innerHTML = `
+        <div class="project-tile-body">
+            <div class="project-tile-head">
+                <a class="project-tile-name" href="/storyboards/${sb.id}">${escapeHtml(sb.title)}</a>
+                ${canManageProject(sb) ? projectMenuHTML(sb)
+                    : `<span class="project-tile-tag">${ROLE_NAMES[sb.role] || 'Shared'}</span>`}
+            </div>
+            ${sb.archived_at ? '<span class="project-tile-tag">Archived</span>' : ''}
+            ${projectAttributesHTML(sb)}
+            ${mainVideoHTML(sb)}
+            <p class="project-tile-meta">${projectSummary(sb)}</p>
+            <p class="project-tile-meta">Edited ${formatRelativeTime(sb.edited_at || sb.updated_at || sb.created_at)}</p>
+        </div>
+    `;
+    const top = document.createElement('div');
+    top.className = 'project-tile-top';
+    top.innerHTML = coverHTML(sb) + pinButtonHTML(sb);
+    top.append(sceneStrip(sb));
+    tile.prepend(top);
+    return tile;
+}
+
+// Home in rows: what you pinned, what you opened last, then the rest. With
+// no pins and only a few projects there is nothing to separate, so no rows.
+function homeSections(projects) {
+    const pinned = projects.filter(sb => sb.pinned);
+    const rest = projects.filter(sb => !sb.pinned);
+    const recent = rest.slice(0, RECENT_PROJECTS);
+    const more = rest.slice(RECENT_PROJECTS);
+    if (!pinned.length && !more.length) return null;
+    return [
+        { key: 'pinned', title: 'Pinned', icon: 'bi-pin-angle', projects: pinned },
+        { key: 'recent', title: 'Recent', icon: 'bi-clock-history', projects: recent },
+        { key: 'more', title: 'More projects', icon: 'bi-collection', projects: more },
+    ].filter(section => section.projects.length);
+}
+
+function projectSection(section) {
+    const el = document.createElement('section');
+    el.className = 'project-section';
+    el.dataset.section = section.key;
+    const title = document.createElement('h3');
+    title.className = 'project-section-title';
+    title.innerHTML = `<i class="bi ${section.icon}" aria-hidden="true"></i> ${section.title}`;
+    const grid = document.createElement('div');
+    grid.className = 'project-grid';
+    grid.append(...section.projects.map(projectTile));
+    el.append(title, grid);
+    return el;
+}
+
 // Render the selected folder's projects as tiles
 function renderStoryboards() {
     const container = document.getElementById('storyboards-container');
@@ -308,35 +402,14 @@ function renderStoryboards() {
     document.getElementById('filter-empty').hidden = inFolder.length === 0 || visible.length > 0;
     container.hidden = visible.length === 0;
 
-    visible.forEach(sb => {
-        const tile = document.createElement('article');
-        tile.className = `project-tile storyboard-card${sb.archived_at ? ' storyboard-archived' : ''}`;
-        tile.dataset.storyboardId = sb.id;
-        if (canManageProject(sb)) {
-            tile.draggable = true;
-            tile.dataset.projectId = sb.id;
-        }
-        tile.innerHTML = `
-            <div class="project-tile-body">
-                <div class="project-tile-head">
-                    <a class="project-tile-name" href="/storyboards/${sb.id}">${escapeHtml(sb.title)}</a>
-                    ${canManageProject(sb) ? projectMenuHTML(sb)
-                        : `<span class="project-tile-tag">${ROLE_NAMES[sb.role] || 'Shared'}</span>`}
-                </div>
-                ${sb.archived_at ? '<span class="project-tile-tag">Archived</span>' : ''}
-                ${projectAttributesHTML(sb)}
-                ${mainVideoHTML(sb)}
-                <p class="project-tile-meta">${projectSummary(sb)}</p>
-                <p class="project-tile-meta">Edited ${formatRelativeTime(sb.edited_at || sb.updated_at || sb.created_at)}</p>
-            </div>
-        `;
-        const top = document.createElement('div');
-        top.className = 'project-tile-top';
-        top.innerHTML = coverHTML(sb);
-        top.append(sceneStrip(sb));
-        tile.prepend(top);
-        container.appendChild(tile);
-    });
+    const sections = selectedFolder === HOME ? homeSections(visible) : null;
+    container.classList.toggle('project-grid', !sections);
+    container.classList.toggle('project-sections', Boolean(sections));
+    if (sections) {
+        container.append(...sections.map(projectSection));
+    } else {
+        container.append(...visible.map(projectTile));
+    }
     placeNewProjectTile(typing);
 }
 
@@ -387,7 +460,11 @@ function placeNewProjectTile(typing) {
     if (!creatingProject) return;
     const form = newProjectForm();
     const container = document.getElementById('storyboards-container');
-    container.prepend(form);
+    // On Home the tile leads the Recent row, since a new project is the most recent
+    const grid = container.querySelector('[data-section="recent"] .project-grid')
+        || container.querySelector('.project-section:not([data-section="pinned"]) .project-grid')
+        || container.querySelector('.project-grid') || container;
+    grid.prepend(form);
     form.hidden = false;
     container.hidden = false;
     // With the tile showing, nothing is empty

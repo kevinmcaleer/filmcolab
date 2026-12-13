@@ -17,7 +17,7 @@ from app.services.workflow_steps import FINISHED_STATUSES, ensure_project_steps,
 from app.api.storyboard_schemas import (
     StoryboardCreate, StoryboardUpdate, StoryboardResponse,
     StoryboardListResponse,
-    PlanLimits, TileVideo, CoverShot, VIDEO_ATTRIBUTES, StageChange, StageHistoryResponse
+    PlanLimits, TileVideo, CoverShot, PinChange, VIDEO_ATTRIBUTES, StageChange, StageHistoryResponse
 )
 from app.api.dependencies import get_current_user
 from app.api.folders import get_user_folder
@@ -25,6 +25,7 @@ from config.settings import settings
 
 from app.services.script_store import with_script_title
 from app.services.shot_status import nothing_to_film
+from app.services.project_user_states import add_user_states, last_opened, mark_opened, set_pinned
 from app.services.project_covers import cover_candidates, cover_shots_for, shots_in_script_order
 from app.services.script_templates import find_template, script_for_project
 logger = logging.getLogger(__name__)
@@ -375,11 +376,9 @@ async def list_storyboards(
     # Get total count
     total = all_storyboards.count()
 
-    # Paginate and sort by last_accessed_at (most recent first)
+    # Most recently opened by this person first (issue #478)
     offset = (page - 1) * page_size
-    storyboards = all_storyboards.order_by(
-        Storyboard.last_accessed_at.desc().nullslast()
-    ).offset(offset).limit(page_size).all()
+    storyboards = last_opened(all_storyboards, current_user).offset(offset).limit(page_size).all()
 
     # Get plan limits
     account = db.query(Account).filter(Account.user_id == current_user.id).first()
@@ -412,6 +411,7 @@ async def list_storyboards(
     roles = list_roles(storyboards, current_user, db)
     responses = [with_role(sb, roles.get(sb.id)) for sb in storyboards]
     add_tile_summaries(responses, db)
+    add_user_states(responses, current_user, db)
     return {
         "storyboards": responses,
         "total": total,
@@ -444,8 +444,8 @@ async def get_storyboard(
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
 
     if not peek:
-        # Opening it moves it to the top of the projects page
-        storyboard.last_accessed_at = func.now()
+        # Opening it moves it to the top of this person's projects page (issue #478)
+        mark_opened(storyboard, current_user, db)
         db.commit()
         db.refresh(storyboard)
 
@@ -545,6 +545,23 @@ async def stage_history(
         ProjectStageChange.storyboard_id == storyboard_id
     ).order_by(ProjectStageChange.changed_at, ProjectStageChange.id).all()
     return {"changes": changes}
+
+
+@router.put("/{storyboard_id}/pin", response_model=StoryboardResponse)
+async def pin_storyboard(
+    storyboard_id: int,
+    change: PinChange,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Pin or unpin a project on your own projects page. Anyone who can open it can pin it."""
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+    state = set_pinned(storyboard, current_user, change.pinned, db)
+    db.commit()
+    response = with_role(storyboard, get_storyboard_role(storyboard, current_user, db))
+    response.pinned = state.pinned_at is not None
+    response.opened_at = state.last_opened_at
+    return response
 
 
 @router.post("/{storyboard_id}/archive", response_model=StoryboardResponse)

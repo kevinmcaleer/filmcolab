@@ -2526,3 +2526,25 @@ video has got to.
 
 Not here yet: your own image as the cover (waits on #329) and an AI cover
 (#417, #171).
+
+## Home with Pinned and Recent (issue #478, epic #484)
+
+The projects page opens on **Home**, the first row of the rail.
+
+- **Rows.** Pinned, then Recent (the five opened last that aren't pinned),
+  then More projects. With no pins and five projects or fewer there is
+  nothing to separate, so Home is one plain grid (`homeSections` in
+  `storyboards.js`). Archived projects stay out of Home.
+- **Pinning.** The pin in the corner of a cover, or "Pin to Home" in the
+  tile's menu. The tile moves at once and `PUT /api/storyboards/{id}/pin`
+  is sent behind it; a failure puts it back and says so.
+- **Per person.** `project_user_states` holds one row per person and
+  project: `pinned_at` and `last_opened_at`. The list is ordered by the
+  person's own `last_opened_at`, falling back to the project's
+  `last_accessed_at` for projects they haven't opened since this shipped.
+  Opening a shared project no longer reorders its owner's page
+  (`app/services/project_user_states.py`).
+- Folders and All projects work as before; only the default selection
+  changed.
+
+Not here yet: the P key to pin (with the other keys in #483).

@@ -24,6 +24,7 @@ from app.models.stage import ProjectStageChange
 from app.models.workflow import WorkflowTemplate, ProjectStep
 from app.models.script_version import ScriptVersion
 from app.models.script_template import ScriptTemplate
+from app.models.project_user_state import ProjectUserState
 
 __all__ = [
     # Database
@@ -36,6 +37,7 @@ __all__ = [
     "Account",
     "AccountType",
     "EmailVerificationToken",
+    "ProjectUserState",
     # Storyboard
     "Storyboard",
     "ScriptVersion",
