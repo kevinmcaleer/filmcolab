@@ -2556,3 +2556,194 @@ page first and tell the server behind it. None of them reloads the list.
   (the reader's own, else the owner's, else 150).
 - Time read and time left are the position and the distance to the end over
   the speed, so they match the scroll position on every device.
+
+## Project covers (issue #479, epic #484)
+
+Every tile on the projects page has a 16:9 cover and a chip saying where the
+video has got to.
+
+- **Which picture.** A published main video's YouTube thumbnail; else the
+  shot the owner chose ("Use as project cover" in a shot's menu, stored as
+  `storyboards.cover_card_id`); else the first shot that shows something (a
+  screen recording, top-down or B-roll shot, a thumbnail set by hand, or
+  lines that name a thing there is a drawing of); else the first shot; else a
+  picture drawn from the project's name. `coverShot` in `storyboards.js`.
+- **How it is drawn.** In the browser, with the layered shot thumbnails
+  (`shot_thumbnails.js`), tinted with one of the eight scene colours chosen
+  from the project's id. Nothing is rendered on the server.
+- **What the list sends.** `GET /api/storyboards` adds `cover_card_id` and
+  `cover_shots` to each project: the chosen shot first, then the first shots
+  in script order, five at most, each with its first 240 characters
+  (`app/services/project_covers.py`, one extra query for the page).
+- **The chip.** The project's stage; "Shoot 3 of 14" while shooting;
+  "Published" at Learn, or at Publish once a main video is linked.
+- `cover_card_id` is a plain card id with no constraint, because storyboards
+  and cards would otherwise point at each other. Setting it checks the shot
+  belongs to the project; a shot that has since gone means automatic.
+
+Not here yet: your own image as the cover (waits on #329) and an AI cover
+(#417, #171).
+
+## Home with Pinned and Recent (issue #478, epic #484)
+
+The projects page opens on **Home**, the first row of the rail.
+
+- **Rows.** Pinned, then Recent (the five opened last that aren't pinned),
+  then More projects. With no pins and five projects or fewer there is
+  nothing to separate, so Home is one plain grid (`homeSections` in
+  `storyboards.js`). Archived projects stay out of Home.
+- **Pinning.** The pin in the corner of a cover, or "Pin to Home" in the
+  tile's menu. The tile moves at once and `PUT /api/storyboards/{id}/pin`
+  is sent behind it; a failure puts it back and says so.
+- **Per person.** `project_user_states` holds one row per person and
+  project: `pinned_at` and `last_opened_at`. The list is ordered by the
+  person's own `last_opened_at`, falling back to the project's
+  `last_accessed_at` for projects they haven't opened since this shipped.
+  Opening a shared project no longer reorders its owner's page
+  (`app/services/project_user_states.py`).
+- Folders and All projects work as before; only the default selection
+  changed.
+
+Not here yet: the P key to pin (with the other keys in #483).
+
+## Series and seasons (issue #480, epic #484)
+
+A top-level folder is a **series** and a folder inside it is a **season**.
+
+- **Kind.** `project_folders.kind` is `series` or `folder` and is read on a
+  top-level folder only. New top-level folders are series. A plain folder
+  (client work, say) holds projects without naming a series for them. The
+  row's colour menu turns one into the other.
+- **Colour.** `project_folders.colour` is one of the eight scene colours. A
+  new series takes the one used least. Every cover in the series, seasons
+  included, is tinted with it (`series_colour` on each project in the API;
+  `coverColour` in `storyboards.js`).
+- **The Series field follows.** Filing a project in a series, or in one of
+  its seasons, sets `storyboards.series` to the series' name. Renaming the
+  series renames it on its projects. Moving a project out clears it. Inside
+  a series the field cannot be typed over; outside one it is free text as
+  before. Deleting a series, or making it a plain folder, leaves the name on
+  its projects as text, so past videos keep their group on the Performance
+  page (`app/services/project_series.py`).
+- **Moving over.** The migration leaves existing folders plain. For each
+  Series value in use it makes a series (or uses the owner's top-level
+  folder of that name) and files the projects carrying the value that are
+  not in a folder yet.
+
+Not here yet: editing series without dialogs (#481) and shelves (#482).
+
+## Editing series without dialogs (issue #481, epic #484)
+
+Every change to a series, season or folder happens in the rail.
+
+| Change | Mouse | Keyboard | Touch |
+|--------|-------|----------|-------|
+| New | New series button, type, Enter | the same button | the same button |
+| Rename | double-click the row | F2 on the row | the pencil |
+| Reorder | drag to the top or bottom quarter of another row | Alt with Up or Down | Move up, Move down in the row's menu |
+| Make a season | drag onto the middle of a series | New season with the series selected | the same |
+| Delete | the bin | Delete on the row | the bin |
+
+- **Delete** takes the row away at once and shows Undo for six seconds; the
+  request is sent when Undo runs out or the page is left. No project is
+  deleted: they go back to All projects.
+- **Order.** `PUT /api/folders/order` takes one parent and its folders in
+  order, and a folder listed that was elsewhere moves in, so a drop between
+  two rows is one request. The page shows the new order before the answer.
+
+## Series shelves (issue #482, epic #484)
+
+**All projects** is one shelf for each series, season and folder that holds
+projects, then "Not in a series", then "Shared with me". An empty series
+still has a shelf so its first episode can be started there. With nothing
+filed anywhere the page stays one plain grid.
+
+- **Episode order.** `storyboards.series_position` is a project's place in
+  its folder. Projects never placed come after the placed ones. A project
+  that moves to another folder goes last there until it is placed.
+- **Dragging.** Tiles drag along a shelf and between shelves with Sortable,
+  as shot cards do; on a touch screen after a press and hold. A drop is one
+  request, `PUT /api/storyboards/order`, with the folder and its projects in
+  order, and the page shows the result before the answer. A tile still
+  drops onto a row of the rail. Dragging is off while a filter is on.
+- **Without dragging.** Move earlier and Move later in a tile's menu, and
+  Move to series or folder as before.
+- **New episode.** The dashed tile at the end of a shelf names a project in
+  place and makes it last in that series ("New project" in a plain folder).
+  A series opened on its own shows the same order and the same tile.
+
+## Adding scenes and shots without waiting (issue #475, epic #484)
+
+Add scene and Add shot change the script, redraw the storyboard from it and
+open the new card's name field before the save is sent (`editScript`'s
+`shown` step in `storyboard_detail.js`). Until the save answers the card has
+no id, so its field is found by place: which scene, and which shot in it.
+
+- **Enter** saves the name and starts the next scene, or the next shot in
+  the same scene, as one edit and one save.
+- **Esc** stops. On the card the button added, the starting name stays, as
+  before. On a card that Enter started, the card is taken away again.
+- Leaving the field saves the name and stops.
+- Card edits save one at a time, in order (`cardEditSaving`), so a quick
+  Enter waits for the save before it and nothing overtakes.
+
+## Find as you type, and keys (issue #483, epic #484)
+
+- **Find a project** in the page header replaces the Format, Series and Tag
+  menus. Every word typed has to be in the project's name, series, tags
+  (with or without `#`) or format. While finding, the tiles are one grid of
+  everything that matches, wherever it is filed; in the Archive row it
+  looks through the archive. Esc clears.
+- **Keys.** `/` goes to the field. The arrow keys move between tiles (the
+  nearest tile in the row above or below, by where it is on screen), and
+  Enter opens the one in focus because focus sits on its name link. From
+  the field, the down arrow goes to the first tile and Enter opens the
+  first match. `N` starts a project and `P` pins the tile in focus or under
+  the pointer. Keys are off while typing, in a dialog or with a menu open.
+- **Archive** is a row of the rail in place of the Show archived switch.
+  Archived projects are fetched the first time it is opened and show only
+  there. A plan with projects but none live still draws the rail, so the
+  archive stays in reach.
+
+## Quick switcher (issue #476, epic #484)
+
+`B` on any page, or the search glass in the top bar, opens a panel of the
+projects opened last (`quick_switcher.js`, loaded from `base.html`).
+
+- **What it lists.** Up to seven projects in last-opened order, without
+  archived ones or the project you are on. Once something is typed: series
+  whose name matches (opens the projects page on that series) and a last
+  row, "New project called …", which makes it and opens its script.
+- **Speed.** It draws at once from the list the projects page keeps in the
+  browser (#470) and then asks the server. Covers are drawn with the same
+  code as the tiles (`project_covers.js`); on a page without the thumbnail
+  scripts they are fetched the first time the panel opens.
+- **Keys.** Up and down move and wrap, Enter opens, Esc closes and gives
+  focus back. B is a letter while typing and does nothing in a dialog.
+- The panel is a dialog with one field that owns a listbox
+  (`aria-activedescendant`), so a screen reader hears each row as it is
+  chosen.
+
+Not here yet: commands (#410) and searching inside scripts (#411) are meant
+to share this panel.
+
+## Speed check in CI (issue #477, epic #484)
+
+`npm run speed` (`tests/speed/budget.js`) opens the projects page and a
+project in Chromium against a running FilmColab and compares what each
+needed with `tests/speed/budget.json`:
+
+| | requests | API calls | script (KB) | ready (ms) |
+|---|---|---|---|---|
+| Projects page, measured | 22 | 3 | 232 | about 150 |
+| Projects page, budget | 24 | 4 | 260 | 2000 |
+| A project, measured | 43 | 9 | 552 | about 200 |
+| A project, budget | 46 | 10 | 600 | 3000 |
+
+Requests, API calls and script size count only what this server sends
+(not the CDN) and are the same on every run, so their budgets sit just
+above today's numbers: one more script tag or one more call on page load
+is fine, a handful fails the `speed` job in CI. Time depends on the
+machine, so its budget is loose. Each number is the median of three loads.
+To let a page grow, raise its number in the JSON in the same pull request
+and say why.

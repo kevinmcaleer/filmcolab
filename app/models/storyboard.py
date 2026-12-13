@@ -34,6 +34,14 @@ class Storyboard(Base):
     # The owner's folder on the project chooser; NULL means the root
     folder_id = Column(Integer, ForeignKey("project_folders.id", ondelete="SET NULL"), nullable=True, index=True)
 
+    # Where it comes among the projects of its folder: the episode order of a
+    # series (issue #482). NULL until it is first ordered: such projects come last.
+    series_position = Column(Integer, nullable=True)
+
+    # The shot drawn as the project's cover on its tile (issue #479). A card id
+    # with no constraint: a shot that has gone is treated as no choice.
+    cover_card_id = Column(Integer, nullable=True)
+
     # What kind of video it is, so videos can be grouped and compared (all optional)
     video_format = Column(String(20), nullable=True)  # VideoFormat in app/api/storyboard_schemas.py
     series = Column(String(120), nullable=True)
@@ -56,6 +64,13 @@ class Storyboard(Base):
 
     # Relationships
     owner = relationship("User", back_populates="storyboards", foreign_keys=[user_id])
+    folder = relationship("ProjectFolder")
+
+    @property
+    def series_colour(self):
+        """The colour of the series the project is filed in, if it is in one (issue #480)."""
+        series = self.folder.series_folder if self.folder else None
+        return series.colour if series else None
 
     @property
     def words_per_minute(self) -> int:
@@ -82,6 +97,8 @@ class Storyboard(Base):
     stage_changes = relationship("ProjectStageChange", back_populates="storyboard", cascade="all, delete-orphan")
     script_versions = relationship("ScriptVersion", back_populates="storyboard", cascade="all, delete-orphan",
                                    order_by="ScriptVersion.created_at.desc()")
+    # Each person's pin and last-opened time (issue #478)
+    user_states = relationship("ProjectUserState", back_populates="storyboard", cascade="all, delete-orphan")
     workflow_steps = relationship("ProjectStep", back_populates="storyboard", cascade="all, delete-orphan",
                                   order_by="ProjectStep.position")
 

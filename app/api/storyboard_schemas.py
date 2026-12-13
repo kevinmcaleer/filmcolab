@@ -89,6 +89,8 @@ class StoryboardUpdate(VideoAttributes):
     is_public: Optional[bool] = None
     # The owner's folder; send null to move it back to the root
     folder_id: Optional[int] = None
+    # The shot drawn as the cover on the project's tile; null goes back to automatic (issue #479)
+    cover_card_id: Optional[int] = None
 
 
 class TileVideo(BaseModel):
@@ -97,6 +99,15 @@ class TileVideo(BaseModel):
     title: Optional[str] = None
     thumbnail_url: Optional[str] = None
     url: str
+
+
+class CoverShot(BaseModel):
+    """A shot a project tile can draw as its cover: what shot_thumbnails.js reads."""
+    id: int
+    title: Optional[str] = None
+    camera_direction: Optional[str] = None
+    markdown_content: Optional[str] = None
+    placeholder_config: Optional[dict] = None
 
 
 class StoryboardResponse(StoryboardBase):
@@ -119,6 +130,10 @@ class StoryboardResponse(StoryboardBase):
     archived_at: Optional[datetime] = None
     # The owner's folder, or None at the root (always None for shared storyboards)
     folder_id: Optional[int] = None
+    # Its place among the projects of its folder, the episode order of a series (issue #482)
+    series_position: Optional[int] = None
+    # The colour of the series it is filed in, for its cover; None outside a series (issue #480)
+    series_colour: Optional[int] = None
     # What the project chooser shows on a tile (only the list fills these in):
     # shots in each scene, in scene order; the running time in seconds; and
     # when the project or any of its shots was last changed
@@ -130,12 +145,24 @@ class StoryboardResponse(StoryboardBase):
     # Shots filmed (filmed or edited) and shots edited, for progress (only the list fills these in)
     shots_filmed: Optional[int] = None
     shots_edited: Optional[int] = None
+    # The current user's own pin and last-opened time (issue #478; only the list and pin fill these in)
+    pinned: bool = False
+    opened_at: Optional[datetime] = None
+    # The shot chosen as the cover, and the shots a tile can draw its cover
+    # from: the chosen one first, then the first few (issue #479; only the list fills cover_shots in)
+    cover_card_id: Optional[int] = None
+    cover_shots: Optional[List[CoverShot]] = None
     # Workflow steps finished and shown (issue #198; only the list fills these in)
     steps_done: Optional[int] = None
     steps_total: Optional[int] = None
 
     class Config:
         from_attributes = True
+
+
+class PinChange(BaseModel):
+    """Pin a project to the top of your own projects page, or unpin it."""
+    pinned: bool
 
 
 class StageChange(BaseModel):
@@ -176,3 +203,10 @@ class StoryboardListResponse(BaseModel):
     page: int
     page_size: int
     plan: PlanLimits
+
+
+class ProjectOrder(BaseModel):
+    """One folder's projects in the order they should show (issue #482); null is
+    no folder. A project listed that was elsewhere is filed here."""
+    folder_id: Optional[int] = None
+    storyboard_ids: List[int] = Field(..., min_length=1, max_length=500)
