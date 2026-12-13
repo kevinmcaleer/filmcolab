@@ -14,6 +14,7 @@ const shoot = {
     project: null,
     scenes: [],
     details: {},   // card id -> {cast, props, locations} from the shot list
+    bring: { parts: [], props: [] }, // every part and prop with the shots that need it (issue 363)
     grouping: 'scene',
     hideFilmed: false,
     reloadTimer: null,
@@ -180,7 +181,32 @@ function shotHTML(shot) {
         </li>`;
 }
 
+// What to bring for the shots still to film (issue 363): the parts and props
+// the script lists, each once. A thing only filmed shots need drops off.
+function thingsToBring() {
+    const waiting = new Set(allShots().filter(shot => !isFilmed(shot)).map(shot => shot.number));
+    const needed = (items) => items.filter(item => !(item.shots || []).length || item.shots.some(number => waiting.has(number)));
+    return [['Parts', needed(shoot.bring.parts)], ['Props', needed(shoot.bring.props)]].filter(([, items]) => items.length);
+}
+
+function renderBring() {
+    const holder = document.getElementById('shoot-bring');
+    if (!holder) return;
+    const groups = thingsToBring();
+    const count = groups.reduce((total, [, items]) => total + items.length, 0);
+    const wasOpen = Boolean(holder.querySelector('details')?.open);
+    holder.hidden = !count;
+    holder.innerHTML = !count ? '' : `
+        <details class="shoot-bring"${wasOpen ? ' open' : ''}>
+            <summary>What to bring <span class="shoot-bring-count">${count} ${count === 1 ? 'thing' : 'things'}</span></summary>
+            ${groups.map(([heading, items]) => `
+            <p class="shoot-bring-group"><span class="shoot-bring-heading">${heading}</span>
+                ${shootText(items.map(item => item.quantity > 1 ? `${item.name} (${item.quantity})` : item.name).join(', '))}</p>`).join('')}
+        </details>`;
+}
+
 function renderShoot() {
+    renderBring();
     const shots = allShots();
     document.getElementById('shoot-project').textContent = shoot.project?.title || 'Project';
     document.getElementById('shoot-progress').textContent = shots.length ? progressText(shots) : '';
@@ -271,14 +297,16 @@ function setHideFilmed(hide) {
 
 async function loadShoot() {
     try {
-        const [project, hierarchy, list] = await Promise.all([
+        const [project, hierarchy, list, bring] = await Promise.all([
             apiRequest(`/api/storyboards/${shootStoryboardId}`),
             apiRequest(`/api/storyboards/${shootStoryboardId}/cards/hierarchy`),
             apiRequest(`/api/lists/storyboards/${shootStoryboardId}/shots?format=json`).catch(() => ({ shots: [] })),
+            apiRequest(`/api/lists/storyboards/${shootStoryboardId}/bring?format=json`).catch(() => ({ items: {} })),
         ]);
         shoot.project = project;
         shoot.scenes = hierarchy.scenes || [];
         shoot.details = Object.fromEntries((list.shots || []).map(item => [item.card_id, item]));
+        shoot.bring = { parts: (bring.items || {}).parts || [], props: (bring.items || {}).props || [] };
         document.title = `${project.title} - Shoot list - FilmColab`;
         renderShoot();
     } catch (error) {

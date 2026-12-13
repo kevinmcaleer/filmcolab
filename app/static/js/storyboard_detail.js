@@ -3630,6 +3630,8 @@ const listTitles = {
     'graphics': 'Graphics list',
     'links': 'Parts and links list',
     'breakdown': 'Breakdown',
+    'byscene': 'What each scene needs',
+    'bring': 'Everything to bring',
 };
 
 // The creator lists (issue 327) come first in the YouTube writing style,

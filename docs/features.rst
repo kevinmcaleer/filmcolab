@@ -263,6 +263,23 @@ The list is a set of suggestions: it finds most things a script names and a
 few that are not things at all, so read it through. It is scanned again each
 time the script is saved. The rules are in ``app/static/js/breakdown.js``.
 
+What each scene needs
+---------------------
+
+Two lists on the Lists tab are read from the ``@NAME``, ``// Part:`` and
+``// Prop:`` lines of the script, whether you typed them or added them from
+Breakdown:
+
+* **What each scene needs** (sections, in the YouTube style) is a breakdown
+  sheet: one block for each scene with who speaks in it, its parts and its
+  props, in script order.
+* **Everything to bring** lists each part and prop once, with how many and the
+  shots that need it, and a box to tick as you pack.
+
+Both download as CSV. The **shoot list** shows **What to bring** above the
+shots: the parts and props of the shots still to film. A thing drops off the
+list once every shot that needs it is filmed.
+
 Props
 -----
 

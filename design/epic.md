@@ -2909,3 +2909,25 @@ cover the device-specific needs.
 - A viewer sees the list without its buttons.
 - `findNames` takes `known` names so software at the start of a sentence
   ("Thonny opens") is found.
+
+## Script breakdown: per scene, everything to bring, the shoot list (issue #363, epic #368)
+
+- `app/services/breakdown_sheet.py` reads the stored script each time, like the
+  creator lists: `scene_needs(markdown)` gives each scene with its people
+  (`@NAME` cues), parts (`// Part:`) and props (`// Prop:`); `all_needs` gives
+  each part and prop once with its largest quantity, its shots ("2.1") and its
+  scenes. Order is script order, never flat card position (#58).
+- Two list keys on the existing route `GET /api/lists/storyboards/{id}/{key}`:
+  `byscene` ("What each scene needs", "section" in the YouTube style) and
+  `bring` ("Everything to bring"), each as html, csv or json. One route holds
+  every key because a second route on the same path would never be reached.
+- The Lists tab offers both after Breakdown. Everything to bring uses the
+  creator lists' tick boxes (kept in the browser).
+- Shoot list: `What to bring` is a folded block above the shots, filled from
+  `bring?format=json`: the parts and props whose shots are not all filmed
+  (`thingsToBring` in `js/shoot.js`). It stays open or shut while shots are
+  ticked.
+- Copying the parts as text for the description was already there (#327).
+- Not in this change: the breakdown's other groups (wardrobe, vehicles) are
+  written as `// Prop:` lines, so they show under Props here until custom
+  categories (#362) give lines a category of their own.

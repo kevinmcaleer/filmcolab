@@ -3463,3 +3463,46 @@ body.is-resizing {
 .breakdown-dismissed {
     margin-top: var(--fc-space-2);
 }
+
+/* What each scene needs, and everything to bring (issue #363) */
+.needs-scene {
+    margin-bottom: var(--fc-space-4);
+}
+
+.lists-content .needs-scene-title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--fc-space-2);
+    margin: 0;
+    padding-bottom: var(--fc-space-1);
+    border-bottom: 1px solid var(--fc-color-line);
+    font-size: var(--fc-type-ui-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.needs-number {
+    color: var(--fc-color-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.needs-rows {
+    margin: 0;
+}
+
+.needs-row {
+    display: grid;
+    grid-template-columns: 7rem 1fr;
+    gap: var(--fc-space-2);
+    padding: var(--fc-space-1) 0;
+    font-size: var(--fc-type-ui-size);
+}
+
+.needs-row dt {
+    color: var(--fc-color-muted);
+    font-weight: var(--fc-type-ui-weight);
+}
+
+.needs-row dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
