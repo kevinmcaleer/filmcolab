@@ -99,6 +99,10 @@ class Storyboard(Base):
                                    order_by="ScriptVersion.created_at.desc()")
     # Each person's pin and last-opened time (issue #478)
     documents = relationship("ProjectDocument", back_populates="storyboard", cascade="all, delete-orphan")
+    creative_direction = relationship("CreativeDirection", back_populates="storyboard", uselist=False,
+                                      cascade="all, delete-orphan")
+    creative_decisions = relationship("CreativeDecision", back_populates="storyboard", cascade="all, delete-orphan",
+                                      order_by="CreativeDecision.decided_at, CreativeDecision.id")
     user_states = relationship("ProjectUserState", back_populates="storyboard", cascade="all, delete-orphan")
     workflow_steps = relationship("ProjectStep", back_populates="storyboard", cascade="all, delete-orphan",
                                   order_by="ProjectStep.position")

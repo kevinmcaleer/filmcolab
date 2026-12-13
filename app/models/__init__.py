@@ -26,6 +26,7 @@ from app.models.script_version import ScriptVersion
 from app.models.script_template import ScriptTemplate
 from app.models.project_user_state import ProjectUserState
 from app.models.project_document import ProjectDocument, ProjectDocumentVersion
+from app.models.creative_direction import ChannelProfile, CreativeDecision, CreativeDirection
 
 __all__ = [
     # Database
@@ -44,6 +45,9 @@ __all__ = [
     "ScriptVersion",
     "ProjectDocument",
     "ProjectDocumentVersion",
+    "CreativeDirection",
+    "CreativeDecision",
+    "ChannelProfile",
     "PublishedVideo",
     "VideoStat",
     "JobRun",

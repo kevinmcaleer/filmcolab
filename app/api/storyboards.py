@@ -10,7 +10,8 @@ from sqlalchemy import func, or_
 
 from app.models import (
     get_db, User, Account, AccountType, Storyboard,
-    StoryboardCollaborator, CollaborationRole, Card, CardType, PublishedVideo, ProjectStageChange, ProjectStep
+    StoryboardCollaborator, CollaborationRole, Card, CardType, PublishedVideo, ProjectStageChange, ProjectStep,
+    CreativeDirection
 )
 from app.services.youtube import watch_url
 from app.services.workflow_steps import FINISHED_STATUSES, ensure_project_steps, visible_steps
@@ -176,6 +177,7 @@ def add_tile_summaries(responses: List[StoryboardResponse], db: Session) -> None
     add_cover_shots(by_id, cards, db)
     add_main_videos(by_id, db)
     add_step_progress(by_id, db)
+    add_working_titles(by_id, db)
 
 
 def add_cover_shots(by_id: dict, cards: list, db: Session) -> None:
@@ -197,6 +199,15 @@ def add_step_progress(by_id: dict, db: Session) -> None:
         shown = visible_steps(rows)
         by_id[storyboard_id].steps_total = len(shown)
         by_id[storyboard_id].steps_done = sum(row.status in FINISHED_STATUSES for row in shown)
+
+
+def add_working_titles(by_id: dict, db: Session) -> None:
+    """Each project's locked working title from its creative direction (issue #455), in one query."""
+    rows = db.query(CreativeDirection.storyboard_id, CreativeDirection.working_title, CreativeDirection.locked).filter(
+        CreativeDirection.storyboard_id.in_(by_id), CreativeDirection.working_title.isnot(None))
+    for storyboard_id, title, locked in rows:
+        if "working_title" in (locked or []):
+            by_id[storyboard_id].working_title = title
 
 
 def add_main_videos(by_id: dict, db: Session) -> None:

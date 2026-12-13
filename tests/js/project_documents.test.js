@@ -21,7 +21,7 @@ async function loadDocs({ canEdit = true, hash = '' } = {}) {
         template: 'project_documents.html',
         context: { storyboard_id: 7 },
         url: `http://localhost/storyboards/7/documents${hash}`,
-        scripts: ['app.js', 'script_versions.js', 'project_documents.js'],
+        scripts: ['app.js', 'script_versions.js', 'creative_direction.js', 'project_documents.js'],
         setup: (w) => w.localStorage.setItem('auth_token', 'test-token'),
     });
     window.bootstrap = fakeBootstrap(window);

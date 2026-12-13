@@ -196,6 +196,15 @@ alembic history
   - Added `project_documents` (storyboard, kind, title, position, markdown, status, who last wrote it and how).
   - Added `project_document_versions` (the text before each change, who wrote it, when).
 
+### f2b8d4a6c9e3 - Creative direction
+- **Date**: 2026-12-13
+- **Revision ID**: f2b8d4a6c9e3 (revises e4a7c9b2d6f1)
+- **Description**: Each project's locked creative decisions and decision log, and each creator's channel profile (epic #464, issue #455).
+- **Changes**:
+  - Added `creative_directions` (one per project: titles, pillar, audience, tone, mention limits, hook, thumbnail, notes, locked fields).
+  - Added `creative_decisions` (the decision log: what, why, by whom, person or assistant, when).
+  - Added `channel_profiles` (one per user: voice, pillars, audiences, notes).
+
 ## Notes
 
 - All migrations are documented in this directory

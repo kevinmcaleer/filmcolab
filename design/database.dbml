@@ -307,6 +307,48 @@ Table project_document_versions {
   }
 }
 
+Table creative_directions {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: - storyboards.id, not null, unique, note: 'ON DELETE CASCADE (#455)']
+  working_title varchar(200)
+  ab_title varchar(200)
+  title_shortlist json [note: 'List of titles']
+  pillar varchar(60)
+  audience varchar(200)
+  tone text
+  mention_limits text [note: 'Caps and do-not-mention, markdown']
+  hook text
+  thumbnail text
+  notes text
+  locked json [note: 'Names of the fields only a person can change']
+  updated_by varchar(120)
+  updated_at timestamptz [default: `now()`]
+}
+
+Table creative_decisions {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'ON DELETE CASCADE (#455)']
+  decision text [not null]
+  why text
+  decided_by varchar(120) [note: 'A username, an API token name or an agent name']
+  source varchar(10) [note: 'person, assistant or agent']
+  decided_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    storyboard_id
+  }
+}
+
+Table channel_profiles {
+  id integer [primary key, increment]
+  user_id integer [ref: - users.id, not null, unique, note: 'ON DELETE CASCADE (#455)']
+  voice text
+  pillars json [note: 'List of pillar names']
+  audiences json [note: 'List of audiences']
+  notes text
+  updated_at timestamptz [default: `now()`]
+}
+
 Table teleprompter_pairings {
   id integer [primary key, increment]
   code varchar(64) [unique, not null, note: 'Single-use random code shown as a QR code']

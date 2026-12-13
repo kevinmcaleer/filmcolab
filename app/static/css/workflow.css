@@ -169,6 +169,14 @@
     margin: var(--fc-space-2) 0 0;
 }
 
+/* The working title locked in the creative direction (issue #455) */
+.workflow-working-title {
+    margin: var(--fc-space-1) 0 0;
+    color: var(--fc-color-ink);
+    font-size: var(--fc-type-small-size);
+    font-style: italic;
+}
+
 /* Phones: a list grouped by stage, leaving out empty stages */
 @media (max-width: 767.98px) {
     .workflow-board {

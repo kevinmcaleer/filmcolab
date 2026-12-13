@@ -16,6 +16,7 @@
             <a class="docs-project" id="docs-project" href="/storyboards/{{ storyboard_id }}">Loading…</a>
             <a class="docs-overview-link" id="docs-overview-link" href="#">All documents</a>
         </div>
+        <a class="docs-item docs-direction-link" id="docs-direction-link" href="#direction"><span class="docs-item-title"><i class="bi bi-compass" aria-hidden="true"></i> Creative direction</span></a>
         <nav id="docs-groups"></nav>
     </aside>
 
@@ -25,6 +26,34 @@
             <h1 class="docs-title">Documents</h1>
             <p class="docs-hint" id="docs-hint"></p>
             <div class="docs-cards" id="docs-cards"></div>
+        </div>
+
+        <!-- Creative direction (issue #455): the locked decisions every agent reads first, and the decision log -->
+        <div class="direction" id="direction" hidden>
+            <h1 class="docs-title">Creative direction</h1>
+            <p class="docs-hint">Every agent and assistant reads this first. Lock a field and only you can change it; they can still add to the decision log.</p>
+            <form class="direction-fields" id="direction-fields"></form>
+            <h2 class="direction-log-title">Decision log</h2>
+            <p class="docs-hint" id="direction-log-empty" hidden>No decisions yet. Locking a field or choosing a hook adds one.</p>
+            <div class="table-responsive">
+                <table class="table direction-log" id="direction-log" hidden>
+                    <thead>
+                        <tr>
+                            <th scope="col">Date</th>
+                            <th scope="col">Decision</th>
+                            <th scope="col">By</th>
+                            <th scope="col">Why</th>
+                            <th scope="col"><span class="visually-hidden">Remove</span></th>
+                        </tr>
+                    </thead>
+                    <tbody id="direction-log-rows"></tbody>
+                </table>
+            </div>
+            <form class="direction-add editor-only" id="direction-add">
+                <input class="form-control" id="direction-add-decision" aria-label="Decision" placeholder="What was decided" maxlength="2000" required>
+                <input class="form-control" id="direction-add-why" aria-label="Why" placeholder="Why (optional)" maxlength="4000">
+                <button class="btn btn-light" type="submit">Add decision</button>
+            </form>
         </div>
 
         <!-- One document -->
@@ -92,5 +121,6 @@
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.4.16/dist/purify.min.js"></script>
 <script src="{{ url_for('static', path='/js/script_versions.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/creative_direction.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/project_documents.js') }}?v={{ app_version }}"></script>
 {% endblock %}

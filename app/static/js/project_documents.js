@@ -110,11 +110,21 @@ function renderDocsOverview() {
         </a>`).join('');
 }
 
+// One of the overview, a document or the creative direction is on show
+function showDocsPane(pane) {
+    document.getElementById('docs-overview').hidden = pane !== 'overview';
+    document.getElementById('docs-editor').hidden = pane !== 'editor';
+    document.getElementById('direction').hidden = pane !== 'direction';
+    const directionLink = document.getElementById('docs-direction-link');
+    directionLink.classList.toggle('here', pane === 'direction');
+    if (pane === 'direction') directionLink.setAttribute('aria-current', 'page');
+    else directionLink.removeAttribute('aria-current');
+}
+
 function showOverview() {
     flushDocumentSave();
     docsState.open = null;
-    document.getElementById('docs-overview').hidden = false;
-    document.getElementById('docs-editor').hidden = true;
+    showDocsPane('overview');
     renderDocsList();
     renderDocsOverview();
 }
@@ -136,6 +146,12 @@ async function showFromHash() {
     const match = window.location.hash.match(/^#doc-(\d+)$/);
     if (match) {
         await openDocument(Number(match[1]));
+    } else if (window.location.hash === '#direction') {
+        flushDocumentSave();
+        docsState.open = null;
+        showDocsPane('direction');
+        renderDocsList();
+        await showCreativeDirection(docsState.storyboardId);
     } else {
         showOverview();
     }
@@ -152,8 +168,7 @@ async function openDocument(id) {
         return;
     }
     docsState.open = doc;
-    document.getElementById('docs-overview').hidden = true;
-    document.getElementById('docs-editor').hidden = false;
+    showDocsPane('editor');
     document.getElementById('doc-kind').textContent = doc.kind === 'note' ? 'Note' : doc.kind_label;
     const title = document.getElementById('doc-title');
     title.value = doc.title;

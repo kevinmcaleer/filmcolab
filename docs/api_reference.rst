@@ -96,6 +96,12 @@ Project documents
 .. automodule:: app.services.document_kinds
    :members:
 
+.. automodule:: app.api.creative_direction
+   :members:
+
+.. automodule:: app.services.creative_direction
+   :members:
+
 Export
 ~~~~~~
 

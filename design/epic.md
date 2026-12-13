@@ -2905,3 +2905,32 @@ into the vault can write into the project.
   wrote it last; a document opens with Write (saves as you type) and Read
   (rendered, front matter and Obsidian embeds left out), Done, History (diff
   against now, restore), Copy as markdown and Delete. Viewers read only.
+
+## Creative direction and the decision log (issue #455, epic #464)
+
+The single source of truth for a video's locked creative decisions, which
+every agent and assistant reads first (in the vault it was the
+`00 Creative Direction` note).
+
+- **Fields** (`creative_directions`, one per project): working title, A/B
+  title, title shortlist, pillar, audience, tone, mention limits, hook,
+  thumbnail concept and notes. `locked` names the fields only a person can change.
+- **Rules** (`app/services/creative_direction.py`, `change_direction`): only a
+  person (not an API token) locks or unlocks. An assistant or agent may fill in
+  or change unlocked fields and may send a locked field unchanged, but
+  changing one is refused with 409. Locking a field, unlocking it and choosing
+  a hook or thumbnail each add a decision log row by themselves.
+- **Decision log** (`creative_decisions`): what, why, who (username, API token
+  name or agent) and whether a person or assistant. Assistants add rows; only
+  people remove them.
+- **Channel profile** (`channel_profiles`, one per user, on the Profile page):
+  voice, pillars, audiences, notes. Empty project fields show it as a
+  placeholder, and `agent_context()` fills pillar, audience and tone from it.
+- **Agents** read `GET /api/storyboards/{id}/direction/context` (the direction
+  first, then locked fields, channel profile, decision log and the rule to
+  honour locks). `GET .../direction.md` gives the vault-shaped note, used by
+  download (#462).
+- **Page**: Creative direction is the first item on the Documents page:
+  each field saves when you leave it, with a lock beside it, then the log and
+  an Add decision row. A locked working title shows on the workflow board tile
+  (`working_title` in the project list, `add_working_titles`).
