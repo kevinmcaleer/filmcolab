@@ -100,6 +100,13 @@ public struct FilmColabClient: Sendable {
         try await fetch("api/export/storyboards/\(storyboardID)/fcpxml/project")
     }
 
+    /// Chapter and to-do markers made from the script (issue #388), timed like
+    /// the export, or like a real cut when `sequence` names one (#390).
+    public func scriptMarkersFCPXML(storyboardID: Int, sequence: String? = nil) async throws -> Data {
+        let query = sequence.map { [URLQueryItem(name: "sequence", value: $0)] } ?? []
+        return try await fetch("api/export/storyboards/\(storyboardID)/fcpxml/script-markers", query: query)
+    }
+
     /// A line of the script as a Basic Title to drop on the timeline (issue #386).
     public func titleFCPXML(storyboardID: Int, text: String, seconds: Double) async throws -> Data {
         try await fetch("api/export/storyboards/\(storyboardID)/fcpxml/title", query: [

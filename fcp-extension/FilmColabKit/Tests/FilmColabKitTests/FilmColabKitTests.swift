@@ -330,6 +330,16 @@ final class HostDropTests: XCTestCase {
         XCTAssertTrue(query.contains("text=A%20%26%20B"), query)
     }
 
+    func testScriptMarkersRequest() async throws {
+        let transport = StubTransport()
+        transport.responses["/api/export/storyboards/7/fcpxml/script-markers"] = (200, "<fcpxml/>")
+        let client = FilmColabClient(baseURL: URL(string: "https://filmcolab.test")!, token: "fc_x", transport: transport)
+        _ = try await client.scriptMarkersFCPXML(storyboardID: 7)
+        XCTAssertNil(transport.requests.last?.url?.query)
+        _ = try await client.scriptMarkersFCPXML(storyboardID: 7, sequence: "Cut & 2")
+        XCTAssertEqual(transport.requests.last?.url?.query, "sequence=Cut%20%26%202")
+    }
+
     func testOtherMessagesAreIgnored() {
         XCTAssertNil(HostDrop(type: "seek", body: ["seconds": NSNumber(value: 2)]))
         XCTAssertNil(HostDrop(type: "markers", body: ["name": "a.fcpxml"]))

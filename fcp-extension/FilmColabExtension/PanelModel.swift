@@ -241,6 +241,22 @@ final class PanelModel: ObservableObject {
         }
     }
 
+    /// Scene chapters and B-roll and on-screen to-dos (issue #388), timed for
+    /// the open real cut when there is one, else for the export.
+    func dragProvider(forScriptMarkers storyboard: StoryboardSummary) -> NSItemProvider {
+        let client = client
+        let sequence = isFollowingRealCut ? timelineState.sequenceName : nil
+        return fcpxmlItemProvider(named: "\(storyboard.title) markers") { [weak self] in
+            guard let client else { throw FilmColabError.badToken }
+            do {
+                return try await client.scriptMarkersFCPXML(storyboardID: storyboard.id, sequence: sequence)
+            } catch {
+                await self?.show(error)
+                throw error
+            }
+        }
+    }
+
     func dragProvider(forProject storyboard: StoryboardSummary) -> NSItemProvider {
         let client = client
         return fcpxmlItemProvider(named: storyboard.title) { [weak self] in

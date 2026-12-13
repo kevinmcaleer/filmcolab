@@ -602,6 +602,12 @@ beside Final Cut Pro or an iPad on the desk.
   the Next box); the shot is pinned there for that Final Cut project, and the
   shots after it follow at their planned lengths until the next one you pin.
   **Unpin** puts a shot back. Each Final Cut project keeps its own times.
+- **Markers from the script.** In the Final Cut panel, drag the bookmark next
+  to the project's name to the start of your edit: each scene becomes a
+  chapter marker and each ``// B-roll:`` or ``// On screen:`` cue a to-do on
+  its shot, so the timeline index is the edit's checklist. With a real cut
+  open they follow its Starts here times
+  (``GET /api/export/storyboards/{id}/fcpxml/script-markers[?sequence=…]``).
   **Comments** lists comments made at the playhead in time order, then
   those quoting the current shot's script, then the rest. Owners and editors
   type a comment and it is saved at the playhead: the shot, the time into

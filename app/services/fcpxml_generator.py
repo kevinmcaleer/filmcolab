@@ -544,3 +544,49 @@ def comment_markers_fcpxml(title: str, sequence_name: Optional[str], markers: Li
                       value=f"{marker.author}: {first_line[:80]}", completed="0",
                       note=f"{marker.author}: {marker.text}")
     return generator._prettify(fcpxml)
+
+
+@dataclass
+class ScriptMarker:
+    """A marker made from the script (issue #388): a scene's chapter or a shot's to-do."""
+    seconds: float
+    kind: str  # "chapter" or "todo"
+    text: str
+    note: str = ""
+
+
+def script_markers_fcpxml(title: str, markers: List[ScriptMarker]) -> str:
+    """
+    An FCPXML project holding one gap clip as long as the edit, with a chapter
+    marker at each scene and a to-do marker on each shot that asks for B-roll
+    or on-screen text. Drop it at the start of the edit (or connect it above)
+    and Final Cut's timeline index lists them (issue #388).
+    """
+    generator = FCPXMLGenerator(storyboard_title=title)
+    rate = FCPXMLGenerator.FRAME_RATE
+    frames = [max(0, round(marker.seconds * rate)) for marker in markers]
+    length = max(frames + [0]) + rate
+    fcpxml = ET.Element('fcpxml', version="1.11")
+    resources = ET.SubElement(fcpxml, 'resources')
+    format_id = generator._next_resource_id()
+    ET.SubElement(resources, 'format', id=format_id, name="FFVideoFormat1080p25",
+                  frameDuration=FCPXMLGenerator.FRAME_DURATION, width=str(FCPXMLGenerator.WIDTH),
+                  height=str(FCPXMLGenerator.HEIGHT), colorSpace="1-1-1 (Rec. 709)")
+    media = ET.SubElement(resources, 'media', id=generator._next_resource_id(), name=f"{title} markers",
+                          uid=generator._generate_uid())
+    sequence = ET.SubElement(media, 'sequence', format=format_id, duration=generator._frames_to_fcptime(length),
+                             tcStart="0s", tcFormat="NDF", audioLayout="stereo", audioRate="48k")
+    gap = ET.SubElement(ET.SubElement(sequence, 'spine'), 'gap', name="FilmColab script markers", offset="0s",
+                        duration=generator._frames_to_fcptime(length), start="0s")
+    for marker, frame in sorted(zip(markers, frames), key=lambda pair: pair[1]):
+        value = " ".join(marker.text.split())[:80]
+        attributes = {"start": generator._frames_to_fcptime(frame), "duration": "100/2500s", "value": value}
+        if marker.note:
+            attributes["note"] = marker.note
+        if marker.kind == "chapter":
+            ET.SubElement(gap, 'chapter-marker', posterOffset="0s", **attributes)
+        else:
+            ET.SubElement(gap, 'marker', completed="0", **attributes)
+    ET.SubElement(fcpxml, 'ref-clip', ref=media.get('id'), name=f"{title} markers",
+                  duration=generator._frames_to_fcptime(length))
+    return generator._prettify(fcpxml)
