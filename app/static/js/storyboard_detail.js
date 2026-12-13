@@ -3663,6 +3663,42 @@ let scriptPdfUrl = null;
 // Counts renders, so a slow one that is overtaken does not replace a newer PDF
 let scriptRenderSeq = 0;
 
+// The PDF as a screenplay or as two columns, picture beside sound (#367).
+// Two-column is the usual read for a YouTube script, so it is that style's
+// default; a choice made on a project is remembered for it on this device.
+const SCRIPT_LAYOUT_KEY = 'filmcolab.scriptLayout.';
+
+function scriptLayout() {
+    let chosen = null;
+    try {
+        chosen = localStorage.getItem(SCRIPT_LAYOUT_KEY + storyboardId);
+    } catch (error) {
+        // Storage is off: go by the writing style
+    }
+    if (chosen === 'av' || chosen === 'screenplay') return chosen;
+    return writingStyle() === 'youtube' ? 'av' : 'screenplay';
+}
+
+function showScriptLayout() {
+    const layout = scriptLayout();
+    for (const name of ['screenplay', 'av']) {
+        const button = document.getElementById(`script-layout-${name}`);
+        if (!button) continue;
+        button.classList.toggle('active', name === layout);
+        button.setAttribute('aria-pressed', String(name === layout));
+    }
+}
+
+function setScriptLayout(layout) {
+    try {
+        localStorage.setItem(SCRIPT_LAYOUT_KEY + storyboardId, layout === 'av' ? 'av' : 'screenplay');
+    } catch (error) {
+        // Storage is off: the choice lasts until the page is left
+    }
+    showScriptLayout();
+    renderScript();
+}
+
 // Render script to PDF. The Render button calls this, and so does opening the
 // PDF tab (quiet: an empty script then shows the empty state without a warning).
 async function renderScript({ quiet = false } = {}) {
@@ -3672,6 +3708,9 @@ async function renderScript({ quiet = false } = {}) {
     const frameEl = document.getElementById('script-pdf-frame');
     const renderBtn = document.getElementById('render-script-btn');
     const downloadBtn = document.getElementById('download-script-btn');
+
+    const layout = scriptLayout();
+    showScriptLayout();
 
     // Show loading state
     loadingEl.hidden = false;
@@ -3704,7 +3743,9 @@ async function renderScript({ quiet = false } = {}) {
                 markdown: markdown,
                 title: storyboard?.title || 'Script',
                 font_size: 12,
-                use_vector: true
+                use_vector: true,
+                layout,
+                words_per_minute: Math.min(400, Math.max(60, Math.round(Number(storyboard?.words_per_minute) || 150)))
             })
         });
 
@@ -3749,7 +3790,7 @@ function downloadScript() {
     const url = URL.createObjectURL(scriptPdfBlob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${storyboard?.title || 'script'}.pdf`;
+    a.download = `${storyboard?.title || 'script'}${scriptLayout() === 'av' ? ' (two-column)' : ''}.pdf`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
