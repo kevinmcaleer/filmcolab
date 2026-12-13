@@ -246,6 +246,35 @@ describe('companion page', () => {
         assert.equal(doc.querySelectorAll('.companion-status-select')[1].value, 'filmed');
     });
 
+    test('the shot at the playhead has status buttons and a note box for editors (#385)', async () => {
+        const viewer = await loadCompanion();
+        assert.equal(viewer.doc.querySelector('.companion-status-buttons'), null);
+        assert.equal(viewer.doc.getElementById('companion-script-note'), null);
+        const { window, doc } = await loadCompanion({ role: 'editor' });
+        window.FilmColabCompanion.setPlayhead(6.5);
+        const buttons = [...doc.querySelectorAll('#tab-script .companion-status-button')];
+        assert.deepEqual(buttons.map(b => b.textContent), ['Filmed', 'Needs pickup', 'Edited', 'Cut']);
+        await window.toggleCompanionShotStatus(1, 'pickup');
+        assert.equal(JSON.stringify(window.lastPut), JSON.stringify(['/api/storyboards/9/cards/12', { shot_status: 'pickup' }]));
+        const lit = doc.querySelector('#tab-script .companion-status-button.on');
+        assert.equal(lit.textContent, 'Needs pickup');
+        assert.equal(lit.getAttribute('aria-pressed'), 'true');
+        assert.equal(doc.querySelectorAll('.companion-status-select')[1].value, 'pickup');
+        await window.toggleCompanionShotStatus(1, 'pickup');
+        assert.equal(JSON.stringify(window.lastPut), JSON.stringify(['/api/storyboards/9/cards/12', { shot_status: 'planned' }]));
+        assert.equal(doc.querySelector('#tab-script .companion-status-button.on'), null);
+        assert.match(doc.getElementById('companion-script-note').placeholder, /^Note at 0:06/);
+        doc.getElementById('companion-script-note').value = 'needs B-roll';
+        window.FilmColabCompanion.setPlayhead(7.2);
+        assert.equal(doc.getElementById('companion-script-note').value, 'needs B-roll', 'typing survives the playhead');
+        await window.addPlayheadComment(null, 'companion-script-note');
+        const [endpoint, body] = window.posts.at(-1);
+        assert.equal(endpoint, '/api/storyboards/9/comments');
+        assert.equal(body.content, 'needs B-roll');
+        assert.equal(body.card_id, 12);
+        assert.equal(body.sequence_seconds, 7.2);
+    });
+
     test('a refused status change goes back and says why', async () => {
         const { window, doc } = await loadCompanion({ role: 'editor', refuse: true });
         await window.setCompanionShotStatus(0, 'edited');

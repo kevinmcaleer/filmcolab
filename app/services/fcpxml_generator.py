@@ -461,13 +461,14 @@ def generate_fcpxml_from_storyboard(storyboard, cards) -> str:
 
 def shot_marker_attributes(card) -> dict:
     """
-    The marker on a shot. Planned shots get a plain marker; filmed shots an open
-    to-do (still to edit) and edited shots a completed to-do.
+    The marker on a shot. Planned shots get a plain marker; filmed shots and
+    shots needing a pickup an open to-do (still to do), and edited and cut
+    shots a completed to-do (#385).
     """
     attributes = {"start": "0s", "duration": "100/2500s", "value": card.title}
     status = getattr(card, "shot_status", None) or "planned"
-    if status in ("filmed", "edited"):
-        attributes["completed"] = "1" if status == "edited" else "0"
+    if status in ("filmed", "pickup", "edited", "cut"):
+        attributes["completed"] = "1" if status in ("edited", "cut") else "0"
         note = getattr(card, "shoot_note", None)
         if note:
             attributes["note"] = note

@@ -504,8 +504,11 @@ beside Final Cut Pro or an iPad on the desk.
   block or a shot in the list below to move there (inside Final Cut Pro the
   extension moves Final Cut's playhead too). Each scene shows its planned
   length; actual lengths will show once an edited timeline can be imported.
-  Owners and editors change a shot's status (planned, filmed, edited) from
-  the list.
+  Owners and editors change a shot's status (planned, filmed, needs pickup,
+  edited, cut) from the list. In the **Script** tab the shot under the
+  playhead has the same statuses as buttons (pressing the lit one puts it
+  back to planned) and a note box that saves a comment at the playhead.
+  A shot that needs a pickup still counts as to film; a cut shot doesn't.
   **Comments** lists comments made at the playhead in time order, then
   those quoting the current shot's script, then the rest. Owners and editors
   type a comment and it is saved at the playhead: the shot, the time into

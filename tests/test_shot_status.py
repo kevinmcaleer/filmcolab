@@ -97,6 +97,32 @@ class TestShotStatus:
         assert listed["shots_filmed"] == 2 and listed["shots_edited"] == 1
 
 
+class TestPickupAndCut:
+    """Needs pickup and cut from the edit (issue #385)."""
+
+    def test_new_statuses_are_stored(self, client, auth_headers, project):
+        intro, servo = shots(client, auth_headers, project["id"])
+        assert set_card(client, auth_headers, project["id"], intro["id"], shot_status="pickup").json()["shot_status"] == "pickup"
+        assert set_card(client, auth_headers, project["id"], servo["id"], shot_status="cut").json()["shot_status"] == "cut"
+
+    def test_pickup_still_needs_filming_and_cut_does_not(self, client, auth_headers, project):
+        intro, servo = shots(client, auth_headers, project["id"])
+        set_card(client, auth_headers, project["id"], intro["id"], shot_status="pickup")
+        set_card(client, auth_headers, project["id"], servo["id"], shot_status="cut")
+        listed = client.get("/api/storyboards", headers=auth_headers).json()["storyboards"][0]
+        assert listed["shots_filmed"] == 1 and listed["shots_edited"] == 0
+        set_card(client, auth_headers, project["id"], intro["id"], shot_status="filmed")
+        listed = client.get("/api/storyboards", headers=auth_headers).json()["storyboards"][0]
+        assert listed["shots_filmed"] == 2
+
+    def test_shot_list_words(self, client, auth_headers, project):
+        intro, servo = shots(client, auth_headers, project["id"])
+        set_card(client, auth_headers, project["id"], intro["id"], shot_status="pickup")
+        set_card(client, auth_headers, project["id"], servo["id"], shot_status="cut")
+        html = client.get(f"/api/lists/storyboards/{project['id']}/shots?format=html", headers=auth_headers).text
+        assert ">Needs pickup<" in html and ">Cut from the edit<" in html
+
+
 class TestShotListAndExport:
     def test_shot_list_has_status_and_note(self, client, auth_headers, project):
         intro = shots(client, auth_headers, project["id"])[0]
@@ -110,7 +136,8 @@ class TestShotListAndExport:
         html = client.get(f"/api/lists/storyboards/{project['id']}/shots?format=html", headers=auth_headers).text
         assert "<th>Status</th>" in html and ">Filmed<" in html
 
-    @pytest.mark.parametrize("status, completed", [("planned", None), ("filmed", "0"), ("edited", "1")])
+    @pytest.mark.parametrize("status, completed", [("planned", None), ("filmed", "0"), ("edited", "1"),
+                                                   ("pickup", "0"), ("cut", "1")])
     def test_marker_follows_status(self, status, completed):
         card = FCPXMLCard(id=1, title="Intro", card_type="shot", duration=3, shot_status=status, shoot_note="Take 3")
         attributes = shot_marker_attributes(card)
