@@ -23,25 +23,63 @@ document.addEventListener('DOMContentLoaded', async () => {
 // The chooser builds its folder tree from one page of every project
 const PROJECTS_PAGE_SIZE = 100;
 
-// Load storyboards and folders from the API
+// The list as the server last sent it, kept so the next visit can draw the
+// tiles before the server answers (issue #470). It belongs to one login: a
+// new login, or logging out, drops it.
+const PROJECTS_CACHE_KEY = 'filmcolab.projects';
+
+function projectsCacheOwner() {
+    return (getAuthToken() || '').slice(-16);
+}
+
+function readProjectsCache() {
+    try {
+        const kept = JSON.parse(localStorage.getItem(PROJECTS_CACHE_KEY));
+        return kept && kept.owner === projectsCacheOwner() && Array.isArray(kept.storyboards) ? kept : null;
+    } catch (error) {
+        return null;
+    }
+}
+
+function saveProjectsCache(list) {
+    try {
+        localStorage.setItem(PROJECTS_CACHE_KEY, JSON.stringify({ owner: projectsCacheOwner(), ...list }));
+    } catch (error) {
+        // No room, or storage is off: the next visit waits for the server as before
+    }
+}
+
+// Draw the page from a list: { storyboards, folders, plan }
+function showProjects(list) {
+    storyboards = list.storyboards || [];
+    folders = list.folders || [];
+    if (typeof selectedFolder === 'number' && !findFolder(selectedFolder)) selectedFolder = ALL_PROJECTS;
+    document.getElementById('storyboards-loading').hidden = true;
+    fillSeriesOptions(storyboards);
+    renderProjectFilters();
+    renderFolderTree();
+    renderStoryboards();
+    if (list.plan) updatePlanInfo(list.plan);
+}
+
+const listText = (list) => JSON.stringify([list.storyboards, list.folders, list.plan]);
+
+// Load storyboards and folders from the API. On arriving, the last list this
+// browser saw is drawn at once and the server's replaces it only if it
+// differs, so there is no spinner on a return visit.
+let projectsLoaded = false;
 async function loadStoryboards() {
     const loadingEl = document.getElementById('storyboards-loading');
+    const kept = !projectsLoaded && !showArchived ? readProjectsCache() : null;
+    projectsLoaded = true;
+    if (kept) showProjects(kept);
 
     try {
         const query = `?page_size=${PROJECTS_PAGE_SIZE}${showArchived ? '&include_archived=true' : ''}`;
         const [response] = await Promise.all([apiRequest(`/api/storyboards${query}`), loadFolders()]);
-        storyboards = response.storyboards || [];
-
-        loadingEl.hidden = true;
-        fillSeriesOptions(storyboards);
-        renderProjectFilters();
-        renderFolderTree();
-        renderStoryboards();
-
-        // Update plan info
-        if (response.plan) {
-            updatePlanInfo(response.plan);
-        }
+        const list = { storyboards: response.storyboards || [], folders, plan: response.plan || null };
+        if (!kept || listText(kept) !== listText(list)) showProjects(list);
+        if (!showArchived) saveProjectsCache(list);
     } catch (error) {
         console.error('Failed to load storyboards:', error);
         showFlashMessage("Couldn't load your projects. Check your connection and try again.", 'danger');
