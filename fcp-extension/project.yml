@@ -33,6 +33,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: FilmColab
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.video
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: FilmColab listens to your recorded clips on this Mac to find which take says each line of the script. Nothing is uploaded.
     dependencies:
       - target: FilmColabExtension
         embed: true
