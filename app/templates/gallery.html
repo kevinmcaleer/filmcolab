@@ -104,7 +104,7 @@
 
     <section class="page-panel gallery-section" id="gallery-storyboard" aria-labelledby="gallery-storyboard-title">
         <h2 class="page-section-title" id="gallery-storyboard-title">Scene marker and shot cards</h2>
-        <p class="gallery-note">A scene keeps one colour: <code>.scene-colour-1</code> to <code>-8</code> set <code>--scene</code> for its shots, its timeline block and its strip on a project tile.</p>
+        <p class="gallery-note">A scene keeps one colour: <code>.scene-colour-1</code> to <code>-8</code> set <code>--scene</code> for its shots, its group in the filmstrip and its strip on a project tile.</p>
         <div class="swimlanes-container gallery-well">
             <div class="scene-group scene-colour-1">
                 <div class="scene-marker">
@@ -155,14 +155,18 @@
         </div>
     </section>
 
-    <section class="page-panel gallery-section" id="gallery-timeline" aria-labelledby="gallery-timeline-title">
-        <h2 class="page-section-title" id="gallery-timeline-title">Timeline blocks</h2>
-        <p class="gallery-note">One block for each scene, in its scene colour with <code>on-scene</code> text. The eight colours hold 4.5:1 in both themes.</p>
-        <div class="timeline-track gallery-track">
-            {% for name in ["Workshop", "Bench", "Assembly", "First move", "Garden", "Kitchen", "Street", "Outro"] %}
-            <div class="timeline-segment scene-colour-{{ loop.index }}">
-                <div class="timeline-segment-title">{{ name }}</div>
-                <div class="timeline-segment-meta">0:{{ "%02d" | format(loop.index * 7) }}</div>
+    <section class="page-panel gallery-section" id="gallery-filmstrip" aria-labelledby="gallery-filmstrip-title">
+        <h2 class="page-section-title" id="gallery-filmstrip-title">Filmstrip</h2>
+        <p class="gallery-note">The folded storyboard: one group for each section, with its name, its time and a line in its scene colour, and one picture for each shot. The outlined picture is the shot at the playhead.</p>
+        <div class="filmstrip gallery-track">
+            {% for name in ["Hook", "Bench", "Assembly", "First move"] %}
+            <div class="filmstrip-group scene-colour-{{ loop.index }}" role="group" aria-label="{{ name }}">
+                <button type="button" class="filmstrip-name"><span class="filmstrip-title">{{ name }}</span><span class="filmstrip-time">0:{{ "%02d" | format(loop.index * 7) }}</span></button>
+                <div class="filmstrip-shots">
+                    {% for shot in range(loop.index) %}
+                    <button type="button" class="filmstrip-shot{% if loop.first and name == 'Bench' %} playhead-current{% endif %}" aria-label="{{ name }}, shot {{ loop.index }}"></button>
+                    {% endfor %}
+                </div>
             </div>
             {% endfor %}
         </div>

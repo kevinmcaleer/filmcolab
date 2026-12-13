@@ -75,7 +75,7 @@ describe('shot card footer', () => {
         assert.equal(el.textContent.split('WIDE SHOT').length - 1, 1);
     });
 
-    test('a shot with no duration shows the timeline default, muted', () => {
+    test('a shot with no duration shows the default, muted', () => {
         const meta = card({ title: 'CLOSE', camera_direction: 'CLOSE' }).querySelector('.shot-card-meta');
         const span = meta.querySelector('.shot-duration-default');
         assert.ok(span);
@@ -168,7 +168,7 @@ describe('shot status', () => {
 
     test('the project menu holds every tool, and the stage bar the stages (issues 331, 371)', () => {
         const items = [...doc.querySelectorAll('.bar-more + .dropdown-menu .dropdown-item')];
-        assert.deepEqual(items.map(item => item.textContent.trim()), ['Share', 'Teleprompter', 'Cuts', 'Export to Final Cut Pro', 'Export to JSON', 'Export the script (.md)', 'Undo in the script', 'Redo in the script', 'Hide the timeline', 'Edit details', 'Archive', 'Delete']);
+        assert.deepEqual(items.map(item => item.textContent.trim()), ['Share', 'Teleprompter', 'Cuts', 'Export to Final Cut Pro', 'Export to JSON', 'Export the script (.md)', 'Undo in the script', 'Redo in the script', 'Edit details', 'Archive', 'Delete']);
         assert.ok(doc.getElementById('stage-bar'), 'the stage bar takes the shoot list, map and videos');
     });
 });
@@ -196,8 +196,7 @@ describe('scene and card styles', () => {
         assert.doesNotMatch(script, /hsla?\(/);
         assert.match(rule('.scene-marker-line'), /var\(--scene/);
         assert.match(rule('.scene-shots-group'), /color-mix\(in srgb, var\(--scene/);
-        assert.match(rule('.timeline-segment'), /background:\s*var\(--scene/);
-        assert.match(rule('.timeline-segment'), /color:\s*var\(--fc-color-on-scene\)/);
+        assert.match(rule('.filmstrip-group'), /var\(--scene\)/);
     });
 
     test('cards do not lift on hover', () => {

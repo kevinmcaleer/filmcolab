@@ -95,11 +95,10 @@ describe('the sheet stops', () => {
 });
 
 describe('the sheet on a phone', () => {
-    test('opens at half, with the storyboard tab chosen and the timeline off', async () => {
+    test('opens at half, with the storyboard tab chosen', async () => {
         const { window, doc } = await loadSheet();
         assert.equal(size(window), 45);
         assert.equal(doc.getElementById('workspace').dataset.sheet, 'open');
-        assert.equal(doc.getElementById('workspace').dataset.sheetTimeline, 'false');
         assert.equal(doc.querySelector('.sheet-tab[data-tab="storyboard"]').getAttribute('aria-selected'), 'true');
     });
 
@@ -118,9 +117,8 @@ describe('the sheet on a phone', () => {
     });
 
     test('the remembered size comes back', async () => {
-        const { window } = await loadSheet({ prefs: { size: 78, timeline: true } });
+        const { window } = await loadSheet({ prefs: { size: 78 } });
         assert.equal(size(window), 78);
-        assert.equal(window.document.getElementById('workspace').dataset.sheetTimeline, 'true');
     });
 
     test('dragging the bar moves the sheet and it rests on a nearby stop', async () => {
@@ -195,14 +193,6 @@ describe('the sheet on a phone', () => {
         assert.equal(doc.getElementById('workspace').dataset.sheet, 'min');
         key('ArrowDown');
         assert.equal(doc.getElementById('workspace').dataset.sheet, 'min');
-    });
-
-    test('the timeline button shows the strip and remembers it', async () => {
-        const { window, doc } = await loadSheet();
-        doc.getElementById('sheet-timeline-btn').click();
-        assert.equal(doc.getElementById('workspace').dataset.sheetTimeline, 'true');
-        assert.equal(doc.getElementById('sheet-timeline-btn').getAttribute('aria-pressed'), 'true');
-        assert.equal(JSON.parse(window.localStorage.getItem('filmcolab.sheet')).timeline, true);
     });
 });
 

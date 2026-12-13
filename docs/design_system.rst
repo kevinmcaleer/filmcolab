@@ -19,7 +19,7 @@ Component gallery
 
 ``/gallery`` shows every component on one page, built from the classes the
 pages use: buttons, fields, dialogs and toasts, the scene marker and shot
-cards, timeline blocks, the panel head and sheet tabs, the project tile and the plan
+cards, the filmstrip, the panel head and sheet tabs, the project tile and the plan
 card, type and colour. It has its own Light and Dark buttons. It is served only
 when ``DEBUG=true``; otherwise the address answers 404.
 
@@ -234,23 +234,27 @@ never scrolls.
 
 - **Top bar.** ``base.html`` has two blocks, ``bar_context`` and ``bar_tools``.
   The project page fills them with the project name, the live status
-  (``.live-status``: a dot and a word in ``muted``) and its tools. Script,
-  Timeline is a toggle that wears ``accent-soft`` when on.
-- **Workspace.** ``.workspace`` is a flex column: the timeline strip, then
+  (``.live-status``: a dot and a word in ``muted``) and its tools.
+- **Workspace.** ``.workspace`` is a flex column holding
   ``.split-pane-container`` with the Script pane and the storyboard sheet. Each pane scrolls its own content.
 - **The script has no head.** Its history and format hint are
   ``.status-bar-tool`` buttons at the end of the status line, and the text is
   a centred column of about 80 characters (``--script-column``).
 - **Pane heads.** ``.editor-header`` holds an ``h2.panel-title`` and 32px
   controls. Add scene is the one primary button.
-- **Timeline.** A slim strip with its zoom buttons in one row. Hiding it is
-  saved in ``localStorage`` under ``filmcolab.workspace``.
+- **Filmstrip.** Folded in the Script view, the sheet shows ``.filmstrip``:
+  one row of the shots' pictures in script order, a ``.filmstrip-group`` for
+  each section with its name, its time and a 2px line in its scene colour.
+  The picture at the playhead is outlined in ``playhead``. A press on a
+  picture or a name moves the script and the playhead there. It replaced the
+  timeline band, so there is no zoom and nothing to hide. A phone folds the
+  sheet to its bar alone.
 - **Storyboard sheet.** At every width the script fills the column and the
   storyboard is a pull-up sheet under it (``storyboard_sheet.js``, ported from
   the console sheet in Snakie). ``.split-pane-container`` is a grid: the
   script, then ``.sheet-bar`` (the sheet's rounded top, with its grip), then
   the storyboard, whose row is ``--sheet-size`` percent of the column, set on
-  ``.workspace``. The stops are the bar alone, 45% and 78%; a drag rests where
+  ``.workspace``. The stops are the bar with the filmstrip under it (100px), 45% and 78%; a drag rests where
   it is let go unless a stop is within 40px. The bar has ``touch-action:
   none`` and uses pointer events, so a mouse and a finger both drag it, and
   the grip is a ``slider`` that the arrow keys step. There is no side-by-side
@@ -265,7 +269,7 @@ never scrolls.
   shows on the Storyboard tab only.
 - **Top bar.** The project page's bar holds the name, the stage switch, the
   next step and one "..." menu with every tool (Share, Teleprompter, Cuts,
-  the exports, the timeline switch, Edit details, Archive, Delete). No tool
+  the exports, Edit details, Archive, Delete). No tool
   gets a button of its own in the bar: a new one goes in the menu or on its
   stage's page.
 - **Views.** ``data-project-view`` on ``.workspace`` is ``script`` or
@@ -273,8 +277,7 @@ never scrolls.
   pane shows only its status line and the sheet takes the rest.
 - **Narrow windows.** At 992px and below the top bar keeps the name and the
   "..." menu, and at 768px the stage button and next step take a second row. The
-  sheet's tabs drop their icons, Add scene becomes an icon and the bar gains a
-  timeline button. Focusing the script folds the sheet to leave room for an
+  sheet's tabs drop their icons and Add scene becomes an icon. Focusing the script folds the sheet to leave room for an
   on-screen keyboard.
 
 Scenes and shot cards
@@ -282,7 +285,7 @@ Scenes and shot cards
 
 - **Scene colour.** A scene wears one of ``scene-1`` to ``scene-8`` by its
   position, repeating after eight. ``.scene-colour-N`` (in ``theme.css``) sets
-  ``--scene``; the timeline block, the scene marker's line, the tint behind
+  ``--scene``; the filmstrip group, the scene marker's line, the tint behind
   the scene's shots (12% of the colour) and the strip on a project tile read
   it. Text on a scene colour is ``on-scene``. Never build a colour in script.
 - **Shot card.** On ``bar`` with a 1px ``line`` border and ``radius-md``. No

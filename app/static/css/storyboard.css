@@ -1776,17 +1776,11 @@
         display: none;
     }
 
-    /* The timeline button is in the sheet's bar here */
-    .bar-more-wide {
-        display: none;
-    }
-
     .cards-pane {
         min-width: 0;
     }
 
-    .pane-divider,
-    .timeline-hide {
+    .pane-divider {
         display: none;
     }
 
@@ -1838,125 +1832,144 @@
     }
 }
 
-/* Timeline */
-.mini-timeline {
+/* Filmstrip: the folded storyboard, one row of the shots' pictures in script
+   order, grouped by section (issue 372). It sits where the sheet's body would. */
+.filmstrip {
+    display: none;
+    grid-area: 3 / 1;
+    align-items: flex-start;
+    gap: var(--fc-space-4);
+    min-width: 0;
+    min-height: 0;
+    padding: 0 var(--fc-space-4) var(--fc-space-3);
+    background: var(--fc-color-rail);
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.filmstrip-group {
     flex: none;
     display: flex;
-    align-items: stretch;
-    gap: 0;
-    padding: 0;
-    background: var(--fc-color-rail);
-    border-bottom: 1px solid var(--fc-color-line);
-    overflow: hidden;
-}
-
-.mini-timeline[hidden] {
-    display: none !important;
-}
-
-.timeline-container {
-    flex: 1;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: thin;
-    padding: 0.25rem 0.5rem 0.5rem;
-    position: relative;
-}
-
-.timeline-container::-webkit-scrollbar {
-    height: 6px;
-}
-
-.timeline-container::-webkit-scrollbar-track {
-    background: var(--fc-color-hover);
-    border-radius: var(--fc-radius-pill);
-}
-
-.timeline-container::-webkit-scrollbar-thumb {
-    background: var(--fc-color-quiet-icon);
-    border-radius: var(--fc-radius-pill);
-}
-
-.timeline-container::-webkit-scrollbar-thumb:hover {
-    background: var(--fc-color-muted);
-}
-
-/* Ruler (time markers) */
-.timeline-ruler {
-    position: relative;
-    height: 18px;
-    border-bottom: 1px solid var(--fc-color-line);
-    margin-bottom: 2px;
-}
-
-.timeline-tick {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 0;
-    border-left: 1px solid var(--fc-color-line);
-}
-
-.timeline-tick-label {
-    position: absolute;
-    top: 1px;
-    left: 3px;
-    font-size: var(--fc-type-micro-size);
-    color: var(--fc-color-muted);
-    white-space: nowrap;
-    line-height: 1;
-}
-
-/* The end label sits inside the ruler so a fitted timeline does not overflow */
-.timeline-tick-end .timeline-tick-label {
-    left: auto;
-    right: 3px;
-}
-
-/* Track (scene segments) */
-.timeline-track {
-    display: flex;
-    align-items: stretch;
-    gap: 1px;
-    min-height: 32px;
-}
-
-.timeline-segment {
-    display: flex;
     flex-direction: column;
-    justify-content: center;
-    min-width: 0;
-    padding: 4px 8px;
+    gap: 2px;
+    min-width: 9rem;
+    padding-bottom: 3px;
+    border-bottom: 2px solid var(--scene);
+}
+
+/* The name can be longer than a one-shot section: it is cut, never the row */
+.filmstrip-name {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+    width: 0;
+    min-width: 100%;
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fc-color-ink);
+    font-size: var(--fc-type-small-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+    text-align: left;
+}
+
+.filmstrip-name::before {
+    content: '';
+    flex: none;
+    width: 8px;
+    height: 8px;
     border-radius: var(--fc-radius-sm);
-    border: none;
-    outline: none;
-    cursor: pointer;
-    transition: opacity 0.15s;
-    overflow: hidden;
-    background: var(--scene, var(--fc-color-scene-1));
-    color: var(--fc-color-on-scene);
+    background: var(--scene);
 }
 
-.timeline-segment:hover {
-    opacity: 0.85;
-}
-
-.timeline-segment-title {
-    font-size: var(--fc-type-micro-size);
-    font-weight: 500;
-    white-space: nowrap;
+.filmstrip-title {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    line-height: 1.2;
-}
-
-/* Full strength: faded text on a scene colour drops under 4.5:1 */
-.timeline-segment-meta {
-    font-size: var(--fc-type-micro-size);
     white-space: nowrap;
 }
 
-/* The storyboard shot (or scene) under the playhead */
+.filmstrip-name:hover .filmstrip-title {
+    text-decoration: underline;
+}
+
+.filmstrip-time {
+    flex: none;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+    font-weight: 400;
+}
+
+.filmstrip-name.playhead-current {
+    color: var(--fc-color-playhead);
+}
+
+.filmstrip-shots {
+    display: flex;
+    gap: var(--fc-space-2);
+    height: 56px;
+}
+
+.filmstrip-shot {
+    flex: none;
+    height: 56px;
+    aspect-ratio: 16 / 9;
+    padding: 0;
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-sm);
+    background: var(--fc-color-thumb-bg);
+    overflow: hidden;
+}
+
+.filmstrip-shot img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.filmstrip-shot:hover {
+    border-color: var(--fc-color-accent);
+}
+
+.filmstrip-shot.playhead-current {
+    outline: 2px solid var(--fc-color-playhead);
+    outline-offset: -1px;
+}
+
+.filmstrip-shot.is-pending {
+    opacity: 0.6;
+}
+
+.filmstrip-none,
+.filmstrip-empty {
+    margin: 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.filmstrip-none {
+    align-self: center;
+}
+
+.filmstrip-empty {
+    padding-top: var(--fc-space-3);
+}
+
+/* Folded in the Script view, the row takes the sheet's body. A phone folds to
+   the bar alone (storyboard_sheet.js). */
+@media (min-width: 768px) {
+    .workspace[data-sheet="min"]:not([data-project-view="storyboard"]) .filmstrip {
+        display: flex;
+    }
+
+    .workspace[data-sheet="min"]:not([data-project-view="storyboard"]) .cards-pane,
+    .workspace[data-sheet="min"]:not([data-project-view="storyboard"]) .side-panel {
+        display: none;
+    }
+}
+
 .shot-card.playhead-current {
     outline: 2px solid var(--fc-color-playhead);
     outline-offset: 2px;
@@ -1965,78 +1978,6 @@
 .scene-marker.playhead-current .scene-marker-label {
     color: var(--fc-color-playhead);
     font-weight: 600;
-}
-
-/* Playhead */
-.timeline-playhead {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 2px;
-    margin-left: -1px;
-    background: var(--fc-color-playhead);
-    z-index: 2;
-    cursor: ew-resize;
-    touch-action: none;
-    transition: left 0.25s linear;
-}
-
-/* A wider grab area than the 2px line */
-.timeline-playhead::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: -6px;
-    width: 14px;
-}
-
-.timeline-playhead.dragging {
-    transition: none;
-}
-
-.timeline-playhead::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -4px;
-    border: 5px solid transparent;
-    border-top-color: var(--fc-color-playhead);
-}
-
-.timeline-playhead[hidden] {
-    display: none;
-}
-
-/* Timeline controls (right side) */
-.timeline-controls {
-    display: flex;
-    align-items: center;
-    gap: var(--fc-space-2);
-    padding: 0 var(--fc-space-4);
-    border-left: 1px solid var(--fc-color-line);
-    background: var(--fc-color-rail);
-}
-
-.timeline-total {
-    margin-right: var(--fc-space-2);
-    color: var(--fc-color-muted);
-    font-size: var(--fc-type-small-size);
-    white-space: nowrap;
-}
-
-/* Responsive timeline */
-@media (max-width: 767.98px) {
-    .mini-timeline {
-        flex-direction: column;
-    }
-
-    .timeline-controls {
-        justify-content: flex-end;
-        padding: var(--fc-space-2) var(--fc-space-4);
-        border-left: none;
-        border-top: 1px solid var(--fc-color-line);
-    }
 }
 
 /* Highlight animation for scrolling to cards */
@@ -2641,11 +2582,6 @@
     font-weight: var(--fc-type-ui-strong-weight);
 }
 
-/* Wide windows have the Timeline toggle in the top bar */
-#sheet-timeline-btn {
-    display: none;
-}
-
 /* Add scene belongs to the storyboard */
 .workspace[data-view="panels"] .sheet-add-scene {
     display: none;
@@ -2666,12 +2602,6 @@
         display: none;
     }
 
-    #sheet-timeline-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-    }
-
     .sheet-action {
         width: 36px;
         padding: 0;
@@ -2680,15 +2610,6 @@
     .workspace .cards-pane,
     .workspace .side-panel {
         border-left: 1px solid var(--fc-color-line);
-    }
-
-    /* The timeline is a strip above the script, off until asked for */
-    .workspace .mini-timeline {
-        display: none;
-    }
-
-    .workspace[data-sheet-timeline="true"] .mini-timeline:not([hidden]) {
-        display: flex;
     }
 }
 

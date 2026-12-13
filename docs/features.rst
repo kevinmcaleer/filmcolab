@@ -167,7 +167,7 @@ ones FilmColab ticks itself. The arrow beside it shows how many steps are done
 and opens the workflow map.
 
 The project's "..." menu holds every other tool: Share, Teleprompter, Cuts,
-the exports, the timeline switch, and Edit details, Archive and Delete. The
+the exports, and Edit details, Archive and Delete. The
 "Live" mark shows only while someone else is in the project; "Offline" always
 shows.
 
@@ -285,7 +285,7 @@ Storyboards use a swimlane UI where scenes display as horizontal lanes
 containing their shots. Features include:
 
 - Shot cards show the title once and the shot's length in the footer (the
-  timeline's default length, greyed out, when none is set)
+  default length, greyed out, when none is set)
 - Drag-and-drop reordering of scenes and shots
 - Move shots between scenes
 - Collapsible scenes for focused viewing
@@ -404,9 +404,12 @@ shows what a new comment will be pinned to (with a cursor, choose **Word** or
 - Threads are listed in script order, take replies, and can be resolved
   (which hides the highlight) and reopened
 
-The mini timeline above the editor shows every scene sized by its duration. It
-redraws as the editor syncs and zooms to fit whenever a new script is pasted in,
-while ordinary typing keeps the zoom you chose.
+Folded under the script, the storyboard is a filmstrip: one row of small
+pictures, a group for each section with its name, colour and time. Press a
+picture to move the script to that shot; the shot you are on is outlined. Pull
+the grip up for the full cards. The filmstrip redraws as you type. It replaced
+the timeline band and its zoom buttons. A phone has no room for the row and
+folds the storyboard to its bar.
 
 Script Rendering
 ~~~~~~~~~~~~~~~~
@@ -597,23 +600,22 @@ Full-featured teleprompter mode for reading dialogue during filming:
   in, using a single-use code that expires after 10 minutes. The server draws
   the QR code, so no CDN is needed, and the dialog shows the link the phone
   will open (built on ``APP_BASE_URL``) and any server error word for word
-- The storyboard page follows the teleprompter: a playhead on the timeline
-  and a highlighted row in the markdown editor mark the line on the
+- The storyboard page follows the teleprompter: an outlined picture in the
+  filmstrip and a highlighted row in the markdown editor mark the line on the
   teleprompter's reading guide
-- A playhead on the timeline, synced with a highlighted row in the markdown
-  editor and the current shot in the storyboard, works with or without the
+- The playhead (the outlined picture in the filmstrip, a highlighted row in
+  the markdown editor and the current shot in the storyboard) works with or without the
   teleprompter open
-- Click a line in the markdown editor, or drag the timeline playhead, to move
+- Click a line in the markdown editor, or a picture in the filmstrip, to move
   the playhead and any open teleprompter to that line, which lands on the
   reading guide of every teleprompter
 - A teleprompter opened after a line was picked shows the same shot and line
   as the devices already open; if none was open, it starts at that line
 - The storyboard is a pull-up sheet under the script, on a computer, a tablet
   and a phone. Drag its bar with the mouse or a finger, or press the grip, to
-  rest it minimised, at half or nearly full; it stays wherever it is let go
+  rest it folded to the filmstrip, at half or nearly full; it stays wherever it is let go
   and is drawn onto a stop when one is close. The current shot is outlined and
-  scrolled into view inside the sheet. On a tablet or phone the sheet's bar
-  also has a timeline button, shot cards
+  scrolled into view inside the sheet. Shot cards
   sit two to a row on a phone, and tapping the script folds the sheet to make
   room for the keyboard
 - On a touch screen, swiping over shot cards scrolls the storyboard; press and
