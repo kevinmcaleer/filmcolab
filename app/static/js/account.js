@@ -31,6 +31,7 @@ async function loadProfile() {
         document.getElementById('profile-plan').textContent = PLAN_NAMES[plan];
         document.getElementById('profile-storyboard-limit').textContent = PLAN_PROJECTS[plan];
         document.getElementById('edit-fullname').value = user.full_name || '';
+        document.getElementById('edit-wpm').value = user.words_per_minute || '';
 
         setCurrentUser(user);
     } catch (error) {
@@ -42,11 +43,20 @@ async function loadProfile() {
 async function updateProfile(event) {
     event.preventDefault();
     const fullName = document.getElementById('edit-fullname').value.trim();
+    const speedField = document.getElementById('edit-wpm');
+    const speed = speedField ? Number(speedField.value) : 0;
+    if (speedField && speedField.value && !(speed >= 60 && speed <= 300)) {
+        setFieldError(speedField, 'Enter a reading speed from 60 to 300 words a minute.');
+        return;
+    }
+    if (speedField) setFieldError(speedField, '');
+    const changes = { full_name: fullName || null };
+    if (speed) changes.words_per_minute = Math.round(speed);
 
     try {
         const updated = await apiRequest('/api/auth/me', {
             method: 'PUT',
-            body: JSON.stringify({ full_name: fullName || null })
+            body: JSON.stringify(changes)
         });
         showFlashMessage('Profile saved.', 'success');
         setCurrentUser(updated);
