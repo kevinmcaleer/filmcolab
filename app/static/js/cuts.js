@@ -1,4 +1,4 @@
-// A project's cuts: upload a video in chunks and watch it get processed (issue #236).
+// A project's cuts on the Edit page: upload a video in chunks and watch it get processed (issues #236, #432).
 
 const CUT_RETRY_LIMIT = 5;
 const CUT_POLL_MS = 3000;
@@ -38,6 +38,7 @@ function cutStatusText(cut, upload = null) {
     if (cut.fps_num) facts.push(`${+(cut.fps_num / cut.fps_den).toFixed(3)} fps`);
     if (cut.width) facts.push(`${cut.width}×${cut.height}`);
     facts.push(formatBytes(cut.size_bytes));
+    if (cut.open_notes) facts.push(countOf(cut.open_notes, 'open note'));
     return facts.join(' · ');
 }
 
@@ -169,6 +170,7 @@ function renderCuts(cuts) {
     document.getElementById('cuts-empty').hidden = cuts.length > 0;
     const list = document.getElementById('cut-list');
     list.replaceChildren(...cuts.map(cutRow));
+    if (typeof onCutsRendered === 'function') onCutsRendered(cuts);
 }
 
 function cutRow(cut) {
@@ -194,7 +196,14 @@ function cutRow(cut) {
     const status = document.createElement('div');
     status.className = `cut-status cut-status-${cut.status}`;
     status.textContent = cutStatusText(cut, cutUploads.get(cut.id));
-    body.append(title, status);
+    body.append(title);
+    if (cut.is_final) {
+        const badge = document.createElement('span');
+        badge.className = 'cut-final-badge';
+        badge.textContent = 'Final';
+        body.append(' ', badge);
+    }
+    body.append(status);
 
     item.append(thumb, body);
     if (cutsCanEdit) item.append(cutMenu(cut));
@@ -210,10 +219,12 @@ function cutMenu(cut) {
         </button>
         <ul class="dropdown-menu dropdown-menu-end">
             ${cut.status === 'ready' ? '<li><button class="dropdown-item" type="button" data-action="share"><i class="bi bi-link-45deg" aria-hidden="true"></i> Share for review</button></li>' : ''}
+            ${cut.status === 'ready' ? `<li><button class="dropdown-item" type="button" data-action="final"><i class="bi bi-flag" aria-hidden="true"></i> ${cut.is_final ? 'Not the final cut' : 'Mark as final'}</button></li>` : ''}
             <li><button class="dropdown-item" type="button" data-action="rename"><i class="bi bi-pencil" aria-hidden="true"></i> Rename</button></li>
             <li><button class="dropdown-item text-danger" type="button" data-action="delete"><i class="bi bi-trash" aria-hidden="true"></i> Delete</button></li>
         </ul>`;
     menu.querySelector('[data-action="share"]')?.addEventListener('click', () => openReviewLinks(cut));
+    menu.querySelector('[data-action="final"]')?.addEventListener('click', () => markCutFinal(cut, !cut.is_final));
     menu.querySelector('[data-action="rename"]').addEventListener('click', () => renameCut(cut));
     menu.querySelector('[data-action="delete"]').addEventListener('click', () => deleteCut(cut));
     return menu;
@@ -223,6 +234,18 @@ function updateCutStatus(cutId) {
     const cut = cutsById.get(cutId);
     const status = document.querySelector(`.cut-row[data-cut-id="${cutId}"] .cut-status`);
     if (cut && status) status.textContent = cutStatusText(cut, cutUploads.get(cutId));
+}
+
+// One cut per project is the finished video (issue #438); marking one
+// unmarks any other
+async function markCutFinal(cut, final) {
+    try {
+        await apiRequest(`/api/cuts/${cut.id}/final`, { method: 'PUT', body: JSON.stringify({ final }) });
+        await loadCuts();
+        if (typeof loadFinalCut === 'function') await loadFinalCut();
+    } catch (error) {
+        showFlashMessage(`Couldn't change the final cut. ${error.message}`, 'danger');
+    }
 }
 
 async function renameCut(cut) {
@@ -254,7 +277,7 @@ async function initCutsPage() {
     cutsStoryboardId = Number(document.body.dataset.storyboardId);
     const project = await apiRequest(`/api/storyboards/${cutsStoryboardId}`);
     document.getElementById('cuts-project-name').textContent = project.title;
-    document.title = `Cuts - ${project.title} - FilmColab`;
+    document.title = `Edit - ${project.title} - FilmColab`;
     cutsCanEdit = project.role === 'owner' || project.role === 'editor';
     document.getElementById('cut-upload-button').hidden = !cutsCanEdit;
     document.getElementById('cut-file').addEventListener('change', onCutFileChosen);

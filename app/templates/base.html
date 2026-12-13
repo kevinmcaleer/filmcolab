@@ -39,6 +39,9 @@
                     <li class="nav-item" id="nav-storyboards" hidden>
                         <a class="nav-link" href="/storyboards">Projects</a>
                     </li>
+                    <li class="nav-item" id="nav-ideas" hidden>
+                        <a class="nav-link" href="/ideas">Ideas</a>
+                    </li>
                     <li class="nav-item" id="nav-workflow" hidden>
                         <a class="nav-link" href="/workflow">Workflow</a>
                     </li>
@@ -51,6 +54,17 @@
             {% block stage_bar %}{% endblock %}
             {% block bar_tools %}{% endblock %}
             <ul class="navbar-nav ms-auto app-bar-account">
+                <!-- Quick idea (issue #453): one line makes a draft idea, from any page -->
+                <li class="nav-item dropdown" id="nav-quick-idea" hidden>
+                    <button type="button" class="nav-link" id="quick-idea-button" data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-display="static" aria-expanded="false" title="Add an idea" aria-label="Add an idea">
+                        <i class="bi bi-lightbulb" aria-hidden="true"></i>
+                    </button>
+                    <form class="dropdown-menu dropdown-menu-end quick-idea" id="quick-idea-form">
+                        <label class="form-label" for="quick-idea-title">New idea</label>
+                        <input class="form-control" id="quick-idea-title" maxlength="200" placeholder="Type it and press Enter" autocomplete="off" enterkeyhint="done">
+                        <p class="quick-idea-hint" id="quick-idea-status" role="status">Saved as a draft in <a href="/ideas">Ideas</a>.</p>
+                    </form>
+                </li>
                 <!-- Quick switcher (issue #476): any project from any page; B opens it too -->
                 <li class="nav-item" id="nav-switcher" hidden>
                     <button type="button" class="nav-link" id="quick-switcher-button" title="Switch project (B)" aria-label="Switch project">
@@ -114,6 +128,7 @@
     <script src="{{ url_for('static', path='/js/dialogs.js') }}?v={{ app_version }}"></script>
     <script src="{{ url_for('static', path='/js/whats_new.js') }}?v={{ app_version }}"></script>
     <script src="{{ url_for('static', path='/js/quick_switcher.js') }}?v={{ app_version }}"></script>
+    <script src="{{ url_for('static', path='/js/quick_idea.js') }}?v={{ app_version }}"></script>
     
     {% block extra_js %}{% endblock %}
 </body>

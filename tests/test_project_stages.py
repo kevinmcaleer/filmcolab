@@ -1,7 +1,6 @@
 """
 Workflow stages on a project and the stage log (issue #197), and the board page.
 """
-import pytest
 
 from app.api.storyboard_schemas import STAGES
 from app.models import CollaborationRole, ProjectStageChange, StoryboardCollaborator

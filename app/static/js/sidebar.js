@@ -13,6 +13,7 @@ const SIDEBAR_TABS = [
     { name: 'lists', label: 'Lists' },
     { name: 'notes', label: 'Notes' },
     { name: 'comments', label: 'Comments' },
+    { name: 'checks', label: 'Checks' },
     { name: 'script', label: 'Script as a PDF' },
 ];
 const SIDEBAR_STORAGE_KEY = 'storyboard_sidebar';
@@ -93,6 +94,7 @@ function sheetTabWanted(name) {
     if (name === 'lists' || name === 'notes') return true;
     // Not until the style is known, so a YouTube project never flashes the tab
     if (name === 'characters') return document.body.dataset.scriptStyle === 'film';
+    if (name === 'checks') return typeof findingCount === 'function' && findingCount() > 0;
     if (name === 'comments') {
         const project = sheetProject();
         const shared = Boolean(project && (project.shared || (project.role && project.role !== 'owner')));
@@ -125,6 +127,13 @@ function updateSheetTabs() {
         count.textContent = open ? String(open) : '';
         count.setAttribute('aria-label', open === 1 ? '1 open comment' : `${open} open comments`);
     }
+    const checks = document.getElementById('sheet-checks-count');
+    if (checks && typeof openFindingCount === 'function') {
+        const open = openFindingCount();
+        checks.hidden = open === 0;
+        checks.textContent = open ? String(open) : '';
+        checks.setAttribute('aria-label', open === 1 ? '1 check to deal with' : `${open} checks to deal with`);
+    }
 }
 
 // Each tab loads its data when shown
@@ -136,6 +145,8 @@ function onSidebarTabShown(name) {
         if (!sidebarTabsLoaded.has('notes')) initializeNotesSave();
     } else if (name === 'comments') {
         loadComments();
+    } else if (name === 'checks') {
+        loadFindings();
     } else if (name === 'lists') {
         // A list picked earlier is read again, so it matches the script now (issue 327)
         if (typeof currentListType !== 'undefined' && currentListType) loadSelectedList({ quiet: true });

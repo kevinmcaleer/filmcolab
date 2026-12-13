@@ -1,0 +1,37 @@
+<!-- Import from Obsidian (issue #461). The page that includes this sets import_what: ideas or production -->
+<div class="modal fade" id="obsidianImportModal" tabindex="-1" aria-labelledby="obsidianImportLabel" data-import-what="{{ import_what }}">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="obsidianImportLabel">Import from Obsidian</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body vault-import">
+                {% if import_what == "ideas" %}
+                <p class="vault-import-hint">Pick your ideas folder. Each note becomes an idea, with its status, rating, priority, rank, topics and series.</p>
+                {% else %}
+                <p class="vault-import-hint">Pick a video's folder, or a folder of video folders. Each one becomes a project: the script, the creative direction and decision log, and the other notes as documents.</p>
+                {% endif %}
+                <label class="form-label" for="vault-import-folder">Folder</label>
+                <input class="form-control" type="file" id="vault-import-folder" webkitdirectory multiple>
+                <fieldset class="vault-import-existing">
+                    <legend class="form-label">If it was imported before</legend>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="vault-import-existing" id="vault-import-update" value="update" checked>
+                        <label class="form-check-label" for="vault-import-update">Update it</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="vault-import-existing" id="vault-import-skip" value="skip">
+                        <label class="form-check-label" for="vault-import-skip">Leave it as it is</label>
+                    </div>
+                </fieldset>
+                <p class="vault-import-summary" id="vault-import-summary" role="status"></p>
+                <div class="vault-import-preview" id="vault-import-preview"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="vault-import-go" disabled>Import</button>
+            </div>
+        </div>
+    </div>
+</div>

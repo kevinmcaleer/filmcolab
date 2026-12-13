@@ -63,14 +63,20 @@ function shotKindLabel(cameraDirection) {
     return kind ? SHOT_KIND_LABELS[kind] : null;
 }
 
-// One-line cues inside a shot: "// B-roll: soldering" and "// On screen: Parts"
-const SHOT_CUE_LINE = /^\/\/\s*(b[- ]?roll|on[- ]screen(?: text)?)\s*:\s*(.*)$/i;
+// One-line cues inside a shot: "// B-roll: soldering", "// On screen: Parts"
+// and "// Slide: What you need", the slide that is up from there (issue 449)
+const SHOT_CUE_LINE = /^\/\/\s*(b[- ]?roll|on[- ]screen(?: text)?|slide)\s*:\s*(.*)$/i;
+
+function shotCueKind(word) {
+    if (/^b/i.test(word)) return 'broll';
+    return /^slide$/i.test(word) ? 'slide' : 'on_screen';
+}
 
 function shotCues(markdown) {
     return String(markdown || '').split('\n').map(line => {
         const match = line.trim().match(SHOT_CUE_LINE);
         if (!match || !match[2].trim()) return null;
-        return { kind: /^b/i.test(match[1]) ? 'broll' : 'on_screen', text: match[2].trim() };
+        return { kind: shotCueKind(match[1]), text: match[2].trim() };
     }).filter(Boolean);
 }
 
