@@ -49,6 +49,12 @@ class Storyboard(Base):
     target_seconds = Column(Integer, nullable=True)
     hook_style = Column(String(120), nullable=True)
     target_publish_date = Column(Date, nullable=True)
+    # Schedule (issue #459): due dates per stage when they were fixed by hand
+    # or kept when the publish date moved (else they follow the owner's
+    # schedule template), and an embargo with a note
+    stage_dues = Column(JSON, nullable=True)          # {"script": "2026-12-01", ...}
+    embargo_until = Column(DateTime(timezone=True), nullable=True)
+    embargo_note = Column(Text, nullable=True)
     # Where the video is in the workflow: ProjectStage in app/api/storyboard_schemas.py
     stage = Column(String(20), nullable=False, default="script", server_default="script", index=True)
     # The script exactly as typed: the source of truth for scenes and shots (#295).
@@ -61,6 +67,11 @@ class Storyboard(Base):
     writing_style = Column(String(10), nullable=True)
     # Names found in capitals that the owner deleted, so they are not found again (issue #355)
     dismissed_characters = Column(JSON, nullable=True)
+    # YouTube chapter names and scenes left out, by scene card id (#439): {"12": {"title": "...", "skip": true}}
+    chapter_edits = Column(JSON, nullable=True)
+    # What the owner decided about the script breakdown (issue #359):
+    # {"dismissed": [key], "names": {key: name}, "groups": {key: group}}
+    breakdown_choices = Column(JSON, nullable=True)
 
     # Relationships
     owner = relationship("User", back_populates="storyboards", foreign_keys=[user_id])
@@ -97,7 +108,22 @@ class Storyboard(Base):
     stage_changes = relationship("ProjectStageChange", back_populates="storyboard", cascade="all, delete-orphan")
     script_versions = relationship("ScriptVersion", back_populates="storyboard", cascade="all, delete-orphan",
                                    order_by="ScriptVersion.created_at.desc()")
+    # The project's slides, if it has any (issue #445)
+    slide_deck = relationship("SlideDeck", back_populates="storyboard", uselist=False, cascade="all, delete-orphan")
     # Each person's pin and last-opened time (issue #478)
+    documents = relationship("ProjectDocument", back_populates="storyboard", cascade="all, delete-orphan")
+    creative_direction = relationship("CreativeDirection", back_populates="storyboard", uselist=False,
+                                      cascade="all, delete-orphan")
+    creative_decisions = relationship("CreativeDecision", back_populates="storyboard", cascade="all, delete-orphan",
+                                      order_by="CreativeDecision.decided_at, CreativeDecision.id")
+    # Review notes, fact checks and impact scores (issue #457)
+    script_findings = relationship("ScriptFinding", back_populates="storyboard", cascade="all, delete-orphan",
+                                   order_by="ScriptFinding.id")
+    impact_scores = relationship("ImpactScore", back_populates="storyboard", cascade="all, delete-orphan",
+                                 order_by="ImpactScore.created_at.desc(), ImpactScore.id.desc()")
+    # A sponsor's or client's required mentions (issue #458)
+    publish_requirements = relationship("PublishRequirement", back_populates="storyboard",
+                                        cascade="all, delete-orphan", order_by="PublishRequirement.id")
     user_states = relationship("ProjectUserState", back_populates="storyboard", cascade="all, delete-orphan")
     workflow_steps = relationship("ProjectStep", back_populates="storyboard", cascade="all, delete-orphan",
                                   order_by="ProjectStep.position")

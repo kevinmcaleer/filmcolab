@@ -242,7 +242,7 @@ describe('the editor cut page', () => {
             template: 'cut_review.html',
             context: { cut_id: 7 },
             url: 'http://localhost/cuts/7',
-            scripts: ['app.js', 'review_player.js', 'video_notes.js', 'cut_chapters.js', 'cut_review.js'],
+            scripts: ['app.js', 'review_player.js', 'video_notes.js', 'cut_chapters.js', 'shot_thumbnails.js', 'cut_script.js', 'cut_review.js'],
             setup: (w) => {
                 w.localStorage.setItem('auth_token', 't');
                 w.WebSocket = undefined;
@@ -257,18 +257,31 @@ describe('the editor cut page', () => {
             if (endpoint.startsWith('/api/cuts/7/chapters')) {
                 return [{ card_id: 5, title: 'Intro', colour: 1, start_frame: 0, end_frame: 249, placed: false }];
             }
+            if (endpoint === '/api/storyboards/3/cards/hierarchy') return { scenes: [{ id: 5, title: 'Intro', shots: [] }] };
             return [];
         };
         const player = await window.initCutReview();
         assert.ok(player);
         assert.equal(window.document.querySelector('.cut-chapter-name').textContent, 'Intro');
+        assert.equal(window.document.querySelector('.cut-script-scene.is-current .cut-script-heading').textContent, 'Intro');
+        // Notes or the script in the side column (issue 434), remembered; C brings the notes back
+        const doc = window.document;
+        assert.equal(doc.getElementById('cut-script').hidden, true);
+        doc.getElementById('cut-tab-script').click();
+        assert.equal(doc.getElementById('cut-script').hidden, false);
+        assert.equal(doc.getElementById('review-notes').hidden, true);
+        assert.equal(doc.getElementById('cut-tab-script').getAttribute('aria-selected'), 'true');
+        assert.equal(window.localStorage.getItem('filmcolab.cutSide'), 'script');
+        doc.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'c', bubbles: true }));
+        assert.equal(doc.getElementById('review-notes').hidden, false);
+        assert.equal(doc.getElementById('cut-tab-notes').getAttribute('aria-selected'), 'true');
         window.document.querySelector('.cut-chapter-place').click();
         await new Promise((resolve) => setTimeout(resolve, 0));
         assert.deepEqual(requests.at(-1), ['PUT', '/api/cuts/7/chapters/5', '{"start_frame":0}']);
         window.document.querySelector('.cut-chapters').innerHTML = '';
         await window.chaptersApi(7).reset(5);
         assert.deepEqual(requests.at(-1), ['DELETE', '/api/cuts/7/chapters/5', undefined]);
-        assert.equal(window.document.getElementById('cut-back-link').getAttribute('href'), '/storyboards/3/cuts');
+        assert.equal(window.document.getElementById('cut-back-link').getAttribute('href'), '/storyboards/3/edit');
         assert.equal(window.document.getElementById('cut-facts').textContent, '25 fps · starts at 01:00:00:00');
 
         window.apiRequest = async () => ({ ...CUT, status: 'processing', storyboard_id: 3 });

@@ -6,6 +6,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', path='/css/storyboard.css') }}?v={{ app_version }}">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/script_checks.css') }}?v={{ app_version }}">
 {% endblock %}
 
 {# The top bar carries the project's name, its live status and its tools #}
@@ -33,10 +34,12 @@
             <li><a class="dropdown-item" href="#" onclick="shareStoryboard()"><i class="bi bi-share"></i> Share</a></li>
             <li><button class="dropdown-item" type="button" id="comments-item" onclick="openSidebarTab('comments')"><i class="bi bi-chat-dots"></i> Comments</button></li>
             <li><a class="dropdown-item" href="" id="teleprompter-link" target="_blank"><i class="bi bi-tv"></i> Teleprompter</a></li>
-            <li><a class="dropdown-item" href="" id="cuts-link" title="Upload cuts for client review"><i class="bi bi-camera-reels"></i> Cuts</a></li>
+            <li><a class="dropdown-item" href="" id="documents-link"><i class="bi bi-journal-text"></i> Documents</a></li>
+            <li><a class="dropdown-item" href="" id="slides-link"><i class="bi bi-easel"></i> Slides</a></li>
             <li><hr class="dropdown-divider"></li>
             <li><button class="dropdown-item" type="button" id="script-pdf-item" onclick="openSidebarTab('script')"><i class="bi bi-file-pdf"></i> Script as a PDF</button></li>
             <li><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Export to Final Cut Pro</a></li>
+            <li><button class="dropdown-item" type="button" id="slides-keynote-item" onclick="downloadProjectSlides()"><i class="bi bi-easel"></i> Slides for Keynote</button></li>
             <li><a class="dropdown-item" href="#" onclick="exportJSON()"><i class="bi bi-filetype-json"></i> Export to JSON</a></li>
             <li><a class="dropdown-item" href="#" onclick="exportMarkdown()"><i class="bi bi-markdown"></i> Export the script (.md)</a></li>
             <li><button class="dropdown-item editor-only" type="button" id="import-script-item" data-version="{{ app_version }}" onclick="importScript()"><i class="bi bi-file-earmark-arrow-up"></i> Import a script</button></li>
@@ -91,6 +94,10 @@
             </span>
             </span>
             <!-- History and help sit at the end of the line: the script has no header (issue 373) -->
+            <!-- Tints on tagged words (issue 361): shown once the script has a tag -->
+            <span class="tag-legend" id="tag-legend" hidden></span>
+            <button type="button" id="tag-categories-button" class="btn btn-light status-bar-tool" aria-haspopup="dialog" aria-expanded="false" title="Show, hide and add categories for tagged things" hidden><i class="bi bi-sliders" aria-hidden="true"></i> Categories</button>
+            <button type="button" id="tags-toggle" class="btn btn-light status-bar-tool tags-toggle" aria-pressed="true" title="Show or hide the tints on tagged words" hidden><i class="bi bi-tag" aria-hidden="true"></i> Tags</button>
             <span class="status-bar-tools">
                 <button class="btn btn-light status-bar-tool script-history-button" type="button" onclick="openScriptVersions()" title="Script history" aria-label="Script history"><i class="bi bi-clock-history"></i></button>
                 <span class="dropup">
@@ -106,6 +113,7 @@
                     <p><code>! TALKING HEAD</code>, <code>! SCREEN RECORDING</code>, <code>! B-ROLL</code> or <code>! TOP DOWN</code> starts a shot, and <code>## Title</code> names it.</p>
                     <p><code>// B-roll: what to show</code> and <code>// On screen: text</code> are cues inside a shot: they stay out of what you read.</p>
                     <p><code>// Part: Pico W - https://…</code> and <code>// Link:</code> lines fill the Parts and links list, ready for the description.</p>
+                    <p>Select words and choose <strong>Tag as</strong> (Alt+T) to list a part, tool or prop the shot needs.</p>
                     </div>
                     <p>Type <code>/</code> on an empty line to pick from a menu.</p>
                     <p>A missing <code>! SHOT</code> after a heading is added for you.</p>
@@ -142,6 +150,7 @@
             <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-lists" data-tab="lists" aria-controls="lists-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('lists')"><i class="bi bi-list-check" aria-hidden="true"></i><span class="sheet-tab-label">Lists</span></button>
             <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-notes" data-tab="notes" aria-controls="notes-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('notes')"><i class="bi bi-journal-text" aria-hidden="true"></i><span class="sheet-tab-label">Notes</span></button>
             <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-comments" data-tab="comments" aria-controls="comments-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('comments')" hidden><i class="bi bi-chat-dots" aria-hidden="true"></i><span class="sheet-tab-label">Comments</span><span class="sheet-tab-count" id="sheet-comments-count" hidden></span></button>
+            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-checks" data-tab="checks" aria-controls="checks-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('checks')" hidden><i class="bi bi-clipboard-check" aria-hidden="true"></i><span class="sheet-tab-label">Checks</span><span class="sheet-tab-count" id="sheet-checks-count" hidden></span></button>
             <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-script" data-tab="script" aria-controls="script-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('script')" hidden><i class="bi bi-file-pdf" aria-hidden="true"></i><span class="sheet-tab-label">PDF</span></button>
         </div>
         <button type="button" class="btn btn-light sheet-action sheet-add-scene editor-only" onclick="raiseSheetIfFolded(); addSceneFromButton()" title="Add scene" aria-label="Add scene" data-youtube-title="Add section"><i class="bi bi-plus-lg"></i><span class="sheet-add-label" data-youtube-text=" Add section"> Add scene</span></button>
@@ -225,6 +234,10 @@
                 <div class="editor-header">
                     <h2 class="panel-title">Script PDF</h2>
                     <div class="d-flex gap-1">
+                        <div class="btn-group" role="group" aria-label="Script layout">
+                            <button type="button" class="btn btn-light" id="script-layout-screenplay" aria-pressed="false" onclick="setScriptLayout('screenplay')">Screenplay</button>
+                            <button type="button" class="btn btn-light" id="script-layout-av" aria-pressed="false" title="What is seen beside what is said" onclick="setScriptLayout('av')">Two-column</button>
+                        </div>
                         <button class="btn btn-light" onclick="renderScript()" id="render-script-btn">
                             <i class="bi bi-arrow-clockwise"></i> Render
                         </button>
@@ -265,6 +278,9 @@
                 <div class="p-2 border-bottom">
                     <select class="form-select form-select-sm" id="list-type-select" onchange="loadSelectedList()">
                         <option value="">Choose a list…</option>
+                        <option value="breakdown" data-version="{{ app_version }}">Breakdown: what the script needs</option>
+                        <option value="byscene" data-youtube-text="What each section needs">What each scene needs</option>
+                        <option value="bring">Everything to bring</option>
                         <optgroup label="For the crew" id="crew-lists">
                         <option value="shots">Shot list</option>
                         <option value="callsheet">Call sheet</option>
@@ -307,6 +323,26 @@
                     <small class="text-muted" id="notes-help">
                         Kept at the top of the script as <code>//</code> lines under <code>// Notes</code>. They take no time and stay off the teleprompter.
                     </small>
+                </div>
+            </section>
+
+            <!-- Checks tab (issue #457): review notes and fact checks on the script's lines, and the impact score -->
+            <section class="sidebar-tab-panel" id="checks-pane" role="tabpanel" aria-labelledby="sidebar-tab-checks" hidden>
+                <div class="editor-header">
+                    <h2 class="panel-title">Checks</h2>
+                    <div class="form-check form-switch small mb-0">
+                        <input class="form-check-input" type="checkbox" id="checks-show-closed">
+                        <label class="form-check-label" for="checks-show-closed">Show closed</label>
+                    </div>
+                </div>
+                <div class="checks-body">
+                    <div class="checks-impact" id="checks-impact" hidden></div>
+                    <p class="checks-summary" id="checks-summary" role="status"></p>
+                    <ul class="list-unstyled checks-list" id="checks-list"></ul>
+                    <div id="checks-unplaced-section" hidden>
+                        <h3 class="checks-section-title">Not in the script any more</h3>
+                        <ul class="list-unstyled checks-list" id="checks-unplaced"></ul>
+                    </div>
                 </div>
             </section>
 
@@ -406,6 +442,13 @@
                                 </div>
                                 <datalist id="card-prop-suggestions"></datalist>
                                 <div class="form-text" id="card-props-help">What this shot needs on set. Kept in the script as <code>// Prop:</code> lines.</div>
+                            </div>
+
+                            <div class="mb-3" id="card-colour-field" role="group" aria-labelledby="card-colour-label">
+                                <span class="form-label d-block" id="card-colour-label">Colour</span>
+                                <input type="hidden" id="card-colour" name="colour">
+                                <div id="card-colour-swatches"></div>
+                                <div class="form-text">A pastel behind the card, to group shots by eye.</div>
                             </div>
                         </div>
 
@@ -555,7 +598,9 @@
 <script src="{{ url_for('static', path='/js/script_characters.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_props.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/slash_menu.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/script_tags.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/comment_pins.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/script_checks.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_drafts.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_history.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_cards.js') }}?v={{ app_version }}"></script>

@@ -276,6 +276,47 @@ describe('rendering the script PDF', () => {
         assert.equal(frame.getAttribute('src'), 'blob:newer-2');
         assert.deepEqual(revoked, ['blob:new-1']);
     });
+
+    test('the layout follows the writing style: screenplay for film, two-column for YouTube (issue 367)', async () => {
+        const { window, doc, calls, settle } = await loadRenderer();
+        doc.getElementById('markdown-editor').value = '### ONE\n';
+        window.eval("storyboard = { id: 7, title: 'Test', effective_writing_style: 'film', words_per_minute: 170 }");
+        const film = window.renderScript({ quiet: true });
+        await settle();
+        assert.equal(calls[0].body.layout, 'screenplay');
+        assert.equal(doc.getElementById('script-layout-screenplay').getAttribute('aria-pressed'), 'true');
+        calls[0].finish('a');
+        await film;
+
+        window.eval("storyboard.effective_writing_style = 'youtube'");
+        const youtube = window.renderScript({ quiet: true });
+        await settle();
+        assert.equal(calls[1].body.layout, 'av');
+        assert.equal(calls[1].body.words_per_minute, 170);
+        assert.equal(doc.getElementById('script-layout-av').getAttribute('aria-pressed'), 'true');
+        assert.ok(doc.getElementById('script-layout-av').classList.contains('active'));
+        calls[1].finish('b');
+        await youtube;
+    });
+
+    test('choosing a layout renders it and is remembered for the project', async () => {
+        const { window, doc, calls, settle } = await loadRenderer();
+        doc.getElementById('markdown-editor').value = '### ONE\n';
+        window.eval("storyboard = { id: 7, title: 'Test', effective_writing_style: 'film' }");
+        doc.getElementById('script-layout-av').click();
+        await settle();
+        assert.equal(calls[0].body.layout, 'av');
+        assert.equal(calls[0].body.words_per_minute, 150);
+        assert.equal(window.localStorage.getItem('filmcolab.scriptLayout.7'), 'av');
+        assert.equal(window.scriptLayout(), 'av');
+        calls[0].finish('a');
+        await settle();
+
+        doc.getElementById('script-layout-screenplay').click();
+        await settle();
+        assert.equal(calls[1].body.layout, 'screenplay');
+        assert.equal(doc.getElementById('script-layout-av').getAttribute('aria-pressed'), 'false');
+    });
 });
 
 describe('panel state', () => {

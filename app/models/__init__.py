@@ -23,9 +23,18 @@ from app.models.cut_chapter import CutSceneMarker
 from app.models.stage import ProjectStageChange
 from app.models.workflow import WorkflowTemplate, ProjectStep
 from app.models.script_version import ScriptVersion
+from app.models.slide_deck import SlideDeck, SlideDeckVersion, SlideStyle
+
+from app.models.slide_deck import SlideDeck, SlideDeckVersion
 from app.models.sequence_shot_start import SequenceShotStart
 from app.models.script_template import ScriptTemplate
 from app.models.project_user_state import ProjectUserState
+from app.models.project_document import ProjectDocument, ProjectDocumentVersion
+from app.models.creative_direction import ChannelProfile, CreativeDecision, CreativeDirection
+from app.models.script_finding import ImpactScore, ScriptFinding
+from app.models.publish_requirement import PublishRequirement
+from app.models.schedule import ScheduleTemplate
+from app.models.idea import Idea
 
 __all__ = [
     # Database
@@ -42,6 +51,20 @@ __all__ = [
     # Storyboard
     "Storyboard",
     "ScriptVersion",
+    "ProjectDocument",
+    "ProjectDocumentVersion",
+    "CreativeDirection",
+    "CreativeDecision",
+    "ScriptFinding",
+    "ImpactScore",
+    "PublishRequirement",
+    "ScheduleTemplate",
+    "ChannelProfile",
+    "Idea",
+    "SlideDeck",
+    "SlideDeckVersion",
+    "SlideStyle",
+
     "SequenceShotStart",
     "PublishedVideo",
     "VideoStat",

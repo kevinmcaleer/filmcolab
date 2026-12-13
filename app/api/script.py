@@ -9,7 +9,7 @@ import asyncio
 import logging
 import httpx
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.models import get_db, User
 from app.api.dependencies import get_current_user
+from app.services.av_script import render_av_pdf
 from app.services.script_renderer import render_script_pdf
 from config.settings import settings
 
@@ -30,6 +31,9 @@ class ScriptRenderRequest(BaseModel):
     title: Optional[str] = "Screenplay"
     font_size: int = Field(12, ge=8, le=18)
     use_vector: bool = True
+    # "av" is the two-column view: picture beside sound, timed at words_per_minute (issue #367)
+    layout: Literal["screenplay", "av"] = "screenplay"
+    words_per_minute: int = Field(150, ge=60, le=400)
 
 
 def pdf_response(content: bytes, title: Optional[str]) -> Response:
@@ -44,9 +48,14 @@ def pdf_response(content: bytes, title: Optional[str]) -> Response:
 async def render_locally(request: "ScriptRenderRequest") -> Response:
     try:
         # reportlab is CPU-bound; keep the event loop (and WebSockets) responsive
-        content = await asyncio.to_thread(
-            render_script_pdf, request.markdown, request.title or "", request.font_size
-        )
+        if request.layout == "av":
+            content = await asyncio.to_thread(
+                render_av_pdf, request.markdown, request.title or "", 10, request.words_per_minute
+            )
+        else:
+            content = await asyncio.to_thread(
+                render_script_pdf, request.markdown, request.title or "", request.font_size
+            )
     except Exception:
         logger.exception("Local script render failed")
         raise HTTPException(
@@ -71,7 +80,8 @@ async def render_script(
     Returns:
         PDF file
     """
-    if not settings.MD2SCRIPT_URL:
+    # The two-column view is drawn here; the outside service only knows the screenplay
+    if not settings.MD2SCRIPT_URL or request.layout == "av":
         return await render_locally(request)
 
     try:
@@ -113,12 +123,14 @@ async def render_script(
 async def render_storyboard_script(
     storyboard_id: int,
     font_size: int = Query(12, ge=8, le=18),
+    layout: Literal["screenplay", "av"] = Query("screenplay"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
     Render a storyboard's script to PDF: the script as written (#302), so
     comments are left out the way the renderer leaves them out of any script.
+    `layout=av` gives the two-column view, timed at the owner's reading speed.
     """
     from app.api.storyboards import get_user_storyboard
     from app.services.script_sync import storyboard_markdown
@@ -129,7 +141,9 @@ async def render_storyboard_script(
     request = ScriptRenderRequest(
         markdown=markdown,
         title=storyboard.title,
-        font_size=font_size
+        font_size=font_size,
+        layout=layout,
+        words_per_minute=min(400, max(60, storyboard.words_per_minute or 150)),
     )
 
     return await render_script(request, current_user)

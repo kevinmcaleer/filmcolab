@@ -1,0 +1,46 @@
+{
+  "about": "Hand lists of what each test script needs, for the breakdown score (issue 364). 'items' are the things a person would list; 'optional' are things that are fair either way and count neither for nor against. Change a list only when the script changes. 'baseline' is the score when the rules were last agreed; the test fails when a score falls more than 'margin' below it. Raise the baseline when the rules get better.",
+  "margin": 0.03,
+  "baseline": { "found": 0.94, "correct": 0.92 },
+  "scripts": [
+    {
+      "file": "film.md", "style": "film", "characters": ["MARA", "JONAH", "BISCUIT", "SECURITY GUARD"],
+      "items": ["kettle", "mug", "teabag", "envelope", "car keys", "sandwich", "torch", "suitcase", "map", "toolbox", "crowbar",
+        "watch", "walkie-talkie", "coffee", "clipboard", "thermos", "passport", "bin", "raincoat", "gloves", "van", "stove",
+        "shelf", "table", "shipping containers", "dog", "seagulls"],
+      "optional": ["car"]
+    },
+    {
+      "file": "maker.md", "style": "youtube", "characters": ["KEV"],
+      "items": ["robot arm", "jelly bean", "cup", "cutting mat", "raspberry pi pico", "servo", "breadboard", "jumper wires",
+        "usb cable", "battery pack", "servo driver board", "3d printer", "filament", "screwdriver", "craft knife", "bracket",
+        "screws", "header pins", "soldering iron", "base", "thonny", "main.py", "github", "micropython"],
+      "optional": ["gripper", "signal wire", "gpio pin"]
+    },
+    {
+      "file": "build.md", "style": "youtube", "characters": [],
+      "items": ["robot arm", "coffee cup", "laptop", "servos", "pico", "brackets", "base", "bearing", "top plate", "camera"],
+      "optional": ["kit"]
+    },
+    {
+      "file": "review.md", "style": "youtube", "characters": [],
+      "items": ["board", "weather station"],
+      "optional": ["box", "chip", "pin"]
+    },
+    {
+      "file": "tutorial.md", "style": "youtube", "characters": [],
+      "items": ["weather station", "phone", "sensor", "raspberry pi pico w", "jumper wires", "thonny", "display"],
+      "optional": ["bme280", "dashboard", "library", "desk", "data pins"]
+    },
+    {
+      "file": "livestream.md", "style": "youtube", "characters": [],
+      "items": ["robot arm", "gripper", "camera"],
+      "optional": []
+    },
+    {
+      "file": "short.md", "style": "youtube", "characters": [],
+      "items": ["board", "phone"],
+      "optional": ["web server", "page"]
+    }
+  ]
+}

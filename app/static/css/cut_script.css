@@ -1,0 +1,118 @@
+/* The script beside a cut (issue #434): scene by scene, following the playhead */
+.cut-side-tabs {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+}
+
+.cut-side-tabs .btn {
+    flex: 1;
+}
+
+.cut-script {
+    padding: var(--fc-space-6) var(--fc-space-6);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-bar);
+}
+
+.cut-script-empty {
+    margin: 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+/* The pane scrolls on its own so the player stays put */
+.cut-script-scenes {
+    position: relative;
+    max-height: calc(100vh - 12rem);
+    overflow-y: auto;
+    scroll-behavior: smooth;
+}
+
+.cut-script-scene {
+    padding: var(--fc-space-4) var(--fc-space-5);
+    border-left: 3px solid transparent;
+    border-radius: var(--fc-radius-sm);
+}
+
+.cut-script-scene + .cut-script-scene {
+    margin-top: var(--fc-space-4);
+}
+
+.cut-script-scene.is-current {
+    border-left-color: var(--scene, var(--fc-color-accent));
+    background: color-mix(in srgb, var(--scene, var(--fc-color-accent)) 8%, transparent);
+}
+
+.cut-script-heading {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fc-color-ink);
+    font-weight: var(--fc-type-ui-strong-weight);
+    font-size: var(--fc-type-ui-size);
+    text-align: left;
+}
+
+.cut-script-heading:hover {
+    text-decoration: underline;
+}
+
+.cut-script-shots {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fc-space-4);
+    margin: var(--fc-space-4) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cut-script-shot {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--fc-space-6);
+}
+
+.cut-script-picture {
+    flex: none;
+    width: 84px;
+}
+
+.cut-script-picture .shot-thumb {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--fc-radius-sm);
+}
+
+.cut-script-shot-body {
+    min-width: 0;
+    font-size: var(--fc-type-ui-size);
+}
+
+.cut-script-shot-body p {
+    margin: 0;
+}
+
+.cut-script-shot-name {
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.cut-script-character {
+    margin-top: var(--fc-space-2);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.cut-script-cue {
+    color: var(--fc-color-muted);
+    font-style: italic;
+}
+
+@media (max-width: 575.98px) {
+    .cut-script-picture {
+        width: 80px;
+    }
+}

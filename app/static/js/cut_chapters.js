@@ -8,6 +8,11 @@
 // durations put it. Owners and editors press "Start here" to start a scene at
 // the playhead, and "Reset" to go back to the estimate. [ and ] jump to the
 // previous and next scene.
+//
+// Mark chapters (issue #435): the cut plays from the start and names the next
+// scene; S (or "Start here" in the bar) starts that scene at the playhead and
+// moves on, Backspace undoes the last one, Esc stops. Every scene can be
+// placed in one play-through without the mouse.
 
 // The chapter that holds a frame, or null
 function chapterAt(chapters, frame) {
@@ -30,7 +35,18 @@ function previousChapterStart(chapters, frame, slack = 0) {
 function buildChaptersDom(container) {
     container.classList.add('cut-chapters');
     container.innerHTML = `
-        <h2 class="cut-chapters-title">Scenes <span class="cut-chapters-count"></span></h2>
+        <div class="cut-chapters-head">
+            <h2 class="cut-chapters-title">Scenes <span class="cut-chapters-count"></span></h2>
+            <button type="button" class="btn btn-light cut-chapters-mark" hidden>Mark chapters</button>
+        </div>
+        <div class="cut-chapters-marking" role="status" hidden>
+            <p class="cut-chapters-next"></p>
+            <div class="cut-chapters-marking-actions">
+                <button type="button" class="btn btn-light" data-mark="place">Start here (S)</button>
+                <button type="button" class="btn btn-light" data-mark="undo">Undo</button>
+                <button type="button" class="btn btn-light" data-mark="stop">Done</button>
+            </div>
+        </div>
         <p class="cut-chapters-empty" hidden>This project has no scenes yet. Add scenes on the storyboard and they show here.</p>
         <p class="cut-chapters-hint" hidden>Scene starts are estimated from the storyboard. Go to where a scene starts and press Start here.</p>
         <ol class="cut-chapters-list" aria-label="Scenes"></ol>`;
@@ -39,13 +55,25 @@ function buildChaptersDom(container) {
         empty: container.querySelector('.cut-chapters-empty'),
         hint: container.querySelector('.cut-chapters-hint'),
         list: container.querySelector('.cut-chapters-list'),
+        mark: container.querySelector('.cut-chapters-mark'),
+        marking: container.querySelector('.cut-chapters-marking'),
+        next: container.querySelector('.cut-chapters-next'),
     };
+}
+
+// What the marking bar says: the next scene to place, or that all are placed
+function markingText(marking, chapters) {
+    if (marking.index >= marking.order.length) return 'Every scene has its start. Press Done, or Backspace to undo the last one.';
+    const scene = chapters.find((chapter) => chapter.card_id === marking.order[marking.index]);
+    const step = `${marking.index + 1} of ${marking.order.length}`;
+    return `Next: ${scene ? scene.title : 'scene'} (${step}). Press S where it starts.`;
 }
 
 function createCutChapters(container, player, api, { canEdit = false, keyTarget = document, onChange = null } = {}) {
     const els = buildChaptersDom(container);
     let chapters = [];
     let current = null;
+    let marking = null; // { order: card ids in scene order, index, history: [{ cardId, placed, start }] }
 
     function set(next) {
         chapters = [...next].sort((a, b) => a.start_frame - b.start_frame);
@@ -56,7 +84,10 @@ function createCutChapters(container, player, api, { canEdit = false, keyTarget 
     function render() {
         els.count.textContent = chapters.length ? `(${chapters.length})` : '';
         els.empty.hidden = chapters.length > 0;
-        els.hint.hidden = !canEdit || !chapters.some((chapter) => !chapter.placed);
+        els.hint.hidden = !canEdit || Boolean(marking) || !chapters.some((chapter) => !chapter.placed);
+        els.mark.hidden = !canEdit || chapters.length === 0 || Boolean(marking);
+        els.marking.hidden = !marking;
+        if (marking) els.next.textContent = markingText(marking, chapters);
         els.list.replaceChildren(...chapters.map(chapterItem));
         renderBand();
         current = null;
@@ -168,6 +199,56 @@ function createCutChapters(container, player, api, { canEdit = false, keyTarget 
         }
     }
 
+    // --- Mark chapters (issue #435) ---------------------------------------------
+
+    function startMarking() {
+        if (!canEdit || !chapters.length) return;
+        marking = { order: chapters.map((chapter) => chapter.card_id), index: 0, history: [] };
+        render();
+        player.seekToFrame(0);
+        player.play();
+    }
+
+    function stopMarking() {
+        marking = null;
+        render();
+    }
+
+    async function markNext() {
+        if (!marking || marking.index >= marking.order.length) return;
+        const cardId = marking.order[marking.index];
+        const before = chapters.find((chapter) => chapter.card_id === cardId);
+        try {
+            const placed = await api.place(cardId, player.frame);
+            marking.history.push({ cardId, placed: Boolean(before?.placed), start: before?.start_frame });
+            marking.index += 1;
+            set(placed);
+        } catch (error) {
+            showFlashMessage(`Couldn't start the scene here. ${error.message}`, 'danger');
+        }
+    }
+
+    async function undoMark() {
+        const last = marking?.history.pop();
+        if (!last) return;
+        try {
+            const restored = last.placed ? await api.place(last.cardId, last.start) : await api.reset(last.cardId);
+            marking.index -= 1;
+            set(restored);
+        } catch (error) {
+            marking.history.push(last);
+            showFlashMessage(`Couldn't undo. ${error.message}`, 'danger');
+        }
+    }
+
+    els.mark.addEventListener('click', startMarking);
+    els.marking.addEventListener('click', (event) => {
+        const action = event.target.closest('[data-mark]')?.dataset.mark;
+        if (action === 'place') markNext();
+        if (action === 'undo') undoMark();
+        if (action === 'stop') stopMarking();
+    });
+
     function jump(direction) {
         const frame = player.frame;
         const target = direction > 0
@@ -184,6 +265,14 @@ function createCutChapters(container, player, api, { canEdit = false, keyTarget 
         if (event.key === '[' || event.key === ']') {
             event.preventDefault();
             jump(event.key === ']' ? 1 : -1);
+        } else if (marking && (event.key === 's' || event.key === 'S')) {
+            event.preventDefault();
+            markNext();
+        } else if (marking && event.key === 'Backspace') {
+            event.preventDefault();
+            undoMark();
+        } else if (marking && event.key === 'Escape') {
+            stopMarking();
         }
     }
 
@@ -196,6 +285,11 @@ function createCutChapters(container, player, api, { canEdit = false, keyTarget 
         jump,
         placeAtPlayhead,
         resetChapter,
+        startMarking,
+        stopMarking,
+        markNext,
+        undoMark,
+        get marking() { return marking; },
         sceneAt: (frame) => chapterAt(chapters, frame)?.title || '',
         get chapters() { return chapters; },
         destroy() { keyTarget.removeEventListener('keydown', onKey); },

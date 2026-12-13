@@ -14,6 +14,7 @@ const shoot = {
     project: null,
     scenes: [],
     details: {},   // card id -> {cast, props, locations} from the shot list
+    bring: [],     // [heading, things]: every part, prop and other thing with the shots that need it (issue 363)
     grouping: 'scene',
     hideFilmed: false,
     reloadTimer: null,
@@ -136,14 +137,28 @@ function shotSetupText(direction) {
     return plain(label) === plain(direction) ? label : [label, direction].filter(Boolean).join(' · ');
 }
 
-const CUE_ICONS = { broll: 'bi-camera-reels', on_screen: 'bi-fonts' };
-const CUE_WORDS = { broll: 'B-roll', on_screen: 'On screen' };
+const CUE_ICONS = { broll: 'bi-camera-reels', on_screen: 'bi-fonts', slide: 'bi-easel' };
+const CUE_WORDS = { broll: 'B-roll', on_screen: 'On screen', slide: 'Slide' };
 
-// "// B-roll:" and "// On screen:" cues, one line each
+// "// B-roll:", "// On screen:" and "// Slide:" cues, one line each
 function shotCuesHTML(markdown) {
     if (typeof shotCues !== 'function') return '';
     return shotCues(markdown).map(cue => `<p class="shoot-meta"><i class="bi ${CUE_ICONS[cue.kind]}" aria-hidden="true"></i> `
         + `${CUE_WORDS[cue.kind]}: ${shootText(cue.text)}</p>`).join('');
+}
+
+// The slides a group's shots show, in order, once each (issue 449)
+function groupSlides(shots) {
+    if (typeof shotCues !== 'function') return [];
+    const titles = shots.flatMap(shot => shotCues(shot.markdown_content).filter(cue => cue.kind === 'slide').map(cue => cue.text));
+    return [...new Set(titles)];
+}
+
+function groupSlidesHTML(shots) {
+    const slides = groupSlides(shots);
+    if (!slides.length) return '';
+    return `<p class="shoot-meta shoot-group-slides"><i class="bi bi-easel" aria-hidden="true"></i> `
+        + `${slides.length === 1 ? 'Slide' : 'Slides'}: ${shootText(slides.join(', '))}</p>`;
 }
 
 function shotHTML(shot) {
@@ -180,7 +195,32 @@ function shotHTML(shot) {
         </li>`;
 }
 
+// What to bring for the shots still to film (issue 363): the parts and props
+// the script lists, each once. A thing only filmed shots need drops off.
+function thingsToBring() {
+    const waiting = new Set(allShots().filter(shot => !isFilmed(shot)).map(shot => shot.number));
+    const needed = (items) => items.filter(item => !(item.shots || []).length || item.shots.some(number => waiting.has(number)));
+    return shoot.bring.map(([heading, items]) => [heading, needed(items)]).filter(([, items]) => items.length);
+}
+
+function renderBring() {
+    const holder = document.getElementById('shoot-bring');
+    if (!holder) return;
+    const groups = thingsToBring();
+    const count = groups.reduce((total, [, items]) => total + items.length, 0);
+    const wasOpen = Boolean(holder.querySelector('details')?.open);
+    holder.hidden = !count;
+    holder.innerHTML = !count ? '' : `
+        <details class="shoot-bring"${wasOpen ? ' open' : ''}>
+            <summary>What to bring <span class="shoot-bring-count">${count} ${count === 1 ? 'thing' : 'things'}</span></summary>
+            ${groups.map(([heading, items]) => `
+            <p class="shoot-bring-group"><span class="shoot-bring-heading">${heading}</span>
+                ${shootText(items.map(item => item.quantity > 1 ? `${item.name} (${item.quantity})` : item.name).join(', '))}</p>`).join('')}
+        </details>`;
+}
+
 function renderShoot() {
+    renderBring();
     const shots = allShots();
     document.getElementById('shoot-project').textContent = shoot.project?.title || 'Project';
     document.getElementById('shoot-progress').textContent = shots.length ? progressText(shots) : '';
@@ -192,6 +232,7 @@ function renderShoot() {
         return `
             <section class="shoot-group">
                 <h2 class="shoot-group-title">${shootText(heading)} <span>${groupSummary(groupShots)}</span></h2>
+                ${groupSlidesHTML(groupShots)}
                 <ol class="list-unstyled shoot-list">${visible.map(shotHTML).join('')}</ol>
             </section>`;
     }).join('');
@@ -271,14 +312,16 @@ function setHideFilmed(hide) {
 
 async function loadShoot() {
     try {
-        const [project, hierarchy, list] = await Promise.all([
+        const [project, hierarchy, list, bring] = await Promise.all([
             apiRequest(`/api/storyboards/${shootStoryboardId}`),
             apiRequest(`/api/storyboards/${shootStoryboardId}/cards/hierarchy`),
             apiRequest(`/api/lists/storyboards/${shootStoryboardId}/shots?format=json`).catch(() => ({ shots: [] })),
+            apiRequest(`/api/lists/storyboards/${shootStoryboardId}/bring?format=json`).catch(() => ({ items: {} })),
         ]);
         shoot.project = project;
         shoot.scenes = hierarchy.scenes || [];
         shoot.details = Object.fromEntries((list.shots || []).map(item => [item.card_id, item]));
+        shoot.bring = Object.entries(bring.items || {}).map(([key, items]) => [(bring.labels || {})[key] || key, items || []]);
         document.title = `${project.title} - Shoot list - FilmColab`;
         renderShoot();
     } catch (error) {
