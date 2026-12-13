@@ -793,7 +793,7 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
 // Reload notes when someone else changes them (#243). `url` is the notes
 // socket for the page; `onChange` runs (at most once per 200ms) on each
 // change. Reconnects with a growing wait if the socket drops.
-function watchNotes(url, onChange, { WebSocketClass = typeof WebSocket !== 'undefined' ? WebSocket : null } = {}) {
+function watchNotes(url, onChange, { WebSocketClass = typeof WebSocket !== 'undefined' ? WebSocket : null, protocols = [] } = {}) {
     if (!WebSocketClass) return { close() {} };
     let socket = null;
     let closed = false;
@@ -802,7 +802,7 @@ function watchNotes(url, onChange, { WebSocketClass = typeof WebSocket !== 'unde
     let ping = null;
 
     function connect() {
-        socket = new WebSocketClass(url);
+        socket = new WebSocketClass(url, protocols);
         socket.onopen = () => {
             wait = 1000;
             ping = setInterval(() => {

@@ -6,8 +6,9 @@ const { loadPage } = require('./helpers');
 
 class FakeWebSocket {
     static OPEN = 1;
-    constructor(url) {
+    constructor(url, protocols) {
         this.url = url;
+        this.protocols = protocols;
         this.readyState = FakeWebSocket.OPEN;
         this.sent = [];
         FakeWebSocket.last = this;
@@ -220,7 +221,9 @@ describe('connection', () => {
 
     test('connects to the storyboard teleprompter room with the auth token', () => {
         window.connectWebSocket();
-        assert.equal(FakeWebSocket.last.url, 'ws://localhost/ws/teleprompter/42?token=test-token');
+        // The token travels as a subprotocol, never in the URL (#94)
+        assert.equal(FakeWebSocket.last.url, 'ws://localhost/ws/teleprompter/42');
+        assert.deepEqual([...FakeWebSocket.last.protocols], ['bearer', 'test-token']);
     });
 
     for (const [code, reason] of [[4001, 'Not signed in'], [4003, 'Access denied'], [4004, 'Project not found']]) {
@@ -760,7 +763,8 @@ describe('phone pairing', () => {
         assert.equal(saved.token, 'display-token');
 
         window.connectWebSocket();
-        assert.equal(FakeWebSocket.last.url, 'ws://localhost/ws/teleprompter/42?token=display-token');
+        assert.equal(FakeWebSocket.last.url, 'ws://localhost/ws/teleprompter/42');
+        assert.deepEqual([...FakeWebSocket.last.protocols], ['bearer', 'display-token']);
 
         const requests = [];
         window.apiRequest = async (endpoint, options) => { requests.push(options.headers.Authorization); return { scenes: [] }; };

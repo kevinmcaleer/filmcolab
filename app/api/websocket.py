@@ -20,6 +20,35 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["websocket"])
 
 
+BEARER_PROTOCOL = "bearer"
+
+
+def offered_token(websocket: WebSocket) -> Optional[str]:
+    """
+    The token a browser offered as WebSocket subprotocols ``bearer, <token>``.
+    Browsers can't set headers on a socket, and the subprotocol keeps the
+    token out of the URL, and so out of access logs (#94).
+    """
+    offered = [part.strip() for part in websocket.headers.get("sec-websocket-protocol", "").split(",")]
+    if len(offered) >= 2 and offered[0] == BEARER_PROTOCOL:
+        return offered[1]
+    return None
+
+
+async def accept_with_token(websocket: WebSocket, query_token: Optional[str]) -> str:
+    """
+    Accept the socket and return its token: from the subprotocol if offered
+    (the answer must name the protocol, or the browser drops the socket), else
+    from ?token=, which the Final Cut extension and older pages still use.
+    """
+    token = offered_token(websocket)
+    if token:
+        await websocket.accept(subprotocol=BEARER_PROTOCOL)
+        return token
+    await websocket.accept()
+    return query_token or ""
+
+
 async def receive_message(websocket: WebSocket) -> Optional[dict]:
     """
     The next JSON object from a client, or None for anything else (bad JSON,
@@ -94,12 +123,13 @@ def check_socket_access(
 async def websocket_endpoint(
     websocket: WebSocket,
     storyboard_id: int,
-    token: str = Query(...)
+    token: Optional[str] = Query(None)
 ):
     """
     WebSocket endpoint for real-time storyboard updates.
 
-    Connect with: ws://host/ws/storyboard/{id}?token={jwt_token}
+    Connect with: new WebSocket("ws://host/ws/storyboard/{id}", ["bearer", token]),
+    or ws://host/ws/storyboard/{id}?token={token}
 
     Message types received:
     - user_joined: A user joined the storyboard
@@ -120,7 +150,7 @@ async def websocket_endpoint(
     logger.info(f"WebSocket connection attempt for storyboard {storyboard_id}")
 
     # Accept the WebSocket connection first
-    await websocket.accept()
+    token = await accept_with_token(websocket, token)
     logger.info(f"WebSocket accepted for storyboard {storyboard_id}")
 
     # Create database session manually (Depends doesn't work with WebSockets)
@@ -169,12 +199,13 @@ async def websocket_endpoint(
 async def teleprompter_websocket(
     websocket: WebSocket,
     storyboard_id: int,
-    token: str = Query(...)
+    token: Optional[str] = Query(None)
 ):
     """
     WebSocket endpoint for teleprompter remote control sync.
 
-    Connect with: ws://host/ws/teleprompter/{id}?token={jwt_token}
+    Connect with: new WebSocket("ws://host/ws/teleprompter/{id}", ["bearer", token]),
+    or ws://host/ws/teleprompter/{id}?token={token}
 
     Message types sent by client:
     - control: {type: "control", control: "speed|fontSize|shot|play|restart|mirror|position", value: any}
@@ -206,7 +237,7 @@ async def teleprompter_websocket(
 
     # Accept before checking access so a refusal reaches the browser as a close
     # code (4001/4003/4004) rather than a failed handshake
-    await websocket.accept()
+    token = await accept_with_token(websocket, token)
 
     db = SessionLocal()
     try:
@@ -307,12 +338,12 @@ async def stay_in_notes_room(websocket: WebSocket, cut_id: int) -> None:
 
 
 @router.websocket("/ws/cuts/{cut_id}/notes")
-async def member_notes_socket(websocket: WebSocket, cut_id: int, token: str = Query(...)):
+async def member_notes_socket(websocket: WebSocket, cut_id: int, token: Optional[str] = Query(None)):
     """
     Live notes for project members: sends ``{"type": "notes_changed"}``
     whenever a note, reply or status on the cut changes.
     """
-    await websocket.accept()
+    token = await accept_with_token(websocket, token)
     db = SessionLocal()
     try:
         cut = db.get(Cut, cut_id)

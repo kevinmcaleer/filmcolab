@@ -109,3 +109,35 @@ class TestLogRedaction:
                                    '%s - "WebSocket %s" [accepted]', ("1.2.3.4", "/ws/x?a=1&token=secret"), None)
         RedactTokens().filter(record)
         assert "secret" not in record.getMessage() and "a=1" in record.getMessage()
+
+
+@pytest.mark.usefixtures("socket_db")
+class TestTokenOutOfTheUrl:
+    """Browsers send the token as a WebSocket subprotocol, not in ?token= (#94)."""
+
+    def test_storyboard_socket_takes_the_token_as_a_subprotocol(self, client, db, test_user):
+        sb = Storyboard(user_id=test_user.id, title="Protocol")
+        db.add(sb)
+        db.commit()
+        token = login_token(client, "testuser", "testpassword123")
+        with client.websocket_connect(f"/ws/storyboard/{sb.id}", subprotocols=["bearer", token]) as ws:
+            assert ws.accepted_subprotocol == "bearer"
+            ws.send_json({"type": "ping"})
+            assert ws.receive_json() == {"type": "pong"}
+
+    def test_no_token_at_all_is_refused(self, client, db, test_user):
+        sb = Storyboard(user_id=test_user.id, title="Protocol")
+        db.add(sb)
+        db.commit()
+        with client.websocket_connect(f"/ws/teleprompter/{sb.id}") as ws:
+            message = ws.receive()
+            assert message["type"] == "websocket.close" and message["code"] == 4001
+
+    def test_the_query_string_still_works_for_the_final_cut_extension(self, client, db, test_user):
+        sb = Storyboard(user_id=test_user.id, title="Protocol")
+        db.add(sb)
+        db.commit()
+        token = login_token(client, "testuser", "testpassword123")
+        with client.websocket_connect(f"/ws/storyboard/{sb.id}?token={token}") as ws:
+            ws.send_json({"type": "ping"})
+            assert ws.receive_json() == {"type": "pong"}
