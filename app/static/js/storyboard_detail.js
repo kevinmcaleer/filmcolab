@@ -248,19 +248,14 @@ function renderSwimlanes() {
         const shotsWrapper = document.createElement('div');
         shotsWrapper.className = 'scene-shots-group';
         shotsWrapper.dataset.sceneId = scene.id;
+        // No "+" column (issue 375): a shot is added from the dot beside a card,
+        // the section's "..." menu or, in an empty section, this one quiet line
         shotsWrapper.innerHTML = shots.map((shot, i) => createShotCardHTML(shot, i + 1)).join('')
-            + `<div class="add-shot-card" onclick="addShotToScene(${scene.id})" title="Add shot"><i class="bi bi-plus-lg"></i></div>`;
+            || `<button type="button" class="add-shot-line" onclick="addShotToScene(${scene.id})"><i class="bi bi-plus" aria-hidden="true"></i> Add a shot</button>`;
         sceneGroup.appendChild(shotsWrapper);
 
         container.appendChild(sceneGroup);
     });
-
-    // Add Scene marker at the end
-    const addEl = document.createElement('div');
-    addEl.className = 'scene-marker scene-marker-add';
-    addEl.innerHTML = `<span class="scene-marker-label"><i class="bi bi-plus"></i></span><div class="scene-marker-line"></div>`;
-    addEl.addEventListener('click', () => addSceneFromButton());
-    container.appendChild(addEl);
 
     // Initialize Sortable for shots within each scene group
     initializeSwimlanesSortable();
@@ -268,24 +263,48 @@ function renderSwimlanes() {
     resumeRename(rename);
 }
 
-// Create a scene marker element (vertical line with title above)
+// A section's head, above its shots: a square in its colour (a press shows
+// the section in the script), its number and name (a press renames it), its
+// time, and a "..." menu that shows on hover, on focus and on touch screens
 function createSceneMarkerElement(scene, number) {
     const marker = document.createElement('div');
     marker.className = scene.pending ? 'scene-marker is-pending' : 'scene-marker';
     marker.dataset.sceneId = scene.id;
+    const shots = scene.shots || [];
+    const title = escapeHtml(scene.title);
+    const item = (action, icon, label, extra = '') =>
+        `<li><button type="button" class="dropdown-item${extra}" onclick="${action}"><i class="bi ${icon}" aria-hidden="true"></i> ${label}</button></li>`;
 
     marker.innerHTML = `
-        <span class="scene-marker-label" title="${escapeHtml(scene.title)}" onclick="editSceneTitle(${scene.id})">
-            ${number}. ${escapeHtml(scene.title)}${filmedProgress(scene.shots || []) ? ` · ${filmedProgress(scene.shots || [])}` : ''}
+        <button type="button" class="scene-marker-line" onclick="scrollMarkdownToScene(${scene.id})" title="Show this in the script" aria-label="Show ${title} in the script"></button>
+        <span class="scene-marker-label" title="${title}" onclick="editSceneTitle(${scene.id})">
+            ${number}. ${title}${filmedProgress(shots) ? ` · ${filmedProgress(shots)}` : ''}
         </span>
-        <div class="scene-marker-line" onclick="scrollMarkdownToScene(${scene.id})" title="Show this scene in the script"></div>
-        <div class="scene-marker-actions">
-            <button class="btn btn-light" onclick="event.stopPropagation(); editCard(${scene.id})" title="Edit scene" aria-label="Edit scene"><i class="bi bi-pencil"></i></button>
-            <button class="btn btn-light" onclick="event.stopPropagation(); deleteScene(${scene.id})" title="Delete scene" aria-label="Delete scene"><i class="bi bi-trash"></i></button>
+        <span class="scene-marker-time">${formatTimecode(getSceneDuration(scene))}</span>
+        <div class="dropdown scene-marker-actions">
+            <button type="button" class="btn btn-light scene-marker-menu-button" data-bs-toggle="dropdown" aria-expanded="false" title="More" aria-label="More for ${title}">
+                <i class="bi bi-three-dots" aria-hidden="true"></i>
+            </button>
+            <ul class="dropdown-menu">
+                ${item(`addShotToScene(${scene.id})`, 'bi-plus-lg', 'Add shot')}
+                ${item(`editSceneTitle(${scene.id})`, 'bi-input-cursor-text', 'Rename')}
+                ${item(`editCard(${scene.id})`, 'bi-pencil', 'Edit')}
+                <li><hr class="dropdown-divider"></li>
+                ${item(`deleteScene(${scene.id})`, 'bi-trash', 'Delete', ' text-danger')}
+            </ul>
         </div>
     `;
 
     return marker;
+}
+
+// A shot named only by its "!" line, such as SHOT or TALKING HEAD, reads as a
+// shout on a card: show it in sentence case. A title someone typed is left alone.
+function shotDisplayTitle(shot) {
+    const title = shot.title || '';
+    const shouted = title === title.toUpperCase() && /[A-Z]/.test(title);
+    if (!shouted || title.trim() !== (shot.camera_direction || '').trim()) return title;
+    return title.charAt(0) + title.slice(1).toLowerCase();
 }
 
 // Create shot card HTML
@@ -307,7 +326,7 @@ function createShotCardHTML(shot, number) {
                 </div>
             </div>
             <div class="shot-card-head">
-                <div class="shot-card-title">${escapeHtml(shot.title)}</div>
+                <div class="shot-card-title">${escapeHtml(shotDisplayTitle(shot))}</div>
                 ${shotMenuHTML(shot)}
             </div>
             <div class="shot-card-content">${contentPreview || '&nbsp;'}</div>
@@ -391,10 +410,10 @@ async function setShotStatus(cardId, status) {
 // the default the section's time counts, muted, so the two always agree.
 function shotDurationHTML(shot) {
     if (shot.duration) {
-        return `<span><i class="bi bi-clock"></i> ${formatDuration(shot.duration)}</span>`;
+        return `<span class="shot-duration">${formatDuration(shot.duration)}</span>`;
     }
-    return `<span class="shot-duration-default" title="No duration set: counted as ${DEFAULT_SHOT_SECONDS}s">`
-        + `<i class="bi bi-clock"></i> ${formatDuration(DEFAULT_SHOT_SECONDS)}</span>`;
+    return `<span class="shot-duration shot-duration-default" title="No duration set: counted as ${DEFAULT_SHOT_SECONDS}s">`
+        + `${formatDuration(DEFAULT_SHOT_SECONDS)}</span>`;
 }
 
 // Name a scene or shot where it sits: a field over its label. Enter, or
@@ -2337,7 +2356,7 @@ function getTotalDuration(sceneList) {
 }
 
 function filmstripShotHTML(shot, number) {
-    const title = shot.title || `Shot ${number}`;
+    const title = shotDisplayTitle(shot) || `Shot ${number}`;
     return `<button type="button" class="filmstrip-shot${shot.pending ? ' is-pending' : ''}" data-card-id="${shot.id}" onclick="showFilmstripShot(${shot.id})" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"><img src="${placeholderImageUrl(shot)}" alt="" loading="lazy"></button>`;
 }
 

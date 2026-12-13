@@ -281,8 +281,15 @@ Status column.
 Hierarchical Scene/Shot Model
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Storyboards use a swimlane UI where scenes display as horizontal lanes
-containing their shots. Features include:
+Each section's shots sit under its head: a square in the section's colour,
+its number, name and time. Features include:
+
+- Point at a section, or tab to it, for its "..." menu: Add shot, Rename,
+  Edit and Delete. On a touch screen the "..." is always there
+- Add a shot from the dot beside a card, from the section's menu, from "Add
+  a shot" in an empty section, or by typing ``!`` in the script
+- A shot named only by its ``!`` line is shown in sentence case ("Shot",
+  "Talking head")
 
 - Shot cards show the title once and the shot's length in the footer (the
   default length, greyed out, when none is set)

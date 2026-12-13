@@ -108,11 +108,16 @@
         <div class="swimlanes-container gallery-well">
             <div class="scene-group scene-colour-1">
                 <div class="scene-marker">
+                    <button type="button" class="scene-marker-line" aria-label="Show INT. WORKSHOP - DAY in the script"></button>
                     <span class="scene-marker-label" title="INT. WORKSHOP - DAY">1. INT. WORKSHOP - DAY</span>
-                    <div class="scene-marker-line"></div>
-                    <div class="scene-marker-actions">
-                        <button type="button" class="btn btn-light" title="Edit scene" aria-label="Edit scene"><i class="bi bi-pencil" aria-hidden="true"></i></button>
-                        <button type="button" class="btn btn-light" title="Delete scene" aria-label="Delete scene"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                    <span class="scene-marker-time">0:14</span>
+                    <div class="dropdown scene-marker-actions">
+                        <button type="button" class="btn btn-light scene-marker-menu-button" data-bs-toggle="dropdown" aria-expanded="false" title="More" aria-label="More for INT. WORKSHOP - DAY"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                        <ul class="dropdown-menu">
+                            <li><button type="button" class="dropdown-item"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add shot</button></li>
+                            <li><button type="button" class="dropdown-item"><i class="bi bi-input-cursor-text" aria-hidden="true"></i> Rename</button></li>
+                            <li><button type="button" class="dropdown-item text-danger"><i class="bi bi-trash" aria-hidden="true"></i> Delete</button></li>
+                        </ul>
                     </div>
                 </div>
                 <div class="scene-shots-group">
@@ -135,7 +140,7 @@
                             </div>
                         </div>
                         <div class="shot-card-content"><p>Kev sits at the bench with a finished robot arm.</p></div>
-                        <div class="shot-card-meta"><span><i class="bi bi-clock" aria-hidden="true"></i> 14s</span></div>
+                        <div class="shot-card-meta"><span class="shot-kind-badge">Wide</span><span class="shot-duration">14s</span></div>
                     </div>
                     <div class="shot-card shot-card-warning">
                         <div class="shot-card-image">
@@ -148,7 +153,7 @@
                             <div class="shot-card-title">Parts on the bench</div>
                         </div>
                         <div class="shot-card-content"><p>Servos and a Pico in a row.</p></div>
-                        <div class="shot-card-meta"><span class="shot-duration-default"><i class="bi bi-clock" aria-hidden="true"></i> 5s</span></div>
+                        <div class="shot-card-meta"><span class="shot-duration shot-duration-default">5s</span></div>
                     </div>
                 </div>
             </div>
