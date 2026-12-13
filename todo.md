@@ -232,9 +232,9 @@
 - [x] #463 MCP tools for ideas, documents and creative direction
 - [x] #453 Ideas bank: keep, rate and rank ideas that are not projects yet
 - [x] #461 Import ideas and production folders from Obsidian
-- [ ] #457 Review and fact-check findings on the script lines, with the verdict
-- [ ] #458 Blog post and newsletter in the publish pack, with sponsor checks
-- [ ] #459 Content calendar and a production schedule template
+- [x] #457 Review and fact-check findings on the script lines, with the verdict
+- [x] #458 Blog post and newsletter in the publish pack, with sponsor checks
+- [x] #459 Content calendar and a production schedule template
 - [ ] #456 Quick notes while building and filming
 - [ ] #460 An optional Build stage for maker videos
 - [ ] #462 Download a project as a folder of markdown notes

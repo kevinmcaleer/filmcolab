@@ -6,6 +6,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', path='/css/storyboard.css') }}?v={{ app_version }}">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/script_checks.css') }}?v={{ app_version }}">
 {% endblock %}
 
 {# The top bar carries the project's name, its live status and its tools #}
@@ -143,6 +144,7 @@
             <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-lists" data-tab="lists" aria-controls="lists-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('lists')"><i class="bi bi-list-check" aria-hidden="true"></i><span class="sheet-tab-label">Lists</span></button>
             <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-notes" data-tab="notes" aria-controls="notes-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('notes')"><i class="bi bi-journal-text" aria-hidden="true"></i><span class="sheet-tab-label">Notes</span></button>
             <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-comments" data-tab="comments" aria-controls="comments-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('comments')" hidden><i class="bi bi-chat-dots" aria-hidden="true"></i><span class="sheet-tab-label">Comments</span><span class="sheet-tab-count" id="sheet-comments-count" hidden></span></button>
+            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-checks" data-tab="checks" aria-controls="checks-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('checks')" hidden><i class="bi bi-clipboard-check" aria-hidden="true"></i><span class="sheet-tab-label">Checks</span><span class="sheet-tab-count" id="sheet-checks-count" hidden></span></button>
             <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-script" data-tab="script" aria-controls="script-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('script')" hidden><i class="bi bi-file-pdf" aria-hidden="true"></i><span class="sheet-tab-label">PDF</span></button>
         </div>
         <button type="button" class="btn btn-light sheet-action sheet-add-scene editor-only" onclick="raiseSheetIfFolded(); addSceneFromButton()" title="Add scene" aria-label="Add scene" data-youtube-title="Add section"><i class="bi bi-plus-lg"></i><span class="sheet-add-label" data-youtube-text=" Add section"> Add scene</span></button>
@@ -308,6 +310,26 @@
                     <small class="text-muted" id="notes-help">
                         Kept at the top of the script as <code>//</code> lines under <code>// Notes</code>. They take no time and stay off the teleprompter.
                     </small>
+                </div>
+            </section>
+
+            <!-- Checks tab (issue #457): review notes and fact checks on the script's lines, and the impact score -->
+            <section class="sidebar-tab-panel" id="checks-pane" role="tabpanel" aria-labelledby="sidebar-tab-checks" hidden>
+                <div class="editor-header">
+                    <h2 class="panel-title">Checks</h2>
+                    <div class="form-check form-switch small mb-0">
+                        <input class="form-check-input" type="checkbox" id="checks-show-closed">
+                        <label class="form-check-label" for="checks-show-closed">Show closed</label>
+                    </div>
+                </div>
+                <div class="checks-body">
+                    <div class="checks-impact" id="checks-impact" hidden></div>
+                    <p class="checks-summary" id="checks-summary" role="status"></p>
+                    <ul class="list-unstyled checks-list" id="checks-list"></ul>
+                    <div id="checks-unplaced-section" hidden>
+                        <h3 class="checks-section-title">Not in the script any more</h3>
+                        <ul class="list-unstyled checks-list" id="checks-unplaced"></ul>
+                    </div>
                 </div>
             </section>
 
@@ -557,6 +579,7 @@
 <script src="{{ url_for('static', path='/js/script_props.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/slash_menu.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/comment_pins.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/script_checks.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_drafts.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_history.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_cards.js') }}?v={{ app_version }}"></script>
