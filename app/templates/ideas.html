@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Ideas - FilmColab{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='/css/ideas.css') }}?v={{ app_version }}">
+{% endblock %}
+
+{% block content %}
+<!-- Ideas bank (issue #453): ideas that are not projects yet, rated and ranked -->
+<div class="ideas" id="ideas">
+    <div class="ideas-header">
+        <div>
+            <h1 class="ideas-title">Ideas</h1>
+            <p class="ideas-hint" id="ideas-summary" role="status"></p>
+        </div>
+        <form class="ideas-add" id="ideas-add">
+            <input class="form-control" id="ideas-add-title" maxlength="200" placeholder="New idea, then Enter" aria-label="New idea" autocomplete="off">
+        </form>
+    </div>
+
+    <div class="ideas-controls">
+        <div class="btn-group ideas-views" role="group" aria-label="Show" id="ideas-views">
+            <button type="button" class="btn btn-light" data-view="best" aria-pressed="false">Best <span class="ideas-count" data-count="best"></span></button>
+            <button type="button" class="btn btn-light" data-view="open" aria-pressed="false">Open <span class="ideas-count" data-count="open"></span></button>
+            <button type="button" class="btn btn-light" data-view="drafts" aria-pressed="false">Drafts <span class="ideas-count" data-count="drafts"></span></button>
+            <button type="button" class="btn btn-light" data-view="done" aria-pressed="false">Done <span class="ideas-count" data-count="done"></span></button>
+            <button type="button" class="btn btn-light" data-view="all" aria-pressed="false">All <span class="ideas-count" data-count="all"></span></button>
+        </div>
+        <div class="ideas-filters">
+            <input class="form-control" type="search" id="ideas-search" placeholder="Find" aria-label="Find an idea">
+            <select class="form-select" id="ideas-topic" aria-label="Topic"><option value="">Any topic</option></select>
+            <select class="form-select" id="ideas-series" aria-label="Series"><option value="">Any series</option></select>
+            <select class="form-select" id="ideas-sort" aria-label="Sort by">
+                <option value="rating">By rating</option>
+                <option value="priority">By priority</option>
+                <option value="date">Newest first</option>
+                <option value="rank">By rank</option>
+            </select>
+        </div>
+    </div>
+
+    <ul class="list-unstyled ideas-list" id="ideas-list"></ul>
+    <p class="ideas-empty" id="ideas-empty" hidden></p>
+</div>
+
+<!-- One idea, opened beside the list -->
+<div class="offcanvas offcanvas-end ideas-panel" tabindex="-1" id="idea-panel" aria-labelledby="idea-panel-title">
+    <div class="offcanvas-header">
+        <h2 class="offcanvas-title ideas-panel-title" id="idea-panel-title">Idea</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body">
+        <form id="idea-form" class="ideas-form">
+            <div>
+                <label class="form-label" for="idea-title">Title</label>
+                <input class="form-control" id="idea-title" data-idea-field="title" maxlength="200">
+            </div>
+            <div>
+                <label class="form-label" for="idea-body">Notes</label>
+                <textarea class="form-control" id="idea-body" data-idea-field="body" rows="8"></textarea>
+            </div>
+            <div class="ideas-form-row">
+                <div>
+                    <label class="form-label" for="idea-status">Status</label>
+                    <select class="form-select" id="idea-status" data-idea-field="status">
+                        <option value="draft">Draft</option>
+                        <option value="open">Open</option>
+                        <option value="in_progress">In progress</option>
+                        <option value="done">Done</option>
+                        <option value="dropped">Dropped</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" for="idea-priority">Priority</label>
+                    <select class="form-select" id="idea-priority" data-idea-field="priority">
+                        <option value="">None</option>
+                        <option value="high">High</option>
+                        <option value="medium">Medium</option>
+                        <option value="low">Low</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <span class="form-label" id="idea-rating-label">Rating</span>
+                <div class="ideas-stars" id="idea-rating" role="group" aria-labelledby="idea-rating-label"></div>
+            </div>
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" id="idea-starred" data-idea-field="starred">
+                <label class="form-check-label" for="idea-starred">Starred</label>
+            </div>
+            <div>
+                <label class="form-label" for="idea-topics">Topics</label>
+                <input class="form-control" id="idea-topics" data-idea-field="topics" placeholder="MicroPython, Robots">
+            </div>
+            <div class="ideas-form-row">
+                <div>
+                    <label class="form-label" for="idea-pillar">Pillar</label>
+                    <input class="form-control" id="idea-pillar" data-idea-field="pillar" maxlength="60" placeholder="Hero, Hub or Help">
+                </div>
+                <div>
+                    <label class="form-label" for="idea-series">Series</label>
+                    <input class="form-control" id="idea-series" data-idea-field="series" maxlength="100">
+                </div>
+            </div>
+            <div class="ideas-form-row">
+                <div>
+                    <label class="form-label" for="idea-audience">Audience</label>
+                    <input class="form-control" id="idea-audience" data-idea-field="audience" maxlength="200">
+                </div>
+                <div>
+                    <label class="form-label" for="idea-difficulty">Difficulty</label>
+                    <input class="form-control" id="idea-difficulty" data-idea-field="difficulty" maxlength="30" placeholder="Low, Medium or High">
+                </div>
+            </div>
+            <div class="ideas-form-row">
+                <div>
+                    <label class="form-label" for="idea-rank">Rank</label>
+                    <input class="form-control" type="number" id="idea-rank" data-idea-field="rank">
+                </div>
+                <div>
+                    <label class="form-label" for="idea-date">Date</label>
+                    <input class="form-control" type="date" id="idea-date" data-idea-field="idea_date">
+                </div>
+            </div>
+        </form>
+        <div class="ideas-panel-actions">
+            <button type="button" class="btn btn-primary" id="idea-start"><i class="bi bi-film" aria-hidden="true"></i> Start a project</button>
+            <a class="btn btn-light" id="idea-project" href="" hidden><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Open the project</a>
+            <button type="button" class="btn btn-link text-danger" id="idea-delete">Delete</button>
+        </div>
+        <p class="ideas-hint" id="idea-saved" role="status"></p>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/ideas.js') }}?v={{ app_version }}"></script>
+{% endblock %}

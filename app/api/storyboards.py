@@ -14,6 +14,7 @@ from app.models import (
     CreativeDirection
 )
 from app.services.youtube import watch_url
+from app.services.ideas import mark_done_for as mark_idea_done
 from app.services.workflow_steps import FINISHED_STATUSES, ensure_project_steps, visible_steps
 from app.api.storyboard_schemas import (
     StoryboardCreate, StoryboardUpdate, StoryboardResponse,
@@ -564,6 +565,8 @@ async def set_stage(
         db.add(ProjectStageChange(storyboard_id=storyboard.id, from_stage=storyboard.stage,
                                   to_stage=change.stage, changed_by=current_user.id))
         storyboard.stage = change.stage
+        if change.stage == "learn":
+            mark_idea_done(db, storyboard)
         db.commit()
         db.refresh(storyboard)
         logger.info(f"Storyboard {storyboard.id} moved to {change.stage} by user {current_user.id}")
@@ -628,6 +631,7 @@ async def set_archived(storyboard_id: int, archived: bool, user: User, db: Sessi
     storyboard = await get_user_storyboard(storyboard_id, user, db, require_owner=True)
     if archived and storyboard.archived_at is None:
         storyboard.archived_at = datetime.now(timezone.utc)
+        mark_idea_done(db, storyboard)
     elif not archived:
         storyboard.archived_at = None
     db.commit()

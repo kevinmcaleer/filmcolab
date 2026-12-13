@@ -205,6 +205,13 @@ alembic history
   - Added `creative_decisions` (the decision log: what, why, by whom, person or assistant, when).
   - Added `channel_profiles` (one per user: voice, pillars, audiences, notes).
 
+### a3c9e5b7d1f4 - Ideas bank
+- **Date**: 2026-12-13
+- **Revision ID**: a3c9e5b7d1f4 (revises f2b8d4a6c9e3)
+- **Description**: Ideas that are not projects yet (epic #464, issue #453).
+- **Changes**:
+  - Added `ideas` (owner, title, text, status, rating, priority, rank, starred, topics, pillar, audience, difficulty, series, date, the project it became, and an import key for #461).
+
 ## Notes
 
 - All migrations are documented in this directory

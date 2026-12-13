@@ -407,3 +407,23 @@ class TestDocumentAndDirectionTools:
         context = call(token, "get_creative_direction", storyboard_id=sid)
         assert context["creative_direction"]["working_title"] == "Mine"
         assert [d["decision"] for d in context["decisions"]][-1] == "Try title B"
+
+
+class TestIdeaTools:
+    """Issues #453, #463: the ideation agent keeps ideas in the bank."""
+
+    def test_add_rank_and_start(self, token, client, auth_headers):
+        idea = call(token, "add_idea", title="Pico W arm", body="Servo arm.\n\nMore.", rating=5, priority="high",
+                    topics=["Robots"], pillar="Hero")
+        call(token, "add_idea", title="Quiet one", rating=2)
+        best = call(token, "list_ideas")
+        assert [i["title"] for i in best["ideas"]] == ["Pico W arm"] and best["counts"]["all"] == 2
+        changed = call(token, "update_idea", idea_id=idea["id"], status="open", starred=True)
+        assert changed["status"] == "open" and changed["starred"] is True
+        started = call(token, "start_project_from_idea", idea_id=idea["id"])
+        assert started["idea"]["status"] == "in_progress"
+        sid = started["storyboard_id"]
+        assert client.get(f"/api/storyboards/{sid}", headers=auth_headers).json()["stage"] == "develop"
+        again = call_error(token, "start_project_from_idea", idea_id=idea["id"])
+        assert "already a project" in again
+        assert call(token, "list_ideas", view="all", query="quiet")["ideas"][0]["title"] == "Quiet one"

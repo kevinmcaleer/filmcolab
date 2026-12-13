@@ -127,6 +127,12 @@ Tools
        on the workflow map as done by the token's name
    * - ``set_shot_status``
      - Mark a shot ``planned``, ``filmed`` or ``edited``, with a note
+   * - ``list_ideas``, ``add_idea``, ``update_idea``
+     - The ideas bank: best, open, drafts, done or all, sorted and filtered;
+       add an idea as a draft, or change one
+   * - ``start_project_from_idea``
+     - Make a storyboard in Develop from an idea, carrying its text, series,
+       topics, pillar and audience over
    * - ``get_creative_direction``
      - Read first: the video's creative direction with the channel profile's
        defaults filled in, which fields are locked, and the decision log

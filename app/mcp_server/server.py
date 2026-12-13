@@ -208,6 +208,53 @@ def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServe
                                            {"kind": "note", "title": title, "markdown": markdown})
         return {key: document[key] for key in ("id", "kind", "title", "status")}
 
+    # ---- ideas bank (issues #453, #463) ----
+
+    @server.tool()
+    async def list_ideas(ctx: Context, view: Literal["best", "open", "drafts", "done", "all"] = "best",
+                         sort: Literal["rating", "priority", "date", "rank"] = "rating",
+                         topic: Optional[str] = None, series: Optional[str] = None,
+                         query: Optional[str] = None) -> dict:
+        """
+        Your ideas that are not projects yet. best is rated 4 or more and not
+        done; open is open or in progress. Each has its rating, priority,
+        status, topics and, once started, its storyboard_id.
+        """
+        body = await api_for(ctx).get("/ideas", **_fields(view=view, sort=sort, topic=topic, series=series, q=query))
+        return {"ideas": body["ideas"], "counts": body["counts"], "topics": body["topics"], "series": body["series"]}
+
+    @server.tool()
+    async def add_idea(ctx: Context, title: str, body: Optional[str] = None, rating: Optional[int] = None,
+                       priority: Optional[Literal["high", "medium", "low"]] = None, topics: Optional[List[str]] = None,
+                       pillar: Optional[str] = None, audience: Optional[str] = None,
+                       series: Optional[str] = None) -> dict:
+        """Add an idea to the bank as a draft. rating is 1 to 5."""
+        return await api_for(ctx).post("/ideas", _fields(title=title, body=body, rating=rating, priority=priority,
+                                                         topics=topics, pillar=pillar, audience=audience,
+                                                         series=series))
+
+    @server.tool()
+    async def update_idea(ctx: Context, idea_id: int, title: Optional[str] = None, body: Optional[str] = None,
+                          status: Optional[Literal["draft", "open", "in_progress", "done", "dropped"]] = None,
+                          rating: Optional[int] = None, priority: Optional[Literal["high", "medium", "low"]] = None,
+                          starred: Optional[bool] = None, topics: Optional[List[str]] = None,
+                          pillar: Optional[str] = None, audience: Optional[str] = None,
+                          difficulty: Optional[str] = None, series: Optional[str] = None) -> dict:
+        """Change an idea; omitted fields are kept. topics replaces the whole list."""
+        return await api_for(ctx).put(f"/ideas/{idea_id}", _fields(
+            title=title, body=body, status=status, rating=rating, priority=priority, starred=starred, topics=topics,
+            pillar=pillar, audience=audience, difficulty=difficulty, series=series))
+
+    @server.tool()
+    async def start_project_from_idea(ctx: Context, idea_id: int) -> dict:
+        """
+        Make a storyboard from an idea, in the Develop stage, with its text as
+        a note and its pillar and audience in the creative direction. The idea
+        is marked in progress and linked to it. Returns the storyboard_id.
+        """
+        result = await api_for(ctx).post(f"/ideas/{idea_id}/start")
+        return {"storyboard_id": result["storyboard_id"], "idea": result["idea"]}
+
     # ---- workflow: stage, steps, shot status (issue #200) ----
 
     @server.tool()

@@ -225,3 +225,9 @@ async def workflow_map(request: Request, storyboard_id: int):
 async def project_documents(request: Request, storyboard_id: int):
     """The project's documents: brief, research, outline and the rest, each opened beside the list."""
     return templates.TemplateResponse(request, "project_documents.html", {"user": None, "storyboard_id": storyboard_id, "stage_page": "documents"})
+
+
+@router.get("/ideas", response_class=HTMLResponse)
+async def ideas_page(request: Request):
+    """Your ideas bank: ideas that are not projects yet, rated and ranked."""
+    return templates.TemplateResponse(request, "ideas.html", {"user": None})

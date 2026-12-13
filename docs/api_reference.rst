@@ -102,6 +102,15 @@ Project documents
 .. automodule:: app.services.creative_direction
    :members:
 
+Ideas bank
+~~~~~~~~~~
+
+.. automodule:: app.api.ideas
+   :members:
+
+.. automodule:: app.services.ideas
+   :members:
+
 Export
 ~~~~~~
 

@@ -2953,3 +2953,34 @@ apply and writes are credited to the token's name as "your assistant":
 - `docs/mcp.rst` maps each vault note to its kind and gives a pipeline prompt
   that targets these tools. Ideas, findings and the impact verdict get their
   own tools with their features (#453, #457).
+
+## Ideas bank (issue #453, epic #464)
+
+Ideas that are not projects yet, in place of the vault's `Ideas/` notes.
+
+- **Storage**: `ideas`, private to their owner: title, markdown text, status
+  (draft, open, in progress, done, dropped), rating 1 to 5, priority, rank,
+  starred, topics (JSON list), pillar, audience, difficulty, series, the date
+  it was had, the project it became (`storyboard_id`, SET NULL on delete) and
+  `source_key` for re-imports (#461).
+- **Views and sorting** (`app/services/ideas.py`): Best (rated 4 or more, not
+  done or dropped), Open (open or in progress), Drafts, Done (done or
+  dropped), All; sort by rating, priority, date or rank, starred first except
+  by date and rank. Filtering by topic, series and words happens in Python over
+  the owner's ideas: a few hundred rows, and topics are JSON.
+- **API**: `GET /api/ideas?view&sort&topic&series&q` (with counts per view and
+  the topics and series in use), `POST`, `GET/PUT/DELETE /api/ideas/{id}`,
+  `POST /api/ideas/{id}/start`, `GET /api/storyboards/{id}/idea`.
+- **Start a project** reuses `create_storyboard` (so the plan limit applies):
+  stage Develop, the idea's title, series and topics as tags, its first
+  paragraph as the description, its text as a note document "Idea", its pillar
+  and audience in the creative direction. The idea goes to in progress and
+  links to the project; a project reaching Learn or being archived marks it done.
+- **Page** `/ideas` (`ideas.html`, `ideas.js`, `ideas.css`): view buttons with
+  counts, find, topic, series and sort, a one line add, rows with star,
+  rating, priority, status, topics and the project; an idea opens in an
+  offcanvas panel where each field saves on change.
+- **Quick idea** (`quick_idea.js`, in `base.html`): the light bulb in the top
+  bar on every page opens a one line box; Enter saves a draft. The Ideas nav
+  link hides under 576px (reach Ideas from the box) and on the project page.
+- **MCP**: `list_ideas`, `add_idea`, `update_idea`, `start_project_from_idea`.

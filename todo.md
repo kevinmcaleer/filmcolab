@@ -226,7 +226,7 @@
 - [x] #454 Project documents: brief, research, outline and the rest as notes on the project
 - [x] #455 Creative direction and a decision log on each project
 - [x] #463 MCP tools for ideas, documents and creative direction
-- [ ] #453 Ideas bank: keep, rate and rank ideas that are not projects yet
+- [x] #453 Ideas bank: keep, rate and rank ideas that are not projects yet
 - [ ] #461 Import ideas and production folders from Obsidian
 - [ ] #457 Review and fact-check findings on the script lines, with the verdict
 - [ ] #458 Blog post and newsletter in the publish pack, with sponsor checks
