@@ -111,6 +111,15 @@ Ideas bank
 .. automodule:: app.services.ideas
    :members:
 
+Script checks
+~~~~~~~~~~~~~
+
+.. automodule:: app.api.script_checks
+   :members:
+
+.. automodule:: app.services.script_checks
+   :members:
+
 Import from Obsidian
 ~~~~~~~~~~~~~~~~~~~~
 

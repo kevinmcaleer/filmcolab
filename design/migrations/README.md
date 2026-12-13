@@ -212,6 +212,14 @@ alembic history
 - **Changes**:
   - Added `ideas` (owner, title, text, status, rating, priority, rank, starred, topics, pillar, audience, difficulty, series, date, the project it became, and an import key for #461).
 
+### b4d8f1a3c6e9 - Script checks
+- **Date**: 2026-12-14
+- **Revision ID**: b4d8f1a3c6e9 (revises a3c9e5b7d1f4)
+- **Description**: Review notes and fact checks on script lines, and impact scores (epic #464, issue #457).
+- **Changes**:
+  - Added `script_findings` (kind, pass, quote, finding, severity or verdict, source, suggestion, status, who wrote and closed it, the script it was written against and the one that closed it).
+  - Added `impact_scores` (verdict, overall, dimensions, summary, who wrote it, who let a Revise through).
+
 ## Notes
 
 - All migrations are documented in this directory

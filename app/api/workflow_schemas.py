@@ -99,3 +99,5 @@ class StepListResponse(BaseModel):
     agent_steps_hidden: int  # agent steps left out because no agent has run yet
     shots_total: int = 0  # shot cards in the project, for "Film 6 shots" in the stage bar
     shots_filmed: int = 0  # of those, filmed or edited
+    findings_open: int = 0  # review notes and fact checks still to deal with (issue #457)
+    publish_held: bool = False  # the impact score says revise and nobody has let it through

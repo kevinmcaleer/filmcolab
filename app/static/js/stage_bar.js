@@ -68,8 +68,11 @@ function nextStepHref(bar, step) {
     return stageBarHref(bar, STAGE_BAR_PAGES[step.stage] || '/workflow');
 }
 
-// "1 of 6" beside Shoot while shots are still to film
+// "1 of 6" beside Shoot while shots are still to film; review notes and fact
+// checks to deal with beside Script, and Held beside Publish (issue #457)
 function stageCount(stage, list) {
+    if (stage === 'script' && list.findings_open) return `${list.findings_open} to check`;
+    if (stage === 'publish' && list.publish_held) return 'Held';
     if (stage !== 'shoot' || !list.shots_total) return '';
     return `${list.shots_filmed} of ${list.shots_total}`;
 }

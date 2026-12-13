@@ -103,6 +103,11 @@ class Storyboard(Base):
                                       cascade="all, delete-orphan")
     creative_decisions = relationship("CreativeDecision", back_populates="storyboard", cascade="all, delete-orphan",
                                       order_by="CreativeDecision.decided_at, CreativeDecision.id")
+    # Review notes, fact checks and impact scores (issue #457)
+    script_findings = relationship("ScriptFinding", back_populates="storyboard", cascade="all, delete-orphan",
+                                   order_by="ScriptFinding.id")
+    impact_scores = relationship("ImpactScore", back_populates="storyboard", cascade="all, delete-orphan",
+                                 order_by="ImpactScore.created_at.desc(), ImpactScore.id.desc()")
     user_states = relationship("ProjectUserState", back_populates="storyboard", cascade="all, delete-orphan")
     workflow_steps = relationship("ProjectStep", back_populates="storyboard", cascade="all, delete-orphan",
                                   order_by="ProjectStep.position")

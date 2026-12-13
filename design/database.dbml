@@ -376,6 +376,50 @@ Table ideas {
   }
 }
 
+Table script_findings {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'ON DELETE CASCADE (#457)']
+  kind varchar(12) [not null, note: 'review or fact_check']
+  pass_number integer [not null, default: 1, note: 'Each post of a kind is a new pass']
+  quote text [not null, default: '', note: 'The script text it is about; placed by finding it, unplaced when gone']
+  finding text [not null]
+  severity varchar(10) [note: 'high, medium or low (reviews)']
+  verdict varchar(40) [note: 'A fact check verdict as written']
+  source text
+  suggestion text [note: 'A rewrite to consider']
+  status varchar(10) [not null, default: 'open', note: 'open, accepted, fixed, dismissed or replaced (by a later pass)']
+  reason text [note: 'Why it was dismissed']
+  written_by varchar(120)
+  written_source varchar(12) [note: 'person, assistant or agent']
+  script_saved_at timestamptz [note: 'The script it was written against']
+  closed_by varchar(120)
+  closed_at timestamptz
+  closed_script_saved_at timestamptz [note: 'The script that closed it']
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    storyboard_id
+  }
+}
+
+Table impact_scores {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'ON DELETE CASCADE; the newest is the project score (#457)']
+  overall integer [note: '0 to 100']
+  verdict varchar(10) [not null, note: 'ship or revise; revise holds agent Publish steps until cleared or re-scored']
+  dimensions json [note: 'List of {name, score, weight, note}']
+  summary text
+  written_by varchar(120)
+  written_source varchar(12)
+  cleared_by varchar(120) [note: 'The person who let a revise through']
+  cleared_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    storyboard_id
+  }
+}
+
 Table teleprompter_pairings {
   id integer [primary key, increment]
   code varchar(64) [unique, not null, note: 'Single-use random code shown as a QR code']

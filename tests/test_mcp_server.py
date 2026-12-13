@@ -394,6 +394,24 @@ class TestDocumentAndDirectionTools:
         assert "Give a kind" in call_error(token, "read_document", storyboard_id=sid)
         assert "Unknown kind" in call_error(token, "write_document", storyboard_id=sid, kind="poem", markdown="x")
 
+    def test_findings_and_the_impact_score(self, token, storyboard, client, auth_headers):
+        sid = storyboard["id"]
+        call(token, "set_script", storyboard_id=sid, markdown="### Hook\n! TALKING HEAD\nIt runs at 150 megahertz.\n")
+        posted = call(token, "add_findings", storyboard_id=sid, kind="fact_check", findings=[
+            {"quote": "150 megahertz", "finding": "Check the clock", "verdict": "Unclear"},
+            {"quote": "not in the script", "finding": "Lost"}])
+        assert posted["counts"]["open"] == 2 and posted["unplaced"] == ["not in the script"]
+        listed = call(token, "list_findings", storyboard_id=sid)
+        assert [f["placed"] for f in listed["findings"]] == [True, False]
+        fixed = call(token, "update_finding", storyboard_id=sid, finding_id=listed["findings"][1]["id"], status="dismissed",
+                     reason="Cut")
+        assert fixed["status"] == "dismissed"
+        score = call(token, "set_impact_score", storyboard_id=sid, verdict="revise", overall=50,
+                     dimensions=[{"name": "Hook", "score": 5}])
+        assert score["holds_publish"] is True
+        assert "409" in call_error(token, "write_document", storyboard_id=sid, kind="newsletter", markdown="x")
+        assert call(token, "list_findings", storyboard_id=sid, open_only=False)["impact"]["verdict"] == "revise"
+
     def test_locked_fields_hold_against_the_assistant(self, token, storyboard, client, auth_headers):
         sid = storyboard["id"]
         client.put(f"/api/storyboards/{sid}/direction", json={"working_title": "Mine", "lock": ["working_title"]},

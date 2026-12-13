@@ -53,7 +53,13 @@ script_review, fact_check, impact_score, shot_list, graphics, build_log,
 script_notes, blog_post, description, social_posts, newsletter) saves the
 whole markdown as that document, keeping the earlier text as a version, and
 finishes the workflow step of the same key when there is one. Read earlier
-stages with read_document instead of asking for files on disk."""
+stages with read_document instead of asking for files on disk.
+
+Review notes and fact checks go on the script's lines: add_findings with
+kind review or fact_check, each finding quoting the exact script text it is
+about. set_impact_score records the verdict; while it is revise, the Publish
+steps and documents are held for you until a re-score says ship or the
+creator lets it through."""
 
 
 def _fields(**values) -> Dict[str, Any]:
@@ -207,6 +213,54 @@ def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServe
         document = await api_for(ctx).post(f"/storyboards/{storyboard_id}/documents",
                                            {"kind": "note", "title": title, "markdown": markdown})
         return {key: document[key] for key in ("id", "kind", "title", "status")}
+
+    # ---- script checks (issues #457, #463) ----
+
+    @server.tool()
+    async def add_findings(ctx: Context, storyboard_id: int, kind: Literal["review", "fact_check"],
+                           findings: List[Dict[str, Any]], replace_earlier: bool = True) -> dict:
+        """
+        Post a pass of script review notes or fact checks. Each finding is
+        {quote, finding, severity (high, medium or low; reviews), verdict
+        (fact checks), source, suggestion}; quote is the exact script text it
+        is about, so it shows on that line. With replace_earlier, the open
+        findings of your earlier pass close (fixed where the text has gone).
+        """
+        result = await api_for(ctx).post(f"/storyboards/{storyboard_id}/findings", {
+            "kind": kind, "findings": findings, "replace_earlier": replace_earlier})
+        return {"counts": result["counts"],
+                "unplaced": [f["quote"] for f in result["findings"] if f["status"] in ("open", "accepted")
+                             and not f["placed"]]}
+
+    @server.tool()
+    async def list_findings(ctx: Context, storyboard_id: int, open_only: bool = True) -> dict:
+        """The script's review notes and fact checks, with whether each is still on the page, and the impact score."""
+        result = await api_for(ctx).get(f"/storyboards/{storyboard_id}/checks")
+        keep = ("id", "kind", "pass_number", "quote", "finding", "severity", "verdict", "source", "suggestion",
+                "status", "reason", "placed")
+        findings = [{key: f[key] for key in keep} for f in result["findings"]
+                    if not open_only or f["status"] in ("open", "accepted")]
+        return {"findings": findings, "counts": result["counts"], "impact": result["impact"]}
+
+    @server.tool()
+    async def update_finding(ctx: Context, storyboard_id: int, finding_id: int,
+                             status: Literal["open", "accepted", "fixed", "dismissed"],
+                             reason: Optional[str] = None) -> dict:
+        """Mark a finding fixed (after rewriting its line), dismissed with a reason, or open again."""
+        return await api_for(ctx).put(f"/storyboards/{storyboard_id}/findings/{finding_id}",
+                                      _fields(status=status, reason=reason))
+
+    @server.tool()
+    async def set_impact_score(ctx: Context, storyboard_id: int, verdict: Literal["ship", "revise"],
+                               overall: Optional[int] = None, dimensions: Optional[List[Dict[str, Any]]] = None,
+                               summary: Optional[str] = None) -> dict:
+        """
+        Record the impact score: verdict ship or revise, overall 0 to 100, and
+        dimensions as [{name, score, weight, note}]. Revise holds the Publish
+        steps until a later score says ship or the creator lets it through.
+        """
+        return await api_for(ctx).put(f"/storyboards/{storyboard_id}/impact", _fields(
+            verdict=verdict, overall=overall, dimensions=dimensions, summary=summary))
 
     # ---- ideas bank (issues #453, #463) ----
 

@@ -44,6 +44,14 @@ async function loadBar({ template = 'shoot.html', done = [], shots = [0, 6], ste
 const stage = (doc, key) => doc.querySelector(`.stage-bar a[data-stage="${key}"]`);
 
 describe('stage bar (issue 331)', () => {
+    test('counts checks beside Script and shows Held beside Publish (issue 457)', async () => {
+        const { window } = await loadBar();
+        assert.equal(window.stageCount('script', { findings_open: 3 }), '3 to check');
+        assert.equal(window.stageCount('script', {}), '');
+        assert.equal(window.stageCount('publish', { publish_held: true }), 'Held');
+        assert.equal(window.stageCount('shoot', { shots_total: 6, shots_filmed: 1 }), '1 of 6');
+    });
+
     test('lists the stages in order, each a link to its page', async () => {
         const { doc } = await loadBar();
         const links = [...doc.querySelectorAll('.stage-bar-stage a')];

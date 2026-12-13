@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.models import CreativeDecision, Idea, ProjectDocument, Storyboard, User
 from app.services import document_kinds as kinds
 from app.services import obsidian_notes as notes
+from app.services import script_checks as checks
 from app.services.card_pictures import KEY_PREFIX, PictureError, prepare_picture
 from app.services.creative_direction import add_decision, change_direction
 from app.services.media_storage import get_storage, work_dir
@@ -368,5 +369,6 @@ async def import_productions(db: Session, user: User, files: List[VaultFile], on
                 _write_document(db, storyboard, "note", "Dashboard", markdown, writer, source, user)
             else:
                 _write_document(db, storyboard, item["kind"], item.get("title"), markdown, writer, source, user)
+                checks.from_document(db, storyboard, item["kind"], markdown, writer, source)
         logger.info("Imported %s into project %s for user %s", production.title, storyboard.id, user.id)
     return plan

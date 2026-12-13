@@ -2985,6 +2985,33 @@ Ideas that are not projects yet, in place of the vault's `Ideas/` notes.
   link hides under 576px (reach Ideas from the box) and on the project page.
 - **MCP**: `list_ideas`, `add_idea`, `update_idea`, `start_project_from_idea`.
 
+## Script checks (issue #457, epic #464)
+
+- **Storage**: `script_findings` (review notes and fact checks: quote, finding,
+  severity or verdict, source, suggestion, status, pass) and `impact_scores`
+  (verdict, overall, dimensions; the newest counts).
+- **Placing** (`app/services/script_checks.py`, mirrored in `script_checks.js`
+  against the live editor text): the quote exactly, else its words in order
+  with spacing, case and markup between them ignored. Not found is
+  *unplaced* and listed apart, never dropped.
+- **Passes**: each post of a kind is a pass; the open findings of earlier
+  passes close as fixed (quote gone) or replaced (still there), recording the
+  script's saved time, so history shows what each script fixed.
+- **The hold**: while the newest score is Revise and not cleared, agent
+  (API token) writes to Publish steps (running or done) and to Publish
+  documents get 409; people are never held. Only a person clears it
+  (`POST .../impact/clear`); a later Ship lifts it.
+- **From notes**: `PUT .../documents/kind/fact_check` with a Claim table and
+  `.../kind/impact_score` with a VERDICT line also post findings and a score
+  (the editor's own saves don't), and so does the Obsidian import.
+- **UI**: a Checks tab on the script page (shown once there are findings, with
+  the open count), marks in the editor's highlight in severity colours
+  (`finding-mark` in `markedLineHtml`), Rewrite (selects the passage), Use the
+  suggestion, Fixed, Dismiss with a reason, Reopen; the impact score with its
+  dimensions and Let it through. Stage bar: "3 to check" beside Script, "Held"
+  beside Publish (`findings_open`, `publish_held` on the steps list).
+- **MCP**: `add_findings`, `list_findings`, `update_finding`, `set_impact_score`.
+
 ## Import from Obsidian (issue #461, epic #464)
 
 - **Reading notes** (`app/services/obsidian_notes.py`, shared with the

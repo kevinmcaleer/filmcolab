@@ -14,7 +14,9 @@ from app.api.workflow_schemas import (
     StepListResponse, StepResponse, StepUpdate, TemplateResponse, TemplateUpdate,
 )
 from app.models import ProjectStep, User, WorkflowTemplate, get_db
+from app.services import script_checks as checks
 from app.services import workflow_steps as wf
+from app.services.project_documents import PERSON, writer_of
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +76,8 @@ def step_list(storyboard, db: Session, include_hidden: bool = False) -> dict:
         "total": len(shown),
         "agent_steps_hidden": len(steps) - len(shown),
         **wf.shot_counts(storyboard.id, db),
+        "findings_open": checks.open_count(db, storyboard.id),
+        "publish_held": checks.publish_held(db, storyboard.id),
     }
 
 
@@ -99,6 +103,9 @@ async def update_step(storyboard_id: int, step_id: int, update: StepUpdate,
     if not step:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Step not found")
     fields = update.model_fields_set
+    if update.status in ("running", "done") and step.stage == "publish" and step.kind == "agent" \
+            and writer_of(current_user)[1] != PERSON and checks.publish_held(db, storyboard_id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=checks.HOLD_MESSAGE)
     if update.status is not None:
         wf.set_step_status(step, update.status, wf.actor_name(current_user), current_user.id)
     if "output_url" in fields:

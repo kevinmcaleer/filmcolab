@@ -145,6 +145,15 @@ Tools
    * - ``write_document``, ``add_note``
      - Save the whole document of a kind (earlier text stays in its history)
        and finish the workflow step of the same key; or add a free-form note
+   * - ``add_findings``, ``list_findings``, ``update_finding``
+     - Post a pass of script review notes or fact checks, each quoting the
+       script text it is about so it shows on that line (earlier open ones
+       close: fixed where the text has gone); list them with whether each is
+       still in the script; mark one fixed or dismissed
+   * - ``set_impact_score``
+     - Record the verdict (ship or revise), overall score and dimensions.
+       Revise holds the Publish steps and documents for agents until a later
+       score says ship or the creator lets it through
    * - ``get_channel_learnings``
      - What the channel's published videos say so far: best and weakest
        formats, lengths and hook styles with sample sizes, and the top videos,
@@ -218,6 +227,16 @@ creative direction:
      - ``description``, ``blog_post``, ``social_posts``, ``newsletter``
      - description, blog_post, social_posts, newsletter
 
+Script review and fact check findings belong on the script's lines: post
+them with ``add_findings`` (each ``quote`` exact script text). A
+``fact_check`` document written with a table (``Claim``, ``Verdict``,
+``Source``, ``Note`` columns) also becomes findings, leaving out claims whose
+verdict is OK or verified, and an ``impact_score`` document with
+``VERDICT: SHIP`` or ``REVISE`` and ``Overall: 73/100`` lines becomes the
+score. They show in the script's **Checks** tab, where each can be rewritten,
+marked fixed or dismissed; the stage bar shows how many are left beside
+Script and *Held* beside Publish while a Revise holds it.
+
 Make an API token named after the pipeline (for example *Claude pipeline*):
 documents and decisions it writes show that name, marked as your assistant.
 A version of the pipeline prompt that targets FilmColab in place of vault paths:
@@ -236,8 +255,8 @@ A version of the pipeline prompt that targets FilmColab in place of vault paths:
    (and get_script) and saves its whole output with write_document:
    1. brief, 2. talking_points, 3. research, 4. outline, 5. hook,
    6. thumbnail, 7. the script with set_script, 8. script_review,
-   9. fact_check, 10. a revision of the script with set_script,
-   11. impact_score, then if the verdict is SHIP: 12. blog_post,
+   9. fact_check (and its claims with add_findings), 10. a revision of the script with set_script,
+   11. impact_score with set_impact_score too, then if the verdict is SHIP: 12. blog_post,
    13. description, 14. social_posts, 15. newsletter.
    If the impact score says REVISE, stop after it and tell me why.
    Mark a stage's document done only when it is final. Report progress with
