@@ -5,11 +5,10 @@ from datetime import datetime
 from typing import Literal, Optional, List
 from pydantic import BaseModel, Field, computed_field, model_serializer
 
-# Where a shot is: planned, filmed, then edited (issue #199)
-ShotStatus = Literal["planned", "filmed", "edited"]
-
 from app.services.placeholder_layers import PlaceholderConfig
 from app.services.shot_kinds import shot_kind
+# Where a shot is: planned, filmed, pickup, edited or cut (issues #199, #385)
+from app.services.shot_status import ShotStatus
 
 
 # One layer of a shot's picture, as the layer editor saves it (issue 378). The

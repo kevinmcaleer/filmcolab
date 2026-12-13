@@ -24,6 +24,7 @@ from app.api.folders import get_user_folder
 from config.settings import settings
 
 from app.services.script_store import with_script_title
+from app.services.shot_status import nothing_to_film
 from app.services.script_templates import find_template, script_for_project
 logger = logging.getLogger(__name__)
 
@@ -157,7 +158,7 @@ def add_tile_summaries(responses: List[StoryboardResponse], db: Session) -> None
         if card.card_type != CardType.SHOT:
             continue
         response.duration_seconds += card.duration or DEFAULT_SHOT_SECONDS
-        if card.shot_status in ("filmed", "edited"):
+        if nothing_to_film(card.shot_status):
             response.shots_filmed += 1
         if card.shot_status == "edited":
             response.shots_edited += 1

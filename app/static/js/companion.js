@@ -174,6 +174,9 @@ function renderScriptTab() {
         return;
     }
     const sceneShots = companion.shots.filter(s => s.sceneIndex === shot.sceneIndex);
+    // A note being typed survives the playhead moving on
+    const typed = document.getElementById('companion-script-note')?.value || '';
+    const typing = document.activeElement?.id === 'companion-script-note';
     panel.innerHTML = `
         <h2 class="companion-scene-heading">${companionText(shot.scene.title)}</h2>
         ${scriptLinesHTML(shot.scene.markdown_content)}
@@ -184,8 +187,14 @@ function renderScriptTab() {
                     <span class="companion-time-tag">${formatTimecode(s.start)}</span>
                 </button>
                 ${scriptLinesHTML(s.markdown_content)}
+                ${s === shot ? currentShotToolsHTML(s, companion.shots.indexOf(s)) : ''}
             </article>`).join('')}
     `;
+    const note = document.getElementById('companion-script-note');
+    if (note) {
+        note.value = typed;
+        if (typing) note.focus();
+    }
     panel.querySelector('.companion-script-shot.current')?.scrollIntoView?.({ block: 'nearest' });
 }
 
@@ -300,7 +309,38 @@ function showCompanionMessage(text) {
 // Timeline tab (issue #210): every shot as a block sized by its length, the
 // playhead over them, then the shots by scene with their status. A click on a
 // block moves the playhead (and Final Cut's); editors change a shot's status.
-const COMPANION_SHOT_STATUSES = [['planned', 'Planned'], ['filmed', 'Filmed'], ['edited', 'Edited']];
+const COMPANION_SHOT_STATUSES = [
+    ['planned', 'Planned'], ['filmed', 'Filmed'], ['pickup', 'Needs pickup'], ['edited', 'Edited'], ['cut', 'Cut'],
+];
+
+// Under the shot at the playhead in the Script tab (issue #385): its status as
+// buttons (pressing the lit one puts it back to planned) and a note box that
+// saves a comment at the playhead
+function currentShotToolsHTML(shot, index) {
+    const status = shot.shot_status || 'planned';
+    if (!canAddNotes()) {
+        if (status === 'planned') return '';
+        const label = COMPANION_SHOT_STATUSES.find(([s]) => s === status)?.[1] || status;
+        return `<p class="companion-status is-${status}">${label}</p>`;
+    }
+    const buttons = COMPANION_SHOT_STATUSES.filter(([value]) => value !== 'planned').map(([value, name]) => `
+        <button type="button" class="companion-status-button is-${value}${value === status ? ' on' : ''}"
+                aria-pressed="${value === status}" onclick="toggleCompanionShotStatus(${index}, '${value}')">${name}</button>`).join('');
+    return `
+        <div class="companion-status-buttons" role="group" aria-label="Status of ${companionText(shot.title)}">${buttons}</div>
+        <form class="companion-script-note" onsubmit="addPlayheadComment(event, 'companion-script-note')">
+            <label class="visually-hidden" for="companion-script-note">Note at ${formatTimecode(Math.floor(companion.playhead))}</label>
+            <input type="text" class="form-control" id="companion-script-note" maxlength="10000"
+                   placeholder="Note at ${formatTimecode(Math.floor(companion.playhead))}, like &quot;needs B-roll&quot;">
+            <button type="submit" class="btn btn-primary">Add</button>
+        </form>`;
+}
+
+function toggleCompanionShotStatus(index, status) {
+    const shot = companion.shots[index];
+    if (!shot) return;
+    return setCompanionShotStatus(index, (shot.shot_status || 'planned') === status ? 'planned' : status);
+}
 
 function totalLength() {
     return companion.shots.length ? companion.shots[companion.shots.length - 1].end : 0;
@@ -378,6 +418,7 @@ async function setCompanionShotStatus(index, status) {
     const card = (shot.scene.shots || []).find(c => c.id === shot.id);
     if (card) card.shot_status = status;
     renderTimelineTab();
+    renderScriptTab();
     try {
         await apiRequest(`/api/storyboards/${companionStoryboardId}/cards/${shot.id}`, {
             method: 'PUT', body: JSON.stringify({ shot_status: status }),
@@ -386,6 +427,7 @@ async function setCompanionShotStatus(index, status) {
         shot.shot_status = before;
         if (card) card.shot_status = before;
         renderTimelineTab();
+        renderScriptTab();
         showCompanionMessage(`Couldn't change "${shot.title}". ${error.message}`);
     }
 }
@@ -494,9 +536,10 @@ function dragCommentRow(event, commentId) {
         `${formatTimecode(Math.floor(comment.sequence_seconds))} ${comment.username}: ${comment.content}`);
 }
 
-async function addPlayheadComment(event) {
+// From the Comments tab, or the note box under the current shot in the Script tab
+async function addPlayheadComment(event, inputId = 'companion-comment-input') {
     event?.preventDefault();
-    const input = document.getElementById('companion-comment-input');
+    const input = document.getElementById(inputId);
     const content = input.value.trim();
     const shot = currentShot();
     if (!content || !shot || !canAddNotes()) return;

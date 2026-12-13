@@ -3259,3 +3259,14 @@ body.is-resizing {
         display: none;
     }
 }
+
+/* A shot that needs a pickup, or was cut from the edit (issue #385) */
+.shot-status-badge.is-pickup {
+    background: var(--fc-color-warn-soft);
+    color: var(--fc-color-warn-ink);
+}
+
+.shot-status-badge.is-cut {
+    background: var(--fc-color-hover);
+    color: var(--fc-color-muted);
+}
