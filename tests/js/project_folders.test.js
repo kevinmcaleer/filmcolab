@@ -87,7 +87,7 @@ async function loadChooser({ prefs } = {}) {
 }
 
 const cardIds = (doc) => [...doc.querySelectorAll('#storyboards-container .storyboard-card')].map(c => Number(c.dataset.storyboardId));
-const row = (doc, key) => doc.querySelector(typeof key === 'number' ? `.folder-row[data-folder-id="${key}"]` : `.folder-row[onclick="selectFolder('${key}')"]`);
+const row = (doc, key) => doc.querySelector(`.folder-row[data-folder-key="${key}"]`);
 
 describe('moving a project (issue #473)', () => {
     test('the tile moves before the server answers', async () => {
@@ -267,10 +267,106 @@ describe('moving projects', () => {
         const { window, doc, api, bootstrap } = await loadChooser();
         window.openMoveProjectModal(2);
         const select = doc.getElementById('move-project-folder');
-        assert.deepEqual([...select.options].map(o => o.textContent), ['All projects (no folder)', 'YouTube', '  Robots']);
+        assert.deepEqual([...select.options].map(o => o.textContent), ['No series or folder', 'YouTube', '  Robots']);
         assert.deepEqual(bootstrap.events, [['show', 'moveProjectModal']]);
         select.value = '10';
         await doc.getElementById('move-project-confirm').onclick();
         assert.deepEqual(api.requests.at(-1), ['PUT', '/api/storyboards/2', { folder_id: 10 }]);
+    });
+});
+
+describe('series and seasons (issue #480)', () => {
+    async function loadSeries() {
+        const page = await loadChooser();
+        const { window, api } = page;
+        api.folders = [
+            { id: 10, name: 'Rover', parent_folder_id: null, position: 0, kind: 'series', colour: 4 },
+            { id: 11, name: 'Season 2', parent_folder_id: 10, position: 0, kind: 'series', colour: null },
+            { id: 12, name: 'Client work', parent_folder_id: null, position: 1, kind: 'folder', colour: null },
+        ];
+        api.storyboards[0].series_colour = 4;
+        api.storyboards[0].series = 'Rover';
+        await window.loadStoryboards();
+        return page;
+    }
+    const cover = (doc, id) => doc.querySelector(`.storyboard-card[data-storyboard-id="${id}"] .project-cover`);
+
+    test('a series has a dot in its colour, and a plain folder a folder', async () => {
+        const { doc } = await loadSeries();
+        assert.ok(row(doc, 10).querySelector('.series-dot.scene-colour-4'));
+        assert.ok(row(doc, 12).querySelector('.bi-folder'));
+        assert.equal(row(doc, 12).querySelector('.series-dot'), null);
+    });
+
+    test('covers in a series take its colour', async () => {
+        const { doc } = await loadSeries();
+        assert.ok(cover(doc, 1).classList.contains('scene-colour-4'));
+    });
+
+    test('the button makes a series, a season inside a series, a folder inside a plain folder', async () => {
+        const { window, doc } = await loadSeries();
+        const label = () => doc.getElementById('new-folder-label').textContent;
+        assert.equal(label(), 'New series');
+        window.selectFolder(10);
+        assert.equal(label(), 'New season');
+        window.selectFolder(12);
+        assert.equal(label(), 'New folder');
+    });
+
+    test('a project moved into a season takes the series\' name and colour at once', async () => {
+        const { window, doc } = await loadSeries();
+        const moving = window.moveProject(2, 11);
+        assert.ok(cover(doc, 2).classList.contains('scene-colour-4'));
+        assert.equal(window.findStoryboard(2).series, 'Rover');
+        await moving;
+    });
+
+    test('a project moved out of a series loses the name', async () => {
+        const { window } = await loadSeries();
+        await window.moveProject(1, null);
+        assert.equal(window.findStoryboard(1).series, null);
+        assert.equal(window.findStoryboard(1).series_colour, null);
+    });
+
+    test('choosing a colour recolours the covers before the server answers', async () => {
+        const { window, doc, api } = await loadSeries();
+        const changing = window.setSeriesColour(10, 7);
+        assert.ok(cover(doc, 1).classList.contains('scene-colour-7'));
+        await changing;
+        assert.deepEqual(api.requests.at(-1), ['PUT', '/api/folders/10', { colour: 7 }]);
+    });
+
+    test('a series made a plain folder keeps the name on its projects', async () => {
+        const { window, doc } = await loadSeries();
+        await window.setFolderKind(10, 'folder');
+        assert.ok(row(doc, 10).querySelector('.bi-folder'));
+        assert.equal(window.findStoryboard(1).series, 'Rover');
+        assert.equal(window.findStoryboard(1).series_colour, null);
+    });
+
+    test('a change the server refuses goes back and says so', async () => {
+        const { window, doc, api } = await loadSeries();
+        const flashes = [];
+        window.showFlashMessage = (message) => flashes.push(message);
+        window.apiRequest = async (endpoint, options = {}) => {
+            if (options.method === 'PUT') throw new Error('Folder not found');
+            return api.request(endpoint, options);
+        };
+        await window.setSeriesColour(10, 7);
+        assert.ok(row(doc, 10).querySelector('.series-dot.scene-colour-4'));
+        assert.equal(flashes[0], 'Couldn\'t change "Rover". Folder not found');
+    });
+
+    test('a click on a row\'s menu does not select the row', async () => {
+        const { window, doc } = await loadSeries();
+        row(doc, 10).querySelector('.series-swatch').dispatchEvent(new window.Event('click', { bubbles: true }));
+        assert.equal(doc.getElementById('folder-heading').textContent, 'Home');
+    });
+
+    test('an empty series says so in its own word', async () => {
+        const { window, doc } = await loadSeries();
+        window.selectFolder(12);
+        assert.equal(doc.getElementById('folder-empty').hidden, false);
+        assert.equal(doc.getElementById('folder-empty-word').textContent, 'folder');
     });
 });

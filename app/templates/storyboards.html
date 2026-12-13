@@ -44,13 +44,13 @@
 
 <div class="chooser-layout" id="chooser-layout" hidden>
     <!-- Folders, beside the project tiles -->
-    <aside class="folder-panel" id="folder-panel" aria-label="Folders">
+    <aside class="folder-panel" id="folder-panel" aria-label="Series and folders">
         <div class="folder-panel-header">
-            <button class="btn btn-light" id="folder-panel-toggle" onclick="toggleFolderPanel()" title="Show or hide folders" aria-expanded="true" aria-label="Show or hide folders">
+            <button class="btn btn-light" id="folder-panel-toggle" onclick="toggleFolderPanel()" title="Show or hide series" aria-expanded="true" aria-label="Show or hide series">
                 <i class="bi bi-layout-sidebar"></i>
             </button>
             <button class="btn btn-light folder-panel-body" id="new-folder-btn" onclick="startNewFolder()">
-                <i class="bi bi-folder-plus"></i> New folder
+                <i class="bi bi-plus-lg"></i> <span id="new-folder-label">New series</span>
             </button>
         </div>
         <ul class="folder-tree list-unstyled folder-panel-body" id="folder-tree" role="tree"></ul>
@@ -89,7 +89,7 @@
         </div>
 
         <p class="empty-state" id="folder-empty" hidden>
-            This folder is empty. Drag a project onto it, or choose Move to folder from a project's menu.
+            This <span id="folder-empty-word">folder</span> has no projects yet. Drag a project onto it, or choose Move to series or folder from a project's menu.
         </p>
         <p class="empty-state" id="filter-empty" hidden>
             No projects here match these filters.
@@ -97,12 +97,12 @@
     </div>
 </div>
 
-<!-- Move a project to a folder (the touch-friendly alternative to dragging) -->
+<!-- Move a project to a series or folder (the touch-friendly alternative to dragging) -->
 <div class="modal fade" id="moveProjectModal" tabindex="-1" aria-labelledby="moveProjectModalLabel">
     <div class="modal-dialog modal-sm">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="moveProjectModalLabel">Move to folder</h5>
+                <h5 class="modal-title" id="moveProjectModalLabel">Move to series or folder</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">

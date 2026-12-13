@@ -21,6 +21,7 @@ from app.api.storyboard_schemas import (
 )
 from app.api.dependencies import get_current_user
 from app.api.folders import get_user_folder
+from app.services.project_series import file_project, series_name
 from config.settings import settings
 
 from app.services.script_store import with_script_title
@@ -299,7 +300,9 @@ async def create_storyboard(
                 attributes[field] = template[field]
 
     if storyboard_data.folder_id is not None:
-        get_user_folder(storyboard_data.folder_id, current_user, db)
+        folder = get_user_folder(storyboard_data.folder_id, current_user, db)
+        # A project started in a series belongs to it (issue #480)
+        attributes["series"] = series_name(folder) or attributes.get("series")
 
     # Create storyboard
     storyboard = Storyboard(
@@ -495,15 +498,19 @@ async def update_storyboard(
     if storyboard_update.is_public is not None:
         storyboard.is_public = storyboard_update.is_public
     if "folder_id" in storyboard_update.model_fields_set:
+        folder = None
         if storyboard_update.folder_id is not None:
-            get_user_folder(storyboard_update.folder_id, current_user, db)
-        storyboard.folder_id = storyboard_update.folder_id
+            folder = get_user_folder(storyboard_update.folder_id, current_user, db)
+        if storyboard.user_id == current_user.id:  # folders belong to the owner
+            file_project(storyboard, folder)
     if "cover_card_id" in storyboard_update.model_fields_set:
         storyboard.cover_card_id = cover_shot_of(storyboard, storyboard_update.cover_card_id, db)
     for field in VIDEO_ATTRIBUTES:
         if field in storyboard_update.model_fields_set:
             setattr(storyboard, field, getattr(storyboard_update, field))
-    
+    # In a series the Series field is the series' name, whatever was typed (issue #480)
+    storyboard.series = series_name(storyboard.folder) or storyboard.series
+
     db.commit()
     db.refresh(storyboard)
     
