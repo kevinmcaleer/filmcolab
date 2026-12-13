@@ -165,6 +165,29 @@ trying the feature, but real client reviews should use ``MEDIA_STORAGE=s3``
 with an R2 bucket (presigned R2 URLs go to ``r2.cloudflarestorage.com``, not
 through the tunnel or the CDN) or another S3 provider.
 
+Transcribing cuts
+-----------------
+
+A cut's transcript (issue #440) is made on this server by `faster-whisper
+<https://github.com/SYSTRAN/faster-whisper>`_, Whisper running on the CPU
+with int8 weights. ffmpeg pulls the audio out of the stored source as 16 kHz
+mono WAV, and a background thread of its own transcribes it, so neither web
+requests nor new uploads wait. No API key is needed and the audio never
+leaves the server.
+
+.. code-block:: bash
+
+    TRANSCRIBE_ENGINE=faster-whisper   # or off, to turn transcription off
+    TRANSCRIBE_MODEL=base              # tiny, base, small, medium or large-v3
+
+The model is downloaded from huggingface.co the first time a cut is
+transcribed and kept in the Hugging Face cache, so the server needs to reach
+that host once. ``base`` takes a few minutes for a ten minute cut on a
+modern CPU; ``small`` is more accurate and about three times slower. With
+``TRANSCRIBE_ENGINE=off`` the Transcript tab says transcription is turned off
+and nothing is downloaded. Transcripts that were waiting or running when the
+app stopped are picked up again when it starts.
+
 Production Checklist
 --------------------
 

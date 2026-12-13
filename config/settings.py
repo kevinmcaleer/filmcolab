@@ -73,6 +73,10 @@ class Settings:
     CUT_WORK_DIR: str = os.getenv("CUT_WORK_DIR", "")
     FFMPEG_PATH: str = os.getenv("FFMPEG_PATH", "ffmpeg")
     FFPROBE_PATH: str = os.getenv("FFPROBE_PATH", "ffprobe")
+    # Transcribing cuts (issue #440): "faster-whisper" on this server, or "off"
+    TRANSCRIBE_ENGINE: str = os.getenv("TRANSCRIBE_ENGINE", "faster-whisper")
+    # Whisper model size: tiny, base, small, medium or large-v3 (bigger is slower and better)
+    TRANSCRIBE_MODEL: str = os.getenv("TRANSCRIBE_MODEL", "base")
     # How long a media URL handed to a browser stays usable
     MEDIA_URL_HOURS: int = int(os.getenv("MEDIA_URL_HOURS", "6"))
     # "local" (the uploads volume) or "s3" (S3, Cloudflare R2 or MinIO)
