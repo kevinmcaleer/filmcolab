@@ -175,9 +175,35 @@
                         <div class="shot-card-content"><p>Servos and a Pico in a row.</p></div>
                         <div class="shot-card-meta"><span class="shot-duration shot-duration-default">5s</span></div>
                     </div>
+                    <div class="shot-card shot-colour-lavender">
+                        <div class="shot-card-image">
+                            <img src="/api/placeholders/image?camera_direction=CLOSE%20UP" alt="Shot 3" loading="lazy">
+                        </div>
+                        <div class="shot-card-head">
+                            <div class="shot-card-title">Servo test</div>
+                        </div>
+                        <div class="shot-card-content"><p>A shot with a colour: <code>.shot-colour-lavender</code>.</p></div>
+                        <div class="shot-card-meta"><span class="shot-duration">6s</span></div>
+                    </div>
                 </div>
             </div>
         </div>
+    </section>
+
+    <section class="page-panel gallery-section" id="gallery-shot-colours" aria-labelledby="gallery-shot-colours-title">
+        <h2 class="page-section-title" id="gallery-shot-colours-title">Shot colour swatches</h2>
+        <p class="gallery-note">A person tints a shot card with one of eight pastels (<code>shot-rose</code> to <code>shot-sand</code>), from the card's menu or Edit shot. <code>.shot-colour-NAME</code> sets <code>--shot-colour</code> for the card and its swatch.</p>
+        <span class="shot-colour-swatches" role="group" aria-label="Shot colour">
+            <button type="button" class="shot-colour-swatch shot-colour-none" aria-pressed="false" title="No colour" aria-label="No colour"><i class="bi bi-slash-lg" aria-hidden="true"></i></button>
+            <button type="button" class="shot-colour-swatch shot-colour-rose" aria-pressed="false" title="Rose" aria-label="Rose"></button>
+            <button type="button" class="shot-colour-swatch shot-colour-peach" aria-pressed="false" title="Peach" aria-label="Peach"></button>
+            <button type="button" class="shot-colour-swatch shot-colour-lemon" aria-pressed="false" title="Lemon" aria-label="Lemon"></button>
+            <button type="button" class="shot-colour-swatch shot-colour-mint" aria-pressed="false" title="Mint" aria-label="Mint"></button>
+            <button type="button" class="shot-colour-swatch shot-colour-aqua" aria-pressed="false" title="Aqua" aria-label="Aqua"></button>
+            <button type="button" class="shot-colour-swatch shot-colour-sky" aria-pressed="false" title="Sky" aria-label="Sky"></button>
+            <button type="button" class="shot-colour-swatch shot-colour-lavender" aria-pressed="true" title="Lavender" aria-label="Lavender"></button>
+            <button type="button" class="shot-colour-swatch shot-colour-sand" aria-pressed="false" title="Sand" aria-label="Sand"></button>
+        </span>
     </section>
 
     <section class="page-panel gallery-section" id="gallery-filmstrip" aria-labelledby="gallery-filmstrip-title">
@@ -194,6 +220,19 @@
                 </div>
             </div>
             {% endfor %}
+        </div>
+    </section>
+
+    <section class="page-panel gallery-section" id="gallery-shot-type" aria-labelledby="gallery-shot-type-title">
+        <h2 class="page-section-title" id="gallery-shot-type-title">Shot type list</h2>
+        <p class="gallery-note">Opens beside a shot after a half-second rest on it, with the shot's type ticked. Picking one changes the shot's line in the script.</p>
+        <div class="shot-type-menu gallery-static-menu" role="menu" aria-labelledby="gallery-shot-type-menu-title">
+            <div class="shot-type-menu-title" id="gallery-shot-type-menu-title">Shot type</div>
+            <button type="button" class="shot-type-menu-item" role="menuitemradio" aria-checked="false"><i class="bi bi-check2" aria-hidden="true"></i><span>Talking head</span></button>
+            <button type="button" class="shot-type-menu-item" role="menuitemradio" aria-checked="false"><i class="bi bi-check2" aria-hidden="true"></i><span>Screen recording</span></button>
+            <button type="button" class="shot-type-menu-item" role="menuitemradio" aria-checked="true"><i class="bi bi-check2" aria-hidden="true"></i><span>B-roll</span></button>
+            <button type="button" class="shot-type-menu-item" role="menuitemradio" aria-checked="false"><i class="bi bi-check2" aria-hidden="true"></i><span>Top-down</span></button>
+            <button type="button" class="shot-type-menu-item" role="menuitemradio" aria-checked="false"><i class="bi bi-check2" aria-hidden="true"></i><span>Wide</span></button>
         </div>
     </section>
 

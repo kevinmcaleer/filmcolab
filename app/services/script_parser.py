@@ -173,22 +173,30 @@ def shot_notes(text: str) -> List[str]:
 
 
 # One-line cues inside a shot (issue #325): `// B-roll: soldering close-up`
-# and `// On screen: Part list`. They are comments, so the spoken script and
-# the teleprompter stay as they are.
-CUE_COMMENT = re.compile(r"^//\s*(b[- ]?roll|on[- ]screen(?: text)?)\s*:\s*(.*)$", re.IGNORECASE)
-CUE_LABELS = {"broll": "B-roll", "on_screen": "On screen"}
+# and `// On screen: Part list`, and `// Slide: What you need`, the slide that
+# is up from that line (issue #449). They are comments, so the spoken script
+# stays as it is.
+CUE_COMMENT = re.compile(r"^//\s*(b[- ]?roll|on[- ]screen(?: text)?|slide)\s*:\s*(.*)$", re.IGNORECASE)
+CUE_LABELS = {"broll": "B-roll", "on_screen": "On screen", "slide": "Slide"}
+
+
+def cue_kind(word: str) -> str:
+    """"broll", "on_screen" or "slide" for the word before a cue's colon."""
+    word = word.lower()
+    if word.startswith("b"):
+        return "broll"
+    return "slide" if word == "slide" else "on_screen"
 # `// Prop: crowbar` and `// Props: torch, map x2`: what a shot needs on set (issue #360)
 PROP_COMMENT = re.compile(r"^//\s*props?\s*:\s*(.*)$", re.IGNORECASE)
 
 
 def shot_cues(text: str) -> List[Tuple[str, str]]:
-    """The B-roll and on-screen text cues in a shot's text, as (kind, text) pairs."""
+    """The B-roll, on-screen text and slide cues in a shot's text, as (kind, text) pairs."""
     cues = []
     for line in (text or "").split("\n"):
         match = CUE_COMMENT.match(line.strip())
         if match and match.group(2).strip():
-            kind = "broll" if match.group(1).lower().startswith("b") else "on_screen"
-            cues.append((kind, match.group(2).strip()))
+            cues.append((cue_kind(match.group(1)), match.group(2).strip()))
     return cues
 
 

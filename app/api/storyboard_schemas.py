@@ -1,8 +1,9 @@
 """
 Storyboard schemas for API validation.
 """
+import re
 from datetime import date, datetime
-from typing import Literal, Optional, List, get_args
+from typing import Dict, Literal, Optional, List, get_args
 from pydantic import BaseModel, Field, field_validator
 
 # The workflow stages, in order (issue #197; #161 lists the first six)
@@ -64,6 +65,98 @@ class VideoAttributes(BaseModel):
         return clean_tags(value)
 
 
+BREAKDOWN_GROUPS = ("parts", "tools", "software", "props", "wardrobe", "vehicles", "animals", "set")
+# The words a tag line starts with, and other comment lines the script reads: none can name a category
+RESERVED_CATEGORY_NAMES = {
+    "part", "parts", "prop", "props", "tool", "tools", "software", "wardrobe", "vehicle", "vehicles",
+    "animal", "animals", "set", "title", "style", "note", "notes", "link", "links", "b-roll", "b roll", "broll",
+    "on screen", "on-screen", "on screen text", "duration", "location", "locations", "resources", "host",
+    "description", "http", "https", "todo",
+}
+OWN_CATEGORY_NAME = r"^[A-Za-z0-9][A-Za-z0-9 '&+-]{0,23}$"
+MAX_OWN_CATEGORIES = 12
+
+
+def category_key(name: str) -> str:
+    return " ".join(str(name).lower().split())
+
+
+class OwnCategory(BaseModel):
+    """A category of the project's own for things in the script (issue #362)."""
+    name: str
+    # One of the eight scene colours
+    colour: int = Field(1, ge=1, le=8)
+
+    @field_validator("name")
+    @classmethod
+    def tidy_name(cls, value):
+        name = " ".join(str(value).split())
+        if not re.match(OWN_CATEGORY_NAME, name):
+            raise ValueError("A category name is up to 24 letters, numbers and spaces")
+        if category_key(name) in RESERVED_CATEGORY_NAMES:
+            raise ValueError("That name is already used by the script")
+        return name
+# A breakdown holds at most this many decisions of each kind
+MAX_BREAKDOWN_CHOICES = 500
+BREAKDOWN_NAME_LENGTH = 120
+
+
+class BreakdownChoices(BaseModel):
+    """What was decided about the things the script breakdown found (issue #359)."""
+    # Things not to suggest again, by the name they were found under, in lower case
+    dismissed: List[str] = Field(default_factory=list, max_length=MAX_BREAKDOWN_CHOICES)
+    # A better name for a thing; two things given the same name are shown as one
+    names: Dict[str, str] = Field(default_factory=dict, max_length=MAX_BREAKDOWN_CHOICES)
+    # The group a thing was moved to: a built-in one, or "own:" and the key of one of the project's own
+    groups: Dict[str, str] = Field(default_factory=dict, max_length=MAX_BREAKDOWN_CHOICES)
+    # The project's own categories, and the built-in ones it shows or hides against its
+    # writing style's usual set (issue #362). An own category is hidden as "own:" and its key.
+    own: List[OwnCategory] = Field(default_factory=list, max_length=MAX_OWN_CATEGORIES)
+    show: List[str] = Field(default_factory=list, max_length=20)
+    hide: List[str] = Field(default_factory=list, max_length=40)
+
+    @field_validator("groups")
+    @classmethod
+    def known_groups(cls, value):
+        for group in value.values():
+            if group not in BREAKDOWN_GROUPS and not (group.startswith("own:") and 4 < len(group) <= 40):
+                raise ValueError("Unknown group")
+        return value
+
+    @field_validator("own")
+    @classmethod
+    def one_of_each(cls, value):
+        seen = set()
+        for category in value:
+            if category_key(category.name) in seen:
+                raise ValueError("Two categories have the same name")
+            seen.add(category_key(category.name))
+        return value
+
+    @field_validator("show")
+    @classmethod
+    def tidy_show(cls, value):
+        return sorted({kind for kind in value if kind in BREAKDOWN_GROUPS})
+
+    @field_validator("hide")
+    @classmethod
+    def tidy_hide(cls, value):
+        return sorted({kind for kind in value if kind in BREAKDOWN_GROUPS or (kind.startswith("own:") and 4 < len(kind) <= 40)})
+
+    @field_validator("dismissed")
+    @classmethod
+    def tidy_dismissed(cls, value):
+        return sorted({" ".join(str(key).lower().split())[:BREAKDOWN_NAME_LENGTH] for key in value} - {""})
+
+    @field_validator("names")
+    @classmethod
+    def tidy_names(cls, value):
+        return {
+            " ".join(str(key).lower().split())[:BREAKDOWN_NAME_LENGTH]: " ".join(str(name).split())[:BREAKDOWN_NAME_LENGTH]
+            for key, name in value.items() if str(key).strip() and str(name).strip()
+        }
+
+
 class StoryboardBase(VideoAttributes):
     """Base storyboard schema."""
     title: str = Field(..., min_length=1, max_length=255)
@@ -91,6 +184,8 @@ class StoryboardUpdate(VideoAttributes):
     folder_id: Optional[int] = None
     # The shot drawn as the cover on the project's tile; null goes back to automatic (issue #479)
     cover_card_id: Optional[int] = None
+    # The script breakdown's dismissed, renamed and moved things (issue #359); editors may save it
+    breakdown_choices: Optional[BreakdownChoices] = None
 
 
 class TileVideo(BaseModel):
@@ -122,12 +217,16 @@ class StoryboardResponse(StoryboardBase):
     # Someone else has access, or has been invited: the page then offers the
     # Comments tab (issue #374). Filled in when one project is read.
     shared: bool = False
+    # The notes in the script's `// Notes` block (issue #27). Filled in when one project is read.
+    script_notes: Optional[str] = None
     stage: str = "script"
     # The owner's reading speed, for script timings (issue #326)
     words_per_minute: Optional[int] = None
     # The style the editor uses: the project's, the owner's default or told from the script (issue #325)
     effective_writing_style: Optional[str] = None
     archived_at: Optional[datetime] = None
+    # What was decided about the script breakdown (issue #359)
+    breakdown_choices: Optional[BreakdownChoices] = None
     # The owner's folder, or None at the root (always None for shared storyboards)
     folder_id: Optional[int] = None
     # Its place among the projects of its folder, the episode order of a series (issue #482)

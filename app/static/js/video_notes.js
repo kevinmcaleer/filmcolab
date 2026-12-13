@@ -4,6 +4,8 @@
 //   createVideoNotes(container, player, { list, create, remove, canDelete, reply, resolve, reopen, canResolve }, { sceneAt });
 //
 // sceneAt(frame), when given, names the scene a note starts in (#250).
+// api.onlyMe (members' cut page, #433) adds an "Only me" box: a note to self
+// that no one else on the project and no client ever sees.
 //
 // Replies and status (#243): each note is a thread. Anyone can reply (when
 // the API has reply); owners and editors (canResolve) mark it Done or Won't do,
@@ -116,7 +118,15 @@ function isTyping(target) {
     return Boolean(target && target.closest && target.closest('input, textarea, select, [contenteditable="true"]'));
 }
 
-function buildNotesDom(container) {
+function onlyMeChoice() {
+    return `
+            <div class="form-check note-only-me">
+                <input class="form-check-input" type="checkbox" id="note-only-me" name="only_me">
+                <label class="form-check-label" for="note-only-me">Only me</label>
+            </div>`;
+}
+
+function buildNotesDom(container, { onlyMe = false } = {}) {
     container.classList.add('video-notes');
     container.innerHTML = `
         <form class="note-composer" novalidate>
@@ -129,6 +139,7 @@ function buildNotesDom(container) {
             <label class="visually-hidden" for="note-content">Note</label>
             <textarea class="form-control note-content" id="note-content" name="content" rows="2" maxlength="5000"
                 placeholder="Add a note at this frame (C)"></textarea>
+            ${onlyMe ? onlyMeChoice() : ''}
             <div class="note-composer-actions">
                 <button type="button" class="btn btn-light" data-point="in" title="Set an in point at this frame (I)">Set in</button>
                 <button type="button" class="btn btn-light" data-point="out" title="Set an out point at this frame (O)">Set out</button>
@@ -154,11 +165,17 @@ function buildNotesDom(container) {
         count: container.querySelector('.note-count'),
         filter: container.querySelector('.note-filter'),
         empty: container.querySelector('.note-empty'),
+        onlyMe: container.querySelector('#note-only-me'),
     };
 }
 
+// The "Only me" box's choice, for every note added while it is ticked
+function onlyMeFields(els) {
+    return els.onlyMe ? { only_me: els.onlyMe.checked } : {};
+}
+
 function createVideoNotes(container, player, api, { keyTarget = document, sceneAt = null } = {}) {
-    const els = buildNotesDom(container);
+    const els = buildNotesDom(container, { onlyMe: Boolean(api.onlyMe) });
     let notes = [];
     let filter = 'open';
     const drafts = new Map(); // note id -> reply being written, kept across reloads
@@ -229,6 +246,12 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
         const text = document.createElement('span');
         text.className = 'note-text';
         text.textContent = note.content;
+        if (note.only_me) {
+            const own = document.createElement('span');
+            own.className = 'note-only-me-chip';
+            own.innerHTML = '<i class="bi bi-lock" aria-hidden="true"></i> Only me';
+            head.append(own);
+        }
         const status = noteStatus(note);
         if (status !== 'open') {
             item.classList.add('is-resolved');
@@ -527,7 +550,7 @@ function createVideoNotes(container, player, api, { keyTarget = document, sceneA
     // Add a note at the current frame (or the in/out range), optionally at a point on the picture
     async function createNote(fields) {
         try {
-            const note = await api.create({ ...currentAnchor(), ...fields });
+            const note = await api.create({ ...currentAnchor(), ...onlyMeFields(els), ...fields });
             notes = sortNotes([...notes, note]);
             inFrame = null;
             outFrame = null;

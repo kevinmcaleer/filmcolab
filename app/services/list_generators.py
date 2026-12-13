@@ -14,10 +14,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from sqlalchemy.orm import Session, joinedload
 
-from app.models import Card, Storyboard
-from app.models.character import Character, CardCast, CharacterActor, Actor
-from app.models.production import Location, CardLocation, Prop, CardProp
+from app.models import Card
+from app.models.character import Character, CardCast, CharacterActor
+from app.models.production import CardLocation, CardProp
 from app.services.script_props import props_in
+from app.services.card_order import ordered_cards, story_index
 
 logger = logging.getLogger(__name__)
 
@@ -116,13 +117,14 @@ class ShotListGenerator:
         # Build lookup by lowercase name
         char_lookup = {c.name.lower(): c.name for c in all_characters}
 
-        cards = self.db.query(Card).filter(
+        order = story_index(self.db, self.storyboard_id)
+        cards = sorted(self.db.query(Card).filter(
             Card.storyboard_id == self.storyboard_id
         ).options(
             joinedload(Card.cast).joinedload(CardCast.character),
             joinedload(Card.locations).joinedload(CardLocation.location),
             joinedload(Card.props).joinedload(CardProp.prop)
-        ).order_by(Card.position).all()
+        ).all(), key=lambda card: order[card.id])
 
         shot_list = []
         for card in cards:
@@ -347,9 +349,7 @@ class CallSheetGenerator:
             )
 
         # Get all cards to scan for @mentions
-        cards = self.db.query(Card).filter(
-            Card.storyboard_id == self.storyboard_id
-        ).order_by(Card.position).all()
+        cards = ordered_cards(self.db, self.storyboard_id)
 
         # Track which scenes each character appears in (to avoid duplicates)
         char_card_tracker: Dict[int, Set[int]] = {c.id: set() for c in all_characters}
@@ -412,9 +412,10 @@ class CallSheetGenerator:
                 })
                 character_scenes[char_id].total_duration += card.duration or 0
 
-        # Sort scenes within each character by position
+        # Sort scenes within each character in story order
+        order = story_index(self.db, self.storyboard_id)
         for entry in character_scenes.values():
-            entry.scenes.sort(key=lambda x: x["position"])
+            entry.scenes.sort(key=lambda x: order[x["card_id"]])
 
         # Return sorted by character name
         return sorted(character_scenes.values(), key=lambda x: x.character_name)
@@ -574,9 +575,10 @@ class PropsListGenerator:
 
         self._add_script_props(prop_scenes)
 
-        # Sort scenes within each prop by position
+        # Sort scenes within each prop in story order
+        order = story_index(self.db, self.storyboard_id)
         for item in prop_scenes.values():
-            item.scenes.sort(key=lambda x: x["position"])
+            item.scenes.sort(key=lambda x: order[x["card_id"]])
 
         # Return sorted by prop name
         return sorted(prop_scenes.values(), key=lambda x: x.prop_name.lower())
@@ -584,9 +586,7 @@ class PropsListGenerator:
     def _add_script_props(self, prop_scenes: Dict[Any, PropsListItem]) -> None:
         """Props named in the script (`// Prop:` lines), joined by name to any assigned ones."""
         by_name = {item.prop_name.lower(): item for item in prop_scenes.values()}
-        cards = self.db.query(Card).filter(
-            Card.storyboard_id == self.storyboard_id
-        ).order_by(Card.position).all()
+        cards = ordered_cards(self.db, self.storyboard_id)
         for card in cards:
             for prop in props_in(card.markdown_content):
                 item = by_name.get(prop.name.lower())
@@ -734,9 +734,7 @@ class LocationsListGenerator:
         location_scenes: Dict[str, Dict[str, Any]] = {}
 
         # Get all cards to scan for INT./EXT. locations in titles
-        cards = self.db.query(Card).filter(
-            Card.storyboard_id == self.storyboard_id
-        ).order_by(Card.position).all()
+        cards = ordered_cards(self.db, self.storyboard_id)
 
         # Extract locations from card titles
         for card in cards:
@@ -797,9 +795,10 @@ class LocationsListGenerator:
             })
             location_scenes[loc_key]["total_duration"] += card.duration or 0
 
-        # Sort scenes within each location by position
+        # Sort scenes within each location in story order
+        order = story_index(self.db, self.storyboard_id)
         for item in location_scenes.values():
-            item["scenes"].sort(key=lambda x: x["position"])
+            item["scenes"].sort(key=lambda x: order[x["card_id"]])
 
         # Return sorted by location name
         return sorted(location_scenes.values(), key=lambda x: x["name"])
