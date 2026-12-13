@@ -16,3 +16,12 @@ dist/
 build/
 design/
 tests/
+# Not needed to run the app (#71)
+docs/
+node_modules/
+.venv/
+.github/
+fcp-extension/
+*.md
+.ruff_cache/
+.pre-commit-config.yaml

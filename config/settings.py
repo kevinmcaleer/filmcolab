@@ -85,7 +85,6 @@ class Settings:
     
     # Logging
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
-    LOG_FILE: str = os.getenv("LOG_FILE", "logs/markdownfilm.log")
 
     # Email
     MAIL_USERNAME: str = os.getenv("MAIL_USERNAME", "")
