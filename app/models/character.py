@@ -1,7 +1,7 @@
 """
 Character and Actor models.
 """
-from sqlalchemy import Column, Integer, String, DateTime, Text, ForeignKey
+from sqlalchemy import JSON, Boolean, false, Column, Integer, String, DateTime, Text, ForeignKey
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -18,6 +18,11 @@ class Character(Base):
     name = Column(String(255), nullable=False)
     description = Column(Text)
     character_notes = Column(Text)
+    # Added because the script names them, and not edited since: removed when
+    # the script stops naming them (issue #328)
+    from_script = Column(Boolean, nullable=False, default=False, server_default=false())
+    # Other names merged into this one, such as "Bob" for Robert (issue #355)
+    aliases = Column(JSON, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

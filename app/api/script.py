@@ -147,6 +147,9 @@ class ScriptWriteResult(BaseModel):
     updated: int
     deleted: int
     warnings: list[str]
+    # Characters the save added or removed (issue #328)
+    characters_added: list[str] = []
+    characters_removed: list[str] = []
 
 
 @router.get("/storyboards/{storyboard_id}/markdown", response_model=ScriptMarkdown)

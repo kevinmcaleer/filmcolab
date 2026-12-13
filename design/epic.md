@@ -2136,3 +2136,28 @@ script (#302).
 - The list chooser has two optgroups; YouTube style puts "For a creator"
   first. The YouTube slash menu gains "Part or link".
 - Open: this list is meant to feed the publish pack in #172.
+
+## Characters from the script (issues #328 and #355)
+
+- Rules in services/script_characters.py and static/js/script_characters.js,
+  tested from tests/fixtures/script_characters.json (includes the film sample
+  from the script breakdown research): `@` cues (with words spoken), inline
+  `@mentions`, and in the Film style capitals runs in action lines, minus
+  `NOT_PEOPLE` and words of three letters or fewer that no cue or existing
+  character uses. Keys are capitals without bracketed extensions.
+- services/character_sync.py runs after every `write_script` (editor, MCP,
+  templates, restoring a version): adds `from_script` characters, removes
+  `from_script` ones the script no longer names. Editing, renaming or merging
+  clears `from_script`. Renaming keeps the old name in `aliases`.
+- `POST .../characters/{id}/merge {into_id}` moves names to `aliases`, moves
+  card_cast rows (no duplicates) and deletes the source. Deleting a character
+  adds its keys to `storyboards.dismissed_characters`; capitals finds skip
+  those, `@` cues do not. Migration e6b9c3d7a2f4.
+- The tab counts shots and speaking time on the page with the same rules; the
+  old "Find @mentions" button and `harvestCharacters` are gone.
+- The page no longer writes or reads a `// Resources:` block of `// @NAME`
+  lines in the script: it fought the save sync (it deleted characters missing
+  from the block and split two-word names). An existing block stays in the
+  script as ordinary comments.
+- For the script breakdown epic (#368): the props and parts scan (#356 to #359)
+  can reuse `find_characters` to keep people out of the props list.

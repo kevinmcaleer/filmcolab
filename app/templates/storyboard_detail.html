@@ -198,14 +198,9 @@
             <section class="sidebar-tab-panel" id="characters-pane" role="tabpanel" aria-labelledby="sidebar-tab-characters" hidden>
                 <div class="editor-header">
                     <h2 class="panel-title" data-youtube-text="Presenters">Characters</h2>
-                    <div class="d-flex gap-1">
-                        <button class="btn btn-light editor-only" onclick="harvestCharacters()" title="Find @mentions in markdown" aria-label="Find @mentions in markdown">
-                            <i class="bi bi-search"></i>
-                        </button>
-                        <button class="btn btn-light editor-only" onclick="showAddCharacterForm()" title="Add a character" aria-label="Add a character" data-youtube-title="Add a presenter">
-                            <i class="bi bi-plus-circle"></i>
-                        </button>
-                    </div>
+                    <button class="btn btn-light editor-only" onclick="showAddCharacterForm()">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i> <span data-youtube-text="Add presenter">Add character</span>
+                    </button>
                 </div>
 
                 <!-- Add Character Form (hidden by default) -->
@@ -224,14 +219,17 @@
                     </form>
                 </div>
 
-                <!-- Characters List -->
+                <!-- One line when one person does all the talking (issue #328) -->
+                <p id="characters-summary" class="characters-summary" hidden></p>
+
+                <!-- Characters List: found from the script as it is saved -->
                 <div id="characters-list" class="characters-list">
                     <!-- Characters will be loaded here via JavaScript -->
                 </div>
 
                 <div id="characters-empty" class="text-center my-4 px-3" hidden>
                     <i class="bi bi-person-plus empty-icon" aria-hidden="true"></i>
-                    <p class="text-muted mt-2 mb-0 small" data-youtube-text="No presenters yet">No characters yet</p>
+                    <p class="text-muted mt-2 mb-0 small" data-youtube-text="No presenters yet. Put @NAME on its own line above what you say, and you appear here.">No characters yet. Put @NAME on its own line above what someone says, or a name in capitals in an action line, and they appear here.</p>
                 </div>
             </section>
 
@@ -482,6 +480,18 @@
                         <label for="edit-character-notes" class="form-label">Notes</label>
                         <textarea class="form-control" id="edit-character-notes" rows="2" placeholder="Notes"></textarea>
                     </div>
+
+                    <!-- Two names for one person, such as BOB and ROBERT (issue #355) -->
+                    <div class="mb-0" id="merge-character-field">
+                        <label for="merge-character-into" class="form-label">Merge with</label>
+                        <div class="d-flex gap-2">
+                            <select class="form-select" id="merge-character-into" aria-describedby="merge-character-help">
+                                <option value="">Choose who this is…</option>
+                            </select>
+                            <button type="button" class="btn btn-light" onclick="mergeCharacter()">Merge</button>
+                        </div>
+                        <div class="form-text" id="merge-character-help">For two names for the same person: both names then count as one, in every shot.</div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
@@ -538,6 +548,7 @@
 <script src="{{ url_for('static', path='/js/thumbnail_editor.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/sidebar.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/shot_kinds.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/script_characters.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/slash_menu.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/comment_pins.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_drafts.js') }}?v={{ app_version }}"></script>

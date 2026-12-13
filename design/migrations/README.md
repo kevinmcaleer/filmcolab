@@ -171,6 +171,15 @@ alembic history
   - Added nullable `storyboards.writing_style` (`film` or `youtube`); NULL means the owner's default.
   - Added nullable `users.writing_style` (`film` or `youtube`); NULL means it is told from the script: a scene heading starting INT. or EXT. means Film, anything else YouTube.
 
+### e6b9c3d7a2f4 - Characters from the script
+- **Date**: 2026-12-13
+- **Revision ID**: e6b9c3d7a2f4 (revises d4a8e2f6b1c9)
+- **Description**: Characters found in the script on each save (epic #336, issue #328; script breakdown epic #368, issue #355).
+- **Changes**:
+  - Added `characters.from_script` (boolean, not null, default false): added by the script and not edited since, so removed when the script stops naming them. Existing characters stay false and are never removed on their own.
+  - Added nullable `characters.aliases` (JSON list of names merged into it).
+  - Added nullable `storyboards.dismissed_characters` (JSON list of matching keys): names found in capitals that the owner deleted.
+
 ## Notes
 
 - All migrations are documented in this directory

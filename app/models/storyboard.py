@@ -51,6 +51,8 @@ class Storyboard(Base):
     script_saved_at = Column(DateTime(timezone=True), nullable=True)
     # Film or YouTube words and menus in the editor (issue #325); NULL means the owner's default
     writing_style = Column(String(10), nullable=True)
+    # Names found in capitals that the owner deleted, so they are not found again (issue #355)
+    dismissed_characters = Column(JSON, nullable=True)
 
     # Relationships
     owner = relationship("User", back_populates="storyboards", foreign_keys=[user_id])

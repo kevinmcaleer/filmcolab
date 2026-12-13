@@ -37,9 +37,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     initStoryboardSheet();
 
     await loadStoryboard();
-    await loadCharacters(false); // Load characters first (for Resources section)
+    await loadCharacters(false);
     await loadLocations(); // Load locations (for Locations section)
-    await loadCards(true); // Then load cards and update markdown (includes Resources)
+    await loadCards(true); // Then load cards and update markdown
     fitTimelineIfOverflowing();
     await initializeMarkdownEditor();
     // A PDF tab restored on page load opened before the script arrived
@@ -1553,8 +1553,6 @@ function scheduleScriptSave() {
 async function saveScriptNow(editor = document.getElementById('markdown-editor')) {
     // Give content typed under a new scene heading its shot marker
     fixMissingShotMarkers(editor);
-    // Sync characters from Resources section first
-    await syncResourcesFromMarkdown();
     // Sync locations from Locations section
     await syncLocationsFromMarkdown();
     // Then save the script, which syncs the cards
@@ -1705,11 +1703,17 @@ async function syncMarkdownToCardsRealtime() {
     const previousCardCount = cards.length;
     const previousSceneCount = scenes.length;
     try {
-        await apiRequest(`/api/script/storyboards/${storyboardId}/markdown`, {
+        const saved = await apiRequest(`/api/script/storyboards/${storyboardId}/markdown`, {
             method: 'PUT',
             body: JSON.stringify({ markdown })
         });
         savedScript = markdown;
+        // Characters follow the script (issue 328): show who it added or removed, and fresh counts
+        if (saved && ((saved.characters_added || []).length || (saved.characters_removed || []).length)) {
+            loadCharacters(false);
+        } else if (!document.getElementById('characters-pane')?.hidden) {
+            renderCharacters();
+        }
         settleScriptDraft(storyboardId, markdown);
         refreshOpenList();
         scriptSaveRetryDelay = SCRIPT_SAVE_RETRY_FIRST_MS;
@@ -2984,51 +2988,113 @@ let lastMarkdownEditTime = 0; // Timestamp of last markdown edit
 
 
 // Load characters from API
-async function loadCharacters(updateMarkdown = true) {
+async function loadCharacters() {
     try {
         const response = await apiRequest(`/api/storyboards/${storyboardId}/characters`);
         characters = (response.characters || []).filter(c => !pendingCharacterDeletes.has(c.id));
         renderCharacters();
-
-        // Update Resources section in markdown
-        if (updateMarkdown) {
-            updateResourcesInMarkdown();
-        }
     } catch (error) {
         console.error('Failed to load characters:', error);
         showFlashMessage("Couldn't load the characters. Check your connection and try again.", 'danger');
     }
 }
 
+// Who the script names and where (issue 328): shots and speaking time for
+// each character, read with the same rules the server uses to add them
+function characterStats() {
+    const editor = document.getElementById('markdown-editor');
+    const script = editor ? editor.value : (savedScript || '');
+    const known = characters.flatMap(c => [c.name, ...(c.aliases || [])]);
+    const found = findCharacters(script, { actionCapitals: writingStyle() === 'film', known });
+    const byKey = new Map(found.map(f => [f.key, f]));
+    const totalShots = (script.match(/^\s*!\s*\S/gm) || []).length;
+    const stats = new Map(characters.map(c => {
+        const keys = [c.name, ...(c.aliases || [])].map(characterKey);
+        const mine = keys.map(k => byKey.get(k)).filter(Boolean);
+        const shots = new Set(mine.flatMap(f => f.shots));
+        const words = mine.reduce((sum, f) => sum + f.words, 0);
+        return [c.id, { shots: shots.size, seconds: speakingSeconds(words), speaks: mine.some(f => f.speaks) }];
+    }));
+    return { stats, totalShots };
+}
+
+function characterStatsText({ shots, seconds }) {
+    if (!shots) return 'Not in a shot yet';
+    return `${countOf(shots, 'shot')}${seconds ? ` · ${formatDuration(seconds)} speaking` : ''}`;
+}
+
+// "Kev speaks in every shot" when one person does all the talking
+function charactersSummaryText(stats, totalShots) {
+    const speakers = characters.filter(c => stats.get(c.id)?.speaks);
+    if (speakers.length !== 1 || !totalShots) return '';
+    const { shots } = stats.get(speakers[0].id);
+    return shots >= totalShots
+        ? `${speakers[0].name} speaks in every shot.`
+        : `${speakers[0].name} is the only one who speaks, in ${shots} of ${countOf(totalShots, 'shot')}.`;
+}
+
 // Render characters list
 function renderCharacters() {
     const listEl = document.getElementById('characters-list');
     const emptyEl = document.getElementById('characters-empty');
+    const summaryEl = document.getElementById('characters-summary');
 
     if (characters.length === 0) {
         listEl.innerHTML = '';
         emptyEl.hidden = false;
+        if (summaryEl) summaryEl.hidden = true;
         return;
     }
 
     emptyEl.hidden = true;
-    listEl.innerHTML = characters.map(char => createCharacterItemHTML(char)).join('');
+    const { stats, totalShots } = characterStats();
+    if (summaryEl) {
+        summaryEl.textContent = charactersSummaryText(stats, totalShots);
+        summaryEl.hidden = !summaryEl.textContent;
+    }
+    listEl.innerHTML = characters.map(char => createCharacterItemHTML(char, stats.get(char.id))).join('');
 }
 
 // Create character item HTML
-function createCharacterItemHTML(character) {
+function createCharacterItemHTML(character, stats = { shots: 0, seconds: 0 }) {
     const initials = character.name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
-    const description = character.description ? escapeHtml(character.description) : '<em class="text-muted">No description</em>';
+    const description = character.description ? `<div class="character-description">${escapeHtml(character.description)}</div>` : '';
+    const aliases = (character.aliases || []).length ? ` <span class="character-aliases">also ${escapeHtml(character.aliases.join(', '))}</span>` : '';
 
     return `
         <div class="character-item" onclick="editCharacterModal(${character.id})">
             <div class="character-avatar">${initials}</div>
             <div class="character-info">
-                <div class="character-name">${escapeHtml(character.name)}</div>
-                <div class="character-description">${description}</div>
+                <div class="character-name">${escapeHtml(character.name)}${aliases}</div>
+                <div class="character-stats">${characterStatsText(stats)}</div>
+                ${description}
             </div>
         </div>
     `;
+}
+
+// Merge the character open in the editor into another (issue 355)
+async function mergeCharacter() {
+    const characterId = Number(document.getElementById('edit-character-id').value);
+    const intoId = Number(document.getElementById('merge-character-into').value);
+    if (!characterId || !intoId) {
+        showFlashMessage('Choose who to merge with first.', 'warning');
+        return;
+    }
+    const source = characters.find(c => c.id === characterId);
+    const target = characters.find(c => c.id === intoId);
+    try {
+        await apiRequest(`/api/storyboards/${storyboardId}/characters/${characterId}/merge`, {
+            method: 'POST',
+            body: JSON.stringify({ into_id: intoId }),
+        });
+        bootstrap.Modal.getInstance(document.getElementById('characterEditorModal'))?.hide();
+        showFlashMessage(`${source ? source.name : 'They'} and ${target ? target.name : 'the other'} are now one, as ${target ? target.name : 'one name'}.`, 'success');
+        await loadCharacters(false);
+    } catch (error) {
+        console.error('Failed to merge characters:', error);
+        showFlashMessage("Couldn't merge them. Check your connection and try again.", 'danger');
+    }
 }
 
 // Show add character form
@@ -3085,9 +3151,15 @@ function editCharacterModal(characterId) {
     document.getElementById('edit-character-name').value = character.name;
     document.getElementById('edit-character-description').value = character.description || '';
     document.getElementById('edit-character-notes').value = character.character_notes || '';
+    const mergeSelect = document.getElementById('merge-character-into');
+    if (mergeSelect) {
+        const others = characters.filter(c => c.id !== character.id);
+        mergeSelect.innerHTML = '<option value="">Choose who this is…</option>'
+            + others.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+        document.getElementById('merge-character-field').hidden = others.length === 0;
+    }
 
-    const modal = new bootstrap.Modal(document.getElementById('characterEditorModal'));
-    modal.show();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('characterEditorModal')).show();
 }
 
 // Update character
@@ -3155,7 +3227,7 @@ async function deleteCharacter() {
     if (uses > 0) {
         const confirmed = await askConfirm({
             title: `Delete ${name}?`,
-            body: `${name} speaks in ${uses === 1 ? '1 shot' : `${uses} shots`}. Those lines stay in the script.`,
+            body: `${name} speaks in ${uses === 1 ? '1 shot' : `${uses} shots`}. Those lines stay in the script, so ${name} comes back on the next save while the script still has them.`,
             confirmLabel: 'Delete character',
         });
         if (!confirmed) return;
@@ -3315,277 +3387,6 @@ async function syncLocationsFromMarkdown() {
 }
 
 // ============================================
-// Resources Front Matter Management
-// ============================================
-
-// Parse Resources section from markdown
-function parseResourcesFromMarkdown() {
-    const editor = document.getElementById('markdown-editor');
-    if (!editor) return [];
-
-    const markdown = editor.value;
-    const resources = [];
-    const seenNames = new Set();
-
-    // Find Resources section - look for "// Resources:" line
-    const lines = markdown.split('\n');
-    let inResourcesSection = false;
-
-    for (const line of lines) {
-        const trimmed = line.trim();
-
-        // Start of Resources section
-        if (trimmed === '// Resources:') {
-            inResourcesSection = true;
-            continue;
-        }
-
-        // Inside Resources section
-        if (inResourcesSection) {
-            // Skip empty lines within Resources section
-            if (trimmed === '') {
-                continue;
-            }
-
-            // End of Resources section (non-comment line or scene heading)
-            if (!trimmed.startsWith('//') || trimmed.startsWith('###')) {
-                break;
-            }
-
-            // Parse character line: // @name, description, "notes"
-            const match = trimmed.match(/^\/\/\s*@([a-zA-Z][a-zA-Z0-9_-]*)\s*(?:,\s*([^,"]*))?(?:,\s*"([^"]*)")?/);
-            if (match) {
-                const name = match[1].toUpperCase();
-                // Only add if we haven't seen this name before (prevents duplicates)
-                if (!seenNames.has(name)) {
-                    seenNames.add(name);
-                    resources.push({
-                        name: name,
-                        description: match[2]?.trim() || null,
-                        notes: match[3] || null
-                    });
-                }
-            }
-        }
-    }
-
-    return resources;
-}
-
-// Sync Resources section changes to API (handles deletions and additions)
-async function syncResourcesFromMarkdown() {
-    const editor = document.getElementById('markdown-editor');
-    if (!editor) return;
-
-    const markdown = editor.value;
-
-    // Only sync if Resources section header exists - prevents accidental mass deletion
-    const hasResourcesSection = markdown.includes('// Resources:');
-    if (!hasResourcesSection && characters.length === 0) {
-        return; // No Resources section and no characters - nothing to sync
-    }
-
-    const parsedResources = parseResourcesFromMarkdown();
-    const parsedNames = new Set(parsedResources.map(r => r.name.toUpperCase()));
-    const existingNames = new Set(characters.map(c => c.name.toUpperCase()));
-
-    // Debug logging
-    console.log('=== Character Sync Debug ===');
-    console.log('Has Resources section:', hasResourcesSection);
-    console.log('Parsed from markdown:', [...parsedNames]);
-    console.log('Existing in memory:', [...existingNames]);
-
-    let hasChanges = false;
-
-    // Only delete characters if Resources section exists (prevents accidental mass deletion)
-    if (hasResourcesSection) {
-        const toDelete = characters.filter(c => !parsedNames.has(c.name.toUpperCase()));
-        console.log('Characters to delete:', toDelete.map(c => c.name));
-
-        // Delete removed characters
-        for (const char of toDelete) {
-            // Skip if already removed from local array (prevents duplicate deletes)
-            if (!characters.find(c => c.id === char.id)) {
-                console.log(`Character ${char.name} already removed, skipping`);
-                continue;
-            }
-
-            try {
-                await apiRequest(`/api/storyboards/${storyboardId}/characters/${char.id}`, {
-                    method: 'DELETE'
-                });
-                // Remove from local array immediately
-                characters = characters.filter(c => c.id !== char.id);
-                hasChanges = true;
-                console.log(`Deleted character: ${char.name}`);
-            } catch (error) {
-                // If 404, character was already deleted - remove from local array
-                if (error.message?.includes('not found') || error.message?.includes('404')) {
-                    characters = characters.filter(c => c.id !== char.id);
-                    hasChanges = true;
-                    console.log(`Character ${char.name} already deleted from server, removed locally`);
-                } else {
-                    console.error(`Failed to delete character ${char.name}:`, error);
-                }
-            }
-        }
-
-        // Recalculate existingNames after deletions
-        const updatedExistingNames = new Set(characters.map(c => c.name.toUpperCase()));
-
-        // Find characters to add (in markdown Resources but not in API)
-        const toAdd = parsedResources.filter(r => !updatedExistingNames.has(r.name.toUpperCase()));
-
-        // Create new characters
-        for (const resource of toAdd) {
-            try {
-                const newChar = await apiRequest(`/api/storyboards/${storyboardId}/characters`, {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        name: resource.name,
-                        description: resource.description,
-                        character_notes: resource.notes
-                    })
-                });
-                // Add to local array immediately
-                if (newChar) {
-                    characters.push(newChar);
-                }
-                hasChanges = true;
-                console.log(`Created character: ${resource.name}`);
-            } catch (error) {
-                // If 409 conflict (duplicate), character already exists - skip silently
-                if (error.message?.includes('already exists') || error.message?.includes('409')) {
-                    console.log(`Character ${resource.name} already exists, skipping`);
-                } else {
-                    console.error(`Failed to create character ${resource.name}:`, error);
-                }
-            }
-        }
-
-        // Find characters to update (exist in both but details changed)
-        for (const resource of parsedResources) {
-            const existingChar = characters.find(c => c.name.toUpperCase() === resource.name.toUpperCase());
-            if (!existingChar) continue;
-
-            // Check if description or notes changed
-            const descChanged = (existingChar.description || '') !== (resource.description || '');
-            const notesChanged = (existingChar.character_notes || '') !== (resource.notes || '');
-
-            if (descChanged || notesChanged) {
-                try {
-                    const updatedChar = await apiRequest(`/api/storyboards/${storyboardId}/characters/${existingChar.id}`, {
-                        method: 'PUT',
-                        body: JSON.stringify({
-                            name: resource.name,
-                            description: resource.description,
-                            character_notes: resource.notes
-                        })
-                    });
-                    // Update local array
-                    if (updatedChar) {
-                        const idx = characters.findIndex(c => c.id === existingChar.id);
-                        if (idx !== -1) {
-                            characters[idx] = updatedChar;
-                        }
-                    }
-                    hasChanges = true;
-                    console.log(`Updated character: ${resource.name}`);
-                } catch (error) {
-                    console.error(`Failed to update character ${resource.name}:`, error);
-                }
-            }
-        }
-    }
-
-    // Update the character list UI immediately
-    if (hasChanges) {
-        renderCharacters();
-    }
-}
-
-// Generate Resources section from characters
-function generateResourcesSection() {
-    if (characters.length === 0) {
-        return '';
-    }
-
-    let resources = '// Resources:\n';
-    const seenNames = new Set();
-
-    for (const char of characters) {
-        const upperName = char.name.toUpperCase();
-        // Only include each character name once (prevents duplicates)
-        if (seenNames.has(upperName)) {
-            continue;
-        }
-        seenNames.add(upperName);
-
-        const name = `@${upperName}`;
-        const desc = char.description || '';
-        const notes = char.character_notes ? `"${char.character_notes}"` : '';
-
-        // Build the line: @name, description, "notes"
-        let line = name;
-        if (desc || notes) {
-            line += ', ' + desc;
-        }
-        if (notes) {
-            line += ', ' + notes;
-        }
-        resources += `// ${line}\n`;
-    }
-
-    return resources;
-}
-
-// Update the Resources section in markdown
-function updateResourcesInMarkdown() {
-    const editor = document.getElementById('markdown-editor');
-    if (!editor) return;
-
-    // Don't overwrite if user is actively editing
-    if (isEditingMarkdown) {
-        console.log('Skipping Resources update - user is editing');
-        return;
-    }
-
-    let markdown = editor.value;
-
-    // Regex to find existing Resources section (from "// Resources:" to next non-comment line or end)
-    const resourcesRegex = /\/\/ Resources:\n(\/\/ @[^\n]*\n)*/;
-
-    const newResources = generateResourcesSection();
-
-    if (resourcesRegex.test(markdown)) {
-        // Replace existing Resources section
-        markdown = markdown.replace(resourcesRegex, newResources);
-    } else if (newResources) {
-        // Insert at the beginning, after any title/description comments
-        const titleMatch = markdown.match(/^(\/\/ Title:[^\n]*\n)?(\/\/ Description:[^\n]*\n)?/);
-        if (titleMatch && titleMatch[0]) {
-            // Insert after title/description
-            const insertPos = titleMatch[0].length;
-            markdown = markdown.slice(0, insertPos) + newResources + markdown.slice(insertPos);
-        } else {
-            // Insert at the very beginning
-            markdown = newResources + '\n' + markdown;
-        }
-    }
-
-    // Only update if different to avoid cursor jump
-    if (editor.value !== markdown) {
-        const cursorPos = editor.selectionStart;
-        editor.value = markdown;
-        // Try to restore cursor position
-        editor.selectionStart = editor.selectionEnd = Math.min(cursorPos, markdown.length);
-        noteScriptEdit(editor);
-        saveScriptDraft(storyboardId, markdown);
-        scheduleScriptSave();
-    }
-}
-
-// ============================================
 // Script PDF Pane Management
 // ============================================
 
@@ -3685,121 +3486,6 @@ function downloadScript() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-}
-
-// Harvest characters from markdown @mentions
-async function harvestCharacters() {
-    const editor = document.getElementById('markdown-editor');
-    if (!editor) return;
-
-    // First, reload characters from server and remove duplicates
-    await loadCharacters(false);
-    const duplicatesRemoved = await removeDuplicateCharacters();
-
-    const markdown = editor.value;
-
-    // Find all @mentions - match @word patterns
-    const mentionRegex = /@([a-zA-Z][a-zA-Z0-9_-]*)/g;
-    const mentions = new Set();
-    let match;
-
-    while ((match = mentionRegex.exec(markdown)) !== null) {
-        // Normalize to uppercase
-        const name = match[1].toUpperCase();
-        mentions.add(name);
-    }
-
-    if (mentions.size === 0) {
-        if (duplicatesRemoved > 0) {
-            showFlashMessage(`Removed ${countOf(duplicatesRemoved, 'duplicate character')}. The script names no one new.`, 'success');
-        } else {
-            showFlashMessage('The script names no characters yet. Add a line such as @KEV.', 'info');
-        }
-        return;
-    }
-
-    // Get existing character names (uppercase for comparison)
-    const existingNames = new Set(characters.map(c => c.name.toUpperCase()));
-
-    // Find new characters that don't exist yet
-    const newCharacters = [...mentions].filter(name => !existingNames.has(name.toUpperCase()));
-
-    if (newCharacters.length === 0) {
-        if (duplicatesRemoved > 0) {
-            showFlashMessage(`Removed ${countOf(duplicatesRemoved, 'duplicate character')}. Everyone the script names is already in the list.`, 'success');
-        } else {
-            showFlashMessage('Everyone the script names is already in the list.', 'info');
-        }
-        return;
-    }
-
-    // Create new characters
-    let created = 0;
-    for (const name of newCharacters) {
-        try {
-            await apiRequest(`/api/storyboards/${storyboardId}/characters`, {
-                method: 'POST',
-                body: JSON.stringify({
-                    name: name,
-                    description: null
-                })
-            });
-            created++;
-        } catch (error) {
-            // Skip 409 conflicts (duplicate)
-            if (!error.message?.includes('already exists') && !error.message?.includes('409')) {
-                console.error(`Failed to create character ${name}:`, error);
-            }
-        }
-    }
-
-    if (created > 0 || duplicatesRemoved > 0) {
-        let message = [];
-        if (created > 0) message.push(`Added ${countOf(created, 'character')} from the script.`);
-        if (duplicatesRemoved > 0) message.push(`Removed ${countOf(duplicatesRemoved, 'duplicate')}.`);
-        showFlashMessage(message.join(' '), 'success');
-        await loadCharacters();
-    } else {
-        showFlashMessage("Couldn't add the characters. Check your connection and try again.", 'danger');
-    }
-}
-
-// Remove duplicate characters from the database (keeps the first occurrence)
-async function removeDuplicateCharacters() {
-    const seenNames = new Set();
-    const duplicatesToRemove = [];
-
-    // Find duplicates (keep the first occurrence of each name)
-    for (const char of characters) {
-        const upperName = char.name.toUpperCase();
-        if (seenNames.has(upperName)) {
-            duplicatesToRemove.push(char);
-        } else {
-            seenNames.add(upperName);
-        }
-    }
-
-    // Delete duplicates from server
-    let removed = 0;
-    for (const char of duplicatesToRemove) {
-        try {
-            await apiRequest(`/api/storyboards/${storyboardId}/characters/${char.id}`, {
-                method: 'DELETE'
-            });
-            // Remove from local array
-            characters = characters.filter(c => c.id !== char.id);
-            removed++;
-            console.log(`Removed duplicate character: ${char.name} (id: ${char.id})`);
-        } catch (error) {
-            console.error(`Failed to remove duplicate character ${char.name}:`, error);
-        }
-    }
-
-    if (removed > 0) {
-        renderCharacters();
-    }
-
-    return removed;
 }
 
 // ============================================
