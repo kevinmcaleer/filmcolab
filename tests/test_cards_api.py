@@ -426,7 +426,6 @@ class TestCardUpdate:
         )
         
         assert response.status_code == status.HTTP_200_OK
-        data = response.json()
     
     def test_viewer_cannot_update(self, client, auth_headers, db, test_user, premium_user):
         """Test that viewer role cannot update cards."""

@@ -2,15 +2,13 @@
 Tests for hierarchical scene/shot model.
 """
 import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 from sqlalchemy.orm import Session
 
 from app.models import Card, CardType
 from app.services.scene_migration import (
     detect_scene_from_content,
     needs_migration,
-    lazy_migrate_to_hierarchy,
-    get_hierarchical_cards,
     validate_parent_card,
     get_or_create_default_scene,
     move_shot_to_scene,
@@ -168,7 +166,7 @@ class TestGetOrCreateDefaultScene:
         # Max position query
         db.query.return_value.filter.return_value.scalar.return_value = 0
 
-        result = get_or_create_default_scene(db, 1)
+        get_or_create_default_scene(db, 1)
 
         # Verify add was called with a new card
         db.add.assert_called_once()
@@ -233,7 +231,7 @@ class TestReorderScenes:
         db.query.return_value.filter.return_value.all.return_value = [scene1, scene2, scene3]
 
         # Reverse order
-        result = reorder_scenes(db, 1, [3, 2, 1])
+        reorder_scenes(db, 1, [3, 2, 1])
 
         assert scene3.position == 1
         assert scene2.position == 2

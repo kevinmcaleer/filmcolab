@@ -9,8 +9,7 @@ from pydantic import ValidationError
 
 from app.services.placeholder_generator import (
     generate_placeholder,
-    get_available_shot_types,
-    normalize_shot_type
+    get_available_shot_types
 )
 from app.services.placeholder_layers import (
     OPTION_GROUPS,
