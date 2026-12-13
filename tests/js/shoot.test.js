@@ -99,7 +99,8 @@ describe('shoot list page', () => {
         const { window, doc } = await loadShoot();
         window.setShootGrouping('location');
         assert.equal(headings(doc).split('|').length, 2);
-        assert.match(headings(doc), /^WORKSHOP 1 of 3 shots filmed\|GARDEN/);
+        // Each group says how long its shots run (issue 334)
+        assert.match(headings(doc), /^WORKSHOP 1 of 3 shots filmed · 10s\|GARDEN/);
         assert.equal(shotTitles(doc), '1.1 Intro|1.2 Bench|3.1 Outro|2.1 Robot <arm>');
         assert.equal(doc.getElementById('group-location').getAttribute('aria-pressed'), 'true');
         assert.equal(JSON.parse(window.localStorage.getItem('filmcolab.shoot')).grouping, 'location');
@@ -171,5 +172,83 @@ describe('shoot list page', () => {
         window.apiRequest = async () => { throw new Error('offline'); };
         await window.loadShoot();
         assert.equal(flashes.at(-1), "Couldn't load the project. Check your connection and try again.");
+    });
+});
+
+describe('shoot list by setup (issue 334)', () => {
+    async function loadSetups(extra = {}) {
+        const loaded = await loadShoot(extra);
+        return loaded;
+    }
+
+    function useScenes(window, scenes) {
+        window.eval(`shoot.scenes = ${JSON.stringify(scenes)}; renderShoot();`);
+    }
+
+    const MAKER = [
+        { id: 1, title: 'Hook', shots: [
+            { id: 11, title: 'TALKING HEAD', camera_direction: 'TALKING HEAD', duration: 15, markdown_content: '@KEV\nToday we are building a robot arm that picks up sweets for you', shot_status: 'filmed' },
+            { id: 12, title: 'B-ROLL', camera_direction: 'B-ROLL', duration: 8, markdown_content: 'The arm drops a jelly bean.', shot_status: 'planned' },
+        ] },
+        { id: 2, title: 'Parts', shots: [
+            { id: 21, title: 'TOP DOWN', camera_direction: 'TOP DOWN', duration: 20, markdown_content: 'Parts on the mat.', shot_status: 'planned' },
+            { id: 22, title: 'Intro to parts', camera_direction: 'TALKING HEAD', duration: 10, markdown_content: '@KEV\nHere is what you need.', shot_status: 'planned' },
+            { id: 23, title: 'SCREEN', camera_direction: 'SCREEN', duration: 12, markdown_content: 'Thonny open.', shot_status: 'planned' },
+            { id: 24, title: 'WIDE', camera_direction: 'WIDE', duration: 5, markdown_content: '@KEV (V.O.)\nAnd that is it.', shot_status: 'planned' },
+        ] },
+    ];
+
+    test('groups shots by setup, in filming order, each with its count and time', async () => {
+        const { window, doc } = await loadSetups();
+        useScenes(window, MAKER);
+        window.setShootGrouping('setup');
+        assert.equal(headings(doc), [
+            'Talking head 1 of 2 shots filmed · 25s',
+            'Top-down 0 of 1 shot filmed · 20s',
+            'Screen recording 0 of 1 shot filmed · 12s',
+            'B-roll 0 of 1 shot filmed · 8s',
+            'Other shots 0 of 1 shot filmed · 5s',
+        ].join('|'));
+        assert.equal(doc.getElementById('group-setup').getAttribute('aria-pressed'), 'true');
+        assert.equal(JSON.parse(window.localStorage.getItem('filmcolab.shoot')).grouping, 'setup');
+    });
+
+    test('the setup grouping is remembered', async () => {
+        const { window, doc } = await loadSetups({ prefs: { grouping: 'setup' } });
+        window.document.dispatchEvent(new window.Event('DOMContentLoaded'));
+        await settle();
+        assert.equal(doc.getElementById('group-setup').getAttribute('aria-pressed'), 'true');
+    });
+
+    test('an untitled shot shows its first words, not its shot type twice', async () => {
+        const { window, doc } = await loadSetups();
+        useScenes(window, MAKER);
+        const titles = shotTitles(doc).split('|');
+        assert.equal(titles[0], '1.1 Today we are building a robot arm that…');
+        assert.equal(titles[1], '1.2 The arm drops a jelly bean.');
+        assert.equal(titles[3], '2.2 Intro to parts');
+    });
+
+    test('screen recordings and voice-over are ticked as recorded', async () => {
+        const { window, doc } = await loadSetups();
+        useScenes(window, MAKER);
+        const label = (id) => doc.querySelector(`[data-card-id="${id}"] .shoot-mark`).getAttribute('aria-label');
+        assert.match(label(23), /^Mark recorded/);
+        assert.match(label(24), /^Mark recorded/);
+        assert.match(label(21), /^Mark filmed/);
+    });
+
+    test('Read on teleprompter sends the teleprompter to that shot and opens it', async () => {
+        const { window, doc } = await loadSetups();
+        useScenes(window, MAKER);
+        const sent = [];
+        const opened = [];
+        window.WebSocket = { OPEN: 1 };
+        window.eval('shootSocket = { readyState: 1, send: (m) => window.sentMessages.push(JSON.parse(m)) }');
+        window.sentMessages = sent;
+        window.open = (url, name) => opened.push([url, name]);
+        doc.querySelector('[data-card-id="21"] .shoot-read').click();
+        assert.equal(JSON.stringify(sent), JSON.stringify([{ type: 'teleprompter_seek', card_id: 21, line: 0 }]));
+        assert.equal(JSON.stringify(opened), JSON.stringify([['/storyboards/7/teleprompter', 'filmcolab-teleprompter-7']]));
     });
 });

@@ -2428,3 +2428,21 @@ Agreed with Kev from mockups on 2026-12-13 ("Build it as shown").
 - Added to the mockup: Side for props, an icon in the swatch of text and
   badge rows, a camera-move badge.
 - Not built: your own picture as the top layer. It waits for #329.
+
+
+## Shoot list by setup (epic #336, issue #334)
+
+- `shootGroups()` takes a third grouping, `setup`, from `shotKind()` (issue
+  #325): talking_head, top_down, screen_recording, broll, then everything
+  else as "Other shots". Setups keep that order (tripod, overhead rig,
+  screen) and empty ones are left out. Every grouping's heading now adds the
+  total time.
+- `shotListTitle()`: a title equal to the `!` line (an untitled shot) shows
+  the first line that isn't a cue, heading, comment or aside, cut to eight
+  words.
+- `isRecordedShot()`: a screen recording, or a shot whose `@` lines are all
+  V.O.; its tick says Recorded. Same `filmed` status underneath.
+- Read on teleprompter sends `teleprompter_seek` (card, line 0) on the
+  project socket, as the storyboard page does: open teleprompters move, and
+  with none open the next one starts there. It then opens the teleprompter in
+  one named tab per project.
