@@ -82,6 +82,20 @@ class TestVersionEndpoints:
                    json={"markdown": "### A\n\n! WIDE\n\nHello\n"})
         return sb
 
+    def test_keep_version_keeps_the_script_even_just_after_the_last_version(self, client, auth_headers, db):
+        # An import replaces the whole script: the one it replaces is always kept (issue #366)
+        sb = self.setup_project(client, auth_headers, db)
+        client.put(f"/api/script/storyboards/{sb}/markdown", headers=auth_headers,
+                   json={"markdown": "### B\n\n! WIDE\n\nTyped\n"})
+        assert len(client.get(url(sb), headers=auth_headers).json()) == 1
+        response = client.put(f"/api/script/storyboards/{sb}/markdown", headers=auth_headers,
+                              json={"markdown": "### C\n\n! WIDE\n\nImported\n", "keep_version": True})
+        assert response.status_code == 200
+        listed = client.get(url(sb), headers=auth_headers).json()
+        assert len(listed) == 2
+        newest = client.get(url(sb, f"/{listed[0]['id']}"), headers=auth_headers).json()
+        assert newest["markdown"] == "### B\n\n! WIDE\n\nTyped\n"
+
     def test_list_and_read(self, client, auth_headers, db):
         sb = self.setup_project(client, auth_headers, db)
         listed = client.get(url(sb), headers=auth_headers).json()
