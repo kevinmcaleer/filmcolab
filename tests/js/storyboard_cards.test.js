@@ -159,8 +159,10 @@ describe('shot status', () => {
         assert.equal(flashes[0], "Couldn't change the shot. Viewers cannot modify this storyboard");
     });
 
-    test('the project menu links to the shoot list', () => {
-        assert.match(doc.getElementById('shoot-link').textContent, /Shoot list/);
+    test('on a wide window the project menu holds only Edit details, Archive and Delete (issue 331)', () => {
+        const items = [...doc.querySelectorAll('.bar-more + .dropdown-menu li:not(.bar-more-narrow) .dropdown-item')];
+        assert.deepEqual(items.map(item => item.textContent.trim()), ['Edit details', 'Archive', 'Delete']);
+        assert.ok(doc.getElementById('stage-bar'), 'the stage bar takes the shoot list, map and videos');
     });
 });
 

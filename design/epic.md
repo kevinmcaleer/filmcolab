@@ -161,6 +161,7 @@ the readable default (~10 px per second, at least 120 px per scene).
   in the Edit project dialog, because the project "..." menu keeps only Edit
   details, Archive and Delete (#331).
 
+
 ## Automatic Shot Markers (Issue #35)
 Every scene's content belongs to a shot declared with `!`. When a `###` scene
 heading is followed by content (dialogue, action, notes) with no `!` line, the
@@ -2036,3 +2037,27 @@ script (#302).
 - The MCP `get_script`/`set_script` already go through the stored script; their
   descriptions now say the script is kept as written and cards are matched by
   content.
+
+## Stage bar and next step (issue #331)
+
+- `partials/stage_bar.html` is included through base.html's `stage_bar` block
+  on the project page, shoot list, cuts and workflow map; each route passes
+  `stage_page`. `stage_bar.js` draws it from `GET /api/storyboards/{id}/steps`,
+  which now also returns `shots_total` and `shots_filmed`
+  (`workflow_steps.shot_counts`).
+- Stages shown: script to learn (develop is agent work and stays on the map). A
+  stage is done when all its visible steps are finished; the current stage is
+  the stage of the first unfinished human step, which is also the step the Next
+  button names. Agent steps never drive the button.
+- Links under the project use a hash for places on the project page
+  (`#script`, `#storyboard`, `#videos`, `#stats`, `#export-fcpxml`);
+  `openProjectPlace` in storyboard_detail.js opens them, on load or without a
+  reload when clicked there. Edit opens the companion in its popup window.
+- The bar refreshes after an FCPXML export, linking a video, marking a shot on
+  the shoot list, changing a step on the map, and when the tab becomes visible
+  again (back from the teleprompter).
+- The project "..." menu keeps Edit details, Archive and Delete; collaborators
+  see no menu on a wide window. Performance leaves the project page's top bar.
+- Known gap: the workflow map's "Now" marker and the board still follow the
+  project's stage field, which is moved by hand, while the bar follows the
+  steps.

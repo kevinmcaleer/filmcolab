@@ -6,6 +6,8 @@
 <link rel="stylesheet" href="{{ url_for('static', path='/css/workflow_map.css') }}?v={{ app_version }}">
 {% endblock %}
 
+{% block stage_bar %}{% include "partials/stage_bar.html" %}{% endblock %}
+
 {% block content %}
 <!-- One project's workflow map (issue #198): every step, left to right by stage -->
 <div class="wmap" id="wmap" data-storyboard-id="{{ storyboard_id }}">

@@ -170,6 +170,7 @@ async function updateStep(stepId, changes) {
             method: 'PUT', body: JSON.stringify(changes),
         });
         renderWorkflowMap();
+        if ('status' in changes && typeof refreshStageBar === 'function') refreshStageBar();
     } catch (error) {
         showFlashMessage(`Couldn't change "${workflowMap.steps[index].name}". ${error.message}`, 'danger');
     }

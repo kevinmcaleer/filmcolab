@@ -87,7 +87,7 @@ async def new_storyboard(request: Request):
 @router.get("/storyboards/{storyboard_id}", response_class=HTMLResponse)
 async def storyboard_detail(request: Request, storyboard_id: int):
     """Storyboard detail page with cards."""
-    return templates.TemplateResponse(request, "storyboard_detail.html", {"user": None})
+    return templates.TemplateResponse(request, "storyboard_detail.html", {"user": None, "storyboard_id": storyboard_id, "stage_page": "project"})
 
 
 @router.get("/welcome", response_class=HTMLResponse)
@@ -140,7 +140,7 @@ async def cuts_page(request: Request, storyboard_id: int):
     return templates.TemplateResponse(
         request,
         "cuts.html",
-        {"user": None, "storyboard_id": storyboard_id}
+        {"user": None, "storyboard_id": storyboard_id, "stage_page": "cuts"}
     )
 
 
@@ -185,10 +185,10 @@ async def performance_page(request: Request):
 @router.get("/storyboards/{storyboard_id}/shoot", response_class=HTMLResponse)
 async def shoot(request: Request, storyboard_id: int):
     """The shoot list for a phone on set: tap a shot to mark it filmed."""
-    return templates.TemplateResponse(request, "shoot.html", {"user": None, "storyboard_id": storyboard_id})
+    return templates.TemplateResponse(request, "shoot.html", {"user": None, "storyboard_id": storyboard_id, "stage_page": "shoot"})
 
 
 @router.get("/storyboards/{storyboard_id}/workflow", response_class=HTMLResponse)
 async def workflow_map(request: Request, storyboard_id: int):
     """One project's workflow map: every step, by stage, with who did it and what it produced."""
-    return templates.TemplateResponse(request, "workflow_map.html", {"user": None, "storyboard_id": storyboard_id})
+    return templates.TemplateResponse(request, "workflow_map.html", {"user": None, "storyboard_id": storyboard_id, "stage_page": "map"})
