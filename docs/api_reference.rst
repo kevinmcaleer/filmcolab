@@ -129,6 +129,15 @@ Content calendar
 .. automodule:: app.services.schedule
    :members:
 
+Build stage
+~~~~~~~~~~~
+
+.. automodule:: app.api.build_stage
+   :members:
+
+.. automodule:: app.services.build_stage
+   :members:
+
 Quick notes
 ~~~~~~~~~~~
 

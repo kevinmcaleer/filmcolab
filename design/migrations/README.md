@@ -243,6 +243,14 @@ alembic history
 - **Changes**:
   - Added `quick_notes` (project, text, Build log or Script notes, open/placed/done, where it went in the script, a key from the device so a note sent twice is kept once, who wrote and closed it).
 
+### f3c9a1e7b5d8 - Build stage
+- **Date**: 2026-12-14
+- **Revision ID**: f3c9a1e7b5d8 (revises e1b7d3f9a5c2)
+- **Description**: The optional Build stage for maker videos (epic #464, issue #460).
+- **Changes**:
+  - Added `storyboards.build_stage` (NULL follows the format: on for build videos).
+  - Added `build_items` (what the build needs: needed for the video or nice to have, done or not, order).
+
 ## Notes
 
 - All migrations are documented in this directory

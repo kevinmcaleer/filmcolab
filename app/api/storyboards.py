@@ -15,6 +15,7 @@ from app.models import (
 )
 from app.services.youtube import watch_url
 from app.services.ideas import mark_done_for as mark_idea_done
+from app.services.build_stage import without_build
 from app.services.workflow_steps import FINISHED_STATUSES, ensure_project_steps, visible_steps
 from app.api.storyboard_schemas import (
     StoryboardCreate, StoryboardUpdate, StoryboardResponse,
@@ -194,11 +195,11 @@ def add_cover_shots(by_id: dict, cards: list, db: Session) -> None:
 def add_step_progress(by_id: dict, db: Session) -> None:
     """Steps finished and steps shown on each project's workflow map (issue #198), in one query."""
     steps = {}
-    for row in db.query(ProjectStep.storyboard_id, ProjectStep.kind, ProjectStep.status).filter(
+    for row in db.query(ProjectStep.storyboard_id, ProjectStep.kind, ProjectStep.status, ProjectStep.stage).filter(
             ProjectStep.storyboard_id.in_(by_id)):
         steps.setdefault(row.storyboard_id, []).append(row)
     for storyboard_id, rows in steps.items():
-        shown = visible_steps(rows)
+        shown = visible_steps(without_build(rows, by_id[storyboard_id].has_build_stage))
         by_id[storyboard_id].steps_total = len(shown)
         by_id[storyboard_id].steps_done = sum(row.status in FINISHED_STATUSES for row in shown)
 
@@ -218,7 +219,8 @@ def add_stage_dues(by_id: dict, db: Session) -> None:
 
     from app.services import schedule as sched
     rows = db.query(Storyboard.id, Storyboard.user_id, Storyboard.stage, Storyboard.target_publish_date,
-                    Storyboard.stage_dues).filter(Storyboard.id.in_(by_id)).all()
+                    Storyboard.stage_dues, Storyboard.build_stage, Storyboard.video_format).filter(
+        Storyboard.id.in_(by_id)).all()
     rows = [row for row in rows if row.target_publish_date or row.stage_dues]
     if not rows:
         return
@@ -226,7 +228,8 @@ def add_stage_dues(by_id: dict, db: Session) -> None:
                  db.query(ScheduleTemplate).filter(ScheduleTemplate.user_id.in_({row.user_id for row in rows}))}
     for row in rows:
         project = SimpleNamespace(stage=row.stage, target_publish_date=row.target_publish_date,
-                                  stage_dues=row.stage_dues)
+                                  stage_dues=row.stage_dues, build_stage=row.build_stage,
+                                  video_format=row.video_format)
         dues = sched.effective_dues(project, templates.get(row.user_id, sched.DEFAULT_STAGES))
         by_id[row.id].stage_due = dues.get(row.stage)
         by_id[row.id].stage_late = sched.late_stage(project, dues) is not None

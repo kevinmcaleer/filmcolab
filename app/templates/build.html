@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Build - FilmColab{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='/css/build.css') }}?v={{ app_version }}">
+{% endblock %}
+
+{% block stage_bar %}{% include "partials/stage_bar.html" %}{% endblock %}
+
+{% block content %}
+<!-- The Build stage (issue #460): the build steps, what the video needs against what would be nice to have, the parts and the build log -->
+<div class="build" id="build" data-storyboard-id="{{ storyboard_id }}">
+    <header class="build-header">
+        <div>
+            <a class="build-project" id="build-project" href="/storyboards/{{ storyboard_id }}">Loading…</a>
+            <h1 class="build-title">Build</h1>
+            <p class="build-summary" id="build-summary" role="status"></p>
+        </div>
+    </header>
+
+    <div class="build-off" id="build-off" hidden>
+        <p>This project has no Build stage. Turn it on for electronics, printing, code and wiring between Storyboard and Rehearse.</p>
+        <button type="button" class="btn btn-primary" id="build-turn-on">Turn on the Build stage</button>
+    </div>
+
+    <div class="build-grid" id="build-grid" hidden>
+        <section class="build-panel" aria-labelledby="build-steps-title">
+            <h2 class="build-panel-title" id="build-steps-title">Steps</h2>
+            <ul class="build-checks list-unstyled" id="build-steps"></ul>
+        </section>
+
+        <section class="build-panel" aria-labelledby="build-needs-title">
+            <h2 class="build-panel-title" id="build-needs-title">What the video needs</h2>
+            <h3 class="build-subtitle">Needed for the video</h3>
+            <ul class="build-checks list-unstyled" id="build-needed"></ul>
+            <h3 class="build-subtitle">Nice to have</h3>
+            <ul class="build-checks list-unstyled" id="build-nice"></ul>
+            <form class="build-add" id="build-add-form">
+                <label class="visually-hidden" for="build-add-text">Something the build needs</label>
+                <input class="form-control" id="build-add-text" maxlength="300" placeholder="For example: the arm lifts a can" autocomplete="off">
+                <label class="visually-hidden" for="build-add-needed">Needed or nice to have</label>
+                <select class="form-select" id="build-add-needed">
+                    <option value="needed">Needed</option>
+                    <option value="nice">Nice to have</option>
+                </select>
+                <button type="submit" class="btn btn-light">Add</button>
+            </form>
+        </section>
+
+        <section class="build-panel" aria-labelledby="build-parts-title">
+            <h2 class="build-panel-title" id="build-parts-title">Parts and links</h2>
+            <ul class="build-parts list-unstyled" id="build-parts"></ul>
+            <p class="build-hint">From the script's <code>// Part:</code> and <code>// Link:</code> lines.</p>
+        </section>
+
+        <section class="build-panel" aria-labelledby="build-log-title">
+            <div class="build-panel-head">
+                <h2 class="build-panel-title" id="build-log-title">Build log</h2>
+                <button type="button" class="btn btn-light" id="build-log-note"><i class="bi bi-pencil-square" aria-hidden="true"></i> Add a note</button>
+            </div>
+            <div class="build-log" id="build-log"></div>
+            <a class="build-log-open" id="build-log-open" href="/storyboards/{{ storyboard_id }}/documents" hidden>Open the build log</a>
+        </section>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.4.16/dist/purify.min.js"></script>
+<script src="{{ url_for('static', path='/js/build.js') }}?v={{ app_version }}"></script>
+{% endblock %}

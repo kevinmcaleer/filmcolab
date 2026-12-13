@@ -102,6 +102,8 @@ class StepListResponse(BaseModel):
     findings_open: int = 0  # review notes and fact checks still to deal with (issue #457)
     publish_held: bool = False  # the impact score says revise and nobody has let it through
     requirements_missing: int = 0  # required mentions missing from a written pack document (issue #458)
+    build_stage: bool = False  # the project has the optional Build stage (issue #460)
+    build_needed_left: int = 0  # things the video needs from the build, not done yet
     notes_open: int = 0  # quick notes for the script not yet placed or ticked (issue #456)
     stage_dues: Dict[str, str] = {}  # each stage's due date, ISO (issue #459)
     late_stage: Optional[str] = None  # the project's own stage, when its due date has passed

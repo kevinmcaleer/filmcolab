@@ -24,7 +24,7 @@ def share(db, project_id, user, role):
 
 class TestStages:
     def test_eight_stages_in_order(self):
-        assert STAGES == ("develop", "script", "storyboard", "rehearse", "shoot", "edit", "publish", "learn")
+        assert STAGES == ("develop", "script", "storyboard", "build", "rehearse", "shoot", "edit", "publish", "learn")
 
     def test_new_project_starts_in_script_and_is_logged(self, client, auth_headers):
         project = create(client, auth_headers)

@@ -3118,3 +3118,25 @@ Ideas that are not projects yet, in place of the vault's `Ideas/` notes.
   "2 notes" beside Script in the stage bar.
 - **API**: `GET/POST /api/storyboards/{id}/quick-notes`,
   `PUT/DELETE .../quick-notes/{note_id}`, `POST .../quick-notes/{note_id}/place`.
+
+## Build stage (issue #460, epic #464)
+
+- **Optional stage** `build`, between Storyboard and Rehearse, in
+  `ProjectStage`, the default template, the schedule (7 days before
+  publishing) and every stage list in the JS. A project has it when
+  `storyboards.build_stage` says so, or when that is NULL and its format is
+  `build` (`services/build_stage.py`, `Storyboard.has_build_stage`). The Edit
+  project dialog has the choice (By format, On, Off).
+- **Projects without it look as before**: their Build steps are dropped from
+  the steps list, the tile's step count and the due dates; the stage bar and
+  the board leave the Build segment and column out (the board shows the
+  column only when some project has the stage or is in it).
+- **Steps**: electronics, print, code, wire up, test, with `page: build`.
+  A project that has the stage but no Build steps (made before it existed)
+  gets them before Rehearse when its steps are next read.
+- **Build page** `/storyboards/{id}/build` (`build.html`, `build.js`): the
+  Build steps to tick, what the video needs against nice to have
+  (`build_items`, `GET/POST/PUT/DELETE /api/storyboards/{id}/build...`),
+  parts and links from the script (#327) and the Build log document, with
+  *Add a note* opening the quick note dialog (#456) set to the Build log.
+  Things needed and not done show as "2 needed" beside Build.

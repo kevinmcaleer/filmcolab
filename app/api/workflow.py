@@ -14,6 +14,7 @@ from app.api.workflow_schemas import (
     StepListResponse, StepResponse, StepUpdate, TemplateResponse, TemplateUpdate,
 )
 from app.models import ProjectStep, ScheduleTemplate, User, WorkflowTemplate, get_db
+from app.services import build_stage as build
 from app.services import publish_pack
 from app.services import quick_notes
 from app.services import schedule
@@ -72,6 +73,9 @@ def step_list(storyboard, db: Session, include_hidden: bool = False) -> dict:
     steps = wf.ensure_project_steps(storyboard, db)
     wf.check_auto_steps(storyboard, steps, db)
     db.commit()
+    steps = build.ensure_build_steps(storyboard, steps, db)
+    has_build = build.has_build_stage(storyboard)
+    steps = build.without_build(steps, has_build)
     shown = steps if include_hidden else wf.visible_steps(steps)
     return {
         "steps": [StepResponse.model_validate(step) for step in shown],
@@ -83,6 +87,8 @@ def step_list(storyboard, db: Session, include_hidden: bool = False) -> dict:
         "publish_held": checks.publish_held(db, storyboard.id),
         "requirements_missing": publish_pack.requirements_missing(db, storyboard),
         "notes_open": quick_notes.open_script_notes(db, storyboard.id),
+        "build_stage": has_build,
+        "build_needed_left": build.needed_left(db, storyboard.id) if has_build else 0,
         **stage_schedule(storyboard, db),
     }
 

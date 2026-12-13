@@ -221,6 +221,12 @@ async def shoot(request: Request, storyboard_id: int):
     return templates.TemplateResponse(request, "shoot.html", {"user": None, "storyboard_id": storyboard_id, "stage_page": "shoot"})
 
 
+@router.get("/storyboards/{storyboard_id}/build", response_class=HTMLResponse)
+async def build_page(request: Request, storyboard_id: int):
+    """The Build stage (issue #460): build steps, what the video needs against nice to have, parts and the build log."""
+    return templates.TemplateResponse(request, "build.html", {"user": None, "storyboard_id": storyboard_id, "stage_page": "build"})
+
+
 @router.get("/storyboards/{storyboard_id}/workflow", response_class=HTMLResponse)
 async def workflow_map(request: Request, storyboard_id: int):
     """One project's workflow map: every step, by stage, with who did it and what it produced."""

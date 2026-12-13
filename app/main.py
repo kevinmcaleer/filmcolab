@@ -45,6 +45,7 @@ from app.api.obsidian_import import router as obsidian_import_router
 from app.api.script_checks import router as script_checks_router
 from app.api.publish_pack import router as publish_pack_router
 from app.api.quick_notes import router as quick_notes_router
+from app.api.build_stage import router as build_stage_router
 from app.api.schedule import feed_router as calendar_feed_router
 from app.api.schedule import router as schedule_router
 from app.mcp_server.http import mcp_endpoint
@@ -150,6 +151,7 @@ app.include_router(obsidian_import_router, prefix="/api")
 app.include_router(script_checks_router, prefix="/api")
 app.include_router(publish_pack_router, prefix="/api")
 app.include_router(quick_notes_router, prefix="/api")
+app.include_router(build_stage_router, prefix="/api")
 app.include_router(schedule_router, prefix="/api")
 app.include_router(calendar_feed_router)
 

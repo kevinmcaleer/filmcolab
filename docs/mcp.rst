@@ -301,6 +301,16 @@ The same thing is ``POST /api/import/obsidian`` with ``what`` (ideas or
 production), ``files`` (each ``{path, text}`` for a note or ``{path, data}``
 with base64 for a picture), ``on_existing`` and ``dry_run``.
 
+The Build stage
+~~~~~~~~~~~~~~~
+
+Build videos get a **Build** stage between Storyboard and Rehearse (issue
+#460); any other project can turn it on, or a build video off, under Edit
+project. Its page lists the build steps (electronics, print, code, wire up,
+test, editable in the workflow steps like any other), what the video needs
+set against what would be nice to have, the parts and links from the script,
+and the Build log. ``set_stage`` accepts ``build``.
+
 Quick notes while you build and film
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

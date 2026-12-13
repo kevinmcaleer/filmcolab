@@ -6,7 +6,7 @@ from typing import Literal, Optional, List, get_args
 from pydantic import BaseModel, Field, field_validator
 
 # The workflow stages, in order (issue #197; #161 lists the first six)
-ProjectStage = Literal["develop", "script", "storyboard", "rehearse", "shoot", "edit", "publish", "learn"]
+ProjectStage = Literal["develop", "script", "storyboard", "build", "rehearse", "shoot", "edit", "publish", "learn"]
 STAGES = get_args(ProjectStage)
 
 VideoFormat = Literal["tutorial", "review", "build", "explainer", "walkthrough", "showcase", "other"]
@@ -17,7 +17,7 @@ TAG_LENGTH = 40
 
 # The fields that describe what kind of video a project is (issue #196)
 VIDEO_ATTRIBUTES = ("video_format", "series", "tags", "target_seconds", "hook_style", "target_publish_date",
-                    "writing_style")
+                    "writing_style", "build_stage")
 
 
 def clean_tags(tags: Optional[List[str]]) -> Optional[List[str]]:
@@ -45,6 +45,8 @@ class VideoAttributes(BaseModel):
     target_publish_date: Optional[date] = None
     # Film or YouTube words and menus in the editor (issue #325); null uses the owner's default
     writing_style: Optional[Literal["film", "youtube"]] = None
+    # The optional Build stage (issue #460); null follows the format (on for build videos)
+    build_stage: Optional[bool] = None
 
     @field_validator("series", "hook_style", mode="before")
     @classmethod
@@ -162,6 +164,8 @@ class StoryboardResponse(StoryboardBase):
     embargo_note: Optional[str] = None
     stage_due: Optional[date] = None
     stage_late: bool = False
+    # Whether the project has the Build stage, by its choice or its format (issue #460)
+    has_build_stage: bool = False
 
     class Config:
         from_attributes = True

@@ -56,6 +56,18 @@ describe('stage bar (issue 331)', () => {
         assert.equal(window.stageCount('script', { notes_open: 3 }), '3 notes');
     });
 
+    test('shows Build only on projects that have it (issue 460)', async () => {
+        const { window, doc } = await loadBar();
+        assert.equal(stage(doc, 'build'), null);
+        const bar = doc.querySelector('.stage-bar');
+        const list = { steps: defaultSteps(), done: 0, total: 8, shots_total: 0, build_stage: true, build_needed_left: 2 };
+        window.renderStageBar(bar, list);
+        const links = [...doc.querySelectorAll('.stage-bar-stage a')].map(a => a.dataset.stage);
+        assert.deepEqual(links.slice(0, 4), ['script', 'storyboard', 'build', 'rehearse']);
+        assert.equal(stage(doc, 'build').getAttribute('href'), '/storyboards/7/build');
+        assert.equal(stage(doc, 'build').querySelector('.stage-bar-count').textContent, '2 needed');
+    });
+
     test('names each stage due date and marks the late one (issue 459)', async () => {
         const { window, doc } = await loadBar();
         const bar = doc.querySelector('.stage-bar');

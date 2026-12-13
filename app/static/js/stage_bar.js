@@ -6,20 +6,21 @@
 // read-through, filming, the Final Cut Pro export, a linked video) move it on.
 
 // The stages in the bar. Develop is agent work before the script, so it stays on the map.
+// Build (issue #460) is only there on projects that have it.
 const STAGE_BAR_STAGES = [
-    ['script', 'Script'], ['storyboard', 'Storyboard'], ['rehearse', 'Rehearse'],
+    ['script', 'Script'], ['storyboard', 'Storyboard'], ['build', 'Build'], ['rehearse', 'Rehearse'],
     ['shoot', 'Shoot'], ['edit', 'Edit'], ['publish', 'Publish'], ['learn', 'Learn'],
 ];
 
 // Where each stage's work happens, under /storyboards/{id}
 const STAGE_BAR_PAGES = {
-    script: '#script', storyboard: '#storyboard', rehearse: '/teleprompter', shoot: '/shoot',
+    script: '#script', storyboard: '#storyboard', build: '/build', rehearse: '/teleprompter', shoot: '/shoot',
     edit: '/companion', publish: '#videos', learn: '#stats',
 };
 
 // Pages a step can name (workflow_steps.STEP_PAGES)
 const STEP_BAR_PAGES = {
-    project: '#script', teleprompter: '/teleprompter', shoot: '/shoot', companion: '/companion', videos: '#videos',
+    project: '#script', build: '/build', teleprompter: '/teleprompter', shoot: '/shoot', companion: '/companion', videos: '#videos',
 };
 
 // Pages with a primary button of their own: the next step is a light button there
@@ -73,6 +74,7 @@ function nextStepHref(bar, step) {
 function stageCount(stage, list) {
     if (stage === 'script' && list.findings_open) return `${list.findings_open} to check`;
     if (stage === 'script' && list.notes_open) return `${list.notes_open} ${list.notes_open === 1 ? 'note' : 'notes'}`;
+    if (stage === 'build' && list.build_needed_left) return `${list.build_needed_left} needed`;
     if (stage === 'publish' && list.publish_held) return 'Held';
     if (stage === 'publish' && list.requirements_missing) return `${list.requirements_missing} missing`;
     if (list.late_stage === stage) return 'Late';
@@ -121,9 +123,10 @@ function renderStageBar(bar, list) {
     const steps = list.steps || [];
     const next = nextStageBarStep(steps);
     const current = next ? next.stage : 'learn';
-    const currentIndex = STAGE_BAR_STAGES.findIndex(([key]) => key === current);
+    const shownStages = STAGE_BAR_STAGES.filter(([key]) => key !== 'build' || list.build_stage);
+    const currentIndex = shownStages.findIndex(([key]) => key === current);
     const page = bar.dataset.page;
-    const items = STAGE_BAR_STAGES.map(([key, label], index) => {
+    const items = shownStages.map(([key, label], index) => {
         const inStage = steps.filter(step => step.stage === key);
         const done = inStage.length > 0 ? inStage.every(stageBarFinished) : index < currentIndex;
         const count = stageCount(key, list);
@@ -182,7 +185,27 @@ function renderStageBar(bar, list) {
     }
     bar.hidden = false;
     markStageBarHere();
+    fitStageBar(bar);
+    // Measured again once the fonts are in: before, the words can be wider
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitStageBar(bar));
 }
+
+// When the stages don't fit beside the site's links (a Build stage on a wide
+// window), the bar folds them into the chip as on narrower windows (issue #460)
+function fitStageBar(bar) {
+    const row = bar.parentElement;
+    if (!row || window.innerWidth <= 1200) {
+        bar.classList.remove('compact');
+        return;
+    }
+    bar.classList.remove('compact');
+    if (bar.scrollWidth > bar.clientWidth + 1 || row.scrollWidth > row.clientWidth + 1) bar.classList.add('compact');
+}
+
+window.addEventListener('resize', () => {
+    const bar = document.getElementById('stage-bar');
+    if (bar && !bar.hidden) fitStageBar(bar);
+});
 
 // Read the steps again: after an export, on return from the teleprompter, when a shot is filmed
 async function refreshStageBar() {
