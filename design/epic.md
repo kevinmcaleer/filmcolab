@@ -2916,3 +2916,27 @@ filter. The notes panel shows an "Only me" box when the API has `onlyMe`
 (the members' cut page). The Edit page and cut page carry no client wording;
 "Share for review" stays one action in a cut's menu. The watch-through view is
 the cut page as it is (J/K/L, C); the script pane comes with #434.
+
+## Notes in the script (issue #27, epic #510)
+
+- The sheet's Notes tab edits the script's notes block: a `// Notes` line and
+  the `//` lines under it, up to the first line that is not a comment. A bare
+  `//` is a blank line in the tab. `js/script_props.js`: `scriptNotes(md)`
+  reads it, `withScriptNotes(md, notes)` rewrites it where it is, or adds it
+  at the end of the comments at the top of the script with a blank line on
+  each side (so it never joins `// Locations:`), and empty notes remove it.
+- `storyboard_detail.js`: `loadNotes` fills the tab from the editor (not while
+  you type in it, and not before `savedScript` has loaded: the tab is disabled
+  until then). `setScriptNotes` changes only the lines that differ with
+  `setRangeText(..., 'preserve')`, so the editor's caret and scroll stay put,
+  then fires `input` so the draft, highlight, storyboard and save follow as
+  for typing. Typing in the script, and a script from the server, refresh it.
+- The parsers already skip `//` lines, so notes make no card or time, and the
+  teleprompter skips them. `// Notes` has no colon, so the PDF's front matter
+  stops there and the notes never reach its title page.
+- `storyboards.notes` (the old Notes tab) is no longer written. The first time
+  an editor opens the tab, any text there moves into the script's notes and
+  the column is cleared with `PUT /api/storyboards/{id}` `{"notes": ""}`.
+- `GET /api/storyboards/{id}` returns `script_notes` (`app/services/
+  script_notes.py`); the edit companion lists it as project notes, or the old
+  `notes` while a project has none in its script.
