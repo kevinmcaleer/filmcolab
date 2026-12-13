@@ -583,6 +583,26 @@ function cueAttributes(cardId, line) {
     return ` data-card-id="${Number(cardId)}" data-line="${line}"`;
 }
 
+// "// Slide: What you need" (issue 449): the slide that is up from that line.
+// The prompter shows it as a quiet marker with the slide's title, never as words to read.
+const PROMPTER_SLIDE_CUE = /^\/\/\s*slide\s*:\s*(.+)$/i;
+
+function slideCueTitle(trimmed) {
+    return trimmed.match(PROMPTER_SLIDE_CUE)?.[1]?.trim() || null;
+}
+
+function slideMarkerHTML(title, inline = false) {
+    const tag = inline ? 'span' : 'div';
+    return `<${tag} class="prompter-slide${inline ? ' prompter-slide-inline' : ''}" aria-label="Slide: ${escapeHtml(title)}">`
+        + `<i class="bi bi-easel" aria-hidden="true"></i> ${escapeHtml(title)}</${tag}>`;
+}
+
+// A line of speech, or a slide marker that sits among the words
+function spokenSpanHTML(item, cardId) {
+    if (item.slide) return slideMarkerHTML(item.slide, true);
+    return `<span${cueAttributes(cardId, item.line)}>${escapeHtml(item.text)}</span>`;
+}
+
 // Extract dialogue from markdown content. With a cardId, each rendered line
 // remembers which line of that card's markdown it came from.
 function extractDialogueHTML(markdown, cardId = null) {
@@ -607,9 +627,7 @@ function extractDialogueHTML(markdown, cardId = null) {
             if (currentParenthetical && (names || directions)) {
                 html += `<div class="parenthetical">(${escapeHtml(currentParenthetical)})</div>`;
             }
-            const spans = dialogueLines.map(({ text, line }) =>
-                `<span${cueAttributes(cardId, line)}>${escapeHtml(text)}</span>`
-            );
+            const spans = dialogueLines.map(item => spokenSpanHTML(item, cardId));
             html += `<div class="dialogue-text">${spans.join(' ')}</div>`;
             html += `</div>`;
         }
@@ -626,6 +644,13 @@ function extractDialogueHTML(markdown, cardId = null) {
         // md2script rule), so the action after it reads as a direction
         if (!trimmed && directions && currentCharacter) {
             flushDialogue();
+            return;
+        }
+
+        const slide = trimmed.startsWith('//') ? slideCueTitle(trimmed) : null;
+        if (slide) {
+            if (currentCharacter) dialogueLines.push({ slide });
+            else html += slideMarkerHTML(slide);
             return;
         }
 
@@ -704,7 +729,7 @@ function extractNarrationHTML(markdown, cardId = null) {
     let paragraph = []; // {text, line}
     const flush = () => {
         if (paragraph.length) {
-            const spans = paragraph.map(({ text, line }) => `<span${cueAttributes(cardId, line)}>${escapeHtml(text)}</span>`);
+            const spans = paragraph.map(item => spokenSpanHTML(item, cardId));
             html += `<div class="dialogue-line"><div class="dialogue-text">${spans.join(' ')}</div></div>`;
         }
         paragraph = [];
@@ -712,7 +737,11 @@ function extractNarrationHTML(markdown, cardId = null) {
     const directions = showDirections();
     markdown.split('\n').forEach((line, lineIndex) => {
         const trimmed = line.trim();
-        if (!trimmed) {
+        const slide = trimmed.startsWith('//') ? slideCueTitle(trimmed) : null;
+        if (slide) {
+            if (paragraph.length) paragraph.push({ slide });
+            else html += slideMarkerHTML(slide);
+        } else if (!trimmed) {
             flush();
         } else if (!isDirectionLine(trimmed)) {
             paragraph.push({ text: trimmed, line: lineIndex });

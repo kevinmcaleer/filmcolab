@@ -4,7 +4,7 @@ A cut's timed transcript (issue #440): words with start and end times, made
 in the background from the cut's audio.
 
 Revision ID: b7e2c4a9d1f6
-Revises: a6d1f3b8c5e2
+Revises: f4c8a1d6e3b9
 Create Date: 2026-12-13 23:30:00.000000
 
 """
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'b7e2c4a9d1f6'
-down_revision: Union[str, None] = 'a6d1f3b8c5e2'
+down_revision: Union[str, None] = 'f4c8a1d6e3b9'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

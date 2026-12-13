@@ -197,7 +197,7 @@ shot's card and on the shoot list, and goes to Final Cut Pro as a keyword on
 the clip and a "Kind:" line in its note.
 
 Inside a talking-head shot, ``// B-roll: servo close-up`` and ``// On screen:
-Parts list`` are one-line cues: they stay with the shot, show on the shoot list
+Parts list`` are one-line cues (so is ``// Slide:``, see `Slide cues`_): they stay with the shot, show on the shoot list
 and in the clip's note in Final Cut, and are left out of the teleprompter and
 the timing like other ``//`` lines.
 
@@ -237,6 +237,99 @@ them, and **Merge with** in a character's editor joins two names for one
 person, such as BOB and ROBERT, with every shot either was in. Deleting a name
 found in capitals stops it being found again; an ``@`` line brings it back.
 
+Breakdown
+---------
+
+**Breakdown** is the first choice on the Lists tab. It reads the script in
+your browser and lists the things it names, without sending the script
+anywhere and without an AI model:
+
+* In the YouTube writing style the groups are **Parts**, **Tools** and
+  **Software and files**. In the Film style they are **Props**, **Wardrobe**,
+  **Vehicles**, **Animals** and **Set**.
+* Each thing shows the shots that name it, and whether it is only said aloud
+  or only in a screen recording.
+* **Add** writes a line of the thing's kind, such as ``// Part:``, ``// Tool:``
+  or ``// Wardrobe:``, into each of those shots, so the lists fill up. **Add all** does a whole group. Undo takes the
+  lines out, as does **Take out of the script** in the thing's menu.
+* **Dismiss** (the cross) removes a suggestion for good; **Show dismissed**
+  brings one back.
+* The ``...`` menu renames a thing (give it the name of another to merge the
+  two) or moves it to another group.
+* **Add by hand** is for something the scan missed.
+
+The list is a set of suggestions: it finds most things a script names and a
+few that are not things at all, so read it through. It is scanned again each
+time the script is saved. The rules are in ``app/static/js/breakdown.js``.
+
+Tagging words in the script
+---------------------------
+
+The scan misses things and you know better, so any words in the script can be
+tagged by hand:
+
+* Select the words and press **Tag as** under the selection, or press
+  **Alt+T**. With nothing selected, Alt+T tags the word the cursor is in.
+* Pick a kind with a click or its number. The YouTube style offers Part, Tool,
+  Software or file and Prop; the Film style offers Prop, Wardrobe, Vehicle,
+  Animal and Set piece.
+* The tag is a line in the shot, such as ``// Tool: soldering iron`` or
+  ``// Wardrobe: red raincoat``. You can type these lines yourself. Because
+  they are part of the script they follow undo, versions and export.
+* Everywhere the script says a tagged name it is tinted in the colour of its
+  kind, plurals included. The **Tags** button in the status line hides and
+  shows the tints, and a legend beside it names the kinds in use.
+* Alt+T on a tinted name offers the other kinds, and **Remove the tag**.
+
+Tagged things show in Breakdown as "In the script", and fill **What each scene
+needs**, **Everything to bring** and the shoot list's **What to bring**, each
+under its own kind. The rules are in ``app/static/js/script_tags.js``.
+
+Your own categories
+~~~~~~~~~~~~~~~~~~~
+
+Each writing style starts with its own categories: parts, tools, software and
+props for YouTube; props, wardrobe, vehicles, animals and set pieces for film.
+A project can change that set:
+
+* **New category** at the end of the Tag as menu asks for a name and one of
+  eight colours, then tags the selected words with it. Its lines start with
+  its name, such as ``// Camera gear: overhead rig``. A project has up to
+  twelve of its own. A name is up to 24 letters, numbers and spaces, and
+  cannot be a word the script already reads, such as Props, Note or B-roll.
+* **Categories**, beside the legend, lists every category with how many things
+  it tags and a switch. Switch off the ones you do not use and they leave the
+  Tag as menu and stop being suggested in Breakdown; anything already tagged
+  with them stays tinted and on the lists. Switch on one from the other
+  writing style, such as Wardrobe in a YouTube project.
+* The pencil beside one of your own renames or recolours it, or deletes it.
+  Renaming rewrites its lines in the script, as one change Undo takes back.
+  Deleting leaves its lines in the script as plain comments.
+* Your own categories have a group in Breakdown and a heading in **What each
+  scene needs** and **Everything to bring**, and a column or a kind in their
+  CSV files.
+
+When you change a project's writing style, FilmColab offers to move its props
+to parts (to YouTube) or its parts to props (to film). It is an offer: choose
+Cancel and they stay as they are.
+
+What each scene needs
+---------------------
+
+Two lists on the Lists tab are read from the ``@NAME`` cues and the tag lines
+of the script (``// Part:``, ``// Prop:``, ``// Tool:`` and the rest), whether
+you typed them, tagged them or added them from Breakdown:
+
+* **What each scene needs** (sections, in the YouTube style) is a breakdown
+  sheet: one block for each scene with who speaks in it and what it needs of
+  each kind, in script order.
+* **Everything to bring** lists each thing once, by kind, with how many and the
+  shots that need it, and a box to tick as you pack.
+
+Both download as CSV. The **shoot list** shows **What to bring** above the
+shots: the parts and props of the shots still to film. A thing drops off the
+list once every shot that needs it is filmed.
+
 Props
 -----
 
@@ -272,8 +365,8 @@ locations) and four built from the script for filming on your own:
   the line it covers.
 * **Screen recordings**: ``! SCREEN RECORDING`` shots, named by their ``##``
   title, such as ``## Thonny``.
-* **Graphics and on-screen text**: ``// On screen:`` cues and shots that name a
-  graphic, title card or lower third.
+* **Graphics and on-screen text**: ``// On screen:`` and ``// Slide:`` cues
+  and shots that name a graphic, title card or lower third.
 * **Parts and links**: ``// Part: BME280 sensor - https://…`` and ``// Link:``
   lines, and links written as ``[Raspberry Pi Pico W](https://…)``. **Copy for
   the description** copies them as plain text, ready to paste under a video.
@@ -307,6 +400,16 @@ appear once an AI agent works on the project.
 **Steps** on the workflow board changes the steps new projects start with:
 rename, reorder, add or remove steps in each stage, or go back to the default.
 Projects you already have keep their steps.
+
+Shot colours
+~~~~~~~~~~~~
+
+Give a shot card a soft background colour to group shots by eye: the shots
+that need the drone, say, or the ones still to rewrite. Pick one of eight
+pastels (Rose, Peach, Lemon, Mint, Aqua, Sky, Lavender, Sand) under
+**Colour** in the shot's "..." menu or in **Edit shot**; **No colour** takes it
+off. The colour belongs to the card, not the script, so it stays when you edit
+the shot's words. Everyone on the project sees it, in light and dark.
 
 Shot status and the shoot list
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -555,6 +658,22 @@ without an internet connection:
 
 To use the hosted md2script converter instead, set ``MD2SCRIPT_URL`` (see
 :doc:`deployment`).
+
+The PDF tab has two layouts, chosen at the top of the tab:
+
+- **Screenplay** is the layout above.
+- **Two-column** puts what is seen beside what is said, the way YouTube and
+  commercial scripts are often read. Each shot is a row: the shot kind, its
+  title, the action and any ``// B-roll:`` and ``// On screen:`` cues on the
+  left, the spoken lines on the right, and down the side the shot number,
+  when it starts and how long it runs at your reading speed. A script with no
+  ``@NAME`` cues is read as the presenter's words, so its text goes on the
+  right.
+
+A project in the YouTube writing style opens in Two-column and a screenplay in
+Screenplay. A layout you choose is remembered for that project on this device,
+and Download saves the layout on show. Two-column is always made inside the
+app, also when ``MD2SCRIPT_URL`` is set.
 
 Agents and API Tokens
 ~~~~~~~~~~~~~~~~~~~~~
@@ -1138,3 +1257,170 @@ square for Android's shaped icons), drawn from ``logo.svg``.
 
 The phone teleprompter display and the Final Cut Pro panel are unchanged and
 still open from their own links.
+
+Slides
+------
+
+A project can have one deck of slides, kept beside its script (epic #451).
+Open it from **Slides** in the project's tools menu, or from the Slides stage
+in the top bar.
+
+.. image:: _static/slides/slides-view.png
+   :alt: The Slides view: slide markdown on the left, a preview of each slide on the right
+   :width: 640
+
+The deck is written as slide markdown, the format the ``pykeynote`` library
+reads and writes, so a deck made in FilmColab opens in Keynote and one exported
+from Keynote can be pasted in:
+
+.. code-block:: markdown
+
+   <!-- transition: wipe 0.75s -->
+   # Build a robot arm
+   ## For under £50
+
+   ---
+
+   <!-- build: body, fade and move, by bullet -->
+   # What you need
+
+   - A Raspberry Pi Pico
+     - or a Pico W
+   - Four servos
+
+   ![The arm](https://example.com/arm.jpg)
+
+   ???
+   Hold up each part as you name it.
+
+- A line of ``---`` starts a new slide.
+- ``#`` is the slide's title; a ``##`` straight after it is the subtitle.
+- ``-`` is a bullet; two spaces before it indent it a level.
+- ``![alt](address)`` is a picture; a ``.mp4`` or ``.mov`` is a video.
+- Pipe tables become Keynote tables.
+- Everything after ``???`` is presenter notes.
+- Settings go in HTML comments: ``layout``, ``transition``, ``build`` and
+  ``skipped``, as pykeynote's README describes.
+
+The preview beside the markdown is simple, not pixel exact: it shows each
+slide's text, pictures, settings and notes, and marks the slide the cursor is
+in. Press a slide to put the cursor on it. The deck saves a second after you
+stop typing, exactly as typed. **History** keeps the deck as it was before
+each stretch of editing (the newest 50), and **Put back** restores one; the
+deck it replaces is kept too. Viewers can read the slides but not change them.
+
+Slides from the script
+~~~~~~~~~~~~~~~~~~~~~~
+
+**From the script** (or **Make slides from the script** on an empty deck)
+makes a first deck with no AI: a title slide from the project's title and the
+first line of its description, then a slide for each ``###`` section with
+bullets from the section's ``// On screen:`` cues and its list lines
+(``- A Pico``, ``1. Print the parts``). B-roll cues and notes are left out.
+
+Each slide made this way starts with a comment that links it to its section,
+such as ``<!-- section: what-you-need d0b2775b -->``; Keynote never sees it.
+Run it again after adding sections to the script and only the new sections
+get slides, each after the slide of the section before it. Slides already in
+the deck, and slides you wrote yourself, are never changed or duplicated. The
+deck before is kept in History.
+
+When a section changes in the script, its slide shows **Script changed**.
+**Review** shows what the script would make now beside your slide:
+
+.. image:: _static/slides/script-changed.png
+   :alt: The Script changed dialog: the slide and the script's version, line by line
+   :width: 640
+
+**Use the script's version** replaces the slide's title and bullets and keeps
+its settings and notes; **Keep my slide** leaves it as it is and stops
+marking it. A slide whose section has gone from the script says **Not in the
+script now**; delete it or keep it.
+
+**Copy cue** under a slide copies ``// Slide: What you need``, to paste into
+the script where that slide comes up.
+
+Slide cues
+~~~~~~~~~~
+
+A ``// Slide: What you need`` line in a shot says that slide is up from that
+point. Type ``/`` and pick **Slide cue** to add one. Like other ``//`` cues it
+is never read out and doesn't change the timing, and because it is a line in
+the script it moves with the words around it when you edit.
+
+- **Teleprompter**: a small easel marker with the slide's title shows
+  where to change slide. It is never part of the words to read.
+- **Shoot list**: each group lists the slides it shows, and each shot shows
+  its slide cue with the other cues.
+- **Final Cut companion**: under the scene's heading, "Slide up" names the
+  slide that is up at the current shot. A cue on the scene counts from its
+  first shot, and a slide stays up until the next cue.
+- **Graphics list** and the clip's note in Final Cut name the slide as
+  "Slide: What you need".
+
+.. image:: _static/slides/slide-cues.png
+   :alt: The teleprompter with a slide marker between two lines of the script
+   :width: 640
+
+Downloading the slides
+~~~~~~~~~~~~~~~~~~~~~~
+
+**Download** on the Slides page makes a Keynote file on the server with
+``pykeynote``, so no Mac is needed: widescreen (16:9) or standard (4:3), in
+Keynote's Basic White theme. **Slides for Keynote** in the project's tools
+menu downloads the widescreen one. **Slide markdown (.md)** downloads the deck
+as typed. Titles, subtitles, bullets with their levels, tables, pictures,
+notes, transitions and builds written in the slide comments all go into the
+file. The first Keynote download ticks the **Make the slides** step.
+
+Pictures come only from the project:
+
+.. image:: _static/slides/shot-picture.png
+   :alt: The Shot picture menu listing a shot with its picture
+   :width: 640
+
+- **Shot picture** on the Slides page lists the shots that have a picture of
+  their own and puts one on the slide at the cursor, as
+  ``![Arm close up](shot:12)``. The preview shows it.
+- A link to a shot's picture copied from FilmColab works too, and so do
+  FilmColab's own files under ``/static/``.
+
+Any other picture (a web address, a file on your computer) is left out, and
+the download says which slide it was on, rather than failing the whole deck.
+
+.. note::
+
+   Opening the downloaded file in Keynote, with its builds and transitions,
+   still needs checking by hand on a Mac (issue #448). pykeynote's own tests
+   open its files in Keynote 14.5.
+
+Slide styles
+~~~~~~~~~~~~
+
+A slide style gives every slide the same transition and builds when the deck
+is downloaded for Keynote, so they are set once instead of on every slide.
+Pick the project's style with **Style** at the top of the Slides page; the
+button beside it opens **Slide styles**.
+
+.. image:: _static/slides/style-form.png
+   :alt: The style form: a transition, then title, subtitle, body and picture builds
+   :width: 640
+
+- A style has a transition (effect, duration, direction) and builds for the
+  title, the subtitle, the body (all at once or by bullet) and pictures, each
+  with Keynote's Build Order settings: start (on click, after previous, with
+  previous), delay, duration and direction. Direction is only offered for
+  effects that move.
+- FilmColab ships **Wipe and fade** (a 0.75s wipe; the title wipes in from the
+  left, the subtitle after it, the body fades and moves in bullet by bullet,
+  pictures dissolve in after) and **No builds**. **Copy** one to make your own.
+- **Make default** sets the style a project uses until it picks one. With no
+  default, projects use Wipe and fade.
+- A slide that sets its own transition keeps it, and a slide with any
+  ``<!-- build: ... -->`` comment keeps its builds and gets none from the style.
+- Deleting a style puts the projects that used it back on your default.
+
+The Slides stage sits between Storyboard and Rehearse, and shows only in
+projects with a **Make the slides** step. Tutorials and explainers get that
+step from the start; any other project gets it when its slides are first
+saved. A project without slides shows nothing extra.

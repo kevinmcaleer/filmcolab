@@ -2951,6 +2951,388 @@ until there is an export or a cut, then the upload. `GET
 resolution). `/storyboards/{id}/cuts` redirects (301) to the Edit page; the
 Cuts item left the project's tools menu, and a cut's page links back with
 "Edit".
+## Shot colours (issue #22, epic #510)
+
+- `cards.colour` (nullable string): `rose`, `peach`, `lemon`, `mint`, `aqua`,
+  `sky`, `lavender` or `sand` (`SHOT_COLOURS` in `card_schemas.py`; the API
+  refuses anything else with 422). NULL is no colour. Set it with
+  `PUT /api/storyboards/{id}/cards/{card_id}` `{"colour": "mint"}`; null clears
+  it. The hierarchy, card responses and the live `card_updated` message carry
+  it. It is the card's own, like its picture: not in the script, and kept when
+  the script saves because the card keeps its id.
+- Tokens `shot-<name>` (light pastels, dark muted tints). `.shot-colour-<name>`
+  sets `--shot-colour`; a shot card with one takes it as its background.
+- `storyboard_detail.js`: `SHOT_COLOURS`, `shotColourClass`,
+  `shotColourSwatchesHTML(current, action)` (No colour then the eight, the
+  current one `aria-pressed`). The shot card's "..." menu has a Colour row that
+  calls `setShotColour`; Edit shot has a Colour field (`#card-colour-field`,
+  hidden for scenes) that keeps the pick in `#card-colour` and sends it with
+  the picture in one PUT, only when it changed.
+- Gallery: "Shot colour swatches" and a coloured card in "Scene marker and
+  shot cards".
+
+## Project documents (issue #454, epic #464)
+
+A video's notes beside its script: the brief, talking points, research,
+outline, hook, thumbnail ideas, script review, fact check, impact score, shot
+list, graphics, build log, script notes, blog post, YouTube description,
+social posts and newsletter, plus any number of plain notes. They replace the
+numbered notes of an Obsidian production folder, so the pipeline that wrote
+into the vault can write into the project.
+
+- **Kinds** live in `app/services/document_kinds.py`: key, label, the number the
+  note has in the vault (`07 Brief`, `12 Fact Check`), and the group the list
+  shows it under (Develop, Script, Production, Publish, Notes). A project has
+  one document of each kind and any number of notes; the list keeps the
+  pipeline order. The script is not a document.
+- **Storage**: `project_documents` (markdown, title, status draft or done, who
+  last wrote it and whether that was a person, their assistant over an API
+  token or MCP, or an agent) and `project_document_versions`.
+- **Versions** (`app/services/project_documents.py`): before a save changes the
+  text, the old text is kept as a version when someone else wrote it or the
+  last version is over five minutes old, like the script (#300). So an agent's
+  rerun never replaces a person's edit without a way back. The newest 50 are kept.
+- **API** under `/api/storyboards/{id}/documents`: list (with a one line
+  summary of each, from the first line of text that isn't a heading, embed or
+  table), create, read, update, delete, versions and restore.
+  `GET/PUT .../documents/kind/{kind}` reads or writes the document of a kind,
+  making it if needed: the call a pipeline step makes.
+- **Page** `/storyboards/{id}/documents` (`project_documents.html`,
+  `project_documents.js`, `documents.css`), opened from Documents in the
+  project's "..." menu. The list on the left by group with New document; with
+  nothing open, every document as a card with its summary, status and who
+  wrote it last; a document opens with Write (saves as you type) and Read
+  (rendered, front matter and Obsidian embeds left out), Done, History (diff
+  against now, restore), Copy as markdown and Delete. Viewers read only.
+
+## Creative direction and the decision log (issue #455, epic #464)
+
+The single source of truth for a video's locked creative decisions, which
+every agent and assistant reads first (in the vault it was the
+`00 Creative Direction` note).
+
+- **Fields** (`creative_directions`, one per project): working title, A/B
+  title, title shortlist, pillar, audience, tone, mention limits, hook,
+  thumbnail concept and notes. `locked` names the fields only a person can change.
+- **Rules** (`app/services/creative_direction.py`, `change_direction`): only a
+  person (not an API token) locks or unlocks. An assistant or agent may fill in
+  or change unlocked fields and may send a locked field unchanged, but
+  changing one is refused with 409. Locking a field, unlocking it and choosing
+  a hook or thumbnail each add a decision log row by themselves.
+- **Decision log** (`creative_decisions`): what, why, who (username, API token
+  name or agent) and whether a person or assistant. Assistants add rows; only
+  people remove them.
+- **Channel profile** (`channel_profiles`, one per user, on the Profile page):
+  voice, pillars, audiences, notes. Empty project fields show it as a
+  placeholder, and `agent_context()` fills pillar, audience and tone from it.
+- **Agents** read `GET /api/storyboards/{id}/direction/context` (the direction
+  first, then locked fields, channel profile, decision log and the rule to
+  honour locks). `GET .../direction.md` gives the vault-shaped note, used by
+  download (#462).
+- **Page**: Creative direction is the first item on the Documents page:
+  each field saves when you leave it, with a lock beside it, then the log and
+  an Add decision row. A locked working title shows on the workflow board tile
+  (`working_title` in the project list, `add_working_titles`).
+
+## MCP tools for documents and creative direction (issue #463, epic #464)
+
+So the Claude Code pipeline that wrote into the Obsidian vault writes into
+FilmColab. Tools on the MCP server (`app/mcp_server/server.py`), each a thin
+call to the REST API with the caller's token, so the web app's role checks
+apply and writes are credited to the token's name as "your assistant":
+
+- `get_creative_direction` (the agent context: direction first, locked
+  fields, channel profile, log), `update_creative_direction` (unlocked fields
+  only; a locked one comes back as the 409), `add_decision`.
+- `list_documents`, `read_document` (by kind or id), `write_document` (whole
+  document of a kind; with `finish_step`, the workflow step of the same key is
+  marked done and linked to `/storyboards/{id}/documents#doc-{n}`), `add_note`.
+- The server's instructions tell agents to read the creative direction first
+  and to keep stage outputs as documents, not files.
+- `docs/mcp.rst` maps each vault note to its kind and gives a pipeline prompt
+  that targets these tools. Ideas, findings and the impact verdict get their
+  own tools with their features (#453, #457).
+
+## Ideas bank (issue #453, epic #464)
+
+Ideas that are not projects yet, in place of the vault's `Ideas/` notes.
+
+- **Storage**: `ideas`, private to their owner: title, markdown text, status
+  (draft, open, in progress, done, dropped), rating 1 to 5, priority, rank,
+  starred, topics (JSON list), pillar, audience, difficulty, series, the date
+  it was had, the project it became (`storyboard_id`, SET NULL on delete) and
+  `source_key` for re-imports (#461).
+- **Views and sorting** (`app/services/ideas.py`): Best (rated 4 or more, not
+  done or dropped), Open (open or in progress), Drafts, Done (done or
+  dropped), All; sort by rating, priority, date or rank, starred first except
+  by date and rank. Filtering by topic, series and words happens in Python over
+  the owner's ideas: a few hundred rows, and topics are JSON.
+- **API**: `GET /api/ideas?view&sort&topic&series&q` (with counts per view and
+  the topics and series in use), `POST`, `GET/PUT/DELETE /api/ideas/{id}`,
+  `POST /api/ideas/{id}/start`, `GET /api/storyboards/{id}/idea`.
+- **Start a project** reuses `create_storyboard` (so the plan limit applies):
+  stage Develop, the idea's title, series and topics as tags, its first
+  paragraph as the description, its text as a note document "Idea", its pillar
+  and audience in the creative direction. The idea goes to in progress and
+  links to the project; a project reaching Learn or being archived marks it done.
+- **Page** `/ideas` (`ideas.html`, `ideas.js`, `ideas.css`): view buttons with
+  counts, find, topic, series and sort, a one line add, rows with star,
+  rating, priority, status, topics and the project; an idea opens in an
+  offcanvas panel where each field saves on change.
+- **Quick idea** (`quick_idea.js`, in `base.html`): the light bulb in the top
+  bar on every page opens a one line box; Enter saves a draft. The Ideas nav
+  link hides under 576px (reach Ideas from the box) and on the project page.
+- **MCP**: `list_ideas`, `add_idea`, `update_idea`, `start_project_from_idea`.
+
+## Publish pack (issue #458, epic #464)
+
+- **The pack** (`app/services/publish_pack.py`): blog post, YouTube
+  description, social posts and newsletter, in that order because each links
+  to the one before. They are project documents; the pack page
+  (`/storyboards/{id}/documents#publish`, `publish_pack.js`) shows each one's
+  state with Open or Write it.
+- **Required mentions**: `publish_requirements` rows (words or a link, the
+  kinds it must appear in, a note). Each is checked in each place as met,
+  missing or not written yet; matching ignores case, spacing, `https://`,
+  `www.` and a trailing slash. A miss in a written document counts:
+  `requirements_missing` on the steps list puts "2 missing" beside Publish.
+  Agents get them as `required_mentions` in `/direction/context`. When the
+  client brief (#421) lands, its required mentions should write these rows.
+- **Jekyll draft**: `GET /storyboards/{id}/blog-post.md` keeps the post's own
+  front matter and adds what it lacks: title (locked working title, else the
+  post's heading, else the project title), date (target publish date, else
+  today), tags, cover (the main video's YouTube thumbnail), `youtube`, and
+  `published: false`. File name `YYYY-MM-DD-slug.md`.
+- **MCP**: `get_publish_pack`, `add_required_mention`.
+
+## Script checks (issue #457, epic #464)
+
+- **Storage**: `script_findings` (review notes and fact checks: quote, finding,
+  severity or verdict, source, suggestion, status, pass) and `impact_scores`
+  (verdict, overall, dimensions; the newest counts).
+- **Placing** (`app/services/script_checks.py`, mirrored in `script_checks.js`
+  against the live editor text): the quote exactly, else its words in order
+  with spacing, case and markup between them ignored. Not found is
+  *unplaced* and listed apart, never dropped.
+- **Passes**: each post of a kind is a pass; the open findings of earlier
+  passes close as fixed (quote gone) or replaced (still there), recording the
+  script's saved time, so history shows what each script fixed.
+- **The hold**: while the newest score is Revise and not cleared, agent
+  (API token) writes to Publish steps (running or done) and to Publish
+  documents get 409; people are never held. Only a person clears it
+  (`POST .../impact/clear`); a later Ship lifts it.
+- **From notes**: `PUT .../documents/kind/fact_check` with a Claim table and
+  `.../kind/impact_score` with a VERDICT line also post findings and a score
+  (the editor's own saves don't), and so does the Obsidian import.
+- **UI**: a Checks tab on the script page (shown once there are findings, with
+  the open count), marks in the editor's highlight in severity colours
+  (`finding-mark` in `markedLineHtml`), Rewrite (selects the passage), Use the
+  suggestion, Fixed, Dismiss with a reason, Reopen; the impact score with its
+  dimensions and Let it through. Stage bar: "3 to check" beside Script, "Held"
+  beside Publish (`findings_open`, `publish_held` on the steps list).
+- **MCP**: `add_findings`, `list_findings`, `update_finding`, `set_impact_score`.
+
+## Import from Obsidian (issue #461, epic #464)
+
+- **Reading notes** (`app/services/obsidian_notes.py`, shared with the
+  download in #462): a small front matter reader for the shapes a vault uses
+  (`key: value`, `- item` lists, `[a, b]`, quoted values), keys in any case,
+  `[[links]]` unlinked, `![[Nav - X]]` embeds dropped. Status words with or
+  without emoji map to the five statuses; unknown words are reported.
+- **What a production note becomes** is decided by its name first, then its
+  number (`NUMBER_KINDS`), so a renamed or renumbered note still lands; the
+  creative direction note fills fields from its sections (Locked title,
+  Pillar & audience, Tone, Mention caps, Chosen options, Open items) and its
+  Decision Log table, whose columns are found by their headings.
+- **Transport**: the page reads the picked folder (`webkitdirectory`) and
+  posts JSON, notes as text and pictures as base64, to
+  `POST /api/import/obsidian` (`what`, `files`, `on_existing`, `dry_run`), at
+  most 3,000 files. JSON avoids multipart's 1,000 file limit. `.obsidian`,
+  `.trash` and `..` paths are dropped.
+- **Video folders**: a folder holding a numbered stage note is one video; a
+  pick with none is one video named after its top folder. A project of the
+  same name (owned, any case) is updated or skipped; otherwise one is created
+  with `create_storyboard` (plan limit applies, reported per video) in Script
+  when there is a script, else Develop, with the series and topics of its
+  notes. The script goes through `write_script`; documents through
+  `create_document` / `save_document(keep_version=True)`.
+- **Pictures** shown with `![[name.png]]` or `![](name.png)` are found by
+  file name anywhere in the pick, stored as `pictures/<project>/doc-<hex>.jpg`
+  and written `fc-picture:<key>`; a document's detail carries `pictures`
+  (key to signed link) and Read swaps them in. Deleting a document does not
+  delete its pictures yet.
+- **Ideas** keep `source_key = obsidian:<path>`; an import matches on it, then
+  on the title of an idea with no key (one typed in by hand). An idea that is
+  already a project keeps its status.
+
+## Content calendar (issue #459, epic #464)
+
+- **Page** `/calendar` (`calendar.html`, `calendar.js`), linked from the
+  workflow board: projects on their target publish date by month (Monday
+  first) or as a list (remembered in `localStorage` `filmcolab.calendar`),
+  embargoes on the day they lift, ideas pencilled in, and each slot of the
+  cadence (default a fortnight, counted in Mondays from today) with no video.
+- **Schedule template** (`schedule_templates`, one per user, made with the
+  defaults when first asked for): days before publishing each stage is due,
+  default develop 12, script 9, storyboard 8, rehearse 7, shoot 6, edit 3.
+  Due dates are worked out from the publish date unless they were fixed:
+  when the publish date changes the page asks whether they move too; keeping
+  them stores them in `storyboards.stage_dues`. A collaborator's project uses
+  its owner's template.
+- **Late**: the project's own stage when its due date has passed. The board
+  tile says "Script was due …", the stage bar says Late beside it and names
+  each stage's due date on hover. Steps list carries `stage_dues` and
+  `late_stage`; the projects list `stage_due` and `stage_late`.
+- **Embargo**: `embargo_until` (a time) and `embargo_note`.
+- **Pencilling in**: `ideas.planned_date`, set from an empty slot without
+  making a project; an idea that became a project drops off.
+- **Feed**: `GET /calendar/{token}.ics` (no sign-in, the token is the
+  secret; `POST /api/calendar/feed/reset` changes it) lists publish dates,
+  embargoes, stage due dates of the user's own projects, and pencilled ideas.
+- **API** (`app/api/schedule.py`): `GET /api/calendar?start&end`,
+  `GET/PUT/DELETE /api/schedule-template`,
+  `GET/PUT /api/storyboards/{id}/schedule`, `GET /api/calendar/feed`.
+## Slides in a project (issue #445, epic #451)
+
+- One deck per project in `slide_decks` (`app/models/slide_deck.py`): slide
+  markdown in the format `pykeynote` reads, stored exactly as typed. Saves go
+  through `services/slide_decks.save_slides`, which keeps versions in
+  `slide_deck_versions` with the script's rules (#300): the deck before each
+  stretch of editing (5-minute gap), newest 50, always on a restore.
+- API (`app/api/slides.py`): `GET/PUT /api/storyboards/{id}/slides`,
+  `GET .../slides/versions`, `GET .../slides/versions/{v}`,
+  `POST .../slides/versions/{v}/restore`. Reading needs access; writing needs
+  owner or editor.
+- Page `/storyboards/{id}/slides` (`slides.html`, `js/slides.js`,
+  `css/slides.css`): markdown left, preview right. `js/slides_markdown.js`
+  splits the markdown into slides the way pykeynote's `parse_markdown` does
+  (--- not in a code fence, comments as settings, `#`/`##`, bullets by two
+  spaces, images, pipe tables, `???` notes). The preview is HTML, sized from
+  the slide's width with container units, not pixel exact.
+- Workflow: Slides is a step stage (`StepStage` in `workflow_schemas.py`),
+  not a project stage, so the projects board keeps its columns. The step is
+  `make_slides` (`SLIDES_STEP`), placed after the storyboard steps by
+  `add_slides_step`. `ensure_project_steps` adds it for formats in
+  `SLIDE_FORMATS` (tutorial, explainer) or projects that already have a deck;
+  the first save adds it to projects whose steps were already copied. The
+  stage bar shows Slides only when a step has that stage.
+- Duplicate project (#404) and download all (#416) don't exist yet; when they
+  do, they should carry `slide_decks` too.
+
+## Download the slides as a Keynote file (issue #448, epic #451)
+
+- `pykeynote==0.5.0` (MIT, pure Python, needs `keynote-parser`) writes the
+  `.key` file: `services/keynote_export.build_keynote` runs `from_markdown`
+  in a temporary folder and returns the bytes, the slide count and the
+  pictures left out. The endpoint runs it with `asyncio.to_thread`.
+- Pictures: `gather_pictures` rewrites each image line (not in notes or code)
+  to a file saved in the temporary folder. `project_pictures` is the only
+  source: `shot:<card id>` (that card's `picture_key`, in this project), a
+  signed `/api/pictures/pictures/<this project>/...` link, or a file under
+  `/static/`. Nothing is fetched from the web, so the server can't be pointed
+  at other hosts. A picture it can't find is dropped and reported as
+  `{slide, src, reason}` in the `X-Slides-Missing` header (JSON).
+- Endpoints: `GET /api/storyboards/{id}/slides/keynote?aspect=16:9|4:3` and
+  `GET .../slides/markdown`. Anyone who can read the project can download.
+  A deck pykeynote can't build (no slides, a layout without the text it is
+  given) is a 422 with a sentence to show.
+- A Keynote download adds `ExportHistory(export_type="keynote")` and fires the
+  `slides_exported` auto event, which completes `make_slides`.
+- `GET/PUT .../slides` return `pictures`: `shot:<id>` to a signed link, for
+  the preview. The Slides page's **Shot picture** menu lists shots with a
+  picture (from `GET .../cards`) and inserts `![title](shot:<id>)`.
+- `js/slides_download.js` does the downloads for the Slides page and the
+  project's tools menu (**Slides for Keynote**).
+
+## Slide styles (issue #447, epic #451)
+
+- `services/slide_styles.py`. A style is a dict: `transition` and
+  `title_build`, `subtitle_build`, `body_build` (with `delivery`),
+  `image_build`, each null or pykeynote arguments. Refs name styles:
+  `builtin:<key>` (`BUILTIN_STYLES`: `wipe-and-fade`, Kev's look, and
+  `plain`) or `style:<id>` (`slide_styles` rows, one person's).
+- A deck's style: `slide_decks.style_ref`, else the project owner's
+  `users.default_slide_style`, else `builtin:wipe-and-fade` (`deck_style`).
+  A person may give a project a built-in, their own style or the owner's
+  (`usable_by`).
+- `build_keynote(..., style)` runs `apply_slide_style` after `from_markdown`
+  with pykeynote's `parse_markdown` of the same text: a slide with a
+  transition comment keeps it; a slide with any build comment keeps its
+  builds. Otherwise `deck.apply_style(slides=[i])` sets title, subtitle and
+  body builds, and each picture gets `image_build`. Directions are dropped
+  for effects that don't move.
+- API: `GET/POST /api/slide-styles`, `PUT/DELETE /api/slide-styles/{id}`,
+  `PUT /api/slide-styles/default`, `PUT /api/storyboards/{id}/slides/style`
+  (`{"ref": null}` goes back to the default). Deleting a style clears it from
+  decks and the default.
+- UI: `js/slide_styles.js` (Style picker on the Slides page, Slide styles
+  dialog with a list and a form built from `STYLE_GROUPS`). It starts on the
+  `slides:ready` event from `slides.js`.
+
+## Slides from the script (issue #446, epic #451)
+
+- `services/slides_from_script.py`, no AI. `script_sections(script, title,
+  description)`: a `title` section from the project, then one per `###`
+  heading with bullets from `// On screen:` cues (`CUE_COMMENT`, not B-roll)
+  and list lines. Keys are slugs of the heading, unique (`what-you-need-2`);
+  the hash is the first 8 hex of SHA-1 of the section's text with trailing
+  spaces trimmed.
+- A made slide starts `<!-- section: <key> <hash> -->`. pykeynote ignores
+  unknown comments. `merge_sections(deck, sections)` splits the deck into
+  blocks between `---` lines (not in code fences), keeping every block and
+  separator exactly as typed, and inserts a slide only for sections whose key
+  no block has: after the block of the nearest earlier section, else at the
+  end (the title slide goes first). Nothing is replaced, so running twice is a
+  no-op.
+- API: `GET /api/storyboards/{id}/slides/script-sections` (what each section
+  makes now) and `POST .../slides/from-script` (merge and save, keeping the
+  deck before as a version; returns `added`).
+- `js/slides_script.js`: compares each slide's `section` setting with the
+  sections now: "Script changed" when the hash differs, "Not in the script
+  now" when the key has gone. Review uses `diffScriptLines` from
+  `script_versions.js`. "Use the script's version" puts in the new section
+  markdown but keeps the slide's other setting comments and its notes; "Keep
+  my slide" only rewrites the hash. Sections reload when the tab comes back.
+- Copy cue copies `// Slide: <title>`; issue #449 reads those cues.
+
+## Slide cues in the teleprompter, shoot list and companion (issue #449, epic #451)
+
+- A cue is a `// Slide: <title>` line in a shot (or a scene's own text), so it
+  moves with the script when it is edited and needs no table. `CUE_COMMENT` in
+  `script_parser.py` takes `slide`; `cue_kind(word)` gives `broll`,
+  `on_screen` or `slide`; `CUE_LABELS["slide"] = "Slide"`. The FCPXML note
+  gets "Slide: <title>" through `shot_cues`.
+- JS: `SHOT_CUE_LINE`/`shotCueKind` in `shot_kinds.js`; `script_cards.js` and
+  the `NOTE_LINE` in `storyboard_detail.js` keep the line in card content.
+- Teleprompter: `slideMarkerHTML` draws `.prompter-slide` (a block between
+  lines, or inline inside dialogue and narration) instead of dropping the
+  comment; it is not counted as words to read.
+- Shoot list: `groupSlides(shots)` / `groupSlidesHTML` under each group
+  heading; the shot's cue list shows it with the `bi-easel` icon.
+- Companion: `slideAtShot(shots, shot)` walks the timeline: a scene's cue
+  counts from its first shot, a shot's cue from that shot, and it stays up
+  until the next cue. `slideNowHTML` sits under the scene heading.
+- Creator lists put slide cues in Graphics as "Slide: <title>".
+  `slides_from_script` ignores them (only `// On screen:` makes bullets).
+- `/` menu: `slide-cue` in the notes group (film) and the cues group (YouTube).
+- Not done here: the Edit checklist (#436, epic #444) does not exist yet; it
+  can list the deck's slides when it lands.
+
+## Slide tools for agents (issue #450, epic #451)
+
+- MCP tools in `app/mcp_server/server.py`: `get_slides`, `set_slides`
+  (whole deck, or one slide by 1-based `slide_number`; count + 1 appends),
+  `list_slide_styles`, `export_keynote` (aspect 16:9 or 4:3; file saved under
+  `FILMCOLAB_EXPORT_DIR` over stdio, `key_base64` over HTTP, plus
+  `slides_page` and `missing_pictures` from `X-Slides-Missing`).
+- `replace_slide(deck, n, markdown)` uses `split_blocks`/`join_blocks` from
+  `slides_from_script.py`, so other slides and the `---` lines stay as typed.
+- `PUT /api/storyboards/{id}/slides` takes `keep_version`; MCP writes always
+  set it, so each agent write is its own History entry (the editor's autosave
+  still coalesces within 5 minutes).
+- Role checks are the API's: viewers can read, only editors can write.
+- The Slides page does not update live when an agent writes; reload it.
+
 ## Shot length from the words (issue #16, epic #510)
 
 - A shot's length is `calculateDuration(content)` (`calculate_duration` on the
@@ -3076,7 +3458,7 @@ thumbnail ideas waits for #171, so the frame downloads instead.
 (`TRANSCRIBE_ENGINE`, `TRANSCRIBE_MODEL`, default base; `off` for self-hosted
 installs), chosen so any cut can be transcribed from any device with no key;
 the decision is written up in `docs/deployment.rst`. Table `cut_transcripts`
-(one per cut, migration b7e2c4a9d1f6 after a6d1f3b8c5e2): status
+(one per cut, migration b7e2c4a9d1f6 after f4c8a1d6e3b9): status
 queued/running/ready/failed, progress, engine, language, `words` as
 `[{word, start, end}]` in seconds, the shape #391's TakeMatcher can read.
 `services/cut_transcripts.py`: `transcribe_cut()` on its own single-thread
@@ -3114,6 +3496,186 @@ playhead. Turning it on for guest reviewers is not built.
   script_notes.py`); the edit companion lists it as project notes, or the old
   `notes` while a project has none in its script.
 
+## Script breakdown: the Breakdown list (issue #359, epic #368)
+
+- Breakdown is the first choice in the Lists tab ("Breakdown: what the script
+  needs"). It is worked out in the browser: `js/breakdown_panel.js` scans the
+  script (#356), finds names (#358), loads the word list (#357) and hands all
+  three to `buildBreakdown` in `js/breakdown.js`, which decides what is shown.
+  Nothing is sent to a server or a model. The list follows the script: it is
+  scanned again shortly after each save.
+- The page fetches the five breakdown files when the list is first chosen
+  (`loadBreakdownScripts`), so they stay out of the project page's speed
+  budget.
+- Groups follow the writing style. YouTube: Parts, Tools, Software and files.
+  Film: Props, Wardrobe, Vehicles, Animals, Set (the word list's categories).
+  In the YouTube style a short list of tools sorts the Tools, file names and
+  known software sort the Software, as does a name found only in screen
+  recording shots; set dressing (desks, walls) is left out.
+- Joining rules: a noun run is looked up whole, then word by word from its end
+  ("van rolls past" is a van); a word inside a longer found name is that name
+  ("Pico" is the Raspberry Pi Pico); a single word joins the one longer item
+  that ends with it ("the servo" is the SG90 servos). Things only said aloud
+  come after things seen.
+- Add writes a line into each shot that names the thing: `// Part: name` for
+  parts and software, `// Prop: name` for everything else (tools, and every
+  film group), so the Parts and links list and the Props list fill from the
+  same script. One undoable edit through `rewriteScriptText`. Add all does a
+  whole group. A thing added by hand goes into the first shot. A thing with a
+  line is shown as "In the script"; its menu takes the lines out again.
+- Dismiss, Rename or merge (the name of another thing merges the two) and
+  Move to another group are kept on the project in
+  `storyboards.breakdown_choices` (JSON, migration `e9b4d6f8a1c3`), saved
+  with `PUT /api/storyboards/{id}`; editors may save it, as they may the
+  notes. Dismissed things are listed under "Show N dismissed" to bring back.
+- "New" marks a thing found for the first time since the list was last opened
+  in this browser (`filmcolab.breakdownSeen.<id>` in localStorage).
+- A viewer sees the list without its buttons.
+- `findNames` takes `known` names so software at the start of a sentence
+  ("Thonny opens") is found.
+
+## Script breakdown: test set and score (issue #364, epic #368)
+
+- `tests/fixtures/breakdown/` holds seven scripts (a film scene, a maker
+  video and the five built-in templates) and `gold.json`, a hand list of what
+  each needs. `optional` things count neither for nor against.
+- `tests/js/breakdown_score.test.js` runs the whole breakdown (scan, names,
+  word list, `buildBreakdown`) over them and prints two numbers in `npm test`:
+  **found** (of the things on the hand lists, how many are suggested) and
+  **correct** (of the suggestions, how many are on a hand list). A suggestion
+  matches a listed thing when they share their last word and one's words are
+  all in the other, plurals joined: "SG90 servos" is "servo", "Car" is not
+  "car keys".
+- The test fails when either number falls more than `margin` (3 points) below
+  `baseline` in `gold.json`. Starting baseline: 94% found, 92% correct. Raise
+  it when the rules improve; change a hand list only when its script changes.
+- The rules were shaped on these same scripts, so the numbers flatter them. A
+  script nobody has tuned for will score lower. The issue asked for ten
+  scripts; real ones of Kev's are the three still to add.
+- Word list changes made while measuring: "robot arm", "weather station",
+  "power supply" and "web server" added as two-word things; "hole" and "photo"
+  taken out (`scripts/things_overrides.txt`).
+## Script breakdown: per scene, everything to bring, the shoot list (issue #363, epic #368)
+
+- `app/services/breakdown_sheet.py` reads the stored script each time, like the
+  creator lists: `scene_needs(markdown)` gives each scene with its people
+  (`@NAME` cues), parts (`// Part:`) and props (`// Prop:`); `all_needs` gives
+  each part and prop once with its largest quantity, its shots ("2.1") and its
+  scenes. Order is script order, never flat card position (#58).
+- Two list keys on the existing route `GET /api/lists/storyboards/{id}/{key}`:
+  `byscene` ("What each scene needs", "section" in the YouTube style) and
+  `bring` ("Everything to bring"), each as html, csv or json. One route holds
+  every key because a second route on the same path would never be reached.
+- The Lists tab offers both after Breakdown. Everything to bring uses the
+  creator lists' tick boxes (kept in the browser).
+- Shoot list: `What to bring` is a folded block above the shots, filled from
+  `bring?format=json`: the parts and props whose shots are not all filmed
+  (`thingsToBring` in `js/shoot.js`). It stays open or shut while shots are
+  ticked.
+- Copying the parts as text for the description was already there (#327).
+- Not in this change: the breakdown's other groups (wardrobe, vehicles) are
+  written as `// Prop:` lines, so they show under Props here until custom
+  categories (#362) give lines a category of their own.
+
+## Script breakdown: tagging words by hand (issue #361, epic #368)
+
+- Kev chose (card, 2026-12-13) tags kept as script lines, not stored beside
+  the script as the issue first said. A tag is a line inside a shot whose
+  first word is its kind: `// Part:`, `// Tool:`, `// Software:`, `// Prop:`,
+  `// Wardrobe:`, `// Vehicle:`, `// Animal:`, `// Set:` (plurals read too).
+  No new table: undo, versions, export and the lists all read the one text.
+- `js/script_tags.js` holds the rules (`TAG_KINDS`, `readTagLine`,
+  `scriptTags`, `tagMarks`, `addTag`, `removeTag`) and the tints' switch and
+  legend. `js/script_tags_menu.js` is the "Tag as…" chip and menu, fetched the
+  first time words are selected or Alt+T is pressed.
+- Tints: `tagMarks(text)` gives ranges for every place the action or dialogue
+  says a tagged name (plural forms too, longest name first) and for the names
+  in the tag lines. They are drawn by `markedLineHtml` in the highlight layer
+  as `.script-tag-<kind>`, a tint and underline in one of the eight scene
+  colours, inside any comment mark. The Tags button (`filmcolab.tags`) hides
+  them; the legend lists the kinds in use and hides below 1100px.
+- Tagging writes the line after the shot's last words (`rewriteScriptText`,
+  one undoable edit). Tagging a name as another kind moves it in that shot.
+  Removing takes the line out of the shot the caret is in, or out of the
+  shots that have it when this one has none.
+- The Breakdown list (#359) now writes each group as its own kind (tools as
+  `// Tool:`, wardrobe as `// Wardrobe:`), and What each scene needs,
+  Everything to bring and the shoot list (#363) show every kind. The Props
+  list and the Parts and links list still read only `// Prop:` and `// Part:`.
+- Speed budget raised on purpose: one more request (47) and 610 KB of script
+  on the project page, for `script_tags.js`.
+- Left for #362: categories of your own, with a name and colour.
+
+## Breakdown categories per style, and your own (issue #362, epic #368)
+
+Mockup agreed 2026-12-13 ("Build it as shown"):
+`script-breakdown/362-mockup/` in the project files.
+
+- A project's own categories are a name and one of the eight scene colours
+  each, at most 12. A tag of one is a line that starts with its name,
+  `// Camera gear: overhead rig`, so the script stays the source of truth.
+  Its kind (tags) and group (breakdown) are both `own:` and the name in lower
+  case.
+- Stored beside the Breakdown list's decisions, so no migration:
+  `storyboards.breakdown_choices` gains `own: [{name, colour}]`, `show:
+  [group]` (built-in groups switched on that the writing style leaves out)
+  and `hide: [group or "own:key"]`. `PUT /api/storyboards/{id}` now replaces
+  only the parts of `breakdown_choices` it is sent, because the list and the
+  categories each save their own part. `groups` values may be `own:key`.
+  Names are checked on both sides: up to 24 letters, numbers, spaces and
+  `'&+-`, not a word a script line already starts with (`OwnCategory` in
+  `storyboard_schemas.py`, `tagCategoryNameError` in the page).
+- `js/script_tags.js` (on the page): `setTagCategories`, `tagCategoriesNow`
+  (reads `storyboard.breakdown_choices` again whenever it is replaced),
+  `tagKindInfo(kind)`, `tagClass(kind)` (`c1` to `c8` for an own category;
+  CSS `.script-tag-cN`, `.tag-dot-cN`), `tagKindHidden`, and `readTagLine`
+  reads an own category's line.
+- `js/script_tags_menu.js` (fetched on first use) holds the rest:
+  `tagMenuKinds(style)`, `tagCategoryNameError`, `tagCounts`,
+  `retagLines(text, fromKind, toWord)`, "New category…" in the Tag as menu
+  (`showNewCategoryInMenu`), the Categories list (`#tag-categories`,
+  `toggleTagCategories`, opened by `#tag-categories-button` beside the
+  legend) and `offerTagMoveForStyle(before, after)`.
+- Rename: the script's lines are rewritten first (`rewriteScriptText`, one
+  undoable edit), then the category, its place in `hide` and any `groups`
+  values are saved under the new key. Delete asks first; its lines stay as
+  plain comments.
+- `js/breakdown.js`: `setBreakdownCategories(choices)` and
+  `breakdownGroups(style)` (the style's groups, shown extras, then own, each
+  with `hidden`). A hidden group suggests nothing but still lists what the
+  script already has. The panel offers "Move to" for every group switched on.
+- Server lists: `scene_needs(markdown, own)` and `all_needs(markdown, own)`
+  in `breakdown_sheet.py`; `SceneNeeds.rows()` yields every category, own
+  last, and the CSV files gain a column or a kind for each.
+- Style change: after Edit details saves a different writing style, the page
+  offers to move props to parts (YouTube) or parts to props (film). A
+  `// Props: a, b` line becomes one `// Part:` line each.
+- Speed budget for the project page raised from 610 to 616 KB of script on
+  purpose: reading own-category lines has to be on the page to tint them. The
+  menu, the form and the Categories list are in the lazy file.
+## Two-column AV view of a script (issue #367, epic #368)
+
+- The PDF tab has a layout switch, Screenplay or Two-column. The tab shows the
+  PDF itself, so what is on screen and what downloads are the same file.
+- `app/services/av_script.py`: `av_script(markdown, title, words_per_minute)`
+  groups the script into sections of rows, one row per shot, from
+  `parse_editor_scenes` (so rows and times match the shot cards).
+  `split_shot` sorts a shot's lines: picture is the shot kind and title
+  ("Talking head: Hook"), action, `// B-roll:` and `// On screen:` cues and
+  transitions; sound is each `@NAME` with its lines and parentheticals. In a
+  script with no `@` cue anywhere the plain text is the sound, as the
+  teleprompter reads it. Other comments are left out.
+- `render_av_pdf` draws A4 in Helvetica: Time (shot number, running start,
+  seconds), Picture, Sound, with the column names on every page, a section
+  heading kept with its first row, and rows of up to eight lines kept whole.
+- `POST /api/script/render` takes `layout` (`screenplay` default, or `av`)
+  and `words_per_minute` (60 to 400, default 150).
+  `POST /api/script/storyboards/{id}/render?layout=av` uses the owner's
+  speed. The two-column layout is always drawn in-process, also when
+  `MD2SCRIPT_URL` is set.
+- Page: `scriptLayout()` is the choice kept for the project on this device
+  (`filmcolab.scriptLayout.<id>`), else two-column for the YouTube writing
+  style and screenplay for film. `setScriptLayout` saves and renders.
 ## Import Fountain and Final Draft scripts (issue #366, epic #368)
 
 - "Import a script" in the project's "..." menu (editors only) opens a file

@@ -323,6 +323,12 @@ Scenes and shot cards
   (``.shot-card-picked``) wears an ``accent`` ring and the ``pop`` shadow. On
   a touch screen a card is picked up only after a 250ms press and hold, so a
   swipe scrolls; a mouse drags at once.
+- **Shot colour.** A person can tint a shot card with one of eight pastels,
+  ``shot-rose`` to ``shot-sand`` (issue #22). ``.shot-colour-NAME`` (in
+  ``storyboard.css``) sets ``--shot-colour``, which the card's background and
+  its swatch read; text on it stays ``ink``. The swatches
+  (``.shot-colour-swatches``) are "No colour" then the eight, the current one
+  with a 2px ``ink`` border, in the card's menu and in Edit shot.
 - **Shot thumbnails.** ``shotThumbnailSvg(card)`` in ``shot_thumbnails.js``
   draws a card's picture as one 320 by 180 ``svg.shot-thumb``: a ``g.th-layer``
   for each layer, back to front in six slots (setting, subject, props,
