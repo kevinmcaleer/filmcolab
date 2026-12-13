@@ -2,6 +2,7 @@
 Application settings and configuration.
 All configuration is loaded from environment variables.
 """
+import logging
 import os
 from typing import List
 from dotenv import load_dotenv
@@ -22,10 +23,9 @@ class Settings:
     SECRET_KEY: str = os.getenv("SECRET_KEY", "")
     
     # Database
-    DATABASE_URL: str = os.getenv(
-        "DATABASE_URL",
-        "postgresql://markdownfilm_user:password@192.168.2.3:5433/markdownfilm"
-    )
+    # No default: a forgotten setting should stop the app, not point it at a
+    # database on someone's network with a guessable password (#62)
+    DATABASE_URL: str = os.getenv("DATABASE_URL", "")
     
     # CORS
     ALLOWED_ORIGINS: List[str] = os.getenv(
@@ -120,6 +120,16 @@ class Settings:
             raise RuntimeError(
                 "JWT_SECRET_KEY is not set. Set it to a long random value, e.g. "
                 "`python -c \"import secrets; print(secrets.token_urlsafe(48))\"`."
+            )
+        if not self.DATABASE_URL:
+            raise RuntimeError(
+                "DATABASE_URL is not set. Put it in .env, for example "
+                "DATABASE_URL=postgresql://user:password@host:5432/markdownfilm, "
+                "or DATABASE_URL=sqlite:///./filmcolab.db to try FilmColab locally."
+            )
+        if not self.DEBUG and any("localhost" in origin for origin in self.ALLOWED_ORIGINS):
+            logging.getLogger(__name__).warning(
+                "ALLOWED_ORIGINS includes localhost while DEBUG is off; set it to the site's own address."
             )
 
 

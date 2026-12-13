@@ -452,13 +452,12 @@ async def export_fcpxml(
             }
         )
 
-    except Exception as e:
-        import traceback
-        error_details = traceback.format_exc()
-        logger.error(f"Failed to generate FCPXML for storyboard {storyboard_id}: {e}\n{error_details}")
+    except Exception:
+        # The traceback goes to the log; the browser gets no internals (#62)
+        logger.exception("Failed to generate FCPXML for storyboard %s", storyboard_id)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate FCPXML export: {str(e)}"
+            detail="Couldn't make the Final Cut Pro export. Try again, and if it keeps failing, check the server log."
         )
 
 

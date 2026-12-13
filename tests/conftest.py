@@ -46,6 +46,14 @@ def override_get_db():
 app.dependency_overrides[get_db] = override_get_db
 
 
+@pytest.fixture(autouse=True)
+def fresh_rate_limits():
+    """Each test starts with no recorded requests, so logins in earlier tests don't trip a limit."""
+    from app.services import rate_limit
+    rate_limit.reset()
+    yield
+
+
 @pytest.fixture(scope="function")
 def db() -> Generator:
     """Create a fresh database for each test."""

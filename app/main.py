@@ -7,6 +7,7 @@ import logging
 from fastapi import FastAPI
 from starlette.routing import Route
 from fastapi.middleware.cors import CORSMiddleware
+from app.services.security_headers import SecurityHeaders
 from app.services.static_serving import CompressText, VersionedStaticFiles
 from config.settings import settings
 
@@ -101,6 +102,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# nosniff and a referrer policy on every response (#62)
+app.add_middleware(SecurityHeaders)
 
 # Pages, scripts, styles and API answers go out compressed (issue #472)
 app.add_middleware(CompressText, minimum_size=1000, compresslevel=6)
