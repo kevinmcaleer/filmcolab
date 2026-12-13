@@ -30,6 +30,12 @@ final class PanelModel: ObservableObject {
     @Published private(set) var pairingError: String?
     /// Markers (and later titles) the Script tab offers to drag into Final Cut (issue #384)
     @Published var hostDrop: HostDrop?
+    /// The Takes tab (issue #391): clips transcribed on this Mac, the shot the
+    /// Script tab has at the playhead, and a shot picked by hand instead
+    let takes = TakesModel()
+    @Published private(set) var scriptShotID: Int?
+    @Published private(set) var takesShotID: Int?
+    @Published private(set) var statusChanges: [Int: String] = [:]
 
     /// The edit companion's Script tab and the teleprompter (issues #339, #340)
     let scriptPage = HostedPage()
@@ -64,6 +70,8 @@ final class PanelModel: ObservableObject {
         scriptPage.onMessage = { [weak self] type, body in
             if type == "seek", let seconds = (body["seconds"] as? NSNumber)?.doubleValue {
                 self?.scriptSeeked(to: seconds)
+            } else if type == "shot" {
+                self?.scriptShotID = (body["id"] as? NSNumber)?.intValue
             } else if let drop = HostDrop(type: type, body: body) {
                 self?.hostDrop = drop
             }
@@ -127,21 +135,37 @@ final class PanelModel: ObservableObject {
         switch tab {
         case .shots:
             break
-        case .script:
+        case .script, .takes:
+            // The Takes tab learns the shot at the playhead from the Script page
             scriptPage.show(client.hostedPageURL("storyboards/\(storyboard.id)/companion"))
         case .teleprompter:
             teleprompterPage.show(client.hostedPageURL("storyboards/\(storyboard.id)/teleprompter"))
         }
     }
 
+    /// Another Final Cut project than this project's export is open: the
+    /// editor's real cut. Its playhead goes to the Script tab as it is, and
+    /// the page lines shots up with it by the starts tapped there (issue #390).
+    var isFollowingRealCut: Bool {
+        !isFollowing && timelineMap != nil && timelineState.sequenceName != nil
+    }
+
     /// Final Cut's playhead, on the companion's clock, while following.
     private func sendPlayheadToScript() {
         guard scriptPage.url != nil else { return }
         if let name = timelineState.sequenceName {
-            scriptPage.run("window.FilmColabCompanion && FilmColabCompanion.setSequence(\(jsString(name)))")
+            let options = isFollowingRealCut ? "{realCut: true}" : "{}"
+            scriptPage.run("window.FilmColabCompanion && FilmColabCompanion.setSequence(\(jsString(name)), \(options))")
         }
-        guard let mapper = playheadMapper, let seconds = timelineState.playheadSeconds,
-              let companion = mapper.companionSeconds(fromExport: seconds) else { return }
+        let companion: Double
+        if let mapper = playheadMapper, let seconds = timelineState.playheadSeconds,
+           let converted = mapper.companionSeconds(fromExport: seconds) {
+            companion = converted
+        } else if isFollowingRealCut, let seconds = timelineState.playheadSeconds {
+            companion = max(seconds, 0)
+        } else {
+            return
+        }
         if let last = lastCompanionSeconds, abs(last - companion) < 0.04 { return }
         lastCompanionSeconds = companion
         scriptPage.run("window.FilmColabCompanion && FilmColabCompanion.setPlayhead(\(companion))")
@@ -149,9 +173,13 @@ final class PanelModel: ObservableObject {
 
     /// A shot clicked or a time typed in the Script tab moves Final Cut's playhead.
     private func scriptSeeked(to seconds: Double) {
-        guard let mapper = playheadMapper, let target = mapper.exportSeconds(fromCompanion: seconds) else { return }
-        lastCompanionSeconds = seconds
-        timeline.movePlayhead(toSeconds: target)
+        if let mapper = playheadMapper, let target = mapper.exportSeconds(fromCompanion: seconds) {
+            lastCompanionSeconds = seconds
+            timeline.movePlayhead(toSeconds: target)
+        } else if isFollowingRealCut {
+            lastCompanionSeconds = seconds
+            timeline.movePlayhead(toSeconds: max(seconds, 0))
+        }
     }
 
     private func clearPages() {
@@ -160,6 +188,54 @@ final class PanelModel: ObservableObject {
         lastCompanionSeconds = nil
         pairing = nil
         hostDrop = nil
+        scriptShotID = nil
+        takesShotID = nil
+        statusChanges = [:]
+    }
+
+    // MARK: Takes (issue #391)
+
+    /// The shot the Takes tab shows: one picked by hand, else the shot under
+    /// the playhead.
+    var takesShot: Shot? {
+        guard let outline else { return nil }
+        let shots = outline.scenes.flatMap(\.shots)
+        for id in [takesShotID, currentCardID, scriptShotID].compactMap({ $0 }) {
+            if let shot = shots.first(where: { $0.id == id }) { return shot }
+        }
+        return nil
+    }
+
+    func chooseTakesShot(_ id: Int?) {
+        takesShotID = id
+    }
+
+    func takesStatus(of shot: Shot) -> String {
+        statusChanges[shot.id] ?? shot.shotStatus ?? "planned"
+    }
+
+    /// Puts the shot down to be filmed again: a line isn't in any take.
+    func markPickup(_ shot: Shot, in storyboard: StoryboardSummary) {
+        guard let client else { return }
+        statusChanges[shot.id] = "pickup"
+        Task {
+            do {
+                try await client.setShotStatus(storyboardID: storyboard.id, cardID: shot.id, status: "pickup")
+            } catch {
+                statusChanges[shot.id] = nil
+                show(error, doing: "Couldn't mark the shot. Try again.")
+            }
+        }
+    }
+
+    /// A take as a clip range, built here: the media is on this Mac.
+    func dragProvider(forTake take: TakeMatch, in transcripts: [Transcript]) -> NSItemProvider {
+        let transcript = transcripts.first { $0.path == take.path }
+        let xml = takeFCPXML(take, clipDuration: transcript?.duration ?? take.end + 1,
+                             frameRate: transcript?.frameRate ?? 25,
+                             width: transcript?.width ?? 1920, height: transcript?.height ?? 1080)
+        let data = Data(xml.utf8)
+        return fcpxmlItemProvider(named: take.clipName) { data }
     }
 
     // MARK: Pairing a phone (issue #341)
@@ -222,6 +298,38 @@ final class PanelModel: ObservableObject {
         }
     }
 
+    /// Scene chapters and B-roll and on-screen to-dos (issue #388), timed for
+    /// the open real cut when there is one, else for the export.
+    func dragProvider(forScriptMarkers storyboard: StoryboardSummary) -> NSItemProvider {
+        let client = client
+        let sequence = isFollowingRealCut ? timelineState.sequenceName : nil
+        return fcpxmlItemProvider(named: "\(storyboard.title) markers") { [weak self] in
+            guard let client else { throw FilmColabError.badToken }
+            do {
+                return try await client.scriptMarkersFCPXML(storyboardID: storyboard.id, sequence: sequence)
+            } catch {
+                await self?.show(error)
+                throw error
+            }
+        }
+    }
+
+    /// The script's spoken lines as captions (issue #389), timed like the
+    /// open real cut when there is one, else like the export.
+    func dragProvider(forCaptions storyboard: StoryboardSummary) -> NSItemProvider {
+        let client = client
+        let sequence = isFollowingRealCut ? timelineState.sequenceName : nil
+        return fcpxmlItemProvider(named: "\(storyboard.title) captions") { [weak self] in
+            guard let client else { throw FilmColabError.badToken }
+            do {
+                return try await client.captionsFCPXML(storyboardID: storyboard.id, sequence: sequence)
+            } catch {
+                await self?.show(error)
+                throw error
+            }
+        }
+    }
+
     func dragProvider(forProject storyboard: StoryboardSummary) -> NSItemProvider {
         let client = client
         return fcpxmlItemProvider(named: storyboard.title) { [weak self] in
@@ -235,8 +343,8 @@ final class PanelModel: ObservableObject {
         }
     }
 
-    private func show(_ error: Error) {
-        errorMessage = (error as? LocalizedError)?.errorDescription ?? "Couldn't drag that into Final Cut. Try again."
+    private func show(_ error: Error, doing fallback: String = "Couldn't drag that into Final Cut. Try again.") {
+        errorMessage = (error as? LocalizedError)?.errorDescription ?? fallback
     }
 
     // MARK: Signing in

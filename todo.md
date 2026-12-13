@@ -198,8 +198,12 @@
 - [x] #149 Panel lists projects, scenes and shots (needs a first run in Final Cut on a Mac)
 - [x] #147 Single scene/shot FCPXML, whole-project FCPXML and timeline offsets endpoints
 - [x] #150 Drag scenes and shots onto the timeline
+- [x] #141 FCPXML export: story order, note cards off the timeline, no library location, generator tests
 - [x] #151 Follow the playhead
 - [ ] #152 Distribute (Developer ID, notarised)
+
+## Epic #56: Scene and shot hierarchy follow-ups
+- [x] #58 Exports, lists and GET cards in story order (scene, then its shots)
 
 ## Epic #337: Teleprompter and script in the Final Cut panel
 - [x] #338 Hosted pages sign in with the panel's API token (#token=)
@@ -229,6 +233,10 @@
 - [x] #433 Cuts for working alone (notes to self; script pane in #434)
 - [x] #436 Edit checklist (to-do markers wait for #403)
 - [ ] #434, #435, #438, #439, #440, #441, #442, #443
+## Epic #56: Card order and positions
+- [x] #59 Card positions are scene-scoped on every write (delete, reorder, insert, move, update)
+- [ ] #59 item 6: card limit counts against the owner's plan, not the editor's (left for the collaborator work)
 
 ## Epic #510: Loose ends from 2025
+- [x] #16 Shot length worked out from the words, with an optional length set by hand
 - [x] #27 Notes tab kept in the script as `// Notes` lines
