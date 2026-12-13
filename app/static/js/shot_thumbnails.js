@@ -19,6 +19,7 @@ function thumbnailEscape(text) {
 }
 
 function thumbnailNumber(value, fallback) {
+    if (value === null || value === undefined || value === '') return fallback;
     const n = Number(value);
     return Number.isFinite(n) ? n : fallback;
 }
@@ -123,6 +124,44 @@ const THUMBNAIL_ART = {
             <g class="th-light th-strong">${thumbnailRange(12, i => `<rect x="${-80 + i * 14}" y="-42" width="6" height="8" rx="1"/><rect x="${-80 + i * 14}" y="34" width="6" height="8" rx="1"/>`)}</g>
             <rect class="th-dark" x="-30" y="-16" width="44" height="32" rx="3"/><g class="th-light th-strong">${thumbnailRange(4, i => `<rect x="${34 + i * 12}" y="-14" width="8" height="28" rx="1"/>`)}</g>
             <circle class="th-dark th-soft" cx="-62" cy="0" r="8"/>`),
+        pico: (o) => thumbnailPlaced(o, 160, 92, `<rect class="th-accent" x="-80" y="-28" width="160" height="56" rx="5"/>
+            <g class="th-light th-strong">${thumbnailRange(14, i => `<rect x="${-72 + i * 10.6}" y="-26" width="5" height="7" rx="1"/><rect x="${-72 + i * 10.6}" y="19" width="5" height="7" rx="1"/>`)}</g>
+            <rect class="th-mid" x="-86" y="-10" width="20" height="20" rx="2"/><rect class="th-dark" x="-6" y="-12" width="24" height="24" rx="2"/>
+            <circle class="th-light" cx="-44" cy="0" r="5"/><rect class="th-dark th-soft" x="34" y="-8" width="26" height="16" rx="2"/>`),
+        pi: (o) => thumbnailPlaced(o, 160, 90, `<rect class="th-accent" x="-84" y="-54" width="168" height="108" rx="8"/>
+            <g class="th-light">${[[-74, -44], [74, -44], [-74, 44], [74, 44]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4"/>`).join('')}</g>
+            <rect class="th-dark" x="-62" y="-50" width="112" height="12" rx="2"/><g class="th-light th-strong">${thumbnailRange(18, i => `<circle cx="${-57 + i * 6}" cy="-44" r="1.6"/>`)}</g>
+            <rect class="th-dark" x="-44" y="-18" width="34" height="34" rx="3"/><rect class="th-dark th-soft" x="2" y="-12" width="22" height="22" rx="2"/>
+            <g class="th-mid">${thumbnailRange(3, i => `<rect x="60" y="${-30 + i * 26}" width="30" height="20" rx="2"/>`)}</g>
+            <rect class="th-mid" x="-70" y="40" width="22" height="16" rx="2"/><rect class="th-mid" x="-30" y="44" width="16" height="12" rx="2"/>`),
+        breadboard: (o) => thumbnailPlaced(o, 160, 92, `<rect class="th-paper th-edge" x="-90" y="-50" width="180" height="100" rx="5" stroke-width="2"/>
+            <rect class="th-accent th-soft" x="-84" y="-44" width="168" height="3"/><rect class="th-accent th-soft" x="-84" y="41" width="168" height="3"/><rect class="th-line" x="-84" y="-2" width="168" height="4"/>
+            <g class="th-mid">${thumbnailRange(64, i => `<circle cx="${-78 + (i % 16) * 10.4}" cy="${[-30, -18, 18, 30][Math.floor(i / 16)]}" r="1.8"/>`)}</g>
+            <rect class="th-dark" x="-16" y="-12" width="32" height="24" rx="2"/>
+            <path class="th-stroke-accent" d="M-58 -30 C-58 -66 30 -66 34 -18" fill="none" stroke-width="3" stroke-linecap="round"/>`),
+        motor: (o) => thumbnailPlaced(o, 160, 106, `<rect class="th-light th-edge" x="40" y="-5" width="34" height="10" rx="2" stroke-width="2"/>
+            <rect class="th-mid" x="-50" y="-30" width="92" height="60" rx="10"/><rect class="th-accent" x="-22" y="-30" width="18" height="60"/>
+            <rect class="th-dark" x="-62" y="-24" width="16" height="48" rx="4"/><circle class="th-dark" cx="42" cy="0" r="9"/>
+            <g fill="none" stroke-width="3" stroke-linecap="round"><path class="th-stroke-accent" d="M-62 -10 C-84 -10 -80 -34 -96 -34"/><path class="th-stroke-dark" d="M-62 10 C-84 10 -80 30 -96 30"/></g>`),
+        soldering_iron: (o) => thumbnailPlaced(o, 160, 96, `<g transform="rotate(-24)"><rect class="th-accent" x="-92" y="-11" width="82" height="22" rx="10"/><rect class="th-dark" x="-18" y="-9" width="26" height="18" rx="4"/>
+            <rect class="th-mid" x="8" y="-4" width="62" height="8" rx="2"/><path class="th-light th-edge" d="M70 -4 L92 0 L70 4 Z" stroke-width="1"/>
+            <path class="th-stroke-dark" d="M-92 0 C-112 0 -112 22 -126 30" fill="none" stroke-width="4" stroke-linecap="round"/></g>
+            <g class="th-mid th-soft"><circle cx="84" cy="-58" r="6"/><circle cx="94" cy="-74" r="4"/></g>`),
+        multimeter: (o) => thumbnailPlaced(o, 160, 92, `<rect class="th-accent" x="-38" y="-66" width="76" height="132" rx="12"/><rect class="th-screen" x="-28" y="-56" width="56" height="30" rx="4"/>
+            <g class="th-light th-strong"><rect x="-20" y="-48" width="8" height="14" rx="1"/><rect x="-8" y="-48" width="8" height="14" rx="1"/><rect x="4" y="-48" width="8" height="14" rx="1"/></g>
+            <circle class="th-dark" cx="0" cy="8" r="24"/><rect class="th-light" x="-2" y="-12" width="4" height="20" rx="2"/>
+            <circle class="th-dark" cx="-14" cy="50" r="5"/><circle class="th-light th-strong" cx="14" cy="50" r="5"/>
+            <g fill="none" stroke-width="3" stroke-linecap="round"><path class="th-stroke-dark" d="M-14 54 C-20 86 -70 60 -78 86"/><path class="th-stroke-accent" d="M14 54 C22 86 72 60 80 86"/></g>`),
+        laptop: (o) => thumbnailPlaced(o, 160, 100, `<rect class="th-dark" x="-66" y="-52" width="132" height="84" rx="6"/><rect class="th-accent th-soft" x="-60" y="-46" width="120" height="72" rx="2"/>
+            <g class="th-light th-strong"><rect x="-50" y="-36" width="60" height="5" rx="2"/><rect x="-50" y="-24" width="84" height="5" rx="2"/><rect x="-50" y="-12" width="44" height="5" rx="2"/></g>
+            <path class="th-mid" d="M-84 32 L84 32 L74 46 L-74 46 Z"/><rect class="th-light th-soft" x="-16" y="35" width="32" height="5" rx="2"/>`),
+        phone: (o) => thumbnailPlaced(o, 160, 92, `<rect class="th-dark" x="-30" y="-58" width="60" height="116" rx="11"/><rect class="th-accent th-soft" x="-25" y="-48" width="50" height="92" rx="4"/>
+            <g class="th-light th-strong"><rect x="-18" y="-38" width="36" height="22" rx="4"/><rect x="-18" y="-8" width="28" height="5" rx="2"/><rect x="-18" y="4" width="36" height="5" rx="2"/></g>
+            <rect class="th-light th-soft" x="-10" y="48" width="20" height="4" rx="2"/>`),
+        printer: (o) => thumbnailPlaced(o, 160, 96, `<rect class="th-dark" x="-70" y="-62" width="10" height="118" rx="3"/><rect class="th-dark" x="60" y="-62" width="10" height="118" rx="3"/><rect class="th-dark" x="-70" y="-66" width="140" height="12" rx="4"/>
+            <rect class="th-mid" x="-78" y="48" width="156" height="12" rx="4"/><rect class="th-line" x="-52" y="38" width="104" height="8" rx="2"/>
+            <rect class="th-mid" x="-60" y="-28" width="120" height="6" rx="2"/><rect class="th-light th-edge" x="-14" y="-38" width="28" height="24" rx="3" stroke-width="2"/><path class="th-dark" d="M-5 -14 L5 -14 L0 -4 Z"/>
+            <path class="th-accent" d="M-22 38 L-22 14 C-22 2 22 2 22 14 L22 38 Z"/><rect class="th-accent th-soft" x="-22" y="20" width="44" height="3"/>`),
         // The same things, seen from above
         parts: () => `<g transform="translate(160 84)"><rect class="th-paper" x="-78" y="-44" width="96" height="88" rx="5"/>
             <g class="th-stroke-line" stroke-width="2">${thumbnailRange(4, i => `<line x1="-66" y1="${-24 + i * 16}" x2="${[2, -14, -4, -22][i]}" y2="${-24 + i * 16}"/>`)}</g>
@@ -278,10 +317,44 @@ const THUMBNAIL_PROP_WORDS = [
     ['notebook', ['notebook', 'notes', 'sketch', 'diagram']],
     ['robot', ['robot', 'duck', 'droid']],
     ['wires', ['wire', 'wires', 'wiring', 'cable', 'cables', 'jumper', 'jumpers']],
-    ['servo', ['servo', 'servos', 'motor', 'motors']],
+    ['servo', ['servo', 'servos']],
+    ['motor', ['motor', 'motors', 'stepper', 'gearbox']],
     ['controller', ['controller', 'gamepad', 'joystick', 'xbox']],
-    ['board', ['board', 'pico', 'raspberry', 'arduino', 'pcb', 'breadboard', 'esp32', 'microcontroller']],
+    ['pico', ['pico', 'esp32', 'microcontroller', 'arduino']],
+    ['pi', ['raspberry', 'pi']],
+    ['breadboard', ['breadboard', 'prototype', 'prototyping']],
+    ['board', ['board', 'pcb', 'hat', 'shield']],
+    ['soldering_iron', ['solder', 'soldering', 'soldered', 'desolder']],
+    ['multimeter', ['multimeter', 'voltage', 'volts', 'continuity']],
+    ['laptop', ['laptop', 'macbook', 'computer']],
+    ['phone', ['phone', 'iphone', 'android', 'app']],
+    ['printer', ['printer', 'printed', 'printing', 'filament']],
 ];
+
+// What each drawing is called, for the gallery and the layer editor (#378)
+const THUMBNAIL_ART_NAMES = {
+    setting: { plain: 'Plain', room: 'Room', studio: 'Studio', bench: 'Workbench', desk: 'Desk', mat: 'Cutting mat', outdoors: 'Outdoors', aerial: 'From the air', screen: 'Screen' },
+    subject: { presenter: 'Presenter', figure: 'Person', overhead: 'Person from above', hands: 'Hands', shoulder: 'Over the shoulder' },
+    props: {
+        objects: 'Things on a bench', parts: 'Parts from above', notebook: 'Notebook', robot: 'Robot', wires: 'Wires', servo: 'Servo',
+        motor: 'Motor', controller: 'Controller', board: 'Circuit board', pico: 'Pico', pi: 'Raspberry Pi', breadboard: 'Breadboard',
+        soldering_iron: 'Soldering iron', multimeter: 'Multimeter', laptop: 'Laptop', phone: 'Phone', printer: '3D printer',
+    },
+    screen: { window: 'Window' },
+    text: { lower_third: 'Lower third' },
+    badge: { label: 'Label', move: 'Camera move' },
+};
+
+// Every drawing as { slot, art, name, layers }, where layers show it on its own:
+// a setting alone, anything else over a plain setting
+function thumbnailArtList() {
+    const samples = { text: { text: 'On-screen text' }, badge: { text: 'B-roll', kind: 'pan' } };
+    return THUMBNAIL_SLOTS.flatMap(slot => Object.keys(THUMBNAIL_ART[slot]).map(art => ({
+        slot, art, name: THUMBNAIL_ART_NAMES[slot][art],
+        layers: slot === 'setting' ? [{ slot, art }]
+            : [{ slot: 'setting', art: slot === 'screen' ? 'screen' : 'plain' }, { slot, art, ...(samples[slot] || {}) }],
+    })));
+}
 const THUMBNAIL_MAX_PROPS = 2;
 
 // "// Part: SG90 servo", as the parts list reads it (issue 327)
@@ -314,6 +387,8 @@ function thumbnailPropsIn(text) {
         const match = THUMBNAIL_PROP_WORDS.find(([, words]) => words.includes(word));
         if (match && !found.includes(match[0])) found.push(match[0]);
     }
+    // A "Raspberry Pi Pico" is a Pico, not a Pi and a Pico
+    if (found.includes('pico')) return found.filter(art => art !== 'pi');
     return found;
 }
 
@@ -407,5 +482,6 @@ if (typeof module !== 'undefined') {
         THUMBNAIL_SLOTS, THUMBNAIL_ART, thumbnailLayersForKind, thumbnailLayersFromConfig,
         shotThumbnailLayers, thumbnailSvg, shotThumbnailSvg,
         composeThumbnailLayers, thumbnailShotFacts, thumbnailPropsIn, THUMBNAIL_PROP_WORDS,
+        THUMBNAIL_ART_NAMES, thumbnailArtList,
     };
 }

@@ -120,7 +120,7 @@
     },
     "layers": [
       "setting:mat",
-      "props:board",
+      "props:pico",
       "subject:hands"
     ]
   },
@@ -188,6 +188,47 @@
     "layers": [
       "setting:bench",
       "props:objects"
+    ]
+  },
+  {
+    "name": "a Raspberry Pi is the bigger board",
+    "card": {
+      "id": 0,
+      "camera_direction": "B-ROLL",
+      "title": "B-ROLL",
+      "markdown_content": "// B-roll: the Raspberry Pi booting"
+    },
+    "layers": [
+      "setting:bench",
+      "props:pi"
+    ]
+  },
+  {
+    "name": "tools are drawn too",
+    "card": {
+      "id": 0,
+      "camera_direction": "B-ROLL",
+      "title": "B-ROLL",
+      "markdown_content": "// B-roll: soldering the header, then the multimeter"
+    },
+    "layers": [
+      "setting:bench",
+      "props:soldering_iron",
+      "props:multimeter"
+    ]
+  },
+  {
+    "name": "a motor is not a servo",
+    "card": {
+      "id": 0,
+      "camera_direction": "SHOT",
+      "title": "SHOT",
+      "markdown_content": "The stepper motor on the 3D printer."
+    },
+    "layers": [
+      "setting:bench",
+      "props:motor",
+      "props:printer"
     ]
   }
 ]

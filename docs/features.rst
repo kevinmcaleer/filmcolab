@@ -809,10 +809,11 @@ anyone designing them:
 - The ``!`` line sets the setting and the subject: a presenter for a talking
   head, a screen for a screen recording, the thing itself for B-roll, a mat
   and hands for a top-down shot.
-- ``// B-roll:`` and ``// Part:`` lines choose what is drawn: a robot, a
-  servo, wires, a board, a controller or a notebook. With no cue, the shot's
-  title and then its words are read for the same names. Up to two things are
-  drawn.
+- ``// B-roll:`` and ``// Part:`` lines choose what is drawn: a Pico, a
+  Raspberry Pi, a breadboard, a circuit board, a servo, a motor, wires, a
+  soldering iron, a multimeter, a laptop, a phone, a 3D printer, a
+  controller, a notebook or a robot. With no cue, the shot's title and then
+  its words are read for the same names. Up to two things are drawn.
 - A plain ``! SHOT`` that names one of those things shows the thing, not a
   person.
 - ``// On screen:`` text is drawn as a lower third. In the filmstrip, where

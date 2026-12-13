@@ -8,6 +8,7 @@ global.shotKind = shotKind;
 const {
     THUMBNAIL_SLOTS, THUMBNAIL_ART, thumbnailLayersForKind, thumbnailLayersFromConfig,
     shotThumbnailLayers, thumbnailSvg, shotThumbnailSvg, composeThumbnailLayers, thumbnailShotFacts, thumbnailPropsIn, THUMBNAIL_PROP_WORDS,
+    THUMBNAIL_ART_NAMES, thumbnailArtList,
 } = require('../../app/static/js/shot_thumbnails.js');
 const { loadStoryboardPage } = require('./storyboard_page');
 const COMPOSED = require('../fixtures/shot_thumbnails.json');
@@ -80,7 +81,9 @@ describe('composing a thumbnail from the shot', () => {
             assert.equal(typeof THUMBNAIL_ART.props[art], 'function', art);
             assert.ok(words.length > 0);
         }
-        assert.deepEqual(thumbnailPropsIn('The Servo, the servos and a Pico.'), ['servo', 'board']);
+        assert.deepEqual(thumbnailPropsIn('The Servo, the servos and a Pico.'), ['servo', 'pico']);
+        assert.deepEqual(thumbnailPropsIn('A Raspberry Pi Pico'), ['pico']);
+        assert.deepEqual(thumbnailPropsIn('A Raspberry Pi 5'), ['pi']);
         assert.deepEqual(thumbnailPropsIn(''), []);
     });
 
@@ -117,6 +120,39 @@ describe('composing a thumbnail from the shot', () => {
     test('a thumbnail someone edited is left as they made it', () => {
         const card = { id: 3, camera_direction: 'B-ROLL', title: 'Robot', markdown_content: '// B-roll: robot', placeholder_config: { framing: 'wide', people: 2 } };
         assert.equal(shotThumbnailLayers(card).some(l => l.slot === 'props'), false);
+    });
+});
+
+// Issue 379: the starter art library
+describe('the art library', () => {
+    test('has the settings and props a maker video needs', () => {
+        assert.deepEqual(Object.keys(THUMBNAIL_ART.setting), ['plain', 'room', 'studio', 'bench', 'desk', 'mat', 'outdoors', 'aerial', 'screen']);
+        for (const prop of ['pico', 'pi', 'breadboard', 'servo', 'motor', 'wires', 'soldering_iron', 'multimeter', 'laptop', 'phone', 'printer', 'controller', 'notebook', 'robot']) {
+            assert.equal(typeof THUMBNAIL_ART.props[prop], 'function', prop);
+        }
+        assert.ok(thumbnailArtList().length >= 25);
+    });
+
+    test('every drawing has a name and no two are the same picture', () => {
+        const list = thumbnailArtList();
+        const pictures = new Set();
+        for (const item of list) {
+            assert.equal(typeof item.name, 'string', `${item.slot}:${item.art}`);
+            assert.ok(item.name.length > 0);
+            const svg = parse(thumbnailSvg(item.layers));
+            assert.ok(svg.querySelector(`.th-layer-${item.slot}[data-art="${item.art}"]`), `${item.slot}:${item.art} draws`);
+            pictures.add(svg.innerHTML);
+        }
+        assert.equal(pictures.size, list.length);
+        // Names cover exactly the art there is
+        for (const slot of THUMBNAIL_SLOTS) assert.deepEqual(Object.keys(THUMBNAIL_ART_NAMES[slot]).sort(), Object.keys(THUMBNAIL_ART[slot]).sort());
+    });
+
+    test('a prop can be moved and scaled', () => {
+        for (const art of Object.keys(THUMBNAIL_ART.props).filter(a => !['objects', 'parts'].includes(a))) {
+            const placed = parse(thumbnailSvg([{ slot: 'props', art, x: 40, y: 50, scale: 0.5 }])).querySelector('g[transform]');
+            assert.equal(placed.getAttribute('transform'), 'translate(40 50) scale(0.5)', art);
+        }
     });
 });
 
