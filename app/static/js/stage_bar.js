@@ -55,7 +55,9 @@ function nextStepLabel(step, list) {
         case 'read_through': return 'Next: Read it through';
         case 'film': return left ? `Next: Film ${countOf(left, 'shot')}` : 'Next: Film the shots';
         case 'export_fcpxml': return 'Next: Send to Final Cut Pro';
-        case 'edit': return 'Next: Edit the video';
+        case 'edit': return 'Next: Edit and upload a cut';
+        case 'share_cut': return 'Next: Send the cut for review';
+        case 'review_notes': return 'Next: Work through the notes';
         case 'upload': return 'Next: Link the published video';
         case 'review_results': return 'Next: See how it did';
         default: return `Next: ${step.name}`;

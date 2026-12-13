@@ -9,8 +9,8 @@ function defaultSteps(done = []) {
         ['check_shots', 'Check the shots and timing', 'storyboard', 'project'],
         ['read_through', 'Read through on the teleprompter', 'rehearse', 'teleprompter'],
         ['film', 'Film every shot', 'shoot', 'shoot'],
-        ['export_fcpxml', 'Send the timeline to Final Cut Pro', 'edit', 'project'],
-        ['edit', 'Edit the video', 'edit', 'companion'],
+        ['export_fcpxml', 'Send the timeline to Final Cut Pro', 'edit', 'edit'],
+        ['edit', 'Edit the video and upload a cut', 'edit', 'edit'],
         ['upload', 'Upload to YouTube', 'publish', 'videos'],
         ['review_results', 'Review how the video did', 'learn', 'videos'],
     ].map(([key, name, stage, page], index) => ({
@@ -97,6 +97,22 @@ describe('stage bar (issue 331)', () => {
         ({ doc } = await loadBar({ done: defaultSteps().map(s => s.key) }));
         assert.equal(doc.getElementById('stage-bar-next').hidden, true);
         assert.ok(stage(doc, 'learn').classList.contains('done'));
+    });
+
+    test('the Edit steps point at the Edit page (issue 437)', async () => {
+        const later = ['finish_script', 'check_shots', 'read_through', 'film', 'export_fcpxml'];
+        let { doc } = await loadBar({ done: later });
+        assert.equal(doc.getElementById('stage-bar-next').textContent, 'Next: Edit and upload a cut');
+        assert.equal(doc.getElementById('stage-bar-next').getAttribute('href'), '/storyboards/7/edit');
+        const client = [
+            { id: 1, key: 'share_cut', name: 'Send the cut for review', stage: 'edit', page: 'edit', kind: 'human', status: 'todo' },
+            { id: 2, key: 'review_notes', name: 'Work through the review notes', stage: 'edit', page: 'edit', kind: 'human', status: 'todo' },
+        ];
+        ({ doc } = await loadBar({ steps: client }));
+        assert.equal(doc.getElementById('stage-bar-next').textContent, 'Next: Send the cut for review');
+        ({ doc } = await loadBar({ steps: [{ ...client[0], status: 'done' }, client[1]] }));
+        assert.equal(doc.getElementById('stage-bar-next').textContent, 'Next: Work through the notes');
+        assert.equal(doc.getElementById('stage-bar-next').getAttribute('href'), '/storyboards/7/edit');
     });
 
     test('skips agent steps and names a step of your own', async () => {

@@ -2888,3 +2888,20 @@ until there is an export or a cut, then the upload. `GET
 resolution). `/storyboards/{id}/cuts` redirects (301) to the Edit page; the
 Cuts item left the project's tools menu, and a cut's page links back with
 "Edit".
+
+**Edit steps that tick themselves (#437).** New auto events `cut_uploaded`,
+`cut_shared` and `cut_notes_done` (`CUT_EVENTS` in
+`app/services/workflow_steps.py`); `STEP_PAGES` gains `edit`. The default
+`edit` step is now "Edit the video and upload a cut" (`auto=cut_uploaded`,
+page `edit`), followed by the client steps `share_cut` and `review_notes`
+(`CLIENT_EVENTS`). `ensure_project_steps` leaves the client steps out of a new
+project and `add_cut_steps` inserts whatever cut steps the owner's template
+has and the project lacks after its last Edit step (client ones only once
+`has_review_link`), shifting later positions. `link_cut_events` gives an older
+project's `edit` step its event without touching its status, name or tick.
+`check_cut_steps` (called from `check_auto_steps` on every steps read) uses
+the newest ready cut: any ready cut ticks `cut_uploaded`, any review link
+ticks `cut_shared`, and `cut_notes_done` needs at least one top-level note and
+every one resolved. The output link is the cut's page. `cut_approved` waits for
+#246. The stage bar names them "Next: Edit and upload a cut", "Next: Send the
+cut for review" and "Next: Work through the notes", all pointing at the Edit page.
