@@ -3551,3 +3551,343 @@ body.is-resizing {
     margin: 0;
     overflow-wrap: anywhere;
 }
+
+/* Tagged words in the script (issue #361): a tint and an underline in the
+   kind's colour, drawn in the highlight layer so the text keeps its place */
+.script-tag {
+    border-radius: var(--fc-radius-sm);
+}
+
+.script-tag-part {
+    background: rgba(var(--fc-rgb-scene-1), var(--tag-tint));
+    box-shadow: inset 0 -2px 0 var(--fc-color-scene-1);
+}
+
+.tag-dot-part {
+    background: var(--fc-color-scene-1);
+}
+
+.script-tag-tool {
+    background: rgba(var(--fc-rgb-scene-3), var(--tag-tint));
+    box-shadow: inset 0 -2px 0 var(--fc-color-scene-3);
+}
+
+.tag-dot-tool {
+    background: var(--fc-color-scene-3);
+}
+
+.script-tag-software {
+    background: rgba(var(--fc-rgb-scene-5), var(--tag-tint));
+    box-shadow: inset 0 -2px 0 var(--fc-color-scene-5);
+}
+
+.tag-dot-software {
+    background: var(--fc-color-scene-5);
+}
+
+.script-tag-prop {
+    background: rgba(var(--fc-rgb-scene-4), var(--tag-tint));
+    box-shadow: inset 0 -2px 0 var(--fc-color-scene-4);
+}
+
+.tag-dot-prop {
+    background: var(--fc-color-scene-4);
+}
+
+.script-tag-wardrobe {
+    background: rgba(var(--fc-rgb-scene-8), var(--tag-tint));
+    box-shadow: inset 0 -2px 0 var(--fc-color-scene-8);
+}
+
+.tag-dot-wardrobe {
+    background: var(--fc-color-scene-8);
+}
+
+.script-tag-vehicle {
+    background: rgba(var(--fc-rgb-scene-2), var(--tag-tint));
+    box-shadow: inset 0 -2px 0 var(--fc-color-scene-2);
+}
+
+.tag-dot-vehicle {
+    background: var(--fc-color-scene-2);
+}
+
+.script-tag-animal {
+    background: rgba(var(--fc-rgb-scene-7), var(--tag-tint));
+    box-shadow: inset 0 -2px 0 var(--fc-color-scene-7);
+}
+
+.tag-dot-animal {
+    background: var(--fc-color-scene-7);
+}
+
+.script-tag-set {
+    background: rgba(var(--fc-rgb-scene-6), var(--tag-tint));
+    box-shadow: inset 0 -2px 0 var(--fc-color-scene-6);
+}
+
+.tag-dot-set {
+    background: var(--fc-color-scene-6);
+}
+
+/* A project's own categories (issue #362) take one of the eight colours */
+.script-tag-c1 {
+    background: rgba(var(--fc-rgb-scene-1), var(--tag-tint));
+    box-shadow: inset 0 -2px 0 var(--fc-color-scene-1);
+}
+
+.tag-dot-c1 {
+    background: var(--fc-color-scene-1);
+}
+
+.script-tag-c2 {
+    background: rgba(var(--fc-rgb-scene-2), var(--tag-tint));
+    box-shadow: inset 0 -2px 0 var(--fc-color-scene-2);
+}
+
+.tag-dot-c2 {
+    background: var(--fc-color-scene-2);
+}
+
+.script-tag-c3 {
+    background: rgba(var(--fc-rgb-scene-3), var(--tag-tint));
+    box-shadow: inset 0 -2px 0 var(--fc-color-scene-3);
+}
+
+.tag-dot-c3 {
+    background: var(--fc-color-scene-3);
+}
+
+.script-tag-c4 {
+    background: rgba(var(--fc-rgb-scene-4), var(--tag-tint));
+    box-shadow: inset 0 -2px 0 var(--fc-color-scene-4);
+}
+
+.tag-dot-c4 {
+    background: var(--fc-color-scene-4);
+}
+
+.script-tag-c5 {
+    background: rgba(var(--fc-rgb-scene-5), var(--tag-tint));
+    box-shadow: inset 0 -2px 0 var(--fc-color-scene-5);
+}
+
+.tag-dot-c5 {
+    background: var(--fc-color-scene-5);
+}
+
+.script-tag-c6 {
+    background: rgba(var(--fc-rgb-scene-6), var(--tag-tint));
+    box-shadow: inset 0 -2px 0 var(--fc-color-scene-6);
+}
+
+.tag-dot-c6 {
+    background: var(--fc-color-scene-6);
+}
+
+.script-tag-c7 {
+    background: rgba(var(--fc-rgb-scene-7), var(--tag-tint));
+    box-shadow: inset 0 -2px 0 var(--fc-color-scene-7);
+}
+
+.tag-dot-c7 {
+    background: var(--fc-color-scene-7);
+}
+
+.script-tag-c8 {
+    background: rgba(var(--fc-rgb-scene-8), var(--tag-tint));
+    box-shadow: inset 0 -2px 0 var(--fc-color-scene-8);
+}
+
+.tag-dot-c8 {
+    background: var(--fc-color-scene-8);
+}
+
+.editor-highlight {
+    --tag-tint: 0.16;
+}
+
+[data-bs-theme="dark"] .editor-highlight {
+    --tag-tint: 0.38;
+}
+
+.tag-dot {
+    display: inline-block;
+    flex: none;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+}
+
+.tag-legend {
+    margin-left: var(--fc-space-3);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--fc-space-3);
+    margin-right: var(--fc-space-2);
+    color: var(--fc-color-muted);
+    white-space: nowrap;
+}
+
+.tag-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--fc-space-1);
+}
+
+.tags-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--fc-space-1);
+}
+
+.tags-toggle[aria-pressed="true"] {
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-ink);
+}
+
+@media (max-width: 1099.98px) {
+    .tag-legend {
+        display: none;
+    }
+}
+
+.tag-chip {
+    z-index: 1040;
+    box-shadow: var(--fc-shadow-float);
+}
+
+.tag-menu {
+    z-index: 1050;
+    min-width: 14rem;
+}
+
+.tag-menu-title {
+    margin: 0;
+    padding: var(--fc-space-1) var(--fc-space-3);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.tag-menu-item {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+}
+
+.tag-menu-item[aria-current="true"] {
+    background: var(--fc-color-accent-soft);
+}
+
+.tag-menu-item kbd {
+    margin-left: auto;
+    border: 1px solid var(--fc-color-line);
+    background: transparent;
+    color: var(--fc-color-muted);
+}
+
+/* A project's own categories (issue #362): the form in the Tag as menu and
+   the Categories list by the legend */
+.tag-category-form {
+    padding: var(--fc-space-2) var(--fc-space-3);
+}
+
+.tag-category-form .tag-menu-title {
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.tag-category-label {
+    margin-bottom: var(--fc-space-1);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.tag-swatches {
+    display: flex;
+    gap: var(--fc-space-2);
+    margin: var(--fc-space-3) 0;
+}
+
+.tag-swatch {
+    display: inline-flex;
+    padding: var(--fc-space-1);
+    border: 2px solid transparent;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.tag-swatch .tag-dot {
+    width: 1.1rem;
+    height: 1.1rem;
+}
+
+.tag-swatch:has(input:checked) {
+    border-color: var(--fc-color-ink);
+}
+
+.tag-swatch:has(input:focus-visible) {
+    outline: 2px solid var(--fc-color-accent);
+    outline-offset: 2px;
+}
+
+.tag-category-error {
+    margin: 0 0 var(--fc-space-2);
+    color: var(--fc-color-danger);
+    font-size: var(--fc-type-small-size);
+}
+
+.tag-category-actions {
+    display: flex;
+    gap: var(--fc-space-2);
+}
+
+.tag-category-delete {
+    margin-left: auto;
+}
+
+.tag-categories {
+    z-index: 1050;
+    width: 21rem;
+    max-width: calc(100vw - 1rem);
+    max-height: 70vh;
+    overflow-y: auto;
+}
+
+.tag-category-row {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+    padding: var(--fc-space-1) var(--fc-space-3);
+}
+
+.tag-category-name {
+    margin: 0;
+}
+
+.tag-category-count {
+    margin-left: auto;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.tag-category-switch {
+    margin: 0;
+    min-height: 0;
+}
+
+.tag-category-edit {
+    border-top: 1px solid var(--fc-color-line);
+    border-bottom: 1px solid var(--fc-color-line);
+}
+
+.tag-categories-foot {
+    margin-top: var(--fc-space-2);
+    padding: var(--fc-space-2) var(--fc-space-3) 0;
+    border-top: 1px solid var(--fc-color-line);
+}
+
+.tag-categories-foot .tag-category-form {
+    padding-left: 0;
+    padding-right: 0;
+}

@@ -79,18 +79,18 @@ describe('Breakdown list (issue 359)', () => {
         assert.equal(row('Breadboard').querySelector('[data-breakdown="add"]'), null);
     });
 
-    test('a tool is written as a prop line', async () => {
+    test('a tool is written as a tool line', async () => {
         const { row, editor, settle } = await panel();
         row('Screwdriver').querySelector('[data-breakdown="add"]').click();
         await settle(); await settle();
-        assert.ok(editor.value.includes('// Prop: Screwdriver'));
+        assert.ok(editor.value.includes('// Tool: Screwdriver'));
     });
 
     test('Add all adds every thing of the group not there yet', async () => {
         const { doc, editor, flashes, settle } = await panel();
         doc.querySelector('[data-breakdown="add-all"][data-group="software"]').click();
         await settle(); await settle();
-        assert.ok(editor.value.includes('// Part: Thonny') && editor.value.includes('// Part: main.py'));
+        assert.ok(editor.value.includes('// Software: Thonny') && editor.value.includes('// Software: main.py'));
         assert.deepEqual(flashes.at(-1), ['success', 'Added 2 things to the script. Undo takes them out.']);
         assert.equal(doc.querySelector('[data-breakdown="add-all"][data-group="software"]'), null);
     });

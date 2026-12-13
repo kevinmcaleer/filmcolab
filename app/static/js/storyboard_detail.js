@@ -1213,9 +1213,15 @@ function editStoryboard() {
         .then(list => fillSeriesOptions(list.storyboards))
         .catch(() => {});
     openEditProjectModal(storyboard, (updated) => {
+        const styleBefore = writingStyle();
         storyboard = { ...storyboard, ...updated };
         document.getElementById('storyboard-title').textContent = storyboard.title;
         applyWritingStyle();
+        if (typeof renderTagLegend === 'function') renderTagLegend();
+        // Props in one style are parts in the other: offer to carry them across (#362)
+        if (styleBefore !== writingStyle() && typeof loadTagMenu === 'function') {
+            loadTagMenu().then(() => offerTagMoveForStyle(styleBefore, writingStyle())).catch(error => console.error(error));
+        }
     });
 }
 
@@ -1706,7 +1712,10 @@ function updateHighlight() {
     const highlight = document.getElementById('markdown-highlight');
     if (!editor || !highlight) return;
     trackCommentAnchors(editor.value);
-    highlight.innerHTML = highlightMarkdown(editor.value, scriptCommentMarks());
+    // Comment pins, and the tints on tagged words (issue #361, script_tags.js)
+    const tagMarksNow = typeof scriptTagMarks === 'function' ? scriptTagMarks(editor.value) : [];
+    highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow]);
+    if (typeof renderTagLegend === 'function') renderTagLegend();
     updateEditorCueLine();
 }
 
