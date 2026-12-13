@@ -141,6 +141,7 @@ function scenesFromScript(parsedCards, recordScenes) {
             card_type: 'shot',
             camera_direction: card.cameraDirection || null,
             duration: card.duration || null,
+            duration_set: Boolean(card.durationSet),
             id: record ? record.id : null,
             parent_card_id: scene.id,
             pending: !record,

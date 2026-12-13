@@ -140,6 +140,12 @@ class ScriptMarkdown(BaseModel):
     markdown: str = Field(..., max_length=1_000_000)
 
 
+class ScriptWrite(ScriptMarkdown):
+    """A script to save. `keep_version` keeps the one it replaces in History even when the
+    last version is recent, as an import does (issue #366)."""
+    keep_version: bool = False
+
+
 class ScriptWriteResult(BaseModel):
     scenes: int
     shots: int
@@ -169,7 +175,7 @@ async def get_storyboard_markdown(
 @router.put("/storyboards/{storyboard_id}/markdown", response_model=ScriptWriteResult)
 async def put_storyboard_markdown(
     storyboard_id: int,
-    script: ScriptMarkdown,
+    script: ScriptWrite,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -181,7 +187,8 @@ async def put_storyboard_markdown(
     from app.services.script_sync import write_script
 
     await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
-    return await write_script(db, storyboard_id, script.markdown, current_user)
+    return await write_script(db, storyboard_id, script.markdown, current_user,
+                              keep_version=script.keep_version)
 
 
 class ScriptVersionSummary(BaseModel):
