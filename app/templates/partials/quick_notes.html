@@ -1,0 +1,31 @@
+<!-- Quick notes (issue #456): jot a line for the Build log or Script notes, then put it in the script or tick it off. Built by quick_notes.js. -->
+<link rel="stylesheet" href="{{ url_for('static', path='/css/quick_notes.css') }}?v={{ app_version }}">
+<div class="modal fade" id="quickNoteModal" tabindex="-1" aria-labelledby="quickNoteLabel" data-storyboard-id="{{ storyboard_id }}">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="quickNoteLabel">Quick note</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" title="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="quick-note-form" class="quick-note-form">
+                    <label class="visually-hidden" for="quick-note-text">Note</label>
+                    <textarea class="form-control" id="quick-note-text" rows="2" maxlength="2000" placeholder="Type a note and press Enter" enterkeyhint="done"></textarea>
+                    <div class="quick-note-row">
+                        <div class="btn-group" role="group" aria-label="Where the note goes">
+                            <input type="radio" class="btn-check" name="quick-note-target" id="quick-note-script" value="script_notes" checked>
+                            <label class="btn btn-light" for="quick-note-script">Script notes</label>
+                            <input type="radio" class="btn-check" name="quick-note-target" id="quick-note-build" value="build_log">
+                            <label class="btn btn-light" for="quick-note-build">Build log</label>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Save</button>
+                    </div>
+                    <p class="quick-note-status" id="quick-note-status" role="status"></p>
+                </form>
+                <h6 class="quick-note-heading">To deal with</h6>
+                <ul class="quick-note-list list-unstyled" id="quick-note-list"></ul>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="{{ url_for('static', path='/js/quick_notes.js') }}?v={{ app_version }}"></script>

@@ -52,6 +52,8 @@ describe('stage bar (issue 331)', () => {
         assert.equal(window.stageCount('publish', { requirements_missing: 2 }), '2 missing');
         assert.equal(window.stageCount('shoot', { shots_total: 6, shots_filmed: 1 }), '1 of 6');
         assert.equal(window.stageCount('edit', { late_stage: 'edit' }), 'Late');
+        assert.equal(window.stageCount('script', { notes_open: 1 }), '1 note');
+        assert.equal(window.stageCount('script', { notes_open: 3 }), '3 notes');
     });
 
     test('names each stage due date and marks the late one (issue 459)', async () => {

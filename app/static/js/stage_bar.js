@@ -72,6 +72,7 @@ function nextStepHref(bar, step) {
 // checks to deal with beside Script, and Held beside Publish (issue #457)
 function stageCount(stage, list) {
     if (stage === 'script' && list.findings_open) return `${list.findings_open} to check`;
+    if (stage === 'script' && list.notes_open) return `${list.notes_open} ${list.notes_open === 1 ? 'note' : 'notes'}`;
     if (stage === 'publish' && list.publish_held) return 'Held';
     if (stage === 'publish' && list.requirements_missing) return `${list.requirements_missing} missing`;
     if (list.late_stage === stage) return 'Late';

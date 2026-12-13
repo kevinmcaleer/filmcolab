@@ -15,6 +15,7 @@ from app.api.workflow_schemas import (
 )
 from app.models import ProjectStep, ScheduleTemplate, User, WorkflowTemplate, get_db
 from app.services import publish_pack
+from app.services import quick_notes
 from app.services import schedule
 from app.services import script_checks as checks
 from app.services import workflow_steps as wf
@@ -81,6 +82,7 @@ def step_list(storyboard, db: Session, include_hidden: bool = False) -> dict:
         "findings_open": checks.open_count(db, storyboard.id),
         "publish_held": checks.publish_held(db, storyboard.id),
         "requirements_missing": publish_pack.requirements_missing(db, storyboard),
+        "notes_open": quick_notes.open_script_notes(db, storyboard.id),
         **stage_schedule(storyboard, db),
     }
 

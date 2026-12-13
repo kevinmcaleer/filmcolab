@@ -236,6 +236,13 @@ alembic history
   - Added `storyboards.stage_dues` (due dates kept when the publish date moved without them), `storyboards.embargo_until` and `storyboards.embargo_note`.
   - Added `ideas.planned_date` (an idea pencilled into a calendar slot).
 
+### e1b7d3f9a5c2 - Quick notes
+- **Date**: 2026-12-14
+- **Revision ID**: e1b7d3f9a5c2 (revises d8a4c2e6b9f3)
+- **Description**: Notes jotted while building or filming (epic #464, issue #456).
+- **Changes**:
+  - Added `quick_notes` (project, text, Build log or Script notes, open/placed/done, where it went in the script, a key from the device so a note sent twice is kept once, who wrote and closed it).
+
 ## Notes
 
 - All migrations are documented in this directory

@@ -3093,3 +3093,28 @@ Ideas that are not projects yet, in place of the vault's `Ideas/` notes.
 - **API** (`app/api/schedule.py`): `GET /api/calendar?start&end`,
   `GET/PUT/DELETE /api/schedule-template`,
   `GET/PUT /api/storyboards/{id}/schedule`, `GET /api/calendar/feed`.
+
+## Quick notes (issue #456, epic #464)
+
+- **Where**: a pencil button in the stage bar (`partials/stage_bar.html`
+  includes `partials/quick_notes.html`), so it is on every project page and
+  the phone shoot list. Two taps: the button, then type and press Enter.
+- **Notes** (`quick_notes`): each is added as a `- ` line to the Build log or
+  Script notes document (made when missing) and kept as a note to deal with.
+  The last choice of document is remembered (`filmcolab.quickNoteTarget`).
+- **Offline**: every note goes into a queue in `localStorage`
+  (`filmcolab.quickNotes`) first and is sent from there; with no connection it
+  stays (shown as *Waiting for a connection*) and is sent on the `online`
+  event or the next page load. A `client_key` made on the device keeps a note
+  sent twice as one. A refusal from the server drops it from the queue.
+- **Placing** (`POST .../quick-notes/{id}/place`): a to-do `[TODO ...]` (the
+  #403 marker) at the end of a section's first shot, or a production note
+  `// Note: ...` (#209) at the end of a shot. The place is sent as line number
+  and text; if the script moved, the first line with that text is used, and
+  if it is gone the answer is 409. The script is written with
+  `write_script`, so cards follow; the project page reloads the script on a
+  `filmcolab:script-changed` event.
+- **Count**: open Script notes are `notes_open` on the steps list, shown as
+  "2 notes" beside Script in the stage bar.
+- **API**: `GET/POST /api/storyboards/{id}/quick-notes`,
+  `PUT/DELETE .../quick-notes/{note_id}`, `POST .../quick-notes/{note_id}/place`.

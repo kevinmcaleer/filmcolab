@@ -117,6 +117,9 @@ class Storyboard(Base):
     # A sponsor's or client's required mentions (issue #458)
     publish_requirements = relationship("PublishRequirement", back_populates="storyboard",
                                         cascade="all, delete-orphan", order_by="PublishRequirement.id")
+    # Notes jotted while building or filming (issue #456)
+    quick_notes = relationship("QuickNote", back_populates="storyboard", cascade="all, delete-orphan",
+                               order_by="QuickNote.id")
     user_states = relationship("ProjectUserState", back_populates="storyboard", cascade="all, delete-orphan")
     workflow_steps = relationship("ProjectStep", back_populates="storyboard", cascade="all, delete-orphan",
                                   order_by="ProjectStep.position")

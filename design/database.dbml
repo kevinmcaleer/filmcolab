@@ -416,6 +416,26 @@ Table schedule_templates {
   updated_at timestamptz [not null, default: `now()`]
 }
 
+Table quick_notes {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'ON DELETE CASCADE (#456)']
+  text text [not null]
+  target varchar(20) [not null, note: 'build_log or script_notes: the document it was added to']
+  status varchar(10) [not null, default: 'open', note: 'open, placed (in the script) or done']
+  placed_as varchar(10) [note: 'todo ([TODO ...] in a section) or shot (// Note: on a shot)']
+  placed_at varchar(300) [note: 'The script line it went under']
+  client_key varchar(64) [note: 'Made on the device: a note sent again after a lost connection is kept once']
+  written_by varchar(120)
+  created_at timestamptz [not null, default: `now()`]
+  closed_by varchar(120)
+  closed_at timestamptz
+
+  Indexes {
+    storyboard_id
+    (storyboard_id, client_key) [unique]
+  }
+}
+
 Table publish_requirements {
   id integer [primary key, increment]
   storyboard_id integer [ref: > storyboards.id, not null, note: 'ON DELETE CASCADE (#458)']

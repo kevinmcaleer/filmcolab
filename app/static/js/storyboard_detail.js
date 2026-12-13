@@ -4352,3 +4352,6 @@ function deleteComment(commentId) {
         },
     });
 }
+
+// A quick note put in the script (issue #456): show the script with it
+document.addEventListener('filmcolab:script-changed', () => updateMarkdownFromCards({ force: true }));

@@ -129,6 +129,15 @@ Content calendar
 .. automodule:: app.services.schedule
    :members:
 
+Quick notes
+~~~~~~~~~~~
+
+.. automodule:: app.api.quick_notes
+   :members:
+
+.. automodule:: app.services.quick_notes
+   :members:
+
 Script checks
 ~~~~~~~~~~~~~
 
