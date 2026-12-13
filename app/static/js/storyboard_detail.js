@@ -31,6 +31,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initTimeRail();
     initInsertDots();
     initScriptOutline();
+    initShotTypeMenu();
 
     await loadStoryboard();
     await loadCharacters(false);

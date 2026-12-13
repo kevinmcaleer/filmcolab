@@ -1086,6 +1086,21 @@ The teleprompter extracts dialogue from markdown using these patterns:
 - The edit goes through `execCommand('insertText')` so Ctrl+Z restores the
   typed `/query`, with a `setRangeText` fallback.
 
+## Shot type list on a shot
+- Resting the pointer on a shot for 500 ms (`SHOT_TYPE_MENU_DELAY`) opens a
+  list of the shot kinds (`SHOT_KIND_LABELS`) beside it; a quicker pass shows
+  nothing. It opens on a `!` line in the script (the drawn `.hl-shot` under
+  the pointer, matched to the nth `!` line), on `.outline-shot`,
+  `.filmstrip-shot` and `.shot-card`, on a selection inside one `!` line, and
+  on keyboard focus (`:focus-visible`) in the outline and filmstrip.
+- `static/js/shot_type_menu.js`. Picking a kind rewrites only that `!` line to
+  `SHOT_KIND_DIRECTIONS[kind]` (each reads back as its kind through `shotKind`),
+  keeping the indent, then fires `input` so it saves and Undo takes it back.
+  A shot named by a `## Title` above its marker is found from its parsed card.
+- The list stays open while the pointer crosses to it (250 ms grace), and
+  closes on leaving both, a key in the script, a scroll, a press elsewhere or
+  Escape. Viewers get no list.
+
 ## `@` Character Autosuggest in the Script Editor
 - `attachSlashMenu` also opens on `@` (same placement rule as `/`, so email
   addresses don't trigger it), listing names from its `getCharacters` option.
