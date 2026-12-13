@@ -855,6 +855,14 @@ a review link ever sees it, its replies or its marker. It shows a lock and
 Watching your own cut works the same way as reviewing: Space, J, K and L to
 play and shuttle, C to add a note at the playhead.
 
+**Mark chapters as you watch.** Owners and editors press **Mark chapters**
+above the Scenes list (issue #435). The cut plays from the start and the bar
+names the next scene; press **S** where it starts and the bar moves on to the
+next one, so every scene can be placed in one play-through. **Backspace**
+undoes the last one, back to where it was or to the storyboard's estimate,
+and **Esc** or **Done** stops. Scenes you don't mark keep their estimate and
+still say Estimated.
+
 **The script beside the cut.** On a cut's page, **Script** beside **Notes**
 shows the project's scenes with each shot's storyboard picture and its lines
 (issue #434). As the cut plays, the scene under the playhead is highlighted
