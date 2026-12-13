@@ -990,6 +990,18 @@ Table cut_transcripts {
   updated_at timestamp [default: `now()`]
 }
 
+// A Short on a cut (issue #442): a named range of the cut's frames.
+Table cut_shorts {
+  id integer [primary key, increment]
+  cut_id integer [ref: > cuts.id, not null, note: 'Deleted with the cut']
+  title varchar(120) [not null]
+  start_frame integer [not null, note: 'First frame in the Short']
+  end_frame integer [not null, note: 'Last frame in the Short']
+  created_by integer [ref: > users.id, note: 'Set to null when the user goes']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+}
+
 Enum videonoteresolution {
   DONE
   WONT_DO

@@ -64,3 +64,5 @@ class Cut(Base):
     notes = relationship("VideoNote", back_populates="cut", cascade="all, delete-orphan")
     scene_markers = relationship("CutSceneMarker", back_populates="cut", cascade="all, delete-orphan")
     transcript = relationship("CutTranscript", back_populates="cut", uselist=False, cascade="all, delete-orphan")
+    shorts = relationship("CutShort", back_populates="cut", cascade="all, delete-orphan",
+                          order_by="CutShort.start_frame")

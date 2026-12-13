@@ -21,6 +21,7 @@ from app.models.review import ReviewLink, GuestReviewer
 from app.models.video_note import VideoNote, VideoNoteResolution, VideoNoteType
 from app.models.cut_chapter import CutSceneMarker
 from app.models.cut_transcript import CutTranscript
+from app.models.cut_short import CutShort
 from app.models.stage import ProjectStageChange
 from app.models.workflow import WorkflowTemplate, ProjectStep
 from app.models.script_version import ScriptVersion
@@ -117,4 +118,5 @@ __all__ = [
     "VideoNoteResolution",
     "CutSceneMarker",
     "CutTranscript",
+    "CutShort",
 ]

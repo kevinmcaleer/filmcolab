@@ -178,7 +178,7 @@ async def notes_for_final_cut(cut_id: int, current_user: User = Depends(get_curr
     cut = await find_cut(cut_id, current_user, db)
     if cut.status != CutStatus.READY:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This cut is still being processed.")
-    text = cut_markers_fcpxml(cut, cut_notes(db, cut.id, current_user.id), cut_chapters(db, cut))
+    text = cut_markers_fcpxml(cut, cut_notes(db, cut.id, current_user.id), cut_chapters(db, cut), cut.shorts)
     filename = f"{cut.title} notes.fcpxml"
     return Response(
         content=text,

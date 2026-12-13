@@ -42,6 +42,7 @@ from app.api.cut_chapters import router as cut_chapters_router
 from app.api.cut_frames import router as cut_frames_router
 from app.api.cut_transcripts import router as cut_transcripts_router
 from app.api.script_match import router as script_match_router
+from app.api.cut_shorts import router as cut_shorts_router
 from app.api.documents import router as documents_router
 from app.api.creative_direction import router as creative_direction_router
 from app.api.ideas import router as ideas_router
@@ -154,6 +155,7 @@ app.include_router(cut_chapters_router, prefix="/api")
 app.include_router(cut_frames_router, prefix="/api")
 app.include_router(cut_transcripts_router, prefix="/api")
 app.include_router(script_match_router, prefix="/api")
+app.include_router(cut_shorts_router, prefix="/api")
 app.include_router(documents_router, prefix="/api")
 app.include_router(creative_direction_router, prefix="/api")
 app.include_router(ideas_router, prefix="/api")
