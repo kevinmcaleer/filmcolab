@@ -117,26 +117,6 @@
     </div>
 </div>
 
-<!-- Delete a folder: its projects move to the root -->
-<div class="modal fade" id="deleteFolderModal" tabindex="-1" aria-labelledby="deleteFolderModalLabel">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="deleteFolderModalLabel">Delete folder?</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <p class="mb-0">Delete the folder <strong id="delete-folder-name"></strong> and any folders inside it?
-                No projects are deleted: the projects inside move back to <em>All projects</em>.</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-danger" id="delete-folder-confirm"><i class="bi bi-trash"></i> Delete folder</button>
-            </div>
-        </div>
-    </div>
-</div>
-
 {% include "partials/project_modals.html" %}
 {% endblock %}
 

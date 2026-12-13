@@ -182,16 +182,16 @@ function folderRowHTML({ key, icon, name, count, dropTarget = false, folder = nu
         : `<span class="series-dot scene-colour-${folder.colour || 1}" aria-hidden="true"></span>`;
     return `
         <div class="folder-row${active}" tabindex="0" data-folder-key="${key}" onclick="folderRowClicked(event, ${keyArg})"
-             onkeydown="if (event.key === 'Enter' && event.target === this) selectFolder(${keyArg})"
+             onkeydown="folderRowKey(event, ${keyArg})"${folder ? ` ondblclick="folderRowDoubleClicked(event, ${folder.id})"` : ''}
              ${dropTarget ? `data-drop-folder="${folder ? folder.id : ''}"` : ''}
              ${folder ? `draggable="true" data-folder-id="${folder.id}"` : ''}>
             ${mark}
             <span class="folder-name">${escapeHtml(name)}</span>
             <span class="folder-count">${count}</span>
             ${folder ? `<span class="folder-actions">
-                ${folder.parent_folder_id == null ? seriesMenuHTML(folder) : ''}
+                ${folderMenuHTML(folder)}
                 <button class="btn btn-link p-0" onclick="event.stopPropagation(); startRenameFolder(${folder.id})" title="Rename ${word}" aria-label="Rename ${escapeHtml(folder.name)}"><i class="bi bi-pencil"></i></button>
-                <button class="btn btn-link p-0 text-danger" onclick="event.stopPropagation(); confirmDeleteFolder(${folder.id})" title="Delete ${word}" aria-label="Delete ${escapeHtml(folder.name)}"><i class="bi bi-trash"></i></button>
+                <button class="btn btn-link p-0 text-danger" onclick="event.stopPropagation(); deleteFolder(${folder.id})" title="Delete ${word}" aria-label="Delete ${escapeHtml(folder.name)}"><i class="bi bi-trash"></i></button>
             </span>` : ''}
         </div>
     `;
@@ -203,22 +203,52 @@ function folderRowClicked(event, key) {
     selectFolder(key);
 }
 
-// A top-level folder's menu: the series' colour, and series or plain folder
-function seriesMenuHTML(folder) {
+// Double-click renames (issue #481)
+function folderRowDoubleClicked(event, id) {
+    if (event.target.closest('.folder-actions, input')) return;
+    startRenameFolder(id);
+}
+
+// Keys on a focused row: Enter opens it, F2 renames, Delete deletes with
+// Undo, Alt and the up or down arrow moves it among its neighbours
+function folderRowKey(event, key) {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === 'Enter') return selectFolder(key);
+    if (typeof key !== 'number') return undefined;
+    if (event.key === 'F2') return startRenameFolder(key);
+    if (event.key === 'Delete') return deleteFolder(key);
+    if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+        event.preventDefault();
+        return moveFolderBy(key, event.key === 'ArrowUp' ? -1 : 1);
+    }
+    return undefined;
+}
+
+// A row's menu: moving it up or down, and for a top-level one the series'
+// colour and whether it is a series or a plain folder
+function folderMenuHTML(folder) {
     const series = isSeries(folder);
+    const top = folder.parent_folder_id == null;
+    const siblings = childFolders(folder.parent_folder_id);
+    const place = siblings.findIndex(f => f.id === folder.id);
+    const item = (action, icon, text, off = false) => `
+                <button type="button" class="dropdown-item" onclick="${action}"${off ? ' disabled' : ''}>
+                    <i class="bi ${icon}" aria-hidden="true"></i>
+                    ${text}
+                </button>`;
     const swatches = Array.from({ length: SERIES_COLOURS }, (_, i) => i + 1).map(colour => `
         <button type="button" class="series-swatch scene-colour-${colour}" onclick="setSeriesColour(${folder.id}, ${colour})"
                 aria-pressed="${folder.colour === colour}" title="Colour ${colour}" aria-label="Colour ${colour}"></button>`).join('');
     return `
         <span class="dropdown">
             <button class="btn btn-link p-0" data-bs-toggle="dropdown" aria-expanded="false"
-                    title="Colour and kind" aria-label="Colour and kind of ${escapeHtml(folder.name)}"><i class="bi bi-palette"></i></button>
+                    title="More" aria-label="More for ${escapeHtml(folder.name)}"><i class="bi bi-three-dots"></i></button>
             <span class="dropdown-menu series-menu">
                 ${series ? `<span class="series-swatches" role="group" aria-label="Series colour">${swatches}</span>` : ''}
-                <button type="button" class="dropdown-item" onclick="setFolderKind(${folder.id}, '${series ? 'folder' : 'series'}')">
-                    <i class="bi ${series ? 'bi-folder' : 'bi-collection-play'}" aria-hidden="true"></i>
-                    ${series ? 'Make it a plain folder' : 'Make it a series'}
-                </button>
+                ${top ? item(`setFolderKind(${folder.id}, '${series ? 'folder' : 'series'}')`,
+                    series ? 'bi-folder' : 'bi-collection-play', series ? 'Make it a plain folder' : 'Make it a series') : ''}
+                ${item(`moveFolderBy(${folder.id}, -1)`, 'bi-arrow-up', 'Move up', place === 0)}
+                ${item(`moveFolderBy(${folder.id}, 1)`, 'bi-arrow-down', 'Move down', place === siblings.length - 1)}
             </span>
         </span>`;
 }
@@ -334,20 +364,57 @@ async function updateFolder(id, changes) {
     renderStoryboards();
 }
 
-function confirmDeleteFolder(id) {
-    const modalEl = document.getElementById('deleteFolderModal');
-    document.getElementById('delete-folder-name').textContent = findFolder(id).name;
-    document.getElementById('delete-folder-confirm').onclick = async () => {
-        try {
-            await apiRequest(`/api/folders/${id}`, { method: 'DELETE' });
-            bootstrap.Modal.getOrCreateInstance(modalEl).hide();
-            showFlashMessage('Folder deleted. Its projects are back in All projects.', 'success');
-            await loadStoryboards();
-        } catch (error) {
-            showFlashMessage(error.message, 'danger');
-        }
+// The folder and every folder inside it
+function folderWithDescendants(id) {
+    const found = [];
+    const collect = (folderId) => {
+        const folder = findFolder(folderId);
+        if (!folder || found.includes(folder)) return;
+        found.push(folder);
+        folders.filter(f => f.parent_folder_id === folderId).forEach(f => collect(f.id));
     };
-    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    collect(id);
+    return found;
+}
+
+// Delete at once with Undo (issue #481). No project is deleted: the ones
+// inside go back to All projects, and the server is told when Undo runs out.
+function deleteFolder(id) {
+    const folder = findFolder(id);
+    if (!folder) return undefined;
+    const word = folderWord(folder);
+    const gone = folderWithDescendants(id);
+    const goneIds = new Set(gone.map(f => f.id));
+    const allFolders = folders.slice();
+    const moved = storyboards.filter(sb => goneIds.has(sb.folder_id)).map(sb => [sb, sb.folder_id]);
+    const wasSelected = selectedFolder;
+
+    folders = folders.filter(f => !goneIds.has(f.id));
+    moved.forEach(([sb]) => { sb.folder_id = null; });
+    if (goneIds.has(selectedFolder)) selectedFolder = ALL_PROJECTS;
+    followFolders();
+    refreshProjects();
+
+    const putBack = () => {
+        folders = allFolders;
+        moved.forEach(([sb, folderId]) => { sb.folder_id = folderId; });
+        selectedFolder = wasSelected;
+        followFolders();
+        refreshProjects();
+    };
+    const where = moved.length ? ` Its ${countOf(moved.length, 'project')} ${moved.length === 1 ? 'is' : 'are'} in All projects.` : '';
+    const sentence = `${word[0].toUpperCase()}${word.slice(1)} "${folder.name}" deleted.${where}`;
+    return showUndoToast(sentence, {
+        undo: putBack,
+        commit: async () => {
+            try {
+                await apiRequest(`/api/folders/${id}`, { method: 'DELETE', keepalive: true });
+            } catch (error) {
+                putBack();
+                showFlashMessage(`Couldn't delete "${folder.name}". ${error.message}`, 'danger');
+            }
+        },
+    });
 }
 
 // ---- Moving projects and folders ----
@@ -379,6 +446,57 @@ async function moveProject(projectId, folderId) {
 function moveFolder(folderId, parentId) {
     if (folderId === parentId || findFolder(folderId).parent_folder_id === parentId) return;
     return updateFolder(folderId, { parent_folder_id: parentId });
+}
+
+// Would putting this folder under that parent put it inside itself?
+function isInsideFolder(parentId, folderId) {
+    for (let id = parentId, depth = 0; id != null && depth < 50; depth++) {
+        if (id === folderId) return true;
+        id = findFolder(id)?.parent_folder_id ?? null;
+    }
+    return false;
+}
+
+// Show one parent's folders in this order at once, then tell the server.
+// A folder from elsewhere moves in (issue #481).
+async function orderFolders(parentId, ids) {
+    const left = projectsInSeries();
+    ids.forEach((id, position) => Object.assign(findFolder(id), { parent_folder_id: parentId, position }));
+    followFolders(left);
+    refreshProjects();
+    try {
+        await apiRequest('/api/folders/order', {
+            method: 'PUT',
+            body: JSON.stringify({ parent_folder_id: parentId, folder_ids: ids })
+        });
+    } catch (error) {
+        showFlashMessage(`Couldn't reorder. ${error.message}`, 'danger');
+        await loadFolders();
+        followFolders();
+        refreshProjects();
+    }
+}
+
+// Drop a folder just before or after another: same parent, that place
+function placeFolder(folderId, targetId, side) {
+    const target = findFolder(targetId);
+    if (!target || folderId === targetId || isInsideFolder(target.parent_folder_id, folderId)) return undefined;
+    const ids = childFolders(target.parent_folder_id).map(f => f.id).filter(id => id !== folderId);
+    ids.splice(ids.indexOf(targetId) + (side === 'after' ? 1 : 0), 0, folderId);
+    return orderFolders(target.parent_folder_id, ids);
+}
+
+// Move up or Move down in a row's menu, and Alt with an arrow key
+async function moveFolderBy(folderId, step) {
+    const folder = findFolder(folderId);
+    const ids = childFolders(folder.parent_folder_id).map(f => f.id);
+    const from = ids.indexOf(folderId);
+    const to = from + step;
+    if (to < 0 || to >= ids.length) return;
+    ids.splice(to, 0, ...ids.splice(from, 1));
+    const ordering = orderFolders(folder.parent_folder_id, ids);
+    document.querySelector(`.folder-row[data-folder-id="${folderId}"]`)?.focus();
+    await ordering;
 }
 
 // Folder choices for Move to folder, indented to show nesting
@@ -416,29 +534,44 @@ function setupFolderDragAndDrop() {
         }
     });
     const tree = document.getElementById('folder-tree');
+    const marks = ['drop-hover', 'drop-before', 'drop-after'];
     tree.addEventListener('dragover', (event) => {
         const row = event.target.closest('[data-drop-folder]');
         if (!row) return;
         event.preventDefault();
-        row.classList.add('drop-hover');
+        row.classList.remove(...marks);
+        row.classList.add(`drop-${folderDropSide(row, event) || 'hover'}`);
     });
     tree.addEventListener('dragleave', (event) => {
-        event.target.closest?.('[data-drop-folder]')?.classList.remove('drop-hover');
+        event.target.closest?.('[data-drop-folder]')?.classList.remove(...marks);
     });
     tree.addEventListener('drop', (event) => {
         const row = event.target.closest('[data-drop-folder]');
         if (!row) return;
         event.preventDefault();
-        row.classList.remove('drop-hover');
-        handleFolderDrop(row.dataset.dropFolder, event.dataTransfer);
+        row.classList.remove(...marks);
+        handleFolderDrop(row.dataset.dropFolder, event.dataTransfer, folderDropSide(row, event));
     });
 }
 
-function handleFolderDrop(dropFolder, dataTransfer) {
+// A folder dragged over the top or bottom quarter of a folder's row goes
+// before or after it; over the middle it goes inside. Projects always go inside.
+function folderDropSide(row, event) {
+    const dragged = [...(event.dataTransfer?.types || [])];
+    if (!row.dataset.folderId || !dragged.includes(FOLDER_DRAG_TYPE)) return null;
+    const box = row.getBoundingClientRect();
+    if (!box.height) return null;
+    const place = (event.clientY - box.top) / box.height;
+    if (place < 0.25) return 'before';
+    return place > 0.75 ? 'after' : null;
+}
+
+function handleFolderDrop(dropFolder, dataTransfer, side = null) {
     const target = dropFolder === '' ? null : Number(dropFolder);
     const projectId = dataTransfer.getData(PROJECT_DRAG_TYPE);
     const folderId = dataTransfer.getData(FOLDER_DRAG_TYPE);
     if (projectId) return moveProject(Number(projectId), target);
+    if (folderId && side) return placeFolder(Number(folderId), target, side);
     if (folderId) return moveFolder(Number(folderId), target);
 }
 

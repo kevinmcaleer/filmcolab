@@ -2574,3 +2574,22 @@ A top-level folder is a **series** and a folder inside it is a **season**.
   not in a folder yet.
 
 Not here yet: editing series without dialogs (#481) and shelves (#482).
+
+## Editing series without dialogs (issue #481, epic #484)
+
+Every change to a series, season or folder happens in the rail.
+
+| Change | Mouse | Keyboard | Touch |
+|--------|-------|----------|-------|
+| New | New series button, type, Enter | the same button | the same button |
+| Rename | double-click the row | F2 on the row | the pencil |
+| Reorder | drag to the top or bottom quarter of another row | Alt with Up or Down | Move up, Move down in the row's menu |
+| Make a season | drag onto the middle of a series | New season with the series selected | the same |
+| Delete | the bin | Delete on the row | the bin |
+
+- **Delete** takes the row away at once and shows Undo for six seconds; the
+  request is sent when Undo runs out or the page is left. No project is
+  deleted: they go back to All projects.
+- **Order.** `PUT /api/folders/order` takes one parent and its folders in
+  order, and a folder listed that was elsewhere moves in, so a drop between
+  two rows is one request. The page shows the new order before the answer.

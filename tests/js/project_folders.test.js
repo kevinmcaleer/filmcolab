@@ -210,16 +210,52 @@ describe('managing folders', () => {
         assert.match(row(doc, 11).textContent, /Robot arms/);
     });
 
-    test('deleting a folder confirms first, then its projects return to All projects', async () => {
-        const { window, doc, api, bootstrap } = await loadChooser();
+    test('deleting a folder happens at once with Undo, and its projects return to All projects', async () => {
+        const { window, doc, api } = await loadChooser();
         window.selectFolder(10);
-        window.confirmDeleteFolder(10);
-        assert.equal(doc.getElementById('delete-folder-name').textContent, 'YouTube');
-        assert.deepEqual(bootstrap.events, [['show', 'deleteFolderModal']]);
-        await doc.getElementById('delete-folder-confirm').onclick();
-        assert.ok(api.requests.some(([method, endpoint]) => method === 'DELETE' && endpoint === '/api/folders/10'));
+        const toast = window.deleteFolder(10);
         assert.equal(doc.querySelector('[data-folder-node="10"]'), null);
         assert.deepEqual(cardIds(doc), [1, 2, 3, 4], 'back on All projects with nothing lost');
+        assert.match(doc.querySelector('.undo-toast').textContent, /Folder "YouTube" deleted\. Its 2 projects are in All projects\./);
+        assert.ok(!api.requests.some(([method]) => method === 'DELETE'), 'nothing sent while Undo shows');
+        await toast.finish();
+        assert.ok(api.requests.some(([method, endpoint]) => method === 'DELETE' && endpoint === '/api/folders/10'));
+    });
+
+    test('Undo puts the folder, its subfolders and its projects back', async () => {
+        const { window, doc, api } = await loadChooser();
+        window.selectFolder(11);
+        const toast = window.deleteFolder(10);
+        toast.undo();
+        assert.ok(doc.querySelector('[data-folder-node="10"] [data-folder-node="11"]'));
+        assert.deepEqual(cardIds(doc), [3], 'Robots is selected again with its project');
+        assert.ok(!api.requests.some(([method]) => method === 'DELETE'));
+    });
+
+    test('a delete the server refuses comes back and says so', async () => {
+        const { window, doc, api } = await loadChooser();
+        const flashes = [];
+        window.showFlashMessage = (message) => flashes.push(message);
+        window.apiRequest = async (endpoint, options = {}) => {
+            if (options.method === 'DELETE') throw new Error('Folder not found');
+            return api.request(endpoint, options);
+        };
+        await window.deleteFolder(10).finish();
+        assert.ok(doc.querySelector('[data-folder-node="10"]'));
+        assert.equal(flashes[0], 'Couldn\'t delete "YouTube". Folder not found');
+    });
+
+    test('double-click and F2 rename; Delete deletes', async () => {
+        const { window, doc } = await loadChooser();
+        row(doc, 11).dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }));
+        assert.equal(doc.querySelector('.folder-name-input').value, 'Robots');
+        window.renderFolderTree();
+        row(doc, 10).dispatchEvent(new window.KeyboardEvent('keydown', { key: 'F2' }));
+        assert.equal(doc.querySelector('.folder-name-input').value, 'YouTube');
+        window.renderFolderTree();
+        row(doc, 11).dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Delete' }));
+        assert.equal(row(doc, 11), null);
+        assert.ok(doc.querySelector('.undo-toast'));
     });
 });
 
@@ -368,5 +404,74 @@ describe('series and seasons (issue #480)', () => {
         window.selectFolder(12);
         assert.equal(doc.getElementById('folder-empty').hidden, false);
         assert.equal(doc.getElementById('folder-empty-word').textContent, 'folder');
+    });
+});
+
+describe('reordering folders (issue #481)', () => {
+    async function loadThree() {
+        const page = await loadChooser();
+        page.api.folders = [
+            { id: 10, name: 'A', parent_folder_id: null, position: 0 },
+            { id: 11, name: 'B', parent_folder_id: null, position: 1 },
+            { id: 12, name: 'C', parent_folder_id: null, position: 2 },
+            { id: 13, name: 'Inside A', parent_folder_id: 10, position: 0 },
+        ];
+        page.api.request = ((request) => async (endpoint, options = {}) => {
+            if (endpoint === '/api/folders/order') {
+                page.api.requests.push(['PUT', endpoint, JSON.parse(options.body)]);
+                return { folders: [] };
+            }
+            return request.call(page.api, endpoint, options);
+        })(page.api.request);
+        await page.window.loadStoryboards();
+        return page;
+    }
+    const topLevel = (doc) => [...doc.querySelectorAll('.folder-group[data-parent=""] > li > .folder-row .folder-name')].map(n => n.textContent);
+
+    test('Move down swaps with the next one at once and tells the server the order', async () => {
+        const { window, doc, api } = await loadThree();
+        const moving = window.moveFolderBy(10, 1);
+        assert.deepEqual(topLevel(doc), ['B', 'A', 'C']);
+        await moving;
+        assert.deepEqual(api.requests.at(-1), ['PUT', '/api/folders/order', { parent_folder_id: null, folder_ids: [11, 10, 12] }]);
+    });
+
+    test('the first cannot move up, and its menu says so', async () => {
+        const { window, doc, api } = await loadThree();
+        await window.moveFolderBy(10, -1);
+        assert.ok(!api.requests.some(([, endpoint]) => endpoint === '/api/folders/order'));
+        const items = [...row(doc, 10).querySelectorAll('.dropdown-item')];
+        assert.equal(items.find(i => /Move up/.test(i.textContent)).disabled, true);
+        assert.equal(items.find(i => /Move down/.test(i.textContent)).disabled, false);
+    });
+
+    test('Alt and the down arrow moves the focused row', async () => {
+        const { window, doc } = await loadThree();
+        row(doc, 11).dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true }));
+        assert.deepEqual(topLevel(doc), ['A', 'C', 'B']);
+    });
+
+    test('a folder dropped after another lands there, leaving its old parent', async () => {
+        const { window, doc, api } = await loadThree();
+        await window.placeFolder(13, 11, 'after');
+        assert.deepEqual(topLevel(doc), ['A', 'B', 'Inside A', 'C']);
+        assert.deepEqual(api.requests.at(-1), ['PUT', '/api/folders/order', { parent_folder_id: null, folder_ids: [10, 11, 13, 12] }]);
+    });
+
+    test('a folder cannot be placed inside itself', async () => {
+        const { window, api } = await loadThree();
+        await window.placeFolder(10, 13, 'before');
+        assert.ok(!api.requests.some(([, endpoint]) => endpoint === '/api/folders/order'));
+    });
+
+    test('a drop on the top quarter of a row goes before it, the middle goes inside', async () => {
+        const { window, doc } = await loadThree();
+        const target = row(doc, 12);
+        target.getBoundingClientRect = () => ({ top: 100, height: 32 });
+        const drag = (clientY) => ({ clientY, dataTransfer: { types: ['application/x-filmcolab-folder'] } });
+        assert.equal(window.folderDropSide(target, drag(102)), 'before');
+        assert.equal(window.folderDropSide(target, drag(116)), null);
+        assert.equal(window.folderDropSide(target, drag(130)), 'after');
+        assert.equal(window.folderDropSide(target, { clientY: 102, dataTransfer: { types: ['application/x-filmcolab-project'] } }), null);
     });
 });

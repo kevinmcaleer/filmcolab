@@ -350,6 +350,15 @@
     outline: 2px dashed var(--fc-color-accent);
 }
 
+/* A folder dragged to just above or below a row: a line shows where it lands */
+.folder-row.drop-before {
+    box-shadow: 0 -2px 0 var(--fc-color-accent);
+}
+
+.folder-row.drop-after {
+    box-shadow: 0 2px 0 var(--fc-color-accent);
+}
+
 .folder-name {
     flex: 1;
     min-width: 0;
