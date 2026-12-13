@@ -34,6 +34,7 @@ Table users {
   hashed_password varchar(255) [not null]
   full_name varchar(255)
   theme varchar(10) [note: 'light, dark or system; null until chosen']
+  words_per_minute integer [note: 'reading speed for script timings (issue #326); null means 150']
   is_active boolean [default: true]
   is_verified boolean [default: false]
   created_at timestamp [default: `now()`]

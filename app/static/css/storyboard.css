@@ -2174,6 +2174,28 @@
     margin-right: 0.25rem;
 }
 
+/* Words, time against the target, the shot you're on and saved state (#326) */
+.status-bar-stats {
+    flex: none;
+    display: flex;
+    gap: var(--fc-space-6);
+    margin-left: var(--fc-space-8);
+    color: var(--fc-color-muted);
+    white-space: nowrap;
+}
+
+.status-bar-stats:empty,
+.status-bar-stats > span:empty {
+    display: none;
+}
+
+.status-bar-stats .is-over,
+#script-save-state[data-state="retrying"],
+#script-save-state[data-state="unsaved"],
+#script-save-state[data-state="offline"] {
+    color: var(--fc-color-warn);
+}
+
 /* "/" menu of md2script elements in the script editor */
 .slash-menu {
     position: fixed;
@@ -2528,4 +2550,11 @@
 body.is-resizing {
     cursor: col-resize;
     user-select: none;
+}
+
+@media (max-width: 767.98px) {
+    #script-words,
+    #script-focus {
+        display: none;
+    }
 }

@@ -52,6 +52,12 @@ class Storyboard(Base):
 
     # Relationships
     owner = relationship("User", back_populates="storyboards", foreign_keys=[user_id])
+
+    @property
+    def words_per_minute(self) -> int:
+        """The owner's reading speed: every script timing in the project uses it (issue #326)."""
+        from app.services.script_parser import DEFAULT_WORDS_PER_MINUTE
+        return (self.owner.words_per_minute if self.owner else None) or DEFAULT_WORDS_PER_MINUTE
     collaborators = relationship("StoryboardCollaborator", back_populates="storyboard", cascade="all, delete-orphan")
     cards = relationship("Card", back_populates="storyboard", cascade="all, delete-orphan")
     scenes = relationship("Scene", back_populates="storyboard", cascade="all, delete-orphan")
