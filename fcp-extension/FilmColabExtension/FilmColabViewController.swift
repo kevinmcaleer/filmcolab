@@ -5,7 +5,9 @@ import SwiftUI
 /// The Objective-C name matches `ProExtensionPrincipalViewControllerClass` in Info.plist.
 @objc(FilmColabViewController)
 final class FilmColabViewController: NSViewController {
-    private let model = PanelModel()
+    /// Made when the view loads, on the main thread: Final Cut creates this
+    /// controller on an XPC queue, and the model's web views can't start there.
+    private lazy var model = PanelModel()
 
     override func loadView() {
         view = NSHostingView(rootView: PanelView(model: model))
