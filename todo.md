@@ -237,7 +237,8 @@
 - [x] #438 Mark a cut as final and compare it with the plan (approval offer waits for #246)
 - [x] #439 YouTube chapters from the final cut (publish pack #172 not built yet)
 - [x] #443 Frame grab for a shot card or the thumbnail (thumbnail ideas #171 not built: frame downloads instead)
-- [ ] #440, #441, #442
+- [x] #440 Transcribe a cut (faster-whisper on the server; guest access not built)
+- [ ] #441, #442
 
 ## Epic #56: Card order and positions
 - [x] #59 Card positions are scene-scoped on every write (delete, reorder, insert, move, update)

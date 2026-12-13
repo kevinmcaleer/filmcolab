@@ -767,6 +767,20 @@ Table cut_scene_markers {
   }
 }
 
+// A cut's timed transcript (issue #440), made in the background from its audio.
+Table cut_transcripts {
+  id integer [primary key, increment]
+  cut_id integer [ref: - cuts.id, not null, unique, note: 'Deleted with the cut']
+  status varchar(10) [not null, default: 'queued', note: 'queued, running, ready or failed']
+  progress integer [not null, default: 0, note: '0-100 while running']
+  engine varchar(40) [note: 'e.g. faster-whisper:base']
+  language varchar(10) [note: 'Language the engine heard']
+  words json [note: 'List of {word, start, end} in seconds; the shape #391 reads']
+  error text
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+}
+
 Enum videonoteresolution {
   DONE
   WONT_DO

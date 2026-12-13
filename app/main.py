@@ -40,6 +40,7 @@ from app.api.review_links import router as review_links_router
 from app.api.video_notes import router as video_notes_router
 from app.api.cut_chapters import router as cut_chapters_router
 from app.api.cut_frames import router as cut_frames_router
+from app.api.cut_transcripts import router as cut_transcripts_router
 from app.mcp_server.http import mcp_endpoint
 
 # Configure logging
@@ -76,11 +77,13 @@ def resume_cut_processing() -> None:
     """Pick up review cuts that were being processed when the app stopped."""
     from app.models import SessionLocal
     from app.services.cut_processing import resume_unfinished
+    from app.services.cut_transcripts import resume_unfinished as resume_transcripts
     try:
         with SessionLocal() as db:
             resumed = resume_unfinished(db)
-        if resumed:
-            logger.info("Resumed processing %s cuts", resumed)
+            transcripts = resume_transcripts(db)
+        if resumed or transcripts:
+            logger.info("Resumed processing %s cuts and %s transcripts", resumed, transcripts)
     except Exception:  # noqa: BLE001 - the app must start even if the table is missing
         logger.warning("Couldn't check for unfinished cuts", exc_info=True)
 
@@ -138,6 +141,7 @@ app.include_router(review_links_router, prefix="/api")
 app.include_router(video_notes_router, prefix="/api")
 app.include_router(cut_chapters_router, prefix="/api")
 app.include_router(cut_frames_router, prefix="/api")
+app.include_router(cut_transcripts_router, prefix="/api")
 
 # MCP server for agents (Issue #80), ahead of the page routes
 mcp_endpoint.attach(app)

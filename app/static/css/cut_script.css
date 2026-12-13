@@ -116,3 +116,60 @@
         width: 80px;
     }
 }
+
+/* The transcript (issue #440) */
+.cut-transcript-state p {
+    margin: 0 0 var(--fc-space-3);
+    color: var(--fc-color-muted);
+}
+
+.cut-transcript-tools {
+    display: flex;
+    gap: var(--fc-space-3);
+    align-items: center;
+    margin-bottom: var(--fc-space-3);
+}
+
+.cut-transcript-count {
+    flex: none;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.cut-transcript-words {
+    position: relative;
+    max-height: calc(100vh - 16rem);
+    overflow-y: auto;
+    line-height: 1.7;
+}
+
+.cut-word {
+    border-radius: var(--fc-radius-sm);
+    cursor: pointer;
+}
+
+.cut-word:hover {
+    background: var(--fc-color-hover);
+}
+
+.cut-word.is-match {
+    background: var(--fc-color-warn-soft);
+}
+
+.cut-word.is-current {
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-ink);
+}
+
+.cut-transcript-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-3);
+    align-items: center;
+    margin-top: var(--fc-space-4);
+}
+
+.cut-transcript-tools .form-control {
+    flex: 1;
+    min-width: 0;
+}

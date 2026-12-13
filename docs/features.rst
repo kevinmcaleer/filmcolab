@@ -972,6 +972,15 @@ the frame from the middle of its part of the scene. Shots share their scene's
 time in proportion to their planned lengths. Viewers can download frames
 only.
 
+**Transcript.** The **Transcript** tab beside Notes and Script holds every
+word said in the cut, with its time (issue #440). Owners and editors press
+**Transcribe this cut**; it runs on the server in the background and the tab
+shows how far it has got. As the cut plays, the word being said is
+highlighted. Click any word to play from there, and search to find every
+place a phrase is said (Enter steps through them). **SRT** and **VTT**
+download captions with the real timings. Clients on a review link never see
+the transcript.
+
 **The script beside the cut.** On a cut's page, **Script** beside **Notes**
 shows the project's scenes with each shot's storyboard picture and its lines
 (issue #434). As the cut plays, the scene under the playhead is highlighted

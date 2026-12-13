@@ -3072,6 +3072,24 @@ most 60) build on it. The picture goes through `prepare_picture` and
 `cut_frames.js` draws the menu under the player. No migration. Saving to
 thumbnail ideas waits for #171, so the frame downloads instead.
 
+**Transcribe a cut (#440).** Engine: faster-whisper on the server CPU
+(`TRANSCRIBE_ENGINE`, `TRANSCRIBE_MODEL`, default base; `off` for self-hosted
+installs), chosen so any cut can be transcribed from any device with no key;
+the decision is written up in `docs/deployment.rst`. Table `cut_transcripts`
+(one per cut, migration b7e2c4a9d1f6 after a6d1f3b8c5e2): status
+queued/running/ready/failed, progress, engine, language, `words` as
+`[{word, start, end}]` in seconds, the shape #391's TakeMatcher can read.
+`services/cut_transcripts.py`: `transcribe_cut()` on its own single-thread
+executor (not the cut processing one), ffmpeg 16 kHz mono WAV from the source
+(`cut_frames.source_input`), engine `(wav, on_progress) -> (language, words)`
+so tests pass a stand-in; `caption_cues()` breaks at 0.8s pauses, sentence
+ends, 84 characters or 6 seconds for SRT/VTT; `resume_unfinished()` runs at
+start-up. API `GET|POST /cuts/{id}/transcript`, `GET
+/cuts/{id}/transcript.srt|.vtt` (member routes only, so guests never see
+it). `cut_transcript.js`: third side tab, polls every 3s while running,
+`findPhrase()` (last word may be partly typed), `wordAt()` follows the
+playhead. Turning it on for guest reviewers is not built.
+
 ## Notes in the script (issue #27, epic #510)
 
 - The sheet's Notes tab edits the script's notes block: a `// Notes` line and
