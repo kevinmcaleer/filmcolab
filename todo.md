@@ -234,7 +234,6 @@
 
 - [ ] #435, #438, #439, #440, #441, #442, #443
 
-- [ ] #434, #435, #438, #439, #440, #441, #442, #443
 
 ## Epic #510: Loose ends from 2025
 - [x] #27 Notes tab kept in the script as `// Notes` lines
