@@ -2915,6 +2915,51 @@
 .slash-menu-divider { height: 1px; margin: 0.3rem 0.6rem; background: var(--fc-color-line); }
 .slash-menu-empty { padding: 0.45rem 0.6rem; color: var(--fc-color-muted); }
 
+/* Shot type list: opens on a shot after a half-second rest (shot_type_menu.js) */
+.shot-type-menu {
+    position: fixed;
+    z-index: var(--fc-layer-menu);
+    width: 13rem;
+    max-height: min(24rem, 60vh);
+    overflow-y: auto;
+    padding: 0.35rem;
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-bar);
+    box-shadow: var(--fc-shadow-pop);
+    font-size: var(--fc-type-ui-size);
+    line-height: 1.4;
+    color: var(--fc-color-ink);
+}
+
+/* The gallery shows one in place */
+.shot-type-menu.gallery-static-menu { position: static; }
+
+.shot-type-menu-title {
+    padding: 0.3rem 0.6rem 0.4rem;
+    color: var(--fc-color-muted);
+}
+
+.shot-type-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.35rem 0.6rem;
+    border: 0;
+    border-radius: var(--fc-radius-md);
+    background: none;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.shot-type-menu-item i { flex: none; visibility: hidden; color: var(--fc-color-accent); }
+.shot-type-menu-item[aria-checked="true"] i { visibility: visible; }
+.shot-type-menu-item[aria-checked="true"] { font-weight: 600; }
+.shot-type-menu-item:hover { background: var(--fc-color-hover); }
+.shot-type-menu-item:focus-visible { background: var(--fc-color-hover); outline: 2px solid var(--fc-color-accent); outline-offset: -2px; }
+
 /* Naming a scene or shot in place (renameInPlace) */
 .scene-marker .inline-rename {
     position: absolute;
