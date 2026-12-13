@@ -2905,3 +2905,14 @@ ticks `cut_shared`, and `cut_notes_done` needs at least one top-level note and
 every one resolved. The output link is the cut's page. `cut_approved` waits for
 #246. The stage bar names them "Next: Edit and upload a cut", "Next: Send the
 cut for review" and "Next: Work through the notes", all pointing at the Edit page.
+
+**Cuts for working alone (#433).** `video_notes.only_me` (migration
+e3b7d9f1a5c2): a member's note to self. `VideoNoteCreate.only_me` is honoured
+on the member route only; replies inherit their thread's flag. `visible_to()`
+filters lists (members see others' notes plus their own private ones, guests
+see none), `can_see()` makes every single-note route 404 for anyone but the
+author, and the FCPXML markers and the Edit page's `open_notes` use the same
+filter. The notes panel shows an "Only me" box when the API has `onlyMe`
+(the members' cut page). The Edit page and cut page carry no client wording;
+"Share for review" stays one action in a cut's menu. The watch-through view is
+the cut page as it is (J/K/L, C); the script pane comes with #434.

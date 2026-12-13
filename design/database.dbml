@@ -729,6 +729,7 @@ Table video_notes {
   pos_x float [note: 'Where on the picture, 0-1 from the left; null for no spot']
   pos_y float [note: 'Where on the picture, 0-1 from the top; with pos_x']
   parent_id integer [ref: > video_notes.id, note: 'A reply: its thread\'s first note; deleted with it']
+  only_me boolean [not null, default: false, note: 'A note to self: only its author sees it, never guests (#433)']
   resolution videonoteresolution [note: 'Null while open (#243)']
   resolved_at timestamp
   resolved_by varchar(100) [note: 'Name of the owner or editor who closed it']

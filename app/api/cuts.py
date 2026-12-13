@@ -17,7 +17,7 @@ from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, RedirectResponse
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.api.cut_schemas import ALLOWED_VIDEO_EXTENSIONS, CutCreate, CutResponse, CutUpdate
@@ -81,12 +81,13 @@ async def find_cut(cut_id: int, user: User, db: Session, require_editor: bool = 
     return cut
 
 
-def open_note_counts(cut_ids: List[int], db: Session) -> dict:
-    """How many open notes (threads not yet done or set aside) each cut has (issue #432)."""
+def open_note_counts(cut_ids: List[int], user_id: int, db: Session) -> dict:
+    """How many open notes (threads not yet done or set aside) the user can see on each cut (issue #432)."""
     if not cut_ids:
         return {}
     rows = db.query(VideoNote.cut_id, func.count(VideoNote.id)).filter(
         VideoNote.cut_id.in_(cut_ids), VideoNote.parent_id.is_(None), VideoNote.resolution.is_(None),
+        or_(VideoNote.only_me.is_(False), VideoNote.user_id == user_id),
     ).group_by(VideoNote.cut_id).all()
     return dict(rows)
 
@@ -144,7 +145,7 @@ async def list_cuts(
     from app.api.storyboards import get_user_storyboard
     await get_user_storyboard(storyboard_id, current_user, db)
     cuts = db.query(Cut).filter(Cut.storyboard_id == storyboard_id).order_by(Cut.created_at.desc(), Cut.id.desc()).all()
-    counts = open_note_counts([cut.id for cut in cuts], db)
+    counts = open_note_counts([cut.id for cut in cuts], current_user.id, db)
     responses = [cut_response(cut) for cut in cuts]
     for response in responses:
         response.open_notes = counts.get(response.id, 0)

@@ -840,6 +840,13 @@ colour; click one to go to it. Clients see everyone's notes by name, and the
 project's members also see each reviewer's email. Anyone can delete their
 own notes; owners and editors can delete any.
 
+**Notes to self.** On a cut's page, tick **Only me** before adding a note to
+keep it to yourself (issue #433): no one else on the project and no client on
+a review link ever sees it, its replies or its marker. It shows a lock and
+"Only me" in your list, and counts among your open notes on the Edit page.
+Watching your own cut works the same way as reviewing: Space, J, K and L to
+play and shuttle, C to add a note at the playhead.
+
 **Replies and done notes.** Anyone who can see a note can reply to it:
 press **Reply** under the note. Owners and editors press **Done** when a note
 is dealt with, or **Won't do** with a reply to say why, and **Reopen** to open

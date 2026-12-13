@@ -16,6 +16,7 @@ function memberNotesApi(cutId, role) {
         resolve: (id, resolution) => apiRequest(`/api/video-notes/${id}/resolve`, { method: 'POST', body: JSON.stringify({ resolution }) }),
         reopen: (id) => apiRequest(`/api/video-notes/${id}/reopen`, { method: 'POST' }),
         canResolve: () => role === 'owner' || role === 'editor',
+        onlyMe: true,
     };
 }
 
