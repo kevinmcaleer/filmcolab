@@ -3114,6 +3114,10 @@ Ideas that are not projects yet, in place of the vault's `Ideas/` notes.
   against the live editor text): the quote exactly, else its words in order
   with spacing, case and markup between them ignored. Not found is
   *unplaced* and listed apart, never dropped.
+- **Loading**: `script_checks.js` (the marks and counts) loads with the
+  project page; the Checks tab's list and buttons are in
+  `script_checks_pane.js`, fetched the first time the tab opens, so the page
+  stays inside the speed budget (#460 needed the room).
 - **Passes**: each post of a kind is a pass; the open findings of earlier
   passes close as fixed (quote gone) or replaced (still there), recording the
   script's saved time, so history shows what each script fixed.
