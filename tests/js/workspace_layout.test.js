@@ -117,8 +117,8 @@ describe('the work fills the window', () => {
     test('the panels are tabs in the sheet bar, with the Alt shortcuts in the tooltips', async () => {
         const { doc } = await loadWorkspace();
         const tabs = [...doc.querySelectorAll('.sheet-tabs .sheet-tab')].filter(t => !t.hidden);
-        assert.deepEqual(tabs.map(t => t.querySelector('.sheet-tab-label').textContent), ['Shots', 'Lists', 'Notes']);
-        assert.deepEqual(tabs.slice(1).map(t => t.title), ['Lists (Alt+1)', 'Notes (Alt+2)']);
+        assert.deepEqual(tabs.map(t => t.querySelector('.sheet-tab-label').textContent), ['Shots', 'Lists', 'Notes', 'PDF']);
+        assert.deepEqual(tabs.slice(1).map(t => t.title), ['Lists (Alt+1)', 'Notes (Alt+2)', 'Script as a PDF (Alt+3)']);
         assert.doesNotMatch(css, /\.sidebar-tabs/);
     });
 });

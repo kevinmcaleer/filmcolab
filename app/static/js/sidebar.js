@@ -12,9 +12,9 @@ const SIDEBAR_TABS = [
     { name: 'characters', label: 'Characters' },
     { name: 'lists', label: 'Lists' },
     { name: 'notes', label: 'Notes' },
+    { name: 'script', label: 'Script as a PDF' },
     { name: 'comments', label: 'Comments' },
     { name: 'checks', label: 'Checks' },
-    { name: 'script', label: 'Script as a PDF' },
 ];
 const SIDEBAR_STORAGE_KEY = 'storyboard_sidebar';
 
@@ -91,7 +91,8 @@ function commentThreadCount() {
 
 // Does this panel have a tab of its own in the bar?
 function sheetTabWanted(name) {
-    if (name === 'lists' || name === 'notes') return true;
+    // The PDF is only made when its tab opens, so the tab costs the page nothing
+    if (name === 'lists' || name === 'notes' || name === 'script') return true;
     // Not until the style is known, so a YouTube project never flashes the tab
     if (name === 'characters') return document.body.dataset.scriptStyle === 'film';
     if (name === 'checks') return typeof findingCount === 'function' && findingCount() > 0;
