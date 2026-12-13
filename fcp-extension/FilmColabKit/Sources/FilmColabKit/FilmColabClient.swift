@@ -100,6 +100,20 @@ public struct FilmColabClient: Sendable {
         try await fetch("api/export/storyboards/\(storyboardID)/fcpxml/project")
     }
 
+    /// Chapter and to-do markers made from the script (issue #388), timed like
+    /// the export, or like a real cut when `sequence` names one (#390).
+    public func scriptMarkersFCPXML(storyboardID: Int, sequence: String? = nil) async throws -> Data {
+        let query = sequence.map { [URLQueryItem(name: "sequence", value: $0)] } ?? []
+        return try await fetch("api/export/storyboards/\(storyboardID)/fcpxml/script-markers", query: query)
+    }
+
+    /// Captions made from the script's spoken lines (issue #389), timed like
+    /// the export, or like a real cut when `sequence` names one.
+    public func captionsFCPXML(storyboardID: Int, sequence: String? = nil) async throws -> Data {
+        let query = sequence.map { [URLQueryItem(name: "sequence", value: $0)] } ?? []
+        return try await fetch("api/export/storyboards/\(storyboardID)/fcpxml/captions", query: query)
+    }
+
     /// A line of the script as a Basic Title to drop on the timeline (issue #386).
     public func titleFCPXML(storyboardID: Int, text: String, seconds: Double) async throws -> Data {
         try await fetch("api/export/storyboards/\(storyboardID)/fcpxml/title", query: [
@@ -111,6 +125,12 @@ public struct FilmColabClient: Sendable {
     /// Where each card sits in the exported project, for following the playhead.
     public func timeline(of storyboardID: Int) async throws -> TimelineMap {
         try await get("api/export/storyboards/\(storyboardID)/fcpxml/timeline")
+    }
+
+    /// Sets a shot's status, such as "pickup" (issue #391's shortcut).
+    public func setShotStatus(storyboardID: Int, cardID: Int, status: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["shot_status": status])
+        _ = try await fetch("api/storyboards/\(storyboardID)/cards/\(cardID)", method: "PUT", body: body)
     }
 
     /// A fresh phone pairing code for the project's teleprompter.
@@ -137,7 +157,7 @@ public struct FilmColabClient: Sendable {
         return allowed
     }()
 
-    func request(_ path: String, query: [URLQueryItem] = [], method: String = "GET") -> URLRequest {
+    func request(_ path: String, query: [URLQueryItem] = [], method: String = "GET", body: Data? = nil) -> URLRequest {
         var parts = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty {
             // URLComponents leaves "&", "=" and "+" alone in values; a title's text can hold them
@@ -150,6 +170,10 @@ public struct FilmColabClient: Sendable {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.timeoutInterval = 20
+        if let body {
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
         return request
     }
 
@@ -162,11 +186,12 @@ public struct FilmColabClient: Sendable {
         }
     }
 
-    private func fetch(_ path: String, query: [URLQueryItem] = [], method: String = "GET") async throws -> Data {
+    private func fetch(_ path: String, query: [URLQueryItem] = [], method: String = "GET",
+                       body: Data? = nil) async throws -> Data {
         let data: Data
         let response: HTTPURLResponse
         do {
-            (data, response) = try await transport.send(request(path, query: query, method: method))
+            (data, response) = try await transport.send(request(path, query: query, method: method, body: body))
         } catch let error as FilmColabError {
             throw error
         } catch {
