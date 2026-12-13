@@ -3,11 +3,10 @@ Tests for comments API.
 """
 import pytest
 from fastapi.testclient import TestClient
-from unittest.mock import patch, MagicMock
 from datetime import datetime
 
 from app.main import app
-from app.models import User, Storyboard, Comment
+from app.models import Comment
 from app.api.comment_schemas import CommentCreate, CommentResponse, CommentListResponse
 
 

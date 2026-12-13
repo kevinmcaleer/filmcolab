@@ -1,0 +1,7 @@
+# Optional: `uvx pre-commit install` runs the same lint as tests/test_lint.py
+# before each commit.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.14.0
+    hooks:
+      - id: ruff

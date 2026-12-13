@@ -5,7 +5,6 @@ The edit companion pins a shot to the playhead ("Starts here") while the
 editor scrubs their cut. Starts are kept per Final Cut project name, so a
 project's different cuts keep their own times.
 """
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field, field_validator

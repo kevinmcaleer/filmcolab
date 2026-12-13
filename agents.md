@@ -1,28 +1,4 @@
-- simplicity over complexity
-- clarity over cleverness
-- maintainability over optimization
-- self-documenting code over comments
-- small functions over large functions
-- functions with single responsibility over multi-purpose functions
-- sql should be stored in .sql files over inline sql
-- all functions should have tests over no tests
-- code coverage should be at least 80%
-- add the plan of tasks to the todo.md and make sure its alwasys up to date
-- use bootstrap for formatting and layout for web apps
-- store html, css, js in separate files over inline in python code
-- use jinja2 templating for html generation over string concatenation
-- use alembic for database migrations over manual scripts
-- use environment variables for configuration over hardcoding values
-- use logging module for logging over print statements
-- database changes should be documented in the design/database.dbml file over no documentation
-- database changes should be managed using migrations over manual changes
-- the markdownfilm database should be used on 192.168.2.1:5433 over other databases
- database migration documentation should be stored in design/migrations/ over other locations
-- ensure the database.dbml is always updated with any schema changes over neglecting it
-- document how new features work in design/epic.md over no documentation (and update this for existing features too)
-- ensure deployment_tasks is updated with any new deployment steps over neglecting it
-- Use Bootstrap for UI layout over custom CSS frameworks
-- Separate HTML, CSS, and JS files over inline code in Python files
-- Use Jinja2 for templating over manual string formatting
-use uv to install manage virtual environments over other tools
-- when testing, if any tests are skipped, add these as an github issue over leaving them untracked
+# Instructions for AI assistants
+
+The project's rules for people and AI assistants alike are in [claude.md](claude.md).
+Read that file; this one only points to it so the two can't drift apart.
