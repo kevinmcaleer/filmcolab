@@ -2463,7 +2463,6 @@ The kept list is marked with the end of the login token. A new login does not
 match it and `removeAuthToken` (log out, or an expired login) deletes it. The
 Show archived view is never kept.
 
-
 ## Your own picture on a shot (epic #336, issue #329)
 
 - `cards.picture_key`, `picture_bytes`, `picture_width`, `picture_height`
