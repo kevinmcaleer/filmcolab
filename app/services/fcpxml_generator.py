@@ -11,7 +11,7 @@ Creates FCPXML 1.11 compatible files with:
 import re
 import xml.etree.ElementTree as ET
 from xml.dom import minidom
-from typing import List, Optional, Dict
+from typing import List, Optional
 from dataclasses import dataclass, field
 from datetime import datetime
 

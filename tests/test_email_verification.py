@@ -13,7 +13,6 @@ from app.services.email import (
     get_verification_token,
     verify_email_token,
     get_verification_url,
-    is_email_configured,
 )
 
 

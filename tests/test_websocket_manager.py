@@ -5,7 +5,7 @@ current controls instead of their own defaults.
 import pytest
 
 from app.models import Storyboard
-from app.services.websocket_manager import TeleprompterManager, teleprompter_manager
+from app.services.websocket_manager import ConnectionManager, TeleprompterManager, teleprompter_manager, valid_control
 from tests.conftest import login_token
 
 
@@ -349,3 +349,65 @@ class TestScriptChangedReachesTeleprompters:
     def test_the_app_managers_are_wired_together(self):
         from app.services.websocket_manager import manager
         assert manager.teleprompters is teleprompter_manager
+
+
+class TestControlValidation:
+    """Only controls the devices understand are relayed (#64)."""
+
+    @pytest.mark.parametrize("control, value", [
+        ("speed", 50), ("speed", 12.5), ("fontSize", 72), ("position", 0), ("shot", "all"), ("shot", 3),
+        ("shot", "2"), ("play", True), ("restart", True), ("display_mirror", False), ("names", None),
+    ])
+    def test_known_controls_pass(self, control, value):
+        assert valid_control(control, value)
+
+    @pytest.mark.parametrize("control, value", [
+        ("evil", 1), (None, 1), ("speed", "fast"), ("speed", -1), ("speed", True), ("fontSize", 10 ** 9),
+        ("position", float("nan")), ("shot", -1), ("shot", "x"), ("play", "yes"), ("seek", {"card_id": 1}),
+    ])
+    def test_others_are_dropped(self, control, value):
+        assert not valid_control(control, value)
+
+    def test_an_unknown_control_is_not_relayed(self, socket_db, client, db, test_user):
+        sb = Storyboard(user_id=test_user.id, title="Controls")
+        db.add(sb)
+        db.commit()
+        token = login_token(client, "testuser", "testpassword123")
+        url = f"/ws/teleprompter/{sb.id}?token={token}"
+        try:
+            with client.websocket_connect(url) as laptop:
+                laptop.receive_json()  # state
+                laptop.receive_json()  # connection_count
+                with client.websocket_connect(url) as phone:
+                    phone.receive_json()  # state
+                    laptop.receive_json()  # connection_count 2
+                    phone.receive_json()
+                    laptop.send_json({"type": "control", "control": "evil", "value": "<script>"})
+                    laptop.send_json({"type": "control", "control": "speed", "value": 60})
+                    message = phone.receive_json()
+                    assert (message["control"], message["value"]) == ("speed", 60)
+        finally:
+            teleprompter_manager.room_state.pop(sb.id, None)
+
+
+class TestStoryboardSocketExits:
+
+    def test_bad_json_is_skipped_and_the_socket_stays_open(self, socket_db, client, db, test_user):
+        sb = Storyboard(user_id=test_user.id, title="Bad JSON")
+        db.add(sb)
+        db.commit()
+        token = login_token(client, "testuser", "testpassword123")
+        with client.websocket_connect(f"/ws/storyboard/{sb.id}?token={token}") as ws:
+            ws.send_text("{not json")
+            ws.send_text("[1, 2]")
+            ws.send_json({"type": "ping"})
+            assert ws.receive_json() == {"type": "pong"}
+
+    @pytest.mark.asyncio
+    async def test_leave_tells_the_others(self):
+        room = ConnectionManager()
+        laptop, phone = FakeSocket(), FakeSocket()
+        await room.join(laptop, 1, user_id=1)
+        await room.join(phone, 1, user_id=2)
+        await room.leave(phone, 1, user_id=2)
+        assert laptop.sent[-1] == {"type": "user_left", "user_id": 2, "active_users": 1}
