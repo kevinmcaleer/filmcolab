@@ -2895,3 +2895,33 @@ cover the device-specific needs.
 - `GET /api/storyboards/{id}` returns `script_notes` (`app/services/
   script_notes.py`); the edit companion lists it as project notes, or the old
   `notes` while a project has none in its script.
+
+## Import Fountain and Final Draft scripts (issue #366, epic #368)
+
+- "Import a script" in the project's "..." menu (editors only) opens a file
+  picker for `.fountain`, `.spmd`, `.txt` and `.fdx`. The reader,
+  `js/script_import.js`, is fetched on first use (`importScript` in
+  `storyboard_detail.js`), so the project page's speed budget is unchanged.
+- Everything happens in the browser. `readFountain(text)` and `readFdx(xml)`
+  both return `{ title, parts }`, parts being `{ type, text }` with the types
+  scene, shot, action, character, parenthetical, dialogue, transition and
+  note. `partsToScript` writes md2script: `### HEADING`, `! SHOT`, `@NAME`,
+  `(parenthetical)`, `>> CUT TO:`, `// note`, and `// Title:` at the top.
+- Fountain: title page keys at the top (only Title is kept), boneyard
+  removed, `[[notes]]` alone on a line and `= synopsis` and `# section` lines
+  become comments, forced lines (`.`, `@`, `!`, `>`, `~`) are read, scene
+  numbers and the dual dialogue `^` are dropped. A line of capitals that opens
+  with a shot word (CLOSE ON, WIDE, POV, INSERT...) becomes a `!` shot.
+- Final Draft: each `Paragraph` under `FinalDraft/Content` by its `Type`
+  (Scene Heading, Action, General, Character, Parenthetical, Dialogue,
+  Transition, Shot); the first line of `TitlePage` is the title. A file is
+  taken as Final Draft by its name or by its first tag.
+- A scene whose first lines are not a shot gets `! SHOT`, as the editor would
+  add on saving. The counts in the question ("Found 2 scenes, 3 shots and 3
+  characters") come from the same pass.
+- Nothing is replaced before the question is answered. The swap is one edit
+  (`replaceScriptText`), so Undo puts the old script back, and the save that
+  follows sends `keep_version: true` on `PUT /api/script/storyboards/{id}/
+  markdown` so the old script is kept in History even when the last version
+  is minutes old.
+- PDF import is not part of this.

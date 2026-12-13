@@ -1349,6 +1349,37 @@ async function exportJSON() {
     }
 }
 
+// Import a Fountain or Final Draft script (#366). The reader is fetched on
+// first use, so the page does not carry it for everyone.
+let scriptImportLoading = null;
+function importScript() {
+    if (isViewOnlyProject(storyboard)) return;
+    if (typeof chooseScriptToImport === 'function') {
+        chooseScriptToImport();
+        return;
+    }
+    if (!scriptImportLoading) {
+        const version = document.getElementById('import-script-item')?.dataset.version;
+        scriptImportLoading = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = `/static/js/script_import.js${version ? `?v=${version}` : ''}`;
+            script.onload = resolve;
+            script.onerror = reject;
+            document.body.appendChild(script);
+        });
+    }
+    scriptImportLoading.then(() => chooseScriptToImport()).catch(() => {
+        scriptImportLoading = null;
+        showFlashMessage("Couldn't load the importer. Check your connection and try again.", 'danger');
+    });
+}
+
+// The next save keeps the script it replaces as a version, however recent the last one is
+let keepNextScriptVersion = false;
+function keepScriptVersionOnNextSave() {
+    keepNextScriptVersion = true;
+}
+
 // The script as it is on screen, as a .md file (#302). Made in the browser,
 // so it works offline and includes typing that has not saved yet.
 function exportMarkdown() {
@@ -1981,8 +2012,9 @@ async function syncMarkdownToCardsRealtime() {
     try {
         const saved = await apiRequest(`/api/script/storyboards/${storyboardId}/markdown`, {
             method: 'PUT',
-            body: JSON.stringify({ markdown })
+            body: JSON.stringify(keepNextScriptVersion ? { markdown, keep_version: true } : { markdown })
         });
+        keepNextScriptVersion = false;
         savedScript = markdown;
         // Characters follow the script (issue 328): show who it added or removed, and fresh counts
         if (saved && ((saved.characters_added || []).length || (saved.characters_removed || []).length)) {
