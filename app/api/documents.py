@@ -5,6 +5,8 @@ and owners write. A pipeline step writes the document of its kind with
 PUT .../documents/kind/{kind}, which keeps the text it replaces as a version.
 """
 import logging
+import re
+from typing import Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -18,6 +20,8 @@ from app.api.storyboards import get_storyboard_role, get_user_storyboard
 from app.models import CollaborationRole, ProjectDocument, ProjectDocumentVersion, User, get_db
 from app.services import document_kinds as kinds
 from app.services import project_documents as docs
+from app.services import script_checks as checks
+from app.services.card_pictures import is_picture_key, picture_url
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +38,16 @@ def document_response(document: ProjectDocument, with_markdown: bool = False) ->
     }
     if with_markdown:
         body["markdown"] = document.markdown or ""
+        body["pictures"] = picture_links(document.markdown)
     return body
+
+
+PICTURE_REF = re.compile(r"fc-picture:([\w/.-]+)")
+
+
+def picture_links(markdown: Optional[str]) -> Dict[str, str]:
+    """Signed links for the pictures a document shows (`fc-picture:<key>`, from an import)."""
+    return {key: picture_url(key) for key in PICTURE_REF.findall(markdown or "") if is_picture_key(key)}
 
 
 def check_kind(kind: str) -> None:
@@ -103,6 +116,9 @@ async def write_document_of_kind(storyboard_id: int, kind: str, body: DocumentWr
     storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
     check_kind(kind)
     writer, source = docs.writer_of(current_user)
+    # A Revise verdict holds what agents write for Publish (issue #457)
+    if kinds.GROUPS.get(kind) == "publish" and source != docs.PERSON and checks.publish_held(db, storyboard.id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=checks.HOLD_MESSAGE)
     document = docs.document_of_kind(db, storyboard.id, kind)
     if not document:
         document = docs.create_document(db, storyboard, kind, body.title, body.markdown, writer, source,
@@ -114,6 +130,8 @@ async def write_document_of_kind(storyboard_id: int, kind: str, body: DocumentWr
     if body.status:
         document.status = body.status
         db.commit()
+    # A fact check's table and an impact score's verdict become findings and the score
+    checks.from_document(db, storyboard, kind, body.markdown, writer, source)
     db.refresh(document)
     return document_response(document, with_markdown=True)
 

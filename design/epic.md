@@ -3047,6 +3047,115 @@ Ideas that are not projects yet, in place of the vault's `Ideas/` notes.
   bar on every page opens a one line box; Enter saves a draft. The Ideas nav
   link hides under 576px (reach Ideas from the box) and on the project page.
 - **MCP**: `list_ideas`, `add_idea`, `update_idea`, `start_project_from_idea`.
+
+## Publish pack (issue #458, epic #464)
+
+- **The pack** (`app/services/publish_pack.py`): blog post, YouTube
+  description, social posts and newsletter, in that order because each links
+  to the one before. They are project documents; the pack page
+  (`/storyboards/{id}/documents#publish`, `publish_pack.js`) shows each one's
+  state with Open or Write it.
+- **Required mentions**: `publish_requirements` rows (words or a link, the
+  kinds it must appear in, a note). Each is checked in each place as met,
+  missing or not written yet; matching ignores case, spacing, `https://`,
+  `www.` and a trailing slash. A miss in a written document counts:
+  `requirements_missing` on the steps list puts "2 missing" beside Publish.
+  Agents get them as `required_mentions` in `/direction/context`. When the
+  client brief (#421) lands, its required mentions should write these rows.
+- **Jekyll draft**: `GET /storyboards/{id}/blog-post.md` keeps the post's own
+  front matter and adds what it lacks: title (locked working title, else the
+  post's heading, else the project title), date (target publish date, else
+  today), tags, cover (the main video's YouTube thumbnail), `youtube`, and
+  `published: false`. File name `YYYY-MM-DD-slug.md`.
+- **MCP**: `get_publish_pack`, `add_required_mention`.
+
+## Script checks (issue #457, epic #464)
+
+- **Storage**: `script_findings` (review notes and fact checks: quote, finding,
+  severity or verdict, source, suggestion, status, pass) and `impact_scores`
+  (verdict, overall, dimensions; the newest counts).
+- **Placing** (`app/services/script_checks.py`, mirrored in `script_checks.js`
+  against the live editor text): the quote exactly, else its words in order
+  with spacing, case and markup between them ignored. Not found is
+  *unplaced* and listed apart, never dropped.
+- **Passes**: each post of a kind is a pass; the open findings of earlier
+  passes close as fixed (quote gone) or replaced (still there), recording the
+  script's saved time, so history shows what each script fixed.
+- **The hold**: while the newest score is Revise and not cleared, agent
+  (API token) writes to Publish steps (running or done) and to Publish
+  documents get 409; people are never held. Only a person clears it
+  (`POST .../impact/clear`); a later Ship lifts it.
+- **From notes**: `PUT .../documents/kind/fact_check` with a Claim table and
+  `.../kind/impact_score` with a VERDICT line also post findings and a score
+  (the editor's own saves don't), and so does the Obsidian import.
+- **UI**: a Checks tab on the script page (shown once there are findings, with
+  the open count), marks in the editor's highlight in severity colours
+  (`finding-mark` in `markedLineHtml`), Rewrite (selects the passage), Use the
+  suggestion, Fixed, Dismiss with a reason, Reopen; the impact score with its
+  dimensions and Let it through. Stage bar: "3 to check" beside Script, "Held"
+  beside Publish (`findings_open`, `publish_held` on the steps list).
+- **MCP**: `add_findings`, `list_findings`, `update_finding`, `set_impact_score`.
+
+## Import from Obsidian (issue #461, epic #464)
+
+- **Reading notes** (`app/services/obsidian_notes.py`, shared with the
+  download in #462): a small front matter reader for the shapes a vault uses
+  (`key: value`, `- item` lists, `[a, b]`, quoted values), keys in any case,
+  `[[links]]` unlinked, `![[Nav - X]]` embeds dropped. Status words with or
+  without emoji map to the five statuses; unknown words are reported.
+- **What a production note becomes** is decided by its name first, then its
+  number (`NUMBER_KINDS`), so a renamed or renumbered note still lands; the
+  creative direction note fills fields from its sections (Locked title,
+  Pillar & audience, Tone, Mention caps, Chosen options, Open items) and its
+  Decision Log table, whose columns are found by their headings.
+- **Transport**: the page reads the picked folder (`webkitdirectory`) and
+  posts JSON, notes as text and pictures as base64, to
+  `POST /api/import/obsidian` (`what`, `files`, `on_existing`, `dry_run`), at
+  most 3,000 files. JSON avoids multipart's 1,000 file limit. `.obsidian`,
+  `.trash` and `..` paths are dropped.
+- **Video folders**: a folder holding a numbered stage note is one video; a
+  pick with none is one video named after its top folder. A project of the
+  same name (owned, any case) is updated or skipped; otherwise one is created
+  with `create_storyboard` (plan limit applies, reported per video) in Script
+  when there is a script, else Develop, with the series and topics of its
+  notes. The script goes through `write_script`; documents through
+  `create_document` / `save_document(keep_version=True)`.
+- **Pictures** shown with `![[name.png]]` or `![](name.png)` are found by
+  file name anywhere in the pick, stored as `pictures/<project>/doc-<hex>.jpg`
+  and written `fc-picture:<key>`; a document's detail carries `pictures`
+  (key to signed link) and Read swaps them in. Deleting a document does not
+  delete its pictures yet.
+- **Ideas** keep `source_key = obsidian:<path>`; an import matches on it, then
+  on the title of an idea with no key (one typed in by hand). An idea that is
+  already a project keeps its status.
+
+## Content calendar (issue #459, epic #464)
+
+- **Page** `/calendar` (`calendar.html`, `calendar.js`), linked from the
+  workflow board: projects on their target publish date by month (Monday
+  first) or as a list (remembered in `localStorage` `filmcolab.calendar`),
+  embargoes on the day they lift, ideas pencilled in, and each slot of the
+  cadence (default a fortnight, counted in Mondays from today) with no video.
+- **Schedule template** (`schedule_templates`, one per user, made with the
+  defaults when first asked for): days before publishing each stage is due,
+  default develop 12, script 9, storyboard 8, rehearse 7, shoot 6, edit 3.
+  Due dates are worked out from the publish date unless they were fixed:
+  when the publish date changes the page asks whether they move too; keeping
+  them stores them in `storyboards.stage_dues`. A collaborator's project uses
+  its owner's template.
+- **Late**: the project's own stage when its due date has passed. The board
+  tile says "Script was due …", the stage bar says Late beside it and names
+  each stage's due date on hover. Steps list carries `stage_dues` and
+  `late_stage`; the projects list `stage_due` and `stage_late`.
+- **Embargo**: `embargo_until` (a time) and `embargo_note`.
+- **Pencilling in**: `ideas.planned_date`, set from an empty slot without
+  making a project; an idea that became a project drops off.
+- **Feed**: `GET /calendar/{token}.ics` (no sign-in, the token is the
+  secret; `POST /api/calendar/feed/reset` changes it) lists publish dates,
+  embargoes, stage due dates of the user's own projects, and pencilled ideas.
+- **API** (`app/api/schedule.py`): `GET /api/calendar?start&end`,
+  `GET/PUT/DELETE /api/schedule-template`,
+  `GET/PUT /api/storyboards/{id}/schedule`, `GET /api/calendar/feed`.
 ## Shot length from the words (issue #16, epic #510)
 
 - A shot's length is `calculateDuration(content)` (`calculate_duration` on the

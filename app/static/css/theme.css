@@ -971,6 +971,11 @@ body {
     font-weight: var(--fc-type-small-weight);
 }
 
+/* Past its due date in the schedule (issue #459) */
+.stage-bar-stage a.late .stage-bar-count {
+    color: var(--fc-color-danger);
+}
+
 /* A split button stays one row on a phone, where style.css stacks button groups */
 .stage-bar .stage-bar-next-group {
     flex: 0 0 auto;

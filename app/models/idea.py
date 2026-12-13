@@ -27,7 +27,8 @@ class Idea(Base):
     audience = Column(String(200), nullable=True)
     difficulty = Column(String(30), nullable=True)
     series = Column(String(100), nullable=True)
-    idea_date = Column(Date, nullable=True)          # when the idea was had (the vault's `date`)
+    idea_date = Column(Date, nullable=True)
+    planned_date = Column(Date, nullable=True)       # pencilled into a calendar slot (issue #459)          # when the idea was had (the vault's `date`)
     # The project it became; NULL until started, and again if that project is deleted
     storyboard_id = Column(Integer, ForeignKey("storyboards.id", ondelete="SET NULL"), nullable=True, index=True)
     # Where an imported idea came from (issue #461), so a second import can update it

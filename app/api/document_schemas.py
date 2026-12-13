@@ -1,6 +1,6 @@
 """Request and response bodies for project documents (issue #454)."""
 from datetime import datetime
-from typing import List, Literal, Optional
+from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -43,6 +43,8 @@ class DocumentSummary(BaseModel):
 
 class DocumentDetail(DocumentSummary):
     markdown: str
+    # Signed links for imported pictures the markdown shows as fc-picture:<key>
+    pictures: Dict[str, str] = {}
 
 
 class DocumentKind(BaseModel):

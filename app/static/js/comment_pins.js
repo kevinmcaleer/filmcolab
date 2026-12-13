@@ -236,9 +236,14 @@ function markedLineHtml(line, lineStart, marks) {
         const text = escapeScriptHtml(line.slice(a, b));
         const covering = here.filter(m => m.from <= lineStart + a && m.to >= lineStart + b);
         const mark = covering.sort((x, y) => (x.to - x.from) - (y.to - y.from))[0];
-        html += mark
-            ? `<mark class="comment-mark${mark.active ? ' active' : ''}" data-comment-id="${mark.id}">${text}</mark>`
-            : text;
+        if (mark && mark.finding) {
+            // A review note or fact check (issue #457), in its own colour
+            html += `<mark class="finding-mark finding-${mark.level}${mark.active ? ' active' : ''}" data-finding-id="${mark.id}">${text}</mark>`;
+        } else {
+            html += mark
+                ? `<mark class="comment-mark${mark.active ? ' active' : ''}" data-comment-id="${mark.id}">${text}</mark>`
+                : text;
+        }
     }
     return html;
 }

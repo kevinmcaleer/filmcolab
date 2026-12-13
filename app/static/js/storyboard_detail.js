@@ -1709,7 +1709,8 @@ function updateHighlight() {
     const highlight = document.getElementById('markdown-highlight');
     if (!editor || !highlight) return;
     trackCommentAnchors(editor.value);
-    highlight.innerHTML = highlightMarkdown(editor.value, scriptCommentMarks());
+    const findings = typeof scriptFindingMarks === 'function' ? scriptFindingMarks(editor.value) : [];
+    highlight.innerHTML = highlightMarkdown(editor.value, scriptCommentMarks().concat(findings));
     updateEditorCueLine();
 }
 
