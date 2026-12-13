@@ -201,7 +201,8 @@ function initEditStage() {
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') loadChecklist();
     });
-    return Promise.all([loadExportState(), loadChecklist()]);
+    const finalCut = typeof loadFinalCut === 'function' ? loadFinalCut(Number(document.body.dataset.storyboardId)) : null;
+    return Promise.all([loadExportState(), loadChecklist(), finalCut]);
 }
 
 if (typeof document !== 'undefined' && document.getElementById('edit-export-button') && getAuthToken()) {
