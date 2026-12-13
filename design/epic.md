@@ -2871,3 +2871,19 @@ cover the device-specific needs.
   "Raspberry Pi Pico".
 - Category (part, tool, software or screen) is the panel's job (#359, #362):
   it knows the shot kind each mention sits in.
+
+## Shot length from the words (issue #16, epic #510)
+
+- A shot's length is `calculateDuration(content)` (`calculate_duration` on the
+  server): its spoken words at the owner's reading speed (`script_stats.js`,
+  `setReadingSpeed`) plus 2s, between 3s and 300s. Nothing new is stored: the
+  server already times shots this way when the script saves.
+- A `// Duration: 12s` line in the shot overrides it. `parseMarkdownToScenes`
+  marks such a shot `durationSet`, and `scenesFromScript` passes it on as
+  `duration_set`. The card footer shows a set length with a pin
+  (`.shot-duration-set`, title "Length set by hand").
+- Edit shot's Length field holds only a length set by hand: blank otherwise,
+  with the worked-out seconds as its placeholder and `cardLengthHint` under it
+  ("Worked out from 24 words: 12s."), redrawn as the text changes. Blank on
+  save drops the `// Duration:` line (`rewriteBlock`), so a shot whose words
+  change no longer keeps its old length by accident.

@@ -391,8 +391,9 @@
                             </div>
 
                             <div class="mb-3">
-                                <label for="card-duration" class="form-label">Duration (seconds)</label>
-                                <input type="number" class="form-control" id="card-duration" name="duration" min="0">
+                                <label for="card-duration" class="form-label">Length (seconds, optional)</label>
+                                <input type="number" class="form-control" id="card-duration" name="duration" min="1" aria-describedby="card-duration-help">
+                                <div class="form-text" id="card-duration-help">Worked out from the words. Type a length to set your own.</div>
                             </div>
 
                             <div class="mb-3 prop-field" id="card-props-field">

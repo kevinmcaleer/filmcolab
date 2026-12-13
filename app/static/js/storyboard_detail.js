@@ -463,11 +463,17 @@ async function setShotStatus(cardId, status) {
     }
 }
 
-// The card footer shows the shot's kind, length and status. A shot with no duration shows
-// the default the section's time counts, muted, so the two always agree.
+// The card footer shows the shot's kind, length and status. The length is
+// worked out from the shot's words unless a `// Duration:` line sets it
+// (issue #16). A shot with no duration shows the default the section's time
+// counts, muted, so the two always agree.
 function shotDurationHTML(shot) {
+    if (shot.duration && shot.duration_set) {
+        return `<span class="shot-duration shot-duration-set" title="Length set by hand">`
+            + `<i class="bi bi-pin-angle" aria-hidden="true"></i> ${formatDuration(shot.duration)}</span>`;
+    }
     if (shot.duration) {
-        return `<span class="shot-duration">${formatDuration(shot.duration)}</span>`;
+        return `<span class="shot-duration" title="Worked out from the words">${formatDuration(shot.duration)}</span>`;
     }
     return `<span class="shot-duration shot-duration-default" title="No duration set: counted as ${DEFAULT_SHOT_SECONDS}s">`
         + `${formatDuration(DEFAULT_SHOT_SECONDS)}</span>`;
@@ -1010,11 +1016,13 @@ async function editCard(cardId, { openThumbnail = false } = {}) {
     document.getElementById('card-title').value = card.title;
     document.getElementById('card-type').value = card.card_type;
     document.getElementById('card-content').value = card.markdown_content || '';
-    document.getElementById('card-duration').value = card.duration || '';
+    // The length field only holds a length set by hand; the words give the rest (issue #16)
+    document.getElementById('card-duration').value = card.duration_set ? card.duration : '';
     document.getElementById('card-camera').value = card.camera_direction || '';
     document.getElementById('delete-card-btn').hidden = false;
 
     renderCardProps();
+    renderCardLength();
     await populateShotTypeDropdown(card.camera_direction);
     resetThumbnailEditor(card);
 
@@ -1023,6 +1031,22 @@ async function editCard(cardId, { openThumbnail = false } = {}) {
     if (openThumbnail) {
         modalEl.addEventListener('shown.bs.modal', () => openThumbnailPanel(), { once: true });
     }
+}
+
+// "Worked out from 24 words: 12s." under the length field, kept up to date
+// as the shot's text changes, and the same length as the field's placeholder
+function cardLengthHint(content) {
+    const words = countSpokenWords(content);
+    const seconds = calculateDuration(content);
+    if (!words) return `No words yet, so it runs ${formatDuration(seconds)}. Type a length to set your own.`;
+    return `Worked out from ${countOf(words, 'word')}: ${formatDuration(seconds)}. Type a length to set your own.`;
+}
+
+function renderCardLength() {
+    const content = document.getElementById('card-content').value;
+    const help = document.getElementById('card-duration-help');
+    if (help) help.textContent = cardLengthHint(content);
+    document.getElementById('card-duration').placeholder = String(calculateDuration(content));
 }
 
 // Props in the Edit shot dialog (issue 360). The script field is the truth:
@@ -1095,7 +1119,10 @@ function wireCardProps() {
         prop.quantity = Math.min(Math.max(parseInt(event.target.value, 10) || 1, 1), 999);
         setCardProps(props);
     });
-    document.getElementById('card-content').addEventListener('input', renderCardProps);
+    document.getElementById('card-content').addEventListener('input', () => {
+        renderCardProps();
+        renderCardLength();
+    });
 }
 wireCardProps();
 
@@ -2205,7 +2232,9 @@ function parseMarkdownToScenes(markdown) {
             currentCard.content = contentLines.join('\n').trim();
             currentCard.sourceLines = trimmedSourceLines();
             if (currentDuration !== null) {
+                // A `// Duration:` line overrides the length the words give (issue #16)
                 currentCard.duration = currentDuration;
+                currentCard.durationSet = true;
             } else {
                 currentCard.duration = calculateDuration(currentCard.content);
             }

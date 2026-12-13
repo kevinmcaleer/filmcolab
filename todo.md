@@ -221,3 +221,6 @@
 - [ ] #483 Find as you type, and keys
 - [ ] #476 Quick switcher
 - [ ] #477 Speed check in CI
+
+## Epic #510: Loose ends from 2025
+- [x] #16 Shot length worked out from the words, with an optional length set by hand
