@@ -265,7 +265,7 @@ alembic history
 
 ### e1b7d3f9a5c2 - Quick notes
 - **Date**: 2026-12-14
-- **Revision ID**: e1b7d3f9a5c2 (revises d8a4c2e6b9f3)
+- **Revision ID**: e1b7d3f9a5c2 (revises f4c8a1d6e3b9)
 - **Description**: Notes jotted while building or filming (epic #464, issue #456).
 - **Changes**:
   - Added `quick_notes` (project, text, Build log or Script notes, open/placed/done, where it went in the script, a key from the device so a note sent twice is kept once, who wrote and closed it).
