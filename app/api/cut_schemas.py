@@ -65,6 +65,15 @@ class SectionLengthResponse(BaseModel):
     placed: bool
 
 
+class YouTubeChapterResponse(BaseModel):
+    card_id: int
+    scene_title: str
+    title: str
+    start_seconds: int
+    placed: bool
+    skip: bool
+
+
 class FinalCutReportResponse(BaseModel):
     """The final cut's real length against the plan."""
     cut_id: int
@@ -78,3 +87,13 @@ class FinalCutReportResponse(BaseModel):
     suggest_words_per_minute: Optional[int] = None
     all_placed: bool
     sections: List[SectionLengthResponse] = []
+    chapters: List[YouTubeChapterResponse] = []
+    chapters_text: str = ""
+    chapter_problems: List[str] = []
+    can_edit: bool = False
+
+
+class ChapterEdit(BaseModel):
+    """Rename a YouTube chapter (empty goes back to the scene's name) or leave it out (issue #439)."""
+    title: Optional[str] = Field(None, max_length=100)
+    skip: Optional[bool] = None

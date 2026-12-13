@@ -38,6 +38,11 @@ async function loadEditPage({ cuts = [READY], role = 'owner', report = null } = 
             report = body.final ? REPORT : null;
             return cuts[0];
         }
+        if (endpoint.startsWith('/api/storyboards/3/youtube-chapters/')) {
+            const id = Number(endpoint.split('/').pop());
+            report = { ...report, chapters: report.chapters.map(c => (c.card_id === id ? { ...c, ...body, title: body.title ?? c.title } : c)) };
+            return report;
+        }
         if (endpoint === '/api/auth/me') {
             report = { ...report, words_per_minute: body.words_per_minute, suggest_words_per_minute: null };
             return {};
@@ -112,5 +117,72 @@ describe('the final cut (issue 438)', () => {
     test('viewers get no final menu item', async () => {
         const { doc } = await loadEditPage({ role: 'viewer' });
         assert.equal(doc.querySelector('.cut-row [data-action="final"]'), null);
+    });
+});
+
+const CHAPTERS = {
+    ...REPORT,
+    suggest_words_per_minute: null,
+    can_edit: true,
+    chapters: [
+        { card_id: 1, scene_title: 'Intro', title: 'Intro', start_seconds: 0, placed: true, skip: false },
+        { card_id: 2, scene_title: 'Build', title: 'The build', start_seconds: 61, placed: false, skip: false },
+        { card_id: 3, scene_title: 'Outro', title: 'Outro', start_seconds: 700, placed: true, skip: true },
+    ],
+    chapters_text: '0:00 Intro\n1:01 The build',
+    chapter_problems: ['YouTube needs at least 3 chapters; this list has 2.'],
+};
+
+describe('YouTube chapters from the final cut (issue 439)', () => {
+    test('chapterTimestamp writes times YouTube reads', async () => {
+        const { window } = await loadEditPage();
+        assert.deepEqual([0, 9, 65, 725, 3723].map(window.chapterTimestamp), ['0:00', '0:09', '1:05', '12:05', '1:02:03']);
+    });
+
+    test('lists the chapters with problems, estimates and the text to copy', async () => {
+        const { doc } = await loadEditPage({ cuts: [{ ...READY, is_final: true }], report: CHAPTERS });
+        const block = doc.querySelector('#edit-final .final-cut-chapters');
+        const rows = [...block.querySelectorAll('.final-cut-chapter')];
+        assert.deepEqual(rows.map(r => r.querySelector('.final-cut-chapter-time').textContent), ['0:00', '1:01', '']);
+        assert.deepEqual(rows.map(r => r.querySelector('input[type=text]').value), ['Intro', 'The build', 'Outro']);
+        assert.ok(rows[2].classList.contains('is-skipped'));
+        assert.equal(rows[2].querySelector('input[type=checkbox]').checked, false);
+        assert.equal(rows[1].querySelector('.final-cut-estimated-chip').textContent, 'Estimated');
+        assert.equal(rows[0].querySelector('.final-cut-estimated-chip'), null);
+        assert.match(block.querySelector('.final-cut-problems').textContent, /at least 3 chapters/);
+        assert.equal(block.querySelector('textarea').value, '0:00 Intro\n1:01 The build');
+    });
+
+    test('renaming and leaving out send the change and redraw', async () => {
+        const { doc, requests } = await loadEditPage({ cuts: [{ ...READY, is_final: true }], report: CHAPTERS });
+        const name = doc.querySelector('.final-cut-chapter[data-card-id="1"] input[type=text]');
+        name.value = 'Welcome';
+        name.dispatchEvent(new doc.defaultView.Event('change'));
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.deepEqual(requests.at(-1), ['PUT', '/api/storyboards/3/youtube-chapters/1', { title: 'Welcome' }]);
+        assert.equal(doc.querySelector('.final-cut-chapter[data-card-id="1"] input[type=text]').value, 'Welcome');
+        const include = doc.querySelector('.final-cut-chapter[data-card-id="3"] input[type=checkbox]');
+        include.checked = true;
+        include.dispatchEvent(new doc.defaultView.Event('change'));
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.deepEqual(requests.at(-1), ['PUT', '/api/storyboards/3/youtube-chapters/3', { skip: false }]);
+        assert.equal(doc.querySelector('.final-cut-chapter[data-card-id="3"]').classList.contains('is-skipped'), false);
+    });
+
+    test('copy puts the text on the clipboard and warns about problems', async () => {
+        const { window, doc, flashes } = await loadEditPage({ cuts: [{ ...READY, is_final: true }], report: CHAPTERS });
+        const copied = [];
+        Object.defineProperty(window.navigator, 'clipboard', { value: { writeText: async (t) => copied.push(t) }, configurable: true });
+        [...doc.querySelectorAll('#edit-final button')].find(b => /Copy chapters/.test(b.textContent)).click();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.deepEqual(copied, ['0:00 Intro\n1:01 The build']);
+        assert.equal(flashes.at(-1)[0], 'warning');
+    });
+
+    test('viewers see names but nothing to change', async () => {
+        const { doc } = await loadEditPage({ role: 'viewer', cuts: [{ ...READY, is_final: true }], report: { ...CHAPTERS, can_edit: false } });
+        const block = doc.querySelector('#edit-final .final-cut-chapters');
+        assert.equal(block.querySelector('input'), null);
+        assert.deepEqual([...block.querySelectorAll('.final-cut-chapter-name')].map(n => n.textContent), ['Intro', 'The build', 'Outro']);
     });
 });

@@ -98,6 +98,7 @@ Table storyboards {
   video_format varchar(20) [note: 'tutorial, review, build, explainer, walkthrough, showcase or other; NULL when not set (#196)']
   series varchar(120) [note: 'The series the video belongs to (#196). Follows the name of the series the storyboard is filed in (#480); free text outside a series']
   tags json [note: 'Topic tags, a list of strings (#196)']
+  chapter_edits json [note: 'YouTube chapter names and left-out scenes by scene card id (#439)']
   target_seconds integer [note: 'Planned length of the video in seconds (#196)']
   hook_style varchar(120) [note: 'How the video opens, free text (#196)']
   target_publish_date date [note: 'When it should be published (#196)']

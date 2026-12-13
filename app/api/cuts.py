@@ -22,13 +22,14 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.api.cut_schemas import (
-    ALLOWED_VIDEO_EXTENSIONS, CutCreate, CutFinal, CutResponse, CutUpdate, FinalCutReportResponse,
+    ALLOWED_VIDEO_EXTENSIONS, ChapterEdit, CutCreate, CutFinal, CutResponse, CutUpdate, FinalCutReportResponse,
 )
 from app.api.dependencies import get_current_user
-from app.models import Cut, CutStatus, User, VideoNote, get_db
+from app.models import Card, CardType, CollaborationRole, Cut, CutStatus, User, VideoNote, get_db
 from app.services import cut_processing
 from app.services.final_cut import can_be_final, final_cut_report, set_final
 from app.services.media_storage import get_storage
+from app.services.youtube_chapters import edit_chapter
 from app.services.media_tokens import create_media_token, media_token_opens
 from config.settings import settings
 
@@ -257,8 +258,33 @@ async def get_final_cut(
     """The final cut's real length against the target and each section's planned time, or null."""
     from app.api.storyboards import get_user_storyboard
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
-    report = final_cut_report(db, storyboard, current_user.words_per_minute or storyboard.words_per_minute)
+    return final_cut_response(db, storyboard, current_user)
+
+
+def final_cut_response(db: Session, storyboard, user: User) -> Optional[FinalCutReportResponse]:
+    from app.api.storyboards import get_storyboard_role
+    can_edit = get_storyboard_role(storyboard, user, db) in (CollaborationRole.OWNER, CollaborationRole.EDITOR)
+    report = final_cut_report(db, storyboard, user.words_per_minute or storyboard.words_per_minute, can_edit)
     return FinalCutReportResponse(**asdict(report)) if report else None
+
+
+@router.put("/storyboards/{storyboard_id}/youtube-chapters/{card_id}",
+            response_model=Optional[FinalCutReportResponse])
+async def change_youtube_chapter(
+    storyboard_id: int,
+    card_id: int,
+    body: ChapterEdit,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Rename a scene's YouTube chapter or leave it out, without changing the script (issue #439)."""
+    from app.api.storyboards import get_user_storyboard
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    scene = db.get(Card, card_id)
+    if scene is None or scene.storyboard_id != storyboard.id or scene.card_type != CardType.SCENE:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="That scene isn't in this project.")
+    edit_chapter(db, storyboard, card_id, title=body.title, skip=body.skip)
+    return final_cut_response(db, storyboard, current_user)
 
 
 @router.delete("/cuts/{cut_id}", status_code=status.HTTP_204_NO_CONTENT)

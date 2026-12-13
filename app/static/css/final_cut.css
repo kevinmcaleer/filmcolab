@@ -56,3 +56,70 @@
     align-items: center;
     margin: 0;
 }
+
+/* YouTube chapters from the final cut (issue #439) */
+.final-cut-chapters {
+    margin-top: var(--fc-space-5);
+}
+
+.final-cut-subtitle {
+    margin-bottom: var(--fc-space-2);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.final-cut-chapter-list {
+    margin: 0 0 var(--fc-space-3);
+    padding: 0;
+    list-style: none;
+}
+
+.final-cut-chapter {
+    display: flex;
+    gap: var(--fc-space-3);
+    align-items: center;
+    padding: var(--fc-space-1) 0;
+}
+
+.final-cut-chapter .form-check-input {
+    flex: none;
+    margin: 0;
+}
+
+.final-cut-chapter .form-control {
+    flex: 1;
+    min-width: 0;
+}
+
+.final-cut-chapter-time {
+    flex: none;
+    width: 4.5em;
+    font-variant-numeric: tabular-nums;
+    color: var(--fc-color-muted);
+}
+
+.final-cut-chapter.is-skipped .form-control,
+.final-cut-chapter.is-skipped .final-cut-chapter-name {
+    text-decoration: line-through;
+    color: var(--fc-color-muted);
+}
+
+.final-cut-estimated-chip {
+    flex: none;
+    padding: 0 var(--fc-space-3);
+    border-radius: var(--fc-radius-pill);
+    background: var(--fc-color-hover);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+}
+
+.final-cut-problems {
+    margin: 0 0 var(--fc-space-3);
+    padding-left: var(--fc-space-5);
+    color: var(--fc-color-danger);
+    font-size: var(--fc-type-small-size);
+}
+
+.final-cut-chapters-text {
+    margin-bottom: var(--fc-space-3);
+    font-family: var(--fc-font-mono, monospace);
+}

@@ -3043,6 +3043,21 @@ page's `#edit-final` and the videos dialog's `#videos-final` (Learn). The
 performance dashboard's length is YouTube's, then the final cut's, then the
 target. Offering to mark an approved version waits for #246.
 
+**YouTube chapters from the final cut (#439).** `services/youtube_chapters.py`
+turns `cut_chapters()` of the final cut into `YouTubeChapter`s (start in whole
+seconds, rounded down). Names and left-out scenes live in
+`storyboards.chapter_edits` (JSON by scene card id, migration a6d1f3b8c5e2
+after f4c8e2a6b9d3), so the script is untouched; `PUT
+/api/storyboards/{id}/youtube-chapters/{card} {title?, skip?}` (editors)
+edits them and returns the report. The first kept chapter is forced to 0:00.
+`chapter_problems()` checks three or more chapters, ten seconds each (the
+last runs to the end of the cut) and names kept chapters after the first
+whose start is an estimate. The report (`GET .../final-cut`) carries
+`chapters`, `chapters_text`, `chapter_problems` and `can_edit`;
+`final_cut.js` draws the list, problems, a read-only textarea and Copy. The
+Publish view is the videos dialog, which already shows the final cut block.
+The publish pack (#172) isn't built, so it has nothing to switch over yet.
+
 ## Notes in the script (issue #27, epic #510)
 
 - The sheet's Notes tab edits the script's notes block: a `// Notes` line and
