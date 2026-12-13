@@ -49,6 +49,12 @@ class Storyboard(Base):
     target_seconds = Column(Integer, nullable=True)
     hook_style = Column(String(120), nullable=True)
     target_publish_date = Column(Date, nullable=True)
+    # Schedule (issue #459): due dates per stage when they were fixed by hand
+    # or kept when the publish date moved (else they follow the owner's
+    # schedule template), and an embargo with a note
+    stage_dues = Column(JSON, nullable=True)          # {"script": "2026-12-01", ...}
+    embargo_until = Column(DateTime(timezone=True), nullable=True)
+    embargo_note = Column(Text, nullable=True)
     # Where the video is in the workflow: ProjectStage in app/api/storyboard_schemas.py
     stage = Column(String(20), nullable=False, default="script", server_default="script", index=True)
     # The script exactly as typed: the source of truth for scenes and shots (#295).

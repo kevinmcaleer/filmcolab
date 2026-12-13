@@ -301,6 +301,20 @@ The same thing is ``POST /api/import/obsidian`` with ``what`` (ideas or
 production), ``files`` (each ``{path, text}`` for a note or ``{path, data}``
 with base64 for a picture), ``on_existing`` and ``dry_run``.
 
+Planning on the calendar
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+The content calendar (**Calendar** on the workflow board, issue #459) puts
+each project on its publish date, by month or as a list, with the fortnights
+that have no video yet marked as empty slots. Pick an idea for an empty slot
+to pencil it in without making a project. **Schedule** sets how many days
+before publishing each stage is due (a two week rhythm to start with) and
+how often you publish; the board and the stage bar then show each stage's
+due date and mark a late one. Moving a publish date asks whether the due
+dates move too. An embargo holds a time and a note, such as *publish the
+moment it lifts*. **Add to your calendar** gives a private link your
+calendar app can subscribe to.
+
 Learning from published videos
 ------------------------------
 

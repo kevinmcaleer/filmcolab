@@ -120,6 +120,15 @@ Publish pack
 .. automodule:: app.services.publish_pack
    :members:
 
+Content calendar
+~~~~~~~~~~~~~~~~
+
+.. automodule:: app.api.schedule
+   :members:
+
+.. automodule:: app.services.schedule
+   :members:
+
 Script checks
 ~~~~~~~~~~~~~
 

@@ -3128,6 +3128,34 @@ Ideas that are not projects yet, in place of the vault's `Ideas/` notes.
 - **Ideas** keep `source_key = obsidian:<path>`; an import matches on it, then
   on the title of an idea with no key (one typed in by hand). An idea that is
   already a project keeps its status.
+
+## Content calendar (issue #459, epic #464)
+
+- **Page** `/calendar` (`calendar.html`, `calendar.js`), linked from the
+  workflow board: projects on their target publish date by month (Monday
+  first) or as a list (remembered in `localStorage` `filmcolab.calendar`),
+  embargoes on the day they lift, ideas pencilled in, and each slot of the
+  cadence (default a fortnight, counted in Mondays from today) with no video.
+- **Schedule template** (`schedule_templates`, one per user, made with the
+  defaults when first asked for): days before publishing each stage is due,
+  default develop 12, script 9, storyboard 8, rehearse 7, shoot 6, edit 3.
+  Due dates are worked out from the publish date unless they were fixed:
+  when the publish date changes the page asks whether they move too; keeping
+  them stores them in `storyboards.stage_dues`. A collaborator's project uses
+  its owner's template.
+- **Late**: the project's own stage when its due date has passed. The board
+  tile says "Script was due …", the stage bar says Late beside it and names
+  each stage's due date on hover. Steps list carries `stage_dues` and
+  `late_stage`; the projects list `stage_due` and `stage_late`.
+- **Embargo**: `embargo_until` (a time) and `embargo_note`.
+- **Pencilling in**: `ideas.planned_date`, set from an empty slot without
+  making a project; an idea that became a project drops off.
+- **Feed**: `GET /calendar/{token}.ics` (no sign-in, the token is the
+  secret; `POST /api/calendar/feed/reset` changes it) lists publish dates,
+  embargoes, stage due dates of the user's own projects, and pencilled ideas.
+- **API** (`app/api/schedule.py`): `GET /api/calendar?start&end`,
+  `GET/PUT/DELETE /api/schedule-template`,
+  `GET/PUT /api/storyboards/{id}/schedule`, `GET /api/calendar/feed`.
 ## Shot length from the words (issue #16, epic #510)
 
 - A shot's length is `calculateDuration(content)` (`calculate_duration` on the

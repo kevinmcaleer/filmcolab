@@ -169,6 +169,10 @@
     margin: var(--fc-space-2) 0 0;
 }
 
+.workflow-date.late {
+    color: var(--fc-color-danger);
+}
+
 /* The working title locked in the creative direction (issue #455) */
 .workflow-working-title {
     margin: var(--fc-space-1) 0 0;
