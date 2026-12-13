@@ -110,6 +110,17 @@ lists, ``GET /api/storyboards/{id}/cards``) uses
 ``app.services.card_order.ordered_cards``, which runs the lazy migration and
 returns each scene followed by its shots and notes (issue #58).
 
+Storyboard access
+~~~~~~~~~~~~~~~~~
+
+``app/services/access.py`` holds the one rule for who may see or change a
+storyboard (issue #61). ``get_storyboard_role`` returns owner, editor, viewer
+or nothing and raises no errors, so WebSocket handlers use it too.
+``get_user_storyboard`` raises 404 or 403 for REST endpoints, with
+``require_editor`` or ``require_owner`` for writes. An endpoint with a card id
+in its path uses ``get_card_with_access``, which also checks that the card
+belongs to that storyboard.
+
 Subscription-based Feature Access
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

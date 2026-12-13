@@ -32,6 +32,7 @@ from app.services.scene_migration import (
 from app.services.script_sync import merge_card_changes
 from app.services.card_order import ordered_cards
 from config.settings import settings
+from app.services.access import get_card_with_access, get_user_storyboard
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,6 @@ async def get_storyboard_with_access(
     require_editor: bool = False
 ) -> Storyboard:
     """Get storyboard if user has access (edit access if require_editor)."""
-    from app.api.storyboards import get_user_storyboard
     return await get_user_storyboard(storyboard_id, user, db, require_editor=require_editor)
 
 
@@ -657,20 +657,8 @@ async def add_card_image(
     Returns:
         Created card image
     """
-    await get_storyboard_with_access(storyboard_id, current_user, db, require_editor=True)
-    
-    # Verify card exists
-    card = db.query(Card).filter(
-        Card.id == card_id,
-        Card.storyboard_id == storyboard_id
-    ).first()
-    
-    if not card:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Card not found"
-        )
-    
+    await get_card_with_access(storyboard_id, card_id, current_user, db, require_editor=True)
+
     # Create image
     image = CardImage(
         card_id=card_id,
@@ -705,7 +693,7 @@ async def list_card_images(
     Returns:
         List of card images
     """
-    await get_storyboard_with_access(storyboard_id, current_user, db)
+    await get_card_with_access(storyboard_id, card_id, current_user, db)
 
     images = db.query(CardImage).filter(
         CardImage.card_id == card_id

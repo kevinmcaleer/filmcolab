@@ -3,7 +3,7 @@ Card schemas for API validation.
 """
 from datetime import datetime
 from typing import Literal, Optional, List
-from pydantic import BaseModel, Field, computed_field, model_serializer
+from pydantic import field_validator, BaseModel, Field, computed_field, model_serializer
 
 from app.services.placeholder_layers import PlaceholderConfig
 from app.services.shot_kinds import shot_kind
@@ -188,7 +188,15 @@ class CardReorderWithParent(BaseModel):
 # Card Image schemas
 class CardImageCreate(BaseModel):
     """Card image creation schema."""
-    image_url: str
+    image_url: str = Field(..., max_length=500)
+
+    @field_validator("image_url")
+    @classmethod
+    def web_or_app_path(cls, value: str) -> str:
+        """An http(s) address or a path on this site, never javascript: or data: (#61)."""
+        if value.startswith(("https://", "http://")) or (value.startswith("/") and not value.startswith("//")):
+            return value
+        raise ValueError("Use an http(s) address or a path that starts with /")
     is_placeholder: bool = True
     position: int = 0
 

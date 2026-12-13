@@ -8,8 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from app.models import get_db, User, Storyboard
-from app.models.storyboard import StoryboardCollaborator
+from app.models import get_db, User
 from app.api.dependencies import get_current_user
 from app.services.list_generators import (
     ShotListGenerator,
@@ -22,38 +21,11 @@ from app.services.creator_lists import (
     to_html as creator_list_html,
 )
 from app.services.script_sync import storyboard_markdown
+from app.services.access import get_user_storyboard
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/lists", tags=["lists"])
-
-
-async def get_user_storyboard(
-    storyboard_id: int,
-    current_user: User,
-    db: Session
-) -> Storyboard:
-    """Get storyboard with access check."""
-    storyboard = db.query(Storyboard).filter(Storyboard.id == storyboard_id).first()
-    if not storyboard:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Project not found"
-        )
-
-    # Check access
-    if storyboard.user_id != current_user.id:
-        collab = db.query(StoryboardCollaborator).filter(
-            StoryboardCollaborator.storyboard_id == storyboard_id,
-            StoryboardCollaborator.user_id == current_user.id
-        ).first()
-        if not collab:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Access denied"
-            )
-
-    return storyboard
 
 
 def _safe_filename(title: str) -> str:
@@ -254,8 +226,6 @@ async def get_locations_list(
         )
 
     return generator.to_dict()
-
-
 
 
 # The lists a solo creator needs (issue #327): read from the script each time.

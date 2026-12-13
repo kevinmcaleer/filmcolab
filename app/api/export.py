@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from app.models import get_db, User, Storyboard, Card, CardType, CollaborationRole, ExportHistory, SequenceShotStart
+from app.models import get_db, User, Card, CardType, CollaborationRole, ExportHistory, SequenceShotStart
 from app.api.storyboards import get_storyboard_role, DEFAULT_SHOT_SECONDS
 from app.services.workflow_steps import complete_auto_steps
 from app.api.dependencies import get_current_user
@@ -22,40 +22,11 @@ from app.services.placeholder_layers import card_placeholder
 from app.services.card_pictures import picture_bytes
 from app.services.card_order import ordered_cards
 from app.services.script_sync import storyboard_markdown
+from app.services.access import get_user_storyboard
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/export", tags=["export"])
-
-
-async def get_user_storyboard(
-    storyboard_id: int,
-    current_user: User,
-    db: Session
-) -> Storyboard:
-    """Get storyboard with access check."""
-    from app.models import StoryboardCollaborator
-
-    storyboard = db.query(Storyboard).filter(Storyboard.id == storyboard_id).first()
-    if not storyboard:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Project not found"
-        )
-
-    # Check access - use user_id field from Storyboard model
-    if storyboard.user_id != current_user.id:
-        collab = db.query(StoryboardCollaborator).filter(
-            StoryboardCollaborator.storyboard_id == storyboard_id,
-            StoryboardCollaborator.user_id == current_user.id
-        ).first()
-        if not collab:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Access denied"
-            )
-
-    return storyboard
 
 
 def fcpxml_card(card: Card, seconds: int, placeholder_filename: Optional[str] = None,
@@ -113,7 +84,6 @@ def export_scene_notes(storyboard_id: int, db: Session) -> Dict[int, List[str]]:
 def export_seconds(card: Card) -> int:
     """How long a card runs in the full FCPXML export."""
     return card.duration or EXPORT_DEFAULT_SECONDS
-
 
 
 def export_starts(storyboard_id: int, db: Session) -> Dict[int, float]:
