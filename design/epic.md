@@ -2829,3 +2829,26 @@ cover the device-specific needs.
   `thingCategory(things, phrase)` tries the whole phrase and then its last
   words, with plurals.
 - WordNet's licence notice is in `app/static/data/README.md`.
+
+## Script breakdown: the scanner (issue #356, epic #368)
+
+- `js/breakdown_scan.js` finds the nouns a script names, with no LLM and no
+  server call. `scanScript(nlp, markdown, {characters})` returns one entry per
+  thing: `key` (plurals joined), `phrase` (as first written), `described`
+  (with the adjectives before it, so "soldering iron" can be looked up),
+  `head`, counts for `action` and `dialogue`, and `found` (line, section,
+  shot, source for each mention).
+- `breakdownLines` picks what is read: action lines and the lines under a `!`
+  marker count as action, lines after an `@NAME` cue as dialogue. Comments,
+  headings, transitions and parentheticals are skipped.
+- The tagger is compromise 14.21.0 (`two` build, MIT), vendored in
+  `app/static/vendor/` and loaded only by `js/breakdown_worker.js`, a Web
+  Worker, so nothing is downloaded until a scan is asked for and typing never
+  waits. `scanScriptInBackground` is the page's way in.
+- Known characters are left out, as are names in capitals, pronouns and a
+  short stop list. The scanner does not judge what is a prop: the word list
+  (#357) and the panel (#359) do.
+- Known slips of the tagger: a verb after a noun can join the run ("white van
+  rolls past"), and a plural after a noun can be read as a verb ("car keys").
+  The panel should fall back to single words when a run is not in the list.
+- Test scripts are in `tests/fixtures/breakdown/`.
