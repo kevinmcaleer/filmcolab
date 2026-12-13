@@ -1,0 +1,28 @@
+{
+  "parse": {
+    "crowbar": ["crowbar", 1],
+    "servo x4": ["servo", 4],
+    "servo (x4)": ["servo", 4],
+    "SG90 servo ×2": ["SG90 servo", 2],
+    "4 x jumper wire": ["jumper wire", 4],
+    "2x breadboard": ["breadboard", 2],
+    "pixel 4x4 matrix": ["pixel 4x4 matrix", 1],
+    "matrix 4x4": ["matrix 4x4", 1],
+    "Xbox controller": ["Xbox controller", 1],
+    "box x0": ["box", 1]
+  },
+  "shots": [
+    {
+      "text": "Mara grabs the crowbar.\n// Prop: crowbar\n// props: torch, walkie-talkie x2\n// Part: Pico\n// Prop:",
+      "props": [["crowbar", 1], ["torch", 1], ["walkie-talkie", 2]]
+    },
+    {
+      "text": "// Prop: Mug\n@KEV\nTea.\n//prop: mug x3",
+      "props": [["Mug", 3]]
+    },
+    {
+      "text": "No props here.\n// B-roll: the bench",
+      "props": []
+    }
+  ]
+}

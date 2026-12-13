@@ -2809,3 +2809,80 @@ cover the device-specific needs.
   project socket, as the storyboard page does: open teleprompters move, and
   with none open the next one starts there. It then opens the teleprompter in
   one named tab per project.
+
+## Props on a shot (issue #360, epic #368)
+
+- Before this, `Prop` and `CardProp` rows could only be made through
+  `/api/metadata/props`, so the Props list was always empty.
+- A prop is now a `// Prop: name` line in the shot's script (`// Props: a, b x2`
+  for several; `x2`, `(x2)` or `2 x` for a number). The script stays the one
+  source of truth, as for `// Part:` and `// B-roll:`.
+- services/script_props.py (`props_in`) and js/script_props.js (`propsIn`,
+  `withProps`, `projectPropNames`) share tests/fixtures/script_props.json.
+- Edit shot has a Props field that reads and rewrites those lines in the
+  dialog's script field; saving goes through the normal script save.
+- `PropsListGenerator` and `ShotListGenerator` add script props to any
+  `CardProp` rows (joined by name), so the Lists tab, shoot list and companion
+  show them with no change of their own.
+- No schema change. The breakdown panel (#359) will write the same lines when a
+  suggestion is accepted.
+
+## Script breakdown: the physical-things word list (issue #357, epic #368)
+
+- Breakdown finds props without an LLM: a tagger finds nouns (#356) and this
+  list says which nouns are things you can bring to a shoot.
+- `app/static/data/things.txt`: about 22,000 words and phrases, 105 KB
+  gzipped, one a line with a category letter first (p prop, w wardrobe,
+  v vehicle, a animal, s set piece).
+- `scripts/build_things.py <wordnet dict>` builds it from WordNet: a noun is
+  kept when one of its three commonest senses sits under artifact, food,
+  clothing, vehicle or animal, unless its commonest sense is a person. Places
+  are left out; scene headings name those.
+- `scripts/things_overrides.txt` is the hand-kept correction file ("p van",
+  "- pocket"). A test fails if it changes without a rebuild.
+- `js/breakdown_words.js`: `loadThings()` fetches the list once on demand,
+  `thingCategory(things, phrase)` tries the whole phrase and then its last
+  words, with plurals.
+- WordNet's licence notice is in `app/static/data/README.md`.
+
+## Script breakdown: the scanner (issue #356, epic #368)
+
+- `js/breakdown_scan.js` finds the nouns a script names, with no LLM and no
+  server call. `scanScript(nlp, markdown, {characters})` returns one entry per
+  thing: `key` (plurals joined), `phrase` (as first written), `described`
+  (with the adjectives before it, so "soldering iron" can be looked up),
+  `head`, counts for `action` and `dialogue`, and `found` (line, section,
+  shot, source for each mention).
+- `breakdownLines` picks what is read: action lines and the lines under a `!`
+  marker count as action, lines after an `@NAME` cue as dialogue. Comments,
+  headings, transitions and parentheticals are skipped.
+- The tagger is compromise 14.21.0 (`two` build, MIT), vendored in
+  `app/static/vendor/` and loaded only by `js/breakdown_worker.js`, a Web
+  Worker, so nothing is downloaded until a scan is asked for and typing never
+  waits. `scanScriptInBackground` is the page's way in.
+- Known characters are left out, as are names in capitals, pronouns and a
+  short stop list. The scanner does not judge what is a prop: the word list
+  (#357) and the panel (#359) do.
+- Known slips of the tagger: a verb after a noun can join the run ("white van
+  rolls past"), and a plural after a noun can be read as a verb ("car keys").
+  The panel should fall back to single words when a run is not in the list.
+- Test scripts are in `tests/fixtures/breakdown/`.
+
+## Script breakdown: product and file names (issue #358, epic #368)
+
+- `js/breakdown_names.js` finds the names no dictionary has: "Raspberry Pi
+  Pico", "SG90", "main.py", "GitHub". `findNames(lines, {characters})` takes
+  the lines the scanner picks (`breakdownLines`, #356) and returns each name
+  with its kind ("file" or "name"), counts for action and dialogue, and where
+  it was found.
+- A name is a word with a capital in the middle of a sentence, a capital
+  inside it (GitHub), letters mixed with digits (SG90), or a file ending.
+  Neighbouring name-words join ("Raspberry Pi Pico", "Pico W").
+- A sentence's first word counts only when the script uses it as a name
+  elsewhere. An abbreviation alone (USB, GPIO) is not a name; the scanner
+  finds "USB cable" as a noun. "the 3D printer" is a thing, "3D print it" is
+  not. Characters, days and months are left out.
+- A short name joins the longer one that contains it: "Pico" is counted under
+  "Raspberry Pi Pico".
+- Category (part, tool, software or screen) is the panel's job (#359, #362):
+  it knows the shot kind each mention sits in.

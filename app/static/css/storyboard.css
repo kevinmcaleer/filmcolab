@@ -3386,3 +3386,38 @@ body.is-resizing {
     line-height: var(--fc-type-micro-line);
     color: var(--fc-color-muted);
 }
+
+/* Props in the Edit shot dialog (issue 360): one row a prop, with how many */
+.prop-list {
+    list-style: none;
+    margin: 0 0 var(--fc-space-2);
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-2);
+}
+
+.prop-item {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-1);
+    padding: var(--fc-space-1) var(--fc-space-1) var(--fc-space-1) var(--fc-space-2);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-sm);
+    background: var(--fc-color-rail);
+}
+
+.prop-name {
+    font-size: var(--fc-type-small-size);
+}
+
+.prop-quantity {
+    width: 4.5em;
+    padding: var(--fc-space-1);
+    font-size: var(--fc-type-small-size);
+}
+
+.prop-remove {
+    padding: var(--fc-space-1);
+    line-height: 1;
+}

@@ -177,6 +177,8 @@ def shot_notes(text: str) -> List[str]:
 # the teleprompter stay as they are.
 CUE_COMMENT = re.compile(r"^//\s*(b[- ]?roll|on[- ]screen(?: text)?)\s*:\s*(.*)$", re.IGNORECASE)
 CUE_LABELS = {"broll": "B-roll", "on_screen": "On screen"}
+# `// Prop: crowbar` and `// Props: torch, map x2`: what a shot needs on set (issue #360)
+PROP_COMMENT = re.compile(r"^//\s*props?\s*:\s*(.*)$", re.IGNORECASE)
 
 
 def shot_cues(text: str) -> List[Tuple[str, str]]:
@@ -323,7 +325,7 @@ def parse_editor_cards(markdown: str, words_per_minute: int = DEFAULT_WORDS_PER_
             match = DURATION_COMMENT.search(stripped)
             if match:
                 duration = int(match.group(1))
-            elif (NOTE_COMMENT.match(stripped) or CUE_COMMENT.match(stripped)) and current is not None and current.type == "shot":
+            elif (NOTE_COMMENT.match(stripped) or CUE_COMMENT.match(stripped) or PROP_COMMENT.match(stripped)) and current is not None and current.type == "shot":
                 content.append(line)
             continue
         if stripped == "---":
