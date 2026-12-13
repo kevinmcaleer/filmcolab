@@ -70,6 +70,7 @@ async function startSession(token) {
     } catch (error) {
         console.warn('Could not start a refresh session', error);
     }
+    scheduleSessionRefresh();
 }
 
 // The claims of a login token, or null for an API token or nonsense
@@ -101,6 +102,7 @@ function refreshSession() {
             const response = await fetch('/api/auth/refresh', { method: 'POST' });
             if (!response.ok) return false;
             setAuthToken((await response.json()).access_token);
+            scheduleSessionRefresh();
             return true;
         } catch (error) {
             return false;
@@ -112,20 +114,27 @@ function refreshSession() {
 }
 
 // Renew the token a few minutes before it runs out, so sockets and media
-// links opened from it keep working too
+// links opened from it keep working too. One timer, set only for a token
+// that can be refreshed.
 const REFRESH_MARGIN_SECONDS = 5 * 60;
+let refreshTimer = null;
 
-function refreshSoonIfExpiring() {
+function scheduleSessionRefresh() {
+    clearTimeout(refreshTimer);
+    refreshTimer = null;
     if (!canRefreshSession()) return;
     const claims = tokenClaims(localStorage.getItem('auth_token'));
-    if (claims.exp && claims.exp - Date.now() / 1000 < REFRESH_MARGIN_SECONDS) {
-        refreshSession();
-    }
+    if (!claims.exp) return;
+    const wait = Math.max(0, (claims.exp - REFRESH_MARGIN_SECONDS) * 1000 - Date.now());
+    refreshTimer = setTimeout(async () => {
+        if (await refreshSession()) scheduleSessionRefresh();
+    }, wait);
 }
 
-setInterval(refreshSoonIfExpiring, 60 * 1000);
+scheduleSessionRefresh();
+// A laptop waking from sleep: timers may have slept through the refresh
 document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') refreshSoonIfExpiring();
+    if (document.visibilityState === 'visible') scheduleSessionRefresh();
 });
 
 // "1 shot", "3 shots"
