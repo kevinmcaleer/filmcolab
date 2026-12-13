@@ -362,6 +362,7 @@ Table cards {
   placeholder_config json [note: 'Thumbnail layers (framing, people, background...); null = drawn from camera_direction']
   shot_status varchar(10) [not null, default: 'planned', note: 'planned, filmed or edited (shots only)']
   shoot_note text [note: 'Note from the shoot, e.g. the good take']
+  colour varchar(16) [note: 'Pastel on the shot card (issue #22): rose, peach, lemon, mint, aqua, sky, lavender or sand; NULL = none']
   picture_key varchar(255) [note: 'Your own picture (issue #329): file in the media storage, pictures/<storyboard>/<card>-<random>.jpg; NULL draws the layers']
   picture_bytes integer [note: 'Size of the kept JPEG, for storage per plan (issue #251)']
   picture_width integer

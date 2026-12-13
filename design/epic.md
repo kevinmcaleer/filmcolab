@@ -2951,6 +2951,26 @@ until there is an export or a cut, then the upload. `GET
 resolution). `/storyboards/{id}/cuts` redirects (301) to the Edit page; the
 Cuts item left the project's tools menu, and a cut's page links back with
 "Edit".
+## Shot colours (issue #22, epic #510)
+
+- `cards.colour` (nullable string): `rose`, `peach`, `lemon`, `mint`, `aqua`,
+  `sky`, `lavender` or `sand` (`SHOT_COLOURS` in `card_schemas.py`; the API
+  refuses anything else with 422). NULL is no colour. Set it with
+  `PUT /api/storyboards/{id}/cards/{card_id}` `{"colour": "mint"}`; null clears
+  it. The hierarchy, card responses and the live `card_updated` message carry
+  it. It is the card's own, like its picture: not in the script, and kept when
+  the script saves because the card keeps its id.
+- Tokens `shot-<name>` (light pastels, dark muted tints). `.shot-colour-<name>`
+  sets `--shot-colour`; a shot card with one takes it as its background.
+- `storyboard_detail.js`: `SHOT_COLOURS`, `shotColourClass`,
+  `shotColourSwatchesHTML(current, action)` (No colour then the eight, the
+  current one `aria-pressed`). The shot card's "..." menu has a Colour row that
+  calls `setShotColour`; Edit shot has a Colour field (`#card-colour-field`,
+  hidden for scenes) that keeps the pick in `#card-colour` and sends it with
+  the picture in one PUT, only when it changed.
+- Gallery: "Shot colour swatches" and a coloured card in "Scene marker and
+  shot cards".
+
 ## Shot length from the words (issue #16, epic #510)
 
 - A shot's length is `calculateDuration(content)` (`calculate_duration` on the

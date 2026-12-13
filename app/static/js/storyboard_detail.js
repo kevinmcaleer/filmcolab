@@ -342,7 +342,7 @@ function createShotCardHTML(shot, number) {
     const sceneId = shot.parent_card_id || (scenes.find(s => (s.shots || []).some(sh => sh.id === shot.id)) || {}).id;
 
     return `
-        <div class="shot-card${missingCameraDir ? ' shot-card-warning' : ''}${shot.pending ? ' is-pending' : ''}" data-card-id="${shot.id}" data-scene-id="${sceneId || ''}" onclick="handleShotCardClick(event, ${shot.id})">
+        <div class="shot-card${missingCameraDir ? ' shot-card-warning' : ''}${shot.pending ? ' is-pending' : ''}${shotColourClass(shot.colour)}" data-card-id="${shot.id}" data-scene-id="${sceneId || ''}" onclick="handleShotCardClick(event, ${shot.id})">
             <div class="shot-card-insert shot-card-insert-left" onclick="event.stopPropagation(); addShotToScene(${sceneId})" title="Insert shot before">
                 <i class="bi bi-plus"></i>
             </div>
@@ -397,6 +397,7 @@ function shotMenuHTML(shot) {
     return `
         <div class="dropdown shot-card-menu" onclick="event.stopPropagation()">
             <button type="button" class="btn btn-light shot-card-menu-button" data-bs-toggle="dropdown" aria-expanded="false"
+                    data-bs-popper-config='{"strategy":"fixed"}'
                     title="More" aria-label="More for ${escapeHtml(shot.title)}">
                 <i class="bi bi-three-dots"></i>
             </button>
@@ -405,12 +406,75 @@ function shotMenuHTML(shot) {
                 ${item(`editCardThumbnail(${shot.id})`, 'bi-image', 'Edit thumbnail')}
                 ${projectCoverItem(shot, item)}
                 <li><hr class="dropdown-divider"></li>
+                <li class="shot-colour-menu">
+                    <span class="dropdown-header">Colour</span>
+                    ${shotColourSwatchesHTML(shot.colour, colour => `setShotColour(${shot.id}, ${colour ? `'${colour}'` : 'null'})`)}
+                </li>
+                <li><hr class="dropdown-divider"></li>
                 ${SHOT_STATUSES.filter(([status]) => status !== (shot.shot_status || 'planned')).map(([status, , action]) =>
                     item(`setShotStatus(${shot.id}, '${status}')`, SHOT_STATUS_ICONS[status], action)).join('')}
                 <li><hr class="dropdown-divider"></li>
                 ${item(`deleteCardDirect(${shot.id})`, 'bi-trash', 'Delete', ' text-danger')}
             </ul>
         </div>`;
+}
+
+// Shot colours (issue #22): a pastel that tints the card, picked from its menu
+// or Edit shot. [value, name]; each wears the --fc-color-shot-<value> token.
+const SHOT_COLOURS = [
+    ['rose', 'Rose'], ['peach', 'Peach'], ['lemon', 'Lemon'], ['mint', 'Mint'],
+    ['aqua', 'Aqua'], ['sky', 'Sky'], ['lavender', 'Lavender'], ['sand', 'Sand'],
+];
+
+function isShotColour(colour) {
+    return SHOT_COLOURS.some(([value]) => value === colour);
+}
+
+// ' shot-colour-rose', or '' for no colour
+function shotColourClass(colour) {
+    return isShotColour(colour) ? ` shot-colour-${colour}` : '';
+}
+
+// "No colour" and the eight swatches; `action(colour)` is each one's onclick
+// (colour null for none), and the current one is pressed
+function shotColourSwatchesHTML(current, action) {
+    const chosen = isShotColour(current) ? current : null;
+    const swatch = (colour, name, extra = '') => `<button type="button" class="shot-colour-swatch shot-colour-${colour || 'none'}"`
+        + ` aria-pressed="${colour === chosen}" title="${name}" aria-label="${name}" data-colour="${colour || ''}"`
+        + ` onclick="event.stopPropagation(); ${action(colour)}">${extra}</button>`;
+    return `<span class="shot-colour-swatches" role="group" aria-label="Shot colour">`
+        + swatch(null, 'No colour', '<i class="bi bi-slash-lg" aria-hidden="true"></i>')
+        + SHOT_COLOURS.map(([colour, name]) => swatch(colour, name)).join('')
+        + '</span>';
+}
+
+async function setShotColour(cardId, colour) {
+    closeOpenMenus();
+    try {
+        await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}`, {
+            method: 'PUT', body: JSON.stringify({ colour }),
+        });
+        await loadCards();
+    } catch (error) {
+        showFlashMessage(`Couldn't change the shot's colour. ${error.message}`, 'danger');
+    }
+}
+
+// The colour picked in Edit shot: kept in the form's hidden field
+function pickCardColour(colour) {
+    document.getElementById('card-colour').value = colour || '';
+    document.querySelectorAll('#card-colour-swatches .shot-colour-swatch').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.colour === (colour || '')));
+    });
+}
+
+function renderCardColour(card) {
+    const field = document.getElementById('card-colour-field');
+    if (!field) return;
+    field.hidden = card.card_type === 'scene';
+    document.getElementById('card-colour-swatches').innerHTML =
+        shotColourSwatchesHTML(card.colour, colour => `pickCardColour(${colour ? `'${colour}'` : 'null'})`);
+    pickCardColour(isShotColour(card.colour) ? card.colour : null);
 }
 
 // Shot status (issues #199, #385): [status, badge, menu action]
@@ -1021,6 +1085,7 @@ async function editCard(cardId, { openThumbnail = false } = {}) {
     document.getElementById('delete-card-btn').hidden = false;
 
     renderCardProps();
+    renderCardColour(card);
     renderCardLength();
     await populateShotTypeDropdown(card.camera_direction);
     resetThumbnailEditor(card);
@@ -1142,7 +1207,8 @@ document.getElementById('card-editor-form')?.addEventListener('submit', async (e
         markdown_content: formData.get('markdown_content') || null,
         duration: formData.get('duration') ? parseInt(formData.get('duration')) : null,
         camera_direction: formData.get('camera_direction') || null,
-        placeholder_config: thumbnailConfigForSave()
+        placeholder_config: thumbnailConfigForSave(),
+        colour: formData.get('colour') || null
     };
     
     try {
@@ -1162,10 +1228,16 @@ document.getElementById('card-editor-form')?.addEventListener('submit', async (e
                 }
             });
             if (!saved) throw new Error('The script and the storyboard are out of step');
+            // The picture and colour are the card's own, kept beside the script
+            const own = {};
             if (JSON.stringify(data.placeholder_config) !== JSON.stringify(before?.placeholder_config ?? null)) {
+                own.placeholder_config = data.placeholder_config;
+            }
+            if (data.colour !== (before?.colour ?? null)) own.colour = data.colour;
+            if (Object.keys(own).length) {
                 await apiRequest(`/api/storyboards/${storyboardId}/cards/${cardId}`, {
                     method: 'PUT',
-                    body: JSON.stringify({ placeholder_config: data.placeholder_config })
+                    body: JSON.stringify(own)
                 });
             }
             await saveThumbnailPicture(id);
