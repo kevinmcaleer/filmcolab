@@ -235,10 +235,13 @@ function markedLineHtml(line, lineStart, marks) {
         const [a, b] = [points[k], points[k + 1]];
         const text = escapeScriptHtml(line.slice(a, b));
         const covering = here.filter(m => m.from <= lineStart + a && m.to >= lineStart + b);
-        const mark = covering.sort((x, y) => (x.to - x.from) - (y.to - y.from))[0];
+        // A tagged word (issue 361) is tinted inside any comment mark over it
+        const tag = covering.find(m => m.tag);
+        const tinted = tag ? `<span class="script-tag script-tag-${tag.tag}">${text}</span>` : text;
+        const mark = covering.filter(m => !m.tag).sort((x, y) => (x.to - x.from) - (y.to - y.from))[0];
         html += mark
-            ? `<mark class="comment-mark${mark.active ? ' active' : ''}" data-comment-id="${mark.id}">${text}</mark>`
-            : text;
+            ? `<mark class="comment-mark${mark.active ? ' active' : ''}" data-comment-id="${mark.id}">${tinted}</mark>`
+            : tinted;
     }
     return html;
 }

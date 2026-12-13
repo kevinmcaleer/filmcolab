@@ -84,8 +84,10 @@ def test_words_before_the_first_heading_are_a_scene_of_their_own():
 
 def test_csv_opens_as_plain_rows():
     rows = list(csv.reader(io.StringIO(by_scene_csv(scene_needs(SCRIPT), "youtube"))))
-    assert rows[0] == ["Number", "Section", "Shots", "Presenters", "Parts", "Props"]
-    assert rows[2] == ["2", "Build", "2", "KEV, SAM", "sg90 servo", "Screwdriver (2), soldering iron"]
+    assert rows[0] == ["Number", "Section", "Shots", "Presenters", "Parts", "Tools", "Software and files", "Props",
+                       "Wardrobe", "Vehicles", "Animals", "Set"]
+    assert rows[2][:5] == ["2", "Build", "2", "KEV, SAM", "sg90 servo"]
+    assert rows[2][7] == "Screwdriver (2), soldering iron"
     rows = list(csv.reader(io.StringIO(bring_csv(all_needs(SCRIPT), "film"))))
     assert rows[0] == ["Got it", "Kind", "Name", "How many", "Shots", "Scenes"]
     assert rows[1] == ["", "Part", "Raspberry Pi Pico", "1", "1.1", "Parts"]
@@ -133,3 +135,15 @@ def test_the_older_creator_lists_still_answer(client, auth_headers, project):
     response = client.get(f"/api/lists/storyboards/{project.id}/links?format=text", headers=auth_headers)
     assert "Raspberry Pi Pico" in response.text
     assert client.get(f"/api/lists/storyboards/{project.id}/nonsense", headers=auth_headers).status_code == 422
+
+
+def test_every_kind_of_line_is_its_own_category():
+    script = ("### Docks\n! WIDE\n// Wardrobe: red raincoat, gloves x2\n// Vehicles: white van\n// Animal: dog\n"
+              "// Set: shipping containers\n// Tool: crowbar\n// Software: Thonny\n// Set dressing later\n")
+    scene = scene_needs(script)[0]
+    assert [(p.name, p.quantity) for p in scene.wardrobe] == [("red raincoat", 1), ("gloves", 2)]
+    assert (names(scene.vehicles), names(scene.animals), names(scene.set)) == (["white van"], ["dog"], ["shipping containers"])
+    assert (names(scene.tools), names(scene.software)) == (["crowbar"], ["Thonny"])
+    rows = list(csv.reader(io.StringIO(bring_csv(all_needs(script), "film"))))
+    assert ["", "Wardrobe", "gloves", "2", "1.1", "Docks"] in rows
+    assert ["", "Vehicle", "white van", "1", "1.1", "Docks"] in rows

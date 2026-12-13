@@ -1647,7 +1647,10 @@ function updateHighlight() {
     const highlight = document.getElementById('markdown-highlight');
     if (!editor || !highlight) return;
     trackCommentAnchors(editor.value);
-    highlight.innerHTML = highlightMarkdown(editor.value, scriptCommentMarks());
+    // Comment pins, and the tints on tagged words (issue #361, script_tags.js)
+    const tagMarksNow = typeof scriptTagMarks === 'function' ? scriptTagMarks(editor.value) : [];
+    highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow]);
+    if (typeof renderTagLegend === 'function') renderTagLegend();
     updateEditorCueLine();
 }
 

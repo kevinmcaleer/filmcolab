@@ -39,7 +39,7 @@ async function loadShoot({ role = 'owner', refuse = false, prefs = null, bring =
         if (endpoint === '/api/storyboards/7') return { id: 7, title: 'Pico arm', role };
         if (endpoint === '/api/storyboards/7/cards/hierarchy') return hierarchy;
         if (endpoint.startsWith('/api/lists/storyboards/7/shots')) return SHOT_LIST;
-        if (endpoint.startsWith('/api/lists/storyboards/7/bring') && bring) return { items: bring };
+        if (endpoint.startsWith('/api/lists/storyboards/7/bring') && bring) return { items: bring, labels: { parts: 'Parts', props: 'Props', tools: 'Tools' } };
         if (method === 'PUT') {
             if (refuse) throw new Error('offline');
             return {};
@@ -257,6 +257,7 @@ describe('shoot list by setup (issue 334)', () => {
 describe('what to bring on the shoot list (issue 363)', () => {
     const BRING = {
         parts: [{ name: 'Raspberry Pi Pico', quantity: 1, shots: ['1.1', '1.2'] }, { name: 'Display', quantity: 1, shots: ['2.1'] }],
+        tools: [],
         props: [{ name: 'Screwdriver', quantity: 2, shots: ['3.1'] }, { name: 'Tripod', quantity: 1, shots: [] }],
     };
     const bringText = (doc) => doc.getElementById('shoot-bring').textContent.replace(/\s+/g, ' ').trim();

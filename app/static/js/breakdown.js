@@ -11,7 +11,7 @@ const categoryOfThing = (things, phrase) => (breakdownWords ? breakdownWords.thi
 
 // The groups of each writing style, in the order the panel shows them
 const BREAKDOWN_GROUPS = {
-    youtube: [['parts', 'Parts'], ['tools', 'Tools'], ['software', 'Software and files']],
+    youtube: [['parts', 'Parts'], ['tools', 'Tools'], ['software', 'Software and files'], ['props', 'Props']],
     film: [['props', 'Props'], ['wardrobe', 'Wardrobe'], ['vehicles', 'Vehicles'], ['animals', 'Animals'], ['set', 'Set']],
 };
 
@@ -33,7 +33,22 @@ const BREAKDOWN_SOFTWARE = new Set(('thonny|micropython|python|circuitpython|ard
 const BREAKDOWN_KNOWN_NAMES = [...BREAKDOWN_SOFTWARE].filter(name => !name.includes(' ')
     && !['git', 'fusion', 'claude', 'windows', 'rust', 'bash', 'pip', 'obs', 'ros', 'html', 'css'].includes(name));
 
-const BREAKDOWN_CUE_LINE = /^\/\/\s*(part|props?)\s*:\s*(.*)$/i;
+// The lines that list a thing inside a shot, one word for each kind (issue 361).
+// The same lines script_tags.js writes when words are tagged by hand.
+const BREAKDOWN_CUE_LINE = /^\/\/\s*(parts?|props?|tools?|software|wardrobe|vehicles?|animals?|set)\s*:\s*(.*)$/i;
+const BREAKDOWN_CUE_GROUPS = {
+    part: 'parts', tool: 'tools', software: 'software', prop: 'props',
+    wardrobe: 'wardrobe', vehicle: 'vehicles', animal: 'animals', set: 'set',
+};
+const BREAKDOWN_CUE_WORDS = {
+    part: 'Part', tool: 'Tool', software: 'Software', prop: 'Prop',
+    wardrobe: 'Wardrobe', vehicle: 'Vehicle', animal: 'Animal', set: 'Set',
+};
+
+function cueKind(word) {
+    const lower = word.toLowerCase();
+    return BREAKDOWN_CUE_GROUPS[lower] ? lower : lower.replace(/s$/, '');
+}
 
 function breakdownKey(name) {
     return String(name || '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -82,8 +97,8 @@ function cueNames(cue, text) {
         .replace(/(?:\s+|\s*\()[x×]\s*\d{1,3}\s*\)?$/i, '').replace(/^\d{1,3}\s*[x×]\s+/i, '').trim()).filter(Boolean);
 }
 
-// The "// Part:" and "// Prop:" lines already in a script:
-// [{ name, cue: 'part' | 'prop', shot, line }]
+// The lines already in a script that list a thing:
+// [{ name, cue: 'part' | 'prop' | 'tool' | ..., shot, line }]
 function scriptCues(markdown) {
     const lines = String(markdown || '').replace(/\r\n/g, '\n').split('\n');
     const shots = scriptShots(markdown);
@@ -91,7 +106,7 @@ function scriptCues(markdown) {
     lines.forEach((raw, index) => {
         const match = raw.trim().match(BREAKDOWN_CUE_LINE);
         if (!match) return;
-        const cue = match[1].toLowerCase() === 'part' ? 'part' : 'prop';
+        const cue = cueKind(match[1]);
         const shot = shots.find(s => index > s.start && index < s.end);
         for (const name of cueNames(cue, match[2])) cues.push({ name, cue, shot: shot ? shot.label : '', line: index });
     });
@@ -100,17 +115,19 @@ function scriptCues(markdown) {
 
 // Which line a group's things are written as
 function cueForGroup(group) {
-    return group === 'parts' || group === 'software' ? 'part' : 'prop';
+    return Object.keys(BREAKDOWN_CUE_GROUPS).find(cue => BREAKDOWN_CUE_GROUPS[cue] === group) || 'prop';
 }
 
-// The group a cue line written by hand belongs to
+// The group a line written by hand belongs to. A kind the style has no group
+// for goes in its first group: a "// Part:" line in a film script is a prop.
 function groupForCue(cue, style) {
-    if (style === 'youtube') return cue === 'part' ? 'parts' : 'tools';
-    return 'props';
+    const groups = (BREAKDOWN_GROUPS[style] || BREAKDOWN_GROUPS.film).map(([id]) => id);
+    const group = BREAKDOWN_CUE_GROUPS[cue];
+    return groups.includes(group) ? group : groups[0];
 }
 
 function cueLine(cue, name) {
-    return `// ${cue === 'part' ? 'Part' : 'Prop'}: ${name}`;
+    return `// ${BREAKDOWN_CUE_WORDS[cue] || 'Prop'}: ${name}`;
 }
 
 // The script with a line for `name` in each of these shots that has none yet.
@@ -138,13 +155,13 @@ function removeCueLines(markdown, name) {
     for (const raw of String(markdown || '').replace(/\r\n/g, '\n').split('\n')) {
         const match = raw.trim().match(BREAKDOWN_CUE_LINE);
         if (!match) { out.push(raw); continue; }
-        const cue = match[1].toLowerCase() === 'part' ? 'part' : 'prop';
+        const cue = cueKind(match[1]);
         const names = cueNames(cue, match[2]);
         if (!names.some(n => breakdownKey(n) === key)) { out.push(raw); continue; }
         removed += 1;
-        if (cue === 'prop' && names.length > 1) {
-            const kept = match[2].split(',').filter(piece => breakdownKey(cueNames('prop', piece)[0]) !== key).map(piece => piece.trim());
-            out.push(`// Props: ${kept.join(', ')}`);
+        if (cue !== 'part' && names.length > 1) {
+            const kept = match[2].split(',').filter(piece => breakdownKey(cueNames(cue, piece)[0]) !== key).map(piece => piece.trim());
+            out.push(`${raw.slice(0, raw.indexOf(':') + 1)} ${kept.join(', ')}`);
         }
     }
     return { markdown: out.join('\n'), removed };

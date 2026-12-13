@@ -14,7 +14,7 @@ const shoot = {
     project: null,
     scenes: [],
     details: {},   // card id -> {cast, props, locations} from the shot list
-    bring: { parts: [], props: [] }, // every part and prop with the shots that need it (issue 363)
+    bring: [],     // [heading, things]: every part, prop and other thing with the shots that need it (issue 363)
     grouping: 'scene',
     hideFilmed: false,
     reloadTimer: null,
@@ -186,7 +186,7 @@ function shotHTML(shot) {
 function thingsToBring() {
     const waiting = new Set(allShots().filter(shot => !isFilmed(shot)).map(shot => shot.number));
     const needed = (items) => items.filter(item => !(item.shots || []).length || item.shots.some(number => waiting.has(number)));
-    return [['Parts', needed(shoot.bring.parts)], ['Props', needed(shoot.bring.props)]].filter(([, items]) => items.length);
+    return shoot.bring.map(([heading, items]) => [heading, needed(items)]).filter(([, items]) => items.length);
 }
 
 function renderBring() {
@@ -306,7 +306,7 @@ async function loadShoot() {
         shoot.project = project;
         shoot.scenes = hierarchy.scenes || [];
         shoot.details = Object.fromEntries((list.shots || []).map(item => [item.card_id, item]));
-        shoot.bring = { parts: (bring.items || {}).parts || [], props: (bring.items || {}).props || [] };
+        shoot.bring = Object.entries(bring.items || {}).map(([key, items]) => [(bring.labels || {})[key] || key, items || []]);
         document.title = `${project.title} - Shoot list - FilmColab`;
         renderShoot();
     } catch (error) {

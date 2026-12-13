@@ -2931,3 +2931,32 @@ cover the device-specific needs.
 - Not in this change: the breakdown's other groups (wardrobe, vehicles) are
   written as `// Prop:` lines, so they show under Props here until custom
   categories (#362) give lines a category of their own.
+
+## Script breakdown: tagging words by hand (issue #361, epic #368)
+
+- Kev chose (card, 2026-12-13) tags kept as script lines, not stored beside
+  the script as the issue first said. A tag is a line inside a shot whose
+  first word is its kind: `// Part:`, `// Tool:`, `// Software:`, `// Prop:`,
+  `// Wardrobe:`, `// Vehicle:`, `// Animal:`, `// Set:` (plurals read too).
+  No new table: undo, versions, export and the lists all read the one text.
+- `js/script_tags.js` holds the rules (`TAG_KINDS`, `readTagLine`,
+  `scriptTags`, `tagMarks`, `addTag`, `removeTag`) and the tints' switch and
+  legend. `js/script_tags_menu.js` is the "Tag as…" chip and menu, fetched the
+  first time words are selected or Alt+T is pressed.
+- Tints: `tagMarks(text)` gives ranges for every place the action or dialogue
+  says a tagged name (plural forms too, longest name first) and for the names
+  in the tag lines. They are drawn by `markedLineHtml` in the highlight layer
+  as `.script-tag-<kind>`, a tint and underline in one of the eight scene
+  colours, inside any comment mark. The Tags button (`filmcolab.tags`) hides
+  them; the legend lists the kinds in use and hides below 1100px.
+- Tagging writes the line after the shot's last words (`rewriteScriptText`,
+  one undoable edit). Tagging a name as another kind moves it in that shot.
+  Removing takes the line out of the shot the caret is in, or out of the
+  shots that have it when this one has none.
+- The Breakdown list (#359) now writes each group as its own kind (tools as
+  `// Tool:`, wardrobe as `// Wardrobe:`), and What each scene needs,
+  Everything to bring and the shoot list (#363) show every kind. The Props
+  list and the Parts and links list still read only `// Prop:` and `// Part:`.
+- Speed budget raised on purpose: one more request (47) and 610 KB of script
+  on the project page, for `script_tags.js`.
+- Left for #362: categories of your own, with a name and colour.

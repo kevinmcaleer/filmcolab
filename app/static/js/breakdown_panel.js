@@ -134,7 +134,7 @@ function renderBreakdown({ fresh = false } = {}) {
     if (fresh) noteNewBreakdownItems(breakdownShown);
     const canChange = breakdownCanChange();
     const hint = canChange
-        ? 'Things your script names. Add the ones you need to bring; they go into the script as <code>// Part:</code> and <code>// Prop:</code> lines and fill your lists. These are suggestions, so check them.'
+        ? 'Things your script names. Add the ones you need to bring; each goes into the script as a line such as <code>// Part:</code> or <code>// Prop:</code> and fills your lists. These are suggestions, so check them.'
         : 'Things the script names. The ones marked are already in the script and on the lists.';
     const groupsHtml = breakdownShown.groups.map(group => {
         const toAdd = group.items.filter(item => !item.inScript).length;

@@ -8,8 +8,11 @@ Two lists, read from the stored script each time like the creator lists:
 - Everything to bring: each part and prop once, with how many and the shots
   that need it.
 
-People are the `@NAME` cues. Parts are `// Part:` lines and props `// Prop:`
-lines (issue #360), typed by hand or added from the Breakdown list (#359).
+People are the `@NAME` cues. Things are the lines that list them inside a
+shot: `// Part:`, `// Prop:` (issue #360) and, since words can be tagged by
+hand (#361), `// Tool:`, `// Software:`, `// Wardrobe:`, `// Vehicle:`,
+`// Animal:` and `// Set:`. They are typed, tagged or added from the Breakdown
+list (#359).
 Order is script order: scenes as written, shots numbered within their scene.
 """
 import csv
@@ -19,8 +22,7 @@ from dataclasses import asdict, dataclass, field
 from html import escape
 from typing import Dict, List
 
-from app.services.creator_lists import LINK_COMMENT, _name_and_url
-from app.services.script_parser import PROP_COMMENT
+from app.services.creator_lists import _name_and_url
 from app.services.script_props import parse_prop
 
 BREAKDOWN_LISTS = {
@@ -30,7 +32,23 @@ BREAKDOWN_LISTS = {
 # The same lists in the YouTube writing style's words
 YOUTUBE_TITLES = {"byscene": "What each section needs"}
 
-CATEGORIES = (("people", "People"), ("parts", "Parts"), ("props", "Props"))
+CATEGORIES = (
+    ("people", "People"), ("parts", "Parts"), ("tools", "Tools"), ("software", "Software and files"),
+    ("props", "Props"), ("wardrobe", "Wardrobe"), ("vehicles", "Vehicles"), ("animals", "Animals"), ("set", "Set"),
+)
+# One of a category, for the Kind column of a spreadsheet
+SINGULAR = {"parts": "Part", "tools": "Tool", "software": "Software", "props": "Prop", "wardrobe": "Wardrobe",
+            "vehicles": "Vehicle", "animals": "Animal", "set": "Set"}
+
+# A line that lists a thing, and the category its first word means (the same words as static/js/script_tags.js)
+THING_LINE = re.compile(r"^//\s*(parts?|props?|tools?|software|wardrobe|vehicles?|animals?|set)\s*:\s*(.*)$", re.IGNORECASE)
+LINE_CATEGORY = {"part": "parts", "prop": "props", "tool": "tools", "software": "software", "wardrobe": "wardrobe",
+                 "vehicle": "vehicles", "animal": "animals", "set": "set"}
+
+
+def line_category(word: str) -> str:
+    word = word.lower()
+    return LINE_CATEGORY.get(word) or LINE_CATEGORY[word.rstrip("s")]
 
 
 @dataclass
@@ -49,10 +67,16 @@ class SceneNeeds:
     shots: int = 0
     people: List[Needed] = field(default_factory=list)
     parts: List[Needed] = field(default_factory=list)
+    tools: List[Needed] = field(default_factory=list)
+    software: List[Needed] = field(default_factory=list)
     props: List[Needed] = field(default_factory=list)
+    wardrobe: List[Needed] = field(default_factory=list)
+    vehicles: List[Needed] = field(default_factory=list)
+    animals: List[Needed] = field(default_factory=list)
+    set: List[Needed] = field(default_factory=list)
 
     def is_empty(self) -> bool:
-        return not (self.people or self.parts or self.props)
+        return not any(getattr(self, key) for key, _ in CATEGORIES)
 
 
 def _add(items: List[Needed], name: str, shot: str, quantity: int = 1, scene: str = ""):
@@ -100,16 +124,17 @@ def scene_needs(markdown: str) -> List[SceneNeeds]:
         if line.startswith("@") and len(line) > 1:
             _add(current().people, line[1:].strip(), where())
             continue
-        prop = PROP_COMMENT.match(line)
-        if prop:
-            for piece in prop.group(1).split(","):
-                if piece.strip():
-                    parsed = parse_prop(piece)
-                    _add(current().props, parsed.name, where(), parsed.quantity)
+        thing = THING_LINE.match(line)
+        if not thing or not thing.group(2).strip():
             continue
-        part = LINK_COMMENT.match(line)
-        if part and part.group(1).lower() == "part" and part.group(2).strip():
-            _add(current().parts, _name_and_url(part.group(2))[0], where())
+        category = line_category(thing.group(1))
+        if category == "parts":
+            _add(current().parts, _name_and_url(thing.group(2))[0], where())
+            continue
+        for piece in thing.group(2).split(","):
+            if piece.strip():
+                parsed = parse_prop(piece)
+                _add(getattr(current(), category), parsed.name, where(), parsed.quantity)
     return scenes
 
 
@@ -137,7 +162,8 @@ def _people_word(style: str) -> str:
 
 
 EMPTY_HINT = ("Nothing to list yet. Add things from <strong>Breakdown</strong>, or type a "
-              "<code>// Prop: name</code> or <code>// Part: name</code> line inside a shot.")
+              "<code>// Prop: name</code> or <code>// Part: name</code> line inside a shot, "
+              "or select words in the script and choose <strong>Tag as</strong>.")
 
 
 def _wrap(list_key: str, title: str, count: str, body: str) -> str:
@@ -206,7 +232,8 @@ def bring_html(needs: Dict[str, List[Needed]], style: str) -> str:
 def by_scene_csv(scenes: List[SceneNeeds], style: str) -> str:
     out = io.StringIO()
     writer = csv.writer(out)
-    writer.writerow(["Number", "Section" if style == "youtube" else "Scene", "Shots", _people_word(style), "Parts", "Props"])
+    writer.writerow(["Number", "Section" if style == "youtube" else "Scene", "Shots", _people_word(style)]
+                    + [label for key, label in CATEGORIES if key != "people"])
     for scene in scenes:
         writer.writerow([scene.number, scene.title, scene.shots] + [
             ", ".join(_named(item) for item in getattr(scene, key)) for key, _ in CATEGORIES])
@@ -221,7 +248,7 @@ def bring_csv(needs: Dict[str, List[Needed]], style: str) -> str:
         if key == "people":
             continue
         for item in needs[key]:
-            writer.writerow(["", label[:-1], item.name, item.quantity, ", ".join(item.shots), "; ".join(item.scenes)])
+            writer.writerow(["", SINGULAR[key], item.name, item.quantity, ", ".join(item.shots), "; ".join(item.scenes)])
     return out.getvalue()
 
 
@@ -231,4 +258,5 @@ def by_scene_dict(scenes: List[SceneNeeds], style: str) -> dict:
 
 def bring_dict(needs: Dict[str, List[Needed]], style: str) -> dict:
     return {"list": "bring", "title": list_title("bring", style),
+            "labels": {key: label for key, label in CATEGORIES if key != "people"},
             "items": {key: [asdict(item) for item in needs[key]] for key, _ in CATEGORIES if key != "people"}}
