@@ -449,6 +449,13 @@ this device". Timings use the project owner's reading speed, set on the
 Profile page in words a minute (150 until they set it); shot lengths on cards,
 the timeline and the shoot list follow it once the script next saves.
 
+A shot's length is worked out from its words at the same reading speed, plus
+a second either side (3s at least). You don't type it: the Length field in
+**Edit shot** is blank, shows the worked-out length under it and follows the
+words as you type. Type a number there to set your own length, which goes in
+the script as a ``// Duration: 12s`` line and shows on the card with a pin;
+clear the field to hand the length back to the words.
+
 Typing ``/`` at the start of a line (or after a space) opens a menu of script
 elements: scene heading, shot, shot title, transition, action, dialogue,
 parenthetical, comment, note, duration and separator, plus a dialogue entry for

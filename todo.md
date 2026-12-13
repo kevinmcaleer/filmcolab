@@ -227,4 +227,5 @@
 - [ ] #59 item 6: card limit counts against the owner's plan, not the editor's (left for the collaborator work)
 
 ## Epic #510: Loose ends from 2025
+- [x] #16 Shot length worked out from the words, with an optional length set by hand
 - [x] #27 Notes tab kept in the script as `// Notes` lines
