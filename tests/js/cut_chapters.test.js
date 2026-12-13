@@ -203,3 +203,90 @@ describe('notes', () => {
         assert.equal(window.document.querySelector('.note-scene').textContent, 'Outro');
     });
 });
+
+describe('mark chapters as you watch (issue 435)', () => {
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    test('only owners and editors get Mark chapters', async () => {
+        let page = await loadChapters();
+        assert.equal(page.window.document.querySelector('.cut-chapters-mark').hidden, false);
+        page = await loadChapters({ canEdit: false });
+        assert.equal(page.window.document.querySelector('.cut-chapters-mark').hidden, true);
+        page = await loadChapters({ chapters: [] });
+        assert.equal(page.window.document.querySelector('.cut-chapters-mark').hidden, true);
+    });
+
+    test('S places each scene in turn at the playhead, without the mouse', async () => {
+        const { window, player, sceneChapters, calls } = await loadChapters();
+        const doc = window.document;
+        doc.querySelector('.cut-chapters-mark').click();
+        assert.equal(player.frame, 0);
+        assert.ok(player.playing, 'the cut plays');
+        assert.equal(doc.querySelector('.cut-chapters-marking').hidden, false);
+        assert.equal(doc.querySelector('.cut-chapters-next').textContent, 'Next: Intro (1 of 3). Press S where it starts.');
+        press(window, 's');
+        await tick();
+        player.seekToFrame(80);
+        press(window, 'S');
+        await tick();
+        assert.equal(doc.querySelector('.cut-chapters-next').textContent, 'Next: Outro (3 of 3). Press S where it starts.');
+        player.seekToFrame(180);
+        press(window, 's');
+        await tick();
+        assert.deepEqual(calls, [['place', 11, 0], ['place', 12, 80], ['place', 13, 180]]);
+        assert.match(doc.querySelector('.cut-chapters-next').textContent, /^Every scene has its start/);
+        assert.ok(sceneChapters.chapters.every((c) => c.placed));
+        press(window, 's');
+        await tick();
+        assert.equal(calls.length, 3, 'nothing left to place');
+    });
+
+    test('Backspace undoes the last one: back to its old start, or to the estimate', async () => {
+        const { window, player, sceneChapters, calls } = await loadChapters();
+        sceneChapters.startMarking();
+        press(window, 's');
+        await tick();
+        player.seekToFrame(90);
+        press(window, 's');
+        await tick();
+        press(window, 'Backspace');
+        await tick();
+        assert.deepEqual(calls.at(-1), ['place', 12, 100], 'Build was placed before, so it goes back to 100');
+        press(window, 'Backspace');
+        await tick();
+        assert.deepEqual(calls.at(-1), ['reset', 11], 'Intro was an estimate, so it goes back to one');
+        assert.equal(sceneChapters.marking.index, 0);
+        press(window, 'Backspace');
+        await tick();
+        assert.equal(calls.length, 4, 'nothing more to undo');
+    });
+
+    test('the bar buttons work too, and Esc or Done stops', async () => {
+        const { window, sceneChapters, calls } = await loadChapters();
+        const doc = window.document;
+        sceneChapters.startMarking();
+        doc.querySelector('[data-mark="place"]').click();
+        await tick();
+        doc.querySelector('[data-mark="undo"]').click();
+        await tick();
+        assert.deepEqual(calls, [['place', 11, 0], ['reset', 11]]);
+        doc.querySelector('[data-mark="stop"]').click();
+        assert.equal(sceneChapters.marking, null);
+        assert.equal(doc.querySelector('.cut-chapters-marking').hidden, true);
+        sceneChapters.startMarking();
+        press(window, 'Escape');
+        assert.equal(sceneChapters.marking, null);
+        press(window, 's');
+        await tick();
+        assert.equal(calls.length, 2, 'S does nothing outside marking');
+    });
+
+    test('a failed place says so and stays on the same scene', async () => {
+        const { window, sceneChapters, api, flashes } = await loadChapters();
+        api.place = async () => { throw new Error('Offline.'); };
+        sceneChapters.startMarking();
+        await sceneChapters.markNext();
+        assert.equal(sceneChapters.marking.index, 0);
+        assert.match(flashes[0][1], /^Couldn't start the scene here/);
+    });
+});

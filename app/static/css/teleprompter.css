@@ -282,6 +282,21 @@ body.face-sans {
     color: var(--fc-color-prompter-muted);
 }
 
+/* A slide cue (issue 449): which slide is up, small and quiet, never read out */
+.prompter-slide {
+    margin: 0 0 0.6em;
+    font-size: calc(var(--font-size) * 0.4px);
+    font-style: normal;
+    line-height: 1.3;
+    color: var(--fc-color-prompter-cue);
+}
+
+.prompter-slide-inline {
+    display: inline-block;
+    margin: 0 0.3em;
+    vertical-align: middle;
+}
+
 .prompter-section {
     position: fixed;
     left: var(--fc-space-5);

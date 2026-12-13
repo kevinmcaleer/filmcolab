@@ -1,0 +1,56 @@
+/* Import from Obsidian (issue #461) */
+
+.vault-import-hint {
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.vault-import-existing {
+    margin: var(--fc-space-3) 0;
+}
+
+.vault-import-summary {
+    margin: var(--fc-space-3) 0 var(--fc-space-2);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.vault-import-project {
+    margin-bottom: var(--fc-space-3);
+}
+
+.vault-import-project-title {
+    margin: 0 0 var(--fc-space-1);
+    font-size: var(--fc-type-panel-title-size);
+    font-weight: var(--fc-type-panel-title-weight);
+}
+
+.vault-import-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--fc-color-line);
+}
+
+.vault-import-list li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--fc-space-2);
+    padding: var(--fc-space-1) 0;
+    border-bottom: 1px solid var(--fc-color-line);
+    font-size: var(--fc-type-small-size);
+}
+
+.vault-import-file {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.vault-import-becomes {
+    color: var(--fc-color-muted);
+}
+
+.vault-import-warning {
+    flex-basis: 100%;
+    color: var(--fc-color-warn);
+}

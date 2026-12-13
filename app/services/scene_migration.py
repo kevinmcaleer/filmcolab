@@ -2,7 +2,6 @@
 Scene migration service for converting flat card structures to hierarchical scenes/shots.
 """
 import logging
-import re
 from typing import List, Dict, Any, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -275,6 +274,7 @@ def get_hierarchical_cards(db: Session, storyboard_id: int) -> Dict[str, Any]:
                     "placeholder_config": shot.placeholder_config,
                     "shot_status": shot.shot_status or "planned",
                     "shoot_note": shot.shoot_note,
+                    "colour": shot.colour,
                     "picture_key": shot.picture_key,
                     "picture_width": shot.picture_width,
                     "picture_height": shot.picture_height,
