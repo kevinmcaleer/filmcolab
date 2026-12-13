@@ -1,9 +1,8 @@
 """Ideas bank (issue #453)."""
-from datetime import date
 
 import pytest
 
-from app.models import Idea, ProjectDocument, Storyboard
+from app.models import Idea, ProjectDocument
 from app.services import ideas as bank
 
 
