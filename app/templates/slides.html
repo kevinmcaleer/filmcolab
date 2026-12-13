@@ -18,6 +18,18 @@
         <h1 class="page-title slides-title">Slides</h1>
         <span class="slides-save-state" id="slides-save-state" role="status"></span>
         <div class="slides-actions" id="slides-actions">
+            <div class="dropdown" id="slides-shot-picture" hidden>
+                <button type="button" class="btn btn-light dropdown-toggle" id="slides-shot-picture-button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-image" aria-hidden="true"></i> Shot picture</button>
+                <ul class="dropdown-menu dropdown-menu-end slides-shot-menu" id="slides-shot-menu" aria-labelledby="slides-shot-picture-button"></ul>
+            </div>
+            <div class="dropdown">
+                <button type="button" class="btn btn-primary dropdown-toggle" id="slides-download-button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-download" aria-hidden="true"></i> Download</button>
+                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="slides-download-button">
+                    <li><button type="button" class="dropdown-item" data-download="keynote" data-aspect="16:9"><i class="bi bi-easel" aria-hidden="true"></i> Keynote, widescreen (16:9)</button></li>
+                    <li><button type="button" class="dropdown-item" data-download="keynote" data-aspect="4:3"><i class="bi bi-easel" aria-hidden="true"></i> Keynote, standard (4:3)</button></li>
+                    <li><button type="button" class="dropdown-item" data-download="markdown"><i class="bi bi-markdown" aria-hidden="true"></i> Slide markdown (.md)</button></li>
+                </ul>
+            </div>
             <button type="button" class="btn btn-light" id="slides-history-button"><i class="bi bi-clock-history" aria-hidden="true"></i> History</button>
         </div>
     </div>
@@ -32,7 +44,7 @@
         <section class="slides-editor-pane" aria-labelledby="slides-editor-label">
             <label class="slides-pane-title" id="slides-editor-label" for="slides-editor">Slide markdown</label>
             <textarea id="slides-editor" class="form-control font-monospace slides-editor" spellcheck="true" placeholder="# Title of the video&#10;## A subtitle&#10;&#10;---&#10;&#10;# Why robots?&#10;&#10;- They're fun&#10;- They're useful&#10;&#10;???&#10;Notes only you see."></textarea>
-            <p class="slides-help">A line of <code>---</code> starts a new slide. <code>#</code> is the title, <code>##</code> the subtitle, <code>-</code> a bullet, and notes go after <code>???</code>.</p>
+            <p class="slides-help">A line of <code>---</code> starts a new slide. <code>#</code> is the title, <code>##</code> the subtitle, <code>-</code> a bullet, and notes go after <code>???</code>. <strong>Shot picture</strong> puts a shot's own picture on the slide.</p>
         </section>
         <section class="slides-preview-pane" aria-labelledby="slides-preview-label">
             <h2 class="slides-pane-title" id="slides-preview-label">Preview <span class="slides-count" id="slides-count"></span></h2>
@@ -63,5 +75,6 @@
 
 {% block extra_js %}
 <script src="{{ url_for('static', path='/js/slides_markdown.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/slides_download.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/slides.js') }}?v={{ app_version }}"></script>
 {% endblock %}

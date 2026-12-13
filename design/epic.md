@@ -2898,3 +2898,28 @@ cover the device-specific needs.
   stage bar shows Slides only when a step has that stage.
 - Duplicate project (#404) and download all (#416) don't exist yet; when they
   do, they should carry `slide_decks` too.
+
+## Download the slides as a Keynote file (issue #448, epic #451)
+
+- `pykeynote==0.5.0` (MIT, pure Python, needs `keynote-parser`) writes the
+  `.key` file: `services/keynote_export.build_keynote` runs `from_markdown`
+  in a temporary folder and returns the bytes, the slide count and the
+  pictures left out. The endpoint runs it with `asyncio.to_thread`.
+- Pictures: `gather_pictures` rewrites each image line (not in notes or code)
+  to a file saved in the temporary folder. `project_pictures` is the only
+  source: `shot:<card id>` (that card's `picture_key`, in this project), a
+  signed `/api/pictures/pictures/<this project>/...` link, or a file under
+  `/static/`. Nothing is fetched from the web, so the server can't be pointed
+  at other hosts. A picture it can't find is dropped and reported as
+  `{slide, src, reason}` in the `X-Slides-Missing` header (JSON).
+- Endpoints: `GET /api/storyboards/{id}/slides/keynote?aspect=16:9|4:3` and
+  `GET .../slides/markdown`. Anyone who can read the project can download.
+  A deck pykeynote can't build (no slides, a layout without the text it is
+  given) is a 422 with a sentence to show.
+- A Keynote download adds `ExportHistory(export_type="keynote")` and fires the
+  `slides_exported` auto event, which completes `make_slides`.
+- `GET/PUT .../slides` return `pictures`: `shot:<id>` to a signed link, for
+  the preview. The Slides page's **Shot picture** menu lists shots with a
+  picture (from `GET .../cards`) and inserts `![title](shot:<id>)`.
+- `js/slides_download.js` does the downloads for the Slides page and the
+  project's tools menu (**Slides for Keynote**).

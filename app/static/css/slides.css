@@ -241,6 +241,24 @@
     white-space: pre-line;
 }
 
+.slides-shot-menu {
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+.slides-shot-item {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-3);
+}
+
+.slides-shot-item img {
+    width: 64px;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--fc-radius-sm);
+    object-fit: cover;
+}
+
 .slides-version-list {
     margin: 0;
     padding: 0;

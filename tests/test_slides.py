@@ -130,7 +130,7 @@ class TestSlidesEndpoints:
     def test_a_project_with_no_slides_reads_empty(self, client, auth_headers):
         sb = self.new_project(client, auth_headers)
         assert client.get(url(sb), headers=auth_headers).json() == {
-            "markdown": "", "slides": 0, "saved_at": None, "saved_by": None, "exists": False}
+            "markdown": "", "slides": 0, "saved_at": None, "saved_by": None, "exists": False, "pictures": {}}
         assert client.get(url(sb, "/versions"), headers=auth_headers).json() == []
 
     def test_write_then_read_as_typed(self, client, auth_headers):

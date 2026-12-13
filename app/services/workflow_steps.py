@@ -20,7 +20,7 @@ STEP_STATUSES = ("todo", "running", "waiting", "done", "skipped")
 OPEN_STATUSES = ("todo", "running", "waiting")
 FINISHED_STATUSES = ("done", "skipped")
 STEP_KINDS = ("human", "agent")
-AUTO_EVENTS = ("read_through", "all_shots_filmed", "fcpxml_exported", "video_linked")
+AUTO_EVENTS = ("read_through", "all_shots_filmed", "fcpxml_exported", "video_linked", "slides_exported")
 STEP_PAGES = ("project", "slides", "teleprompter", "shoot", "companion", "videos")
 AUTO_DONE_BY = "FilmColab"
 MAX_TEMPLATE_STEPS = 60
@@ -143,6 +143,10 @@ def check_auto_steps(storyboard: Storyboard, steps: List[ProjectStep], db: Sessi
         if db.query(ExportHistory.id).filter(ExportHistory.storyboard_id == storyboard.id,
                                              ExportHistory.export_type == "fcpxml").first():
             complete_auto_steps(storyboard.id, "fcpxml_exported", db)
+    if "slides_exported" in waiting:
+        if db.query(ExportHistory.id).filter(ExportHistory.storyboard_id == storyboard.id,
+                                             ExportHistory.export_type == "keynote").first():
+            complete_auto_steps(storyboard.id, "slides_exported", db)
 
 
 def shot_counts(storyboard_id: int, db: Session) -> dict:

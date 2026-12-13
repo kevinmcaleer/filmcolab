@@ -21,8 +21,9 @@ from app.services.script_versions import VERSION_GAP, VERSION_LIMIT, _aware
 # Formats whose videos usually have slides (issue #196): the Slides step is on from the start
 SLIDE_FORMATS = ("tutorial", "explainer")
 
+# Done by itself when the slides are first downloaded for Keynote (issue #448)
 SLIDES_STEP = {"key": "make_slides", "name": "Make the slides", "stage": "slides", "kind": "human",
-               "auto": None, "page": "slides"}
+               "auto": "slides_exported", "page": "slides"}
 
 # The stages that come before Slides: the step goes after their steps
 STAGES_BEFORE_SLIDES = ("develop", "script", "storyboard")

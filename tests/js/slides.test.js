@@ -70,12 +70,12 @@ describe('slide markdown (issue 445)', () => {
     });
 });
 
-async function loadSlidesPage({ markdown = DECK, role = 'owner', versions = [] } = {}) {
+async function loadSlidesPage({ markdown = DECK, role = 'owner', versions = [], cards = [], pictures = {} } = {}) {
     const window = await loadPage({
         template: 'slides.html',
         context: { storyboard_id: 3, stage_page: 'slides' },
         url: 'http://localhost/storyboards/3/slides',
-        scripts: ['app.js', 'slides_markdown.js', 'slides.js'],
+        scripts: ['app.js', 'slides_markdown.js', 'slides_download.js', 'slides.js'],
         setup: (w) => w.localStorage.setItem('auth_token', 'test-token'),
     });
     const requests = [];
@@ -86,7 +86,8 @@ async function loadSlidesPage({ markdown = DECK, role = 'owner', versions = [] }
         const method = options.method || 'GET';
         requests.push([method, endpoint, options.body ? JSON.parse(options.body) : null]);
         if (endpoint === '/api/storyboards/3') return { id: 3, title: 'Robot arm', role };
-        if (endpoint === '/api/storyboards/3/slides' && method === 'GET') return { markdown, slides: 2, exists: true };
+        if (endpoint === '/api/storyboards/3/slides' && method === 'GET') return { markdown, slides: 2, exists: true, pictures };
+        if (endpoint === '/api/storyboards/3/cards') return { cards };
         if (endpoint === '/api/storyboards/3/slides' && method === 'PUT') return { markdown: JSON.parse(options.body).markdown };
         if (endpoint === '/api/storyboards/3/slides/versions') return versions;
         if (endpoint.endsWith('/restore')) return { markdown: '# Put back' };
@@ -158,5 +159,94 @@ describe('the Slides page (issue 445)', () => {
         assert.deepEqual(requests.at(-1).slice(0, 2), ['POST', '/api/storyboards/3/slides/versions/4/restore']);
         assert.equal(doc.getElementById('slides-editor').value, '# Put back');
         assert.equal(flashes.at(-1)[0], 'success');
+    });
+});
+
+describe('downloading the slides (issue 448)', () => {
+    function fakeFetch(window, { ok = true, missing = [], detail = '' } = {}) {
+        const calls = [];
+        window.URL.createObjectURL = () => 'blob:x';
+        window.URL.revokeObjectURL = () => {};
+        window.fetch = async (url, options) => {
+            calls.push([url, options.headers.Authorization]);
+            const headers = new Map([
+                ['content-disposition', 'attachment; filename="Robot arm.key"'],
+                ['x-slides-missing', JSON.stringify(missing)],
+                ['content-type', ok ? 'application/x-iwork-keynote-sffkey' : 'application/json'],
+            ]);
+            return {
+                ok, headers: { get: (name) => headers.get(name.toLowerCase()) || null },
+                blob: async () => new window.Blob(['key']), json: async () => ({ detail }),
+            };
+        };
+        return calls;
+    }
+
+    test('names each picture left out, by slide', () => {
+        const { missingPictureLines } = require('../../app/static/js/slides_download.js');
+        assert.deepEqual(missingPictureLines([{ slide: 3, src: 'https://x.com/a/arm.png', reason: "isn't a picture from this project" }]),
+            ["Slide 3: arm.png isn't a picture from this project."]);
+    });
+
+    test('the menu saves first, then downloads the chosen size', async () => {
+        const { window, doc, requests, flashes } = await loadSlidesPage({ markdown: '# One' });
+        const calls = fakeFetch(window);
+        doc.getElementById('slides-editor').value = '# One changed';
+        doc.querySelector('[data-download="keynote"][data-aspect="4:3"]').click();
+        await new Promise(resolve => setTimeout(resolve, 10));
+        assert.equal(requests.at(-1)[0], 'PUT');
+        assert.deepEqual(calls, [['/api/storyboards/3/slides/keynote?aspect=4%3A3', 'Bearer test-token']]);
+        assert.deepEqual(flashes.at(-1), ['success', 'Keynote file downloaded.']);
+    });
+
+    test('pictures left out are listed in a warning', async () => {
+        const { window, flashes } = await loadSlidesPage();
+        fakeFetch(window, { missing: [{ slide: 2, src: 'x.png', reason: 'is gone' }] });
+        await window.downloadSlidesKeynote(3);
+        assert.deepEqual(flashes.at(-1), ['warning', 'Keynote file downloaded without 1 picture. Slide 2: x.png is gone.']);
+    });
+
+    test('a refused download says why', async () => {
+        const { window, flashes } = await loadSlidesPage();
+        fakeFetch(window, { ok: false, detail: 'There are no slides yet. Write one first.' });
+        await window.downloadSlidesMarkdown(3);
+        assert.deepEqual(flashes.at(-1), ['danger', "Couldn't download the slides. There are no slides yet. Write one first."]);
+    });
+
+    test('the slide markdown downloads too', async () => {
+        const { window, flashes } = await loadSlidesPage();
+        const calls = fakeFetch(window);
+        await window.downloadSlidesMarkdown(3);
+        assert.equal(calls[0][0], '/api/storyboards/3/slides/markdown');
+        assert.deepEqual(flashes.at(-1), ['success', 'Slide markdown downloaded.']);
+    });
+});
+
+describe('shot pictures on slides (issue 448)', () => {
+    const CARDS = [
+        { id: 12, card_type: 'shot', title: 'Arm close up', picture_url: '/api/pictures/pictures/3/12-a.jpg?e=1&s=2' },
+        { id: 13, card_type: 'shot', title: 'No picture', picture_url: null },
+        { id: 2, card_type: 'scene', title: 'Hook' },
+    ];
+
+    test('lists the shots with a picture and puts one in at the cursor', async () => {
+        const { doc } = await loadSlidesPage({ markdown: '# One', cards: CARDS });
+        await new Promise(resolve => setTimeout(resolve, 0));
+        const items = doc.querySelectorAll('#slides-shot-menu .slides-shot-item');
+        assert.equal(doc.getElementById('slides-shot-picture').hidden, false);
+        assert.deepEqual([...items].map(i => i.textContent), ['Arm close up']);
+        const editor = doc.getElementById('slides-editor');
+        editor.setSelectionRange(5, 5);
+        items[0].click();
+        assert.equal(editor.value, '# One\n![Arm close up](shot:12)\n');
+        assert.equal(doc.querySelector('#slide-list img.slide-picture').getAttribute('src'), CARDS[0].picture_url);
+    });
+
+    test('the preview shows a saved shot picture, and viewers get no picker', async () => {
+        const pictures = { 'shot:12': '/api/pictures/pictures/3/12-a.jpg' };
+        const { doc } = await loadSlidesPage({ markdown: '# One\n![A](shot:12)', pictures, cards: CARDS, role: 'viewer' });
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.equal(doc.querySelector('#slide-list img.slide-picture').getAttribute('src'), pictures['shot:12']);
+        assert.equal(doc.getElementById('slides-shot-picture').hidden, true);
     });
 });

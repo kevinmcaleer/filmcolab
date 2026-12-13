@@ -5,14 +5,23 @@ typed, and its earlier versions.
 from datetime import datetime
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+import asyncio
+import json
+import re
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
 from app.api.storyboards import get_user_storyboard
-from app.models import SlideDeckVersion, User, get_db
+from app.models import Card, ExportHistory, SlideDeckVersion, User, get_db
+from app.services.card_pictures import picture_bytes, picture_url
+from app.services.keynote_export import (KEYNOTE_MEDIA_TYPE, SHOT_REF, SlidesError, build_keynote,
+                                         deck_filename, project_pictures)
 from app.services.slide_decks import count_slides, get_deck, save_slides
+from app.services.workflow_steps import complete_auto_steps
 
 router = APIRouter(prefix="/storyboards", tags=["slides"])
 
@@ -28,6 +37,8 @@ class SlidesRead(BaseModel):
     saved_by: Optional[str] = None
     # False until the project's slides are first saved
     exists: bool
+    # A link for each shot picture the slides name as shot:<card id>, for the preview
+    pictures: dict[str, str] = {}
 
 
 class SlideVersionSummary(BaseModel):
@@ -41,11 +52,32 @@ class SlideVersionDetail(SlideVersionSummary):
     markdown: str
 
 
-def slides_read(deck) -> dict:
+def slides_read(deck, db: Session) -> dict:
     if deck is None:
-        return {"markdown": "", "slides": 0, "saved_at": None, "saved_by": None, "exists": False}
+        return {"markdown": "", "slides": 0, "saved_at": None, "saved_by": None, "exists": False, "pictures": {}}
     return {"markdown": deck.markdown, "slides": count_slides(deck.markdown), "saved_at": deck.saved_at,
-            "saved_by": deck.saver.username if deck.saver else None, "exists": True}
+            "saved_by": deck.saver.username if deck.saver else None, "exists": True,
+            "pictures": shot_picture_links(db, deck.storyboard_id, deck.markdown)}
+
+
+SHOT_IN_TEXT = re.compile(r"\(\s*(shot:\d+)")
+
+
+def shot_picture_links(db: Session, storyboard_id: int, markdown: str) -> dict:
+    """shot:<card id> for each shot the markdown names that has a picture, with a link to it."""
+    ids = {int(SHOT_REF.match(ref).group(1)) for ref in SHOT_IN_TEXT.findall(markdown)}
+    if not ids:
+        return {}
+    cards = db.query(Card.id, Card.picture_key).filter(
+        Card.storyboard_id == storyboard_id, Card.id.in_(ids), Card.picture_key.isnot(None))
+    return {f"shot:{card_id}": picture_url(key) for card_id, key in cards}
+
+
+def shot_picture_key(db: Session, storyboard_id: int):
+    def key(card_id: int):
+        card = db.query(Card.picture_key).filter(Card.storyboard_id == storyboard_id, Card.id == card_id).first()
+        return card.picture_key if card else None
+    return key
 
 
 def version_summary(version: SlideDeckVersion) -> dict:
@@ -66,7 +98,7 @@ async def read_slides(storyboard_id: int, current_user: User = Depends(get_curre
                       db: Session = Depends(get_db)):
     """The project's slide markdown, empty when it has no slides."""
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
-    return slides_read(get_deck(db, storyboard))
+    return slides_read(get_deck(db, storyboard), db)
 
 
 @router.put("/{storyboard_id}/slides", response_model=SlidesRead)
@@ -74,7 +106,7 @@ async def write_slides(storyboard_id: int, body: SlidesWrite, current_user: User
                        db: Session = Depends(get_db)):
     """Store the slide markdown as typed. The deck it replaces is kept as a version."""
     storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
-    return slides_read(save_slides(db, storyboard, body.markdown, current_user.id))
+    return slides_read(save_slides(db, storyboard, body.markdown, current_user.id), db)
 
 
 @router.get("/{storyboard_id}/slides/versions", response_model=list[SlideVersionSummary])
@@ -101,4 +133,40 @@ async def restore_slide_version(storyboard_id: int, version_id: int,
     """Put an earlier version back. The deck it replaces is kept as a version too."""
     storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
     version = get_version(db, get_deck(db, storyboard), version_id)
-    return slides_read(save_slides(db, storyboard, version.markdown, current_user.id, keep_version=True))
+    return slides_read(save_slides(db, storyboard, version.markdown, current_user.id, keep_version=True), db)
+
+
+@router.get("/{storyboard_id}/slides/keynote")
+async def download_keynote(storyboard_id: int, aspect: str = Query("16:9"),
+                           current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """
+    The slides as a Keynote (.key) file, made on the server with pykeynote. Pictures
+    that can't be found are left out and listed, by slide, in the X-Slides-Missing header.
+    """
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+    deck = get_deck(db, storyboard)
+    source = project_pictures(storyboard.id, shot_picture_key(db, storyboard.id), picture_bytes)
+    try:
+        # pykeynote is CPU-bound; keep the event loop (and live editing) responsive
+        built = await asyncio.to_thread(build_keynote, deck.markdown if deck else "", source, aspect)
+    except SlidesError as error:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error))
+    db.add(ExportHistory(storyboard_id=storyboard.id, user_id=current_user.id, export_type="keynote"))
+    complete_auto_steps(storyboard.id, "slides_exported", db)
+    db.commit()
+    missing = [{"slide": m.slide, "src": m.src, "reason": m.reason} for m in built.missing]
+    return Response(content=built.data, media_type=KEYNOTE_MEDIA_TYPE, headers={
+        "Content-Disposition": f'attachment; filename="{deck_filename(storyboard.title, ".key")}"',
+        "X-Slides-Missing": json.dumps(missing),
+    })
+
+
+@router.get("/{storyboard_id}/slides/markdown")
+async def download_slide_markdown(storyboard_id: int, current_user: User = Depends(get_current_user),
+                                  db: Session = Depends(get_db)):
+    """The slide markdown as a .md file, to keep or open with pykeynote elsewhere."""
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+    deck = get_deck(db, storyboard)
+    return Response(content=deck.markdown if deck else "", media_type="text/markdown; charset=utf-8", headers={
+        "Content-Disposition": f'attachment; filename="{deck_filename(storyboard.title, " slides.md")}"',
+    })

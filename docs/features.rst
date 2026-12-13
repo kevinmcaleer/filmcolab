@@ -1025,6 +1025,34 @@ stop typing, exactly as typed. **History** keeps the deck as it was before
 each stretch of editing (the newest 50), and **Put back** restores one; the
 deck it replaces is kept too. Viewers can read the slides but not change them.
 
+Downloading the slides
+~~~~~~~~~~~~~~~~~~~~~~
+
+**Download** on the Slides page makes a Keynote file on the server with
+``pykeynote``, so no Mac is needed: widescreen (16:9) or standard (4:3), in
+Keynote's Basic White theme. **Slides for Keynote** in the project's tools
+menu downloads the widescreen one. **Slide markdown (.md)** downloads the deck
+as typed. Titles, subtitles, bullets with their levels, tables, pictures,
+notes, transitions and builds written in the slide comments all go into the
+file. The first Keynote download ticks the **Make the slides** step.
+
+Pictures come only from the project:
+
+- **Shot picture** on the Slides page lists the shots that have a picture of
+  their own and puts one on the slide at the cursor, as
+  ``![Arm close up](shot:12)``. The preview shows it.
+- A link to a shot's picture copied from FilmColab works too, and so do
+  FilmColab's own files under ``/static/``.
+
+Any other picture (a web address, a file on your computer) is left out, and
+the download says which slide it was on, rather than failing the whole deck.
+
+.. note::
+
+   Opening the downloaded file in Keynote, with its builds and transitions,
+   still needs checking by hand on a Mac (issue #448). pykeynote's own tests
+   open its files in Keynote 14.5.
+
 The Slides stage sits between Storyboard and Rehearse, and shows only in
 projects with a **Make the slides** step. Tutorials and explainers get that
 step from the start; any other project gets it when its slides are first

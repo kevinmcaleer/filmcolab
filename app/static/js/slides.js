@@ -11,6 +11,7 @@ let slidesSaveTimer = null;
 let slidesSaving = null;   // the save in flight
 let slidesParsed = [];
 let slidesHere = -1;       // the slide the cursor is in
+let slidesPictures = {};   // shot:<id> to a link to that shot's picture
 
 function slidesEditor() {
     return document.getElementById('slides-editor');
@@ -26,10 +27,11 @@ function slideImageShowable(src) {
 }
 
 function slidePicture(image) {
-    if (!image.media && slideImageShowable(image.src)) {
+    const src = slidesPictures[image.src] || image.src;
+    if (!image.media && slideImageShowable(src)) {
         const img = document.createElement('img');
         img.className = 'slide-picture';
-        img.src = image.src;
+        img.src = src;
         img.alt = image.alt;
         img.loading = 'lazy';
         return img;
@@ -213,8 +215,12 @@ async function saveSlides() {
         method: 'PUT', body: JSON.stringify({ markdown }),
     });
     try {
-        await slidesSaving;
+        const deck = await slidesSaving;
         slidesSaved = markdown;
+        if (deck && deck.pictures && JSON.stringify(deck.pictures) !== JSON.stringify(slidesPictures)) {
+            slidesPictures = deck.pictures;
+            renderSlidePreview();
+        }
         setSlidesSaveState(slidesEditor().value === markdown ? 'Saved' : '');
     } catch (error) {
         setSlidesSaveState('Not saved');
@@ -237,6 +243,42 @@ function replaceSlidesMarkdown(markdown) {
     editor.value = markdown;
     renderSlidePreview();
     return saveSlides();
+}
+
+// Put a line in at the cursor, on a line of its own, and save
+function insertSlidesLine(line) {
+    const editor = slidesEditor();
+    const at = editor.selectionStart;
+    const before = editor.value.slice(0, at);
+    const text = `${before && !before.endsWith('\n') ? '\n' : ''}${line}\n`;
+    editor.focus();
+    editor.setRangeText(text, at, editor.selectionEnd, 'end');
+    onSlidesInput();
+}
+
+// The shots with a picture of their own, to put on a slide as ![title](shot:id)
+function renderShotPictureMenu(cards) {
+    const shots = cards.filter(card => card.card_type === 'shot' && card.picture_url);
+    const menu = document.getElementById('slides-shot-menu');
+    menu.replaceChildren(...shots.map(card => {
+        const li = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'dropdown-item slides-shot-item';
+        const img = document.createElement('img');
+        img.src = card.picture_url;
+        img.alt = '';
+        const name = document.createElement('span');
+        name.textContent = card.title || 'Untitled shot';
+        button.append(img, name);
+        button.addEventListener('click', () => {
+            slidesPictures[`shot:${card.id}`] = card.picture_url;
+            insertSlidesLine(`![${(card.title || 'Shot').replace(/[[\]]/g, '')}](shot:${card.id})`);
+        });
+        li.append(button);
+        return li;
+    }));
+    document.getElementById('slides-shot-picture').hidden = !slidesCanEdit || shots.length === 0;
 }
 
 function slidesVersionLabel(version) {
@@ -297,15 +339,24 @@ async function initSlidesPage() {
     editor.value = deck.markdown;
     editor.readOnly = !slidesCanEdit;
     slidesSaved = deck.markdown;
+    slidesPictures = deck.pictures || {};
     editor.addEventListener('input', onSlidesInput);
     for (const type of ['keyup', 'click', 'select']) editor.addEventListener(type, markSlideHere);
     editor.addEventListener('blur', () => saveSlides());
+    document.querySelectorAll('[data-download]').forEach(item => item.addEventListener('click', async () => {
+        await saveSlides();
+        if (item.dataset.download === 'markdown') await downloadSlidesMarkdown(slidesStoryboardId);
+        else await downloadSlidesKeynote(slidesStoryboardId, item.dataset.aspect);
+    }));
     document.getElementById('slides-history-button').addEventListener('click', () => {
         openSlidesHistory().catch(error => showFlashMessage(`Couldn't load the history. ${error.message}`, 'danger'));
     });
     window.addEventListener('beforeunload', (event) => {
         if (slidesEditor().value !== slidesSaved) event.preventDefault();
     });
+    apiRequest(`/api/storyboards/${slidesStoryboardId}/cards`)
+        .then(list => renderShotPictureMenu(list.cards || []))
+        .catch(() => {});
     document.getElementById('slides-loading').hidden = true;
     document.getElementById('slides-split').hidden = false;
     renderSlidePreview();
