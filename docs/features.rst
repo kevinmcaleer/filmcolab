@@ -595,6 +595,13 @@ beside Final Cut Pro or an iPad on the desk.
   Under the shot at the playhead, **Next** shows the next shot, how long
   until it starts, its camera direction and its ``// B-roll:`` and
   ``// On screen:`` cues; click it to jump there.
+  **Following your real cut.** Shot times come from the script until you line
+  them up with an edit. In Final Cut Pro, open your edited project (any
+  project that isn't FilmColab's export) and the Script tab follows its
+  playhead. As the playhead reaches a shot, tap **Starts here** on it (or on
+  the Next box); the shot is pinned there for that Final Cut project, and the
+  shots after it follow at their planned lengths until the next one you pin.
+  **Unpin** puts a shot back. Each Final Cut project keeps its own times.
   **Comments** lists comments made at the playhead in time order, then
   those quoting the current shot's script, then the rest. Owners and editors
   type a comment and it is saved at the playhead: the shot, the time into

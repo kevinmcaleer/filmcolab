@@ -134,14 +134,29 @@ final class PanelModel: ObservableObject {
         }
     }
 
+    /// Another Final Cut project than this project's export is open: the
+    /// editor's real cut. Its playhead goes to the Script tab as it is, and
+    /// the page lines shots up with it by the starts tapped there (issue #390).
+    var isFollowingRealCut: Bool {
+        !isFollowing && timelineMap != nil && timelineState.sequenceName != nil
+    }
+
     /// Final Cut's playhead, on the companion's clock, while following.
     private func sendPlayheadToScript() {
         guard scriptPage.url != nil else { return }
         if let name = timelineState.sequenceName {
-            scriptPage.run("window.FilmColabCompanion && FilmColabCompanion.setSequence(\(jsString(name)))")
+            let options = isFollowingRealCut ? "{realCut: true}" : "{}"
+            scriptPage.run("window.FilmColabCompanion && FilmColabCompanion.setSequence(\(jsString(name)), \(options))")
         }
-        guard let mapper = playheadMapper, let seconds = timelineState.playheadSeconds,
-              let companion = mapper.companionSeconds(fromExport: seconds) else { return }
+        let companion: Double
+        if let mapper = playheadMapper, let seconds = timelineState.playheadSeconds,
+           let converted = mapper.companionSeconds(fromExport: seconds) {
+            companion = converted
+        } else if isFollowingRealCut, let seconds = timelineState.playheadSeconds {
+            companion = max(seconds, 0)
+        } else {
+            return
+        }
         if let last = lastCompanionSeconds, abs(last - companion) < 0.04 { return }
         lastCompanionSeconds = companion
         scriptPage.run("window.FilmColabCompanion && FilmColabCompanion.setPlayhead(\(companion))")
@@ -149,9 +164,13 @@ final class PanelModel: ObservableObject {
 
     /// A shot clicked or a time typed in the Script tab moves Final Cut's playhead.
     private func scriptSeeked(to seconds: Double) {
-        guard let mapper = playheadMapper, let target = mapper.exportSeconds(fromCompanion: seconds) else { return }
-        lastCompanionSeconds = seconds
-        timeline.movePlayhead(toSeconds: target)
+        if let mapper = playheadMapper, let target = mapper.exportSeconds(fromCompanion: seconds) {
+            lastCompanionSeconds = seconds
+            timeline.movePlayhead(toSeconds: target)
+        } else if isFollowingRealCut {
+            lastCompanionSeconds = seconds
+            timeline.movePlayhead(toSeconds: max(seconds, 0))
+        }
     }
 
     private func clearPages() {

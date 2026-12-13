@@ -69,4 +69,11 @@ Editing with the script (epic #383):
   ``lower_third=true`` for a smaller title low on the frame), a Basic Title in
   a compound clip. **Break Apart Clip Items** leaves the plain title (#386).
 
+- When the open Final Cut project isn't this storyboard's export, the panel
+  calls ``setSequence(name, {realCut: true})`` and sends Final Cut's playhead
+  to the Script tab unconverted; the page's seeks move Final Cut's playhead
+  unconverted too. Shot starts tapped in the page are stored per project name
+  in ``sequence_shot_starts`` (``GET/PUT/DELETE
+  /api/storyboards/{id}/sequence-starts[/{card_id}]``) (#390).
+
 Still to come: a signed, notarised download (#152).

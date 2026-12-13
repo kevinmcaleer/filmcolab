@@ -51,7 +51,7 @@ struct OutlineView: View {
             Divider()
             shots
         case .script:
-            FollowBar(model: model)
+            FollowBar(model: model, followsRealCut: true)
             Divider()
             ZStack(alignment: .bottom) {
                 HostedPageView(page: model.scriptPage)
@@ -127,11 +127,16 @@ struct OutlineView: View {
 /// Says whether the panel is following Final Cut's playhead, and why not.
 struct FollowBar: View {
     @ObservedObject var model: PanelModel
+    /// The Script tab follows any open Final Cut project; the Shots list only the export
+    var followsRealCut = false
 
     private var text: String? {
         guard model.canSeeTimeline, model.timelineMap != nil else { return nil }
         if model.isFollowing {
             return "Following the playhead. Click a shot to move it there."
+        }
+        if followsRealCut, model.isFollowingRealCut, let name = model.timelineState.sequenceName {
+            return "Following \u{201C}\(name)\u{201D}. Tap Starts here as each shot begins to line the script up with your cut."
         }
         guard model.timelineState.sequenceName != nil else {
             return "Open this project's Final Cut export to follow the playhead."
@@ -139,11 +144,15 @@ struct FollowBar: View {
         return "The open Final Cut project isn't this project's export, so the panel can't follow the playhead."
     }
 
+    private var following: Bool {
+        model.isFollowing || (followsRealCut && model.isFollowingRealCut)
+    }
+
     var body: some View {
         if let text {
             HStack(spacing: 6) {
-                Image(systemName: model.isFollowing ? "dot.radiowaves.left.and.right" : "info.circle")
-                    .foregroundStyle(model.isFollowing ? Color.accentColor : Color.secondary)
+                Image(systemName: following ? "dot.radiowaves.left.and.right" : "info.circle")
+                    .foregroundStyle(following ? Color.accentColor : Color.secondary)
                     .accessibilityHidden(true)
                 Text(text)
                     .font(.caption)
