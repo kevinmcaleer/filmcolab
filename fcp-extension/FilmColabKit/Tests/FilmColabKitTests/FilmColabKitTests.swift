@@ -307,6 +307,29 @@ final class HostDropTests: XCTestCase {
         XCTAssertEqual(uncounted.heading, "Drag the notes to the timeline")
     }
 
+    func testTitleMessage() throws {
+        let drop = try XCTUnwrap(HostDrop(type: "title", body: ["text": "  VCC ·\n GND ", "seconds": NSNumber(value: 4)]))
+        XCTAssertEqual(drop, .title(text: "VCC · GND", seconds: 4))
+        XCTAssertEqual(drop.heading, "Drag \u{201C}VCC · GND\u{201D} as a title")
+        XCTAssertEqual(drop.detail, "Drop on the timeline. It lands as a 4s Basic Title.")
+        XCTAssertNil(drop.fcpxmlData)
+        let long = try XCTUnwrap(HostDrop(type: "title", body: ["text": String(repeating: "a", count: 50)]))
+        XCTAssertEqual(long.heading, "Drag \u{201C}\(String(repeating: "a", count: 39))…\u{201D} as a title")
+        XCTAssertEqual(long, .title(text: String(repeating: "a", count: 50), seconds: 3))
+        XCTAssertNil(HostDrop(type: "title", body: ["text": "   "]))
+    }
+
+    func testTitleFCPXMLRequest() async throws {
+        let transport = StubTransport()
+        transport.responses["/api/export/storyboards/7/fcpxml/title"] = (200, "<fcpxml/>")
+        let client = FilmColabClient(baseURL: URL(string: "https://filmcolab.test")!, token: "fc_x", transport: transport)
+        let data = try await client.titleFCPXML(storyboardID: 7, text: "A & B", seconds: 4)
+        XCTAssertEqual(String(decoding: data, as: UTF8.self), "<fcpxml/>")
+        let query = try XCTUnwrap(transport.requests.first?.url?.query)
+        XCTAssertTrue(query.contains("seconds=4.00"))
+        XCTAssertTrue(query.contains("text=A%20%26%20B"), query)
+    }
+
     func testOtherMessagesAreIgnored() {
         XCTAssertNil(HostDrop(type: "seek", body: ["seconds": NSNumber(value: 2)]))
         XCTAssertNil(HostDrop(type: "markers", body: ["name": "a.fcpxml"]))

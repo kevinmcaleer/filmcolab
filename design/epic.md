@@ -2462,3 +2462,36 @@ flicker. The spinner is only seen on a first visit.
 The kept list is marked with the end of the login token. A new login does not
 match it and `removeAuthToken` (log out, or an expired login) deletes it. The
 Show archived view is never kept.
+
+
+## Your own picture on a shot (epic #336, issue #329)
+
+- `cards.picture_key`, `picture_bytes`, `picture_width`, `picture_height`
+  (migration a7e3c9d1f5b2). One picture per card; scenes can have one too
+  through the API, the board shows shots.
+- `app/services/card_pictures.py`: `prepare_picture` checks the bytes with
+  Pillow (JPEG, PNG, WebP, GIF, BMP; 15 MB; 50 megapixels), applies the EXIF
+  turn, flattens transparency onto white and saves a JPEG of at most 1920
+  pixels. Files go to the cut media storage (`get_storage()`, local or S3)
+  under `pictures/<storyboard>/`.
+- `PUT` and `DELETE /api/storyboards/{id}/cards/{card_id}/picture` (editors,
+  multipart `file`), broadcast as `card_updated`. `GET /api/pictures/{key}`
+  needs `e` and `s`: an HMAC of the key and an expiry at the end of tomorrow
+  (UTC), so the link is the same all day and cacheable (`immutable`, since a
+  new picture gets a new key). `CardResponse.picture_url` carries it;
+  `picture_key` is never sent.
+- Old files go after commit: session events collect the key of a replaced or
+  removed picture and of any deleted card (by hand, by the script sync, or
+  with its project) and delete them in `after_commit`; a rollback keeps them.
+- Page: `shotThumbnailSvg` draws `picture_url` as an SVG `<image>` (slice,
+  like a still) in place of the layers, so the board, filmstrip and editor
+  previews all follow. `card_pictures.js` takes a paste on the board (the
+  card under the pointer, else the one last clicked; never while typing or
+  with a dialog open) and a file dropped on a card. In the thumbnail editor
+  the picture is the top section; with one set the layer list is hidden. A
+  picture chosen or pasted in the dialog waits for Save, like the layers.
+- Final Cut export: a shot with a picture puts `Media/shot_<n>.jpg` in the
+  ZIP in place of the drawn `placeholder_<n>.png`.
+- Not built here: pictures on the shoot list and the edit companion, which
+  show no thumbnails today (a layout change that needs a mockup first), and
+  counting picture bytes against the plan, which is #251.
