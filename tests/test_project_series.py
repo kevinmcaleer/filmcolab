@@ -147,6 +147,54 @@ class TestSeriesFieldFollowsTheFolder:
         assert [sb["series_colour"] for sb in listed] == [6]
 
 
+class TestEpisodeOrder:
+    """A series' projects in episode order (issue #482)."""
+
+    def order(self, client, headers, ids, folder_id=None):
+        return client.put("/api/storyboards/order", headers=headers, json={"folder_id": folder_id, "storyboard_ids": ids})
+
+    @pytest.fixture
+    def three(self, db, test_user):
+        made = [Storyboard(user_id=test_user.id, title=title) for title in ("One", "Two", "Three")]
+        db.add_all(made)
+        db.commit()
+        return [sb.id for sb in made]
+
+    def positions(self, client, headers):
+        listed = client.get("/api/storyboards", headers=headers).json()["storyboards"]
+        return {sb["title"]: sb["series_position"] for sb in listed}
+
+    def test_the_order_given_is_kept_and_the_projects_are_filed(self, client, premium_auth_headers, db, premium_user):
+        made = [Storyboard(user_id=premium_user.id, title=title) for title in ("One", "Two", "Three")]
+        db.add_all(made)
+        db.commit()
+        one, two, three = (sb.id for sb in made)
+        series = folder(client, premium_auth_headers, "Rover")
+        response = self.order(client, premium_auth_headers, [three, one, two], series["id"])
+        assert response.status_code == 204
+        assert self.positions(client, premium_auth_headers) == {"Three": 0, "One": 1, "Two": 2}
+        assert project(client, premium_auth_headers, one)["series"] == "Rover"
+
+    def test_dropping_on_no_folder_takes_it_out_of_its_series(self, client, auth_headers, three):
+        series = folder(client, auth_headers, "Rover")
+        self.order(client, auth_headers, three, series["id"])
+        self.order(client, auth_headers, [three[0]])
+        out = project(client, auth_headers, three[0])
+        assert (out["folder_id"], out["series"]) == (None, None)
+
+    def test_a_new_episode_goes_last(self, client, premium_auth_headers):
+        series = folder(client, premium_auth_headers, "Rover")
+        made = [client.post("/api/storyboards", headers=premium_auth_headers,
+                            json={"title": title, "folder_id": series["id"]}).json() for title in ("One", "Two")]
+        assert [sb["series_position"] for sb in made] == [0, 1]
+
+    def test_only_your_own_projects_and_folders(self, client, auth_headers, premium_auth_headers, three):
+        theirs = folder(client, premium_auth_headers, "Theirs")
+        assert self.order(client, auth_headers, three, theirs["id"]).status_code == 404
+        mine = folder(client, premium_auth_headers, "Mine")
+        assert self.order(client, premium_auth_headers, three, mine["id"]).status_code == 404
+
+
 class TestSeriesFromNamesInUse:
     """The migration: one series per Series value, holding its unfiled projects."""
 

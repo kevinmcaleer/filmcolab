@@ -20,9 +20,44 @@
     gap: var(--fc-space-8);
 }
 
-.projects-header-actions .form-check {
-    margin: 0;
-    font-size: var(--fc-type-ui-size);
+/* Find a project: a search glass, the field, and the key that reaches it */
+.project-find {
+    position: relative;
+    flex: 1 1 240px;
+    max-width: 480px;
+    margin-right: auto;
+}
+
+.project-find .bi-search {
+    position: absolute;
+    top: 50%;
+    left: var(--fc-space-4);
+    transform: translateY(-50%);
+    color: var(--fc-color-muted);
+    pointer-events: none;
+}
+
+.project-find .form-control {
+    padding-left: calc(var(--fc-space-4) * 2 + 1em);
+    padding-right: calc(var(--fc-space-4) * 2 + 1.5em);
+}
+
+.project-find-key {
+    position: absolute;
+    top: 50%;
+    right: var(--fc-space-4);
+    transform: translateY(-50%);
+    padding: 0 var(--fc-space-3);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-sm);
+    background: transparent;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+    pointer-events: none;
+}
+
+.project-find .form-control:focus ~ .project-find-key {
+    display: none;
 }
 
 /* The plan is full: says why New project is off and where to upgrade */
@@ -85,19 +120,6 @@
     margin: 0 0 var(--fc-space-6);
     font-size: var(--fc-type-panel-title-size);
     font-weight: var(--fc-type-ui-strong-weight);
-}
-
-/* Format, series and tag filters above the tiles */
-.project-filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--fc-space-4);
-    margin-bottom: var(--fc-space-6);
-}
-
-.project-filters .form-select {
-    width: auto;
-    max-width: 220px;
 }
 
 .project-grid {
@@ -505,6 +527,55 @@
 
 .project-section-title .bi {
     color: var(--fc-color-muted);
+}
+
+/* A shelf: one series, season or folder on All projects (issue #482) */
+.project-shelf-name {
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
+}
+
+.project-shelf-name:hover {
+    text-decoration: underline;
+}
+
+.project-shelf-count {
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+    font-weight: var(--fc-type-ui-weight, 400);
+}
+
+/* The dashed tile at the end of a shelf that starts the next episode */
+.project-new-episode {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--fc-space-3);
+    min-height: 160px;
+    border: 1px dashed var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    background: transparent;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
+    cursor: pointer;
+}
+
+.project-new-episode:hover,
+.project-new-episode:focus-visible {
+    border-color: var(--fc-color-accent);
+    color: var(--fc-color-ink);
+    background: var(--fc-color-hover);
+}
+
+/* While a tile is dragged: where it will land, and the tile in hand */
+.project-tile-ghost {
+    opacity: 0.35;
+}
+
+.project-tile-picked {
+    box-shadow: 0 0 0 2px var(--fc-color-accent);
 }
 
 /* The pin in the cover's corner: there when you point at the tile, and always once pinned */

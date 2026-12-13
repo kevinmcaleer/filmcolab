@@ -256,25 +256,59 @@ describe('video attributes', () => {
         assert.match(tile.textContent, /8m 0s planned, publish by Dec 20, 2026/);
     });
 
-    test('filters offer only what is used and narrow the tiles', async () => {
+    test('typing in Find narrows the tiles by name, series, tag or format (issue #483)', async () => {
         const { window, doc } = await loadChooser([PICO, ARDUINO, SHARED]);
-        assert.equal(doc.getElementById('project-filters').hidden, false);
-        const options = (id) => [...doc.getElementById(id).options].map(o => o.textContent);
-        assert.deepEqual(options('filter-format'), ['All formats', 'Review', 'Tutorial']);
-        assert.deepEqual(options('filter-tag'), ['All tags', 'micropython', 'robots']);
-
-        window.setProjectFilter('tag', 'robots');
-        assert.ok(card(doc, 1) && card(doc, 3));
-        assert.equal(card(doc, 2), null);
-        window.setProjectFilter('format', 'review');
-        assert.equal(card(doc, 1), null);
-        window.setProjectFilter('series', 'Pico');
+        const shown = () => [...doc.querySelectorAll('.storyboard-card')].map(c => Number(c.dataset.storyboardId)).sort();
+        const find = doc.getElementById('project-find');
+        const type = (text) => {
+            find.value = text;
+            find.dispatchEvent(new window.Event('input', { bubbles: true }));
+        };
+        type('robots');
+        assert.deepEqual(shown(), [1, 3], 'by tag');
+        assert.equal(doc.getElementById('folder-heading').textContent, '2 projects found');
+        type('TUTORIAL');
+        assert.deepEqual(shown(), [1], 'by format, whatever the capitals');
+        type('pico');
+        assert.deepEqual(shown(), [1], 'by series');
+        type('kev');
+        assert.deepEqual(shown(), [2], 'by name, shared projects too');
+        type('robots tutorial');
+        assert.deepEqual(shown(), [1], 'every word has to match');
+        type('#micropython');
+        assert.deepEqual(shown(), [1]);
+        type('nothing like this');
         assert.equal(doc.getElementById('filter-empty').hidden, false);
+        assert.equal(doc.getElementById('folder-heading').textContent, 'No projects found');
+        find.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
+        assert.equal(find.value, '');
+        assert.deepEqual(shown(), [1, 2, 3], 'Esc clears');
     });
 
-    test('filters stay hidden while no project has attributes', async () => {
-        const { doc } = await loadChooser();
-        assert.equal(doc.getElementById('project-filters').hidden, true);
+    test('keys: / finds, arrows move between tiles, P pins the one in focus', async () => {
+        const { window, doc, requests } = await loadChooser([PICO, ARDUINO]);
+        const press = (key, target = doc.body) => target.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        const focused = () => Number(doc.activeElement.closest('.storyboard-card')?.dataset.storyboardId);
+        press('/');
+        assert.equal(doc.activeElement, doc.getElementById('project-find'));
+        press('ArrowDown', doc.getElementById('project-find'));
+        assert.equal(focused(), 1, 'down from the field goes to the first tile');
+        press('ArrowRight', doc.activeElement);
+        assert.equal(focused(), 3);
+        press('ArrowLeft', doc.activeElement);
+        assert.equal(focused(), 1);
+        press('p', doc.activeElement);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.ok(requests.some(([method, endpoint]) => method === 'PUT' && endpoint === '/api/storyboards/1/pin'));
+        assert.equal(focused(), 1, 'focus stays on the tile');
+    });
+
+    test('typing a letter in the field is not a key', async () => {
+        const { window, doc } = await loadChooser([PICO]);
+        const find = doc.getElementById('project-find');
+        find.focus();
+        find.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'n', bubbles: true }));
+        assert.equal(doc.getElementById('create-storyboard-form').hidden, true);
     });
 
     test('the series field suggests series already in use', async () => {
@@ -317,14 +351,20 @@ describe('plan count and limit', () => {
 describe('archiving from the chooser', () => {
     const ARCHIVED = { id: 3, title: 'Finished', role: 'owner', archived_at: '2026-10-01T00:00:00Z', created_at: '2026-09-01T00:00:00Z' };
 
-    test('archived projects are hidden until Show archived is on, then dimmed', async () => {
+    test('archived projects are in the Archive row, fetched when it is first opened (issue #483)', async () => {
         const { window, doc, requests } = await loadChooser([OWNED, ARCHIVED]);
         assert.equal(card(doc, 3), null);
-        await window.toggleShowArchived(true);
+        const row = () => doc.querySelector('.folder-row[data-folder-key="archive"]');
+        assert.equal(row().querySelector('.folder-count').textContent, '', 'no count before it is fetched');
+        await window.openArchive();
         assert.ok(requests.some(([, endpoint]) => endpoint === '/api/storyboards?page_size=100&include_archived=true'));
+        assert.equal(doc.getElementById('folder-heading').textContent, 'Archive');
         assert.ok(card(doc, 3).classList.contains('storyboard-archived'));
-        assert.match(card(doc, 3).textContent, /Archived/);
-        assert.ok(!card(doc, 1).classList.contains('storyboard-archived'));
+        assert.equal(card(doc, 1), null, 'only archived projects are here');
+        assert.equal(row().querySelector('.folder-count').textContent, '1');
+        window.selectFolder('all');
+        assert.ok(card(doc, 1));
+        assert.equal(card(doc, 3), null, 'and they stay out of every other row');
     });
 
     test('Archive on a card drops it from the list at once and tells the server', async () => {
@@ -359,20 +399,24 @@ describe('archiving from the chooser', () => {
         assert.ok(!card(doc, 1).classList.contains('storyboard-archived'));
     });
 
-    test('Unarchive brings it back', async () => {
+    test('Unarchive in the Archive row sends it back to the other rows', async () => {
         const { window, doc } = await loadChooser([ARCHIVED]);
-        await window.toggleShowArchived(true);
+        await window.openArchive();
         assert.match(card(doc, 3).querySelector('.dropdown-menu').textContent, /Unarchive/);
         await window.archiveStoryboard(3, false);
-        assert.ok(!card(doc, 3).classList.contains('storyboard-archived'), 'shown as restored at once');
-        await window.toggleShowArchived(false);
-        assert.ok(card(doc, 3));
+        assert.equal(card(doc, 3), null, 'gone from the archive at once');
+        assert.equal(doc.getElementById('archive-empty').hidden, false);
+        window.selectFolder('all');
+        assert.ok(!card(doc, 3).classList.contains('storyboard-archived'));
     });
 
-    test('with Show archived on, an archived tile stays and is dimmed', async () => {
+    test('a project archived while the archive is loaded shows there', async () => {
         const { window, doc } = await loadChooser();
-        await window.toggleShowArchived(true);
+        await window.openArchive();
+        window.selectFolder('all');
         await window.archiveStoryboard(1, true);
+        assert.equal(card(doc, 1), null);
+        window.selectFolder('archive');
         assert.ok(card(doc, 1).classList.contains('storyboard-archived'));
     });
 });

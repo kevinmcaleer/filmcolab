@@ -25,7 +25,7 @@ async function loadChooser({ storyboards = [PROJECT], url = 'http://localhost/st
             if (fail) throw new Error('offline');
             return { id: 99 };
         }
-        return { storyboards, plan: PLAN };
+        return { storyboards, plan: { ...PLAN, storyboard_count: storyboards.length } };
     };
     await window.loadStoryboards();
     const doc = window.document;

@@ -2593,3 +2593,57 @@ Every change to a series, season or folder happens in the rail.
 - **Order.** `PUT /api/folders/order` takes one parent and its folders in
   order, and a folder listed that was elsewhere moves in, so a drop between
   two rows is one request. The page shows the new order before the answer.
+
+## Series shelves (issue #482, epic #484)
+
+**All projects** is one shelf for each series, season and folder that holds
+projects, then "Not in a series", then "Shared with me". An empty series
+still has a shelf so its first episode can be started there. With nothing
+filed anywhere the page stays one plain grid.
+
+- **Episode order.** `storyboards.series_position` is a project's place in
+  its folder. Projects never placed come after the placed ones. A project
+  that moves to another folder goes last there until it is placed.
+- **Dragging.** Tiles drag along a shelf and between shelves with Sortable,
+  as shot cards do; on a touch screen after a press and hold. A drop is one
+  request, `PUT /api/storyboards/order`, with the folder and its projects in
+  order, and the page shows the result before the answer. A tile still
+  drops onto a row of the rail. Dragging is off while a filter is on.
+- **Without dragging.** Move earlier and Move later in a tile's menu, and
+  Move to series or folder as before.
+- **New episode.** The dashed tile at the end of a shelf names a project in
+  place and makes it last in that series ("New project" in a plain folder).
+  A series opened on its own shows the same order and the same tile.
+
+## Adding scenes and shots without waiting (issue #475, epic #484)
+
+Add scene and Add shot change the script, redraw the storyboard from it and
+open the new card's name field before the save is sent (`editScript`'s
+`shown` step in `storyboard_detail.js`). Until the save answers the card has
+no id, so its field is found by place: which scene, and which shot in it.
+
+- **Enter** saves the name and starts the next scene, or the next shot in
+  the same scene, as one edit and one save.
+- **Esc** stops. On the card the button added, the starting name stays, as
+  before. On a card that Enter started, the card is taken away again.
+- Leaving the field saves the name and stops.
+- Card edits save one at a time, in order (`cardEditSaving`), so a quick
+  Enter waits for the save before it and nothing overtakes.
+
+## Find as you type, and keys (issue #483, epic #484)
+
+- **Find a project** in the page header replaces the Format, Series and Tag
+  menus. Every word typed has to be in the project's name, series, tags
+  (with or without `#`) or format. While finding, the tiles are one grid of
+  everything that matches, wherever it is filed; in the Archive row it
+  looks through the archive. Esc clears.
+- **Keys.** `/` goes to the field. The arrow keys move between tiles (the
+  nearest tile in the row above or below, by where it is on screen), and
+  Enter opens the one in focus because focus sits on its name link. From
+  the field, the down arrow goes to the first tile and Enter opens the
+  first match. `N` starts a project and `P` pins the tile in focus or under
+  the pointer. Keys are off while typing, in a dialog or with a menu open.
+- **Archive** is a row of the rail in place of the Show archived switch.
+  Archived projects are fetched the first time it is opened and show only
+  there. A plan with projects but none live still draws the rail, so the
+  archive stays in reach.

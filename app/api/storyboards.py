@@ -17,11 +17,11 @@ from app.services.workflow_steps import FINISHED_STATUSES, ensure_project_steps,
 from app.api.storyboard_schemas import (
     StoryboardCreate, StoryboardUpdate, StoryboardResponse,
     StoryboardListResponse,
-    PlanLimits, TileVideo, CoverShot, PinChange, VIDEO_ATTRIBUTES, StageChange, StageHistoryResponse
+    PlanLimits, TileVideo, CoverShot, PinChange, ProjectOrder, VIDEO_ATTRIBUTES, StageChange, StageHistoryResponse
 )
 from app.api.dependencies import get_current_user
 from app.api.folders import get_user_folder
-from app.services.project_series import file_project, series_name
+from app.services.project_series import file_project, next_position, order_projects, series_name
 from config.settings import settings
 
 from app.services.script_store import with_script_title
@@ -303,6 +303,7 @@ async def create_storyboard(
         folder = get_user_folder(storyboard_data.folder_id, current_user, db)
         # A project started in a series belongs to it (issue #480)
         attributes["series"] = series_name(folder) or attributes.get("series")
+        attributes["series_position"] = next_position(folder.id, db)  # a new episode goes last
 
     # Create storyboard
     storyboard = Storyboard(
@@ -469,6 +470,24 @@ def cover_shot_of(storyboard: Storyboard, card_id: Optional[int], db: Session) -
     if not shot:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="That shot is not in this project")
     return card_id
+
+
+@router.put("/order", status_code=status.HTTP_204_NO_CONTENT)
+async def order_storyboards(
+    order: ProjectOrder,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Put one folder's projects in episode order (issue #482). A project of
+    yours listed that was elsewhere is filed in the folder, so a drop on a
+    shelf is one request."""
+    folder = get_user_folder(order.folder_id, current_user, db) if order.folder_id is not None else None
+    owned = {sb.id: sb for sb in db.query(Storyboard).filter(
+        Storyboard.user_id == current_user.id, Storyboard.id.in_(order.storyboard_ids))}
+    if len(owned) != len(set(order.storyboard_ids)):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Storyboard not found")
+    order_projects([owned[sb_id] for sb_id in dict.fromkeys(order.storyboard_ids)], folder)
+    db.commit()
 
 
 @router.put("/{storyboard_id}", response_model=StoryboardResponse)

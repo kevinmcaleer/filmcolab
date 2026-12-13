@@ -14,6 +14,8 @@ const FOLDER_PREFS_KEY = 'project_chooser_prefs';
 const HOME = 'home';
 const ALL_PROJECTS = 'all';
 const SHARED_PROJECTS = 'shared';
+// Archived projects have a row of their own, loaded when it is first opened (issue #483)
+const ARCHIVE = 'archive';
 const PROJECT_DRAG_TYPE = 'application/x-filmcolab-project';
 const FOLDER_DRAG_TYPE = 'application/x-filmcolab-folder';
 const SERIES_COLOURS = 8;
@@ -21,12 +23,15 @@ const SERIES_COLOURS = 8;
 let folders = [];
 let selectedFolder = HOME; // HOME, ALL_PROJECTS, SHARED_PROJECTS or a folder id
 let folderPanelCollapsed = false;
+// When a drag last ended on the rail, so the shelf it left does not also reorder (issue #482)
+let railDropAt = 0;
 
 // Remember the selected folder and whether the panel is collapsed
 function readFolderPrefs() {
     try {
         const prefs = JSON.parse(localStorage.getItem(FOLDER_PREFS_KEY)) || {};
         selectedFolder = prefs.selectedFolder ?? HOME;
+        if (selectedFolder === ARCHIVE) showArchived = true;
         folderPanelCollapsed = Boolean(prefs.collapsed);
     } catch (e) {
         // Missing or unreadable: defaults
@@ -100,24 +105,35 @@ function projectsInSeries() {
     return new Set(storyboards.filter(sb => canManageProject(sb) && seriesOfFolder(sb.folder_id)).map(sb => sb.id));
 }
 
+// Everything but the archive
+function liveProjects() {
+    return storyboards.filter(sb => !sb.archived_at);
+}
+
+function archivedProjects() {
+    return storyboards.filter(sb => sb.archived_at);
+}
+
 // Projects the user owns that sit directly in this folder (null: the root)
 function ownedProjectsIn(folderId) {
-    return storyboards.filter(sb => canManageProject(sb) && (sb.folder_id ?? null) === folderId);
+    return liveProjects().filter(sb => canManageProject(sb) && (sb.folder_id ?? null) === folderId);
 }
 
 function sharedProjects() {
-    return storyboards.filter(sb => !canManageProject(sb));
+    return liveProjects().filter(sb => !canManageProject(sb));
 }
 
 // The projects the card grid shows for the selected tree node
 function visibleStoryboards() {
-    if (selectedFolder === HOME || selectedFolder === ALL_PROJECTS) return storyboards;
+    if (selectedFolder === ARCHIVE) return archivedProjects();
+    if (selectedFolder === HOME || selectedFolder === ALL_PROJECTS) return liveProjects();
     if (selectedFolder === SHARED_PROJECTS) return sharedProjects();
     return ownedProjectsIn(selectedFolder);
 }
 
 function selectedFolderName() {
     if (selectedFolder === HOME) return 'Home';
+    if (selectedFolder === ARCHIVE) return 'Archive';
     if (selectedFolder === ALL_PROJECTS) return 'All projects';
     if (selectedFolder === SHARED_PROJECTS) return 'Shared with me';
     return findFolder(selectedFolder)?.name ?? 'All projects';
@@ -126,6 +142,11 @@ function selectedFolderName() {
 function selectFolder(key) {
     selectedFolder = key;
     saveFolderPrefs();
+    // The archive is fetched the first time it is opened
+    if (key === ARCHIVE && !showArchived) {
+        showArchived = true;
+        loadStoryboards();
+    }
     renderFolderTree();
     renderStoryboards();
 }
@@ -140,7 +161,7 @@ function renderFolderTree() {
             ${folderRowHTML({ key: HOME, icon: 'bi-house', name: 'Home', count: '' })}
         </li>
         <li role="treeitem" aria-expanded="true">
-            ${folderRowHTML({ key: ALL_PROJECTS, icon: 'bi-collection', name: 'All projects', count: storyboards.length, dropTarget: true })}
+            ${folderRowHTML({ key: ALL_PROJECTS, icon: 'bi-collection', name: 'All projects', count: liveProjects().length, dropTarget: true })}
             <ul role="group" class="folder-group" data-parent="">
                 ${folderBranchHTML(null)}
             </ul>
@@ -149,6 +170,9 @@ function renderFolderTree() {
         <li role="treeitem" aria-expanded="true">
             ${folderRowHTML({ key: SHARED_PROJECTS, icon: 'bi-people', name: 'Shared with me', count: shared.length })}
         </li>` : ''}
+        <li role="treeitem">
+            ${folderRowHTML({ key: ARCHIVE, icon: 'bi-archive', name: 'Archive', count: showArchived ? archivedProjects().length : '' })}
+        </li>
     `;
     showNewFolderWord();
 }
@@ -423,10 +447,12 @@ function deleteFolder(id) {
 async function moveProject(projectId, folderId) {
     const sb = storyboards.find(s => s.id === projectId);
     if (!sb || (sb.folder_id ?? null) === folderId) return;
-    const before = { folder_id: sb.folder_id ?? null, series: sb.series ?? null };
-    const show = ({ folder_id, series }) => {
+    const before = { folder_id: sb.folder_id ?? null, series: sb.series ?? null, series_position: sb.series_position ?? null };
+    const show = ({ folder_id, series, series_position = null }) => {
         sb.folder_id = folder_id;
         sb.series = series;
+        // Last in the folder it joins, until it is placed (issue #482)
+        sb.series_position = series_position;
         followFolders();
         refreshProjects();
     };
@@ -550,6 +576,7 @@ function setupFolderDragAndDrop() {
         if (!row) return;
         event.preventDefault();
         row.classList.remove(...marks);
+        railDropAt = Date.now();
         handleFolderDrop(row.dataset.dropFolder, event.dataTransfer, folderDropSide(row, event));
     });
 }
