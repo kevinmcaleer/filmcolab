@@ -1,0 +1,43 @@
+# Run FilmColab on your own machine with its own Postgres (#71):
+#
+#   docker compose -f docker-compose.dev.yml up
+#
+# then open http://localhost:8000. The code is mounted into the container and
+# uvicorn reloads on every save. No Cloudflare tunnel, no auto-update.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: filmcolab
+      POSTGRES_PASSWORD: filmcolab
+      POSTGRES_DB: filmcolab
+    volumes:
+      - dev_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U filmcolab"]
+      interval: 2s
+      retries: 30
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://filmcolab:filmcolab@db:5432/filmcolab
+      JWT_SECRET_KEY: dev-only-secret-change-me-dev-only-secret-change-me
+      DEBUG: "true"
+      ALLOWED_ORIGINS: http://localhost:8000
+      APP_BASE_URL: http://localhost:8000
+    volumes:
+      - ./:/app
+      - dev_uploads:/app/uploads
+    command: >
+      sh -c "python -m app.services.database_setup &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+
+volumes:
+  dev_db:
+  dev_uploads:

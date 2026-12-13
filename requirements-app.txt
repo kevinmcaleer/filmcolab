@@ -1,0 +1,57 @@
+# What the app needs to run. The Docker image installs only this file;
+# requirements.txt adds the test and lint tools on top (#69).
+
+# Web Framework
+fastapi==0.162.0
+uvicorn[standard]==0.54.0
+python-multipart==0.0.32
+pydantic[email]>=2.12.2
+
+# Database
+sqlalchemy==2.0.46
+alembic==1.12.1
+psycopg2-binary>=2.9.9
+
+# Authentication & Security
+python-jose[cryptography]==3.3.0
+bcrypt>=4.0.0
+python-dotenv==1.0.0
+
+# Email
+fastapi-mail==1.5.8
+aiosmtplib==4.0.2
+
+# Payment Processing
+stripe==7.4.0
+
+# Templates & Static Files
+jinja2>=3.1.6
+aiofiles==23.2.1
+
+# Markdown Processing
+markdown==3.5.1
+markdown2==2.4.10
+
+# Review cut storage in S3 or Cloudflare R2 (MEDIA_STORAGE=s3)
+boto3>=1.35.0
+
+# Transcribing cuts on the server (TRANSCRIBE_ENGINE=faster-whisper, issue #440)
+faster-whisper>=1.1.0
+
+# Image Generation
+Pillow>=10.1.0
+segno==1.6.6
+
+# Screenplay PDFs (Script tab)
+reportlab==5.1.0
+mcp==2.3.0
+
+# Keynote slides (epic #451): writes .key files with no Mac
+pykeynote==0.5.0
+
+# HTTP client (YouTube, video stats, script fetches)
+httpx==0.28.1
+
+# WebSockets for Real-time Collaboration
+websockets==17.3
+
