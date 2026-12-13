@@ -682,3 +682,38 @@ class TestCardImages:
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
         assert len(data) == 2
+
+
+class TestCardImageAccess:
+    """Card images are reached only through the card's own storyboard (#61)."""
+
+    def _boards(self, db, test_user, premium_user):
+        mine = Storyboard(user_id=test_user.id, title="Mine")
+        theirs = Storyboard(user_id=premium_user.id, title="Theirs")
+        db.add_all([mine, theirs])
+        db.commit()
+        their_card = Card(storyboard_id=theirs.id, title="Secret", markdown_content="", position=1)
+        my_card = Card(storyboard_id=mine.id, title="Card", markdown_content="", position=1)
+        db.add_all([their_card, my_card])
+        db.commit()
+        db.add(CardImage(card_id=their_card.id, image_url="https://example.com/secret.jpg"))
+        db.commit()
+        return mine, my_card, their_card
+
+    def test_another_storyboards_card_images_are_not_listed(self, client, auth_headers, db, test_user, premium_user):
+        mine, _, their_card = self._boards(db, test_user, premium_user)
+        response = client.get(f"/api/storyboards/{mine.id}/cards/{their_card.id}/images", headers=auth_headers)
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+
+    @pytest.mark.parametrize("url", ["javascript:alert(1)", "data:text/html,hi", "//evil.example/x.png", "x" * 10])
+    def test_image_url_must_be_web_or_app_path(self, client, auth_headers, db, test_user, premium_user, url):
+        mine, my_card, _ = self._boards(db, test_user, premium_user)
+        response = client.post(f"/api/storyboards/{mine.id}/cards/{my_card.id}/images",
+                               headers=auth_headers, json={"image_url": url})
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    def test_an_app_path_is_accepted(self, client, auth_headers, db, test_user, premium_user):
+        mine, my_card, _ = self._boards(db, test_user, premium_user)
+        response = client.post(f"/api/storyboards/{mine.id}/cards/{my_card.id}/images",
+                               headers=auth_headers, json={"image_url": "/uploads/shot.png"})
+        assert response.status_code == status.HTTP_201_CREATED

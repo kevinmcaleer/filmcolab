@@ -13,6 +13,7 @@ from app.api.dependencies import get_current_user
 from app.models import ScriptTemplate, User, get_db
 from app.services import script_templates as st
 from app.services.script_sync import storyboard_markdown
+from app.services.access import get_user_storyboard
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +56,6 @@ async def list_templates(current_user: User = Depends(get_current_user), db: Ses
 async def save_template(data: TemplateSave, current_user: User = Depends(get_current_user),
                         db: Session = Depends(get_db)):
     """Save a project's script and video fields as a template of your own."""
-    from app.api.storyboards import get_user_storyboard
 
     if not data.name:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Give the template a name")

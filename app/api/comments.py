@@ -22,6 +22,7 @@ from app.api.comment_schemas import (
 )
 from app.api.dependencies import get_current_user
 from app.api.export import export_starts
+from app.services.access import get_user_storyboard
 
 logger = logging.getLogger(__name__)
 
@@ -34,13 +35,11 @@ async def get_storyboard_with_access(
     db: Session
 ) -> Storyboard:
     """Get storyboard if user has access."""
-    from app.api.storyboards import get_user_storyboard
     return await get_user_storyboard(storyboard_id, user, db)
 
 
 async def get_storyboard_with_access_for_editing(storyboard_id: int, user: User, db: Session) -> Storyboard:
     """The storyboard, if the user is its owner or an editor."""
-    from app.api.storyboards import get_user_storyboard
     return await get_user_storyboard(storyboard_id, user, db, require_editor=True)
 
 
