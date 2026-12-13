@@ -21,7 +21,7 @@ async function loadChooser(storyboards = [OWNED, SHARED]) {
     const window = await loadPage({
         template: 'storyboards.html',
         url: 'http://localhost/storyboards',
-        scripts: ['app.js', 'dialogs.js', 'project_actions.js', 'project_folders.js', 'storyboards.js'],
+        scripts: ['app.js', 'dialogs.js', 'shot_kinds.js', 'shot_thumbnails.js', 'project_actions.js', 'project_folders.js', 'storyboards.js'],
         stubs: { bootstrap },
         setup: (w) => w.localStorage.setItem('auth_token', 'test-token'),
     });
@@ -192,7 +192,7 @@ describe('project tiles', () => {
         const { doc } = await loadChooser([{ ...FULL, main_video: video }, { ...OWNED, id: 5, title: 'New' }]);
         const link = card(doc, 1).querySelector('.project-tile-video');
         assert.equal(link.getAttribute('href'), video.url);
-        assert.equal(link.querySelector('img').getAttribute('src'), video.thumbnail_url);
+        assert.equal(card(doc, 1).querySelector('.project-cover img').getAttribute('src'), video.thumbnail_url, 'its thumbnail is the cover (#479)');
         assert.match(link.textContent, /Robot arm build/);
         assert.equal(card(doc, 5).querySelector('.project-tile-video'), null);
     });

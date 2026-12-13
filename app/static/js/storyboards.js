@@ -135,7 +135,7 @@ const SCENE_COLOURS = 8;
 // A strip shows at most this many scenes, so a long project stays readable
 const STRIP_SCENES = 24;
 
-// A strip with one block per scene, as wide as its share of the shots
+// A thin line under the cover with one block per scene, as wide as its share of the shots
 function sceneStrip(sb) {
     const strip = document.createElement('div');
     strip.className = 'project-strip';
@@ -147,6 +147,58 @@ function sceneStrip(sb) {
         strip.appendChild(block);
     });
     return strip;
+}
+
+// ---- Covers (issue #479) ----
+// Every tile has a 16:9 cover so projects can be told apart at a glance: the
+// published video's own thumbnail, else a shot of the project drawn with the
+// layered thumbnails (shot_thumbnails.js).
+
+// Kinds of shot that show the subject of the video, not just someone talking
+const COVER_TELLING_KINDS = ['screen_recording', 'top_down', 'broll'];
+
+function isTellingShot(shot) {
+    return Boolean(shot.placeholder_config)
+        || COVER_TELLING_KINDS.includes(shotKind(shot.camera_direction))
+        || thumbnailPropsIn(`${shot.title || ''} ${shot.markdown_content || ''}`).length > 0;
+}
+
+// The shot a cover is drawn from: the one chosen on the project page, else
+// the first that shows something, else the first; null when there are no shots
+function coverShot(sb) {
+    const shots = sb.cover_shots || [];
+    return shots.find(shot => shot.id === sb.cover_card_id) || shots.find(isTellingShot) || shots[0] || null;
+}
+
+// A colour for the cover's tint, the same every time for one project
+function coverColour(sb) {
+    return (sb.id % SCENE_COLOURS) + 1;
+}
+
+const STAGE_CHIPS = {
+    develop: 'Develop', script: 'Script', storyboard: 'Storyboard', rehearse: 'Rehearse',
+    shoot: 'Shoot', edit: 'Edit', publish: 'Publish', learn: 'Published',
+};
+
+// Where the video is: "Script", "Shoot 3 of 14", "Published"
+function stageChipText(sb) {
+    const shots = (sb.scene_shots || []).reduce((sum, n) => sum + n, 0);
+    if (sb.stage === 'shoot' && shots) return `Shoot ${sb.shots_filmed || 0} of ${shots}`;
+    if (sb.stage === 'publish' && sb.main_video) return 'Published';
+    return STAGE_CHIPS[sb.stage] || STAGE_CHIPS.script;
+}
+
+function coverHTML(sb) {
+    const video = sb.main_video;
+    const shot = coverShot(sb);
+    // With no shots yet the cover is drawn from the project's name
+    const picture = video && video.thumbnail_url
+        ? `<img src="${escapeHtml(video.thumbnail_url)}" alt="" loading="lazy">`
+        : shotThumbnailSvg(shot || { id: sb.id, title: sb.title }, { title: !shot });
+    const chip = stageChipText(sb);
+    return `
+        <div class="project-cover scene-colour-${coverColour(sb)}" aria-hidden="true">${picture}</div>
+        <span class="project-stage${chip === 'Published' ? ' is-done' : ''}">${chip}</span>`;
 }
 
 // "3 scenes, 5 shots, 0:59", or "No shots yet"
@@ -237,7 +289,6 @@ function mainVideoHTML(sb) {
     const label = `Watch "${video.title || video.video_id}" on YouTube`;
     return `
         <a class="project-tile-video" href="${escapeHtml(video.url)}" target="_blank" rel="noopener" title="${escapeHtml(label)}">
-            ${video.thumbnail_url ? `<img src="${escapeHtml(video.thumbnail_url)}" alt="">` : ''}
             <span><i class="bi bi-youtube" aria-hidden="true"></i> ${escapeHtml(video.title || 'Watch on YouTube')}</span>
         </a>`;
 }
@@ -279,7 +330,11 @@ function renderStoryboards() {
                 <p class="project-tile-meta">Edited ${formatRelativeTime(sb.edited_at || sb.updated_at || sb.created_at)}</p>
             </div>
         `;
-        tile.prepend(sceneStrip(sb));
+        const top = document.createElement('div');
+        top.className = 'project-tile-top';
+        top.innerHTML = coverHTML(sb);
+        top.append(sceneStrip(sb));
+        tile.prepend(top);
         container.appendChild(tile);
     });
     placeNewProjectTile(typing);

@@ -124,14 +124,52 @@
     opacity: 0.6;
 }
 
-/* One block per scene in the scene colours; plain when there are no scenes */
+/* The cover: a 16:9 picture of the project, with where it has got to (issue #479) */
+.project-tile-top {
+    position: relative;
+    overflow: hidden;
+    border-bottom: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md) var(--fc-radius-md) 0 0;
+}
+
+.project-cover {
+    aspect-ratio: 16 / 9;
+    background: var(--fc-color-stage);
+}
+
+.project-cover > svg,
+.project-cover > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.project-stage {
+    position: absolute;
+    /* Top left: on-screen text is drawn along the bottom of a cover */
+    top: var(--fc-space-3);
+    left: var(--fc-space-3);
+    padding: var(--fc-space-1) var(--fc-space-4);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-pill);
+    background: var(--fc-color-bar);
+    color: var(--fc-color-ink);
+    font-size: var(--fc-type-micro-strong-size);
+    font-weight: var(--fc-type-micro-strong-weight);
+}
+
+.project-stage.is-done {
+    border-color: var(--fc-color-ink);
+    background: var(--fc-color-ink);
+    color: var(--fc-color-bar);
+}
+
+/* One thin block per scene in the scene colours, under the cover */
 .project-strip {
     display: flex;
     gap: var(--fc-space-1);
-    height: 56px;
-    padding: var(--fc-space-4);
-    border-bottom: 1px solid var(--fc-color-line);
-    border-radius: var(--fc-radius-md) var(--fc-radius-md) 0 0;
+    height: var(--fc-space-2);
     background: var(--fc-color-stage);
 }
 
@@ -139,7 +177,6 @@
     background: var(--scene);
     flex: 1 1 0;
     min-width: 2px;
-    border-radius: var(--fc-radius-sm);
 }
 
 .project-tile-body {

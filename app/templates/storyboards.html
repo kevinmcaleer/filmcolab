@@ -68,7 +68,7 @@
 
         <!-- New project, made in place (issue #474): storyboards.js puts this tile first in the grid -->
         <form class="project-tile project-tile-new" id="create-storyboard-form" hidden>
-            <div class="project-strip" aria-hidden="true"></div>
+            <div class="project-tile-top"><div class="project-cover" aria-hidden="true"></div></div>
             <div class="project-tile-body">
                 <label class="visually-hidden" for="storyboard-title">Project name</label>
                 <input type="text" class="form-control" id="storyboard-title" name="title" maxlength="255" placeholder="Name the video" autocomplete="off" required>
@@ -141,6 +141,8 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{{ url_for('static', path='/js/shot_kinds.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/shot_thumbnails.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/project_preload.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/project_actions.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/project_folders.js') }}?v={{ app_version }}"></script>

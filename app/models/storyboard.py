@@ -34,6 +34,10 @@ class Storyboard(Base):
     # The owner's folder on the project chooser; NULL means the root
     folder_id = Column(Integer, ForeignKey("project_folders.id", ondelete="SET NULL"), nullable=True, index=True)
 
+    # The shot drawn as the project's cover on its tile (issue #479). A card id
+    # with no constraint: a shot that has gone is treated as no choice.
+    cover_card_id = Column(Integer, nullable=True)
+
     # What kind of video it is, so videos can be grouped and compared (all optional)
     video_format = Column(String(20), nullable=True)  # VideoFormat in app/api/storyboard_schemas.py
     series = Column(String(120), nullable=True)

@@ -89,6 +89,8 @@ class StoryboardUpdate(VideoAttributes):
     is_public: Optional[bool] = None
     # The owner's folder; send null to move it back to the root
     folder_id: Optional[int] = None
+    # The shot drawn as the cover on the project's tile; null goes back to automatic (issue #479)
+    cover_card_id: Optional[int] = None
 
 
 class TileVideo(BaseModel):
@@ -97,6 +99,15 @@ class TileVideo(BaseModel):
     title: Optional[str] = None
     thumbnail_url: Optional[str] = None
     url: str
+
+
+class CoverShot(BaseModel):
+    """A shot a project tile can draw as its cover: what shot_thumbnails.js reads."""
+    id: int
+    title: Optional[str] = None
+    camera_direction: Optional[str] = None
+    markdown_content: Optional[str] = None
+    placeholder_config: Optional[dict] = None
 
 
 class StoryboardResponse(StoryboardBase):
@@ -130,6 +141,10 @@ class StoryboardResponse(StoryboardBase):
     # Shots filmed (filmed or edited) and shots edited, for progress (only the list fills these in)
     shots_filmed: Optional[int] = None
     shots_edited: Optional[int] = None
+    # The shot chosen as the cover, and the shots a tile can draw its cover
+    # from: the chosen one first, then the first few (issue #479; only the list fills cover_shots in)
+    cover_card_id: Optional[int] = None
+    cover_shots: Optional[List[CoverShot]] = None
     # Workflow steps finished and shown (issue #198; only the list fills these in)
     steps_done: Optional[int] = None
     steps_total: Optional[int] = None

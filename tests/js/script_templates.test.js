@@ -20,7 +20,7 @@ async function loadProjects({ answer = 'Robot build format', confirm = true } = 
     const window = await loadPage({
         template: 'storyboards.html',
         url: 'http://localhost/storyboards',
-        scripts: ['app.js', 'script_templates.js', 'dialogs.js', 'project_actions.js', 'project_folders.js', 'storyboards.js'],
+        scripts: ['app.js', 'script_templates.js', 'dialogs.js', 'shot_kinds.js', 'shot_thumbnails.js', 'project_actions.js', 'project_folders.js', 'storyboards.js'],
         stubs: { bootstrap: fakeBootstrap() },
         setup: (w) => w.localStorage.setItem('auth_token', 'test-token'),
     });

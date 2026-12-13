@@ -17,7 +17,7 @@ from app.services.workflow_steps import FINISHED_STATUSES, ensure_project_steps,
 from app.api.storyboard_schemas import (
     StoryboardCreate, StoryboardUpdate, StoryboardResponse,
     StoryboardListResponse,
-    PlanLimits, TileVideo, VIDEO_ATTRIBUTES, StageChange, StageHistoryResponse
+    PlanLimits, TileVideo, CoverShot, VIDEO_ATTRIBUTES, StageChange, StageHistoryResponse
 )
 from app.api.dependencies import get_current_user
 from app.api.folders import get_user_folder
@@ -25,6 +25,7 @@ from config.settings import settings
 
 from app.services.script_store import with_script_title
 from app.services.shot_status import nothing_to_film
+from app.services.project_covers import cover_candidates, cover_shots_for, shots_in_script_order
 from app.services.script_templates import find_template, script_for_project
 logger = logging.getLogger(__name__)
 
@@ -170,8 +171,18 @@ def add_tile_summaries(responses: List[StoryboardResponse], db: Session) -> None
             scenes[("loose", card.id)] = 1
     for response in responses:
         response.scene_shots = list(scene_shots[response.id].values())
+    add_cover_shots(by_id, cards, db)
     add_main_videos(by_id, db)
     add_step_progress(by_id, db)
+
+
+def add_cover_shots(by_id: dict, cards: list, db: Session) -> None:
+    """The shots each tile can draw its cover from (issue #479), in one query."""
+    in_order = shots_in_script_order(cards)
+    wanted = {storyboard_id: cover_candidates(in_order.get(storyboard_id, []), response.cover_card_id)
+              for storyboard_id, response in by_id.items()}
+    for storyboard_id, shots in cover_shots_for(wanted, db).items():
+        by_id[storyboard_id].cover_shots = [CoverShot(**shot) for shot in shots]
 
 
 def add_step_progress(by_id: dict, db: Session) -> None:
@@ -445,6 +456,18 @@ async def get_storyboard(
     return response
 
 
+def cover_shot_of(storyboard: Storyboard, card_id: Optional[int], db: Session) -> Optional[int]:
+    """The id of one of the project's own shots to use as its cover; None is automatic."""
+    if card_id is None:
+        return None
+    shot = db.query(Card.id).filter(
+        Card.id == card_id, Card.storyboard_id == storyboard.id, Card.card_type == CardType.SHOT
+    ).first()
+    if not shot:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="That shot is not in this project")
+    return card_id
+
+
 @router.put("/{storyboard_id}", response_model=StoryboardResponse)
 async def update_storyboard(
     storyboard_id: int,
@@ -475,6 +498,8 @@ async def update_storyboard(
         if storyboard_update.folder_id is not None:
             get_user_folder(storyboard_update.folder_id, current_user, db)
         storyboard.folder_id = storyboard_update.folder_id
+    if "cover_card_id" in storyboard_update.model_fields_set:
+        storyboard.cover_card_id = cover_shot_of(storyboard, storyboard_update.cover_card_id, db)
     for field in VIDEO_ATTRIBUTES:
         if field in storyboard_update.model_fields_set:
             setattr(storyboard, field, getattr(storyboard_update, field))

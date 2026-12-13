@@ -340,6 +340,30 @@ function createShotCardHTML(shot, number) {
 }
 
 
+// The owner picks the shot drawn as the project's cover on the projects page (issue #479)
+function projectCoverItem(shot, item) {
+    if (!canManageProject(storyboard)) return '';
+    return storyboard.cover_card_id === shot.id
+        ? item('setProjectCover(null)', 'bi-card-image', 'Stop using as cover')
+        : item(`setProjectCover(${shot.id})`, 'bi-card-image', 'Use as project cover');
+}
+
+async function setProjectCover(shotId) {
+    try {
+        const updated = await apiRequest(`/api/storyboards/${storyboardId}`, {
+            method: 'PUT',
+            body: JSON.stringify({ cover_card_id: shotId })
+        });
+        storyboard.cover_card_id = updated.cover_card_id;
+        renderSwimlanes();
+        showFlashMessage(shotId
+            ? 'This shot is now the cover on the projects page.'
+            : 'The cover on the projects page is chosen for you again.', 'success');
+    } catch (error) {
+        showFlashMessage(`Couldn't change the cover. ${error.message}`, 'danger');
+    }
+}
+
 // The "..." menu on a shot card: always there, for touch and keyboard too
 function shotMenuHTML(shot) {
     const item = (action, icon, label, extra = '') =>
@@ -353,6 +377,7 @@ function shotMenuHTML(shot) {
             <ul class="dropdown-menu dropdown-menu-end">
                 ${item(`editCard(${shot.id})`, 'bi-pencil', 'Edit')}
                 ${item(`editCardThumbnail(${shot.id})`, 'bi-image', 'Edit thumbnail')}
+                ${projectCoverItem(shot, item)}
                 <li><hr class="dropdown-divider"></li>
                 ${SHOT_STATUSES.filter(([status]) => status !== (shot.shot_status || 'planned')).map(([status, , action]) =>
                     item(`setShotStatus(${shot.id}, '${status}')`, SHOT_STATUS_ICONS[status], action)).join('')}

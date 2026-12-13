@@ -208,10 +208,14 @@
         <h2 class="page-section-title" id="gallery-tiles-title">Project tile and plan card</h2>
         <div class="gallery-columns">
             <article class="project-tile">
-                <div class="project-strip" aria-hidden="true">
-                    <span class="project-strip-scene scene-colour-1 gallery-grow-2"></span>
-                    <span class="project-strip-scene scene-colour-2 gallery-grow-2"></span>
-                    <span class="project-strip-scene scene-colour-3"></span>
+                <div class="project-tile-top">
+                    <div class="project-cover scene-colour-2" id="gallery-project-cover" aria-hidden="true"></div>
+                    <span class="project-stage">Shoot 3 of 5</span>
+                    <div class="project-strip" aria-hidden="true">
+                        <span class="project-strip-scene scene-colour-1 gallery-grow-2"></span>
+                        <span class="project-strip-scene scene-colour-2 gallery-grow-2"></span>
+                        <span class="project-strip-scene scene-colour-3"></span>
+                    </div>
                 </div>
                 <div class="project-tile-body">
                     <div class="project-tile-head">
@@ -223,7 +227,7 @@
                 </div>
             </article>
             <form class="project-tile project-tile-new" onsubmit="return false">
-                <div class="project-strip" aria-hidden="true"></div>
+                <div class="project-tile-top"><div class="project-cover" aria-hidden="true"></div></div>
                 <div class="project-tile-body">
                     <label class="visually-hidden" for="gallery-new-project">Project name</label>
                     <input type="text" class="form-control" id="gallery-new-project" placeholder="Name the video" value="Rover part 4">

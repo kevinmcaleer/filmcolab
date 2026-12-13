@@ -106,6 +106,7 @@ Table storyboards {
   script_saved_at timestamp [note: 'When the current script was saved (#300)']
   writing_style varchar(10) [note: 'film or youtube: words and menus in the script editor (#325); null means the owner default']
   dismissed_characters json [note: 'Character names found in capitals that the owner deleted, not found again (#355)']
+  cover_card_id integer [note: 'The shot drawn as the cover on the project tile (#479); a card id with no constraint, NULL or a missing shot means automatic']
 
   Indexes {
     user_id

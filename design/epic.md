@@ -2499,3 +2499,30 @@ page first and tell the server behind it. None of them reloads the list.
   next visit (#470). The plan count follows deletes (`adjustPlanCount`).
 - `loadStoryboards` carries out any delete still waiting behind its toast
   first, so a fresh list never shows a project that is about to go.
+
+## Project covers (issue #479, epic #484)
+
+Every tile on the projects page has a 16:9 cover and a chip saying where the
+video has got to.
+
+- **Which picture.** A published main video's YouTube thumbnail; else the
+  shot the owner chose ("Use as project cover" in a shot's menu, stored as
+  `storyboards.cover_card_id`); else the first shot that shows something (a
+  screen recording, top-down or B-roll shot, a thumbnail set by hand, or
+  lines that name a thing there is a drawing of); else the first shot; else a
+  picture drawn from the project's name. `coverShot` in `storyboards.js`.
+- **How it is drawn.** In the browser, with the layered shot thumbnails
+  (`shot_thumbnails.js`), tinted with one of the eight scene colours chosen
+  from the project's id. Nothing is rendered on the server.
+- **What the list sends.** `GET /api/storyboards` adds `cover_card_id` and
+  `cover_shots` to each project: the chosen shot first, then the first shots
+  in script order, five at most, each with its first 240 characters
+  (`app/services/project_covers.py`, one extra query for the page).
+- **The chip.** The project's stage; "Shoot 3 of 14" while shooting;
+  "Published" at Learn, or at Publish once a main video is linked.
+- `cover_card_id` is a plain card id with no constraint, because storyboards
+  and cards would otherwise point at each other. Setting it checks the shot
+  belongs to the project; a shot that has since gone means automatic.
+
+Not here yet: your own image as the cover (waits on #329) and an AI cover
+(#417, #171).
