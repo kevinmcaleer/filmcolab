@@ -2794,3 +2794,22 @@ cover the device-specific needs.
   project socket, as the storyboard page does: open teleprompters move, and
   with none open the next one starts there. It then opens the teleprompter in
   one named tab per project.
+
+## Script breakdown: product and file names (issue #358, epic #368)
+
+- `js/breakdown_names.js` finds the names no dictionary has: "Raspberry Pi
+  Pico", "SG90", "main.py", "GitHub". `findNames(lines, {characters})` takes
+  the lines the scanner picks (`breakdownLines`, #356) and returns each name
+  with its kind ("file" or "name"), counts for action and dialogue, and where
+  it was found.
+- A name is a word with a capital in the middle of a sentence, a capital
+  inside it (GitHub), letters mixed with digits (SG90), or a file ending.
+  Neighbouring name-words join ("Raspberry Pi Pico", "Pico W").
+- A sentence's first word counts only when the script uses it as a name
+  elsewhere. An abbreviation alone (USB, GPIO) is not a name; the scanner
+  finds "USB cable" as a noun. "the 3D printer" is a thing, "3D print it" is
+  not. Characters, days and months are left out.
+- A short name joins the longer one that contains it: "Pico" is counted under
+  "Raspberry Pi Pico".
+- Category (part, tool, software or screen) is the panel's job (#359, #362):
+  it knows the shot kind each mention sits in.
