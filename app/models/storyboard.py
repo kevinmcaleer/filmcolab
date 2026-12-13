@@ -106,7 +106,6 @@ class Storyboard(Base):
         return resolve_writing_style(self)
     collaborators = relationship("StoryboardCollaborator", back_populates="storyboard", cascade="all, delete-orphan")
     cards = relationship("Card", back_populates="storyboard", cascade="all, delete-orphan")
-    scenes = relationship("Scene", back_populates="storyboard", cascade="all, delete-orphan")
     characters = relationship("Character", back_populates="storyboard", cascade="all, delete-orphan")
     exports = relationship("ExportHistory", back_populates="storyboard", cascade="all, delete-orphan")
     comments = relationship("Comment", back_populates="storyboard", cascade="all, delete-orphan")

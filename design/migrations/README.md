@@ -292,3 +292,11 @@ alembic history
 - **Changes**:
   - Unique `accounts.user_id`, `card_cast (card_id, character_id)`, `card_locations (card_id, location_id)`, `card_props (card_id, prop_id)`; existing duplicates are deleted first, keeping the oldest row (for accounts, the one with a Stripe subscription), and each deletion is logged
   - Indexes on `storyboards.user_id`, `comments.storyboard_id`, `storyboard_collaborators.user_id`, `card_images.card_id`, `email_verification_tokens.user_id`, skipped where an index already starts with that column
+
+### c2f7a4e9d1b3 - Drop Unused Tables
+- **Date**: 2026-12-14
+- **Revision ID**: c2f7a4e9d1b3 (revises b9e5d2a8c4f6)
+- **Description**: Dropped `scenes`, `scene_cards`, `card_versions` and `card_comments`, which nothing read or wrote (Issue #66).
+- **Changes**:
+  - Each empty table is dropped. A table holding rows is kept as `archived_<name>` with its foreign keys removed, and the migration logs it
+  - Scenes are cards with `card_type` SCENE; script versions are `script_versions`; comments are `comments`

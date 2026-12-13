@@ -3863,6 +3863,10 @@ Mockup agreed 2026-12-13 ("Build it as shown"):
 - The database enforces one account per user and one link per card for a character, location or prop (migration `b9e5d2a8c4f6`), and indexes the foreign keys list pages filter on.
 - Models use SQLAlchemy 2.0's `DeclarativeBase`; email verification times are timezone-aware.
 - Declined for now: `ON DELETE CASCADE` on every child foreign key. Postgres named those constraints itself when the tables were made, so changing them means finding each name on the live database; the ORM cascades already delete children with their storyboard, and nothing deletes rows by hand.
+
+## Unused tables removed (issue #66, epic #56)
+
+`scenes`, `scene_cards`, `card_versions` and `card_comments` and their models are gone (migration `c2f7a4e9d1b3`). Scenes are cards with `card_type` SCENE and `parent_card_id` on their shots; version history is `script_versions` (#300); comments are `comments`, pinned to the script. `export_history` stays: the FCPXML export records itself there and the workflow board reads it. If a dropped table ever held rows, the migration keeps them as `archived_<name>` instead of deleting them.
 ## Security hardening (issue #62, epic #56)
 
 Each finding from the review, fixed or declined:
