@@ -28,6 +28,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.querySelector('.navbar-brand')?.setAttribute('href', '/storyboards');
     restoreProjectView();
     initStoryboardSheet();
+    initTimeRail();
+    initScriptOutline();
 
     await loadStoryboard();
     await loadCharacters(false);
@@ -309,7 +311,6 @@ function shotDisplayTitle(shot) {
 
 // Create shot card HTML
 function createShotCardHTML(shot, number) {
-    const placeholderUrl = placeholderImageUrl(shot);
     const contentPreview = shot.markdown_content ? renderMarkdown(shot.markdown_content) : '';
     const missingCameraDir = shot.card_type === 'shot' && !shot.camera_direction;
     const sceneId = shot.parent_card_id || (scenes.find(s => (s.shots || []).some(sh => sh.id === shot.id)) || {}).id;
@@ -320,7 +321,7 @@ function createShotCardHTML(shot, number) {
                 <i class="bi bi-plus"></i>
             </div>
             <div class="shot-card-image">
-                <img src="${placeholderUrl}" alt="Shot ${number}" loading="lazy">
+                ${shotThumbnailSvg(shot, { label: `Shot ${number}`, title: false })}
                 <div class="shot-card-overlay">
                     ${missingCameraDir ? '<span class="shot-warning-badge" title="No camera direction: start the shot with a line such as ! WIDE SHOT"><i class="bi bi-exclamation-triangle"></i></span>' : ''}
                 </div>
@@ -715,8 +716,11 @@ function initializeSwimlanesSortable() {
 // Handle scene reorder
 async function handleSceneReorder(evt) {
     const sceneEls = document.querySelectorAll('#scenes-container .scene-marker');
-    const sceneOrder = Array.from(sceneEls).map(el => parseInt(el.dataset.sceneId));
+    await reorderScenes(Array.from(sceneEls).map(el => parseInt(el.dataset.sceneId)));
+}
 
+// Put the sections in this order (ids). The storyboard's lanes and the outline both move sections.
+async function reorderScenes(sceneOrder) {
     try {
         await flushScriptSave();
         await apiRequest(`/api/storyboards/${storyboardId}/scenes/reorder`, {
@@ -821,9 +825,9 @@ function matchShotTypeSelect(select, cameraDirection) {
     select.value = type ? (type.example_directions[0] || type.id) : '';
 }
 
-// The preview follows the camera direction until the card has its own thumbnail
+// The preview follows the shot's fields until the card has its own thumbnail
 function updateThumbnailPreview() {
-    refreshThumbnailPreview();
+    onThumbnailShotInput();
 }
 
 // Wire up shot type dropdown <-> camera direction sync
@@ -2361,7 +2365,7 @@ function getTotalDuration(sceneList) {
 
 function filmstripShotHTML(shot, number) {
     const title = shotDisplayTitle(shot) || `Shot ${number}`;
-    return `<button type="button" class="filmstrip-shot${shot.pending ? ' is-pending' : ''}" data-card-id="${shot.id}" onclick="showFilmstripShot(${shot.id})" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"><img src="${placeholderImageUrl(shot)}" alt="" loading="lazy"></button>`;
+    return `<button type="button" class="filmstrip-shot${shot.pending ? ' is-pending' : ''}" data-card-id="${shot.id}" onclick="showFilmstripShot(${shot.id})" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">${shotThumbnailSvg(shot)}</button>`;
 }
 
 function filmstripGroupHTML(scene, index) {
@@ -2378,6 +2382,8 @@ function filmstripGroupHTML(scene, index) {
 }
 
 function renderFilmstrip() {
+    renderTimeRail();
+    renderScriptOutline();
     const strip = document.getElementById('filmstrip');
     if (!strip) return;
     if (!scenes || scenes.length === 0) {
@@ -2388,6 +2394,103 @@ function renderFilmstrip() {
     strip.innerHTML = scenes.map(filmstripGroupHTML).join('');
     strip.scrollLeft = left;
     updateStoryboardShotHighlight();
+}
+
+// ============================================
+// Time rail
+// ============================================
+// The timeline, kept quiet: a 6px rail under the script with each section as
+// wide as its share of the planned time, and a tick at the playhead. Pointed
+// at or focused it grows into a band with the sections' names and times and
+// the total. A touch screen cannot point, so there a tap opens it, a tap on a
+// section goes there and closes it, and a tap elsewhere closes it.
+
+function renderTimeRail() {
+    const rail = document.getElementById('time-rail');
+    const parts = document.getElementById('time-rail-parts');
+    if (!rail || !parts) return;
+    if (!scenes || scenes.length === 0) {
+        rail.hidden = true;
+        rail.classList.remove('is-open');
+        parts.innerHTML = '';
+        return;
+    }
+    const focused = document.activeElement?.closest?.('.time-rail-part')?.dataset.sceneId;
+    parts.innerHTML = scenes.map((scene, index) => {
+        const title = escapeHtml(scene.title || 'Untitled');
+        const time = formatTimecode(getSceneDuration(scene));
+        return `<button type="button" class="time-rail-part ${sceneColourClass(index)}" data-scene-id="${scene.id}" tabindex="${index === 0 ? 0 : -1}" title="${title} (${time})"><span class="time-rail-name">${title}</span> <span class="time-rail-time">${time}</span></button>`;
+    }).join('') + '<span class="time-rail-playhead" id="time-rail-playhead" aria-hidden="true"></span>';
+    // As wide as its share of the time
+    parts.querySelectorAll('.time-rail-part').forEach((part, index) => {
+        part.style.flexGrow = String(getSceneDuration(scenes[index]));
+    });
+    document.getElementById('time-rail-total').textContent = formatTimecode(getTotalDuration(scenes));
+    rail.hidden = false;
+    if (focused) focusTimeRailPart(parts.querySelector(`.time-rail-part[data-scene-id="${focused}"]`));
+    updateTimeRailPlayhead();
+}
+
+function updateTimeRailPlayhead() {
+    const tick = document.getElementById('time-rail-playhead');
+    if (!tick) return;
+    const total = getTotalDuration(scenes);
+    const seconds = cueTimelineSeconds(ensurePlayheadCue(), scenes);
+    tick.hidden = seconds === null || !total;
+    if (!tick.hidden) tick.style.left = `${(100 * seconds / total).toFixed(2)}%`;
+}
+
+function timeRailNeedsTap() {
+    return typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches;
+}
+
+// One part is in the Tab order; the arrow keys move along the rail
+function focusTimeRailPart(part) {
+    if (!part) return;
+    part.parentElement.querySelectorAll('.time-rail-part').forEach(p => { p.tabIndex = p === part ? 0 : -1; });
+    part.focus();
+}
+
+function onTimeRailClick(event) {
+    const rail = event.currentTarget;
+    if (timeRailNeedsTap() && !rail.classList.contains('is-open')) {
+        rail.classList.add('is-open');
+        return;
+    }
+    const part = event.target.closest('.time-rail-part');
+    if (!part) return;
+    showFilmstripScene(Number(part.dataset.sceneId));
+    if (timeRailNeedsTap()) rail.classList.remove('is-open');
+}
+
+function onTimeRailKeydown(event) {
+    const part = event.target.closest('.time-rail-part');
+    if (!part) return;
+    if (event.key === 'Escape') {
+        event.currentTarget.classList.remove('is-open');
+        part.blur();
+        return;
+    }
+    const all = [...part.parentElement.querySelectorAll('.time-rail-part')];
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    let next;
+    if (step) next = all[all.indexOf(part) + step];
+    else if (event.key === 'Home') next = all[0];
+    else if (event.key === 'End') next = all[all.length - 1];
+    else return;
+    event.preventDefault();
+    focusTimeRailPart(next);
+}
+
+function initTimeRail() {
+    const rail = document.getElementById('time-rail');
+    if (!rail) return;
+    rail.addEventListener('click', onTimeRailClick);
+    rail.addEventListener('keydown', onTimeRailKeydown);
+    // A tap anywhere else closes a rail a tap opened
+    document.addEventListener('pointerdown', (event) => {
+        if (!rail.contains(event.target)) rail.classList.remove('is-open');
+    });
 }
 
 // A press on a picture: the script goes to that shot, and so does the playhead
@@ -2579,6 +2682,8 @@ let highlightedShotCardId = null;
 function setPlayheadCue(cue) {
     if (!cue) return;
     playheadCue = cue;
+    updateTimeRailPlayhead();
+    updateScriptOutlineCurrent();
     updateEditorCueLine(true);
     updateStoryboardShotHighlight(true);
 }

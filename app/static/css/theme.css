@@ -574,6 +574,45 @@ body {
 .scene-colour-7 { --scene: var(--fc-color-scene-7); }
 .scene-colour-8 { --scene: var(--fc-color-scene-8); }
 
+/* --- Shot thumbnails ---------------------------------------------------------
+   A thumbnail is SVG layers drawn by shot_thumbnails.js. The art holds no
+   colours: each shape wears one of these classes. They are mixed from the
+   theme's tokens and the section's colour (--scene), so a picture follows the
+   theme and matches its section. Outside a section the accent stands in. */
+.shot-thumb {
+    --th-accent: var(--scene, var(--fc-color-accent));
+    display: block;
+    background: var(--fc-color-thumb-bg);
+}
+
+.shot-thumb .th-wall { fill: color-mix(in srgb, var(--th-accent) 7%, var(--fc-color-rail)); }
+.shot-thumb .th-wall2 { fill: color-mix(in srgb, var(--th-accent) 16%, var(--fc-color-rail)); }
+.shot-thumb .th-floor { fill: color-mix(in srgb, var(--fc-color-muted) 24%, var(--fc-color-rail)); }
+.shot-thumb .th-sky { fill: color-mix(in srgb, var(--th-accent) 20%, var(--fc-color-bar)); }
+.shot-thumb .th-line { fill: var(--fc-color-line); }
+.shot-thumb .th-mid { fill: var(--fc-color-muted); }
+/* Hair, a monitor and a face stay dark or light in both themes, as they do
+   when the room lights go down: they are mixed from the two tokens that never
+   change, the teleprompter's black and the white that sits on a scene colour */
+.shot-thumb .th-dark { fill: color-mix(in srgb, var(--th-accent) 30%, var(--fc-color-prompter-bg)); }
+.shot-thumb .th-screen { fill: color-mix(in srgb, var(--fc-color-prompter-muted) 16%, var(--fc-color-prompter-bg)); }
+.shot-thumb .th-light { fill: var(--fc-color-on-scene); }
+.shot-thumb .th-stroke-light { stroke: var(--fc-color-on-scene); }
+.shot-thumb .th-ink { fill: var(--fc-color-ink); }
+.shot-thumb .th-paper { fill: var(--fc-color-bar); }
+.shot-thumb .th-skin { fill: color-mix(in srgb, var(--th-accent) 24%, var(--fc-color-on-scene)); }
+.shot-thumb .th-accent { fill: var(--th-accent); }
+.shot-thumb .th-stroke-line { stroke: var(--fc-color-line); }
+.shot-thumb .th-stroke-accent { stroke: var(--th-accent); }
+.shot-thumb .th-stroke-dark { stroke: color-mix(in srgb, var(--th-accent) 30%, var(--fc-color-prompter-bg)); }
+.shot-thumb .th-stroke-mid { stroke: var(--fc-color-muted); }
+.shot-thumb .th-edge { stroke: var(--fc-color-line); }
+.shot-thumb .th-mono { font-family: var(--fc-font-mono); }
+.shot-thumb .th-strong { opacity: 0.85; }
+.shot-thumb .th-soft { opacity: 0.4; }
+.shot-thumb .th-faint { opacity: 0.14; }
+.shot-thumb .th-text { font-family: var(--fc-font-sans); }
+
 /* --- Pages: sign in, register, verify, profile, billing ---------------------
    A page sits on `stage` with a title, body text no wider than 65ch and its
    content on `bar` panels. A form is 360px wide with labels above the fields. */

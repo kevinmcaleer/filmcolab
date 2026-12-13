@@ -209,6 +209,56 @@ class TestCardConfigAPI:
         db.refresh(shot)
         assert shot.placeholder_config is None
 
+    def test_keeps_the_layers_set_in_the_layer_editor(self, client, auth_headers, db, test_user):
+        """Issue 378: the page draws the layers; the server keeps them as sent, without empty keys."""
+        sb, shot = make_shot(db, test_user, camera_direction="TALKING HEAD")
+        url = f"/api/storyboards/{sb.id}/cards/{shot.id}"
+        layers = [
+            {"slot": "setting", "art": "bench"},
+            {"slot": "subject", "art": "presenter", "framing": "close", "side": "right", "x": 210, "scale": 1.05, "hidden": True},
+            {"slot": "props", "art": "servo", "size": "small", "side": "left", "x": 70, "y": 150, "scale": 0.42},
+            {"slot": "text", "art": "lower_third", "text": "Replacing the wire", "from_title": True},
+        ]
+        response = client.put(url, headers=auth_headers,
+                              json={"placeholder_config": {"people": 0, "label": "Replacing the wire", "layers": layers}})
+        assert response.status_code == status.HTTP_200_OK
+        saved = response.json()["placeholder_config"]
+        assert saved["layers"] == layers
+        assert saved["people"] == 0
+
+        # The list of cards carries them too, and the Final Cut still is still drawn from the settings
+        listed = client.get(f"/api/storyboards/{sb.id}/cards", headers=auth_headers).json()
+        assert layers in [(card.get("placeholder_config") or {}).get("layers") for card in listed["cards"]]
+        image = client.get(f"{url}/thumbnail", headers=auth_headers)
+        assert image.status_code == status.HTTP_200_OK
+        assert image.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+        # A thumbnail without layers is stored as before, with no layers key
+        response = client.put(url, headers=auth_headers, json={"placeholder_config": {"framing": "wide"}})
+        assert response.json()["placeholder_config"].get("layers") is None
+        db.refresh(shot)
+        assert "layers" not in shot.placeholder_config
+
+    @pytest.mark.parametrize("layer", [
+        {"slot": "sky", "art": "bench"},
+        {"slot": "props", "art": "<script>"},
+        {"slot": "props"},
+        {"slot": "text", "art": "lower_third", "text": "x" * 61},
+        {"slot": "subject", "art": "presenter", "count": 9},
+        {"slot": "subject", "art": "presenter", "scale": 0},
+    ])
+    def test_rejects_a_bad_layer(self, client, auth_headers, db, test_user, layer):
+        sb, shot = make_shot(db, test_user)
+        response = client.put(f"/api/storyboards/{sb.id}/cards/{shot.id}", headers=auth_headers,
+                              json={"placeholder_config": {"layers": [layer]}})
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+    def test_rejects_too_many_layers(self, client, auth_headers, db, test_user):
+        sb, shot = make_shot(db, test_user)
+        response = client.put(f"/api/storyboards/{sb.id}/cards/{shot.id}", headers=auth_headers,
+                              json={"placeholder_config": {"layers": [{"slot": "props", "art": "servo"}] * 13}})
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
     def test_rejects_bad_config(self, client, auth_headers, db, test_user):
         sb, shot = make_shot(db, test_user)
         response = client.put(f"/api/storyboards/{sb.id}/cards/{shot.id}", headers=auth_headers,

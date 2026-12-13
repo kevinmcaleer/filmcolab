@@ -249,6 +249,24 @@ never scrolls.
   picture or a name moves the script and the playhead there. It replaced the
   timeline band, so there is no zoom and nothing to hide. A phone folds the
   sheet to its bar alone.
+- **Time rail.** ``.time-rail`` is the timeline at rest: a 6px line under the
+  status line, a ``.time-rail-part`` for each section in its scene colour, as
+  wide as its share of the planned time, and a ``playhead`` tick. Under a
+  pointer or on keyboard focus its track grows upward to a 30px band with
+  each section's name and time and the total, over the status line, so
+  nothing below moves; it shrinks when the pointer leaves. Where there is no
+  hover (``@media (hover: none)``) a tap opens it (``.is-open``), a tap on a
+  section jumps there and closes it, and a tap anywhere else closes it. A
+  section under 88px drops its time. A press moves the script and the
+  playhead to that section. No ruler, no zoom, no switch.
+- **Outline.** ``#script-outline`` is an optional tree of the sections and
+  their shots in the left margin of the script pane, 264px wide on ``rail``.
+  It is closed until the Outline button on the status line (or Alt+O) opens
+  it, and the choice is kept on the device. Rows are buttons with
+  ``role="treeitem"``: a section has its colour square, name and time and
+  folds from its chevron; a shot has its title and length. The row at the
+  playhead wears ``accent-soft`` and ``aria-current``. Open, the script's left
+  gutter is never narrower than the outline. Under 1100px it is not offered.
 - **Storyboard sheet.** At every width the script fills the column and the
   storyboard is a pull-up sheet under it (``storyboard_sheet.js``, ported from
   the console sheet in Snakie). ``.split-pane-container`` is a grid: the
@@ -305,6 +323,29 @@ Scenes and shot cards
   (``.shot-card-picked``) wears an ``accent`` ring and the ``pop`` shadow. On
   a touch screen a card is picked up only after a 250ms press and hold, so a
   swipe scrolls; a mouse drags at once.
+- **Shot thumbnails.** ``shotThumbnailSvg(card)`` in ``shot_thumbnails.js``
+  draws a card's picture as one 320 by 180 ``svg.shot-thumb``: a ``g.th-layer``
+  for each layer, back to front in six slots (setting, subject, props,
+  screen, text, badge). The art holds no colours. Each shape wears a ``th-*``
+  class from ``theme.css``, mixed from the theme's tokens and ``--scene``, so
+  a picture takes its section's colour and follows the theme; outside a
+  section the accent stands in. Hair, a monitor and faces stay dark or light
+  in both themes. On a card the picture is named ("Shot 3"); in the
+  filmstrip it is decoration, since the button carries the name.
+  ``composeThumbnailLayers(card)`` picks the layers from the shot's kind, its
+  ``// B-roll:``, ``// Part:`` and ``// On screen:`` lines, its title and its
+  words; the examples in ``tests/fixtures/shot_thumbnails.json`` are the rules.
+  Every drawing is listed by name under "Shot thumbnail art" in the gallery
+  (``thumbnailArtList()``): nine settings, five subjects, seventeen props,
+  and the screen, text and badge layers. A new drawing needs a function in
+  ``THUMBNAIL_ART``, a name in ``THUMBNAIL_ART_NAMES`` and only ``th-*``
+  classes for colour.
+  The layer editor (``thumbnail_editor.js``) lists a shot's layers in the
+  Edit shot dialog. Layers set there are saved in
+  ``placeholder_config.layers`` (``hidden`` layers included) and win over
+  the automatic picture; ``thumbnailLayerWith`` turns a choice (framing,
+  side, size) into the numbers a drawing takes. A new drawing appears in
+  the editor's pickers by itself.
 - **Card actions.** Edit, Edit thumbnail and Delete are in a "..." menu. It
   and the section's "..." show when the card or section is pointed at or has
   the keyboard focus, and always where nothing can hover (``@media (hover:

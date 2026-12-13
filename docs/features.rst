@@ -421,7 +421,23 @@ pictures, a group for each section with its name, colour and time. Press a
 picture to move the script to that shot; the shot you are on is outlined. Pull
 the grip up for the full cards. The filmstrip redraws as you type. It replaced
 the timeline band and its zoom buttons. A phone has no room for the row and
-folds the storyboard to its bar.
+folds the storyboard to its bar, upright or on its side. On a touch screen
+the "..." menus on shot cards and sections are full size buttons.
+
+For a long script, press **Outline** at the left of the status line (or
+Alt+O) to open a list of the sections and their shots beside the script. Press
+a row to jump there; the row you are on is marked and follows as you move.
+Fold a section from its arrow, and drag a section's row to move the whole
+section. With the keyboard, the arrow keys walk the list, Right and Left
+unfold and fold. The outline stays closed until you ask for it, remembers your
+choice on this device, and is left out on windows narrower than 1100 px.
+
+A thin timeline runs under the script: one coloured line for each section, as
+long as its share of the video, with a red tick where you are. Point at it and
+it grows to show each section's name and time and the total length; move away
+and it shrinks again. Press a section to jump to it. On a phone or tablet, tap
+the line to open it, tap a section to jump, or tap anywhere else to close it.
+With the keyboard, Tab to it and use the arrow keys.
 
 Script Rendering
 ~~~~~~~~~~~~~~~~
@@ -794,26 +810,57 @@ back to the estimate. Clients on a review link don't see scene names.
 Placeholder Images
 ------------------
 
-Generate grey outline placeholder images for storyboard cards, similar to the
-Final Cut Pro placeholder generator. Provides visual reference for shot
-composition before actual footage is available.
+Every shot card has a picture of what the shot will look like, before any
+footage exists. The page draws it in layers: a setting (a studio, a room, a
+workbench, a cutting mat, outdoors or a screen), then the subject (a
+presenter, people or hands), props, what is on a screen, on-screen text and a
+badge. The picture takes its section's colour, follows the light and dark
+themes and stays sharp at any size. A talking head, a screen recording,
+B-roll and a top-down shot each look different, and so does each film
+framing.
 
-Each card can carry its own placeholder settings, drawn in layers:
+The picture is composed from the shot's own lines, so cards differ without
+anyone designing them:
 
-- **Framing**: wide, medium, medium close-up, close-up, extreme close-up,
-  two shot, over the shoulder, point of view
-- **People**: 0 to 4, with a neutral, male or female figure
-- **Background**: interior, exterior, studio or none, with an optional sky
-- **Camera**: eye level, high, low or aerial angle, and a pan, tilt, dolly
-  or zoom arrow
-- **Orientation**: landscape 16:9, portrait 9:16 or square
-- **Label**: a text overlay of up to 60 characters
+- The ``!`` line sets the setting and the subject: a presenter for a talking
+  head, a screen for a screen recording, the thing itself for B-roll, a mat
+  and hands for a top-down shot.
+- ``// B-roll:`` and ``// Part:`` lines choose what is drawn: a Pico, a
+  Raspberry Pi, a breadboard, a circuit board, a servo, a motor, wires, a
+  soldering iron, a multimeter, a laptop, a phone, a 3D printer, a
+  controller, a notebook or a robot. With no cue, the shot's title and then
+  its words are read for the same names. Up to two things are drawn.
+- A plain ``! SHOT`` that names one of those things shows the thing, not a
+  person.
+- ``// On screen:`` text is drawn as a lower third. In the filmstrip, where
+  there is no other place for it, a shot's ``##`` title is drawn there too.
+- A screen recording shows its first line on the screen.
+- Two shots of a kind in a row are varied (which side the presenter sits,
+  the room, how close), and a shot always looks the same from one visit to the
+  next.
 
-Cards without their own settings use the picture for their camera
-direction. The Final Cut Pro export uses each card's own image.
+To change a shot's picture, hover over the preview in the Edit shot dialog
+and click **Edit** (or use **Edit thumbnail** in a shot card's menu). A panel
+opens beside the fields with a live preview and the picture's layers, front
+to back: the on-screen text, each prop, the subject, the setting and the
+badge. Layers the picture does not use yet (a badge, text) are listed too,
+switched off.
 
-To change a card's thumbnail, hover over the preview in the card details
-dialog and click **Edit** (or use the picture button on a shot card). A panel
-slides out with the controls above and a live preview. **Reset to shot type**
-starts again from the camera direction, and **Use camera direction** removes
-the custom thumbnail. Esc closes the panel before the dialog.
+- The **eye** on a row shows or hides its layer.
+- Clicking a row opens it. **Swap for** changes the drawing from a picker of
+  every drawing for that layer.
+- A subject has **Framing** (wide, medium, close, very close), **Side** and
+  **People** (1 to 4). A prop has **Size** and **Side**, and **Remove this
+  prop**. Text, a label and a screen's first line are typed.
+- **Add a prop** adds another, up to three.
+
+Until you change something the picture is automatic and follows the shot as
+you edit it. After a change it stays as you set it, the preview is marked
+**Custom**, and **Reset to automatic** goes back to the script's choice. On
+a shot card, text that is the shot's title is left out of the picture, since
+the title is under it; it shows in the filmstrip and follows a rename.
+
+The Final Cut Pro export carries a grey still for each card, drawn on the
+server from the nearest of its older settings (framing, people, background,
+camera move, label). Thumbnails made before the layer list keep working and
+open as layers. Esc closes the panel before the dialog.

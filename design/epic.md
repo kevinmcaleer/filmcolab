@@ -2246,6 +2246,26 @@ as an option.
   zoom buttons, `timelineZoom`, the Timeline item in the tools menu, the
   sheet bar's timeline button, the `filmcolab.workspace` preference, the
   draggable marker and `cueAtTimelineSeconds`.
+- Back as a rail (Kev, 2026-12-13: "I miss the timeline"; he chose the thin
+  rail that grows into a slim band on hover). `#time-rail` sits in
+  `.editor-pane` after the status line. `renderTimeRail()` runs from
+  `renderFilmstrip()`: a `.time-rail-part` button per section with
+  `flex-grow` set to `getSceneDuration`, `#time-rail-playhead` placed by
+  `updateTimeRailPlayhead()` (from `setPlayheadCue`) with
+  `cueTimelineSeconds`, and the total in `#time-rail-total`. The rail is 6px
+  in the layout; `.time-rail-track` is absolute and grows to 30px on
+  `:hover` (inside `@media (hover: hover)`, after 0.12s), `:focus-within` or
+  `.is-open`. `onTimeRailClick` makes the first tap open it where
+  `(hover: none)` matches, and a press on a part calls `showFilmstripScene`.
+  A `pointerdown` outside closes it. Roving tabindex, arrow keys, Home, End,
+  Escape. No zoom, no ruler, no drag, no preference.
+- Phones and tablets (issue #380), checked with touch at 360x740, 390x844,
+  844x390, 820x1100 and 1100x820: no sideways scroll at any of them.
+  `SHEET_PHONE_MEDIA` also matches screens under 500px tall, so a phone on
+  its side folds to the bar alone, and the filmstrip rule needs
+  `(min-height: 500px)`. Under `(pointer: coarse)` the card and section
+  menu buttons are `--fc-control` (32px) and the section square has a 32px
+  hit area. Taking every control to 44px is #218, not done here.
 - Left for later: a to-scale view for rehearsed times (#170) and retention
   (#204) is decided in those issues. The Edit companion keeps its own
   timeline tab.
@@ -2291,3 +2311,120 @@ Kev chose on 2026-12-13 to fold Presenters into Lists for YouTube projects.
 - The footer drops the clock icon and the rule; `.shot-duration` is pushed to
   the end of the line.
 
+## Shot thumbnails as SVG layers (issue #376, epic #382)
+
+Kev asked on 2026-12-13 for more interesting thumbnails, layered like Final
+Cut Pro. Style: flat colour with the section's colour as the accent
+(his choice on a decision card).
+
+- `app/static/js/shot_thumbnails.js` holds the model and the art. A layer is
+  `{ slot, art, ...options }`; `THUMBNAIL_SLOTS` is the drawing order
+  (setting, subject, props, screen, text, badge) and `THUMBNAIL_ART[slot][art]`
+  returns that layer's SVG. Unknown layers are skipped, numbers are coerced
+  and text is escaped and cut to fit.
+- `thumbnailLayersForKind(kind)` gives the default layers for each kind from
+  `shot_kinds.js`. `thumbnailLayersFromConfig(config)` maps a thumbnail saved
+  with the #78/#79 editor (`placeholder_config`: framing, people, background,
+  sky, angle, move, label) onto layers, so saved thumbnails keep their
+  meaning. `figure` (male/female) and `orientation` have no layer.
+- `shotThumbnailSvg(card, { label })` is what cards, the filmstrip and both
+  previews in the Edit shot dialog draw. Nothing on the project page fetches
+  `/api/placeholders/image` any more.
+- Colours are classes (`.shot-thumb .th-*` in `theme.css`) mixed with
+  `color-mix` from tokens and `--scene`. The parts that must not flip with
+  the theme use the two constant tokens, `prompter-bg` and `on-scene`. No new
+  tokens.
+- The server keeps both Pillow generators unchanged: the Final Cut Pro export
+  and `/api/placeholders/image` still draw grey stills from the same
+  `placeholder_config`. Stored data is unchanged; a stored layer list comes
+  with the layer editor (#378). Composing layers from the script's own lines
+  is #377 and the prop art library is #379.
+
+## Thumbnails composed from the script (issue #377, epic #382)
+
+- `composeThumbnailLayers(card)` in `shot_thumbnails.js` replaces the plain
+  per-kind default for cards without a saved `placeholder_config` (a saved
+  one still wins).
+- `thumbnailShotFacts` reads a shot's lines: `// On screen:`, `// B-roll:`,
+  `// Part:` and what is said. `thumbnailPropsIn` finds whole words from
+  `THUMBNAIL_PROP_WORDS` (notebook, robot, wires, servo, controller, board).
+  Cue lines are read first, then the typed title with the spoken lines. At
+  most two props.
+- Kind rules: screen recording puts the first spoken line in the window; top
+  down puts props on the mat under the hands; B-roll, and a shot of no kind
+  that names a prop, is the prop on a bench or desk with nobody in shot; a
+  talking head gets one small prop beside the presenter unless there is
+  on-screen text; film framings are left alone.
+- Text: the on-screen cue, else a typed title (not the `!` line repeated), as
+  a lower third. Cards pass `title: false`, since a card shows its title once,
+  underneath; the filmstrip draws it.
+- The card id is the seed: presenter side, studio or bench, scale, hand
+  positions. Neighbouring ids never give the same talking head.
+- The examples live in `tests/fixtures/shot_thumbnails.json`. Only the
+  browser composes; the server's stills are unchanged.
+- Not done: props from the breakdown (#356 to #358), which is not built. The
+  six props here were ported from the agreed mockup; the full library is #379.
+
+## Starter art library (issue #379, epic #382)
+
+- Nine more props in `THUMBNAIL_ART.props`: `pico`, `pi`, `breadboard`,
+  `motor`, `soldering_iron`, `multimeter`, `laptop`, `phone`, `printer`, with
+  the `desk` setting. 35 drawings in all. Each prop is drawn around its own
+  centre and placed with `thumbnailPlaced` (`x`, `y`, `scale`).
+- `THUMBNAIL_ART_NAMES` names every drawing; `thumbnailArtList()` returns
+  each with layers that show it alone. The gallery's "Shot thumbnail art"
+  section (`#gallery-thumbnails`, `setupGalleryThumbnails`) lists them, and
+  the layer editor (#378) will use the same names.
+- `THUMBNAIL_PROP_WORDS` grew with them. "Raspberry Pi Pico" is a Pico: when
+  `pico` is found, `pi` is dropped. A motor is no longer drawn as a servo.
+- The drawings are functions returning SVG, not `<symbol>` elements as the
+  issue said: options (place, scale, text) and the section colour need the
+  markup inline.
+
+## Outline beside the script (issue #393, epic #381)
+
+Kev's idea, 2026-12-13; he agreed the mockup ("Build it as shown").
+
+- `app/static/js/script_outline.js`. `#script-outline` is absolute over the
+  left of `.editor-content`; `.outline-open` on that element sets
+  `--script-gutter-left` to at least 17.5rem so the script keeps clear. On a
+  wide window the script column does not move.
+- Closed by default. `#outline-toggle` on the status line and Alt+O call
+  `toggleScriptOutline()`; the choice is in `localStorage` under
+  `filmcolab.outline`. Under 1100px (`OUTLINE_MEDIA`, and a media rule) it is
+  not offered and a saved "open" is ignored, not cleared.
+- `renderScriptOutline()` runs from `renderFilmstrip()`, so it follows every
+  editor sync, and draws nothing while closed. `updateScriptOutlineCurrent()`
+  runs from `setPlayheadCue`: the shot's row, or its section's when folded.
+- A press calls `showFilmstripShot` / `showFilmstripScene`. Folds are kept for
+  the visit only. Roving tabindex with the tree keys.
+- Dragging a section row calls `reorderScenes(order)`, split out of
+  `handleSceneReorder`, the same request the storyboard's lanes send.
+- Not built: in the Storyboard view the script pane is folded, so the outline
+  is not on show there and does not scroll the cards.
+
+## Layer editor (issue #378, epic #382)
+
+Agreed with Kev from mockups on 2026-12-13 ("Build it as shown").
+
+- The thumbnail panel in the Edit shot dialog is a layer list, front to back:
+  text, props, screen, subject, setting, badge. `thumbnailEditorLayers` adds
+  a hidden text, subject and badge when the picture has none, so each is one
+  press away. The old option controls (framing, people, background...) are
+  gone from the page; `/api/placeholders/options` and `/defaults` stay for
+  the MCP tools.
+- State in `thumbnail_editor.js`: `thumbnailLayers` (null while automatic),
+  `thumbnailLegacy` (a thumbnail saved before layers, kept untouched until a
+  change). Opening a row is not a change. `changeThumbnailLayers` makes one.
+- Saved as `placeholder_config.layers` beside the old fields. No migration:
+  the column is JSON. `CardThumbnail` in `card_schemas.py` validates layers
+  (`ThumbnailLayer`: six slots, a name pattern for art, bounded numbers, at
+  most 12) and stores them without empty keys. The server does not know the
+  drawings, so an unknown art name is kept and draws nothing.
+- `thumbnailLegacyFields(layers)` fills the old fields from the layers, so
+  the grey Final Cut still (Pillow, unchanged) roughly follows.
+- `from_title` marks text that is the shot's title: left off the card (the
+  title is under it), drawn elsewhere with the card's current title.
+- Added to the mockup: Side for props, an icon in the swatch of text and
+  badge rows, a camera-move badge.
+- Not built: your own picture as the top layer. It waits for #329.

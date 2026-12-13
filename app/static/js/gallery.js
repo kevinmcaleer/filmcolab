@@ -12,4 +12,15 @@ function setupGallery() {
     on('gallery-undo', () => showUndoToast('Shot deleted.', { undo: () => {}, commit: () => {} }));
 }
 
+// Every piece of thumbnail art, drawn on its own and named
+function setupGalleryThumbnails() {
+    const list = document.getElementById('gallery-thumbnail-list');
+    if (!list || typeof thumbnailArtList !== 'function') return;
+    const slotNames = { setting: 'Setting', subject: 'Subject', props: 'Prop', screen: 'Screen', text: 'Text', badge: 'Badge' };
+    list.innerHTML = thumbnailArtList().map((item, index) => `<figure class="gallery-thumb scene-colour-${(index % 4) + 1}">`
+        + `<div class="gallery-thumb-picture">${thumbnailSvg(item.layers, { label: item.name })}</div>`
+        + `<figcaption><span class="gallery-thumb-name">${item.name}</span> <span class="gallery-thumb-slot">${slotNames[item.slot]}</span></figcaption></figure>`).join('');
+}
+
 document.addEventListener('DOMContentLoaded', setupGallery);
+document.addEventListener('DOMContentLoaded', setupGalleryThumbnails);

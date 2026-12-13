@@ -478,6 +478,147 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    position: relative;
+}
+
+/* Outline (issue 393): the sections and their shots as a tree, in the margin
+   to the left of the centred script. Closed until asked for, and not offered
+   under 1100px, where there is no margin and the filmstrip does the job. */
+.script-outline {
+    --outline-width: 16.5rem;
+    position: absolute;
+    inset: 0 auto 0 0;
+    /* Over the script's own layers: the caret's textarea and the line flash */
+    z-index: 3;
+    width: var(--outline-width);
+    padding: var(--fc-space-4) var(--fc-space-3) var(--fc-space-3);
+    overflow-y: auto;
+    background: var(--fc-color-rail);
+    border-right: 1px solid var(--fc-color-line);
+    font-size: var(--fc-type-small-size);
+}
+
+/* The script keeps clear of the open outline: its left gutter is never narrower */
+.editor-content.outline-open .editor-highlight-wrapper {
+    --script-gutter-left: max(var(--script-gutter), 17.5rem);
+}
+
+.script-outline-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 var(--fc-space-2) var(--fc-space-2);
+}
+
+.script-outline-title {
+    margin: 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+    font-weight: var(--fc-type-micro-strong-weight);
+}
+
+.script-outline-tree,
+.script-outline-tree ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.script-outline-empty {
+    margin: 0;
+    padding: var(--fc-space-2);
+    color: var(--fc-color-muted);
+}
+
+.outline-row {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+    width: 100%;
+    min-height: 28px;
+    padding: 0 var(--fc-space-2);
+    border: 0;
+    border-radius: var(--fc-radius-md);
+    background: transparent;
+    color: var(--fc-color-ink);
+    font-size: inherit;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.outline-row:hover {
+    background: var(--fc-color-hover);
+}
+
+.outline-row.is-current {
+    background: var(--fc-color-accent-soft);
+}
+
+.outline-section-row {
+    font-weight: var(--fc-type-ui-strong-weight);
+    cursor: grab;
+}
+
+.outline-shot {
+    padding-left: calc(var(--fc-space-8) * 2 + var(--fc-space-2));
+    color: var(--fc-color-muted);
+}
+
+.outline-shot.is-current {
+    color: var(--fc-color-ink);
+}
+
+.outline-chevron {
+    flex: none;
+    width: 14px;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+}
+
+.outline-square {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--fc-radius-sm);
+    background: var(--scene, var(--fc-color-line));
+}
+
+.outline-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.outline-time {
+    flex: none;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+    font-weight: var(--fc-type-micro-weight);
+    font-variant-numeric: tabular-nums;
+}
+
+.outline-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+    margin-right: var(--fc-space-4);
+}
+
+.outline-toggle[aria-pressed="true"] {
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-ink);
+}
+
+@media (max-width: 1099.98px) {
+    .script-outline,
+    .outline-toggle {
+        display: none;
+    }
+
+    .editor-content.outline-open .editor-highlight-wrapper {
+        --script-gutter-left: var(--script-gutter);
+    }
 }
 
 /* The script is a readable column, about 80 characters, centred on a wide
@@ -502,7 +643,7 @@
     font-family: var(--fc-font-mono);
     font-size: var(--fc-type-script-size);
     line-height: 1.6;
-    padding: 1rem var(--script-gutter);
+    padding: 1rem var(--script-gutter) 1rem var(--script-gutter-left, var(--script-gutter));
     background: transparent;
     color: transparent;
     caret-color: var(--fc-color-ink);
@@ -514,7 +655,7 @@
     inset: 0;
     width: 100%;
     height: 100%;
-    padding: 1rem var(--script-gutter);
+    padding: 1rem var(--script-gutter) 1rem var(--script-gutter-left, var(--script-gutter));
     font-size: var(--fc-type-script-size);
     line-height: 1.6;
     overflow-y: auto;
@@ -775,7 +916,8 @@
     border-radius: var(--fc-radius-md) var(--fc-radius-md) 0 0;
 }
 
-.shot-card-image img {
+.shot-card-image img,
+.shot-card-image .shot-thumb {
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -840,6 +982,26 @@
     .shot-card-menu-button,
     .scene-marker-actions {
         opacity: 1;
+    }
+}
+
+/* A finger needs more to hit (issue 380): the menus are a full control, and
+   the section's square is hit well outside its 10px */
+@media (pointer: coarse) {
+    .shot-card-menu-button,
+    .scene-marker-menu-button {
+        min-height: var(--fc-control);
+        width: var(--fc-control);
+    }
+
+    .scene-marker-line {
+        position: relative;
+    }
+
+    .scene-marker-line::before {
+        content: "";
+        position: absolute;
+        inset: -11px;
     }
 }
 
@@ -1820,6 +1982,192 @@
     }
 }
 
+/* Time rail: the timeline at rest. 6px under the script, each section as wide
+   as its share of the time, with a tick at the playhead. The track is laid
+   over the rail's top edge so that growing it moves nothing else. */
+.time-rail {
+    flex: none;
+    position: relative;
+    height: 6px;
+    background: var(--fc-color-bar);
+}
+
+.time-rail-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    align-items: stretch;
+    gap: var(--fc-space-4);
+    height: 6px;
+    padding: 0 var(--fc-space-4);
+    background: var(--fc-color-bar);
+    overflow: hidden;
+    transition: height 0.14s ease, padding 0.14s ease;
+}
+
+.time-rail-parts {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+    display: flex;
+    gap: 2px;
+}
+
+.time-rail-part {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+    padding: 0;
+    border: 0;
+    border-left: 0 solid var(--scene);
+    border-radius: var(--fc-radius-pill);
+    background: var(--scene);
+    color: transparent;
+    font-size: var(--fc-type-micro-size);
+    white-space: nowrap;
+    overflow: hidden;
+    container-type: inline-size;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+/* A short section keeps its name and drops its time: the tooltip and the
+   button's own text still carry both */
+@container (max-width: 88px) {
+    .time-rail-time {
+        display: none;
+    }
+}
+
+.time-rail-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: var(--fc-type-micro-strong-weight);
+}
+
+.time-rail-time {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.time-rail-total {
+    display: none;
+    align-self: center;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+    font-variant-numeric: tabular-nums;
+}
+
+.time-rail-playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    margin-left: -1px;
+    border-radius: var(--fc-radius-pill);
+    background: var(--fc-color-playhead);
+    pointer-events: none;
+    transition: left 0.25s linear;
+}
+
+/* Grown: a band with each section's name and time, and the total. It opens
+   for the keyboard's focus and for .is-open, which a tap sets on a touch
+   screen (storyboard_detail.js); a mouse opens it by pointing, below. */
+.time-rail:focus-within .time-rail-track,
+.time-rail.is-open .time-rail-track {
+    height: 30px;
+    padding: var(--fc-space-1) var(--fc-space-4);
+    border-top: 1px solid var(--fc-color-line);
+}
+
+.time-rail:focus-within .time-rail-part,
+.time-rail.is-open .time-rail-part {
+    padding: 0 var(--fc-space-3);
+    border-left-width: 3px;
+    border-radius: var(--fc-radius-sm);
+    background: color-mix(in srgb, var(--scene) 16%, var(--fc-color-bar));
+    color: var(--fc-color-ink);
+}
+
+.time-rail:focus-within .time-rail-time,
+.time-rail.is-open .time-rail-time {
+    color: var(--fc-color-muted);
+}
+
+.time-rail:focus-within .time-rail-total,
+.time-rail.is-open .time-rail-total {
+    display: inline;
+}
+
+.time-rail-part:focus-visible {
+    outline: 2px solid var(--fc-color-accent);
+    outline-offset: -2px;
+}
+
+/* Pointing opens it after a beat, so a mouse passing over on its way to the
+   tabs does not set it off */
+@media (hover: hover) {
+    .time-rail:hover .time-rail-track {
+        height: 30px;
+        padding: var(--fc-space-1) var(--fc-space-4);
+        border-top: 1px solid var(--fc-color-line);
+        transition-delay: 0.12s;
+    }
+
+    .time-rail:hover .time-rail-part {
+        padding: 0 var(--fc-space-3);
+        border-left-width: 3px;
+        border-radius: var(--fc-radius-sm);
+        background: color-mix(in srgb, var(--scene) 16%, var(--fc-color-bar));
+        color: var(--fc-color-ink);
+        cursor: pointer;
+        transition-delay: 0.12s;
+    }
+
+    .time-rail:hover .time-rail-part:hover {
+        background: color-mix(in srgb, var(--scene) 30%, var(--fc-color-bar));
+    }
+
+    .time-rail:hover .time-rail-time {
+        color: var(--fc-color-muted);
+    }
+
+    .time-rail:hover .time-rail-total {
+        display: inline;
+    }
+}
+
+/* A finger needs more than 6px to land on: the rail's target reaches a little
+   way up into the line above it */
+@media (hover: none) {
+    .time-rail::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: -8px;
+        bottom: 0;
+        z-index: 3;
+    }
+
+    .time-rail.is-open::before {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .time-rail-track,
+    .time-rail-part,
+    .time-rail-playhead {
+        transition: none;
+    }
+}
+
 /* Filmstrip: the folded storyboard, one row of the shots' pictures in script
    order, grouped by section (issue 372). It sits where the sheet's body would. */
 .filmstrip {
@@ -1910,7 +2258,8 @@
     overflow: hidden;
 }
 
-.filmstrip-shot img {
+.filmstrip-shot img,
+.filmstrip-shot .shot-thumb {
     display: block;
     width: 100%;
     height: 100%;
@@ -1945,9 +2294,9 @@
     padding-top: var(--fc-space-3);
 }
 
-/* Folded in the Script view, the row takes the sheet's body. A phone folds to
-   the bar alone (storyboard_sheet.js). */
-@media (min-width: 768px) {
+/* Folded in the Script view, the row takes the sheet's body. A phone, upright
+   or on its side, folds to the bar alone (storyboard_sheet.js). */
+@media (min-width: 768px) and (min-height: 500px) {
     .workspace[data-sheet="min"]:not([data-project-view="storyboard"]) .filmstrip {
         display: flex;
     }
@@ -2029,7 +2378,12 @@
     border: 1px solid var(--fc-color-line);
 }
 
-.card-thumbnail-preview img {
+.thumbnail-preview-picture {
+    height: 100%;
+}
+
+.card-thumbnail-preview img,
+.card-thumbnail-preview .shot-thumb {
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -2148,17 +2502,210 @@
     padding: 0.75rem 1rem;
 }
 
-.thumbnail-group {
-    margin-bottom: 0.75rem;
+/* The picture's layers as a list, front to back (issue 378). A row shows or
+   hides its layer with the eye and opens its options with the rest. */
+.thumbnail-layers-note {
+    margin: 0 0 var(--fc-space-4);
+    font-size: var(--fc-type-micro-size);
+    line-height: var(--fc-type-micro-line);
+    color: var(--fc-color-muted);
 }
 
-.thumbnail-group legend {
-    font-size: var(--fc-type-small-size);
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+.thumbnail-layers {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--fc-space-1);
+}
+
+.thumbnail-layer-row {
+    display: flex;
+    align-items: center;
+    border-radius: var(--fc-radius-md);
+}
+
+.thumbnail-layer.is-open > .thumbnail-layer-row {
+    background: var(--fc-color-accent-soft);
+}
+
+.thumbnail-layer-eye,
+.thumbnail-layer-open {
+    border: 0;
+    background: none;
+    color: var(--fc-color-ink);
+    border-radius: var(--fc-radius-md);
+}
+
+.thumbnail-layer-eye {
+    flex: none;
+    width: var(--fc-control);
+    height: var(--fc-control);
     color: var(--fc-color-muted);
-    margin-bottom: 0.25rem;
+}
+
+.thumbnail-layer-open {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-4);
+    padding: var(--fc-space-2) var(--fc-space-4) var(--fc-space-2) var(--fc-space-1);
+    text-align: left;
+}
+
+.thumbnail-layer-eye:hover,
+.thumbnail-layer-open:hover {
+    background: var(--fc-color-rail);
+}
+
+.thumbnail-layer-swatch {
+    flex: none;
+    width: calc(var(--fc-control) * 1.5);
+    aspect-ratio: 16 / 9;
+    border-radius: var(--fc-radius-sm);
+    overflow: hidden;
+    border: 1px solid var(--fc-color-line);
+}
+
+.thumbnail-layer-swatch:has(> .bi) {
+    display: grid;
+    place-items: center;
+    background: var(--fc-color-rail);
+}
+
+.thumbnail-layer-swatch .shot-thumb,
+.thumbnail-pick-picture .shot-thumb {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.thumbnail-layer-name {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    font-size: var(--fc-type-small-size);
+    line-height: var(--fc-type-small-line);
+}
+
+.thumbnail-layer-name b,
+.thumbnail-layer-name span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.thumbnail-layer-name b {
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.thumbnail-layer-name span,
+.thumbnail-layer-open .bi {
+    color: var(--fc-color-muted);
+}
+
+.thumbnail-layer.is-hidden .thumbnail-layer-swatch {
+    opacity: 0.45;
+}
+
+.thumbnail-layer.is-hidden .thumbnail-layer-name b {
+    color: var(--fc-color-muted);
+}
+
+.thumbnail-layer-options {
+    margin: var(--fc-space-1) 0 var(--fc-space-4) var(--fc-space-6);
+    padding: var(--fc-space-4) 0 var(--fc-space-4) var(--fc-space-5);
+    border-left: 2px solid var(--fc-color-accent);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--fc-space-4);
+}
+
+.thumbnail-layer-add {
+    padding: var(--fc-space-1) 0 var(--fc-space-2) var(--fc-control);
+}
+
+.thumbnail-choice-label {
+    display: block;
+    margin-bottom: var(--fc-space-1);
+    font-size: var(--fc-type-micro-size);
+    color: var(--fc-color-muted);
+}
+
+.thumbnail-picker {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--fc-space-3);
+}
+
+.thumbnail-pick {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fc-color-ink);
+    text-align: left;
+}
+
+.thumbnail-pick-picture {
+    display: block;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--fc-radius-sm);
+    overflow: hidden;
+    border: 1px solid var(--fc-color-line);
+}
+
+.thumbnail-pick[aria-pressed="true"] .thumbnail-pick-picture {
+    outline: 2px solid var(--fc-color-accent);
+    outline-offset: 1px;
+}
+
+.thumbnail-pick-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--fc-type-micro-size);
+    color: var(--fc-color-muted);
+}
+
+.thumbnail-pick[aria-pressed="true"] .thumbnail-pick-name {
+    color: var(--fc-color-ink);
+}
+
+.thumbnail-segments {
+    display: inline-flex;
+    max-width: 100%;
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    overflow: hidden;
+}
+
+.thumbnail-segments button {
+    border: 0;
+    background: none;
+    color: var(--fc-color-ink);
+    padding: var(--fc-space-2) var(--fc-space-4);
+    font-size: var(--fc-type-small-size);
+    white-space: nowrap;
+}
+
+.thumbnail-segments button:hover {
+    background: var(--fc-color-rail);
+}
+
+.thumbnail-segments button[aria-pressed="true"] {
+    background: var(--fc-color-accent-soft);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+@media (pointer: coarse) {
+    .thumbnail-segments button {
+        min-height: var(--fc-control);
+    }
 }
 
 /* Status Bar */

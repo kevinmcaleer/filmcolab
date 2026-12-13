@@ -61,6 +61,15 @@
     <div class="editor-pane">
         <h2 class="visually-hidden">Script</h2>
         <div class="editor-content">
+            <!-- The outline: closed until asked for, in the margin beside the script (issue 393) -->
+            <nav id="script-outline" class="script-outline" aria-label="Outline" hidden>
+                <div class="script-outline-head">
+                    <h3 class="script-outline-title">Outline</h3>
+                    <span id="script-outline-total" class="outline-time"></span>
+                </div>
+                <ul id="script-outline-tree" class="script-outline-tree" role="tree" aria-label="Sections and shots"></ul>
+                <p id="script-outline-empty" class="script-outline-empty" hidden>Sections appear here as you write them.</p>
+            </nav>
             <div class="editor-highlight-wrapper">
                 <div id="markdown-highlight" class="editor-highlight font-monospace" aria-hidden="true"></div>
                 <textarea id="markdown-editor" class="form-control font-monospace" placeholder="### Hook&#10;&#10;! TALKING HEAD&#10;&#10;Ever wanted a robot arm on your desk? Today we build one." spellcheck="false"></textarea>
@@ -69,6 +78,7 @@
         <!-- Counts, or the first warning or error from the script -->
         <div id="status-bar" class="status-bar">
             <strong class="script-fold-name">Script</strong>
+            <button type="button" id="outline-toggle" class="btn btn-light status-bar-tool outline-toggle" aria-pressed="false" aria-controls="script-outline" title="Outline (Alt+O)"><i class="bi bi-layout-sidebar"></i> Outline</button>
             <!-- Read out as it changes; the buttons after it are not part of the announcement -->
             <span class="status-bar-live" role="status" aria-live="polite">
             <span id="status-bar-text" class="status-bar-text"></span>
@@ -105,6 +115,14 @@
             <button type="button" id="status-bar-action" class="btn btn-light status-bar-action" hidden>Make scenes from headings</button>
             <!-- Storyboard view: the script is folded to this line -->
             <button type="button" class="btn btn-light script-unfold" id="script-unfold" onclick="showProjectView('script', { focus: true })">Show the script <i class="bi bi-chevron-down" aria-hidden="true"></i></button>
+        </div>
+        <!-- The timeline: a thin rail with each section to scale. It grows into a
+             labelled band when pointed at, focused or, on a touch screen, tapped. -->
+        <div class="time-rail" id="time-rail" hidden>
+            <div class="time-rail-track">
+                <div class="time-rail-parts" id="time-rail-parts" role="group" aria-label="Timeline: sections to scale"></div>
+                <span class="time-rail-total" id="time-rail-total"></span>
+            </div>
         </div>
     </div>
 
@@ -384,7 +402,7 @@
                                 <span id="thumbnail-custom-badge" class="badge text-bg-secondary ms-1 d-none">Custom</span>
                             </label>
                             <div class="card-thumbnail-preview thumbnail-editor">
-                                <img id="card-thumbnail-preview" src="/api/placeholders/image" alt="Shot preview">
+                                <div id="card-thumbnail-preview" class="thumbnail-preview-picture"></div>
                                 <button type="button" id="thumbnail-edit-btn" class="btn btn-light thumbnail-edit-btn"
                                         onclick="openThumbnailPanel()" aria-controls="thumbnail-panel" aria-expanded="false">
                                     <i class="bi bi-sliders"></i> Edit
@@ -406,12 +424,11 @@
                         <button type="button" class="btn-close" aria-label="Close thumbnail editor" onclick="closeThumbnailPanel()"></button>
                     </div>
                     <div class="thumbnail-panel-preview card-thumbnail-preview">
-                        <img id="thumbnail-panel-preview" src="/api/placeholders/image" alt="Thumbnail preview">
+                        <div id="thumbnail-panel-preview" class="thumbnail-preview-picture"></div>
                     </div>
                     <div id="thumbnail-controls" class="thumbnail-panel-body"></div>
                     <div class="thumbnail-panel-footer">
-                        <button type="button" class="btn btn-light" onclick="resetThumbnail()">Reset to shot type</button>
-                        <button type="button" class="btn btn-outline-danger" onclick="clearThumbnail()">Use camera direction</button>
+                        <button type="button" class="btn btn-light" onclick="resetThumbnail()">Reset to automatic</button>
                     </div>
                 </aside>
                 <div class="modal-footer">
@@ -517,6 +534,7 @@
 <script src="{{ url_for('static', path='/js/thumbnail_editor.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/sidebar.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/shot_kinds.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/shot_thumbnails.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_characters.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/slash_menu.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/comment_pins.js') }}?v={{ app_version }}"></script>
@@ -526,6 +544,7 @@
 <script src="{{ url_for('static', path='/js/script_headings.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_stats.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_versions.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/script_outline.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/storyboard_sheet.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/storyboard_detail.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/published_videos.js') }}?v={{ app_version }}"></script>

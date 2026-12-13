@@ -28,7 +28,8 @@ const SHEET_FILMSTRIP_PX = 100;
 // Narrow windows fold the sheet for typing
 const SHEET_NARROW_MEDIA = '(max-width: 992px)';
 // Phones fold the sheet to its bar alone
-const SHEET_PHONE_MEDIA = '(max-width: 767.98px)';
+// A phone, upright or on its side: too narrow or too short for the filmstrip
+const SHEET_PHONE_MEDIA = '(max-width: 767.98px), (max-height: 499.98px)';
 
 // The three stops for a column `columnPx` tall. `min` is a pixel height, so its
 // percentage depends on the column: about 7% on a phone upright, 16% on its side.
