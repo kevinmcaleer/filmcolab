@@ -238,6 +238,16 @@ describe('scene and card styles', () => {
         assert.match(rule('.filmstrip-group'), /var\(--scene\)/);
     });
 
+    test('every shot card is the same height: two lines of description and a one-line footer', () => {
+        // A fixed height, not a least one: text that just fits two lines must not push the card taller
+        assert.match(rule('.shot-card-content'), /[^-]height:\s*2\.8em/);
+        assert.doesNotMatch(rule('.shot-card-content'), /min-height/);
+        assert.match(rule('.shot-card-content'), /-webkit-line-clamp:\s*2/);
+        assert.match(css, /\.shot-card-content > \*\s*\{[^}]*margin-bottom:\s*0/);
+        assert.match(rule('.shot-card-meta'), /min-height/);
+        assert.match(rule('.shot-card-title'), /white-space:\s*nowrap/);
+    });
+
     test('the menus show on hover and focus, and always where nothing can hover', () => {
         assert.match(rule('.shot-card-menu-button'), /opacity:\s*0/) ;
         assert.match(css, /\.shot-card:hover \.shot-card-menu-button,\s*\.shot-card:focus-within \.shot-card-menu-button,[^{]*\{\s*opacity:\s*1/);

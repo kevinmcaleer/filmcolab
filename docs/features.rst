@@ -201,6 +201,24 @@ Parts list`` are one-line cues: they stay with the shot, show on the shoot list
 and in the clip's note in Final Cut, and are left out of the teleprompter and
 the timing like other ``//`` lines.
 
+Your own picture on a shot
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A shot can show a real picture in place of the drawing: a screenshot of the
+code, a photo of the bench, a render or a sketch. Three ways to add one:
+
+* **Paste**: copy a screenshot, point at a shot card (or click it) and paste.
+* **Drop**: drag a picture file onto a shot card.
+* **Choose**: in **Edit thumbnail**, press **Use your own picture**. On a
+  phone this offers the camera. A picture pasted while the shot's editor is
+  open goes on that shot when you save.
+
+JPEG, PNG, WebP and GIF pictures up to 15 MB are taken. They are turned the
+right way up and made smaller (1920 pixels on the long edge) before they are
+kept. **Remove picture** or **Reset to automatic** brings the drawing back.
+Everyone who can see the project sees the picture; only editors can change it.
+The picture is also the still for that shot in the Final Cut export.
+
 Characters from the script
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -536,7 +554,11 @@ beside Final Cut Pro or an iPad on the desk.
   FilmColab even when it has scene cards. Inside Final Cut Pro the button
   reads **Drag N notes to Final Cut** and the panel shows a tile: drag it to
   the start of the edit (or connect it above) and the notes become to-do
-  markers in the timeline index. On the
+  markers in the timeline index.
+  Inside Final Cut Pro, an ``// On screen:`` line in the **Script** tab has a
+  grip: click it (or select any text in the script) and the panel shows a
+  tile that drags that text onto the timeline as a Basic Title lasting the
+  shot. On the
   project page these comments show their time and shot instead of a passage.
 - It updates live as the project changes, comments included. Apart from
   notes, shot status and comments it edits nothing, so it suits viewers too.
@@ -620,7 +642,16 @@ Full-featured teleprompter mode for reading dialogue during filming:
 - Mirror mode for teleprompter hardware, set per device: a phone paired by QR
   code opens mirrored while the laptop stays unmirrored. **Mirror** flips the
   current device and **Mirror phones** flips the paired phones
-- Adjustable scroll speed (0.2× to 4.0× the usual pace) and font size (24-120px)
+- Speed in words a minute (60 to 300), starting at your own reading speed
+  from your profile, and font size (24-120px). A bigger or smaller text keeps
+  the words a minute. The bar shows the time read and the time left at that
+  speed, on the paired phone's controls too
+- For one presenter: when only one person has ``@`` lines (or none do), the
+  speaker's name is left out before each paragraph, headings are small, the
+  section being read sits small in the bottom corner, and directions (action
+  lines and asides such as ``(smiles)``) show as small dimmed cues. **Speaker
+  names** and **Directions** in the **...** menu switch either for every
+  device in the room, and are remembered for you in that browser
 - Keys are named in each button's tooltip and listed under **?**
 - Shot selection and navigation
 - Remote control sync via WebSocket for multi-device control
@@ -642,7 +673,8 @@ Full-featured teleprompter mode for reading dialogue during filming:
 - The playhead (the outlined picture in the filmstrip, a highlighted row in
   the markdown editor and the current shot in the storyboard) works with or without the
   teleprompter open
-- Click a line in the markdown editor, or a picture in the filmstrip, to move
+- Click a line in the markdown editor, a shot card, or a picture in the
+  filmstrip (the script scrolls to that shot's own line), to move
   the playhead and any open teleprompter to that line, which lands on the
   reading guide of every teleprompter
 - A teleprompter opened after a line was picked shows the same shot and line
@@ -864,3 +896,47 @@ The Final Cut Pro export carries a grey still for each card, drawn on the
 server from the nearest of its older settings (framing, people, background,
 camera move, label). Thumbnails made before the layer list keep working and
 open as layers. Esc closes the panel before the dialog.
+
+Install FilmColab as an app
+---------------------------
+
+FilmColab is a Progressive Web App, so it can be installed and opens in its
+own window on the project list, with the clapper F as its icon.
+
+- **Chrome or Edge on a Mac or PC:** the install button in the address bar,
+  or **Install app** in the account menu (it shows only when the browser
+  offers to install).
+- **Safari on a Mac:** File > Add to Dock.
+- **iPhone and iPad:** Share > Add to Home Screen, in Safari (and, from
+  iOS 16.4, in other browsers' share menus).
+- **Android:** the browser menu's **Install app**, or **Install app** in the
+  account menu.
+
+.. image:: _static/install-app/install-menu.png
+   :alt: The account menu with Install app above Log out
+   :width: 640
+
+The installed app is the same site: it needs a connection, signs in the same
+way and gets every update as soon as it is deployed. The service worker
+(``app/static/js/sw.js``, served at ``/sw.js``) keeps only the app shell:
+
+- Versioned static files (``/static/...?v=``) and the pinned Bootstrap files
+  from jsDelivr are kept after their first load, so the app opens quickly.
+- Pages, ``/api`` requests, uploads, video and websockets always go to the
+  network, so live collaboration, saves and logins work as in a browser tab.
+- With no connection a page shows **You're offline** (``/offline``), which
+  reloads itself when the connection comes back.
+
+.. image:: _static/install-app/offline-phone.png
+   :alt: The offline page on a phone in the dark theme
+   :width: 240
+
+``pwa.js`` registers the worker as ``/sw.js?v=<app_version>``. The version
+changes with every deploy that touches a static file, which installs a new
+worker and deletes the old cache. ``/manifest.webmanifest`` is
+``app/static/manifest.webmanifest``; its icons are ``icon-192.png``,
+``icon-512.png`` and ``icon-maskable-512.png`` (the mark on a full purple
+square for Android's shaped icons), drawn from ``logo.svg``.
+
+The phone teleprompter display and the Final Cut Pro panel are unchanged and
+still open from their own links.

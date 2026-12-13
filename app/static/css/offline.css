@@ -1,0 +1,42 @@
+/* The page the installed app shows when there is no connection (templates/offline.html) */
+body.offline-page {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: var(--fc-space-8);
+    background: var(--fc-color-rail);
+    color: var(--fc-color-ink);
+    font-family: var(--fc-font-sans);
+}
+
+.offline-card {
+    max-width: 360px;
+    text-align: center;
+}
+
+.offline-card h1 {
+    font-size: var(--fc-type-page-title-size);
+    margin: var(--fc-space-8) 0 var(--fc-space-4);
+}
+
+.offline-card p {
+    color: var(--fc-color-muted);
+    margin: 0 0 var(--fc-space-8);
+}
+
+.offline-retry {
+    font: inherit;
+    padding: var(--fc-space-4) var(--fc-space-8);
+    border: 0;
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-accent);
+    color: var(--fc-color-on-accent);
+    cursor: pointer;
+}
+
+.offline-card,
+.offline-retry {
+    font-size: var(--fc-type-page-body-size);
+}

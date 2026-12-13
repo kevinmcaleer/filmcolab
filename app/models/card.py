@@ -34,6 +34,12 @@ class Card(Base):
     # Shots only: planned, filmed or edited (issue #199), and a note from the shoot (the good take...)
     shot_status = Column(String(10), nullable=False, default="planned", server_default="planned")
     shoot_note = Column(Text)
+    # Your own picture in place of the drawn thumbnail (issue #329): where it is
+    # kept in the media storage, its size in bytes (for storage per plan) and pixels
+    picture_key = Column(String(255))
+    picture_bytes = Column(Integer)
+    picture_width = Column(Integer)
+    picture_height = Column(Integer)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
