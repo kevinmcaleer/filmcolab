@@ -38,17 +38,19 @@ public struct Shot: Decodable, Identifiable, Hashable {
     public let dialogue: String?
     public let markdownContent: String?
     public let shotStatus: String?
+    public let cardType: String?
 
     enum CodingKeys: String, CodingKey {
         case id, title, position, duration, dialogue
         case cameraDirection = "camera_direction"
         case markdownContent = "markdown_content"
         case shotStatus = "shot_status"
+        case cardType = "card_type"
     }
 
     public init(id: Int, title: String, position: Int = 0, duration: Int? = nil,
                 cameraDirection: String? = nil, dialogue: String? = nil,
-                markdownContent: String? = nil, shotStatus: String? = nil) {
+                markdownContent: String? = nil, shotStatus: String? = nil, cardType: String? = nil) {
         self.id = id
         self.title = title
         self.position = position
@@ -57,10 +59,14 @@ public struct Shot: Decodable, Identifiable, Hashable {
         self.dialogue = dialogue
         self.markdownContent = markdownContent
         self.shotStatus = shotStatus
+        self.cardType = cardType
     }
 
+    /// Note cards sit among the shots but take no time, as on the companion page.
+    public var takesTime: Bool { cardType != "note" }
+
     /// How long the shot runs, in seconds.
-    public var seconds: Int { duration ?? defaultShotSeconds }
+    public var seconds: Int { takesTime ? (duration ?? defaultShotSeconds) : 0 }
 
     /// The words to show under the shot: its dialogue, else its markdown.
     public var script: String? {
@@ -98,12 +104,15 @@ public struct StoryboardOutline: Decodable, Hashable {
 
     public var totalSeconds: Int { scenes.reduce(0) { $0 + $1.seconds } }
 
+    /// The shots that take time, in order.
+    public var timedShots: [Shot] { scenes.flatMap(\.shots).filter(\.takesTime) }
+
     /// Where each shot starts, in seconds from the start of the storyboard.
     /// The playhead mapping (issue #151) reads this.
     public var shotStarts: [Int: Int] {
         var starts: [Int: Int] = [:]
         var offset = 0
-        for shot in scenes.flatMap(\.shots) {
+        for shot in timedShots {
             starts[shot.id] = offset
             offset += shot.seconds
         }

@@ -15,6 +15,19 @@ position, camera direction and script. Epic #153, issues #148 to #151.
   clicking a shot or scene moves the playhead to its start. Offsets come from
   the export, so the match drifts if clips are retimed in Final Cut. The panel
   says when it can't follow.
+- **Script tab** (#339): the edit companion page's script, notes, timeline and
+  comments, hosted in a web view. While following the playhead, Final Cut's
+  playhead picks the shot in it and clicking a shot or typing a time there
+  moves Final Cut's playhead (times are converted between the export's
+  offsets and the companion's shot timeline by `PlayheadMapper`).
+- **Teleprompter tab** (#340, #341): the teleprompter page in controller mode,
+  in the same remote-control room as a paired phone, and **Pair a phone**,
+  which shows a QR code (drawn with Core Image) the phone scans to become the
+  mirrored display.
+
+Hosted pages sign in with the panel's API token from `#token=` in their
+address. It stays in memory in the page (`app.js`, #338) and never reaches the
+server in the URL.
 
 It is a small Mac app (`FilmColab`) that carries the extension
 (`FilmColabExtension.appex`). Final Cut finds the extension once the app is in
@@ -117,6 +130,10 @@ Every request sends `Authorization: Bearer fc_…`. It uses existing endpoints:
   FCPXML document, for dragging the whole project
 - `GET /api/export/storyboards/{id}/fcpxml/timeline`: where each card starts
   in the full export, for following the playhead
+- `POST /api/storyboards/{id}/teleprompter/pairing`: a phone pairing code and
+  its display URL
+- the pages `/storyboards/{id}/companion` and `/storyboards/{id}/teleprompter`,
+  in web views
 
 Drags offer `com.apple.finalcutpro.xml.v1-11` and the generic
 `com.apple.finalcutpro.xml` pasteboard types and fetch the FCPXML only when

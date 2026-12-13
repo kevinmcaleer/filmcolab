@@ -211,3 +211,79 @@ final class ExportClientTests: XCTestCase {
         }
     }
 }
+
+final class PlayheadMapperTests: XCTestCase {
+    // Companion clock: Wide 0-5, Close 5-8 (3s default), Hands 8-16; the note takes no time.
+    let outline = StoryboardOutline(scenes: [
+        StoryboardScene(id: 1, title: "Intro", shots: [Shot(id: 10, title: "Wide", duration: 5),
+                                                      Shot(id: 11, title: "Close"),
+                                                      Shot(id: 12, title: "Note", cardType: "note")]),
+        StoryboardScene(id: 2, title: "Build", shots: [Shot(id: 20, title: "Hands", duration: 8)])
+    ])
+    // Export clock: scene cards take 5s and shots without a length 5s.
+    let map = TimelineMap(projectName: "Robot", cards: [
+        .init(cardID: 1, cardType: "scene", start: 0, duration: 5),
+        .init(cardID: 10, start: 5, duration: 5),
+        .init(cardID: 11, start: 10, duration: 5),
+        .init(cardID: 2, cardType: "scene", start: 15, duration: 5),
+        .init(cardID: 20, start: 20, duration: 8)
+    ])
+
+    var mapper: PlayheadMapper { PlayheadMapper(outline: outline, map: map) }
+
+    func testNotesTakeNoTime() {
+        XCTAssertEqual(outline.shotStarts[20], 8)
+        XCTAssertNil(outline.shotStarts[12])
+        XCTAssertEqual(outline.totalSeconds, 16)
+    }
+
+    func testExportToCompanion() {
+        XCTAssertEqual(mapper.companionSeconds(fromExport: 2), 0)        // scene card: its first shot
+        XCTAssertEqual(mapper.companionSeconds(fromExport: 6.5), 1.5)    // into Wide
+        XCTAssertEqual(mapper.companionSeconds(fromExport: 14), 8)       // Close is 3s here, clamped
+        XCTAssertEqual(mapper.companionSeconds(fromExport: 17), 8)       // scene Build: Hands
+        XCTAssertEqual(mapper.companionSeconds(fromExport: 22), 10)
+        XCTAssertNil(mapper.companionSeconds(fromExport: 40))
+    }
+
+    func testCompanionToExport() {
+        XCTAssertEqual(mapper.exportSeconds(fromCompanion: 0), 5)
+        XCTAssertEqual(mapper.exportSeconds(fromCompanion: 6), 11)
+        XCTAssertEqual(mapper.exportSeconds(fromCompanion: 9), 21)
+        XCTAssertEqual(mapper.exportSeconds(fromCompanion: -2), 5)
+        XCTAssertEqual(mapper.exportSeconds(fromCompanion: 100), 28)
+    }
+}
+
+final class PairingTests: XCTestCase {
+    func testDecodesAndParsesExpiry() async throws {
+        let stub = StubTransport()
+        stub.responses["/api/storyboards/7/teleprompter/pairing"] = (200, """
+        {"code":"abc","url":"/storyboards/7/teleprompter?mode=display&mirror=1&pair=abc",
+         "absolute_url":"https://filmcolab.test/storyboards/7/teleprompter?mode=display&mirror=1&pair=abc",
+         "qr_svg":"<svg/>","expires_at":"2026-12-13T10:15:00.123456"}
+        """)
+        let client = FilmColabClient(baseURL: URL(string: "https://filmcolab.test")!, token: "fc_x", transport: stub)
+        let pairing = try await client.pairing(for: 7)
+        XCTAssertEqual(stub.requests.first?.httpMethod, "POST")
+        XCTAssertEqual(pairing.code, "abc")
+        XCTAssertTrue(pairing.absoluteURL.hasSuffix("pair=abc"))
+        let expires = try XCTUnwrap(pairing.expiresAt)
+        XCTAssertEqual(expires.timeIntervalSince1970, 1_797_156_900.123, accuracy: 0.01)
+        XCTAssertTrue(pairing.isExpired(at: expires.addingTimeInterval(1)))
+        XCTAssertFalse(pairing.isExpired(at: expires.addingTimeInterval(-60)))
+    }
+
+    func testZonedExpiry() {
+        XCTAssertNotNil(Pairing(code: "a", absoluteURL: "", expiresAtText: "2026-12-13T10:15:00+00:00").expiresAt)
+        XCTAssertNotNil(Pairing(code: "a", absoluteURL: "", expiresAtText: "2026-12-13T10:15:00Z").expiresAt)
+        XCTAssertNil(Pairing(code: "a", absoluteURL: "", expiresAtText: "soon").expiresAt)
+    }
+
+    func testHostedPageURLCarriesTheTokenInTheFragment() {
+        let client = FilmColabClient(baseURL: URL(string: "https://filmcolab.test")!, token: "fc_secret",
+                                     transport: StubTransport())
+        let url = client.hostedPageURL("storyboards/7/companion")
+        XCTAssertEqual(url.absoluteString, "https://filmcolab.test/storyboards/7/companion#token=fc_secret")
+    }
+}

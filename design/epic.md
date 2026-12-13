@@ -383,6 +383,12 @@ Dragging (#150) uses `GET /api/export/storyboards/{id}/fcpxml/cards/{card_id}`
 playhead (#151) uses `.../fcpxml/timeline`, the full export's own offsets, and
 only when the open Final Cut project has the storyboard's name.
 
+The panel's project view has tabs: Shots, Script and Teleprompter (epic #337).
+Script and Teleprompter host the companion and teleprompter pages in a
+`WKWebView`, signed in with the panel's API token passed as `#token=fc_…`;
+`app.js` keeps a token passed this way in memory only. Pair a phone draws the
+pairing QR code natively from the pairing endpoint's `absolute_url`.
+
 ## JSON Export
 
 MarkdownFilm also supports JSON export for backup or integration with other tools.
