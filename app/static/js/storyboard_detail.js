@@ -4642,9 +4642,21 @@ function deleteComment(commentId) {
     });
 }
 
+// A quick note put in the script (issue #456): show the script with it
+document.addEventListener('filmcolab:script-changed', () => updateMarkdownFromCards({ force: true }));
 // Slides for Keynote in the tools menu (issue 448): the download code is only
 // fetched when asked for, so the project page loads no more than before
 const SLIDES_SCRIPT_VERSION = new URLSearchParams((document.currentScript?.src || '').split('?')[1] || '').get('v') || '';
+
+// Download as notes (issue #462): fetched only when asked for, like the slides
+function downloadNotesFolder() {
+    if (typeof downloadProjectNotes === 'function') return downloadProjectNotes();
+    const script = document.createElement('script');
+    script.src = `/static/js/project_download.js${SLIDES_SCRIPT_VERSION ? `?v=${SLIDES_SCRIPT_VERSION}` : ''}`;
+    script.onload = () => downloadProjectNotes();
+    script.onerror = () => showFlashMessage('Couldn\'t download the notes. Check your connection and try again.', 'danger');
+    document.body.appendChild(script);
+}
 
 function downloadProjectSlides() {
     if (typeof downloadSlidesKeynote === 'function') return downloadSlidesKeynote(storyboardId);

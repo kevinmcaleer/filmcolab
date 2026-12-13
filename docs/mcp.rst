@@ -319,6 +319,30 @@ The same thing is ``POST /api/import/obsidian`` with ``what`` (ideas or
 production), ``files`` (each ``{path, text}`` for a note or ``{path, data}``
 with base64 for a picture), ``on_existing`` and ``dry_run``.
 
+The Build stage
+~~~~~~~~~~~~~~~
+
+Build videos get a **Build** stage between Storyboard and Rehearse (issue
+#460); any other project can turn it on, or a build video off, under Edit
+project. Its page lists the build steps (electronics, print, code, wire up,
+test, editable in the workflow steps like any other), what the video needs
+set against what would be nice to have, the parts and links from the script,
+and the Build log. ``set_stage`` accepts ``build``.
+
+Quick notes while you build and film
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The pencil button beside the stages, on every page of a project and on the
+phone shoot list, takes a quick note (issue #456): type it, press Enter. It
+goes to the project's Script notes or Build log document, so the pipeline's
+agents read it there with ``read_document``. With no signal the note waits
+on the phone and is sent when the connection comes back. The note box's code
+is fetched the first time the pencil is pressed, to keep project pages light,
+so open it once with a connection before heading somewhere without one. Each note can then
+go into the script as a to-do (``[TODO ...]``) in a section or a
+``// Note:`` on a shot, or be ticked as done; script notes not yet dealt with
+are counted beside Script in the stage bar.
+
 Planning on the calendar
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -357,6 +381,16 @@ A sample prompt that drafts a deck from the approved script:
    point in its notes. Then, for each slide, tell me which shot it goes with
    and the line to add there, such as "// Slide: What you need". Finally call
    export_keynote and give me the slides_page link.
+
+Taking a project back out
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Download as notes** in a project's menu (issue #462) gives a zip with one
+folder in the vault's shape: ``00 Creative Direction``, ``01 Script``, each
+document under its number, notes by their titles and the pictures they
+show in ``attachments``, each file with front matter (tags, series, topics,
+date). Drop the folder into the vault to keep it as an archive; importing
+it again gives back an equal project.
 
 Learning from published videos
 ------------------------------

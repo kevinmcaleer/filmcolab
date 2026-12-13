@@ -55,6 +55,9 @@ class Storyboard(Base):
     stage_dues = Column(JSON, nullable=True)          # {"script": "2026-12-01", ...}
     embargo_until = Column(DateTime(timezone=True), nullable=True)
     embargo_note = Column(Text, nullable=True)
+    # An optional Build stage between Storyboard and Rehearse (issue #460):
+    # NULL follows the format (on for build videos), true or false is the project's choice
+    build_stage = Column(Boolean, nullable=True)
     # Where the video is in the workflow: ProjectStage in app/api/storyboard_schemas.py
     stage = Column(String(20), nullable=False, default="script", server_default="script", index=True)
     # The script exactly as typed: the source of truth for scenes and shots (#295).
@@ -82,6 +85,12 @@ class Storyboard(Base):
         """The colour of the series the project is filed in, if it is in one (issue #480)."""
         series = self.folder.series_folder if self.folder else None
         return series.colour if series else None
+
+    @property
+    def has_build_stage(self) -> bool:
+        """The project's choice, else on for build videos (issue #460)."""
+        from app.services.build_stage import has_build_stage
+        return has_build_stage(self)
 
     @property
     def words_per_minute(self) -> int:
@@ -122,8 +131,14 @@ class Storyboard(Base):
     impact_scores = relationship("ImpactScore", back_populates="storyboard", cascade="all, delete-orphan",
                                  order_by="ImpactScore.created_at.desc(), ImpactScore.id.desc()")
     # A sponsor's or client's required mentions (issue #458)
+    # Needed for the video against nice to have, on the Build page (issue #460)
+    build_items = relationship("BuildItem", back_populates="storyboard", cascade="all, delete-orphan",
+                               order_by="BuildItem.position")
     publish_requirements = relationship("PublishRequirement", back_populates="storyboard",
                                         cascade="all, delete-orphan", order_by="PublishRequirement.id")
+    # Notes jotted while building or filming (issue #456)
+    quick_notes = relationship("QuickNote", back_populates="storyboard", cascade="all, delete-orphan",
+                               order_by="QuickNote.id")
     user_states = relationship("ProjectUserState", back_populates="storyboard", cascade="all, delete-orphan")
     workflow_steps = relationship("ProjectStep", back_populates="storyboard", cascade="all, delete-orphan",
                                   order_by="ProjectStep.position")
