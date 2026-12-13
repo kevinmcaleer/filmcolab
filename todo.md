@@ -14,6 +14,7 @@
 - [Epic #212: Run the whole YouTube workflow in FilmColab](https://github.com/kevinmcaleer/filmcolab/issues/212) - Epic
 - [Epic #252: Client video review links](https://github.com/kevinmcaleer/filmcolab/issues/252) - Epic
 - [Epic #303: The script markdown is the source of truth](https://github.com/kevinmcaleer/filmcolab/issues/303) - Epic
+- [Epic #444: Make Edit a real stage, with the cut at its centre](https://github.com/kevinmcaleer/filmcolab/issues/444) - Epic
 - [x] Installable app (PWA): manifest, icons, app-shell service worker, offline page, Install app menu item
 
 ---
@@ -221,3 +222,10 @@
 - [ ] #483 Find as you type, and keys
 - [ ] #476 Quick switcher
 - [ ] #477 Speed check in CI
+
+## Epic #444: Make Edit a real stage, with the cut at its centre
+- [x] #432 Edit stage page: Final Cut hand-off and cuts in one place
+- [ ] #437 Tick Edit steps on their own
+- [ ] #433 Cuts for working alone
+- [ ] #436 Edit checklist
+- [ ] #434, #435, #438, #439, #440, #441, #442, #443

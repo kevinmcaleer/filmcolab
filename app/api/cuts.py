@@ -17,11 +17,12 @@ from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, RedirectResponse
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.cut_schemas import ALLOWED_VIDEO_EXTENSIONS, CutCreate, CutResponse, CutUpdate
 from app.api.dependencies import get_current_user
-from app.models import Cut, CutStatus, User, get_db
+from app.models import Cut, CutStatus, User, VideoNote, get_db
 from app.services import cut_processing
 from app.services.media_storage import get_storage
 from app.services.media_tokens import create_media_token, media_token_opens
@@ -80,6 +81,16 @@ async def find_cut(cut_id: int, user: User, db: Session, require_editor: bool = 
     return cut
 
 
+def open_note_counts(cut_ids: List[int], db: Session) -> dict:
+    """How many open notes (threads not yet done or set aside) each cut has (issue #432)."""
+    if not cut_ids:
+        return {}
+    rows = db.query(VideoNote.cut_id, func.count(VideoNote.id)).filter(
+        VideoNote.cut_id.in_(cut_ids), VideoNote.parent_id.is_(None), VideoNote.resolution.is_(None),
+    ).group_by(VideoNote.cut_id).all()
+    return dict(rows)
+
+
 def default_title(filename: str) -> str:
     return Path(filename).stem.replace("_", " ").strip() or "Untitled cut"
 
@@ -129,11 +140,15 @@ async def list_cuts(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """The project's cuts, newest first."""
+    """The project's cuts, newest first, each with how many open notes it has."""
     from app.api.storyboards import get_user_storyboard
     await get_user_storyboard(storyboard_id, current_user, db)
     cuts = db.query(Cut).filter(Cut.storyboard_id == storyboard_id).order_by(Cut.created_at.desc(), Cut.id.desc()).all()
-    return [cut_response(cut) for cut in cuts]
+    counts = open_note_counts([cut.id for cut in cuts], db)
+    responses = [cut_response(cut) for cut in cuts]
+    for response in responses:
+        response.open_notes = counts.get(response.id, 0)
+    return responses
 
 
 @router.get("/cuts/{cut_id}", response_model=CutResponse)

@@ -1,4 +1,4 @@
-// A project's cuts: upload a video in chunks and watch it get processed (issue #236).
+// A project's cuts on the Edit page: upload a video in chunks and watch it get processed (issues #236, #432).
 
 const CUT_RETRY_LIMIT = 5;
 const CUT_POLL_MS = 3000;
@@ -38,6 +38,7 @@ function cutStatusText(cut, upload = null) {
     if (cut.fps_num) facts.push(`${+(cut.fps_num / cut.fps_den).toFixed(3)} fps`);
     if (cut.width) facts.push(`${cut.width}×${cut.height}`);
     facts.push(formatBytes(cut.size_bytes));
+    if (cut.open_notes) facts.push(countOf(cut.open_notes, 'open note'));
     return facts.join(' · ');
 }
 
@@ -169,6 +170,7 @@ function renderCuts(cuts) {
     document.getElementById('cuts-empty').hidden = cuts.length > 0;
     const list = document.getElementById('cut-list');
     list.replaceChildren(...cuts.map(cutRow));
+    if (typeof onCutsRendered === 'function') onCutsRendered(cuts);
 }
 
 function cutRow(cut) {
@@ -254,7 +256,7 @@ async function initCutsPage() {
     cutsStoryboardId = Number(document.body.dataset.storyboardId);
     const project = await apiRequest(`/api/storyboards/${cutsStoryboardId}`);
     document.getElementById('cuts-project-name').textContent = project.title;
-    document.title = `Cuts - ${project.title} - FilmColab`;
+    document.title = `Edit - ${project.title} - FilmColab`;
     cutsCanEdit = project.role === 'owner' || project.role === 'editor';
     document.getElementById('cut-upload-button').hidden = !cutsCanEdit;
     document.getElementById('cut-file').addEventListener('change', onCutFileChosen);

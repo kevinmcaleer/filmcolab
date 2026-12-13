@@ -18,7 +18,7 @@ function defaultSteps(done = []) {
     }));
 }
 
-const PAGES = { 'shoot.html': 'shoot', 'cuts.html': 'cuts' };
+const PAGES = { 'shoot.html': 'shoot', 'edit.html': 'edit' };
 
 async function loadBar({ template = 'shoot.html', done = [], shots = [0, 6], steps = null, refuse = false } = {}) {
     const window = await loadPage({
@@ -51,7 +51,7 @@ describe('stage bar (issue 331)', () => {
         assert.equal(stage(doc, 'script').getAttribute('href'), '/storyboards/7#script');
         assert.equal(stage(doc, 'rehearse').getAttribute('href'), '/storyboards/7/teleprompter');
         assert.equal(stage(doc, 'shoot').getAttribute('href'), '/storyboards/7/shoot');
-        assert.equal(stage(doc, 'edit').getAttribute('href'), '/storyboards/7/companion');
+        assert.equal(stage(doc, 'edit').getAttribute('href'), '/storyboards/7/edit');
         assert.equal(stage(doc, 'publish').getAttribute('href'), '/storyboards/7#videos');
         assert.equal(stage(doc, 'learn').getAttribute('href'), '/storyboards/7#stats');
         assert.equal(doc.getElementById('stage-bar').hidden, false);
@@ -89,7 +89,7 @@ describe('stage bar (issue 331)', () => {
         const later = ['finish_script', 'check_shots', 'read_through', 'film'];
         let { doc } = await loadBar({ done: later });
         assert.equal(doc.getElementById('stage-bar-next').textContent, 'Next: Send to Final Cut Pro');
-        assert.equal(doc.getElementById('stage-bar-next').getAttribute('href'), '/storyboards/7#export-fcpxml');
+        assert.equal(doc.getElementById('stage-bar-next').getAttribute('href'), '/storyboards/7/edit');
         assert.equal(stage(doc, 'shoot').querySelector('.stage-bar-count'), null);
         ({ doc } = await loadBar({ done: [...later, 'export_fcpxml', 'edit'] }));
         assert.equal(doc.getElementById('stage-bar-next').textContent, 'Next: Link the published video');
@@ -112,7 +112,7 @@ describe('stage bar (issue 331)', () => {
     });
 
     test('a page with its own primary button gets a light next button', async () => {
-        const { doc } = await loadBar({ template: 'cuts.html' });
+        const { doc } = await loadBar({ template: 'edit.html' });
         const next = doc.getElementById('stage-bar-next');
         assert.ok(next.classList.contains('btn-light'));
         assert.ok(!next.classList.contains('btn-primary'));
@@ -140,8 +140,16 @@ describe('stage bar (issue 331)', () => {
         assert.ok(!bar.classList.contains('open'));
     });
 
+    test('the Edit page is the Edit stage (issue 432)', async () => {
+        const { doc } = await loadBar({ template: 'edit.html', done: ['finish_script'] });
+        assert.ok(stage(doc, 'edit').classList.contains('here'));
+        assert.equal(doc.getElementById('stage-bar-chip-label').textContent, 'Edit');
+    });
+
     test('on a page that is no stage the chip names the current stage', async () => {
-        const { doc } = await loadBar({ template: 'cuts.html', done: ['finish_script'] });
+        const { window, doc } = await loadBar({ template: 'shoot.html', done: ['finish_script'] });
+        doc.getElementById('stage-bar').dataset.page = 'map';
+        window.markStageBarHere();
         assert.equal(doc.querySelector('.stage-bar a.here'), null);
         assert.equal(doc.getElementById('stage-bar-chip-label').textContent, 'Storyboard');
     });

@@ -268,7 +268,7 @@ describe('the editor cut page', () => {
         window.document.querySelector('.cut-chapters').innerHTML = '';
         await window.chaptersApi(7).reset(5);
         assert.deepEqual(requests.at(-1), ['DELETE', '/api/cuts/7/chapters/5', undefined]);
-        assert.equal(window.document.getElementById('cut-back-link').getAttribute('href'), '/storyboards/3/cuts');
+        assert.equal(window.document.getElementById('cut-back-link').getAttribute('href'), '/storyboards/3/edit');
         assert.equal(window.document.getElementById('cut-facts').textContent, '25 fps · starts at 01:00:00:00');
 
         window.apiRequest = async () => ({ ...CUT, status: 'processing', storyboard_id: 3 });

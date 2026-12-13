@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Cuts - FilmColab{% endblock %}
+{% block title %}Edit - FilmColab{% endblock %}
 
 {% block body_attrs %} class="app-page" data-storyboard-id="{{ storyboard_id }}"{% endblock %}
 
@@ -11,31 +11,64 @@
 {% block stage_bar %}{% include "partials/stage_bar.html" %}{% endblock %}
 
 {% block content %}
+{# The Edit stage (issue #432): the Final Cut Pro hand-off and the cuts in one place #}
 <div class="page page-wide">
     <p class="cuts-back"><a href="/storyboards/{{ storyboard_id }}" id="cuts-project-link"><i class="bi bi-arrow-left" aria-hidden="true"></i> <span id="cuts-project-name">Project</span></a></p>
-    <div class="cuts-head">
-        <h1 class="page-title">Cuts</h1>
-        <label class="btn btn-primary editor-only" id="cut-upload-button" hidden>
-            <i class="bi bi-upload" aria-hidden="true"></i> Upload a cut
-            <input type="file" id="cut-file" class="visually-hidden" accept=".mp4,.mov,.m4v,video/mp4,video/quicktime">
-        </label>
-    </div>
-    <p class="page-body">
-        Upload an edit to send to a client for review. FilmColab makes a copy that plays in any browser,
-        so a large ProRes file is fine. If the connection drops, pick the same file again to carry on.
+    <h1 class="page-title">Edit</h1>
+
+    <!-- The one thing to do next, from the export and the cuts -->
+    <p class="edit-next" id="edit-next" role="status" hidden>
+        <i class="bi bi-arrow-right-circle" aria-hidden="true"></i>
+        <span id="edit-next-text"></span>
     </p>
 
-    <div id="cuts-loading" class="text-center my-5">
-        <div class="spinner-border text-primary" role="status">
-            <span class="visually-hidden">Loading…</span>
+    <section class="page-panel edit-section" aria-labelledby="edit-fcp-title">
+        <div class="edit-section-head">
+            <div>
+                <h2 class="page-section-title" id="edit-fcp-title">Send to Final Cut Pro</h2>
+                <p class="page-body">
+                    Download the shots as a Final Cut Pro timeline: each shot is a placeholder of the right length,
+                    with its script lines as captions. Unzip it and import the .fcpxml file.
+                </p>
+            </div>
+            <div class="edit-section-actions">
+                <button type="button" class="btn btn-light" id="edit-export-button">
+                    <i class="bi bi-download" aria-hidden="true"></i> Download for Final Cut Pro
+                </button>
+                <button type="button" class="btn btn-light" id="edit-companion-button">
+                    <i class="bi bi-layout-sidebar-inset-reverse" aria-hidden="true"></i> Open the companion
+                </button>
+            </div>
         </div>
-    </div>
+        <p class="edit-fcp-state" id="edit-fcp-state"></p>
+    </section>
 
-    <div class="page-panel cuts-empty" id="cuts-empty" hidden>
-        <p class="page-body">No cuts yet. Upload an MP4 or MOV file to get started.</p>
-    </div>
+    <section class="edit-section" aria-labelledby="edit-cuts-title">
+        <div class="cuts-head">
+            <h2 class="page-section-title" id="edit-cuts-title">Cuts</h2>
+            <label class="btn btn-light editor-only" id="cut-upload-button" hidden>
+                <i class="bi bi-upload" aria-hidden="true"></i> Upload a cut
+                <input type="file" id="cut-file" class="visually-hidden" accept=".mp4,.mov,.m4v,video/mp4,video/quicktime">
+            </label>
+        </div>
+        <p class="page-body">
+            Upload your edit to watch it with the script, leave yourself notes or send it to a client for review.
+            FilmColab makes a copy that plays in any browser, so a large ProRes file is fine.
+            If the connection drops, pick the same file again to carry on.
+        </p>
 
-    <ul class="cut-list" id="cut-list" aria-label="Cuts"></ul>
+        <div id="cuts-loading" class="text-center my-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading…</span>
+            </div>
+        </div>
+
+        <div class="page-panel cuts-empty" id="cuts-empty" hidden>
+            <p class="page-body">No cuts yet. Upload an MP4 or MOV file of your edit to get started.</p>
+        </div>
+
+        <ul class="cut-list" id="cut-list" aria-label="Cuts"></ul>
+    </section>
 </div>
 
 <!-- Share a cut with a client: review links (issue #237) -->
@@ -84,5 +117,6 @@
 
 {% block extra_js %}
 <script src="{{ url_for('static', path='/js/cuts.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/edit_stage.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/review_links.js') }}?v={{ app_version }}"></script>
 {% endblock %}

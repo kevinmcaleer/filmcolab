@@ -5,7 +5,7 @@ import hashlib
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from config.settings import settings
@@ -161,14 +161,20 @@ async def teleprompter(request: Request, storyboard_id: int):
     )
 
 
-@router.get("/storyboards/{storyboard_id}/cuts", response_class=HTMLResponse)
-async def cuts_page(request: Request, storyboard_id: int):
-    """A project's cuts: upload videos for client review (issue #236)."""
+@router.get("/storyboards/{storyboard_id}/edit", response_class=HTMLResponse)
+async def edit_page(request: Request, storyboard_id: int):
+    """The Edit stage (issue #432): send the timeline to Final Cut Pro, then upload and review cuts."""
     return templates.TemplateResponse(
         request,
-        "cuts.html",
-        {"user": None, "storyboard_id": storyboard_id, "stage_page": "cuts"}
+        "edit.html",
+        {"user": None, "storyboard_id": storyboard_id, "stage_page": "edit"}
     )
+
+
+@router.get("/storyboards/{storyboard_id}/cuts")
+async def cuts_page(storyboard_id: int):
+    """The old Cuts page (issue #236) is now part of the Edit stage."""
+    return RedirectResponse(f"/storyboards/{storyboard_id}/edit", status_code=301)
 
 
 @router.get("/review/{token}", response_class=HTMLResponse)

@@ -47,3 +47,4 @@ class CutResponse(BaseModel):
     filmstrip_url: Optional[str] = None
     uploaded_by: Optional[str] = None
     created_at: Optional[datetime] = None
+    open_notes: int = 0

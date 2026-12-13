@@ -54,7 +54,7 @@ async function downloadFinalCutMarkers(cut) {
 async function initCutReview() {
     const cutId = Number(document.body.dataset.cutId);
     const cut = await apiRequest(`/api/cuts/${cutId}`);
-    document.getElementById('cut-back-link').href = `/storyboards/${cut.storyboard_id}/cuts`;
+    document.getElementById('cut-back-link').href = `/storyboards/${cut.storyboard_id}/edit`;
     document.getElementById('review-title').textContent = cut.title;
     document.title = `${cut.title} - FilmColab`;
     if (cut.status !== 'ready') {

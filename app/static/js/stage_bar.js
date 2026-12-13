@@ -14,16 +14,17 @@ const STAGE_BAR_STAGES = [
 // Where each stage's work happens, under /storyboards/{id}
 const STAGE_BAR_PAGES = {
     script: '#script', storyboard: '#storyboard', rehearse: '/teleprompter', shoot: '/shoot',
-    edit: '/companion', publish: '#videos', learn: '#stats',
+    edit: '/edit', publish: '#videos', learn: '#stats',
 };
 
 // Pages a step can name (workflow_steps.STEP_PAGES)
 const STEP_BAR_PAGES = {
-    project: '#script', teleprompter: '/teleprompter', shoot: '/shoot', companion: '/companion', videos: '#videos',
+    project: '#script', teleprompter: '/teleprompter', shoot: '/shoot', companion: '/companion', edit: '/edit',
+    videos: '#videos',
 };
 
 // Pages with a primary button of their own: the next step is a light button there
-const PAGES_WITH_OWN_PRIMARY = ['cuts'];
+const PAGES_WITH_OWN_PRIMARY = ['edit'];
 
 let stageBarSteps = null;
 
@@ -61,9 +62,9 @@ function nextStepLabel(step, list) {
     }
 }
 
-// Where the button goes; the Final Cut Pro export runs from the project page
+// Where the button goes; the Final Cut Pro export is on the Edit page
 function nextStepHref(bar, step) {
-    if (step.key === 'export_fcpxml') return stageBarHref(bar, '#export-fcpxml');
+    if (step.key === 'export_fcpxml') return stageBarHref(bar, '/edit');
     if (step.page && STEP_BAR_PAGES[step.page]) return stageBarHref(bar, STEP_BAR_PAGES[step.page]);
     return stageBarHref(bar, STAGE_BAR_PAGES[step.stage] || '/workflow');
 }

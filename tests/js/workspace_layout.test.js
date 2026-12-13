@@ -23,9 +23,9 @@ describe('the top bar carries the project', () => {
         const tools = template.match(/{% block bar_tools %}([\s\S]*?){% endblock %}/)[1];
         assert.match(context, /id="storyboard-title"/);
         assert.match(context, /id="ws-status"/);
-        for (const id of ['teleprompter-link', 'cuts-link']) {
-            assert.match(tools, new RegExp(`id="${id}"`), id);
-        }
+        assert.match(tools, /id="teleprompter-link"/);
+        // Cuts live on the Edit stage page now (issue 432)
+        assert.doesNotMatch(tools, /id="cuts-link"/);
         // One menu: no row of tool buttons in the bar (issue 371)
         assert.equal(tools.match(/class="btn /g).length, 1);
         assert.match(tools, /shareStoryboard\(\)/);

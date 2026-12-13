@@ -145,13 +145,13 @@ videos it says there is not enough data to judge.
 Stage bar and next step
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-In the top bar of every project page (the script, the shoot list, cuts and
-the workflow map) a switch shows the video's stages in order: Script,
+In the top bar of every project page (the script, the shoot list, the Edit
+page and the workflow map) a switch shows the video's stages in order: Script,
 Storyboard, Rehearse, Shoot, Edit, Publish and Learn. The place you are is the
 pressed segment, finished stages have a tick, a dot marks the stage the next
 step is in, and each one links to the page where its work happens: the
 teleprompter for Rehearse, the shoot list for Shoot (with how many shots are
-filmed), the edit companion for Edit, published videos for Publish and the
+filmed), the Edit page for Edit, published videos for Publish and the
 video's numbers for Learn. Below 1200px the switch is one button that names
 the place you are and opens the stages as a list.
 
@@ -166,7 +166,7 @@ it through**, **Next: Film 6 shots**, **Next: Send to Final Cut Pro** or
 ones FilmColab ticks itself. The arrow beside it shows how many steps are done
 and opens the workflow map.
 
-The project's "..." menu holds every other tool: Share, Teleprompter, Cuts,
+The project's "..." menu holds every other tool: Share, Teleprompter,
 the exports, and Edit details, Archive and Delete. The
 "Live" mark shows only while someone else is in the project; "Offline" always
 shows.
@@ -773,11 +773,23 @@ Every plan can export, Final Cut Pro included, so a new account can try the
 whole script-to-edit path before paying. The Billing page says the same, and
 ``tests/test_plan_exports.py`` checks the two agree (issue #335).
 
+The Edit stage
+--------------
+
+**Edit** in the stage bar opens the Edit page (issue #432), which holds the
+whole edit in one place. **Send to Final Cut Pro** downloads the shots as a
+Final Cut Pro timeline and says when it was last sent; **Open the companion**
+opens the script, notes and comments in a narrow window beside Final Cut.
+Under it are the project's cuts. A line at the top names the one thing to do
+next: send the shots to Final Cut Pro, upload a cut once you have, or open
+the notes on the newest cut that still has some. The old ``/cuts`` address
+opens the Edit page, and a cut's page leads back to it.
+
 Review Cuts
 -----------
 
-Upload an edit to a project to send to a client for review (epic #252). Open
-**Cuts** in the project's "..." menu and choose **Upload a cut**: MP4 and MOV files
+Upload an edit to a project to watch it or send to a client for review
+(epic #252). On the Edit page choose **Upload a cut**: MP4 and MOV files
 work, ProRes included, up to 20 GB. The file goes up in 50 MB parts; if the
 connection drops, pick the same file again and the upload carries on where it
 stopped.

@@ -92,9 +92,9 @@ describe('the review page', () => {
 describe('review links on the cuts page', () => {
     async function loadCuts() {
         const window = await loadPage({
-            template: 'cuts.html',
+            template: 'edit.html',
             context: { storyboard_id: 3 },
-            url: 'http://localhost/storyboards/3/cuts',
+            url: 'http://localhost/storyboards/3/edit',
             scripts: ['app.js', 'dialogs.js', 'cuts.js', 'review_links.js'],
             setup: (w) => w.localStorage.setItem('auth_token', 'test-token'),
         });

@@ -2871,3 +2871,20 @@ cover the device-specific needs.
   "Raspberry Pi Pico".
 - Category (part, tool, software or screen) is the panel's job (#359, #362):
   it knows the shot kind each mention sits in.
+
+# Edit stage (epic #444)
+
+**Edit page (#432).** `/storyboards/{id}/edit` (`edit.html`, `edit_stage.js`
+with `cuts.js` and `review_links.js`) is the Edit stage: the stage bar's Edit
+(`STAGE_BAR_PAGES.edit`) and the next-step button for the export step go
+there. It has two parts: "Send to Final Cut Pro" (downloads
+`/api/export/storyboards/{id}/fcpxml`, opens the companion popup, and reads
+the `fcpxml_exported` step from `/steps?include_hidden=true` to say when it
+was last sent) and the cuts list. `editNextStep()` picks the line at the top:
+open notes on the newest ready cut with any, else export when nothing was
+sent and there are no cuts, else upload. The primary button is the export
+until there is an export or a cut, then the upload. `GET
+/api/storyboards/{id}/cuts` adds `open_notes` per cut (top-level notes with no
+resolution). `/storyboards/{id}/cuts` redirects (301) to the Edit page; the
+Cuts item left the project's tools menu, and a cut's page links back with
+"Edit".
