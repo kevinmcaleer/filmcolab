@@ -16,6 +16,7 @@ PAGE_URLS = [
     "/storyboards",
     "/storyboards/new",
     "/storyboards/56",
+    "/welcome",
     "/profile",
     "/billing",
     "/verify-email?token=abc",

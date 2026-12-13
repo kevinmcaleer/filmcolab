@@ -129,6 +129,63 @@ describe('Create account form', () => {
     });
 });
 
+describe('Creating an account signs you in (#320)', () => {
+    test('the token from the server is kept and the first video comes next', async () => {
+        const { window, document, submit } = await loadAuthPage('register.html',
+            () => ({ ok: true, status: 201, json: async () => ({ username: 'kev', access_token: 'new-token', token_type: 'bearer' }) }));
+        const form = document.getElementById('register-form');
+        for (const [name, value] of Object.entries({ email: 'kev@example.com', username: 'kev', password: 'long-enough', confirm_password: 'long-enough' })) {
+            form.elements[name].value = value;
+        }
+        await submit(form);
+        assert.equal(window.localStorage.getItem('auth_token'), 'new-token');
+        assert.equal(window.pathAfterRegister(''), '/welcome');
+        assert.equal(window.pathAfterRegister('?next=/invite/abc'), '/invite/abc');
+        assert.equal(window.pathAfterRegister('?next=https://evil.example'), '/welcome');
+    });
+});
+
+describe('Welcome page (#320)', () => {
+    async function loadWelcome(existing = []) {
+        const requests = [];
+        const window = await loadPage({
+            template: 'welcome.html',
+            url: 'http://localhost/welcome',
+            scripts: ['app.js'],
+            setup: (w) => w.localStorage.setItem('auth_token', 'test-token'),
+        });
+        window.showFlashMessage = () => {};
+        window.apiRequest = async (endpoint, options = {}) => {
+            requests.push([options.method || 'GET', endpoint, options.body ? JSON.parse(options.body) : null]);
+            if (options.method === 'POST') return { id: 42 };
+            return { storyboards: existing };
+        };
+        const script = window.document.createElement('script');
+        script.textContent = require('./helpers').readStaticScript('welcome.js');
+        window.document.body.appendChild(script);
+        await settle();
+        return { window, document: window.document, requests };
+    }
+
+    test('the title has focus, and an empty one is said under it', async () => {
+        const { window, document, requests } = await loadWelcome();
+        const field = document.getElementById('welcome-title');
+        assert.equal(document.activeElement, field);
+        document.getElementById('welcome-form').dispatchEvent(new window.Event('submit', { cancelable: true }));
+        await settle();
+        assert.equal(errorOf(field), 'Give the video a working title.');
+        assert.ok(!requests.some(([method]) => method === 'POST'));
+    });
+
+    test('Start writing makes the project with that title', async () => {
+        const { window, document, requests } = await loadWelcome();
+        document.getElementById('welcome-title').value = 'Build a robot arm';
+        document.getElementById('welcome-form').dispatchEvent(new window.Event('submit', { cancelable: true }));
+        await settle();
+        assert.deepEqual(requests.find(([method]) => method === 'POST'), ['POST', '/api/storyboards', { title: 'Build a robot arm' }]);
+    });
+});
+
 describe('Profile page', () => {
     test('status is words and the plan names its project limit', async () => {
         const { window, document } = await loadAccountPage('profile.html');

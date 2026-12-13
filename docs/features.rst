@@ -14,6 +14,21 @@ film productions.
 - Share with collaborators as editors or viewers (see *Sharing* below)
 - Real-time collaborative editing via WebSockets
 
+Getting started
+~~~~~~~~~~~~~~~
+
+Creating an account signs you in straight away (the register response carries
+the same token as logging in) and asks one question, "What's your next
+video about?", at ``/welcome``. **Start writing** makes the project and opens
+it with the cursor in the script. An account that already has a project skips
+the question; an invitation link (``?next=``) is followed instead.
+
+**New project** on the Projects page opens with the Title field focused, and
+Enter makes the project and opens it. When the plan has no room for another
+project the count says so quietly ("1 of 1 on the Free plan"), and the
+"You have used every project on your plan" notice with its Upgrade link shows
+when you press New project.
+
 Project chooser
 ~~~~~~~~~~~~~~~
 

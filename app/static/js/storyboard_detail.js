@@ -59,7 +59,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     loadComments();
     // The workflow map links here with #videos to open the published videos
     if (window.location.hash === '#videos' && typeof openVideosModal === 'function') openVideosModal();
+    startWritingIfNew();
 });
+
+// A project just made (?start=1, issue #320) opens with the cursor at the end
+// of its script, ready to type
+function startWritingIfNew() {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('start')) return;
+    params.delete('start');
+    const query = params.toString();
+    history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : '') + window.location.hash);
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || isViewOnlyProject(storyboard)) return;
+    editor.focus();
+    editor.setSelectionRange(editor.value.length, editor.value.length);
+}
 
 // Load storyboard details
 async function loadStoryboard() {

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models import get_db, User, Account, AccountType
 from app.api.schemas import (
-    UserCreate, UserLogin, UserResponse, UserUpdate,
+    RegisterResponse, UserCreate, UserLogin, UserResponse, UserUpdate,
     Token, AccountResponse, UserWithAccountResponse
 )
 from app.api.dependencies import get_current_user, get_current_active_user
@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
 
-@router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
 async def register(
     user_data: UserCreate,
     background_tasks: BackgroundTasks,
@@ -96,7 +96,16 @@ async def register(
         logger.info(f"Verification email queued for user {user.id}")
 
     logger.info(f"New user registered: {user.username} (ID: {user.id})")
-    return user
+    # Signed in straight away, so the next screen is their first project (issue #320)
+    return RegisterResponse(**UserResponse.model_validate(user).model_dump(), access_token=access_token_for(user))
+
+
+def access_token_for(user: User) -> str:
+    """A bearer token for the user, as logging in gives."""
+    return create_access_token(
+        data={"sub": user.username},
+        expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+    )
 
 
 @router.post("/login", response_model=Token)
@@ -130,12 +139,7 @@ async def login(credentials: UserLogin, db: Session = Depends(get_db)):
             detail="Inactive user"
         )
     
-    # Create access token
-    access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(
-        data={"sub": user.username}, 
-        expires_delta=access_token_expires
-    )
+    access_token = access_token_for(user)
     
     logger.info(f"User logged in: {user.username} (ID: {user.id})")
     return {"access_token": access_token, "token_type": "bearer"}
