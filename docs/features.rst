@@ -816,24 +816,48 @@ themes and stays sharp at any size. A talking head, a screen recording,
 B-roll and a top-down shot each look different, and so does each film
 framing.
 
-Each card can carry its own settings, which choose the layers:
+The picture is composed from the shot's own lines, so cards differ without
+anyone designing them:
 
-- **Framing**: wide, medium, medium close-up, close-up, extreme close-up,
-  two shot, over the shoulder, point of view
-- **People**: 0 to 4, with a neutral, male or female figure
-- **Background**: interior, exterior, studio or none, with an optional sky
-- **Camera**: eye level, high, low or aerial angle, and a pan, tilt, dolly
-  or zoom arrow
-- **Orientation**: landscape 16:9, portrait 9:16 or square (the Final Cut
-  Pro still only; a card's picture is always 16:9)
-- **Label**: a text overlay of up to 60 characters, drawn as a lower third
+- The ``!`` line sets the setting and the subject: a presenter for a talking
+  head, a screen for a screen recording, the thing itself for B-roll, a mat
+  and hands for a top-down shot.
+- ``// B-roll:`` and ``// Part:`` lines choose what is drawn: a Pico, a
+  Raspberry Pi, a breadboard, a circuit board, a servo, a motor, wires, a
+  soldering iron, a multimeter, a laptop, a phone, a 3D printer, a
+  controller, a notebook or a robot. With no cue, the shot's title and then
+  its words are read for the same names. Up to two things are drawn.
+- A plain ``! SHOT`` that names one of those things shows the thing, not a
+  person.
+- ``// On screen:`` text is drawn as a lower third. In the filmstrip, where
+  there is no other place for it, a shot's ``##`` title is drawn there too.
+- A screen recording shows its first line on the screen.
+- Two shots of a kind in a row are varied (which side the presenter sits,
+  the room, how close), and a shot always looks the same from one visit to the
+  next.
 
-Cards without their own settings use the picture for their camera
-direction. The Final Cut Pro export carries a grey still for each card,
-drawn on the server from the same settings.
+To change a shot's picture, hover over the preview in the Edit shot dialog
+and click **Edit** (or use **Edit thumbnail** in a shot card's menu). A panel
+opens beside the fields with a live preview and the picture's layers, front
+to back: the on-screen text, each prop, the subject, the setting and the
+badge. Layers the picture does not use yet (a badge, text) are listed too,
+switched off.
 
-To change a card's thumbnail, hover over the preview in the card details
-dialog and click **Edit** (or use the picture button on a shot card). A panel
-slides out with the controls above and a live preview. **Reset to shot type**
-starts again from the camera direction, and **Use camera direction** removes
-the custom thumbnail. Esc closes the panel before the dialog.
+- The **eye** on a row shows or hides its layer.
+- Clicking a row opens it. **Swap for** changes the drawing from a picker of
+  every drawing for that layer.
+- A subject has **Framing** (wide, medium, close, very close), **Side** and
+  **People** (1 to 4). A prop has **Size** and **Side**, and **Remove this
+  prop**. Text, a label and a screen's first line are typed.
+- **Add a prop** adds another, up to three.
+
+Until you change something the picture is automatic and follows the shot as
+you edit it. After a change it stays as you set it, the preview is marked
+**Custom**, and **Reset to automatic** goes back to the script's choice. On
+a shot card, text that is the shot's title is left out of the picture, since
+the title is under it; it shows in the filmstrip and follows a rename.
+
+The Final Cut Pro export carries a grey still for each card, drawn on the
+server from the nearest of its older settings (framing, people, background,
+camera move, label). Thumbnails made before the layer list keep working and
+open as layers. Esc closes the panel before the dialog.

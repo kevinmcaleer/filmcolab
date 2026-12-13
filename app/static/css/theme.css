@@ -603,6 +603,11 @@ body {
 .shot-thumb .th-skin { fill: color-mix(in srgb, var(--th-accent) 24%, var(--fc-color-on-scene)); }
 .shot-thumb .th-accent { fill: var(--th-accent); }
 .shot-thumb .th-stroke-line { stroke: var(--fc-color-line); }
+.shot-thumb .th-stroke-accent { stroke: var(--th-accent); }
+.shot-thumb .th-stroke-dark { stroke: color-mix(in srgb, var(--th-accent) 30%, var(--fc-color-prompter-bg)); }
+.shot-thumb .th-stroke-mid { stroke: var(--fc-color-muted); }
+.shot-thumb .th-edge { stroke: var(--fc-color-line); }
+.shot-thumb .th-mono { font-family: var(--fc-font-mono); }
 .shot-thumb .th-strong { opacity: 0.85; }
 .shot-thumb .th-soft { opacity: 0.4; }
 .shot-thumb .th-faint { opacity: 0.14; }

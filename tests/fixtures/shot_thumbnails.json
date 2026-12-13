@@ -1,0 +1,234 @@
+[
+  {
+    "name": "a talking head with nothing else is a presenter in a studio",
+    "card": {
+      "id": 0,
+      "camera_direction": "TALKING HEAD",
+      "title": "TALKING HEAD",
+      "markdown_content": "Hello and welcome."
+    },
+    "layers": [
+      "setting:studio",
+      "subject:presenter"
+    ]
+  },
+  {
+    "name": "a typed title is the lower third",
+    "card": {
+      "id": 0,
+      "camera_direction": "TALKING HEAD",
+      "title": "Replacing the wire",
+      "markdown_content": "Need to expand the memory."
+    },
+    "layers": [
+      "setting:studio",
+      "subject:presenter",
+      "text:lower_third"
+    ],
+    "text": "Replacing the wire"
+  },
+  {
+    "name": "an on-screen cue beats the title",
+    "card": {
+      "id": 0,
+      "camera_direction": "TALKING HEAD",
+      "title": "Intro",
+      "markdown_content": "// On screen: Parts list\nHere is what you need."
+    },
+    "layers": [
+      "setting:studio",
+      "subject:presenter",
+      "text:lower_third"
+    ],
+    "text": "Parts list"
+  },
+  {
+    "name": "a talking head shows what it talks about beside the presenter",
+    "card": {
+      "id": 0,
+      "camera_direction": "TALKING HEAD",
+      "title": "TALKING HEAD",
+      "markdown_content": "This servo is the one to buy."
+    },
+    "layers": [
+      "setting:studio",
+      "subject:presenter",
+      "props:servo"
+    ]
+  },
+  {
+    "name": "a screen recording shows its first line on the screen",
+    "card": {
+      "id": 0,
+      "camera_direction": "SCREEN RECORDING",
+      "title": "SCREEN RECORDING",
+      "markdown_content": "// B-roll: nothing\npip install -r requirements.txt\nThen wait."
+    },
+    "layers": [
+      "setting:screen",
+      "screen:window"
+    ],
+    "screen_text": "pip install -r requirements.txt"
+  },
+  {
+    "name": "B-roll with no cue is things on a bench, nobody in shot",
+    "card": {
+      "id": 0,
+      "camera_direction": "B-ROLL",
+      "title": "B-ROLL",
+      "markdown_content": "A look around the workshop."
+    },
+    "layers": [
+      "setting:bench",
+      "props:objects"
+    ]
+  },
+  {
+    "name": "a B-roll cue chooses the prop",
+    "card": {
+      "id": 0,
+      "camera_direction": "B-ROLL",
+      "title": "B-ROLL",
+      "markdown_content": "// B-roll: the robot walking\nIt finally walks, and the servo holds."
+    },
+    "layers": [
+      "setting:bench",
+      "props:robot"
+    ]
+  },
+  {
+    "name": "two things named are drawn side by side, and no more than two",
+    "card": {
+      "id": 0,
+      "camera_direction": "B-ROLL",
+      "title": "B-ROLL",
+      "markdown_content": "// B-roll: controller, robot and wires"
+    },
+    "layers": [
+      "setting:bench",
+      "props:controller",
+      "props:robot"
+    ]
+  },
+  {
+    "name": "a part line chooses the prop for a top-down shot",
+    "card": {
+      "id": 0,
+      "camera_direction": "TOP DOWN",
+      "title": "TOP DOWN",
+      "markdown_content": "// Part: Raspberry Pi Pico\nSolder the headers."
+    },
+    "layers": [
+      "setting:mat",
+      "props:pico",
+      "subject:hands"
+    ]
+  },
+  {
+    "name": "a top-down shot with nothing named shows parts on the mat",
+    "card": {
+      "id": 0,
+      "camera_direction": "TOP DOWN",
+      "title": "TOP DOWN",
+      "markdown_content": "Lay everything out."
+    },
+    "layers": [
+      "setting:mat",
+      "props:parts",
+      "subject:hands"
+    ]
+  },
+  {
+    "name": "a plain shot that names a thing shows the thing",
+    "card": {
+      "id": 0,
+      "camera_direction": "SHOT",
+      "title": "SHOT",
+      "markdown_content": "Testing the wiring"
+    },
+    "layers": [
+      "setting:bench",
+      "props:wires"
+    ]
+  },
+  {
+    "name": "a plain shot that names nothing is a person in a room",
+    "card": {
+      "id": 0,
+      "camera_direction": "SHOT",
+      "title": "SHOT",
+      "markdown_content": "Thinking it over."
+    },
+    "layers": [
+      "setting:room",
+      "subject:presenter"
+    ]
+  },
+  {
+    "name": "a film framing keeps its framing whatever it names",
+    "card": {
+      "id": 0,
+      "camera_direction": "CLOSE UP",
+      "title": "CLOSE UP",
+      "markdown_content": "She picks up the controller."
+    },
+    "layers": [
+      "setting:room",
+      "subject:presenter"
+    ]
+  },
+  {
+    "name": "words inside other words do not count",
+    "card": {
+      "id": 0,
+      "camera_direction": "B-ROLL",
+      "title": "B-ROLL",
+      "markdown_content": "// B-roll: keyboard shortcuts and a wireless mouse"
+    },
+    "layers": [
+      "setting:bench",
+      "props:objects"
+    ]
+  },
+  {
+    "name": "a Raspberry Pi is the bigger board",
+    "card": {
+      "id": 0,
+      "camera_direction": "B-ROLL",
+      "title": "B-ROLL",
+      "markdown_content": "// B-roll: the Raspberry Pi booting"
+    },
+    "layers": [
+      "setting:bench",
+      "props:pi"
+    ]
+  },
+  {
+    "name": "tools are drawn too",
+    "card": {
+      "id": 0,
+      "camera_direction": "B-ROLL",
+      "title": "B-ROLL",
+      "markdown_content": "// B-roll: soldering the header, then the multimeter"
+    },
+    "layers": [
+      "setting:bench",
+      "props:soldering_iron",
+      "props:multimeter"
+    ]
+  },
+  {
+    "name": "a motor is not a servo",
+    "card": {
+      "id": 0,
+      "camera_direction": "SHOT",
+      "title": "SHOT",
+      "markdown_content": "The stepper motor on the 3D printer."
+    },
+    "layers": [
+      "setting:bench",
+      "props:motor",
+      "props:printer"
+    ]
+  }
+]

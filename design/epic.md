@@ -2340,6 +2340,47 @@ Cut Pro. Style: flat colour with the section's colour as the accent
   with the layer editor (#378). Composing layers from the script's own lines
   is #377 and the prop art library is #379.
 
+## Thumbnails composed from the script (issue #377, epic #382)
+
+- `composeThumbnailLayers(card)` in `shot_thumbnails.js` replaces the plain
+  per-kind default for cards without a saved `placeholder_config` (a saved
+  one still wins).
+- `thumbnailShotFacts` reads a shot's lines: `// On screen:`, `// B-roll:`,
+  `// Part:` and what is said. `thumbnailPropsIn` finds whole words from
+  `THUMBNAIL_PROP_WORDS` (notebook, robot, wires, servo, controller, board).
+  Cue lines are read first, then the typed title with the spoken lines. At
+  most two props.
+- Kind rules: screen recording puts the first spoken line in the window; top
+  down puts props on the mat under the hands; B-roll, and a shot of no kind
+  that names a prop, is the prop on a bench or desk with nobody in shot; a
+  talking head gets one small prop beside the presenter unless there is
+  on-screen text; film framings are left alone.
+- Text: the on-screen cue, else a typed title (not the `!` line repeated), as
+  a lower third. Cards pass `title: false`, since a card shows its title once,
+  underneath; the filmstrip draws it.
+- The card id is the seed: presenter side, studio or bench, scale, hand
+  positions. Neighbouring ids never give the same talking head.
+- The examples live in `tests/fixtures/shot_thumbnails.json`. Only the
+  browser composes; the server's stills are unchanged.
+- Not done: props from the breakdown (#356 to #358), which is not built. The
+  six props here were ported from the agreed mockup; the full library is #379.
+
+## Starter art library (issue #379, epic #382)
+
+- Nine more props in `THUMBNAIL_ART.props`: `pico`, `pi`, `breadboard`,
+  `motor`, `soldering_iron`, `multimeter`, `laptop`, `phone`, `printer`, with
+  the `desk` setting. 35 drawings in all. Each prop is drawn around its own
+  centre and placed with `thumbnailPlaced` (`x`, `y`, `scale`).
+- `THUMBNAIL_ART_NAMES` names every drawing; `thumbnailArtList()` returns
+  each with layers that show it alone. The gallery's "Shot thumbnail art"
+  section (`#gallery-thumbnails`, `setupGalleryThumbnails`) lists them, and
+  the layer editor (#378) will use the same names.
+- `THUMBNAIL_PROP_WORDS` grew with them. "Raspberry Pi Pico" is a Pico: when
+  `pico` is found, `pi` is dropped. A motor is no longer drawn as a servo.
+- The drawings are functions returning SVG, not `<symbol>` elements as the
+  issue said: options (place, scale, text) and the section colour need the
+  markup inline.
+
 ## Outline beside the script (issue #393, epic #381)
 
 Kev's idea, 2026-12-13; he agreed the mockup ("Build it as shown").
@@ -2362,3 +2403,28 @@ Kev's idea, 2026-12-13; he agreed the mockup ("Build it as shown").
 - Not built: in the Storyboard view the script pane is folded, so the outline
   is not on show there and does not scroll the cards.
 
+## Layer editor (issue #378, epic #382)
+
+Agreed with Kev from mockups on 2026-12-13 ("Build it as shown").
+
+- The thumbnail panel in the Edit shot dialog is a layer list, front to back:
+  text, props, screen, subject, setting, badge. `thumbnailEditorLayers` adds
+  a hidden text, subject and badge when the picture has none, so each is one
+  press away. The old option controls (framing, people, background...) are
+  gone from the page; `/api/placeholders/options` and `/defaults` stay for
+  the MCP tools.
+- State in `thumbnail_editor.js`: `thumbnailLayers` (null while automatic),
+  `thumbnailLegacy` (a thumbnail saved before layers, kept untouched until a
+  change). Opening a row is not a change. `changeThumbnailLayers` makes one.
+- Saved as `placeholder_config.layers` beside the old fields. No migration:
+  the column is JSON. `CardThumbnail` in `card_schemas.py` validates layers
+  (`ThumbnailLayer`: six slots, a name pattern for art, bounded numbers, at
+  most 12) and stores them without empty keys. The server does not know the
+  drawings, so an unknown art name is kept and draws nothing.
+- `thumbnailLegacyFields(layers)` fills the old fields from the layers, so
+  the grey Final Cut still (Pillow, unchanged) roughly follows.
+- `from_title` marks text that is the shot's title: left off the card (the
+  title is under it), drawn elsewhere with the card's current title.
+- Added to the mockup: Side for props, an icon in the swatch of text and
+  badge rows, a camera-move badge.
+- Not built: your own picture as the top layer. It waits for #329.

@@ -3,13 +3,51 @@ Card schemas for API validation.
 """
 from datetime import datetime
 from typing import Literal, Optional, List
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, Field, computed_field, model_serializer
 
 # Where a shot is: planned, filmed, then edited (issue #199)
 ShotStatus = Literal["planned", "filmed", "edited"]
 
 from app.services.placeholder_layers import PlaceholderConfig
 from app.services.shot_kinds import shot_kind
+
+
+# One layer of a shot's picture, as the layer editor saves it (issue 378). The
+# page draws the layers (shot_thumbnails.js); the server only keeps them, so
+# an art name it has never heard of is kept too and simply draws nothing.
+ThumbnailSlot = Literal["setting", "subject", "props", "screen", "text", "badge"]
+THUMBNAIL_NAME = "^[a-z][a-z0-9_]{0,31}$"
+MAX_THUMBNAIL_LAYERS = 12
+
+
+class ThumbnailLayer(BaseModel):
+    """A drawing in one slot of a shot's picture, with where and how big it is."""
+    slot: ThumbnailSlot
+    art: str = Field(..., pattern=THUMBNAIL_NAME)
+    hidden: Optional[bool] = None
+    from_title: Optional[bool] = None
+    text: Optional[str] = Field(None, max_length=60)
+    kind: Optional[str] = Field(None, pattern=THUMBNAIL_NAME)
+    horizon: Optional[str] = Field(None, pattern=THUMBNAIL_NAME)
+    framing: Optional[str] = Field(None, pattern=THUMBNAIL_NAME)
+    side: Optional[str] = Field(None, pattern=THUMBNAIL_NAME)
+    size: Optional[str] = Field(None, pattern=THUMBNAIL_NAME)
+    count: Optional[int] = Field(None, ge=1, le=4)
+    x: Optional[float] = Field(None, ge=-1000, le=1000)
+    y: Optional[float] = Field(None, ge=-1000, le=1000)
+    left: Optional[float] = Field(None, ge=-1000, le=1000)
+    right: Optional[float] = Field(None, ge=-1000, le=1000)
+    scale: Optional[float] = Field(None, gt=0, le=10)
+
+    @model_serializer(mode="wrap")
+    def without_unset(self, handler):
+        """Only what the layer says: a setting has no text, a text has no size."""
+        return {key: value for key, value in handler(self).items() if value is not None}
+
+
+class CardThumbnail(PlaceholderConfig):
+    """A card's own thumbnail: the old settings, and the layers when set in the layer editor."""
+    layers: Optional[List[ThumbnailLayer]] = Field(None, max_length=MAX_THUMBNAIL_LAYERS)
 
 
 class CardBase(BaseModel):
@@ -21,7 +59,7 @@ class CardBase(BaseModel):
     duration: Optional[int] = Field(None, description="Duration in seconds")
     camera_direction: Optional[str] = None
     dialogue: Optional[str] = None
-    placeholder_config: Optional[PlaceholderConfig] = None
+    placeholder_config: Optional[CardThumbnail] = None
 
 
 class CardCreate(CardBase):
@@ -39,7 +77,7 @@ class CardUpdate(BaseModel):
     camera_direction: Optional[str] = None
     dialogue: Optional[str] = None
     # Send null to go back to the picture drawn from camera_direction
-    placeholder_config: Optional[PlaceholderConfig] = None
+    placeholder_config: Optional[CardThumbnail] = None
     shot_status: Optional[ShotStatus] = None
     # Sent fields are set, so null clears the note
     shoot_note: Optional[str] = Field(None, max_length=2000)
@@ -92,7 +130,7 @@ class SceneWithShots(BaseModel):
     duration: Optional[int] = None
     camera_direction: Optional[str] = None
     dialogue: Optional[str] = None
-    placeholder_config: Optional[PlaceholderConfig] = None
+    placeholder_config: Optional[CardThumbnail] = None
     created_at: datetime
     updated_at: datetime
     shots: List[CardResponse] = []
