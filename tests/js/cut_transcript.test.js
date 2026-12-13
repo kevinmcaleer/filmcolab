@@ -9,7 +9,7 @@ const WORDS = [
 ];
 const READY = { status: 'ready', progress: 100, available: true, words: WORDS };
 
-async function setup({ canEdit = true, states = [READY] } = {}) {
+async function setup({ canEdit = true, states = [READY], onCompare = null } = {}) {
     const window = await loadPage({
         template: 'cut_review.html',
         context: { cut_id: 4 },
@@ -29,7 +29,7 @@ async function setup({ canEdit = true, states = [READY] } = {}) {
     };
     const container = window.document.getElementById('cut-transcript');
     container.hidden = false;
-    const pane = window.createCutTranscript(container, player, api, { canEdit, cutTitle: 'Final' });
+    const pane = window.createCutTranscript(container, player, api, { canEdit, cutTitle: 'Final', onCompare });
     await pane.load();
     return { window, container, pane, seeks, listeners, flashes };
 }
@@ -106,5 +106,14 @@ describe('the cut transcript (issue 440)', () => {
         await new Promise(resolve => setTimeout(resolve, 0));
         assert.equal(fetched[0][0], '/api/cuts/4/transcript.srt');
         assert.ok(container.querySelector('.cut-transcript-again'));
+    });
+
+    test('Compare with the script opens the comparison (issue 441)', async () => {
+        let opened = 0;
+        const { container } = await setup({ onCompare: () => { opened += 1; } });
+        container.querySelector('.cut-transcript-compare').click();
+        assert.equal(opened, 1);
+        const without = await setup();
+        assert.equal(without.container.querySelector('.cut-transcript-compare'), null);
     });
 });

@@ -44,6 +44,19 @@
         </div>
     </div>
 </div>
+
+<!-- The script against what was said (issue #441), opened from the Transcript tab -->
+<div class="modal fade script-match-dialog" id="script-match-dialog" tabindex="-1" aria-labelledby="script-match-title">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="script-match-title">Script and what was said</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" data-match-body></div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -54,5 +67,6 @@
 <script src="{{ url_for('static', path='/js/cut_script.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/cut_frames.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/cut_transcript.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/script_match.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/cut_review.js') }}?v={{ app_version }}"></script>
 {% endblock %}

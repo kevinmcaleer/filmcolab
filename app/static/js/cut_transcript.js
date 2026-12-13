@@ -39,7 +39,7 @@ function wordAt(words, seconds) {
     return found;
 }
 
-function createCutTranscript(container, player, api, { canEdit = false, cutTitle = 'Cut' } = {}) {
+function createCutTranscript(container, player, api, { canEdit = false, cutTitle = 'Cut', onCompare = null } = {}) {
     let transcript = null;
     let pollTimer = null;
     let wordEls = [];
@@ -138,6 +138,15 @@ function createCutTranscript(container, player, api, { canEdit = false, cutTitle
         });
         for (const button of container.querySelectorAll('[data-captions]')) {
             button.addEventListener('click', () => downloadCaptions(button.dataset.captions));
+        }
+        if (onCompare && words.length) {
+            // The script against what was said (issue #441)
+            const compare = document.createElement('button');
+            compare.type = 'button';
+            compare.className = 'btn btn-light cut-transcript-compare';
+            compare.textContent = 'Compare with the script';
+            compare.addEventListener('click', () => onCompare());
+            container.querySelector('.cut-transcript-actions').prepend(compare);
         }
         if (canEdit) {
             const again = document.createElement('button');
