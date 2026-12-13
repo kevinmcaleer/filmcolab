@@ -4,6 +4,7 @@ let cutReviewPlayer = null;
 let cutReviewNotes = null;
 let cutReviewChapters = null;
 let cutReviewWatch = null;
+let cutReviewScript = null;
 
 // Notes as a project member; owners and editors can delete anyone's
 function memberNotesApi(cutId, role) {
@@ -16,6 +17,7 @@ function memberNotesApi(cutId, role) {
         resolve: (id, resolution) => apiRequest(`/api/video-notes/${id}/resolve`, { method: 'POST', body: JSON.stringify({ resolution }) }),
         reopen: (id) => apiRequest(`/api/video-notes/${id}/reopen`, { method: 'POST' }),
         canResolve: () => role === 'owner' || role === 'editor',
+        onlyMe: true,
     };
 }
 
@@ -51,10 +53,37 @@ async function downloadFinalCutMarkers(cut) {
     showFlashMessage('Markers downloaded. In Final Cut Pro, choose File > Import > XML, then relink the clip to your media if asked.', 'success');
 }
 
+// Notes or the script in the side column (issue #434), remembered on this device
+const CUT_SIDE_KEY = 'filmcolab.cutSide';
+
+function showCutSide(side) {
+    const script = side === 'script';
+    document.getElementById('review-notes').hidden = script;
+    document.getElementById('cut-script').hidden = !script;
+    for (const tab of document.querySelectorAll('.cut-side-tabs [role="tab"]')) {
+        const on = tab.dataset.side === side;
+        tab.classList.toggle('active', on);
+        tab.setAttribute('aria-selected', String(on));
+    }
+    localStorage.setItem(CUT_SIDE_KEY, side);
+}
+
+function initCutSideTabs() {
+    for (const tab of document.querySelectorAll('.cut-side-tabs [role="tab"]')) {
+        tab.addEventListener('click', () => showCutSide(tab.dataset.side));
+    }
+    // C starts a note, so it brings the notes back first
+    document.addEventListener('keydown', (event) => {
+        if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return;
+        if (event.key === 'c' || event.key === 'C') showCutSide('notes');
+    }, true);
+    showCutSide(localStorage.getItem(CUT_SIDE_KEY) === 'script' ? 'script' : 'notes');
+}
+
 async function initCutReview() {
     const cutId = Number(document.body.dataset.cutId);
     const cut = await apiRequest(`/api/cuts/${cutId}`);
-    document.getElementById('cut-back-link').href = `/storyboards/${cut.storyboard_id}/cuts`;
+    document.getElementById('cut-back-link').href = `/storyboards/${cut.storyboard_id}/edit`;
     document.getElementById('review-title').textContent = cut.title;
     document.title = `${cut.title} - FilmColab`;
     if (cut.status !== 'ready') {
@@ -79,10 +108,17 @@ async function initCutReview() {
     cutReviewNotes = createVideoNotes(document.getElementById('review-notes'), cutReviewPlayer, memberNotesApi(cut.id, project.role), {
         sceneAt: (frame) => cutReviewChapters.sceneAt(frame),
     });
+    initCutSideTabs();
+    cutReviewScript = createCutScript(document.getElementById('cut-script'), cutReviewPlayer, {
+        load: () => apiRequest(`/api/storyboards/${cut.storyboard_id}/cards/hierarchy`),
+        chapters: () => cutReviewChapters.chapters,
+    });
     await Promise.all([
         cutReviewChapters.load().catch((error) => showFlashMessage(`Couldn't load the scenes. ${error.message}`, 'danger')),
         cutReviewNotes.load(),
     ]);
+    // The script follows the chapters, so it loads once they are in
+    await cutReviewScript.load().catch((error) => showFlashMessage(`Couldn't load the script. ${error.message}`, 'danger'));
     cutReviewWatch?.close();
     cutReviewWatch = watchNotes(
         notesSocketUrl(`/ws/cuts/${cut.id}/notes?token=${encodeURIComponent(getAuthToken() || '')}`),

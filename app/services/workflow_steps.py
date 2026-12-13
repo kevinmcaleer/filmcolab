@@ -12,7 +12,8 @@ from typing import List, Optional
 
 from sqlalchemy.orm import Session
 
-from app.models import Card, CardType, ExportHistory, ProjectStep, PublishedVideo, Storyboard, User, WorkflowTemplate
+from app.models import (Card, CardType, Cut, CutStatus, ExportHistory, ProjectStep, PublishedVideo, ReviewLink,
+                        Storyboard, User, VideoNote, WorkflowTemplate)
 from app.services.shot_status import nothing_to_film
 from app.services.youtube import watch_url
 
@@ -20,8 +21,12 @@ STEP_STATUSES = ("todo", "running", "waiting", "done", "skipped")
 OPEN_STATUSES = ("todo", "running", "waiting")
 FINISHED_STATUSES = ("done", "skipped")
 STEP_KINDS = ("human", "agent")
-AUTO_EVENTS = ("read_through", "all_shots_filmed", "fcpxml_exported", "video_linked")
-STEP_PAGES = ("project", "teleprompter", "shoot", "companion", "videos")
+AUTO_EVENTS = ("read_through", "all_shots_filmed", "fcpxml_exported", "video_linked",
+               "cut_uploaded", "cut_shared", "cut_notes_done", "slides_exported")
+STEP_PAGES = ("project", "slides", "teleprompter", "shoot", "companion", "edit", "videos")
+# Edit steps that a cut ticks (issue #437); the client ones join a project once it has a review link
+CUT_EVENTS = ("cut_uploaded", "cut_shared", "cut_notes_done")
+CLIENT_EVENTS = ("cut_shared", "cut_notes_done")
 AUTO_DONE_BY = "FilmColab"
 MAX_TEMPLATE_STEPS = 60
 
@@ -40,8 +45,10 @@ DEFAULT_STEPS = [
     _step("check_shots", "Check the shots and timing", "storyboard", page="project"),
     _step("read_through", "Read through on the teleprompter", "rehearse", auto="read_through", page="teleprompter"),
     _step("film", "Film every shot", "shoot", auto="all_shots_filmed", page="shoot"),
-    _step("export_fcpxml", "Send the timeline to Final Cut Pro", "edit", auto="fcpxml_exported", page="project"),
-    _step("edit", "Edit the video", "edit", page="companion"),
+    _step("export_fcpxml", "Send the timeline to Final Cut Pro", "edit", auto="fcpxml_exported", page="edit"),
+    _step("edit", "Edit the video and upload a cut", "edit", auto="cut_uploaded", page="edit"),
+    _step("share_cut", "Send the cut for review", "edit", auto="cut_shared", page="edit"),
+    _step("review_notes", "Work through the review notes", "edit", auto="cut_notes_done", page="edit"),
     _step("titles", "Suggest titles", "publish", "agent"),
     _step("youtube_thumbnail", "Make the YouTube thumbnail", "publish", "agent"),
     _step("description", "Write the description", "publish", "agent"),
@@ -69,17 +76,76 @@ def template_steps(user_id: int, db: Session) -> List[dict]:
     return [dict(step) for step in (template.steps if template else DEFAULT_STEPS)]
 
 
-def ensure_project_steps(storyboard: Storyboard, db: Session) -> List[ProjectStep]:
-    """The project's steps, copied from the owner's template the first time."""
-    steps = db.query(ProjectStep).filter(ProjectStep.storyboard_id == storyboard.id).order_by(ProjectStep.position).all()
-    if steps:
+def _ordered_steps(storyboard_id: int, db: Session) -> List[ProjectStep]:
+    return db.query(ProjectStep).filter(ProjectStep.storyboard_id == storyboard_id).order_by(ProjectStep.position).all()
+
+
+def has_review_link(storyboard_id: int, db: Session) -> bool:
+    """Whether any cut of the project has been shared with a client."""
+    return db.query(ReviewLink.id).join(Cut).filter(Cut.storyboard_id == storyboard_id).first() is not None
+
+
+def _new_step(storyboard_id: int, position: int, step: dict) -> ProjectStep:
+    return ProjectStep(storyboard_id=storyboard_id, position=position, key=step["key"], name=step["name"],
+                       stage=step["stage"], kind=step.get("kind") or "human", auto=step.get("auto"),
+                       page=step.get("page"))
+
+
+def missing_cut_steps(storyboard: Storyboard, steps: List[ProjectStep], db: Session) -> List[dict]:
+    """The owner's cut steps (issue #437) the project lacks; client ones only once a cut has a review link."""
+    have = {step.auto for step in steps} | {step.key for step in steps}
+    wanted = [step for step in template_steps(storyboard.user_id, db)
+              if step.get("auto") in CUT_EVENTS and step["auto"] not in have and step["key"] not in have]
+    if any(step["auto"] in CLIENT_EVENTS for step in wanted) and not has_review_link(storyboard.id, db):
+        wanted = [step for step in wanted if step["auto"] not in CLIENT_EVENTS]
+    return wanted
+
+
+def link_cut_events(storyboard: Storyboard, steps: List[ProjectStep], db: Session) -> None:
+    """An older project's "Edit the video" step learns that an uploaded cut ticks it, keeping its status."""
+    template = {step["key"]: step for step in template_steps(storyboard.user_id, db) if step.get("auto") in CUT_EVENTS}
+    taken = {step.auto for step in steps}
+    for step in steps:
+        event = template.get(step.key, {}).get("auto")
+        if step.auto is None and event and event not in taken:
+            step.auto = event
+            step.page = template[step.key].get("page") or step.page
+            taken.add(event)
+
+
+def add_cut_steps(storyboard: Storyboard, steps: List[ProjectStep], db: Session) -> List[ProjectStep]:
+    """Put missing cut steps after the project's last Edit step, keeping every tick already made."""
+    link_cut_events(storyboard, steps, db)
+    wanted = missing_cut_steps(storyboard, steps, db)
+    if not wanted:
         return steps
-    for position, step in enumerate(template_steps(storyboard.user_id, db)):
-        db.add(ProjectStep(storyboard_id=storyboard.id, position=position, key=step["key"], name=step["name"],
-                           stage=step["stage"], kind=step.get("kind") or "human", auto=step.get("auto"),
-                           page=step.get("page")))
+    edit_positions = [step.position for step in steps if step.stage == "edit"]
+    after = max(edit_positions) if edit_positions else max((step.position for step in steps), default=-1)
+    for step in steps:
+        if step.position > after:
+            step.position += len(wanted)
+    for offset, step in enumerate(wanted, start=1):
+        db.add(_new_step(storyboard.id, after + offset, step))
     db.flush()
-    return db.query(ProjectStep).filter(ProjectStep.storyboard_id == storyboard.id).order_by(ProjectStep.position).all()
+    return _ordered_steps(storyboard.id, db)
+
+
+def ensure_project_steps(storyboard: Storyboard, db: Session) -> List[ProjectStep]:
+    """The project's steps, copied from the owner's template the first time, with any cut steps it lacks."""
+    steps = _ordered_steps(storyboard.id, db)
+    if not steps:
+        position = 0
+        for step in template_steps(storyboard.user_id, db):
+            if step.get("auto") in CLIENT_EVENTS:
+                continue  # add_cut_steps puts them in once the project has a review link
+            db.add(_new_step(storyboard.id, position, step))
+            position += 1
+        db.flush()
+        from app.services.slide_decks import add_slides_step, get_deck, uses_slides
+        if uses_slides(storyboard) or get_deck(db, storyboard) is not None:
+            add_slides_step(db, storyboard)
+        steps = _ordered_steps(storyboard.id, db)
+    return add_cut_steps(storyboard, steps, db)
 
 
 def actor_name(user: User) -> str:
@@ -122,7 +188,7 @@ def complete_auto_steps(storyboard_id: int, event: str, db: Session, output_url:
 
 
 def check_auto_steps(storyboard: Storyboard, steps: List[ProjectStep], db: Session) -> None:
-    """Complete the open steps whose condition already holds: all shots filmed, a video linked, an FCPXML export."""
+    """Complete the open steps whose condition already holds: all shots filmed, a video linked, an FCPXML export, a cut."""
     waiting = {step.auto for step in steps if step.auto and step.status in OPEN_STATUSES}
     if not waiting:
         return
@@ -136,10 +202,42 @@ def check_auto_steps(storyboard: Storyboard, steps: List[ProjectStep], db: Sessi
             PublishedVideo.is_main.desc(), PublishedVideo.id).first()
         if video:
             complete_auto_steps(storyboard.id, "video_linked", db, watch_url(video.video_id, video.kind))
+    check_cut_steps(storyboard.id, waiting, db)
     if "fcpxml_exported" in waiting:
         if db.query(ExportHistory.id).filter(ExportHistory.storyboard_id == storyboard.id,
                                              ExportHistory.export_type == "fcpxml").first():
             complete_auto_steps(storyboard.id, "fcpxml_exported", db)
+    if "slides_exported" in waiting:
+        if db.query(ExportHistory.id).filter(ExportHistory.storyboard_id == storyboard.id,
+                                             ExportHistory.export_type == "keynote").first():
+            complete_auto_steps(storyboard.id, "slides_exported", db)
+
+
+def newest_ready_cut(storyboard_id: int, db: Session) -> Optional[Cut]:
+    return db.query(Cut).filter(Cut.storyboard_id == storyboard_id, Cut.status == CutStatus.READY).order_by(
+        Cut.created_at.desc(), Cut.id.desc()).first()
+
+
+def notes_done(cut: Cut, db: Session) -> bool:
+    """A cut has had notes and every thread on it is done or set aside."""
+    threads = db.query(VideoNote.resolution).filter(VideoNote.cut_id == cut.id, VideoNote.parent_id.is_(None)).all()
+    return bool(threads) and all(resolution is not None for (resolution,) in threads)
+
+
+def check_cut_steps(storyboard_id: int, waiting: set, db: Session) -> None:
+    """Tick the cut steps (issue #437): a playable cut, a review link, its notes all worked through."""
+    if not waiting & set(CUT_EVENTS):
+        return
+    cut = newest_ready_cut(storyboard_id, db)
+    if cut is None:
+        return
+    url = f"/cuts/{cut.id}"
+    if "cut_uploaded" in waiting:
+        complete_auto_steps(storyboard_id, "cut_uploaded", db, url)
+    if "cut_shared" in waiting and has_review_link(storyboard_id, db):
+        complete_auto_steps(storyboard_id, "cut_shared", db, url)
+    if "cut_notes_done" in waiting and notes_done(cut, db):
+        complete_auto_steps(storyboard_id, "cut_notes_done", db, url)
 
 
 def shot_counts(storyboard_id: int, db: Session) -> dict:

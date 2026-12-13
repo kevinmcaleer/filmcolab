@@ -159,7 +159,8 @@ async def create_card(
         duration=card_data.duration,
         camera_direction=card_data.camera_direction,
         dialogue=card_data.dialogue,
-        placeholder_config=dump_placeholder_config(card_data.placeholder_config)
+        placeholder_config=dump_placeholder_config(card_data.placeholder_config),
+        colour=card_data.colour
     )
     # Among scenes for a scene, within its parent for a shot or note
     place_among_siblings(db, card, card_data.position)
@@ -461,6 +462,8 @@ async def update_card(
         card.shot_status = card_update.shot_status
     if "shoot_note" in card_update.model_fields_set:
         card.shoot_note = (card_update.shoot_note or "").strip() or None
+    if "colour" in card_update.model_fields_set:
+        card.colour = card_update.colour
     
     db.commit()
     db.refresh(card)

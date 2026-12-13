@@ -34,6 +34,9 @@ class Card(Base):
     # Shots only: planned, filmed or edited (issue #199), and a note from the shoot (the good take...)
     shot_status = Column(String(10), nullable=False, default="planned", server_default="planned")
     shoot_note = Column(Text)
+    # A pastel a person gives the shot card to organise the storyboard (issue #22):
+    # one of SHOT_COLOURS in app/api/card_schemas.py, or NULL for none
+    colour = Column(String(16))
     # Your own picture in place of the drawn thumbnail (issue #329): where it is
     # kept in the media storage, its size in bytes (for storage per plan) and pixels
     picture_key = Column(String(255))

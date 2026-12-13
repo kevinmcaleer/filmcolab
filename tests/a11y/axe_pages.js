@@ -29,6 +29,7 @@ function pagesToCheck(projectId) {
         ['Your next video', '/welcome'],
         ['Profile', '/profile'],
         ['Billing', '/billing'],
+        ['Edit', `${project}/edit`],
         ['Teleprompter', `${project}/teleprompter`],
         ['Teleprompter, shortcuts', `${project}/teleprompter`, { prepare: (page) => page.click('#btn-shortcuts') }],
     ];

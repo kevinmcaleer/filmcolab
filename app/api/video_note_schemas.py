@@ -44,6 +44,8 @@ class FramePoint(BaseModel):
 class VideoNoteCreate(VideoAnchor, FramePoint):
     note_type: VideoNoteType = VideoNoteType.GENERAL
     content: str = Field(..., min_length=1, max_length=5000)
+    # A note to self (#433); ignored for guests
+    only_me: bool = False
 
 
 class VideoNoteReply(BaseModel):
@@ -68,6 +70,7 @@ class VideoNoteResponse(BaseModel):
     author_email: Optional[str] = None
     author_kind: str  # "member" or "guest"
     mine: bool = False
+    only_me: bool = False
     created_at: Optional[datetime] = None
     # Replies and status (#243)
     parent_id: Optional[int] = None

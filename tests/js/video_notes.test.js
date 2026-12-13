@@ -12,7 +12,7 @@ const NOTES = [
     { id: 1, start_frame: 25, end_frame: null, note_type: 'blur', content: 'Blur this person', author_name: 'Kev', author_email: 'kev@example.com', mine: true },
 ];
 
-async function loadNotes({ notes = NOTES, canDelete } = {}) {
+async function loadNotes({ notes = NOTES, canDelete, onlyMe } = {}) {
     const window = await loadPage({
         template: 'cut_review.html',
         context: { cut_id: 7 },
@@ -36,6 +36,7 @@ async function loadNotes({ notes = NOTES, canDelete } = {}) {
         },
         remove: async (id) => calls.push(['remove', id]),
         canDelete,
+        onlyMe,
     };
     const player = window.createReviewPlayer(window.document.getElementById('review-player'), CUT);
     const videoNotes = window.createVideoNotes(window.document.getElementById('review-notes'), player, api);
@@ -526,5 +527,32 @@ describe('live notes', () => {
         const { window } = await loadNotes({ notes: [] });
         assert.doesNotThrow(() => window.watchNotes('ws://x', () => {}, { WebSocketClass: null }).close());
         assert.equal(window.notesSocketUrl('/ws/review/tok/notes'), 'ws://localhost/ws/review/tok/notes');
+    });
+});
+
+describe('notes to self (issue 433)', () => {
+    test('a guest gets no Only me box', async () => {
+        const { window } = await loadNotes();
+        assert.equal(window.document.getElementById('note-only-me'), null);
+    });
+
+    test('a member can tick Only me, and the note says so', async () => {
+        const { window, calls } = await loadNotes({ onlyMe: true });
+        const doc = window.document;
+        doc.getElementById('note-only-me').checked = true;
+        doc.getElementById('note-content').value = 'Fix my hair';
+        doc.querySelector('.note-composer').dispatchEvent(new window.Event('submit', { cancelable: true }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        assert.equal(calls[0][1].only_me, true);
+        const chip = doc.querySelector('.note-item[data-note-id="10"] .note-only-me-chip');
+        assert.match(chip.textContent, /Only me/);
+    });
+
+    test("left unticked, a member's note goes to everyone", async () => {
+        const { window, calls } = await loadNotes({ onlyMe: true });
+        window.document.getElementById('note-content').value = 'Louder';
+        window.document.querySelector('.note-composer').dispatchEvent(new window.Event('submit', { cancelable: true }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        assert.equal(calls[0][1].only_me, false);
     });
 });
