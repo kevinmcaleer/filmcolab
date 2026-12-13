@@ -2,20 +2,23 @@
 FCPXML Generator Service - Generates Final Cut Pro XML files from storyboards.
 
 Creates FCPXML 1.11 compatible files with:
-- Each card as a separate clip
+- Each scene and shot as a separate clip, in story order; note cards go in
+  their scene's clip note
 - Native caption track with script/dialogue content
 - Header text overlays with card metadata
 - Duration matching card duration settings
 """
+import re
 import xml.etree.ElementTree as ET
 from xml.dom import minidom
 from typing import List, Optional, Dict
 from dataclasses import dataclass, field
 from datetime import datetime
-import os
 
 from app.services.script_parser import CUE_LABELS, shot_cues, shot_notes, without_comments
 from app.services.shot_kinds import shot_kind_label
+
+XML_INVALID_CHARACTERS = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 
 @dataclass
@@ -37,6 +40,17 @@ class FCPXMLCard:
     cast: List[str] = field(default_factory=list)
     props: List[str] = field(default_factory=list)
     locations: List[str] = field(default_factory=list)
+    # The scene's note cards, which go in its clip note rather than on the timeline (issue #141)
+    notes: List[str] = field(default_factory=list)
+
+
+def is_note(card: FCPXMLCard) -> bool:
+    return (card.card_type or "").lower() == "note"
+
+
+def clip_seconds(card: FCPXMLCard) -> int:
+    """How long a card's clip runs: its length, or 5s when it has none."""
+    return card.duration or 5
 
 
 class FCPXMLGenerator:
@@ -129,12 +143,11 @@ class FCPXMLGenerator:
 
     def generate(self, cards: List[FCPXMLCard]) -> str:
         """Generate FCPXML document from cards."""
+        cards = [card for card in cards if not is_note(card)]
         fcpxml, resources, format_id, title_effect_id = self._document()
 
-        # Create library structure
-        library = ET.SubElement(fcpxml, 'library',
-            location=f"file:///Users/Shared/MarkdownFilm/{self._safe_filename(self.storyboard_title)}.fcpbundle/"
-        )
+        # No location: Final Cut imports into the library you choose (issue #141)
+        library = ET.SubElement(fcpxml, 'library')
 
         # Create event
         event = ET.SubElement(library, 'event',
@@ -150,7 +163,7 @@ class FCPXMLGenerator:
         )
 
         # Calculate total duration
-        total_duration = sum(card.duration for card in cards) if cards else 10
+        total_duration = sum(clip_seconds(card) for card in cards) if cards else 10
 
         sequence = self._sequence(project, format_id, total_duration)
         self._fill_spine(ET.SubElement(sequence, 'spine'), cards, title_effect_id)
@@ -195,8 +208,9 @@ class FCPXMLGenerator:
         clip (a ref-clip of a media sequence), with no library, event or project,
         so Final Cut inserts it where it is dropped.
         """
+        cards = [card for card in cards if not is_note(card)]
         fcpxml, resources, format_id, title_effect_id = self._document()
-        total_duration = sum(card.duration for card in cards) or 1
+        total_duration = sum(clip_seconds(card) for card in cards) or 1
         media = ET.SubElement(resources, 'media',
             id=self._next_resource_id(),
             name=name,
@@ -255,7 +269,7 @@ class FCPXMLGenerator:
             if card.card_type.lower() == 'scene':
                 current_scene_number += 1
                 scene_start_offsets[current_scene_number] = current_offset
-            card_duration = card.duration or 5  # Default 5 seconds
+            card_duration = clip_seconds(card)
 
             # Use gap as the base - simpler and more compatible
             # The placeholder images are included in the ZIP for manual import
@@ -288,6 +302,8 @@ class FCPXMLGenerator:
             for label, values in (("Cast", card.cast), ("Props", card.props), ("Locations", card.locations)):
                 if values:
                     note_text += f"\n{label}: {', '.join(values)}"
+            for card_note in card.notes:
+                note_text += f"\nNote card: {card_note}"
             if card.placeholder_filename:
                 note_text += f"\nPlaceholder: Media/{card.placeholder_filename}"
             note.text = note_text
@@ -419,7 +435,8 @@ class FCPXMLGenerator:
 
     def _prettify(self, elem: ET.Element) -> str:
         """Return a pretty-printed XML string."""
-        rough_string = ET.tostring(elem, encoding='unicode')
+        # Control characters can't appear anywhere in XML 1.0, even escaped
+        rough_string = XML_INVALID_CHARACTERS.sub("", ET.tostring(elem, encoding='unicode'))
         # Add XML declaration and DOCTYPE
         xml_declaration = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n\n'
 
@@ -434,13 +451,6 @@ class FCPXMLGenerator:
             return xml_declaration + pretty
         except Exception:
             return xml_declaration + rough_string
-
-    def _safe_filename(self, name: str) -> str:
-        """Convert name to safe filename."""
-        # Remove or replace unsafe characters
-        safe = name.replace(' ', '_')
-        safe = ''.join(c for c in safe if c.isalnum() or c in '_-')
-        return safe[:50]  # Limit length
 
     def _generate_uid(self) -> str:
         """Generate a unique ID for FCPXML elements."""
@@ -472,6 +482,8 @@ def generate_fcpxml_from_storyboard(storyboard, cards) -> str:
     fcpxml_cards = []
     for card in cards:
         card_type = card.card_type.value if hasattr(card.card_type, 'value') else str(card.card_type)
+        if card_type.lower() == 'note':
+            continue
         if card_type.lower() == 'scene':
             scene_number += 1
 

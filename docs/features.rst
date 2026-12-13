@@ -627,6 +627,10 @@ Export storyboards to FCPXML 1.11 format:
 - Scene chapter markers for navigation
 - Automatic 2-line caption splitting for FCP compliance
 - Downloads as ZIP containing ``.fcpxml`` and ``Media/`` folder
+- Scenes and shots in story order: each scene, then its shots
+- Note cards stay off the timeline; their text goes in their scene's clip note
+- No library location in the file, so Final Cut imports it into the library you
+  choose on any Mac
 
 JSON Export
 ~~~~~~~~~~~

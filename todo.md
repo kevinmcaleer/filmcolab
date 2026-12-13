@@ -197,6 +197,7 @@
 - [x] #149 Panel lists projects, scenes and shots (needs a first run in Final Cut on a Mac)
 - [x] #147 Single scene/shot FCPXML, whole-project FCPXML and timeline offsets endpoints
 - [x] #150 Drag scenes and shots onto the timeline
+- [x] #141 FCPXML export: story order, note cards off the timeline, no library location, generator tests
 - [x] #151 Follow the playhead
 - [ ] #152 Distribute (Developer ID, notarised)
 
