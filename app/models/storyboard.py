@@ -60,6 +60,13 @@ class Storyboard(Base):
 
     # Relationships
     owner = relationship("User", back_populates="storyboards", foreign_keys=[user_id])
+    folder = relationship("ProjectFolder")
+
+    @property
+    def series_colour(self):
+        """The colour of the series the project is filed in, if it is in one (issue #480)."""
+        series = self.folder.series_folder if self.folder else None
+        return series.colour if series else None
 
     @property
     def words_per_minute(self) -> int:

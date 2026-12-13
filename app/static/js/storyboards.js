@@ -170,9 +170,10 @@ function coverShot(sb) {
     return shots.find(shot => shot.id === sb.cover_card_id) || shots.find(isTellingShot) || shots[0] || null;
 }
 
-// A colour for the cover's tint, the same every time for one project
+// A colour for the cover's tint: its series' colour, so a series reads as a
+// set (issue #480), else one that is the same every time for the project
 function coverColour(sb) {
-    return (sb.id % SCENE_COLOURS) + 1;
+    return sb.series_colour || (sb.id % SCENE_COLOURS) + 1;
 }
 
 const STAGE_CHIPS = {
@@ -223,7 +224,7 @@ function projectMenuHTML(sb) {
             <ul class="dropdown-menu dropdown-menu-end">
                 ${item(`togglePin(${sb.id})`, sb.pinned ? 'bi-pin-angle-fill' : 'bi-pin-angle', sb.pinned ? 'Unpin' : 'Pin to Home')}
                 ${item(`editStoryboardModal(${sb.id})`, 'bi-pencil', 'Edit details')}
-                ${item(`openMoveProjectModal(${sb.id})`, 'bi-folder-symlink', 'Move to folder')}
+                ${item(`openMoveProjectModal(${sb.id})`, 'bi-folder-symlink', 'Move to series or folder')}
                 ${sb.archived_at
                     ? item(`archiveStoryboard(${sb.id}, false)`, 'bi-box-arrow-up', 'Unarchive')
                     : item(`archiveStoryboard(${sb.id}, true)`, 'bi-archive', 'Archive')}
@@ -399,6 +400,8 @@ function renderStoryboards() {
     document.getElementById('storyboards-empty').hidden = !none;
     document.getElementById('chooser-layout').hidden = none;
     document.getElementById('folder-empty').hidden = none || inFolder.length > 0;
+    document.getElementById('folder-empty-word').textContent =
+        typeof selectedFolder === 'number' ? folderWord(findFolder(selectedFolder)) : 'folder';
     document.getElementById('filter-empty').hidden = inFolder.length === 0 || visible.length > 0;
     container.hidden = visible.length === 0;
 

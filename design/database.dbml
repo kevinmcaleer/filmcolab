@@ -95,7 +95,7 @@ Table storyboards {
   archived_at timestamptz [note: 'Set when the owner archives it; archived storyboards are hidden from the project chooser by default but still count towards plan limits']
   folder_id integer [ref: > project_folders.id, note: 'The owner\'s folder on the project chooser; NULL is the root. ON DELETE SET NULL']
   video_format varchar(20) [note: 'tutorial, review, build, explainer, walkthrough, showcase or other; NULL when not set (#196)']
-  series varchar(120) [note: 'The series the video belongs to (#196)']
+  series varchar(120) [note: 'The series the video belongs to (#196). Follows the name of the series the storyboard is filed in (#480); free text outside a series']
   tags json [note: 'Topic tags, a list of strings (#196)']
   target_seconds integer [note: 'Planned length of the video in seconds (#196)']
   hook_style varchar(120) [note: 'How the video opens, free text (#196)']
@@ -251,6 +251,8 @@ Table project_folders {
   name varchar(255) [not null]
   parent_folder_id integer [ref: > project_folders.id, note: 'NULL at the top level. ON DELETE CASCADE (the API also moves the storyboards inside back to the root)']
   position integer [not null, default: 0]
+  kind varchar(10) [not null, default: 'folder', note: 'series or folder, read on a top-level folder only: a series gives its name to the series field of the storyboards inside, and a folder inside it is a season (#480). New folders are made as series']
+  colour integer [note: 'Scene colour 1 to 8 that tints the covers of a series (#480)']
   created_at timestamptz [default: `now()`]
   updated_at timestamptz [default: `now()`]
 

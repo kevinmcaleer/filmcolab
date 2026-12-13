@@ -2548,3 +2548,29 @@ The projects page opens on **Home**, the first row of the rail.
   changed.
 
 Not here yet: the P key to pin (with the other keys in #483).
+
+## Series and seasons (issue #480, epic #484)
+
+A top-level folder is a **series** and a folder inside it is a **season**.
+
+- **Kind.** `project_folders.kind` is `series` or `folder` and is read on a
+  top-level folder only. New top-level folders are series. A plain folder
+  (client work, say) holds projects without naming a series for them. The
+  row's colour menu turns one into the other.
+- **Colour.** `project_folders.colour` is one of the eight scene colours. A
+  new series takes the one used least. Every cover in the series, seasons
+  included, is tinted with it (`series_colour` on each project in the API;
+  `coverColour` in `storyboards.js`).
+- **The Series field follows.** Filing a project in a series, or in one of
+  its seasons, sets `storyboards.series` to the series' name. Renaming the
+  series renames it on its projects. Moving a project out clears it. Inside
+  a series the field cannot be typed over; outside one it is free text as
+  before. Deleting a series, or making it a plain folder, leaves the name on
+  its projects as text, so past videos keep their group on the Performance
+  page (`app/services/project_series.py`).
+- **Moving over.** The migration leaves existing folders plain. For each
+  Series value in use it makes a series (or uses the owner's top-level
+  folder of that name) and files the projects carrying the value that are
+  not in a folder yet.
+
+Not here yet: editing series without dialogs (#481) and shelves (#482).

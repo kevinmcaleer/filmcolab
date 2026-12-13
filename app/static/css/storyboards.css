@@ -387,6 +387,44 @@
     margin: 0.15rem 0;
 }
 
+/* A series' colour: the dot on its row, and the swatches that change it */
+.series-dot {
+    flex: none;
+    width: var(--fc-space-4);
+    height: var(--fc-space-4);
+    border-radius: 50%;
+    background: var(--scene);
+}
+
+.series-menu {
+    min-width: 0;
+}
+
+.series-swatches {
+    display: grid;
+    grid-template-columns: repeat(4, var(--fc-control));
+    gap: var(--fc-space-3);
+    padding: var(--fc-space-3) var(--fc-space-4);
+}
+
+.series-swatch {
+    height: var(--fc-control);
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: var(--fc-radius-sm);
+    background: var(--scene);
+    cursor: pointer;
+}
+
+.series-swatch[aria-pressed="true"] {
+    border-color: var(--fc-color-ink);
+}
+
+.series-swatch:focus-visible {
+    outline: 2px solid var(--fc-color-accent);
+    outline-offset: 2px;
+}
+
 /* Phones: the folder panel stacks above the tiles */
 @media (max-width: 767.98px) {
     .chooser-layout,

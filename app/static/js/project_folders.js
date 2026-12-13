@@ -1,6 +1,10 @@
-// Folders on the project chooser: a tree of the user's folders in a left-hand
-// panel. Selecting one filters the project tiles. Projects move by dragging a
-// tile onto a folder, or with Move to folder.
+// Series and folders on the project chooser: a tree of the user's folders in
+// a left-hand panel. Selecting one filters the project tiles. Projects move by
+// dragging a tile onto a row, or with Move to series or folder.
+//
+// A top-level folder is a series unless it was made a plain folder; a folder
+// inside a series is a season. A series has a colour that tints its covers,
+// and gives its name to the Series field of the projects in it (issue #480).
 //
 // Folders belong to the user; only projects they own can be filed. Projects
 // shared with them are listed under "Shared with me".
@@ -12,6 +16,7 @@ const ALL_PROJECTS = 'all';
 const SHARED_PROJECTS = 'shared';
 const PROJECT_DRAG_TYPE = 'application/x-filmcolab-project';
 const FOLDER_DRAG_TYPE = 'application/x-filmcolab-folder';
+const SERIES_COLOURS = 8;
 
 let folders = [];
 let selectedFolder = HOME; // HOME, ALL_PROJECTS, SHARED_PROJECTS or a folder id
@@ -52,6 +57,47 @@ function childFolders(parentId) {
     return folders
         .filter(f => f.parent_folder_id === parentId)
         .sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));
+}
+
+function isSeries(folder) {
+    return Boolean(folder) && folder.parent_folder_id == null && folder.kind === 'series';
+}
+
+// The series a folder is, or sits in; null in a plain folder or at the root
+function seriesOfFolder(folderId) {
+    let folder = findFolder(folderId);
+    for (let depth = 0; folder && folder.parent_folder_id != null && depth < 50; depth++) {
+        folder = findFolder(folder.parent_folder_id);
+    }
+    return isSeries(folder) ? folder : null;
+}
+
+// "series", "season" or "folder": what to call this one
+function folderWord(folder) {
+    if (isSeries(folder)) return 'series';
+    return seriesOfFolder(folder?.id) ? 'season' : 'folder';
+}
+
+// What a new one made now would be: inside the selected folder, or at the top
+function newFolderWord() {
+    const parent = typeof selectedFolder === 'number' ? findFolder(selectedFolder) : null;
+    if (!parent) return 'series';
+    return isSeries(parent) ? 'season' : 'folder';
+}
+
+// A filed project carries its series' name and colour. A project in `left`
+// (ids that were in a series before a change) loses the name on leaving.
+function followFolders(left = new Set()) {
+    storyboards.filter(canManageProject).forEach(sb => {
+        const series = seriesOfFolder(sb.folder_id);
+        if (series) sb.series = series.name;
+        else if (left.has(sb.id)) sb.series = null;
+        sb.series_colour = series ? series.colour : null;
+    });
+}
+
+function projectsInSeries() {
+    return new Set(storyboards.filter(sb => canManageProject(sb) && seriesOfFolder(sb.folder_id)).map(sb => sb.id));
 }
 
 // Projects the user owns that sit directly in this folder (null: the root)
@@ -104,13 +150,20 @@ function renderFolderTree() {
             ${folderRowHTML({ key: SHARED_PROJECTS, icon: 'bi-people', name: 'Shared with me', count: shared.length })}
         </li>` : ''}
     `;
+    showNewFolderWord();
+}
+
+// The button makes a series, a season in the selected series, or a folder in a plain folder
+function showNewFolderWord() {
+    const label = document.getElementById('new-folder-label');
+    if (label) label.textContent = `New ${newFolderWord()}`;
 }
 
 function folderBranchHTML(parentId) {
     return childFolders(parentId).map(folder => `
         <li role="treeitem" aria-expanded="true" data-folder-node="${folder.id}">
             ${folderRowHTML({
-                key: folder.id, icon: 'bi-folder', name: folder.name,
+                key: folder.id, icon: isSeries(folder) ? null : 'bi-folder', name: folder.name,
                 count: ownedProjectsIn(folder.id).length, dropTarget: true, folder,
             })}
             <ul role="group" class="folder-group" data-parent="${folder.id}">
@@ -123,20 +176,83 @@ function folderBranchHTML(parentId) {
 function folderRowHTML({ key, icon, name, count, dropTarget = false, folder = null }) {
     const active = key === selectedFolder ? ' active' : '';
     const keyArg = typeof key === 'number' ? key : `'${key}'`;
+    const word = folderWord(folder);
+    const mark = icon
+        ? `<i class="bi ${icon}"></i>`
+        : `<span class="series-dot scene-colour-${folder.colour || 1}" aria-hidden="true"></span>`;
     return `
-        <div class="folder-row${active}" tabindex="0" onclick="selectFolder(${keyArg})"
-             onkeydown="if (event.key === 'Enter') selectFolder(${keyArg})"
+        <div class="folder-row${active}" tabindex="0" data-folder-key="${key}" onclick="folderRowClicked(event, ${keyArg})"
+             onkeydown="if (event.key === 'Enter' && event.target === this) selectFolder(${keyArg})"
              ${dropTarget ? `data-drop-folder="${folder ? folder.id : ''}"` : ''}
              ${folder ? `draggable="true" data-folder-id="${folder.id}"` : ''}>
-            <i class="bi ${icon}"></i>
+            ${mark}
             <span class="folder-name">${escapeHtml(name)}</span>
             <span class="folder-count">${count}</span>
             ${folder ? `<span class="folder-actions">
-                <button class="btn btn-link p-0" onclick="event.stopPropagation(); startRenameFolder(${folder.id})" title="Rename folder" aria-label="Rename ${escapeHtml(folder.name)}"><i class="bi bi-pencil"></i></button>
-                <button class="btn btn-link p-0 text-danger" onclick="event.stopPropagation(); confirmDeleteFolder(${folder.id})" title="Delete folder" aria-label="Delete ${escapeHtml(folder.name)}"><i class="bi bi-trash"></i></button>
+                ${folder.parent_folder_id == null ? seriesMenuHTML(folder) : ''}
+                <button class="btn btn-link p-0" onclick="event.stopPropagation(); startRenameFolder(${folder.id})" title="Rename ${word}" aria-label="Rename ${escapeHtml(folder.name)}"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-link p-0 text-danger" onclick="event.stopPropagation(); confirmDeleteFolder(${folder.id})" title="Delete ${word}" aria-label="Delete ${escapeHtml(folder.name)}"><i class="bi bi-trash"></i></button>
             </span>` : ''}
         </div>
     `;
+}
+
+// A click on a row selects it, unless it was on one of the row's own buttons or menus
+function folderRowClicked(event, key) {
+    if (event.target.closest('.folder-actions')) return;
+    selectFolder(key);
+}
+
+// A top-level folder's menu: the series' colour, and series or plain folder
+function seriesMenuHTML(folder) {
+    const series = isSeries(folder);
+    const swatches = Array.from({ length: SERIES_COLOURS }, (_, i) => i + 1).map(colour => `
+        <button type="button" class="series-swatch scene-colour-${colour}" onclick="setSeriesColour(${folder.id}, ${colour})"
+                aria-pressed="${folder.colour === colour}" title="Colour ${colour}" aria-label="Colour ${colour}"></button>`).join('');
+    return `
+        <span class="dropdown">
+            <button class="btn btn-link p-0" data-bs-toggle="dropdown" aria-expanded="false"
+                    title="Colour and kind" aria-label="Colour and kind of ${escapeHtml(folder.name)}"><i class="bi bi-palette"></i></button>
+            <span class="dropdown-menu series-menu">
+                ${series ? `<span class="series-swatches" role="group" aria-label="Series colour">${swatches}</span>` : ''}
+                <button type="button" class="dropdown-item" onclick="setFolderKind(${folder.id}, '${series ? 'folder' : 'series'}')">
+                    <i class="bi ${series ? 'bi-folder' : 'bi-collection-play'}" aria-hidden="true"></i>
+                    ${series ? 'Make it a plain folder' : 'Make it a series'}
+                </button>
+            </span>
+        </span>`;
+}
+
+// The covers change colour at once; the server is told behind it
+function setSeriesColour(id, colour) {
+    return changeFolder(id, { colour });
+}
+
+// A plain folder holds projects without naming a series for them
+function setFolderKind(id, kind) {
+    return changeFolder(id, { kind });
+}
+
+// Change a folder on the page first, and put it back if the server says no
+async function changeFolder(id, changes) {
+    const folder = findFolder(id);
+    if (!folder) return;
+    const before = { ...folder };
+    const show = (values, left) => {
+        Object.assign(folder, values);
+        followFolders(left);
+        refreshProjects();
+    };
+    // A series made plain leaves its name on its videos as typed text
+    show(changes, 'kind' in changes ? new Set() : projectsInSeries());
+    try {
+        Object.assign(folder, await apiRequest(`/api/folders/${id}`, { method: 'PUT', body: JSON.stringify(changes) }));
+        followFolders();
+        refreshProjects();
+    } catch (error) {
+        show(before);
+        showFlashMessage(`Couldn't change "${folder.name}". ${error.message}`, 'danger');
+    }
 }
 
 // ---- Creating, renaming and deleting folders ----
@@ -167,14 +283,15 @@ function inlineNameInput(initial, onSave) {
     return input;
 }
 
-// New folder goes inside the selected folder, or at the top level
+// A new one goes inside the selected folder, or at the top level as a series
 function startNewFolder() {
     if (folderPanelCollapsed) toggleFolderPanel();
     const parentId = typeof selectedFolder === 'number' ? selectedFolder : null;
     const group = document.querySelector(`#folder-tree .folder-group[data-parent="${parentId ?? ''}"]`);
     const item = document.createElement('li');
     const input = inlineNameInput('', (name) => createFolder(name, parentId));
-    input.placeholder = 'Folder name';
+    input.placeholder = `Name the ${newFolderWord()}`;
+    input.setAttribute('aria-label', `Name the ${newFolderWord()}`);
     item.appendChild(input);
     group.prepend(item);
     input.focus();
@@ -203,11 +320,13 @@ function startRenameFolder(id) {
 }
 
 async function updateFolder(id, changes) {
+    const left = projectsInSeries();
     try {
         Object.assign(findFolder(id), await apiRequest(`/api/folders/${id}`, {
             method: 'PUT',
             body: JSON.stringify(changes)
         }));
+        followFolders(left);
     } catch (error) {
         showFlashMessage(error.message, 'danger');
     }
@@ -237,12 +356,15 @@ function confirmDeleteFolder(id) {
 async function moveProject(projectId, folderId) {
     const sb = storyboards.find(s => s.id === projectId);
     if (!sb || (sb.folder_id ?? null) === folderId) return;
-    const before = sb.folder_id ?? null;
-    const show = (value) => {
-        sb.folder_id = value;
+    const before = { folder_id: sb.folder_id ?? null, series: sb.series ?? null };
+    const show = ({ folder_id, series }) => {
+        sb.folder_id = folder_id;
+        sb.series = series;
+        followFolders();
         refreshProjects();
     };
-    show(folderId);
+    // Into a series it takes the series' name; out of one it loses it
+    show({ folder_id: folderId, series: seriesOfFolder(before.folder_id) ? null : before.series });
     try {
         await apiRequest(`/api/storyboards/${projectId}`, {
             method: 'PUT',
@@ -272,7 +394,7 @@ function openMoveProjectModal(projectId) {
     const modalEl = document.getElementById('moveProjectModal');
     const select = document.getElementById('move-project-folder');
     document.getElementById('move-project-name').textContent = sb.title;
-    select.innerHTML = '<option value="">All projects (no folder)</option>' + folderOptionsHTML();
+    select.innerHTML = '<option value="">No series or folder</option>' + folderOptionsHTML();
     select.value = sb.folder_id ?? '';
     document.getElementById('move-project-confirm').onclick = async () => {
         bootstrap.Modal.getOrCreateInstance(modalEl).hide();

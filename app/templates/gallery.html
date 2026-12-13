@@ -204,6 +204,29 @@
         </div>
     </section>
 
+    <section class="page-panel gallery-section" id="gallery-series" aria-labelledby="gallery-series-title">
+        <h2 class="page-section-title" id="gallery-series-title">Series row and colour swatches</h2>
+        <div class="gallery-columns">
+            <div>
+                <div class="folder-row active">
+                    <span class="series-dot scene-colour-4" aria-hidden="true"></span>
+                    <span class="folder-name">Rover</span>
+                    <span class="folder-count">6</span>
+                </div>
+                <div class="folder-row">
+                    <i class="bi bi-folder"></i>
+                    <span class="folder-name">Client work</span>
+                    <span class="folder-count">2</span>
+                </div>
+            </div>
+            <span class="series-swatches" role="group" aria-label="Series colour">
+                {% for colour in range(1, 9) %}
+                <button type="button" class="series-swatch scene-colour-{{ colour }}" aria-pressed="{{ 'true' if colour == 4 else 'false' }}" title="Colour {{ colour }}" aria-label="Colour {{ colour }}"></button>
+                {% endfor %}
+            </span>
+        </div>
+    </section>
+
     <section class="page-panel gallery-section" id="gallery-tiles" aria-labelledby="gallery-tiles-title">
         <h2 class="page-section-title" id="gallery-tiles-title">Project tile and plan card</h2>
         <div class="gallery-columns">
