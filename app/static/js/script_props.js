@@ -1,4 +1,5 @@
-// Props a shot needs, read from "// Prop:" lines in its script (issue 360).
+// `//` lines that a panel edits: the props a shot needs, read from "// Prop:"
+// lines in its script (issue 360), and your notes (issue #27, below).
 // The same rules as app/services/script_props.py; tests/fixtures/script_props.json
 // holds the cases both are tested against.
 
@@ -64,6 +65,84 @@ function projectPropNames(cardList) {
     return [...names.values()].sort((a, b) => a.localeCompare(b));
 }
 
+// Notes to yourself, kept in the script (issue #27): talking points and
+// things to remember, typed in the Notes panel from anywhere in the script.
+// Like props they are `//` lines a panel edits: a block of `//` lines under a `// Notes` line, at the top of the
+// script unless you move it. Like every `//` line they take no time, make no
+// shot and stay off the teleprompter:
+//
+//     // Notes
+//     // - Mention the servo kit
+//     //
+//     // - Sponsor read before the build
+
+const NOTES_HEADING = /^\s*\/\/\s*notes\s*$/i;
+
+function isScriptCommentLine(line) {
+    return line.trim().startsWith('//');
+}
+
+// Where the notes block is: { start, end } lines (end is past its last line), or null
+function notesBlock(lines) {
+    const start = lines.findIndex(line => NOTES_HEADING.test(line));
+    if (start === -1) return null;
+    let end = start + 1;
+    while (end < lines.length && isScriptCommentLine(lines[end])) end++;
+    return { start, end };
+}
+
+// The notes in the script, as the Notes panel shows them: one line for each
+// `//` line, '' when the script has none
+function scriptNotes(markdown) {
+    const lines = String(markdown || '').split('\n');
+    const block = notesBlock(lines);
+    if (!block) return '';
+    return lines.slice(block.start + 1, block.end)
+        .map(line => line.trim().replace(/^\/\/ ?/, '').trimEnd())
+        .join('\n')
+        .replace(/^\n+|\n+$/g, '');
+}
+
+// The notes as script lines, the heading first; [] for no notes
+function notesLines(notes) {
+    const text = String(notes || '').replace(/\r\n?/g, '\n').replace(/^(\s*\n)+|\s+$/g, '');
+    if (!text) return [];
+    return ['// Notes', ...text.split('\n').map(line => (line.trimEnd() ? `// ${line.trimEnd()}` : '//'))];
+}
+
+// The first line after the comments and blank lines at the top of the script
+function topOfScriptEnd(lines) {
+    const first = lines.findIndex(line => line.trim() && !isScriptCommentLine(line));
+    return first === -1 ? lines.length : first;
+}
+
+// The script with its notes set to `notes`: the block is rewritten where it
+// is, or added at the end of the comments at the top; empty notes remove it
+function withScriptNotes(markdown, notes) {
+    const text = String(markdown || '');
+    const lines = text.split('\n');
+    const wanted = notesLines(notes);
+    const block = notesBlock(lines);
+
+    if (block) {
+        let end = block.end;
+        // Taking the notes out takes the blank line under them too
+        if (!wanted.length && end < lines.length && !lines[end].trim()) end++;
+        lines.splice(block.start, end - block.start, ...wanted);
+        return lines.join('\n');
+    }
+    if (!wanted.length) return text;
+    if (!text.trim()) return `${wanted.join('\n')}\n`;
+
+    const at = topOfScriptEnd(lines);
+    const added = [...wanted];
+    // A blank line on each side, so the notes never join another block of comments
+    if (at > 0 && lines[at - 1].trim()) added.unshift('');
+    added.push('');
+    lines.splice(at, 0, ...added);
+    return lines.join('\n');
+}
+
 if (typeof module !== 'undefined') {
-    module.exports = { parseProp, propsIn, propLine, withProps, projectPropNames };
+    module.exports = { parseProp, propsIn, propLine, withProps, projectPropNames, scriptNotes, withScriptNotes, notesLines };
 }

@@ -210,6 +210,14 @@ describe('companion page', () => {
         assert.equal(doc.querySelectorAll('.companion-project-note:not([hidden])').length, 3);
     });
 
+    test('project notes come from the script once it has them (issue #27)', async () => {
+        const { window, doc } = await loadCompanion({ projectNotes: 'Old note' });
+        assert.deepEqual([...doc.querySelectorAll('.companion-project-note')].map(li => li.textContent), ['Old note']);
+        window.eval('companion.project.script_notes = "Talk about servos\\n\\nSponsor read"');
+        window.renderCompanion();
+        assert.deepEqual([...doc.querySelectorAll('.companion-project-note')].map(li => li.textContent), ['Talk about servos', 'Sponsor read']);
+    });
+
     test('Timeline lists every shot by scene and marks the current one', async () => {
         const { window, doc } = await loadCompanion();
         window.FilmColabCompanion.setPlayhead(10);
