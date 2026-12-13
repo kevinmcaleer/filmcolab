@@ -2795,6 +2795,23 @@ cover the device-specific needs.
   with none open the next one starts there. It then opens the teleprompter in
   one named tab per project.
 
+## Props on a shot (issue #360, epic #368)
+
+- Before this, `Prop` and `CardProp` rows could only be made through
+  `/api/metadata/props`, so the Props list was always empty.
+- A prop is now a `// Prop: name` line in the shot's script (`// Props: a, b x2`
+  for several; `x2`, `(x2)` or `2 x` for a number). The script stays the one
+  source of truth, as for `// Part:` and `// B-roll:`.
+- services/script_props.py (`props_in`) and js/script_props.js (`propsIn`,
+  `withProps`, `projectPropNames`) share tests/fixtures/script_props.json.
+- Edit shot has a Props field that reads and rewrites those lines in the
+  dialog's script field; saving goes through the normal script save.
+- `PropsListGenerator` and `ShotListGenerator` add script props to any
+  `CardProp` rows (joined by name), so the Lists tab, shoot list and companion
+  show them with no change of their own.
+- No schema change. The breakdown panel (#359) will write the same lines when a
+  suggestion is accepted.
+
 ## Script breakdown: product and file names (issue #358, epic #368)
 
 - `js/breakdown_names.js` finds the names no dictionary has: "Raspberry Pi
