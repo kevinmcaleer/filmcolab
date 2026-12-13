@@ -2429,6 +2429,28 @@ Agreed with Kev from mockups on 2026-12-13 ("Build it as shown").
   badge rows, a camera-move badge.
 - Not built: your own picture as the top layer. It waits for #329.
 
+## Opening a project quickly (issue #471, epic #484)
+
+The project page needs five answers before it can show the script and the
+shots: the project, its characters, the locations, the cards and the script.
+`storyboard_detail.js` still reads them in that order, but they are no longer
+asked for in that order.
+
+- `preloadApi(endpoints)` in `app.js` asks for several answers at once. The
+  first `apiRequest` (a GET) for each takes the answer already on its way;
+  later ones ask the server as before. Saves are never answered this way.
+- `project_preload.js` is the first script on the project page. It calls
+  `preloadApi` for the five while the page's other scripts are arriving.
+- On the projects page the same file warms a project: when the pointer rests
+  on a tile for 150 ms, or presses it, the five are fetched and left in
+  `sessionStorage` (`filmcolab.warm`) for 10 seconds. The project page uses a
+  fresh warm copy and then tells the server the project was opened.
+- Warming reads the project with `?peek=true`, which does not move it to the
+  top of the list (`last_accessed_at` is left alone).
+
+The script is never shown from an older visit: an editor that shows old text
+and then swaps it would invite typing into the wrong version.
+
 
 ## Your own picture on a shot (epic #336, issue #329)
 
@@ -2485,6 +2507,32 @@ Agreed with Kev from mockups on 2026-12-13 ("Build it as shown").
   (the reader's own, else the owner's, else 150).
 - Time read and time left are the position and the distance to the end over
   the speed, so they match the scroll position on every device.
+
+## Installable app (PWA)
+
+Kev asked on 2026-12-13 for FilmColab to be installable as an app. It is a
+Progressive Web App rather than a native wrapper: one codebase, updates land
+with each deploy, and the phone teleprompter and Final Cut panel already
+cover the device-specific needs.
+
+- `app/static/manifest.webmanifest`, served at `/manifest.webmanifest`:
+  standalone, `start_url` `/storyboards` (the project list; signed-out users
+  are sent to Log in by `app.js`), scope `/`, purple theme colour, a
+  "New project" shortcut.
+- Icons from `logo.svg`: `icon-192.png`, `icon-512.png`, and
+  `icon-maskable-512.png` with the mark at 85% on a full-bleed purple square
+  so Android's masks don't crop it. `apple-touch-icon.png` stays for iOS.
+- `partials/favicon.html` (on every page, teleprompter and companion too)
+  links the manifest, adds the iOS home screen title, and loads `pwa.js`.
+- `pwa.js` registers `/sw.js?v=<app_version>` and turns the browser's
+  `beforeinstallprompt` into **Install app** in the account menu.
+- `sw.js` handles GET only: navigations go to the network with `/offline` as
+  the fallback; versioned `/static/` files and version-pinned jsDelivr files
+  are cache-first. Nothing under `/api`, no uploads or video, and websockets
+  can't be intercepted by a service worker at all. The cache is named after
+  the version, and older caches are deleted when a new worker activates.
+- `/sw.js` is sent with `Cache-Control: no-cache` so a deploy is picked up on
+  the next visit.
 
 ## Shoot list by setup (epic #336, issue #334)
 

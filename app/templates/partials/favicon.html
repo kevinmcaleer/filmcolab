@@ -5,3 +5,10 @@
 <link rel="icon" href="/static/img/favicon-16.png" type="image/png" sizes="16x16">
 <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
 <meta name="theme-color" content="#7c3aed">
+{# Installable app: the manifest, the home screen name on iPhone and iPad, and the service worker (docs/features.rst "Install FilmColab as an app") #}
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FilmColab">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="/static/js/pwa.js?v={{ app_version }}" defer></script>
