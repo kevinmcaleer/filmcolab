@@ -153,20 +153,23 @@ describe('thumbnail panel in the card modal', () => {
         assert.equal(reachedModal, true);
     });
 
-    test('Tab wraps inside the open panel', async () => {
+    test('Tab moves on from the panel to the dialog footer (#330)', async () => {
         window.resetThumbnailEditor({ id: 1 });
         await window.openThumbnailPanel();
-        const focusable = Array.from(doc.getElementById('thumbnail-panel').querySelectorAll('button, input, select'));
-        const last = focusable.at(-1);
+        const last = Array.from(doc.getElementById('thumbnail-panel').querySelectorAll('button, input, select')).at(-1);
         last.focus();
         const event = new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
         last.dispatchEvent(event);
-        assert.ok(event.defaultPrevented);
-        assert.equal(doc.activeElement, focusable[0]);
+        assert.equal(event.defaultPrevented, false);
+    });
 
-        const back = new window.KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
-        focusable[0].dispatchEvent(back);
-        assert.equal(doc.activeElement, last);
+    test('the dialog widens while the panel is open', async () => {
+        window.resetThumbnailEditor({ id: 1 });
+        const dialog = doc.querySelector('#cardEditorModal .modal-dialog');
+        await window.openThumbnailPanel();
+        assert.ok(dialog.classList.contains('thumbnail-open'));
+        window.closeThumbnailPanel();
+        assert.ok(!dialog.classList.contains('thumbnail-open'));
     });
 });
 

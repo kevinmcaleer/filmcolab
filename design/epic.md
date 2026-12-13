@@ -906,9 +906,13 @@ The teleprompter extracts dialogue from markdown using these patterns:
 
 ## Thumbnail Editor (Issue #79)
 - In the card details modal an **Edit** button appears on hover or keyboard
-  focus of the thumbnail (always on touch screens). It slides out a panel
-  over the right of the modal, like Final Cut Pro's inspector, with its own
-  live preview at the top.
+  focus of the thumbnail (always on touch screens). It opens a panel as a
+  column beside the fields, like Final Cut Pro's inspector, with its own live
+  preview at the top. Since #330 the panel no longer covers the form: the
+  form is a grid (fields | panel, one footer below), the dialog widens to
+  1100px while it is open (`.thumbnail-open` on `.modal-dialog`), and below
+  768px the panel stacks under the fields. Opening the dialog closes the
+  shot card's "..." menu.
 - `static/js/thumbnail_editor.js` builds the panel from
   `GET /api/placeholders/options`, so the page never hard-codes options.
   Controls redraw both previews after a 150ms debounce.
@@ -917,8 +921,8 @@ The teleprompter extracts dialogue from markdown using these patterns:
   thumbnail (saved as `placeholder_config: null`).
 - The config is saved with the card form; the storyboard grid then shows it.
   Shot cards have a picture button that opens the modal with the panel open.
-- Keyboard: focus moves into the panel when it opens, Tab wraps inside it,
-  and Esc closes the panel before the modal (a capture-phase listener stops
+- Keyboard: focus moves into the panel when it opens, Tab carries on to the
+  dialog's footer, and Esc closes the panel before the modal (a capture-phase listener stops
   the key reaching Bootstrap's modal handler). Focus returns to Edit.
 
 ## MCP Server (Issue #80)
