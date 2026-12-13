@@ -323,6 +323,15 @@ Scenes and shot cards
   (``.shot-card-picked``) wears an ``accent`` ring and the ``pop`` shadow. On
   a touch screen a card is picked up only after a 250ms press and hold, so a
   swipe scrolls; a mouse drags at once.
+- **Shot thumbnails.** ``shotThumbnailSvg(card)`` in ``shot_thumbnails.js``
+  draws a card's picture as one 320 by 180 ``svg.shot-thumb``: a ``g.th-layer``
+  for each layer, back to front in six slots (setting, subject, props,
+  screen, text, badge). The art holds no colours. Each shape wears a ``th-*``
+  class from ``theme.css``, mixed from the theme's tokens and ``--scene``, so
+  a picture takes its section's colour and follows the theme; outside a
+  section the accent stands in. Hair, a monitor and faces stay dark or light
+  in both themes. On a card the picture is named ("Shot 3"); in the
+  filmstrip it is decoration, since the button carries the name.
 - **Card actions.** Edit, Edit thumbnail and Delete are in a "..." menu. It
   and the section's "..." show when the card or section is pointed at or has
   the keyboard focus, and always where nothing can hover (``@media (hover:

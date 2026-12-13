@@ -16,6 +16,11 @@ async function loadEditor() {
     return { window, doc: window.document, api, shown };
 }
 
+// How many people a drawn thumbnail shows
+function peopleDrawn(svg) {
+    return svg.querySelectorAll('.th-layer-subject[data-art="presenter"] > g, .th-layer-subject[data-art="figure"] > g').length;
+}
+
 function decodeConfigFromUrl(window, url) {
     const encoded = new URL(url, 'http://localhost').searchParams.get('config');
     const padded = encoded.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - encoded.length % 4) % 4);
@@ -95,7 +100,10 @@ describe('thumbnail panel in the card modal', () => {
         assert.equal(doc.activeElement.id, 'thumb-framing');
         assert.ok(api.requests.some(r => r.endpoint === '/api/placeholders/defaults?camera_direction=MS'));
         assert.equal(doc.getElementById('thumb-framing').value, 'medium');
-        assert.deepEqual(decodeConfigFromUrl(window, doc.getElementById('card-thumbnail-preview').src), api.placeholderDefaults);
+        // The preview is drawn on the page as layers (issue 376)
+        const preview = doc.querySelector('#card-thumbnail-preview svg.shot-thumb');
+        assert.equal(preview.getAttribute('aria-label'), 'Shot preview');
+        assert.equal(peopleDrawn(preview), api.placeholderDefaults.people);
     });
 
     test('opens with the card\'s own config and updates the preview as controls change', async () => {
@@ -110,9 +118,13 @@ describe('thumbnail panel in the card modal', () => {
         assert.equal(window.thumbnailConfigForSave().framing, 'medium');
 
         window.refreshThumbnailPreview();  // the debounced redraw, without waiting
-        assert.equal(decodeConfigFromUrl(window, doc.getElementById('card-thumbnail-preview').src).framing, 'medium');
+        const preview = doc.querySelector('#card-thumbnail-preview svg.shot-thumb');
+        assert.equal(peopleDrawn(preview), 3);
+        assert.equal(preview.querySelector('.th-layer-setting').dataset.art, 'outdoors');
         // The panel's own preview, which stays in view while the panel is open
-        assert.equal(doc.getElementById('thumbnail-panel-preview').src, doc.getElementById('card-thumbnail-preview').src);
+        const inPanel = doc.querySelector('#thumbnail-panel-preview svg.shot-thumb');
+        assert.equal(inPanel.getAttribute('aria-label'), 'Thumbnail preview');
+        assert.equal(inPanel.innerHTML, preview.innerHTML);
     });
 
     test('Reset re-derives the config from the camera direction', async () => {
@@ -133,7 +145,10 @@ describe('thumbnail panel in the card modal', () => {
         assert.equal(window.thumbnailConfigForSave(), null);
         assert.equal(doc.getElementById('thumbnail-panel').classList.contains('open'), false);
         assert.equal(doc.getElementById('thumbnail-custom-badge').classList.contains('d-none'), true);
-        assert.match(doc.getElementById('card-thumbnail-preview').src, /camera_direction=CU$/);
+        // Back to the picture for a close-up: one person, indoors
+        const preview = doc.querySelector('#card-thumbnail-preview svg.shot-thumb');
+        assert.equal(peopleDrawn(preview), 1);
+        assert.equal(preview.querySelector('.th-layer-setting').dataset.art, 'room');
     });
 
     test('Esc closes the panel without reaching the modal, and focus returns to Edit', async () => {
@@ -195,8 +210,9 @@ describe('saving a card with its thumbnail', () => {
         assert.equal(put.body.placeholder_config.people, 2);
 
         await window.loadCards();
-        const img = doc.querySelector('.shot-card[data-card-id="2"] .shot-card-image img');
-        assert.equal(decodeConfigFromUrl(window, img.getAttribute('src')).people, 2);
+        const picture = doc.querySelector('.shot-card[data-card-id="2"] .shot-card-image svg.shot-thumb');
+        assert.equal(peopleDrawn(picture), 2);
+        assert.equal(doc.querySelector('.shot-card[data-card-id="2"] .shot-card-image img'), null);
         assert.match(doc.querySelector('.shot-card[data-card-id="2"] .shot-card-menu .dropdown-menu').textContent, /Edit thumbnail/);
     });
 

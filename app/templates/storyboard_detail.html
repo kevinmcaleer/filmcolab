@@ -402,7 +402,7 @@
                                 <span id="thumbnail-custom-badge" class="badge text-bg-secondary ms-1 d-none">Custom</span>
                             </label>
                             <div class="card-thumbnail-preview thumbnail-editor">
-                                <img id="card-thumbnail-preview" src="/api/placeholders/image" alt="Shot preview">
+                                <div id="card-thumbnail-preview" class="thumbnail-preview-picture"></div>
                                 <button type="button" id="thumbnail-edit-btn" class="btn btn-light thumbnail-edit-btn"
                                         onclick="openThumbnailPanel()" aria-controls="thumbnail-panel" aria-expanded="false">
                                     <i class="bi bi-sliders"></i> Edit
@@ -424,7 +424,7 @@
                         <button type="button" class="btn-close" aria-label="Close thumbnail editor" onclick="closeThumbnailPanel()"></button>
                     </div>
                     <div class="thumbnail-panel-preview card-thumbnail-preview">
-                        <img id="thumbnail-panel-preview" src="/api/placeholders/image" alt="Thumbnail preview">
+                        <div id="thumbnail-panel-preview" class="thumbnail-preview-picture"></div>
                     </div>
                     <div id="thumbnail-controls" class="thumbnail-panel-body"></div>
                     <div class="thumbnail-panel-footer">
@@ -535,6 +535,7 @@
 <script src="{{ url_for('static', path='/js/thumbnail_editor.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/sidebar.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/shot_kinds.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/shot_thumbnails.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_characters.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/slash_menu.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/comment_pins.js') }}?v={{ app_version }}"></script>

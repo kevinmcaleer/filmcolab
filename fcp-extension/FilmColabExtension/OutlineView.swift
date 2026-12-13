@@ -53,7 +53,12 @@ struct OutlineView: View {
         case .script:
             FollowBar(model: model)
             Divider()
-            HostedPageView(page: model.scriptPage)
+            ZStack(alignment: .bottom) {
+                HostedPageView(page: model.scriptPage)
+                if let drop = model.hostDrop {
+                    HostDropTile(model: model, drop: drop)
+                }
+            }
         case .teleprompter:
             TeleprompterTab(model: model, storyboard: storyboard)
         }

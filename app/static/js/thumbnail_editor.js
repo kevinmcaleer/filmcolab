@@ -17,7 +17,9 @@ function encodePlaceholderConfig(config) {
     return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-// A card's thumbnail: its own placeholder config, else the picture for its camera direction
+// A card's thumbnail as a PNG from the server: its own placeholder config, else
+// the picture for its camera direction. The page draws thumbnails itself
+// (shot_thumbnails.js); this is the still the Final Cut export carries.
 function placeholderImageUrl(card) {
     if (card.placeholder_config) {
         return `/api/placeholders/image?config=${encodePlaceholderConfig(card.placeholder_config)}`;
@@ -127,10 +129,10 @@ function cameraDirectionInput() {
 
 // Both previews: the one in the form and the one at the top of the panel
 function refreshThumbnailPreview() {
-    const url = placeholderImageUrl({ placeholder_config: thumbnailConfig, camera_direction: cameraDirectionInput() });
-    ['card-thumbnail-preview', 'thumbnail-panel-preview'].forEach(id => {
-        const img = document.getElementById(id);
-        if (img) img.src = url;
+    const card = { placeholder_config: thumbnailConfig, camera_direction: cameraDirectionInput() };
+    [['card-thumbnail-preview', 'Shot preview'], ['thumbnail-panel-preview', 'Thumbnail preview']].forEach(([id, label]) => {
+        const picture = document.getElementById(id);
+        if (picture) picture.innerHTML = shotThumbnailSvg(card, { label });
     });
 }
 

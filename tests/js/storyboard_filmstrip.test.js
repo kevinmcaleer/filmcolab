@@ -59,7 +59,9 @@ describe('the filmstrip', () => {
         const shots = [...groups()[0].querySelectorAll('.filmstrip-shot')];
         assert.deepEqual(shots.map(s => s.dataset.cardId), ['2', '3']);
         assert.deepEqual(shots.map(s => s.getAttribute('aria-label')), ['Wide <b>', 'Shot 2']);
-        assert.equal(shots[0].querySelector('img').getAttribute('alt'), '');
+        // The picture is decoration here: the button carries the name
+        assert.equal(shots[0].querySelector('svg.shot-thumb').getAttribute('aria-hidden'), 'true');
+        assert.equal(shots[0].querySelector('img'), null);
         // Titles are text, never markup
         assert.equal(doc.querySelector('#filmstrip b'), null);
         assert.equal(groups()[1].querySelector('.filmstrip-none').textContent, 'No shots');

@@ -916,7 +916,8 @@
     border-radius: var(--fc-radius-md) var(--fc-radius-md) 0 0;
 }
 
-.shot-card-image img {
+.shot-card-image img,
+.shot-card-image .shot-thumb {
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -2257,7 +2258,8 @@
     overflow: hidden;
 }
 
-.filmstrip-shot img {
+.filmstrip-shot img,
+.filmstrip-shot .shot-thumb {
     display: block;
     width: 100%;
     height: 100%;
@@ -2376,7 +2378,12 @@
     border: 1px solid var(--fc-color-line);
 }
 
-.card-thumbnail-preview img {
+.thumbnail-preview-picture {
+    height: 100%;
+}
+
+.card-thumbnail-preview img,
+.card-thumbnail-preview .shot-thumb {
     width: 100%;
     height: 100%;
     object-fit: cover;
