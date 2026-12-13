@@ -905,6 +905,19 @@ and says what to fix, and a scene whose start you have not marked on the cut
 says Estimated so a guessed time isn't published by mistake. The same list
 shows in the project's published videos.
 
+**Use this frame.** Under the player on a cut's page, **Use this frame**
+pauses and offers what to do with the picture at the playhead (issue #443).
+**Put on** names the shot the frame falls in and makes it that shot's own
+picture, so a real frame is on the card in two clicks. If the shot already
+has its own picture, it says **Replace the picture** and asks first.
+**Download this frame** saves it at full size, cut from the file you
+uploaded rather than the web copy, as a starting point for the YouTube
+thumbnail. **Fill shot pictures from this cut** lists the shots that have no
+picture and sit in a scene you have marked on the cut, then gives each one
+the frame from the middle of its part of the scene. Shots share their scene's
+time in proportion to their planned lengths. Viewers can download frames
+only.
+
 **The script beside the cut.** On a cut's page, **Script** beside **Notes**
 shows the project's scenes with each shot's storyboard picture and its lines
 (issue #434). As the cut plays, the scene under the playhead is highlighted

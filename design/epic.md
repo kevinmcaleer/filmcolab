@@ -2980,6 +2980,20 @@ whose start is an estimate. The report (`GET .../final-cut`) carries
 Publish view is the videos dialog, which already shows the final cut block.
 The publish pack (#172) isn't built, so it has nothing to switch over yet.
 
+**Frame grab (#443).** `services/cut_frames.py`: `grab_frame()` runs ffmpeg
+`-ss <t> -i <source> -frames:v 1 -q:v 2` on the stored source (local path, or
+a 10-minute bucket link), never the proxy. `shot_spans()` shares each
+chapter's frames among its shots by planned length (`duration` or 3s);
+`shot_at()` and `fill_plan()` (placed scenes, shots without `picture_key`, at
+most 60) build on it. The picture goes through `prepare_picture` and
+`store_picture` (#329), so it is resized and stored like an upload. API in
+`app/api/cut_frames.py`: `GET /cuts/{id}/shot-at?frame=`, `GET
+/cuts/{id}/frames/{n}.jpg` (members), `POST /cuts/{id}/frames/{n}/shot
+{replace}` (409 when the shot has a picture and replace is false), `GET|POST
+/cuts/{id}/fill-pictures {card_ids}` (editors), with card updates broadcast.
+`cut_frames.js` draws the menu under the player. No migration. Saving to
+thumbnail ideas waits for #171, so the frame downloads instead.
+
 ## Notes in the script (issue #27, epic #510)
 
 - The sheet's Notes tab edits the script's notes block: a `// Notes` line and

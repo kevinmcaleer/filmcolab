@@ -105,6 +105,11 @@ async function initCutReview() {
         canEdit,
         onChange: () => cutReviewNotes?.refresh(),
     });
+    const frameTools = document.getElementById('cut-frame-tools');
+    if (frameTools && typeof createFrameTools === 'function') {
+        createFrameTools(frameTools, cutReviewPlayer, frameToolsApi(cut.id), { canEdit, cutTitle: cut.title });
+        frameTools.hidden = false;
+    }
     cutReviewNotes = createVideoNotes(document.getElementById('review-notes'), cutReviewPlayer, memberNotesApi(cut.id, project.role), {
         sceneAt: (frame) => cutReviewChapters.sceneAt(frame),
     });

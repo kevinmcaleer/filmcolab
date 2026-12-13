@@ -25,6 +25,8 @@
     <div class="review-body">
         <div class="review-stage" id="review-stage">
             <div id="review-player"></div>
+            <!-- A frame for a shot card or the YouTube thumbnail (issue #443) -->
+            <div class="cut-frame-tools" id="cut-frame-tools" hidden></div>
             <p class="review-keys">Space plays and pauses. J, K and L shuttle. Arrows step one frame. Pause and click the picture to add a note on that spot, or press C. I and O mark a range. [ and ] go to the previous and next scene. While marking chapters, S starts the next scene at the playhead and Backspace undoes it. Download markers for Final Cut Pro gives open notes as to-do markers, done notes as completed ones and scenes as chapter markers.</p>
         </div>
         <div class="review-side">
@@ -47,5 +49,6 @@
 <script src="{{ url_for('static', path='/js/cut_chapters.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/shot_thumbnails.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/cut_script.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/cut_frames.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/cut_review.js') }}?v={{ app_version }}"></script>
 {% endblock %}

@@ -38,6 +38,7 @@ from app.api.pictures import router as pictures_router
 from app.api.review_links import router as review_links_router
 from app.api.video_notes import router as video_notes_router
 from app.api.cut_chapters import router as cut_chapters_router
+from app.api.cut_frames import router as cut_frames_router
 from app.mcp_server.http import mcp_endpoint
 
 # Configure logging
@@ -134,6 +135,7 @@ app.include_router(pictures_router, prefix="/api")
 app.include_router(review_links_router, prefix="/api")
 app.include_router(video_notes_router, prefix="/api")
 app.include_router(cut_chapters_router, prefix="/api")
+app.include_router(cut_frames_router, prefix="/api")
 
 # MCP server for agents (Issue #80), ahead of the page routes
 mcp_endpoint.attach(app)
