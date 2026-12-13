@@ -64,7 +64,24 @@ def pack(db: Session, storyboard: Storyboard) -> dict:
                       "status": (doc.status if written else "missing"),
                       "words": len((doc.markdown or "").split()) if doc else 0})
     requirements = [requirement_dict(r, documents) for r in storyboard.publish_requirements]
-    return {"items": items, "requirements": requirements, "missing": missing_count(requirements)}
+    return {"items": items, "requirements": requirements, "missing": missing_count(requirements),
+            "chapters": final_cut_chapters(db, storyboard, documents.get("description"))}
+
+
+def final_cut_chapters(db: Session, storyboard: Storyboard, description: Optional[ProjectDocument]) -> Optional[dict]:
+    """YouTube chapters at the final cut's real times (#439), and whether the description has them yet."""
+    from app.services.final_cut import final_cut
+    from app.services.youtube_chapters import youtube_chapters
+    cut = final_cut(db, storyboard.id)
+    if cut is None:
+        return None
+    chapters = youtube_chapters(db, storyboard, cut)
+    if not chapters.text:
+        return None
+    lines = chapters.text.splitlines()
+    text = _plain(description.markdown if description else "")
+    return {"cut_id": cut.id, "cut_title": cut.title, "text": chapters.text, "problems": chapters.problems,
+            "in_description": all(_plain(line) in text for line in lines)}
 
 
 def missing_count(requirements: List[dict]) -> int:

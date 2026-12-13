@@ -52,7 +52,9 @@ function isVersionedShellFile(url) {
 
 async function cacheFirst(request) {
     const cached = await caches.match(request);
-    if (cached) return cached;
+    // CDN files carry integrity hashes (#62), so the page asks for them with
+    // CORS; an opaque copy cached before that can't satisfy the check
+    if (cached && !(cached.type === 'opaque' && request.mode === 'cors')) return cached;
     const response = await fetch(request);
     if (response.ok || response.type === 'opaque') {
         const cache = await caches.open(CACHE);

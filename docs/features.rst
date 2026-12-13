@@ -1077,7 +1077,9 @@ leaving out the opening scene folds it into the next chapter. FilmColab
 checks YouTube's rules (at least three chapters, each at least ten seconds)
 and says what to fix, and a scene whose start you have not marked on the cut
 says Estimated so a guessed time isn't published by mistake. The same list
-shows in the project's published videos.
+shows in the project's published videos. The publish pack shows the same
+chapters under **Chapters**, says whether the YouTube description has them
+yet, and copies them in one click.
 
 **Use this frame.** Under the player on a cut's page, **Use this frame**
 pauses and offers what to do with the picture at the playhead (issue #443).
@@ -1112,6 +1114,15 @@ ticked scene where it was first said, and **Update the script** makes the
 ticked changes as one new version of the script, keeping the old one in its
 history. If the script changed since the comparison was made, both are
 refused; compare again.
+
+**Shorts on the cut.** The **Shorts** tab on a cut's page lists the moments
+cut out as Shorts (issue #442). Owners and editors press **Add a Short at the
+playhead** for a 30 second range, then set its ends with **Start here** and
+**End here** or drag them on the band above the scrub bar. Each Short shows
+its in and out timecodes on the cut's own clock, its length (with a warning
+over 60 seconds) and what is said in it when the cut has a transcript.
+**Copy** gives the list as text and **CSV** downloads it. **Download markers
+for Final Cut Pro** includes each Short as a marker across its range.
 
 **The script beside the cut.** On a cut's page, **Script** beside **Notes**
 shows the project's scenes with each shot's storyboard picture and its lines

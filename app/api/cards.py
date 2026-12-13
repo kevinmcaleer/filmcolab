@@ -2,8 +2,8 @@
 Card API endpoints.
 """
 import logging
-from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -32,6 +32,7 @@ from app.services.scene_migration import (
 from app.services.script_sync import merge_card_changes
 from app.services.card_order import ordered_cards
 from config.settings import settings
+from app.services.access import get_card_with_access, get_user_storyboard
 
 logger = logging.getLogger(__name__)
 
@@ -93,7 +94,6 @@ async def get_storyboard_with_access(
     require_editor: bool = False
 ) -> Storyboard:
     """Get storyboard if user has access (edit access if require_editor)."""
-    from app.api.storyboards import get_user_storyboard
     return await get_user_storyboard(storyboard_id, user, db, require_editor=require_editor)
 
 
@@ -266,6 +266,8 @@ async def insert_card(
 @router.get("", response_model=CardListResponse)
 async def list_cards(
     storyboard_id: int,
+    page: int = Query(1, ge=1),
+    page_size: Optional[int] = Query(None, ge=1, le=100),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -273,24 +275,19 @@ async def list_cards(
     List all cards in a storyboard as a flat list in story order: each scene,
     then its shots and notes (issue #58).
 
-    For hierarchical view, use GET /storyboards/{id}/cards/hierarchy
-
-    Args:
-        storyboard_id: Storyboard ID
-        current_user: Current authenticated user
-        db: Database session
-
-    Returns:
-        List of cards
+    With page_size (1 to 100) it returns that page of the list; without it,
+    every card, as before (issue #72). For the hierarchical view, use
+    GET /storyboards/{id}/cards/hierarchy.
     """
     await get_storyboard_with_access(storyboard_id, current_user, db)
 
     cards = ordered_cards(db, storyboard_id)
+    total = len(cards)
+    if page_size:
+        start = (page - 1) * page_size
+        cards = cards[start:start + page_size]
 
-    return {
-        "cards": cards,
-        "total": len(cards)
-    }
+    return {"cards": cards, "total": total, "page": page if page_size else 1, "page_size": page_size}
 
 
 @router.get("/hierarchy", response_model=HierarchicalCardsResponse)
@@ -628,20 +625,8 @@ async def add_card_image(
     Returns:
         Created card image
     """
-    await get_storyboard_with_access(storyboard_id, current_user, db, require_editor=True)
-    
-    # Verify card exists
-    card = db.query(Card).filter(
-        Card.id == card_id,
-        Card.storyboard_id == storyboard_id
-    ).first()
-    
-    if not card:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Card not found"
-        )
-    
+    await get_card_with_access(storyboard_id, card_id, current_user, db, require_editor=True)
+
     # Create image
     image = CardImage(
         card_id=card_id,
@@ -676,7 +661,7 @@ async def list_card_images(
     Returns:
         List of card images
     """
-    await get_storyboard_with_access(storyboard_id, current_user, db)
+    await get_card_with_access(storyboard_id, card_id, current_user, db)
 
     images = db.query(CardImage).filter(
         CardImage.card_id == card_id

@@ -56,8 +56,8 @@ async function downloadFinalCutMarkers(cut) {
 // Notes or the script in the side column (issue #434), remembered on this device
 const CUT_SIDE_KEY = 'filmcolab.cutSide';
 
-// Each side's panel; the transcript (issue #440) is the third
-const CUT_SIDE_PANELS = { notes: 'review-notes', script: 'cut-script', transcript: 'cut-transcript' };
+// Each side's panel; the transcript (issue #440) is the third, Shorts (#442) the fourth
+const CUT_SIDE_PANELS = { notes: 'review-notes', script: 'cut-script', transcript: 'cut-transcript', shorts: 'cut-shorts' };
 
 function showCutSide(side) {
     if (!CUT_SIDE_PANELS[side] || !document.getElementById(CUT_SIDE_PANELS[side])) side = 'notes';
@@ -135,6 +135,11 @@ async function initCutReview() {
             canEdit, cutTitle: cut.title, onCompare: scriptMatch ? () => scriptMatch.open() : null,
         })
             .load().catch((error) => showFlashMessage(`Couldn't load the transcript. ${error.message}`, 'danger'));
+    }
+    const shortsPane = document.getElementById('cut-shorts');
+    if (shortsPane && typeof createCutShorts === 'function') {
+        createCutShorts(shortsPane, cutReviewPlayer, cutShortsApi(cut.id), { canEdit, cutTitle: cut.title })
+            .load().catch((error) => showFlashMessage(`Couldn't load the Shorts. ${error.message}`, 'danger'));
     }
     await Promise.all([
         cutReviewChapters.load().catch((error) => showFlashMessage(`Couldn't load the scenes. ${error.message}`, 'danger')),

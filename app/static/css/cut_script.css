@@ -286,3 +286,77 @@
         grid-column: 1 / -1;
     }
 }
+
+/* Shorts on the cut (issue #442) */
+.cut-shorts-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-2);
+    margin-bottom: var(--fc-space-3);
+}
+
+.cut-shorts-empty {
+    color: var(--fc-color-muted);
+}
+
+.cut-shorts-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.cut-short {
+    padding: var(--fc-space-3) 0;
+    border-bottom: 1px solid var(--fc-color-line);
+}
+
+.cut-short p {
+    margin: 0;
+}
+
+.cut-short-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-2);
+    align-items: baseline;
+    justify-content: space-between;
+}
+
+.cut-short-title {
+    padding: 0;
+    font-weight: 600;
+    text-align: left;
+}
+
+.cut-short-times {
+    font-family: var(--fc-font-mono);
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
+}
+
+.cut-short-length {
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
+}
+
+.cut-short-length.is-long {
+    color: var(--fc-color-warn-ink);
+}
+
+.cut-short .cut-short-text {
+    margin-top: var(--fc-space-1);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.cut-short-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-3);
+}
+
+.cut-short-actions .btn-link {
+    padding: 0;
+}

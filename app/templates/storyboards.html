@@ -126,7 +126,7 @@
 
 {% block extra_js %}
 <!-- Sortable.js: tiles drag along and between shelves -->
-<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js" integrity="sha384-HZZ/fukV+9G8gwTNjN7zQDG0Sp7MsZy5DDN6VfY3Be7V9dvQpEpR2jF2HlyFUUjU" crossorigin="anonymous"></script>
 <script src="{{ url_for('static', path='/js/shot_kinds.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/shot_thumbnails.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/project_covers.js') }}?v={{ app_version }}"></script>

@@ -30,6 +30,15 @@ def check_rate(key: str, limit: int, window: float, now: Callable[[], float] = t
     return True
 
 
+def over_limit(key: str, limit: int, window: float, now: Callable[[], float] = time.monotonic) -> bool:
+    """Whether ``key`` already has ``limit`` hits in the window, without recording one."""
+    hits = _hits.get(key)
+    if not hits:
+        return False
+    current = now()
+    return sum(1 for hit in hits if current - hit < window) >= limit
+
+
 def rate_limited(bucket: str, limit: int, window: float = 60):
     """A dependency that refuses a client with 429 once it is over the limit."""
     def dependency(request: Request) -> None:

@@ -102,3 +102,19 @@
 .publish-pack-item .docs-pill.done {
     background: var(--fc-color-ok);
 }
+
+/* Chapters from the final cut (#439) */
+.publish-pack-chapters-text {
+    margin-bottom: var(--fc-space-3);
+    font-family: var(--fc-font-mono, monospace);
+}
+
+.publish-pack-chapter-problems {
+    margin: 0 0 var(--fc-space-3);
+    color: var(--fc-color-danger);
+    font-size: var(--fc-type-small-size);
+}
+
+.publish-pack-chapter-problems:empty {
+    display: none;
+}

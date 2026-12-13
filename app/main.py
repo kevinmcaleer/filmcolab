@@ -7,6 +7,7 @@ import logging
 from fastapi import FastAPI
 from starlette.routing import Route
 from fastapi.middleware.cors import CORSMiddleware
+from app.services.security_headers import SecurityHeaders
 from app.services.static_serving import CompressText, VersionedStaticFiles
 from config.settings import settings
 
@@ -42,6 +43,7 @@ from app.api.cut_chapters import router as cut_chapters_router
 from app.api.cut_frames import router as cut_frames_router
 from app.api.cut_transcripts import router as cut_transcripts_router
 from app.api.script_match import router as script_match_router
+from app.api.cut_shorts import router as cut_shorts_router
 from app.api.documents import router as documents_router
 from app.api.creative_direction import router as creative_direction_router
 from app.api.ideas import router as ideas_router
@@ -117,6 +119,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# nosniff and a referrer policy on every response (#62)
+app.add_middleware(SecurityHeaders)
+
 # Pages, scripts, styles and API answers go out compressed (issue #472)
 app.add_middleware(CompressText, minimum_size=1000, compresslevel=6)
 
@@ -154,6 +159,7 @@ app.include_router(cut_chapters_router, prefix="/api")
 app.include_router(cut_frames_router, prefix="/api")
 app.include_router(cut_transcripts_router, prefix="/api")
 app.include_router(script_match_router, prefix="/api")
+app.include_router(cut_shorts_router, prefix="/api")
 app.include_router(documents_router, prefix="/api")
 app.include_router(creative_direction_router, prefix="/api")
 app.include_router(ideas_router, prefix="/api")
