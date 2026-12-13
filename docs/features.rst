@@ -424,6 +424,14 @@ the timeline band and its zoom buttons. A phone has no room for the row and
 folds the storyboard to its bar, upright or on its side. On a touch screen
 the "..." menus on shot cards and sections are full size buttons.
 
+For a long script, press **Outline** at the left of the status line (or
+Alt+O) to open a list of the sections and their shots beside the script. Press
+a row to jump there; the row you are on is marked and follows as you move.
+Fold a section from its arrow, and drag a section's row to move the whole
+section. With the keyboard, the arrow keys walk the list, Right and Left
+unfold and fold. The outline stays closed until you ask for it, remembers your
+choice on this device, and is left out on windows narrower than 1100 px.
+
 A thin timeline runs under the script: one coloured line for each section, as
 long as its share of the video, with a red tick where you are. Point at it and
 it grows to show each section's name and time and the total length; move away

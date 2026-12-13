@@ -259,6 +259,14 @@ never scrolls.
   section jumps there and closes it, and a tap anywhere else closes it. A
   section under 88px drops its time. A press moves the script and the
   playhead to that section. No ruler, no zoom, no switch.
+- **Outline.** ``#script-outline`` is an optional tree of the sections and
+  their shots in the left margin of the script pane, 264px wide on ``rail``.
+  It is closed until the Outline button on the status line (or Alt+O) opens
+  it, and the choice is kept on the device. Rows are buttons with
+  ``role="treeitem"``: a section has its colour square, name and time and
+  folds from its chevron; a shot has its title and length. The row at the
+  playhead wears ``accent-soft`` and ``aria-current``. Open, the script's left
+  gutter is never narrower than the outline. Under 1100px it is not offered.
 - **Storyboard sheet.** At every width the script fills the column and the
   storyboard is a pull-up sheet under it (``storyboard_sheet.js``, ported from
   the console sheet in Snakie). ``.split-pane-container`` is a grid: the

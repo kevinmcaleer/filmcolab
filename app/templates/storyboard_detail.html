@@ -61,6 +61,15 @@
     <div class="editor-pane">
         <h2 class="visually-hidden">Script</h2>
         <div class="editor-content">
+            <!-- The outline: closed until asked for, in the margin beside the script (issue 393) -->
+            <nav id="script-outline" class="script-outline" aria-label="Outline" hidden>
+                <div class="script-outline-head">
+                    <h3 class="script-outline-title">Outline</h3>
+                    <span id="script-outline-total" class="outline-time"></span>
+                </div>
+                <ul id="script-outline-tree" class="script-outline-tree" role="tree" aria-label="Sections and shots"></ul>
+                <p id="script-outline-empty" class="script-outline-empty" hidden>Sections appear here as you write them.</p>
+            </nav>
             <div class="editor-highlight-wrapper">
                 <div id="markdown-highlight" class="editor-highlight font-monospace" aria-hidden="true"></div>
                 <textarea id="markdown-editor" class="form-control font-monospace" placeholder="### Hook&#10;&#10;! TALKING HEAD&#10;&#10;Ever wanted a robot arm on your desk? Today we build one." spellcheck="false"></textarea>
@@ -69,6 +78,7 @@
         <!-- Counts, or the first warning or error from the script -->
         <div id="status-bar" class="status-bar">
             <strong class="script-fold-name">Script</strong>
+            <button type="button" id="outline-toggle" class="btn btn-light status-bar-tool outline-toggle" aria-pressed="false" aria-controls="script-outline" title="Outline (Alt+O)"><i class="bi bi-layout-sidebar"></i> Outline</button>
             <!-- Read out as it changes; the buttons after it are not part of the announcement -->
             <span class="status-bar-live" role="status" aria-live="polite">
             <span id="status-bar-text" class="status-bar-text"></span>
@@ -535,6 +545,7 @@
 <script src="{{ url_for('static', path='/js/script_headings.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_stats.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_versions.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/script_outline.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/storyboard_sheet.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/storyboard_detail.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/published_videos.js') }}?v={{ app_version }}"></script>

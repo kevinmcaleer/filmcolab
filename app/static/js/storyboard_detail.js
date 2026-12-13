@@ -29,6 +29,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     restoreProjectView();
     initStoryboardSheet();
     initTimeRail();
+    initScriptOutline();
 
     await loadStoryboard();
     await loadCharacters(false);
@@ -711,8 +712,11 @@ function initializeSwimlanesSortable() {
 // Handle scene reorder
 async function handleSceneReorder(evt) {
     const sceneEls = document.querySelectorAll('#scenes-container .scene-marker');
-    const sceneOrder = Array.from(sceneEls).map(el => parseInt(el.dataset.sceneId));
+    await reorderScenes(Array.from(sceneEls).map(el => parseInt(el.dataset.sceneId)));
+}
 
+// Put the sections in this order (ids). The storyboard's lanes and the outline both move sections.
+async function reorderScenes(sceneOrder) {
     try {
         await flushScriptSave();
         await apiRequest(`/api/storyboards/${storyboardId}/scenes/reorder`, {
@@ -2375,6 +2379,7 @@ function filmstripGroupHTML(scene, index) {
 
 function renderFilmstrip() {
     renderTimeRail();
+    renderScriptOutline();
     const strip = document.getElementById('filmstrip');
     if (!strip) return;
     if (!scenes || scenes.length === 0) {
@@ -2674,6 +2679,7 @@ function setPlayheadCue(cue) {
     if (!cue) return;
     playheadCue = cue;
     updateTimeRailPlayhead();
+    updateScriptOutlineCurrent();
     updateEditorCueLine(true);
     updateStoryboardShotHighlight(true);
 }
