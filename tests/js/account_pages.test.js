@@ -145,6 +145,11 @@ describe('Creating an account signs you in (#320)', () => {
     });
 });
 
+const TEMPLATES = [
+    { key: 'tutorial', name: 'Tutorial', description: "Hook, what you'll learn, steps, recap. About 8m.", mine: false },
+    { key: 'short', name: 'Short', description: 'Hook, one idea, call to action. Under 60s.', mine: false },
+];
+
 describe('Welcome page (#320)', () => {
     async function loadWelcome(existing = []) {
         const requests = [];
@@ -158,11 +163,14 @@ describe('Welcome page (#320)', () => {
         window.apiRequest = async (endpoint, options = {}) => {
             requests.push([options.method || 'GET', endpoint, options.body ? JSON.parse(options.body) : null]);
             if (options.method === 'POST') return { id: 42 };
+            if (endpoint === '/api/templates') return { templates: TEMPLATES };
             return { storyboards: existing };
         };
-        const script = window.document.createElement('script');
-        script.textContent = require('./helpers').readStaticScript('welcome.js');
-        window.document.body.appendChild(script);
+        for (const name of ['script_templates.js', 'welcome.js']) {
+            const script = window.document.createElement('script');
+            script.textContent = require('./helpers').readStaticScript(name);
+            window.document.body.appendChild(script);
+        }
         await settle();
         return { window, document: window.document, requests };
     }
@@ -182,7 +190,24 @@ describe('Welcome page (#320)', () => {
         document.getElementById('welcome-title').value = 'Build a robot arm';
         document.getElementById('welcome-form').dispatchEvent(new window.Event('submit', { cancelable: true }));
         await settle();
-        assert.deepEqual(requests.find(([method]) => method === 'POST'), ['POST', '/api/storyboards', { title: 'Build a robot arm' }]);
+        assert.deepEqual(requests.find(([method]) => method === 'POST'), ['POST', '/api/storyboards', { title: 'Build a robot arm', template: null }]);
+    });
+
+    test('offers a blank script, then the templates (issue 321)', async () => {
+        const { document } = await loadWelcome();
+        const options = [...document.querySelectorAll('#template-choices .template-option')];
+        assert.deepEqual(options.map(o => o.querySelector('strong').textContent), ['A blank script', 'Tutorial', 'Short']);
+        assert.equal(options[0].querySelector('input').checked, true);
+        assert.match(options[1].textContent, /About 8m/);
+    });
+
+    test('a chosen template goes with the new project (issue 321)', async () => {
+        const { window, document, requests } = await loadWelcome();
+        document.getElementById('welcome-title').value = 'Pico weather station';
+        document.querySelector('input[name="template"][value="tutorial"]').checked = true;
+        document.getElementById('welcome-form').dispatchEvent(new window.Event('submit', { cancelable: true }));
+        await settle();
+        assert.deepEqual(requests.find(([method]) => method === 'POST')[2], { title: 'Pico weather station', template: 'tutorial' });
     });
 });
 

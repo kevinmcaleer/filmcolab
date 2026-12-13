@@ -23,6 +23,7 @@ from app.models.cut_chapter import CutSceneMarker
 from app.models.stage import ProjectStageChange
 from app.models.workflow import WorkflowTemplate, ProjectStep
 from app.models.script_version import ScriptVersion
+from app.models.script_template import ScriptTemplate
 
 __all__ = [
     # Database
@@ -45,6 +46,7 @@ __all__ = [
     "ChannelLearnings",
     "ProjectStageChange",
     "WorkflowTemplate",
+    "ScriptTemplate",
     "ProjectStep",
     "StoryboardCollaborator",
     "CollaborationRole",

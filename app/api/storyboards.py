@@ -24,6 +24,7 @@ from app.api.folders import get_user_folder
 from config.settings import settings
 
 from app.services.script_store import with_script_title
+from app.services.script_templates import find_template, script_for_project
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/storyboards", tags=["storyboards"])
@@ -271,7 +272,19 @@ async def create_storyboard(
     """
     # Check storyboard limit
     await check_storyboard_limit(current_user, db)
-    
+
+    # A template gives the script a starting shape and fills the video fields not sent (issue #321)
+    template = None
+    if storyboard_data.template:
+        template = find_template(db, current_user, storyboard_data.template)
+        if not template:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="That template no longer exists")
+    attributes = storyboard_data.model_dump(include=set(VIDEO_ATTRIBUTES))
+    if template:
+        for field in ("video_format", "hook_style", "target_seconds"):
+            if field not in storyboard_data.model_fields_set and template.get(field) is not None:
+                attributes[field] = template[field]
+
     # Create storyboard
     storyboard = Storyboard(
         user_id=current_user.id,
@@ -280,7 +293,7 @@ async def create_storyboard(
         notes=storyboard_data.notes,
         is_public=storyboard_data.is_public,
         stage=storyboard_data.stage or "script",
-        **storyboard_data.model_dump(include=set(VIDEO_ATTRIBUTES))
+        **attributes
     )
     db.add(storyboard)
     db.flush()
@@ -289,8 +302,11 @@ async def create_storyboard(
     # The project keeps the steps of the template it started with (issue #198)
     ensure_project_steps(storyboard, db)
     db.commit()
+    if template:
+        from app.services.script_sync import write_script
+        await write_script(db, storyboard.id, script_for_project(template, storyboard.title), current_user)
     db.refresh(storyboard)
-    
+
     logger.info(f"Storyboard created: {storyboard.id} by user {current_user.id}")
     return storyboard
 

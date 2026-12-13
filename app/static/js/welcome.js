@@ -24,7 +24,7 @@ async function startFirstVideo(event) {
     try {
         const project = await apiRequest('/api/storyboards', {
             method: 'POST',
-            body: JSON.stringify({ title }),
+            body: JSON.stringify({ title, template: chosenTemplate(event.target) }),
         });
         window.location.href = `/storyboards/${project.id}?start=1`;
     } catch (error) {
@@ -38,6 +38,7 @@ function initWelcome() {
     document.getElementById('welcome-form').addEventListener('submit', startFirstVideo);
     document.getElementById('welcome-title').focus();
     skipWhenThereAreProjects();
+    loadTemplateChoices();
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initWelcome);

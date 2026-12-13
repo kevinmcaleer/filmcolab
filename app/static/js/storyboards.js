@@ -249,7 +249,8 @@ document.getElementById('create-storyboard-form')?.addEventListener('submit', as
     const formData = new FormData(e.target);
     const data = {
         title: formData.get('title'),
-        description: formData.get('description') || null
+        description: formData.get('description') || null,
+        template: chosenTemplate(e.target),
     };
     
     try {
@@ -278,6 +279,10 @@ document.getElementById('create-storyboard-form')?.addEventListener('submit', as
 let openingNewProject = false;
 document.getElementById('createStoryboardModal')?.addEventListener('shown.bs.modal', () => {
     document.getElementById('storyboard-title').focus();
+});
+// Your own templates can change on a project page, so read them each time
+document.getElementById('createStoryboardModal')?.addEventListener('show.bs.modal', () => {
+    if (typeof loadTemplateChoices === 'function') loadTemplateChoices();
 });
 
 // Handle /storyboards/new route

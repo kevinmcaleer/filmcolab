@@ -74,6 +74,15 @@ function openEditProjectModal(storyboard, onSaved) {
     form.elements.hook_style.value = storyboard.hook_style || '';
     form.elements.target_publish_date.value = storyboard.target_publish_date || '';
     errorEl.textContent = '';
+    // Issue 321: a project of your own becomes a starting shape for the next
+    const saveTemplate = document.getElementById('edit-project-save-template');
+    if (saveTemplate) {
+        saveTemplate.hidden = typeof saveProjectAsTemplate !== 'function';
+        saveTemplate.onclick = () => {
+            bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+            saveProjectAsTemplate(storyboard);
+        };
+    }
 
     form.onsubmit = async (event) => {
         event.preventDefault();

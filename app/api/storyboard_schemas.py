@@ -72,6 +72,8 @@ class StoryboardBase(VideoAttributes):
 class StoryboardCreate(StoryboardBase):
     """Storyboard creation schema. A new project starts in Script unless a stage is given."""
     stage: Optional[ProjectStage] = None
+    # A script template's key (issue #321): "tutorial" or a person's own "mine-3"; none is a blank script
+    template: Optional[str] = Field(None, max_length=40)
 
 
 class StoryboardUpdate(VideoAttributes):

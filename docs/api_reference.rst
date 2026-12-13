@@ -30,6 +30,12 @@ Storyboards
 .. automodule:: app.api.storyboards
    :members:
 
+Script templates
+~~~~~~~~~~~~~~~~
+
+.. automodule:: app.api.templates
+   :members:
+
 Collaborators and Invitations
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

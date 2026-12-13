@@ -29,6 +29,7 @@ Storyboards
 - **job_runs**: Which day each scheduled job (such as the daily stats fetch) last ran, so it runs once across workers
 - **project_stage_changes**: Each move of a project between workflow stages, with who and when
 - **workflow_templates**: A user's own list of workflow steps for new projects (none: the default steps)
+- **script_templates**: A user's own script templates, saved from a project (FilmColab's templates are files)
 - **project_steps**: Each project's workflow steps, copied from the template, with status, who did it, when, a link and a note
 
 Cards

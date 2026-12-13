@@ -142,6 +142,25 @@ the readable default (~10 px per second, at least 120 px per scene).
   offline). A failed save retries after 5s, 10s and 20s, then waits for the
   next edit; `online` saves at once. Below 768px only time and save state show.
 
+## Script templates (Issue #321)
+- FilmColab's templates are markdown files in `app/script_templates/`
+  (tutorial, build, review, short, livestream), listed with their video fields
+  in `app/services/script_templates.BUILT_IN`. Top-of-file comments have no
+  colon, so they are never read as `// Key: value` front matter.
+- A person's own: table `script_templates` (migration c7f3a9e5b2d4), saved by
+  `POST /api/templates {storyboard_id, name}` (editors and owners, at most 20,
+  not from an empty script) from the stored script without its `// Title:`
+  line. Keys are `mine-<id>`; `DELETE /api/templates/{id}`.
+- `POST /api/storyboards` takes `template`: the project gets
+  `// Title: <title>` plus the template's script through `write_script`, so
+  cards exist before it opens, and the template's format, hook style and target
+  fill the fields the request did not send. An unknown or someone else's key is
+  404 and makes no project.
+- UI: `partials/template_choice.html` + `script_templates.js` on the welcome
+  page and in New project (radio cards, blank first); **Save as a template** is
+  in the Edit project dialog, because the project "..." menu keeps only Edit
+  details, Archive and Delete (#331).
+
 ## Automatic Shot Markers (Issue #35)
 Every scene's content belongs to a shot declared with `!`. When a `###` scene
 heading is followed by content (dialogue, action, notes) with no `!` line, the
