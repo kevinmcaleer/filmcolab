@@ -339,9 +339,10 @@ function textareaCaretCoordinates(textarea, position) {
  * Adds the "/" menu to a textarea. `getCommands` returns the commands to offer
  * (defaults to SLASH_COMMANDS), so a page can add its characters.
  * `getCharacters` returns the character names "@" offers; with none, "@" is
- * left as typed. Returns { close, isOpen, destroy }.
+ * left as typed. `onClose` runs each time the menu closes.
+ * Returns { close, isOpen, destroy }.
  */
-function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS, getCharacters = () => [] } = {}) {
+function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS, getCharacters = () => [], onClose = null } = {}) {
     let menu = null;
     let commands = [];
     let applying = false;
@@ -416,9 +417,11 @@ function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS, getChar
     }
 
     function setMenu(next) {
+        const wasOpen = Boolean(menu);
         menu = next;
         dom.hidden = !menu;
         if (menu) render();
+        else if (wasOpen && onClose) onClose();
     }
 
     function close() {
