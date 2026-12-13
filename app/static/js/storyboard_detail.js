@@ -278,7 +278,7 @@ function createSceneMarkerElement(scene, number) {
         `<li><button type="button" class="dropdown-item${extra}" onclick="${action}"><i class="bi ${icon}" aria-hidden="true"></i> ${label}</button></li>`;
 
     marker.innerHTML = `
-        <button type="button" class="scene-marker-line" onclick="scrollMarkdownToScene(${scene.id})" title="Show this in the script" aria-label="Show ${title} in the script"></button>
+        <button type="button" class="scene-marker-line" onclick="showFilmstripScene(${scene.id})" title="Show this in the script" aria-label="Show ${title} in the script"></button>
         <span class="scene-marker-label" title="${title}" onclick="editSceneTitle(${scene.id})">
             ${number}. ${title}${filmedProgress(shots) ? ` · ${filmedProgress(shots)}` : ''}
         </span>
@@ -2495,8 +2495,7 @@ function initTimeRail() {
 
 // A press on a picture: the script goes to that shot, and so does the playhead
 function showFilmstripShot(cardId) {
-    movePlayhead({ card_id: cardId, line: -1 });
-    scrollMarkdownToCard(cardId);
+    showShotInScript(cardId);
 }
 
 function showFilmstripScene(sceneId) {
@@ -2509,10 +2508,21 @@ function showFilmstripScene(sceneId) {
 // ============================================
 
 function handleShotCardClick(event, cardId) {
-    if (event.target.closest('.shot-card-overlay') || event.target.closest('.shot-card-insert')) return;
+    if (event.target.closest('.shot-card-overlay') || event.target.closest('.shot-card-insert')
+        || event.target.closest('.shot-card-menu')) return;
+    showShotInScript(cardId);
+}
+
+// Clicking a shot, on its card or in the filmstrip, shows it in the script:
+// the highlight moves to the shot and the script scrolls to its line
+function showShotInScript(cardId) {
+    movePlayhead({ card_id: cardId, line: -1 });
     scrollMarkdownToCard(cardId);
 }
 
+// The card's own line in the script. Shots are found by their place, not by
+// their words: a script often has several "! SHOT" lines, and searching for
+// the words always found the first.
 function scrollMarkdownToCard(cardId) {
     const card = cards.find(c => c.id === cardId);
     if (!card) return;
@@ -2522,7 +2532,7 @@ function scrollMarkdownToCard(cardId) {
     const editor = document.getElementById('markdown-editor');
     if (!editor) return;
 
-    const lineIndex = findCardLineInMarkdown(card);
+    const lineIndex = editorLineForCue({ card_id: cardId, line: -1 }, editor.value);
     if (lineIndex === -1) return;
 
     scrollEditorToLine(editor, lineIndex);
@@ -2537,14 +2547,8 @@ function scrollMarkdownToScene(sceneId) {
     const editor = document.getElementById('markdown-editor');
     if (!editor) return;
 
-    const lines = editor.value.split('\n');
-    const searchTitle = scene.title.toUpperCase().trim();
-
-    const lineIndex = lines.findIndex(line => {
-        const trimmed = line.trim();
-        return trimmed.startsWith('### ') && trimmed.substring(4).trim().toUpperCase() === searchTitle;
-    });
-
+    // By its place, so two sections with one name each scroll to their own heading
+    const lineIndex = editorLineForCue({ card_id: sceneId, line: -1 }, editor.value);
     if (lineIndex === -1) return;
     scrollEditorToLine(editor, lineIndex);
 }
