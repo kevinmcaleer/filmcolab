@@ -541,6 +541,22 @@ Table script_versions {
   }
 }
 
+Table script_templates {
+  id integer [primary key, increment]
+  user_id integer [ref: > users.id, not null, note: 'ON DELETE CASCADE. FilmColab\'s own templates are files in app/script_templates/']
+  name varchar(120) [not null]
+  description varchar(255)
+  markdown text [not null, note: 'The script without its // Title: line (issue #321)']
+  video_format varchar(20)
+  hook_style varchar(120)
+  target_seconds integer
+  created_at timestamptz [default: `now()`]
+
+  Indexes {
+    user_id
+  }
+}
+
 // Card Comments (Pro feature)
 Table card_comments {
   id integer [primary key, increment]

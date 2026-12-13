@@ -1,0 +1,11 @@
+<!-- Start from a template or a blank script (issue 321); script_templates.js fills the choices -->
+<fieldset class="template-choice">
+    <legend class="form-label">Start from</legend>
+    <div class="template-choices" id="template-choices">
+        <label class="template-option">
+            <input type="radio" name="template" value="" checked>
+            <span><strong>A blank script</strong><span class="template-option-about">Write your own way. Headings become scenes.</span></span>
+        </label>
+    </div>
+</fieldset>
+<script src="{{ url_for('static', path='/js/script_templates.js') }}?v={{ app_version }}"></script>

@@ -23,6 +23,19 @@ video about?", at ``/welcome``. **Start writing** makes the project and opens
 it with the cursor in the script. An account that already has a project skips
 the question; an invitation link (``?next=``) is followed instead.
 
+Both the welcome page and **New project** ask what to **Start from**: a blank
+script, or a template made for YouTube (Tutorial, Build video, Review, Short and
+Livestream run-of-show). A template is a real script with a section per part of
+the video, a shot or two in each, one example line, and ``//`` notes saying what
+the section is for, so the format is learned by editing it. It also fills the
+project's format, hook style and target length.
+
+To reuse your own channel's format (intro wording, sponsor slot, outro), open
+**Edit details** on a project and press **Save as a template**. It keeps the
+script as it is now and the project's format, hook style and target length, and
+appears under Start from with a Delete button. Projects started from a template
+keep their script when it is deleted.
+
 **New project** on the Projects page opens with the Title field focused, and
 Enter makes the project and opens it. When the plan has no room for another
 project the count says so quietly ("1 of 1 on the Free plan"), and the

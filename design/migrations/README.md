@@ -156,6 +156,13 @@ alembic history
 - **Changes**:
   - Added nullable `users.words_per_minute` (integer, 60–300 through the API); NULL means 150. A project's timings use its owner's value.
 
+### c7f3a9e5b2d4 - Script templates
+- **Date**: 2026-12-13
+- **Revision ID**: c7f3a9e5b2d4 (revises b6e2d8f4a1c3)
+- **Description**: A person's own script templates, saved from a project (epic #336, issue #321).
+- **Changes**:
+  - Created `script_templates` (`user_id` FK users ON DELETE CASCADE, `name`, `description`, `markdown` without the title line, `video_format`, `hook_style`, `target_seconds`, `created_at`), indexed on `user_id`. FilmColab's own templates are markdown files in `app/script_templates/`, not rows.
+
 ## Notes
 
 - All migrations are documented in this directory

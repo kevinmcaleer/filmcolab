@@ -778,6 +778,76 @@ body {
     font-size: 3em;
 }
 
+/* --- Start from a template (issue 321): radio cards in a two-column grid --- */
+.template-choice {
+    margin-bottom: var(--fc-space-5);
+}
+
+.template-choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--fc-space-3);
+}
+
+.template-option {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--fc-space-3);
+    padding: var(--fc-space-3) var(--fc-space-4);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    cursor: pointer;
+}
+
+.template-option:hover {
+    background: var(--fc-color-hover);
+}
+
+.template-option:has(input:checked) {
+    border-color: var(--fc-color-accent);
+    background: var(--fc-color-accent-soft);
+}
+
+.template-option input {
+    margin-top: var(--fc-space-1);
+    accent-color: var(--fc-color-accent);
+}
+
+.template-option strong {
+    display: block;
+    font-size: var(--fc-type-ui-strong-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.template-option-about {
+    display: block;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+    line-height: var(--fc-type-small-line);
+}
+
+/* Your own template, with Delete under it */
+.template-option-row {
+    display: flex;
+    flex-direction: column;
+}
+
+.template-option-row .template-option {
+    flex: 1;
+}
+
+.template-option-delete {
+    align-self: flex-start;
+    padding: 0 var(--fc-space-4);
+    font-size: var(--fc-type-small-size);
+}
+
+@media (max-width: 576px) {
+    .template-choices {
+        grid-template-columns: 1fr;
+    }
+}
+
 /* --- Stage bar (issue 331): the stages of one video under the top bar on
    every project page, with the next step on the right --- */
 .stage-bar {
