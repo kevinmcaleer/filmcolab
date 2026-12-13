@@ -74,14 +74,18 @@ describe('view-only storyboard page', () => {
         assert.equal(doc().getElementById('card-id').value, '');
     });
 
-    test('a failed notes save is shown, not just logged', async () => {
-        await loadAs('editor');
-        window.apiRequest = async () => { throw new Error('Only the owner can perform this action'); };
+    // Notes are kept in the script (issue #27), so they save, and fail, as the script does
+    test('an editor\'s note goes into the script; a viewer\'s goes nowhere', async () => {
+        await loadAs('viewer');
+        await window.loadCards(true);
         window.initializeNotesSave();
         const notes = doc().getElementById('notes-textarea');
         notes.value = 'Bring a tripod';
         notes.dispatchEvent(new window.Event('input'));
-        await new Promise(resolve => setTimeout(resolve, 1100));
-        assert.deepEqual(flashes, [['danger', 'Notes not saved: Only the owner can perform this action']]);
+        assert.doesNotMatch(doc().getElementById('markdown-editor').value, /tripod/);
+
+        await loadAs('editor');
+        notes.dispatchEvent(new window.Event('input'));
+        assert.match(doc().getElementById('markdown-editor').value, /\/\/ Notes\n\/\/ Bring a tripod/);
     });
 });

@@ -229,3 +229,6 @@
 - [ ] #446 Start the slides from the script
 - [ ] #449 Show slide cues in the teleprompter, shoot list and Final Cut companion
 - [ ] #450 Read and write a project's slides over MCP
+
+## Epic #510: Loose ends from 2025
+- [x] #27 Notes tab kept in the script as `// Notes` lines
