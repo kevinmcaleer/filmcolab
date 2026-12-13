@@ -423,6 +423,15 @@ the last 50 are kept. Picking a version shows the lines that restoring it would
 add and take away; restoring it keeps the current script as a version too, and
 Undo in the script takes the restore back.
 
+**Import a script** in the project's "..." menu brings in a script written
+elsewhere: a Fountain file (``.fountain``, or Fountain saved as ``.txt``) or a
+Final Draft file (``.fdx``). Scene headings, character cues, parentheticals,
+dialogue, transitions and notes come across as the lines above, and a line
+such as ``CLOSE ON THE ENVELOPE`` becomes a shot. Before anything changes you
+are told how many scenes, shots and characters were found. Importing over a
+script replaces it: the script as it was is kept in History, and Undo puts it
+back. The file is read in your browser. PDF files are not read.
+
 The editor supports syntax highlighting and real-time sync between the markdown
 source and the visual card view. If a scene heading is followed straight by
 dialogue or action, the editor adds a ``! SHOT`` marker after the heading for
