@@ -188,6 +188,14 @@ alembic history
   - Added nullable `cards.picture_key` (string 255): the file in the media storage, `pictures/<storyboard>/<card>-<random>.jpg`. A new picture gets a new key.
   - Added nullable `cards.picture_bytes`, `cards.picture_width`, `cards.picture_height` (integers): the kept JPEG's size, for storage per plan (issue #251), and its pixels.
 
+### e4a7c9b2d6f1 - Project documents
+- **Date**: 2026-12-13
+- **Revision ID**: e4a7c9b2d6f1 (revises d7a1c3e5b8f2)
+- **Description**: A video's brief, research, outline and the rest as markdown documents on the project (epic #464, issue #454).
+- **Changes**:
+  - Added `project_documents` (storyboard, kind, title, position, markdown, status, who last wrote it and how).
+  - Added `project_document_versions` (the text before each change, who wrote it, when).
+
 ## Notes
 
 - All migrations are documented in this directory

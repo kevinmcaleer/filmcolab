@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Documents - FilmColab{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='/css/documents.css') }}?v={{ app_version }}">
+{% endblock %}
+
+{% block stage_bar %}{% include "partials/stage_bar.html" %}{% endblock %}
+
+{% block content %}
+<!-- A project's documents (issue #454): the list by part of the work on the left, the one open on the right -->
+<div class="docs" id="docs" data-storyboard-id="{{ storyboard_id }}">
+    <aside class="docs-list" aria-label="Documents">
+        <div class="docs-list-header">
+            <a class="docs-project" id="docs-project" href="/storyboards/{{ storyboard_id }}">Loading…</a>
+            <a class="docs-overview-link" id="docs-overview-link" href="#">All documents</a>
+        </div>
+        <nav id="docs-groups"></nav>
+    </aside>
+
+    <section class="docs-main" id="docs-main" aria-live="polite">
+        <!-- Overview: every document with its one line summary -->
+        <div id="docs-overview">
+            <h1 class="docs-title">Documents</h1>
+            <p class="docs-hint" id="docs-hint"></p>
+            <div class="docs-cards" id="docs-cards"></div>
+        </div>
+
+        <!-- One document -->
+        <article class="docs-editor" id="docs-editor" hidden>
+            <div class="docs-editor-header">
+                <div class="docs-editor-heading">
+                    <span class="docs-kind" id="doc-kind"></span>
+                    <input class="docs-editor-title" id="doc-title" aria-label="Title" maxlength="200">
+                    <p class="docs-byline" id="doc-byline"></p>
+                </div>
+                <div class="docs-editor-tools">
+                    <div class="btn-group" role="group" aria-label="Show">
+                        <button type="button" class="btn btn-light" id="doc-show-write" aria-pressed="true">Write</button>
+                        <button type="button" class="btn btn-light" id="doc-show-read" aria-pressed="false">Read</button>
+                    </div>
+                    <div class="form-check form-switch docs-done">
+                        <input class="form-check-input" type="checkbox" role="switch" id="doc-done">
+                        <label class="form-check-label" for="doc-done">Done</label>
+                    </div>
+                    <div class="dropdown">
+                        <button class="btn btn-light" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Document tools" aria-label="Document tools"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><button class="dropdown-item" type="button" id="doc-history"><i class="bi bi-clock-history" aria-hidden="true"></i> History</button></li>
+                            <li><button class="dropdown-item" type="button" id="doc-copy"><i class="bi bi-clipboard" aria-hidden="true"></i> Copy as markdown</button></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><button class="dropdown-item text-danger editor-only" type="button" id="doc-delete"><i class="bi bi-trash" aria-hidden="true"></i> Delete</button></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <textarea class="docs-text font-monospace" id="doc-text" aria-label="Document text" spellcheck="true"></textarea>
+            <div class="docs-read" id="doc-read" hidden></div>
+            <p class="docs-status" id="doc-status" role="status"></p>
+        </article>
+    </section>
+</div>
+
+<div class="modal fade" id="docVersionsModal" tabindex="-1" aria-labelledby="doc-versions-title">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="doc-versions-title">History</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p id="doc-versions-empty" class="docs-hint" hidden>No earlier versions yet. One is kept when someone else writes, or when you come back after a few minutes away.</p>
+                <div class="docs-versions-layout">
+                    <ul id="doc-versions-list" class="list-group docs-versions-list"></ul>
+                    <div>
+                        <p id="doc-version-caption" class="docs-hint">Pick a version to see how it differs from the document now.</p>
+                        <pre id="doc-version-diff" class="docs-version-diff font-monospace" hidden></pre>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="doc-restore" disabled>Restore this version</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.4.16/dist/purify.min.js"></script>
+<script src="{{ url_for('static', path='/js/script_versions.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/project_documents.js') }}?v={{ app_version }}"></script>
+{% endblock %}

@@ -24,6 +24,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (teleprompterLink) teleprompterLink.href = `/storyboards/${storyboardId}/teleprompter`;
     const cutsLink = document.getElementById('cuts-link');
     if (cutsLink) cutsLink.href = `/storyboards/${storyboardId}/cuts`;
+    // The brief, research and the rest of the video's notes (issue #454)
+    const documentsLink = document.getElementById('documents-link');
+    if (documentsLink) documentsLink.href = `/storyboards/${storyboardId}/documents`;
     // On this page the brand leads back to the list of projects
     document.querySelector('.navbar-brand')?.setAttribute('href', '/storyboards');
     restoreProjectView();

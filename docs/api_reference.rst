@@ -84,6 +84,18 @@ Review cuts
 .. automodule:: app.api.cut_chapters
    :members:
 
+Project documents
+~~~~~~~~~~~~~~~~~
+
+.. automodule:: app.api.documents
+   :members:
+
+.. automodule:: app.services.project_documents
+   :members:
+
+.. automodule:: app.services.document_kinds
+   :members:
+
 Export
 ~~~~~~
 

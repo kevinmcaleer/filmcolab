@@ -25,6 +25,7 @@ from app.models.workflow import WorkflowTemplate, ProjectStep
 from app.models.script_version import ScriptVersion
 from app.models.script_template import ScriptTemplate
 from app.models.project_user_state import ProjectUserState
+from app.models.project_document import ProjectDocument, ProjectDocumentVersion
 
 __all__ = [
     # Database
@@ -41,6 +42,8 @@ __all__ = [
     # Storyboard
     "Storyboard",
     "ScriptVersion",
+    "ProjectDocument",
+    "ProjectDocumentVersion",
     "PublishedVideo",
     "VideoStat",
     "JobRun",

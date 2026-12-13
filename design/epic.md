@@ -2871,3 +2871,37 @@ cover the device-specific needs.
   "Raspberry Pi Pico".
 - Category (part, tool, software or screen) is the panel's job (#359, #362):
   it knows the shot kind each mention sits in.
+
+## Project documents (issue #454, epic #464)
+
+A video's notes beside its script: the brief, talking points, research,
+outline, hook, thumbnail ideas, script review, fact check, impact score, shot
+list, graphics, build log, script notes, blog post, YouTube description,
+social posts and newsletter, plus any number of plain notes. They replace the
+numbered notes of an Obsidian production folder, so the pipeline that wrote
+into the vault can write into the project.
+
+- **Kinds** live in `app/services/document_kinds.py`: key, label, the number the
+  note has in the vault (`07 Brief`, `12 Fact Check`), and the group the list
+  shows it under (Develop, Script, Production, Publish, Notes). A project has
+  one document of each kind and any number of notes; the list keeps the
+  pipeline order. The script is not a document.
+- **Storage**: `project_documents` (markdown, title, status draft or done, who
+  last wrote it and whether that was a person, their assistant over an API
+  token or MCP, or an agent) and `project_document_versions`.
+- **Versions** (`app/services/project_documents.py`): before a save changes the
+  text, the old text is kept as a version when someone else wrote it or the
+  last version is over five minutes old, like the script (#300). So an agent's
+  rerun never replaces a person's edit without a way back. The newest 50 are kept.
+- **API** under `/api/storyboards/{id}/documents`: list (with a one line
+  summary of each, from the first line of text that isn't a heading, embed or
+  table), create, read, update, delete, versions and restore.
+  `GET/PUT .../documents/kind/{kind}` reads or writes the document of a kind,
+  making it if needed: the call a pipeline step makes.
+- **Page** `/storyboards/{id}/documents` (`project_documents.html`,
+  `project_documents.js`, `documents.css`), opened from Documents in the
+  project's "..." menu. The list on the left by group with New document; with
+  nothing open, every document as a card with its summary, status and who
+  wrote it last; a document opens with Write (saves as you type) and Read
+  (rendered, front matter and Obsidian embeds left out), Done, History (diff
+  against now, restore), Copy as markdown and Delete. Viewers read only.

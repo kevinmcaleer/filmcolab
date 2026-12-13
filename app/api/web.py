@@ -219,3 +219,9 @@ async def shoot(request: Request, storyboard_id: int):
 async def workflow_map(request: Request, storyboard_id: int):
     """One project's workflow map: every step, by stage, with who did it and what it produced."""
     return templates.TemplateResponse(request, "workflow_map.html", {"user": None, "storyboard_id": storyboard_id, "stage_page": "map"})
+
+
+@router.get("/storyboards/{storyboard_id}/documents", response_class=HTMLResponse)
+async def project_documents(request: Request, storyboard_id: int):
+    """The project's documents: brief, research, outline and the rest, each opened beside the list."""
+    return templates.TemplateResponse(request, "project_documents.html", {"user": None, "storyboard_id": storyboard_id, "stage_page": "documents"})

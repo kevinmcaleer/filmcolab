@@ -276,6 +276,37 @@ Table project_user_states {
   }
 }
 
+Table project_documents {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'ON DELETE CASCADE']
+  kind varchar(30) [not null, default: 'note', note: 'brief, talking_points, research, outline, hook, thumbnail, script_review, fact_check, impact_score, shot_list, graphics, build_log, script_notes, blog_post, description, social_posts, newsletter or note (#454); one of each kind per project, any number of notes']
+  title varchar(200) [not null]
+  position integer [not null, default: 0, note: 'Order among the notes; kinds keep the pipeline order']
+  markdown text [not null, default: '']
+  status varchar(10) [not null, default: 'draft', note: 'draft or done']
+  updated_by varchar(120) [note: 'A username, an API token name or an agent name']
+  updated_source varchar(10) [note: 'person, assistant (API token or MCP) or agent']
+  updated_by_user_id integer [ref: > users.id, note: 'ON DELETE SET NULL']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    storyboard_id
+  }
+}
+
+Table project_document_versions {
+  id integer [primary key, increment]
+  document_id integer [ref: > project_documents.id, not null, note: 'ON DELETE CASCADE']
+  markdown text [not null, note: 'The document as it was before a save changed it; the newest 50 are kept']
+  written_by varchar(120) [note: 'Who wrote this version']
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    document_id
+  }
+}
+
 Table teleprompter_pairings {
   id integer [primary key, increment]
   code varchar(64) [unique, not null, note: 'Single-use random code shown as a QR code']
