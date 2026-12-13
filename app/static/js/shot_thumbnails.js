@@ -447,9 +447,149 @@ function composeThumbnailLayers(card, { title: withTitle = true } = {}) {
     return layers;
 }
 
-// A card's layers: its own thumbnail if it has one, else a picture composed from its lines
+// ---- Layers someone set by hand (issue 378) ----
+
+// Framing for the people you can stand in a shot: how big, and how far down
+const THUMBNAIL_FRAMINGS = [['wide', 'Wide'], ['medium', 'Medium'], ['close', 'Close'], ['very_close', 'Very close']];
+const THUMBNAIL_SUBJECT_FRAMING = {
+    presenter: { wide: { scale: 0.62 }, medium: { scale: 0.85 }, close: { scale: 1.05 }, very_close: { scale: 1.5, y: 196 } },
+    figure: { wide: { scale: 0.5, y: 150 }, medium: { scale: 0.62, y: 166 }, close: { scale: 0.8, y: 174 }, very_close: { scale: 1, y: 180 } },
+};
+const THUMBNAIL_SIDES = [['left', 'Left'], ['centre', 'Centre'], ['right', 'Right']];
+const THUMBNAIL_SUBJECT_SIDE = { left: 110, centre: 160, right: 210 };
+const THUMBNAIL_SIZES = [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']];
+const THUMBNAIL_PROP_SIZE = {
+    small: { scale: 0.42, y: 150, x: { left: 70, centre: 160, right: 250 } },
+    medium: { scale: 0.62, y: 126, x: { left: 96, centre: 160, right: 226 } },
+    large: { scale: 1, x: { left: 110, centre: 160, right: 210 } },
+};
+const THUMBNAIL_MOVES = [['pan', 'Pan'], ['tilt', 'Tilt'], ['dolly', 'Dolly'], ['zoom', 'Zoom'], ['track', 'Track']];
+// Props that fill the frame on their own and cannot be moved or sized
+const THUMBNAIL_FIXED_PROPS = ['objects', 'parts'];
+const THUMBNAIL_EDITOR_MAX_PROPS = 3;
+const THUMBNAIL_SLOT_NAMES = { setting: 'Setting', subject: 'Subject', props: 'Prop', screen: 'Screen', text: 'On-screen text', badge: 'Badge' };
+
+// The choice whose number is nearest to the one a layer has
+function thumbnailNearest(choices, value) {
+    return Object.keys(choices).reduce((best, key) => (Math.abs(choices[key] - value) < Math.abs(choices[best] - value) ? key : best));
+}
+
+// The framing, side, people and size a layer has now, named or worked out from its numbers
+function thumbnailLayerChoices(layer) {
+    if (layer.slot === 'subject') {
+        const table = THUMBNAIL_SUBJECT_FRAMING[layer.art];
+        const scales = table ? Object.fromEntries(Object.entries(table).map(([key, value]) => [key, value.scale])) : null;
+        return {
+            framing: scales ? (scales[layer.framing] ? layer.framing : thumbnailNearest(scales, thumbnailNumber(layer.scale, 1))) : null,
+            side: THUMBNAIL_SUBJECT_SIDE[layer.side] ? layer.side : thumbnailNearest(THUMBNAIL_SUBJECT_SIDE, thumbnailNumber(layer.x, 160)),
+            count: Math.max(1, Math.min(THUMBNAIL_MAX_PEOPLE, Math.round(thumbnailNumber(layer.count, 1)))),
+        };
+    }
+    if (layer.slot === 'props') {
+        const scales = Object.fromEntries(Object.entries(THUMBNAIL_PROP_SIZE).map(([key, value]) => [key, value.scale]));
+        const size = scales[layer.size] ? layer.size : thumbnailNearest(scales, thumbnailNumber(layer.scale, 1));
+        return {
+            size,
+            side: THUMBNAIL_SUBJECT_SIDE[layer.side] ? layer.side : thumbnailNearest(THUMBNAIL_PROP_SIZE[size].x, thumbnailNumber(layer.x, 160)),
+        };
+    }
+    return {};
+}
+
+// A layer with its numbers set from the choices: swap the drawing, the framing, the side...
+function thumbnailLayerWith(layer, changes, { topDown = false } = {}) {
+    const next = { ...layer, ...changes };
+    const { framing, side, count, size } = { ...thumbnailLayerChoices(layer), ...changes };
+    for (const key of ['x', 'y', 'scale', 'framing', 'side', 'size', 'count', 'left', 'right']) delete next[key];
+    if (next.slot === 'subject' && ['presenter', 'figure', 'overhead'].includes(next.art)) {
+        const table = THUMBNAIL_SUBJECT_FRAMING[next.art];
+        if (table) Object.assign(next, { framing: framing || 'medium' }, table[framing || 'medium']);
+        if ((count || 1) > 1) next.count = count;
+        else Object.assign(next, { side: side || 'centre', x: THUMBNAIL_SUBJECT_SIDE[side || 'centre'] });
+    } else if (next.slot === 'props' && !THUMBNAIL_FIXED_PROPS.includes(next.art)) {
+        const placing = THUMBNAIL_PROP_SIZE[size || 'large'];
+        Object.assign(next, { size: size || 'large', side: side || 'centre', scale: placing.scale, x: placing.x[side || 'centre'] });
+        if (placing.y) next.y = topDown ? 88 : placing.y;
+    }
+    return next;
+}
+
+// What a layer is called in the editor's list
+function thumbnailLayerName(layer) {
+    if (layer.slot === 'text' || layer.slot === 'screen') return String(layer.text || '').trim() || (layer.slot === 'text' ? 'No text' : 'Window');
+    if (layer.slot === 'badge' && layer.art === 'label') return String(layer.text || '').trim() || 'No label';
+    if (layer.slot === 'badge') return (THUMBNAIL_MOVES.find(([key]) => key === layer.kind) || [, 'Camera move'])[1];
+    return (THUMBNAIL_ART_NAMES[layer.slot] || {})[layer.art] || THUMBNAIL_SLOT_NAMES[layer.slot];
+}
+
+// A layer drawn alone, for the editor's list and its pickers
+function thumbnailSwatchLayers(layer) {
+    if (layer.slot === 'setting') return [{ ...layer, hidden: false }];
+    const alone = { ...layer, hidden: false };
+    // Centred, so a small prop in a corner still reads
+    if (layer.slot === 'props' || layer.slot === 'subject') { delete alone.x; delete alone.y; delete alone.scale; delete alone.count; }
+    return [{ slot: 'setting', art: layer.slot === 'screen' ? 'screen' : 'plain' }, alone];
+}
+
+// The layers the editor lists for a shot: the ones it has, plus a hidden text,
+// subject and badge to switch on, so every part of the picture is one press away
+function thumbnailEditorLayers(layers, card) {
+    const title = thumbnailTypedTitle(card || {});
+    const list = (layers || []).map(layer => ({ ...layer }));
+    const text = list.find(layer => layer.slot === 'text');
+    // Text that is the shot's title follows the title, and stays off the card that shows the title underneath
+    if (text && title && text.text === title && text.from_title === undefined) text.from_title = true;
+    if (!list.some(layer => layer.slot === 'setting')) list.unshift({ slot: 'setting', art: 'plain' });
+    if (!text) list.push({ slot: 'text', art: 'lower_third', text: title, hidden: true, ...(title ? { from_title: true } : {}) });
+    if (!list.some(layer => layer.slot === 'subject')) list.push(thumbnailLayerWith({ slot: 'subject', art: 'presenter', hidden: true }, {}));
+    if (!list.some(layer => layer.slot === 'badge')) {
+        const kind = typeof shotKind === 'function' ? shotKind(card && card.camera_direction) : null;
+        const label = kind && typeof SHOT_KIND_LABELS !== 'undefined' ? SHOT_KIND_LABELS[kind] : '';
+        list.push({ slot: 'badge', art: 'label', text: label || 'Shot', hidden: true });
+    }
+    return list;
+}
+
+// Hand-set layers as they are drawn: hidden ones left out, and the title's
+// text read from the card as it is now
+function thumbnailShownLayers(layers, card, { title: withTitle = true } = {}) {
+    const title = thumbnailTypedTitle(card || {});
+    return layers
+        .filter(layer => layer && !layer.hidden && !(layer.from_title && !withTitle))
+        .map(layer => (layer.from_title && title ? { ...layer, text: title } : layer));
+}
+
+// The old settings nearest to a set of layers, for the grey still the Final Cut export carries
+function thumbnailLegacyFields(layers) {
+    const shown = layers.filter(layer => !layer.hidden);
+    const setting = shown.find(layer => layer.slot === 'setting') || {};
+    const people = shown.filter(layer => layer.slot === 'subject' && ['presenter', 'figure', 'overhead'].includes(layer.art));
+    const first = people[0];
+    const count = people.reduce((sum, layer) => sum + thumbnailLayerChoices(layer).count, 0);
+    const text = shown.find(layer => layer.slot === 'text' && String(layer.text || '').trim());
+    const move = shown.find(layer => layer.slot === 'badge' && layer.art === 'move');
+    const framing = first ? thumbnailLayerChoices(first).framing : null;
+    const outside = ['outdoors', 'aerial'].includes(setting.art);
+    return {
+        framing: shown.some(layer => layer.art === 'shoulder') ? 'ots'
+            : !first && shown.some(layer => layer.art === 'hands') ? 'pov'
+            : first && first.art === 'figure' ? 'wide'
+            : { wide: 'wide', medium: 'medium', close: 'medium_close_up', very_close: 'close_up' }[framing] || 'medium',
+        people: Math.min(THUMBNAIL_MAX_PEOPLE, count),
+        background: outside ? 'exterior' : setting.art === 'studio' ? 'studio' : setting.art === 'plain' ? 'none' : 'interior',
+        sky: outside,
+        angle: setting.art === 'aerial' || setting.art === 'mat' || (first && first.art === 'overhead') ? 'aerial' : 'eye_level',
+        move: move && ['pan', 'tilt', 'dolly', 'zoom'].includes(move.kind) ? move.kind : 'none',
+        label: text ? String(text.text).trim().slice(0, 60) : null,
+    };
+}
+
+// A card's layers: the ones set by hand if it has them, else its old thumbnail
+// settings as layers, else a picture composed from its lines
 function shotThumbnailLayers(card, options) {
-    if (card && card.placeholder_config) return thumbnailLayersFromConfig(card.placeholder_config);
+    const config = card && card.placeholder_config;
+    if (config && Array.isArray(config.layers)) return thumbnailShownLayers(config.layers, card, options);
+    if (config) return thumbnailLayersFromConfig(config);
     return composeThumbnailLayers(card || {}, options);
 }
 
@@ -483,5 +623,7 @@ if (typeof module !== 'undefined') {
         shotThumbnailLayers, thumbnailSvg, shotThumbnailSvg,
         composeThumbnailLayers, thumbnailShotFacts, thumbnailPropsIn, THUMBNAIL_PROP_WORDS,
         THUMBNAIL_ART_NAMES, thumbnailArtList,
+        thumbnailEditorLayers, thumbnailShownLayers, thumbnailLayerWith, thumbnailLayerChoices, thumbnailLayerName,
+        thumbnailSwatchLayers, thumbnailLegacyFields,
     };
 }

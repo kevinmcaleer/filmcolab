@@ -2381,3 +2381,28 @@ Cut Pro. Style: flat colour with the section's colour as the accent
   issue said: options (place, scale, text) and the section colour need the
   markup inline.
 
+## Layer editor (issue #378, epic #382)
+
+Agreed with Kev from mockups on 2026-12-13 ("Build it as shown").
+
+- The thumbnail panel in the Edit shot dialog is a layer list, front to back:
+  text, props, screen, subject, setting, badge. `thumbnailEditorLayers` adds
+  a hidden text, subject and badge when the picture has none, so each is one
+  press away. The old option controls (framing, people, background...) are
+  gone from the page; `/api/placeholders/options` and `/defaults` stay for
+  the MCP tools.
+- State in `thumbnail_editor.js`: `thumbnailLayers` (null while automatic),
+  `thumbnailLegacy` (a thumbnail saved before layers, kept untouched until a
+  change). Opening a row is not a change. `changeThumbnailLayers` makes one.
+- Saved as `placeholder_config.layers` beside the old fields. No migration:
+  the column is JSON. `CardThumbnail` in `card_schemas.py` validates layers
+  (`ThumbnailLayer`: six slots, a name pattern for art, bounded numbers, at
+  most 12) and stores them without empty keys. The server does not know the
+  drawings, so an unknown art name is kept and draws nothing.
+- `thumbnailLegacyFields(layers)` fills the old fields from the layers, so
+  the grey Final Cut still (Pillow, unchanged) roughly follows.
+- `from_title` marks text that is the shot's title: left off the card (the
+  title is under it), drawn elsewhere with the card's current title.
+- Added to the mockup: Side for props, an icon in the swatch of text and
+  badge rows, a camera-move badge.
+- Not built: your own picture as the top layer. It waits for #329.
