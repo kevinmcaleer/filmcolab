@@ -468,7 +468,7 @@ function renderCommentsTab() {
         ${timed.length ? `
             <div class="companion-comments-head">
                 <h2 class="companion-subheading">At the playhead</h2>
-                <button type="button" class="btn btn-link" onclick="downloadCommentMarkers()">Markers for Final Cut</button>
+                <button type="button" class="btn btn-link" onclick="downloadCommentMarkers()">${markersButtonLabel(timed.length)}</button>
             </div>
             ${list(timed)}` : ''}
         ${here.length ? `<h2 class="companion-subheading">On this shot's script</h2>${list(here)}` : ''}
@@ -479,6 +479,11 @@ function renderCommentsTab() {
     panel.querySelectorAll('.companion-comment[draggable="true"]').forEach(row => {
         row.addEventListener('dragstart', event => dragCommentRow(event, Number(row.dataset.commentId)));
     });
+}
+
+// Inside Final Cut the panel offers the markers as a drag; in a browser they download
+function markersButtonLabel(count) {
+    return window.webkit?.messageHandlers?.filmcolab ? `Drag ${countOf(count, 'note')} to Final Cut` : 'Markers for Final Cut';
 }
 
 // Dragged out of the panel, a timed comment carries its time and text
@@ -551,7 +556,8 @@ async function downloadCommentMarkers() {
         const name = `${(companion.project?.title || 'project').replace(/[^\w -]/g, '').replace(/ /g, '_') || 'project'}_comments.fcpxml`;
         const host = window.webkit?.messageHandlers?.filmcolab;
         if (host) {
-            host.postMessage({ type: 'markers', name, fcpxml: xml });
+            const count = companion.comments.filter(c => !c.resolved && isTimedComment(c)).length;
+            host.postMessage({ type: 'markers', name, count, fcpxml: xml });
             return;
         }
         const link = document.createElement('a');

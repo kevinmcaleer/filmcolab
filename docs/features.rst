@@ -424,6 +424,14 @@ the timeline band and its zoom buttons. A phone has no room for the row and
 folds the storyboard to its bar, upright or on its side. On a touch screen
 the "..." menus on shot cards and sections are full size buttons.
 
+For a long script, press **Outline** at the left of the status line (or
+Alt+O) to open a list of the sections and their shots beside the script. Press
+a row to jump there; the row you are on is marked and follows as you move.
+Fold a section from its arrow, and drag a section's row to move the whole
+section. With the keyboard, the arrow keys walk the list, Right and Left
+unfold and fold. The outline stays closed until you ask for it, remembers your
+choice on this device, and is left out on windows narrower than 1100 px.
+
 A thin timeline runs under the script: one coloured line for each section, as
 long as its share of the video, with a red tick where you are. Point at it and
 it grows to show each section's name and time and the total length; move away
@@ -519,8 +527,13 @@ beside Final Cut Pro or an iPad on the desk.
   type a comment and it is saved at the playhead: the shot, the time into
   it and the time in the sequence. Click a comment's time to move there.
   Anyone can reply or resolve. **Markers for Final Cut** turns the open
-  comments made at the playhead into an FCPXML file of to-do markers at
-  their times (inside Final Cut Pro the extension imports it). On the
+  comments made at the playhead into an FCPXML file of to-do markers.
+  Each marker sits at its shot's place in the exported project plus its
+  time into the shot, so the markers line up with a project dragged in from
+  FilmColab even when it has scene cards. Inside Final Cut Pro the button
+  reads **Drag N notes to Final Cut** and the panel shows a tile: drag it to
+  the start of the edit (or connect it above) and the notes become to-do
+  markers in the timeline index. On the
   project page these comments show their time and shot instead of a passage.
 - It updates live as the project changes, comments included. Apart from
   notes, shot status and comments it edits nothing, so it suits viewers too.

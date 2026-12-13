@@ -4,7 +4,7 @@ Export API - Handles storyboard exports to various formats.
 import logging
 import io
 import zipfile
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import Response
@@ -87,6 +87,20 @@ def export_seconds(card: Card) -> int:
     """How long a card runs in the full FCPXML export."""
     return card.duration or EXPORT_DEFAULT_SECONDS
 
+
+
+def export_starts(storyboard_id: int, db: Session) -> Dict[int, float]:
+    """
+    Where each card starts in the full FCPXML export, in seconds: the clock
+    the Final Cut timeline uses once the project is dragged in. The panel's
+    companion page counts shots only, so times made there are moved onto
+    this clock with it (issue #384).
+    """
+    starts, offset = {}, 0
+    for card in export_cards(storyboard_id, db):
+        starts[card.id] = offset
+        offset += export_seconds(card)
+    return starts
 
 
 def export_filename(title: str) -> str:

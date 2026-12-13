@@ -478,6 +478,147 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    position: relative;
+}
+
+/* Outline (issue 393): the sections and their shots as a tree, in the margin
+   to the left of the centred script. Closed until asked for, and not offered
+   under 1100px, where there is no margin and the filmstrip does the job. */
+.script-outline {
+    --outline-width: 16.5rem;
+    position: absolute;
+    inset: 0 auto 0 0;
+    /* Over the script's own layers: the caret's textarea and the line flash */
+    z-index: 3;
+    width: var(--outline-width);
+    padding: var(--fc-space-4) var(--fc-space-3) var(--fc-space-3);
+    overflow-y: auto;
+    background: var(--fc-color-rail);
+    border-right: 1px solid var(--fc-color-line);
+    font-size: var(--fc-type-small-size);
+}
+
+/* The script keeps clear of the open outline: its left gutter is never narrower */
+.editor-content.outline-open .editor-highlight-wrapper {
+    --script-gutter-left: max(var(--script-gutter), 17.5rem);
+}
+
+.script-outline-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 var(--fc-space-2) var(--fc-space-2);
+}
+
+.script-outline-title {
+    margin: 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+    font-weight: var(--fc-type-micro-strong-weight);
+}
+
+.script-outline-tree,
+.script-outline-tree ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.script-outline-empty {
+    margin: 0;
+    padding: var(--fc-space-2);
+    color: var(--fc-color-muted);
+}
+
+.outline-row {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+    width: 100%;
+    min-height: 28px;
+    padding: 0 var(--fc-space-2);
+    border: 0;
+    border-radius: var(--fc-radius-md);
+    background: transparent;
+    color: var(--fc-color-ink);
+    font-size: inherit;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.outline-row:hover {
+    background: var(--fc-color-hover);
+}
+
+.outline-row.is-current {
+    background: var(--fc-color-accent-soft);
+}
+
+.outline-section-row {
+    font-weight: var(--fc-type-ui-strong-weight);
+    cursor: grab;
+}
+
+.outline-shot {
+    padding-left: calc(var(--fc-space-8) * 2 + var(--fc-space-2));
+    color: var(--fc-color-muted);
+}
+
+.outline-shot.is-current {
+    color: var(--fc-color-ink);
+}
+
+.outline-chevron {
+    flex: none;
+    width: 14px;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+}
+
+.outline-square {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--fc-radius-sm);
+    background: var(--scene, var(--fc-color-line));
+}
+
+.outline-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.outline-time {
+    flex: none;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+    font-weight: var(--fc-type-micro-weight);
+    font-variant-numeric: tabular-nums;
+}
+
+.outline-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+    margin-right: var(--fc-space-4);
+}
+
+.outline-toggle[aria-pressed="true"] {
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-ink);
+}
+
+@media (max-width: 1099.98px) {
+    .script-outline,
+    .outline-toggle {
+        display: none;
+    }
+
+    .editor-content.outline-open .editor-highlight-wrapper {
+        --script-gutter-left: var(--script-gutter);
+    }
 }
 
 /* The script is a readable column, about 80 characters, centred on a wide
@@ -502,7 +643,7 @@
     font-family: var(--fc-font-mono);
     font-size: var(--fc-type-script-size);
     line-height: 1.6;
-    padding: 1rem var(--script-gutter);
+    padding: 1rem var(--script-gutter) 1rem var(--script-gutter-left, var(--script-gutter));
     background: transparent;
     color: transparent;
     caret-color: var(--fc-color-ink);
@@ -514,7 +655,7 @@
     inset: 0;
     width: 100%;
     height: 100%;
-    padding: 1rem var(--script-gutter);
+    padding: 1rem var(--script-gutter) 1rem var(--script-gutter-left, var(--script-gutter));
     font-size: var(--fc-type-script-size);
     line-height: 1.6;
     overflow-y: auto;
