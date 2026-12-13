@@ -22,6 +22,10 @@ const companion = {
     playhead: 0,
     current: -1,
     sequence: '',
+    // Following a real edit rather than FilmColab's export (issue #390): shot
+    // starts pinned in that Final Cut project, card id -> seconds
+    realCut: false,
+    starts: {},
     tab: 'script',
     seekListeners: [],
     socket: null,
@@ -30,19 +34,96 @@ const companion = {
 
 // ---- time ----
 
-// Every shot in order with its scene and its start and end on the timeline
-function buildShotTimeline(scenes) {
+// Every shot in order with its scene and its start and end on the timeline.
+// With starts pinned in a real cut (issue #390), a pinned shot starts there
+// and the ones after it follow at their planned lengths until the next pin;
+// a shot then runs until the next one starts.
+function buildShotTimeline(scenes, starts = {}) {
     const shots = [];
     let start = 0;
     scenes.forEach((scene, sceneIndex) => {
         // Note cards sit among the shots but take no time
         (scene.shots || []).filter(shot => shot.card_type !== 'note').forEach((shot, shotIndex) => {
-            const length = shot.duration || COMPANION_DEFAULT_SHOT_SECONDS;
-            shots.push({ ...shot, scene, sceneIndex, shotIndex, start, end: start + length, length });
-            start += length;
+            const planned = shot.duration || COMPANION_DEFAULT_SHOT_SECONDS;
+            const pinned = Number.isFinite(starts[shot.id]) ? starts[shot.id] : null;
+            const previous = shots.length ? shots[shots.length - 1].start : 0;
+            if (pinned !== null) start = Math.max(pinned, previous);
+            shots.push({ ...shot, scene, sceneIndex, shotIndex, start, end: start + planned, length: planned, planned,
+                         pinned: pinned !== null });
+            start += planned;
         });
     });
+    shots.forEach((shot, index) => {
+        const next = shots[index + 1];
+        if (next && next.start > shot.start) {
+            shot.end = next.start;
+            shot.length = shot.end - shot.start;
+        }
+    });
     return shots;
+}
+
+// Rebuild the times after the starts or the cards change, keeping the playhead
+function retimeShots() {
+    companion.shots = buildShotTimeline(companion.scenes, companion.realCut ? companion.starts : {});
+    companion.current = shotIndexAt(companion.shots, companion.playhead);
+}
+
+// The starts pinned in the open Final Cut project, when it's a real cut
+async function loadSequenceStarts() {
+    if (!companion.realCut || !companion.sequence) {
+        companion.starts = {};
+        return;
+    }
+    const sequence = companion.sequence;
+    try {
+        const data = await apiRequest(`/api/storyboards/${companionStoryboardId}/sequence-starts?sequence=${encodeURIComponent(sequence)}`);
+        if (sequence !== companion.sequence) return;
+        companion.starts = Object.fromEntries((data.starts || []).map(row => [row.card_id, row.start_seconds]));
+    } catch (error) {
+        companion.starts = {};
+    }
+}
+
+// "Starts here": pin a shot to the playhead in the open Final Cut project
+async function pinShotStart(index) {
+    const shot = companion.shots[index];
+    if (!shot || !companion.realCut || !companion.sequence || !canAddNotes()) return;
+    try {
+        const data = await apiRequest(`/api/storyboards/${companionStoryboardId}/sequence-starts/${shot.id}`, {
+            method: 'PUT',
+            body: JSON.stringify({ sequence_name: companion.sequence, start_seconds: Math.max(0, companion.playhead) }),
+        });
+        companion.starts = Object.fromEntries((data.starts || []).map(row => [row.card_id, row.start_seconds]));
+        retimeShots();
+        renderCompanion();
+    } catch (error) {
+        showCompanionMessage(`Couldn't line up "${shot.title}". ${error.message}`);
+    }
+}
+
+async function unpinShotStart(index) {
+    const shot = companion.shots[index];
+    if (!shot || !companion.realCut || !companion.sequence || !canAddNotes()) return;
+    try {
+        await apiRequest(`/api/storyboards/${companionStoryboardId}/sequence-starts/${shot.id}?sequence=${encodeURIComponent(companion.sequence)}`,
+            { method: 'DELETE' });
+        delete companion.starts[shot.id];
+        retimeShots();
+        renderCompanion();
+    } catch (error) {
+        showCompanionMessage(`Couldn't unpin "${shot.title}". ${error.message}`);
+    }
+}
+
+// The "Starts here" button for a shot, and its pin when it has one
+function startsHereHTML(shot, index) {
+    if (!companion.realCut || !companion.sequence || !canAddNotes()) return '';
+    const pin = shot.pinned ? `<span class="companion-pin">Lined up at ${formatTimecode(Math.floor(shot.start))}
+            <button type="button" class="btn btn-link" onclick="unpinShotStart(${index})">Unpin</button></span>` : '';
+    return `<span class="companion-starts-here">
+            <button type="button" class="btn btn-light" onclick="pinShotStart(${index})"
+                    title="Line this shot up with your cut: it starts at the playhead">Starts here</button>${pin}</span>`;
 }
 
 // The shot under the playhead; past the end it is the last shot
@@ -236,6 +317,16 @@ function renderScriptTab() {
     panel.querySelector('.companion-script-shot.current')?.scrollIntoView?.({ block: 'nearest' });
 }
 
+// What the Timeline tab says about where its times come from
+function timelineHint() {
+    if (!companion.realCut) {
+        return 'Lengths are planned from the script. Open your edit in Final Cut and tap Starts here on each shot to follow the real cut.';
+    }
+    const lined = companion.shots.filter(shot => shot.pinned).length;
+    if (!lined) return `Following ${companionText(companion.sequence)}. Tap Starts here on a shot when the playhead reaches it to line it up.`;
+    return `Following ${companionText(companion.sequence)}: ${lined} of ${countOf(companion.shots.length, 'shot')} lined up. The rest follow at their planned lengths.`;
+}
+
 // ---- what's next (issue #387) ----
 
 // `// B-roll: ...` and `// On screen: ...` cues in a shot's text, as [kind, text]
@@ -267,6 +358,7 @@ function nextShotHTML(index) {
                 <span>${shotNumber(next)} ${companionText(next.title)}</span>
                 <span class="companion-time-tag" id="companion-next-in">${nextShotIn(next)}</span>
             </button>
+            ${startsHereHTML(next, index + 1)}
             ${next.camera_direction ? `<p class="companion-next-direction">${companionText(next.camera_direction)}</p>` : ''}
             ${cues.length ? `<ul class="companion-next-cues list-unstyled">${cues.map(([kind, text]) =>
                 `<li><i class="bi ${icon[kind]}" aria-hidden="true"></i> <span class="visually-hidden">${label[kind]}:</span>${companionText(text)}</li>`).join('')}</ul>` : ''}
@@ -404,6 +496,7 @@ function currentShotToolsHTML(shot, index) {
                 aria-pressed="${value === status}" onclick="toggleCompanionShotStatus(${index}, '${value}')">${name}</button>`).join('');
     return `
         <div class="companion-status-buttons" role="group" aria-label="Status of ${companionText(shot.title)}">${buttons}</div>
+        ${startsHereHTML(shot, index)}
         <form class="companion-script-note" onsubmit="addPlayheadComment(event, 'companion-script-note')">
             <label class="visually-hidden" for="companion-script-note">Note at ${formatTimecode(Math.floor(companion.playhead))}</label>
             <input type="text" class="form-control" id="companion-script-note" maxlength="10000"
@@ -448,7 +541,7 @@ function renderTimelineTab() {
             ${blocks}
             <span class="companion-strip-playhead" id="companion-strip-playhead" aria-hidden="true"></span>
         </div>
-        <p class="companion-hint">Lengths are planned from the script. Actual lengths show once an edited Final Cut timeline is imported.</p>
+        <p class="companion-hint">${timelineHint()}</p>
         ${companion.scenes.map((scene, sceneIndex) => {
             const shots = companion.shots.filter(s => s.sceneIndex === sceneIndex);
             if (!shots.length) return '';
@@ -698,9 +791,19 @@ function renderCompanion() {
     renderNotesTab();
     renderTimelineTab();
     renderCommentsTab();
+    reportCurrentShot();
     const message = document.getElementById('companion-message');
     message.hidden = companion.shots.length > 0 || !companion.project;
     message.textContent = 'This project has no shots yet. Write the script on the project page and they appear here.';
+}
+
+// Tell the Final Cut panel which shot is at the playhead, for its Takes tab (issue #391)
+let reportedShotId = null;
+function reportCurrentShot() {
+    const id = currentShot()?.id ?? null;
+    if (id === reportedShotId || !inFinalCut()) return;
+    reportedShotId = id;
+    window.webkit.messageHandlers.filmcolab.postMessage({ type: 'shot', id });
 }
 
 function showCompanionTab(tab) {
@@ -728,9 +831,9 @@ async function loadCompanion() {
         companion.details = Object.fromEntries((list?.shots || []).map(item => [item.card_id, item]));
         companion.project = project;
         companion.scenes = hierarchy.scenes || [];
-        companion.shots = buildShotTimeline(companion.scenes);
+        await loadSequenceStarts();
+        retimeShots();
         companion.comments = comments.comments || [];
-        companion.current = shotIndexAt(companion.shots, companion.playhead);
         document.title = `${project.title} - Edit companion - FilmColab`;
         renderCompanion();
     } catch (error) {
@@ -804,9 +907,20 @@ window.FilmColabCompanion = {
     onSeek(callback) {
         if (typeof callback === 'function') companion.seekListeners.push(callback);
     },
-    setSequence(name) {
-        companion.sequence = String(name ?? '');
+    // options.realCut: the open Final Cut project is a real edit, not this
+    // project's export, and the playhead is its own time (issue #390)
+    async setSequence(name, options = {}) {
+        const sequence = String(name ?? '');
+        const realCut = Boolean(options?.realCut);
+        const changed = sequence !== companion.sequence || realCut !== companion.realCut;
+        companion.sequence = sequence;
+        companion.realCut = realCut;
         renderHeader();
+        if (changed && companion.project) {
+            await loadSequenceStarts();
+            retimeShots();
+            renderCompanion();
+        }
     },
     useToken,
 };

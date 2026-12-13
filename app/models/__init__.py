@@ -23,6 +23,7 @@ from app.models.cut_chapter import CutSceneMarker
 from app.models.stage import ProjectStageChange
 from app.models.workflow import WorkflowTemplate, ProjectStep
 from app.models.script_version import ScriptVersion
+from app.models.sequence_shot_start import SequenceShotStart
 from app.models.script_template import ScriptTemplate
 from app.models.project_user_state import ProjectUserState
 
@@ -41,6 +42,7 @@ __all__ = [
     # Storyboard
     "Storyboard",
     "ScriptVersion",
+    "SequenceShotStart",
     "PublishedVideo",
     "VideoStat",
     "JobRun",
