@@ -346,7 +346,15 @@ Each card becomes a separate clip in the timeline with:
 - **Caption track**: Native FCP captions containing dialogue/action from markdown content (toggleable in FCP)
 - **Header overlay**: Yellow text at top showing card number, type, title, and camera direction
 - **Markers**: Each clip boundary is marked for easy navigation
-- **Duration**: Clip length matches the card's duration setting
+- **Duration**: Clip length matches the card's duration setting (5s when it has none)
+
+Scenes and shots come in story order (`ordered_cards`, #58). Note cards are left
+off the timeline, the timeline offsets and the drag clips; a scene's note cards
+are added to its clip note as `Note card: title: text` (#141). The `library`
+element has no `location`, so Final Cut imports into the library you pick
+rather than a path on one Mac. `tests/test_fcpxml_generator.py` checks order,
+timing and structure (gap children in DTD order, resource references, no
+control characters); Apple's DTD isn't shipped, so it isn't validated against.
 
 ### API Endpoint
 `GET /api/export/storyboards/{id}/fcpxml` - Download FCPXML file
@@ -572,6 +580,15 @@ When loading a storyboard for the first time after the hierarchy feature is enab
 2. Cards with `INT.`/`EXT.` prefixes in content are also detected as scenes
 3. Shots following scenes are automatically assigned as children
 4. Orphan shots (shots without a scene) get an "Untitled Scene" created for them
+
+## Story order (issue #58)
+`Card.position` counts scenes among scenes and shots within their scene, so it
+can't order a whole storyboard. `app/services/card_order.py::ordered_cards`
+runs the lazy migration, then returns each scene followed by its shots and
+notes in position order; cards without a scene go last. The FCPXML export,
+its timeline offsets (`export_starts`), the JSON export, the shot list, call
+sheet, props and locations lists and `GET /api/storyboards/{id}/cards` all use
+it. The script PDF already reads the hierarchy through `get_hierarchical_cards`.
 
 ## API Endpoints
 

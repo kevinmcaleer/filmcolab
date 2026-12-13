@@ -17,6 +17,7 @@ from app.api.dependencies import get_current_user
 from app.services.fcpxml_generator import FCPXMLGenerator, FCPXMLCard
 from app.services.placeholder_layers import card_placeholder
 from app.services.card_pictures import picture_bytes
+from app.services.card_order import ordered_cards
 from app.services.script_sync import storyboard_markdown
 
 logger = logging.getLogger(__name__)
@@ -54,7 +55,8 @@ async def get_user_storyboard(
     return storyboard
 
 
-def fcpxml_card(card: Card, seconds: int, placeholder_filename: Optional[str] = None) -> FCPXMLCard:
+def fcpxml_card(card: Card, seconds: int, placeholder_filename: Optional[str] = None,
+                notes: Optional[List[str]] = None) -> FCPXMLCard:
     """A card as the FCPXML generator takes it, with its production notes."""
     return FCPXMLCard(
         id=card.id,
@@ -71,6 +73,7 @@ def fcpxml_card(card: Card, seconds: int, placeholder_filename: Optional[str] = 
         props=[f"{p.prop.name} ({p.quantity})" if (p.quantity or 1) > 1 else p.prop.name
                for p in card.props if p.prop],
         locations=sorted({loc.location.name for loc in card.locations if loc.location}),
+        notes=notes or [],
     )
 
 
@@ -78,10 +81,30 @@ EXPORT_DEFAULT_SECONDS = 5
 
 
 def export_cards(storyboard_id: int, db: Session) -> List[Card]:
-    """The cards the full FCPXML export puts on the timeline, in timeline order."""
-    return db.query(Card).filter(
-        Card.storyboard_id == storyboard_id
-    ).order_by(Card.position).all()
+    """
+    The cards the full FCPXML export puts on the timeline, in timeline order:
+    scenes and shots. Note cards go in their scene's clip note (issue #141).
+    """
+    return [card for card in ordered_cards(db, storyboard_id) if card.card_type != CardType.NOTE]
+
+
+def note_card_text(card: Card) -> str:
+    """A note card as one line of its scene's clip note."""
+    content = " ".join((card.markdown_content or "").split())
+    return f"{card.title}: {content}" if content else card.title
+
+
+def export_scene_notes(storyboard_id: int, db: Session) -> Dict[int, List[str]]:
+    """Each scene's note cards, in order, by scene id."""
+    notes = db.query(Card).filter(
+        Card.storyboard_id == storyboard_id,
+        Card.card_type == CardType.NOTE,
+        Card.parent_card_id.isnot(None)
+    ).order_by(Card.position, Card.id).all()
+    by_scene: Dict[int, List[str]] = {}
+    for note in notes:
+        by_scene.setdefault(note.parent_card_id, []).append(note_card_text(note))
+    return by_scene
 
 
 def export_seconds(card: Card) -> int:
@@ -150,8 +173,10 @@ async def export_fcpxml_project(
     cards = export_cards(storyboard_id, db)
     if not cards:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This project has no scenes or shots yet")
+    notes = export_scene_notes(storyboard_id, db)
     generator = FCPXMLGenerator(storyboard_title=storyboard.title, storyboard_description=storyboard.description)
-    content = generator.generate([fcpxml_card(card, export_seconds(card)) for card in cards])
+    content = generator.generate([fcpxml_card(card, export_seconds(card), notes=notes.get(card.id))
+                                  for card in cards])
     return Response(content=content, media_type="application/xml")
 
 
@@ -265,6 +290,7 @@ async def export_fcpxml(
         with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
             # Generate placeholder images and build FCPXMLCard list
             fcpxml_cards = []
+            notes = export_scene_notes(storyboard_id, db)
             for i, card in enumerate(cards):
                 # Generate placeholder image
                 # Your own picture when the shot has one (issue #329), else the drawn still
@@ -279,7 +305,8 @@ async def export_fcpxml(
                 # Add placeholder to ZIP
                 zip_file.writestr(f"Media/{placeholder_filename}", placeholder_bytes)
 
-                fcpxml_cards.append(fcpxml_card(card, export_seconds(card), placeholder_filename))
+                fcpxml_cards.append(fcpxml_card(card, export_seconds(card), placeholder_filename,
+                                                notes=notes.get(card.id)))
 
             # Generate FCPXML
             generator = FCPXMLGenerator(
@@ -345,10 +372,7 @@ async def export_json(
     # Get storyboard with access check
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
 
-    # Get cards ordered by position
-    cards = db.query(Card).filter(
-        Card.storyboard_id == storyboard_id
-    ).order_by(Card.position).all()
+    cards = ordered_cards(db, storyboard_id)
 
     # Build export data
     export_data = {
