@@ -803,7 +803,27 @@ themes and stays sharp at any size. A talking head, a screen recording,
 B-roll and a top-down shot each look different, and so does each film
 framing.
 
-Each card can carry its own settings, which choose the layers:
+The picture is composed from the shot's own lines, so cards differ without
+anyone designing them:
+
+- The ``!`` line sets the setting and the subject: a presenter for a talking
+  head, a screen for a screen recording, the thing itself for B-roll, a mat
+  and hands for a top-down shot.
+- ``// B-roll:`` and ``// Part:`` lines choose what is drawn: a robot, a
+  servo, wires, a board, a controller or a notebook. With no cue, the shot's
+  title and then its words are read for the same names. Up to two things are
+  drawn.
+- A plain ``! SHOT`` that names one of those things shows the thing, not a
+  person.
+- ``// On screen:`` text is drawn as a lower third. In the filmstrip, where
+  there is no other place for it, a shot's ``##`` title is drawn there too.
+- A screen recording shows its first line on the screen.
+- Two shots of a kind in a row are varied (which side the presenter sits,
+  the room, how close), and a shot always looks the same from one visit to the
+  next.
+
+Each card can also carry its own settings, which choose the layers and are
+left as you made them:
 
 - **Framing**: wide, medium, medium close-up, close-up, extreme close-up,
   two shot, over the shoulder, point of view

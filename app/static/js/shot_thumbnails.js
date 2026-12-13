@@ -50,6 +50,8 @@ const THUMBNAIL_ART = {
             <rect class="th-line" x="18" y="52" width="92" height="5" rx="2"/><rect class="th-accent th-soft" x="26" y="34" width="16" height="18" rx="2"/><rect class="th-mid th-soft" x="46" y="40" width="12" height="12" rx="2"/><rect class="th-mid th-soft" x="62" y="30" width="10" height="22" rx="2"/>
             <rect class="th-line" x="228" y="44" width="70" height="5" rx="2"/><circle class="th-mid th-soft" cx="246" cy="34" r="9"/><rect class="th-accent th-soft" x="262" y="26" width="24" height="18" rx="2"/>
             <rect class="th-floor" y="138" width="320" height="42"/><rect class="th-line" y="138" width="320" height="3"/>`,
+        desk: () => `<rect class="th-wall" width="320" height="180"/><rect class="th-floor" y="126" width="320" height="54"/><rect class="th-line" y="126" width="320" height="3"/>
+            <rect class="th-dark" x="212" y="46" width="88" height="58" rx="5"/><rect class="th-accent th-soft" x="217" y="51" width="78" height="48" rx="2"/><rect class="th-dark" x="250" y="104" width="12" height="22"/>`,
         mat: () => `<rect class="th-floor" width="320" height="180"/><rect class="th-accent th-soft" x="14" y="10" width="292" height="160" rx="6"/>
             <g class="th-stroke-light th-soft" stroke-width="1">${thumbnailRange(13, i => `<line x1="${26 + i * 22}" y1="10" x2="${26 + i * 22}" y2="170"/>`)}${thumbnailRange(7, i => `<line x1="14" y1="${22 + i * 22}" x2="306" y2="${22 + i * 22}"/>`)}</g>`,
         outdoors: (o) => {
@@ -101,6 +103,26 @@ const THUMBNAIL_ART = {
                 <rect class="th-dark" x="172" y="${y - 30}" width="46" height="30" rx="4"/><circle class="th-mid" cx="195" cy="${y - 15}" r="8"/>
                 <rect class="th-mid th-strong" x="228" y="${y - 76}" width="14" height="76" rx="5"/><rect class="th-accent th-soft" x="226" y="${y - 86}" width="18" height="12" rx="3"/>`;
         },
+        notebook: (o) => thumbnailPlaced(o, 160, 92, `<g transform="rotate(-6)"><rect class="th-accent th-strong" x="-56" y="-62" width="104" height="124" rx="5"/><rect class="th-paper" x="-48" y="-56" width="96" height="112" rx="3"/>
+            <g class="th-stroke-line" stroke-width="2">${thumbnailRange(5, i => `<line x1="-36" y1="${-36 + i * 16}" x2="${[30, 14, 24, 4, 18][i]}" y2="${-36 + i * 16}"/>`)}</g>
+            <g class="th-accent">${thumbnailRange(3, i => `<circle cx="-41" cy="${-36 + i * 16}" r="2.5"/>`)}</g></g>
+            <g transform="translate(66 -32) rotate(28)"><rect class="th-dark" width="8" height="78" rx="3"/><path class="th-mid" d="M0 78 L4 90 L8 78 Z"/></g>`),
+        robot: (o) => thumbnailPlaced(o, 160, 140, `<rect class="th-dark" x="-20" y="-20" width="8" height="22" rx="3"/><rect class="th-dark" x="10" y="-20" width="8" height="22" rx="3"/>
+            <rect class="th-accent" x="-30" y="0" width="24" height="7" rx="3"/><rect class="th-accent" x="4" y="0" width="24" height="7" rx="3"/>
+            <rect class="th-paper th-edge" x="-36" y="-66" width="70" height="50" rx="18" stroke-width="2"/><rect class="th-paper th-edge" x="2" y="-104" width="40" height="44" rx="16" stroke-width="2"/>
+            <circle class="th-dark" cx="28" cy="-86" r="4"/><path class="th-accent" d="M40 -82 L62 -76 L40 -70 Z"/><circle class="th-accent" cx="-18" cy="-42" r="5"/><circle class="th-accent th-soft" cx="-2" cy="-42" r="5"/>`),
+        wires: (o) => thumbnailPlaced(o, 160, 138, `<g fill="none" stroke-width="4" stroke-linecap="round"><path class="th-stroke-accent" d="M-60 0 C-10 -50 10 20 50 -26"/><path class="th-stroke-dark" d="M-54 10 C0 -28 20 28 54 -16"/><path class="th-stroke-mid" d="M-58 18 C-4 -10 24 36 52 -6"/></g>
+            <g class="th-mid"><rect x="46" y="-32" width="14" height="8" rx="2"/><rect x="50" y="-22" width="14" height="8" rx="2"/><rect x="48" y="-12" width="14" height="8" rx="2"/></g>`),
+        servo: (o) => thumbnailPlaced(o, 160, 106, `<rect class="th-dark" x="-52" y="-8" width="104" height="10" rx="2"/><rect class="th-accent" x="-38" y="-30" width="76" height="62" rx="5"/>
+            <circle class="th-paper th-edge" cx="-14" cy="-30" r="16" stroke-width="2"/><rect class="th-paper th-edge" x="-18" y="-66" width="8" height="40" rx="4" stroke-width="2"/><circle class="th-dark" cx="-14" cy="-30" r="4"/>`),
+        controller: (o) => thumbnailPlaced(o, 160, 92, `<path class="th-dark" d="M-70 -30 C-40 -44 40 -44 70 -30 C92 -8 98 44 78 52 C60 58 50 26 30 22 L-30 22 C-50 26 -60 58 -78 52 C-98 44 -92 -8 -70 -30 Z"/>
+            <circle class="th-mid" cx="-44" cy="-6" r="13"/><circle class="th-mid" cx="24" cy="14" r="11"/><circle class="th-light" cx="0" cy="-22" r="8"/>
+            <circle class="th-accent" cx="50" cy="-18" r="5"/><circle class="th-light th-strong" cx="62" cy="-6" r="5"/><circle class="th-light th-soft" cx="38" cy="-6" r="5"/><circle class="th-accent th-soft" cx="50" cy="6" r="5"/>
+            <rect class="th-mid" x="-34" y="10" width="20" height="6" rx="2"/><rect class="th-mid" x="-27" y="3" width="6" height="20" rx="2"/>`),
+        board: (o) => thumbnailPlaced(o, 160, 88, `<rect class="th-accent" x="-88" y="-46" width="176" height="92" rx="6"/>
+            <g class="th-light th-strong">${thumbnailRange(12, i => `<rect x="${-80 + i * 14}" y="-42" width="6" height="8" rx="1"/><rect x="${-80 + i * 14}" y="34" width="6" height="8" rx="1"/>`)}</g>
+            <rect class="th-dark" x="-30" y="-16" width="44" height="32" rx="3"/><g class="th-light th-strong">${thumbnailRange(4, i => `<rect x="${34 + i * 12}" y="-14" width="8" height="28" rx="1"/>`)}</g>
+            <circle class="th-dark th-soft" cx="-62" cy="0" r="8"/>`),
         // The same things, seen from above
         parts: () => `<g transform="translate(160 84)"><rect class="th-paper" x="-78" y="-44" width="96" height="88" rx="5"/>
             <g class="th-stroke-line" stroke-width="2">${thumbnailRange(4, i => `<line x1="-66" y1="${-24 + i * 16}" x2="${[2, -14, -4, -22][i]}" y2="${-24 + i * 16}"/>`)}</g>
@@ -108,9 +130,16 @@ const THUMBNAIL_ART = {
             <circle class="th-mid" cx="46" cy="26" r="10"/><circle class="th-accent" cx="70" cy="26" r="6"/></g>`,
     },
     screen: {
-        window: () => `<g class="th-mid th-strong">${thumbnailRange(5, i => `<rect x="24" y="${46 + i * 16}" width="${[190, 150, 210, 120, 170][i]}" height="6" rx="3"/>`)}</g>
+        // The shot's first line is the first line on the screen
+        window: (o) => {
+            const text = String(o.text || '').slice(0, THUMBNAIL_MAX_TEXT);
+            const first = text
+                ? `<text class="th-mono th-light" x="24" y="54" font-size="11">${thumbnailEscape(text)}</text>`
+                : '<rect class="th-mid th-strong" x="24" y="46" width="190" height="6" rx="3"/>';
+            return `${first}<g class="th-mid th-strong">${thumbnailRange(4, i => `<rect x="24" y="${62 + i * 16}" width="${[150, 210, 120, 170][i]}" height="6" rx="3"/>`)}</g>
             <rect class="th-accent" x="24" y="132" width="150" height="8" rx="4"/>
-            <path class="th-light" d="M236 96 L236 128 L245 120 L251 134 L256 132 L250 118 L262 118 Z"/>`,
+            <path class="th-light" d="M236 96 L236 128 L245 120 L251 134 L256 132 L250 118 L262 118 Z"/>`;
+        },
     },
     text: {
         lower_third: (o) => {
@@ -143,6 +172,11 @@ const THUMBNAIL_ART = {
         },
     },
 };
+
+// A prop drawn around its own centre, moved and scaled into the frame
+function thumbnailPlaced(options, x, y, body) {
+    return `<g transform="translate(${thumbnailNumber(options.x, x)} ${thumbnailNumber(options.y, y)}) scale(${thumbnailNumber(options.scale, 1)})">${body}</g>`;
+}
 
 // One to four of a figure, spread across the frame
 function thumbnailPeople(options, draw) {
@@ -236,11 +270,112 @@ function thumbnailLayersFromConfig(config) {
     return layers;
 }
 
-// A card's layers: its own thumbnail if it has one, else the picture for its kind of shot
-function shotThumbnailLayers(card) {
-    if (card && card.placeholder_config) return thumbnailLayersFromConfig(card.placeholder_config);
+// ---- Composing a picture from the shot's own lines (issue 377) ----
+
+// Words in a shot that name something there is a drawing of. Whole words,
+// any case; the first prop listed wins when a line names several.
+const THUMBNAIL_PROP_WORDS = [
+    ['notebook', ['notebook', 'notes', 'sketch', 'diagram']],
+    ['robot', ['robot', 'duck', 'droid']],
+    ['wires', ['wire', 'wires', 'wiring', 'cable', 'cables', 'jumper', 'jumpers']],
+    ['servo', ['servo', 'servos', 'motor', 'motors']],
+    ['controller', ['controller', 'gamepad', 'joystick', 'xbox']],
+    ['board', ['board', 'pico', 'raspberry', 'arduino', 'pcb', 'breadboard', 'esp32', 'microcontroller']],
+];
+const THUMBNAIL_MAX_PROPS = 2;
+
+// "// Part: SG90 servo", as the parts list reads it (issue 327)
+const THUMBNAIL_PART_LINE = /^\/\/\s*part\s*:\s*(.*)$/i;
+const THUMBNAIL_CUE_LINE = /^\/\/\s*(b[- ]?roll|on[- ]screen(?: text)?)\s*:\s*(.*)$/i;
+
+// What a shot's lines say about its picture
+function thumbnailShotFacts(card) {
+    const lines = String((card && card.markdown_content) || '').split('\n').map(line => line.trim());
+    const facts = { onScreen: '', broll: [], parts: [], spoken: [] };
+    for (const line of lines) {
+        const cue = line.match(THUMBNAIL_CUE_LINE);
+        const part = line.match(THUMBNAIL_PART_LINE);
+        if (cue && cue[2].trim()) {
+            if (/^b/i.test(cue[1])) facts.broll.push(cue[2].trim());
+            else if (!facts.onScreen) facts.onScreen = cue[2].trim();
+        } else if (part && part[1].trim()) {
+            facts.parts.push(part[1].trim());
+        } else if (line && !line.startsWith('//')) {
+            facts.spoken.push(line);
+        }
+    }
+    return facts;
+}
+
+// The props a piece of text names, in the order the text names them
+function thumbnailPropsIn(text) {
+    const found = [];
+    for (const word of String(text || '').toLowerCase().split(/[^a-z0-9]+/)) {
+        const match = THUMBNAIL_PROP_WORDS.find(([, words]) => words.includes(word));
+        if (match && !found.includes(match[0])) found.push(match[0]);
+    }
+    return found;
+}
+
+// A title someone typed, not the "!" line repeated
+function thumbnailTypedTitle(card) {
+    const title = String((card && card.title) || '').trim();
+    return title && title !== String(card.camera_direction || '').trim() ? title : '';
+}
+
+function thumbnailPropLayers(props, { topDown = false, small = false, x = null } = {}) {
+    if (small) return [{ slot: 'props', art: props[0], x: x ?? 70, y: 150, scale: 0.42 }];
+    if (props.length === 1) return [{ slot: 'props', art: props[0], ...(topDown ? { x: 160, y: 86, scale: 0.9 } : {}) }];
+    // Two things side by side, a little smaller
+    return props.slice(0, THUMBNAIL_MAX_PROPS).map((art, i) => ({
+        slot: 'props', art, x: i === 0 ? 96 : 226, y: topDown ? 88 : 126, scale: 0.62,
+    }));
+}
+
+// The layers for a shot, chosen from its kind and its own lines. Cues come
+// first (// B-roll:, // Part:, // On screen:), then the title, then what is
+// said. The card's id varies the details so two shots of a kind in a row do
+// not match. `title: false` leaves the title out of the picture, for a card
+// that already shows it underneath.
+function composeThumbnailLayers(card, { title: withTitle = true } = {}) {
     const kind = typeof shotKind === 'function' ? shotKind(card && card.camera_direction) : null;
-    return thumbnailLayersForKind(kind);
+    const facts = thumbnailShotFacts(card);
+    const title = thumbnailTypedTitle(card);
+    const seed = Math.abs(Math.round(thumbnailNumber(card && card.id, 0)));
+    const cued = thumbnailPropsIn([...facts.broll, ...facts.parts].join(' '));
+    const named = cued.length ? cued : thumbnailPropsIn(`${title} ${facts.spoken.join(' ')}`);
+    const props = named.slice(0, THUMBNAIL_MAX_PROPS);
+    const text = facts.onScreen || (withTitle ? title : '');
+    let layers;
+
+    if (kind === 'screen_recording') {
+        layers = [{ slot: 'setting', art: 'screen' }, { slot: 'screen', art: 'window', ...(facts.spoken[0] ? { text: facts.spoken[0] } : {}) }];
+    } else if (kind === 'top_down') {
+        layers = [{ slot: 'setting', art: 'mat' },
+            ...(props.length ? thumbnailPropLayers(props, { topDown: true }) : [{ slot: 'props', art: 'parts' }]),
+            { slot: 'subject', art: 'hands', left: 30 - (seed % 2) * 10, right: 246 + (seed % 3) * 6 }];
+    } else if (kind === 'broll' || (kind === null && props.length)) {
+        // The thing itself, nobody in shot
+        layers = [{ slot: 'setting', art: seed % 3 === 1 ? 'desk' : 'bench' },
+            ...(props.length ? thumbnailPropLayers(props) : [{ slot: 'props', art: 'objects' }])];
+    } else if (kind === 'talking_head') {
+        const right = seed % 2 === 0;
+        layers = [{ slot: 'setting', art: seed % 3 === 2 ? 'bench' : 'studio' },
+            { slot: 'subject', art: 'presenter', x: right ? 196 : 124, scale: [1.05, 0.98, 1.12][seed % 3] },
+            // What they are talking about sits beside them, unless on-screen text needs the room
+            ...(props.length && !text ? thumbnailPropLayers(props, { small: true, x: right ? 70 : 250 }) : [])];
+    } else {
+        layers = thumbnailLayersForKind(kind);
+    }
+
+    if (text) layers.push({ slot: 'text', art: 'lower_third', text });
+    return layers;
+}
+
+// A card's layers: its own thumbnail if it has one, else a picture composed from its lines
+function shotThumbnailLayers(card, options) {
+    if (card && card.placeholder_config) return thumbnailLayersFromConfig(card.placeholder_config);
+    return composeThumbnailLayers(card || {}, options);
 }
 
 // ---- Drawing ----
@@ -264,12 +399,13 @@ function thumbnailSvg(layers, { label } = {}) {
 }
 
 function shotThumbnailSvg(card, options) {
-    return thumbnailSvg(shotThumbnailLayers(card), options);
+    return thumbnailSvg(shotThumbnailLayers(card, options), options);
 }
 
 if (typeof module !== 'undefined') {
     module.exports = {
         THUMBNAIL_SLOTS, THUMBNAIL_ART, thumbnailLayersForKind, thumbnailLayersFromConfig,
         shotThumbnailLayers, thumbnailSvg, shotThumbnailSvg,
+        composeThumbnailLayers, thumbnailShotFacts, thumbnailPropsIn, THUMBNAIL_PROP_WORDS,
     };
 }

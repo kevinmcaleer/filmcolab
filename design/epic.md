@@ -2340,3 +2340,28 @@ Cut Pro. Style: flat colour with the section's colour as the accent
   with the layer editor (#378). Composing layers from the script's own lines
   is #377 and the prop art library is #379.
 
+## Thumbnails composed from the script (issue #377, epic #382)
+
+- `composeThumbnailLayers(card)` in `shot_thumbnails.js` replaces the plain
+  per-kind default for cards without a saved `placeholder_config` (a saved
+  one still wins).
+- `thumbnailShotFacts` reads a shot's lines: `// On screen:`, `// B-roll:`,
+  `// Part:` and what is said. `thumbnailPropsIn` finds whole words from
+  `THUMBNAIL_PROP_WORDS` (notebook, robot, wires, servo, controller, board).
+  Cue lines are read first, then the typed title with the spoken lines. At
+  most two props.
+- Kind rules: screen recording puts the first spoken line in the window; top
+  down puts props on the mat under the hands; B-roll, and a shot of no kind
+  that names a prop, is the prop on a bench or desk with nobody in shot; a
+  talking head gets one small prop beside the presenter unless there is
+  on-screen text; film framings are left alone.
+- Text: the on-screen cue, else a typed title (not the `!` line repeated), as
+  a lower third. Cards pass `title: false`, since a card shows its title once,
+  underneath; the filmstrip draws it.
+- The card id is the seed: presenter side, studio or bench, scale, hand
+  positions. Neighbouring ids never give the same talking head.
+- The examples live in `tests/fixtures/shot_thumbnails.json`. Only the
+  browser composes; the server's stills are unchanged.
+- Not done: props from the breakdown (#356 to #358), which is not built. The
+  six props here were ported from the agreed mockup; the full library is #379.
+

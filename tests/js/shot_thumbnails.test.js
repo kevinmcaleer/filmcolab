@@ -7,9 +7,10 @@ const { SHOT_KIND_LABELS, shotKind } = require('../../app/static/js/shot_kinds.j
 global.shotKind = shotKind;
 const {
     THUMBNAIL_SLOTS, THUMBNAIL_ART, thumbnailLayersForKind, thumbnailLayersFromConfig,
-    shotThumbnailLayers, thumbnailSvg, shotThumbnailSvg,
+    shotThumbnailLayers, thumbnailSvg, shotThumbnailSvg, composeThumbnailLayers, thumbnailShotFacts, thumbnailPropsIn, THUMBNAIL_PROP_WORDS,
 } = require('../../app/static/js/shot_thumbnails.js');
 const { loadStoryboardPage } = require('./storyboard_page');
+const COMPOSED = require('../fixtures/shot_thumbnails.json');
 
 const parse = (svg) => new JSDOM(`<body>${svg}</body>`).window.document.querySelector('svg');
 const arts = (layers) => layers.map(l => `${l.slot}:${l.art}`);
@@ -48,9 +49,74 @@ describe('thumbnail layers', () => {
     });
 
     test('a card takes its picture from its camera direction', () => {
-        assert.deepEqual(shotThumbnailLayers({ camera_direction: 'TALKING HEAD' }), thumbnailLayersForKind('talking_head'));
+        assert.deepEqual(arts(shotThumbnailLayers({ camera_direction: 'TALKING HEAD' })), arts(thumbnailLayersForKind('talking_head')));
         assert.deepEqual(shotThumbnailLayers({ camera_direction: 'SHOT' }), thumbnailLayersForKind(null));
         assert.deepEqual(shotThumbnailLayers({}), thumbnailLayersForKind(null));
+        assert.deepEqual(shotThumbnailLayers(null), thumbnailLayersForKind(null));
+    });
+});
+
+// Issue 377: the picture is composed from the shot's own lines
+describe('composing a thumbnail from the shot', () => {
+    for (const example of COMPOSED) {
+        test(example.name, () => {
+            const layers = composeThumbnailLayers(example.card);
+            assert.deepEqual(arts(layers), example.layers);
+            if (example.text) assert.equal(layers.find(l => l.slot === 'text').text, example.text);
+            if (example.screen_text) assert.equal(layers.find(l => l.slot === 'screen').text, example.screen_text);
+            // Whatever it chose can be drawn
+            assert.equal(parse(thumbnailSvg(layers)).children.length, layers.length);
+        });
+    }
+
+    test('reads the cues, parts and spoken lines of a shot', () => {
+        const facts = thumbnailShotFacts({ markdown_content: '// B-roll: soldering\n// On screen: Step 1\n// on-screen text: Step 2\n// Part: SG90 servo\n// a note to self\n\nHello.\nBye.' });
+        assert.deepEqual(facts, { onScreen: 'Step 1', broll: ['soldering'], parts: ['SG90 servo'], spoken: ['Hello.', 'Bye.'] });
+        assert.deepEqual(thumbnailShotFacts({}), { onScreen: '', broll: [], parts: [], spoken: [] });
+    });
+
+    test('every prop word has a drawing', () => {
+        for (const [art, words] of THUMBNAIL_PROP_WORDS) {
+            assert.equal(typeof THUMBNAIL_ART.props[art], 'function', art);
+            assert.ok(words.length > 0);
+        }
+        assert.deepEqual(thumbnailPropsIn('The Servo, the servos and a Pico.'), ['servo', 'board']);
+        assert.deepEqual(thumbnailPropsIn(''), []);
+    });
+
+    test('cues beat the title, and the title beats what is said', () => {
+        const card = { id: 0, camera_direction: 'B-ROLL', title: 'The controller', markdown_content: '// B-roll: the robot\nPlug in the wires.' };
+        assert.deepEqual(arts(composeThumbnailLayers(card)).filter(a => a.startsWith('props')), ['props:robot']);
+        card.markdown_content = 'Plug in the wires.';
+        assert.deepEqual(arts(composeThumbnailLayers(card)).filter(a => a.startsWith('props')), ['props:controller', 'props:wires']);
+    });
+
+    test('the title can be left out, for a card that shows it underneath; an on-screen cue stays', () => {
+        const card = { id: 0, camera_direction: 'TALKING HEAD', title: 'Intro', markdown_content: 'Hi.' };
+        assert.equal(composeThumbnailLayers(card, { title: false }).some(l => l.slot === 'text'), false);
+        card.markdown_content = '// On screen: Parts list\nHi.';
+        assert.equal(composeThumbnailLayers(card, { title: false }).find(l => l.slot === 'text').text, 'Parts list');
+    });
+
+    test('on-screen text takes the room a side prop would use', () => {
+        const card = { id: 0, camera_direction: 'TALKING HEAD', title: 'The servo', markdown_content: 'This servo is the one.' };
+        assert.deepEqual(arts(composeThumbnailLayers(card)), ['setting:studio', 'subject:presenter', 'text:lower_third']);
+    });
+
+    test('the card\'s id varies the details, and the same card always looks the same', () => {
+        const head = (id) => composeThumbnailLayers({ id, camera_direction: 'TALKING HEAD', title: 'TALKING HEAD', markdown_content: 'Hi.' });
+        assert.deepEqual(head(4), head(4));
+        const looks = new Set([0, 1, 2, 3, 4, 5].map(id => JSON.stringify(head(id))));
+        assert.ok(looks.size >= 4, String(looks.size));
+        // Two in a row never match
+        for (let id = 0; id < 12; id++) assert.notDeepEqual(head(id), head(id + 1));
+        // An id that is not a number yet (a card being made) still draws
+        assert.ok(thumbnailSvg(head('pending-1')).includes('th-layer-subject'));
+    });
+
+    test('a thumbnail someone edited is left as they made it', () => {
+        const card = { id: 3, camera_direction: 'B-ROLL', title: 'Robot', markdown_content: '// B-roll: robot', placeholder_config: { framing: 'wide', people: 2 } };
+        assert.equal(shotThumbnailLayers(card).some(l => l.slot === 'props'), false);
     });
 });
 
@@ -169,7 +235,10 @@ describe('thumbnails on the project page', () => {
         window.renderFilmstrip();
         const card = doc.querySelector('.shot-card[data-card-id="2"] .shot-card-image svg.shot-thumb');
         assert.equal(card.getAttribute('aria-label'), 'Shot 1');
-        assert.equal(card.querySelector('.th-layer-setting').dataset.art, 'studio');
+        assert.ok(['studio', 'bench'].includes(card.querySelector('.th-layer-setting').dataset.art));
+        // The card shows its title underneath, so the picture leaves it out; the filmstrip has no other place for it
+        assert.equal(card.querySelector('.th-layer-text'), null);
+        assert.equal(doc.querySelector('.filmstrip-shot[data-card-id="2"] .th-layer-text text').textContent, 'Hello');
         assert.equal(doc.querySelector('.shot-card[data-card-id="3"] .th-layer-setting').dataset.art, 'screen');
         // Inside its section, so it takes the section's colour
         assert.ok(card.closest('.scene-colour-1'));
