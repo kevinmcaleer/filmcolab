@@ -51,42 +51,34 @@ router = APIRouter(prefix="/storyboards/{storyboard_id}/cards", tags=["cards"])
 
 async def check_card_limit(storyboard: Storyboard, user: User, db: Session) -> None:
     """
-    Check if storyboard has reached its card limit based on account type.
-    
-    Args:
-        storyboard: Storyboard
-        user: Current user
-        db: Database session
-        
-    Raises:
-        HTTPException: If card limit reached
+    Refuse a new card once the storyboard reaches its card limit.
+
+    The limit comes from the storyboard owner's plan, whoever adds the card:
+    an editor on a Free owner's storyboard gets the Free limit, and a Free
+    editor on a Pro owner's storyboard is not limited (#67).
     """
-    account = db.query(Account).filter(Account.user_id == user.id).first()
+    account = db.query(Account).filter(Account.user_id == storyboard.user_id).first()
     if not account:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="No account found"
         )
-    
-    # Count cards in storyboard
-    card_count = db.query(func.count(Card.id)).filter(
-        Card.storyboard_id == storyboard.id
-    ).scalar()
-    
-    # Check limits
+
     if account.account_type == AccountType.FREE:
-        if card_count >= settings.FREE_CARD_LIMIT:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Free account limited to {settings.FREE_CARD_LIMIT} cards per storyboard. Upgrade to add more."
-            )
+        limit, detail = settings.FREE_CARD_LIMIT, (
+            f"Free account limited to {settings.FREE_CARD_LIMIT} cards per storyboard. Upgrade to add more.")
     elif account.account_type == AccountType.PREMIUM:
-        if card_count >= settings.PREMIUM_CARD_LIMIT:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Premium account limited to {settings.PREMIUM_CARD_LIMIT} cards. Upgrade to Pro for unlimited."
-            )
-    # Pro account has unlimited cards
+        limit, detail = settings.PREMIUM_CARD_LIMIT, (
+            f"Premium account limited to {settings.PREMIUM_CARD_LIMIT} cards. Upgrade to Pro for unlimited.")
+    else:
+        return  # Pro has unlimited cards
+
+    card_count = db.query(func.count(Card.id)).filter(Card.storyboard_id == storyboard.id).scalar()
+    if card_count >= limit:
+        if user.id != storyboard.user_id:
+            detail = (f"This project's owner is on a plan that allows {limit} cards per storyboard. "
+                      "Ask them to upgrade to add more.")
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
 
 
 async def get_storyboard_with_access(
