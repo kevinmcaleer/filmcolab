@@ -2429,6 +2429,8 @@ function calculateDuration(text) {
 // WebSocket Real-time Collaboration
 // ============================================
 
+let wsPingTimer = null;
+
 function initializeWebSocket() {
     const token = getAuthToken(); // Use the app.js helper function
     if (!token) {
@@ -2475,8 +2477,10 @@ function initializeWebSocket() {
             handleWebSocketMessage(JSON.parse(event.data));
         };
 
-        // Send periodic pings to keep connection alive
-        setInterval(() => {
+        // Send periodic pings to keep connection alive. One timer, however
+        // many times the socket reconnects (#64).
+        clearInterval(wsPingTimer);
+        wsPingTimer = setInterval(() => {
             if (websocket && websocket.readyState === WebSocket.OPEN) {
                 websocket.send(JSON.stringify({ type: 'ping' }));
             }
