@@ -24,6 +24,7 @@
                 <button type="button" class="btn btn-light" id="slides-styles-button" aria-label="Edit slide styles" title="Edit slide styles"><i class="bi bi-sliders"></i></button>
                 <span class="visually-hidden" id="slides-style-help">The transition and builds every slide gets in Keynote, unless the slide sets its own.</span>
             </div>
+            <button type="button" class="btn btn-light slides-from-script" id="slides-from-script" hidden><i class="bi bi-magic" aria-hidden="true"></i> From the script</button>
             <div class="dropdown" id="slides-shot-picture" hidden>
                 <button type="button" class="btn btn-light dropdown-toggle" id="slides-shot-picture-button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-image" aria-hidden="true"></i> Shot picture</button>
                 <ul class="dropdown-menu dropdown-menu-end slides-shot-menu" id="slides-shot-menu" aria-labelledby="slides-shot-picture-button"></ul>
@@ -55,7 +56,8 @@
         <section class="slides-preview-pane" aria-labelledby="slides-preview-label">
             <h2 class="slides-pane-title" id="slides-preview-label">Preview <span class="slides-count" id="slides-count"></span></h2>
             <div class="page-panel slides-empty" id="slides-empty" hidden>
-                <p class="page-body">No slides yet. Write the first one on the left: a <code>#</code> title is enough.</p>
+                <p class="page-body">No slides yet. Start from the script: a title slide, then a slide for each section with its on-screen text and lists. Or write the first one on the left; a <code>#</code> title is enough.</p>
+                <button type="button" class="btn btn-light slides-from-script" hidden>Make slides from the script</button>
             </div>
             <ol class="slide-list" id="slide-list" aria-label="Slides"></ol>
         </section>
@@ -77,6 +79,26 @@
         </div>
     </div>
 </div>
+<!-- A slide whose section of the script has changed (issue 446) -->
+<div class="modal fade" id="slideReviewModal" tabindex="-1" aria-labelledby="slideReviewModalLabel">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="slideReviewModalLabel">Script changed</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="page-body"><strong id="slide-review-title"></strong> came from a section of the script that has changed since. Lines marked + are what the script would make now; lines marked - are only on your slide. Your settings and notes stay either way.</p>
+                <pre class="script-version-diff slide-review-diff" id="slide-review-diff"></pre>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" id="slide-review-keep">Keep my slide</button>
+                <button type="button" class="btn btn-primary" id="slide-review-use">Use the script's version</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Slide styles (issue 447): transitions and builds set once for a whole deck -->
 <div class="modal fade" id="slideStylesModal" tabindex="-1" aria-labelledby="slideStylesModalLabel">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -113,4 +135,6 @@
 <script src="{{ url_for('static', path='/js/slides_download.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/slides.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/slide_styles.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/script_versions.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/slides_script.js') }}?v={{ app_version }}"></script>
 {% endblock %}

@@ -143,6 +143,18 @@ function slideCard(slide, index) {
         span.textContent = word;
         return span;
     }));
+    // Made from the script: whether its section has changed (slides_script.js)
+    const scriptBadge = typeof slideScriptBadge === 'function' ? slideScriptBadge(slide, index) : null;
+    if (scriptBadge) meta.append(scriptBadge);
+    if (typeof copySlideCue === 'function' && slide.title) {
+        const cue = document.createElement('button');
+        cue.type = 'button';
+        cue.className = 'btn btn-link slide-cue-copy';
+        cue.textContent = 'Copy cue';
+        cue.title = 'Copy a // Slide: line to paste into the script';
+        cue.addEventListener('click', () => copySlideCue(slide));
+        meta.append(cue);
+    }
     li.append(frame, meta);
     if (slide.notes) {
         const notes = document.createElement('p');

@@ -22,6 +22,7 @@ from app.services.keynote_export import (KEYNOTE_MEDIA_TYPE, SHOT_REF, SlidesErr
                                          deck_filename, project_pictures)
 from app.services.slide_decks import count_slides, get_deck, save_slides
 from app.services.slide_styles import deck_style, usable_by
+from app.services.slides_from_script import merge_sections, script_sections
 from app.services.workflow_steps import complete_auto_steps
 
 router = APIRouter(prefix="/storyboards", tags=["slides"])
@@ -43,6 +44,17 @@ class SlidesRead(BaseModel):
     # The deck's own style ref, or null for the owner's default; and the style it gets (issue #447)
     style_ref: Optional[str] = None
     style: Optional[dict] = None
+
+
+class ScriptSectionRead(BaseModel):
+    key: str
+    title: str
+    hash: str
+    markdown: str
+
+
+class FromScriptResult(SlidesRead):
+    added: int
 
 
 class StyleChoice(BaseModel):
@@ -148,6 +160,34 @@ async def restore_slide_version(storyboard_id: int, version_id: int,
     storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
     version = get_version(db, get_deck(db, storyboard), version_id)
     return slides_read(save_slides(db, storyboard, version.markdown, current_user.id, keep_version=True), db)
+
+
+def sections_of(db: Session, storyboard):
+    from app.services.script_sync import storyboard_markdown
+    return script_sections(storyboard_markdown(db, storyboard), storyboard.title, storyboard.description)
+
+
+@router.get("/{storyboard_id}/slides/script-sections", response_model=list[ScriptSectionRead])
+async def read_script_sections(storyboard_id: int, current_user: User = Depends(get_current_user),
+                               db: Session = Depends(get_db)):
+    """The slide each part of the script makes now: the title slide, then one per section (issue #446)."""
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+    return [section.to_dict() for section in sections_of(db, storyboard)]
+
+
+@router.post("/{storyboard_id}/slides/from-script", response_model=FromScriptResult)
+async def make_slides_from_script(storyboard_id: int, current_user: User = Depends(get_current_user),
+                                  db: Session = Depends(get_db)):
+    """
+    Add a slide for each part of the script the deck doesn't have yet. Slides
+    already there are kept as they are; the deck before is kept as a version.
+    """
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    deck = get_deck(db, storyboard)
+    markdown, added = merge_sections(deck.markdown if deck else "", sections_of(db, storyboard))
+    if added:
+        deck = save_slides(db, storyboard, markdown, current_user.id, keep_version=True)
+    return {**slides_read(deck, db, storyboard), "added": added}
 
 
 @router.put("/{storyboard_id}/slides/style", response_model=SlidesRead)

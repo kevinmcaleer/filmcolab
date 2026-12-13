@@ -2948,3 +2948,29 @@ cover the device-specific needs.
 - UI: `js/slide_styles.js` (Style picker on the Slides page, Slide styles
   dialog with a list and a form built from `STYLE_GROUPS`). It starts on the
   `slides:ready` event from `slides.js`.
+
+## Slides from the script (issue #446, epic #451)
+
+- `services/slides_from_script.py`, no AI. `script_sections(script, title,
+  description)`: a `title` section from the project, then one per `###`
+  heading with bullets from `// On screen:` cues (`CUE_COMMENT`, not B-roll)
+  and list lines. Keys are slugs of the heading, unique (`what-you-need-2`);
+  the hash is the first 8 hex of SHA-1 of the section's text with trailing
+  spaces trimmed.
+- A made slide starts `<!-- section: <key> <hash> -->`. pykeynote ignores
+  unknown comments. `merge_sections(deck, sections)` splits the deck into
+  blocks between `---` lines (not in code fences), keeping every block and
+  separator exactly as typed, and inserts a slide only for sections whose key
+  no block has: after the block of the nearest earlier section, else at the
+  end (the title slide goes first). Nothing is replaced, so running twice is a
+  no-op.
+- API: `GET /api/storyboards/{id}/slides/script-sections` (what each section
+  makes now) and `POST .../slides/from-script` (merge and save, keeping the
+  deck before as a version; returns `added`).
+- `js/slides_script.js`: compares each slide's `section` setting with the
+  sections now: "Script changed" when the hash differs, "Not in the script
+  now" when the key has gone. Review uses `diffScriptLines` from
+  `script_versions.js`. "Use the script's version" puts in the new section
+  markdown but keeps the slide's other setting comments and its notes; "Keep
+  my slide" only rewrites the hash. Sections reload when the tab comes back.
+- Copy cue copies `// Slide: <title>`; issue #449 reads those cues.

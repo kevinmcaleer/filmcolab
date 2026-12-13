@@ -1025,6 +1025,37 @@ stop typing, exactly as typed. **History** keeps the deck as it was before
 each stretch of editing (the newest 50), and **Put back** restores one; the
 deck it replaces is kept too. Viewers can read the slides but not change them.
 
+Slides from the script
+~~~~~~~~~~~~~~~~~~~~~~
+
+**From the script** (or **Make slides from the script** on an empty deck)
+makes a first deck with no AI: a title slide from the project's title and the
+first line of its description, then a slide for each ``###`` section with
+bullets from the section's ``// On screen:`` cues and its list lines
+(``- A Pico``, ``1. Print the parts``). B-roll cues and notes are left out.
+
+Each slide made this way starts with a comment that links it to its section,
+such as ``<!-- section: what-you-need d0b2775b -->``; Keynote never sees it.
+Run it again after adding sections to the script and only the new sections
+get slides, each after the slide of the section before it. Slides already in
+the deck, and slides you wrote yourself, are never changed or duplicated. The
+deck before is kept in History.
+
+When a section changes in the script, its slide shows **Script changed**.
+**Review** shows what the script would make now beside your slide:
+
+.. image:: _static/slides/script-changed.png
+   :alt: The Script changed dialog: the slide and the script's version, line by line
+   :width: 640
+
+**Use the script's version** replaces the slide's title and bullets and keeps
+its settings and notes; **Keep my slide** leaves it as it is and stops
+marking it. A slide whose section has gone from the script says **Not in the
+script now**; delete it or keep it.
+
+**Copy cue** under a slide copies ``// Slide: What you need``, to paste into
+the script where that slide comes up.
+
 Downloading the slides
 ~~~~~~~~~~~~~~~~~~~~~~
 
