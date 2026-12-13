@@ -120,3 +120,10 @@ p gripper
 - subscribe
 - intro
 - outro
+# Things named by two words where the last word alone is not a thing (issue #364)
+p robot arm
+p weather station
+p power supply
+p web server
+- hole
+- photo

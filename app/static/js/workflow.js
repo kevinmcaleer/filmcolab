@@ -144,7 +144,20 @@ function workflowTileHTML(project) {
     const facts = [];
     if (project.video_format) facts.push(`<span class="workflow-tag">${workflowText(WORKFLOW_FORMAT_NAMES[project.video_format] || project.video_format)}</span>`);
     if (project.target_publish_date) facts.push(`<span class="workflow-date">Publish by ${workflowText(formatDate(`${project.target_publish_date}T00:00:00`))}</span>`);
+    // The due date of the stage it is in, from the schedule (issue #459)
+    if (project.stage_due && !project.archived_at) {
+        const stageName = (WORKFLOW_STAGES.find(([key]) => key === project.stage) || [null, ''])[1];
+        const due = workflowText(formatDate(`${project.stage_due}T00:00:00`));
+        facts.push(project.stage_late
+            ? `<span class="workflow-date late">${stageName} was due ${due}</span>`
+            : `<span class="workflow-date">${stageName} due ${due}</span>`);
+    }
+    if (project.embargo_until) facts.push(`<span class="workflow-date"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Embargo until ${workflowText(formatDate(project.embargo_until))}</span>`);
     if (project.archived_at) facts.unshift('<span class="workflow-tag">Archived</span>');
+    // The title locked in the creative direction (issue #455)
+    const workingTitle = project.working_title && project.working_title !== project.title
+        ? `<p class="workflow-working-title" title="Working title, locked in the creative direction"><i class="bi bi-lock" aria-hidden="true"></i> ${workflowText(project.working_title)}</p>`
+        : '';
     const movable = canMoveProject(project) && !project.archived_at;
     const menu = canMoveProject(project) || project.role === 'owner';
     return `
@@ -155,6 +168,7 @@ function workflowTileHTML(project) {
                     <a class="workflow-tile-name" href="/storyboards/${project.id}">${workflowText(project.title)}</a>
                     ${menu ? moveMenuHTML(project) : ''}
                 </div>
+                ${workingTitle}
                 ${facts.length ? `<div class="workflow-facts">${facts.join('')}</div>` : ''}
                 <p class="workflow-progress">${workflowProgress(project)}</p>
                 ${project.steps_total ? `<a class="workflow-steps-link" href="/storyboards/${project.id}/workflow">${project.steps_done} of ${countOf(project.steps_total, 'step')} done</a>` : ''}
