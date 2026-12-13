@@ -5,7 +5,7 @@ id with no constraint: storyboards and cards would otherwise point at each
 other, and a shot that has gone is simply treated as no choice.
 
 Revision ID: a9c2e5f7b3d1
-Revises: f1d4b8e2c6a9
+Revises: a7e3c9d1f5b2
 Create Date: 2026-12-13 17:00:00.000000
 
 """
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'a9c2e5f7b3d1'
-down_revision: Union[str, None] = 'f1d4b8e2c6a9'
+down_revision: Union[str, None] = 'a7e3c9d1f5b2'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

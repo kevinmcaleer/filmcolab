@@ -2557,6 +2557,7 @@ page first and tell the server behind it. None of them reloads the list.
 - Time read and time left are the position and the distance to the end over
   the speed, so they match the scroll position on every device.
 
+
 ## Project covers (issue #479, epic #484)
 
 Every tile on the projects page has a 16:9 cover and a chip saying where the
@@ -2747,3 +2748,61 @@ is fine, a handful fails the `speed` job in CI. Time depends on the
 machine, so its budget is loose. Each number is the median of three loads.
 To let a page grow, raise its number in the JSON in the same pull request
 and say why.
+
+
+
+## Your own picture on a shot (epic #336, issue #329)
+
+- `cards.picture_key`, `picture_bytes`, `picture_width`, `picture_height`
+  (migration a7e3c9d1f5b2). One picture per card; scenes can have one too
+  through the API, the board shows shots.
+- `app/services/card_pictures.py`: `prepare_picture` checks the bytes with
+  Pillow (JPEG, PNG, WebP, GIF, BMP; 15 MB; 50 megapixels), applies the EXIF
+  turn, flattens transparency onto white and saves a JPEG of at most 1920
+  pixels. Files go to the cut media storage (`get_storage()`, local or S3)
+  under `pictures/<storyboard>/`.
+- `PUT` and `DELETE /api/storyboards/{id}/cards/{card_id}/picture` (editors,
+  multipart `file`), broadcast as `card_updated`. `GET /api/pictures/{key}`
+  needs `e` and `s`: an HMAC of the key and an expiry at the end of tomorrow
+  (UTC), so the link is the same all day and cacheable (`immutable`, since a
+  new picture gets a new key). `CardResponse.picture_url` carries it;
+  `picture_key` is never sent.
+- Old files go after commit: session events collect the key of a replaced or
+  removed picture and of any deleted card (by hand, by the script sync, or
+  with its project) and delete them in `after_commit`; a rollback keeps them.
+- Page: `shotThumbnailSvg` draws `picture_url` as an SVG `<image>` (slice,
+  like a still) in place of the layers, so the board, filmstrip and editor
+  previews all follow. `card_pictures.js` takes a paste on the board (the
+  card under the pointer, else the one last clicked; never while typing or
+  with a dialog open) and a file dropped on a card. In the thumbnail editor
+  the picture is the top section; with one set the layer list is hidden. A
+  picture chosen or pasted in the dialog waits for Save, like the layers.
+- Final Cut export: a shot with a picture puts `Media/shot_<n>.jpg` in the
+  ZIP in place of the drawn `placeholder_<n>.png`.
+- Not built here: pictures on the shoot list and the edit companion, which
+  show no thumbnails today (a layout change that needs a mockup first), and
+  counting picture bytes against the plan, which is #251.
+
+## Teleprompter for one presenter (epic #336, issue #333)
+
+- Automatic rule: names hidden and directions shown when exactly one person
+  has `@` lines, or the script is read as plain text (#323); otherwise names
+  shown and directions hidden, as before. `readingPrefs` (`teleprompter_reading`
+  in localStorage, for every project) holds the person's own picks and speed.
+- Names and directions change line heights, so they are room controls
+  (`names`, `directions`), kept in the room state (`TELEPROMPTER_STATE_CONTROLS`)
+  and applied before speed and position (`SNAPSHOT_ORDER`). A remote change
+  overrides this device's pick without saving it. Changing either redraws
+  with the line on the reading guide kept in place.
+- With directions on, a blank line ends a speech (the md2script rule, as the
+  character finder in #328 counts words), so the action after it is a cue.
+  With them off the old reading stays: lines after a blank still belong to
+  the speech.
+- Speed is still sent as virtual px a second, so devices stay in step; the
+  page shows and sets it in words a minute: words in `.dialogue-text` over
+  the content's height, or an estimate from the text size before layout.
+  Text size and setting changes keep the words a minute and re-send the
+  speed. A first visit starts at `words_per_minute` from `/cards/hierarchy`
+  (the reader's own, else the owner's, else 150).
+- Time read and time left are the position and the distance to the end over
+  the speed, so they match the scroll position on every device.
