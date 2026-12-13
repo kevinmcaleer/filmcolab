@@ -189,6 +189,26 @@ Parts list`` are one-line cues: they stay with the shot, show on the shoot list
 and in the clip's note in Final Cut, and are left out of the teleprompter and
 the timing like other ``//`` lines.
 
+Lists for a creator
+~~~~~~~~~~~~~~~~~~~
+
+The Lists tab has the crew's lists (shot list, call sheet, props and
+locations) and four built from the script for filming on your own:
+
+* **B-roll to capture**: ``! B-ROLL`` shots and ``// B-roll:`` cues, each with
+  the line it covers.
+* **Screen recordings**: ``! SCREEN RECORDING`` shots, named by their ``##``
+  title, such as ``## Thonny``.
+* **Graphics and on-screen text**: ``// On screen:`` cues and shots that name a
+  graphic, title card or lower third.
+* **Parts and links**: ``// Part: BME280 sensor - https://…`` and ``// Link:``
+  lines, and links written as ``[Raspberry Pi Pico W](https://…)``. **Copy for
+  the description** copies them as plain text, ready to paste under a video.
+
+Each row has a tick box; ticks are kept in your browser. The lists read the
+script each time, so they change as you write, and each downloads as CSV. In
+the YouTube writing style these lists come first.
+
 Workflow map
 ~~~~~~~~~~~~
 

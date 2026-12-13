@@ -79,6 +79,9 @@ function onSidebarTabShown(name) {
         if (!sidebarTabsLoaded.has('notes')) initializeNotesSave();
     } else if (name === 'comments') {
         loadComments();
+    } else if (name === 'lists') {
+        // A list picked earlier is read again, so it matches the script now (issue 327)
+        if (typeof currentListType !== 'undefined' && currentListType) loadSelectedList({ quiet: true });
     } else if (name === 'script') {
         // The PDF is made from the script as it stands now, each time the tab opens
         renderScript({ quiet: true });
