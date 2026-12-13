@@ -882,8 +882,7 @@ const COMPANION_QUIET_MESSAGES = new Set(['pong', 'user_joined', 'user_left', 't
 function connectCompanionSocket() {
     const token = getAuthToken();
     if (!token || !window.WebSocket) return;
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const socket = new WebSocket(`${protocol}//${window.location.host}/ws/storyboard/${companionStoryboardId}?token=${encodeURIComponent(token)}`);
+    const socket = openSocket(`/ws/storyboard/${companionStoryboardId}`, token);
     const live = document.getElementById('companion-live');
     socket.onopen = () => { live.textContent = 'Live'; };
     socket.onmessage = (event) => {

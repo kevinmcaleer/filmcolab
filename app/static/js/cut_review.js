@@ -149,8 +149,9 @@ async function initCutReview() {
     await cutReviewScript.load().catch((error) => showFlashMessage(`Couldn't load the script. ${error.message}`, 'danger'));
     cutReviewWatch?.close();
     cutReviewWatch = watchNotes(
-        notesSocketUrl(`/ws/cuts/${cut.id}/notes?token=${encodeURIComponent(getAuthToken() || '')}`),
+        notesSocketUrl(`/ws/cuts/${cut.id}/notes`),
         () => cutReviewNotes.load().catch(() => {}),
+        { protocols: tokenProtocols(getAuthToken()) },
     );
     return cutReviewPlayer;
 }
