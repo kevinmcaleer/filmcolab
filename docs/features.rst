@@ -613,6 +613,29 @@ beside Final Cut Pro or an iPad on the desk.
   Under the shot at the playhead, **Next** shows the next shot, how long
   until it starts, its camera direction and its ``// B-roll:`` and
   ``// On screen:`` cues; click it to jump there.
+  **Following your real cut.** Shot times come from the script until you line
+  them up with an edit. In Final Cut Pro, open your edited project (any
+  project that isn't FilmColab's export) and the Script tab follows its
+  playhead. As the playhead reaches a shot, tap **Starts here** on it (or on
+  the Next box); the shot is pinned there for that Final Cut project, and the
+  shots after it follow at their planned lengths until the next one you pin.
+  **Unpin** puts a shot back. Each Final Cut project keeps its own times.
+- **Markers from the script.** In the Final Cut panel, drag the bookmark next
+  to the project's name to the start of your edit: each scene becomes a
+  chapter marker and each ``// B-roll:`` or ``// On screen:`` cue a to-do on
+  its shot, so the timeline index is the edit's checklist. With a real cut
+  open they follow its Starts here times
+  (``GET /api/export/storyboards/{id}/fcpxml/script-markers[?sequence=…]``).
+- **Captions from the script.** Drag the captions bubble in the Final Cut
+  panel to the start of your edit: each shot's spoken lines (not directions,
+  speakers, parentheticals or cues) become captions shared over the shot, in
+  two-line chunks, timed to your real cut when one is open. The same captions
+  download as SRT from
+  ``GET /api/export/storyboards/{id}/fcpxml/captions?format=srt``.
+- **Find the best take.** The Final Cut panel's Takes tab transcribes the
+  clips you drop in, on your Mac (nothing is uploaded), and lists where each
+  line of the shot at the playhead was said, best take first. Drag a take onto
+  the timeline; a line in no take can mark the shot Needs pickup.
   **Comments** lists comments made at the playhead in time order, then
   those quoting the current shot's script, then the rest. Owners and editors
   type a comment and it is saved at the playhead: the shot, the time into

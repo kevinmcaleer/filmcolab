@@ -556,3 +556,134 @@ def comment_markers_fcpxml(title: str, sequence_name: Optional[str], markers: Li
                       value=f"{marker.author}: {first_line[:80]}", completed="0",
                       note=f"{marker.author}: {marker.text}")
     return generator._prettify(fcpxml)
+
+
+@dataclass
+class ScriptMarker:
+    """A marker made from the script (issue #388): a scene's chapter or a shot's to-do."""
+    seconds: float
+    kind: str  # "chapter" or "todo"
+    text: str
+    note: str = ""
+
+
+def script_markers_fcpxml(title: str, markers: List[ScriptMarker]) -> str:
+    """
+    An FCPXML project holding one gap clip as long as the edit, with a chapter
+    marker at each scene and a to-do marker on each shot that asks for B-roll
+    or on-screen text. Drop it at the start of the edit (or connect it above)
+    and Final Cut's timeline index lists them (issue #388).
+    """
+    generator = FCPXMLGenerator(storyboard_title=title)
+    rate = FCPXMLGenerator.FRAME_RATE
+    frames = [max(0, round(marker.seconds * rate)) for marker in markers]
+    length = max(frames + [0]) + rate
+    fcpxml = ET.Element('fcpxml', version="1.11")
+    resources = ET.SubElement(fcpxml, 'resources')
+    format_id = generator._next_resource_id()
+    ET.SubElement(resources, 'format', id=format_id, name="FFVideoFormat1080p25",
+                  frameDuration=FCPXMLGenerator.FRAME_DURATION, width=str(FCPXMLGenerator.WIDTH),
+                  height=str(FCPXMLGenerator.HEIGHT), colorSpace="1-1-1 (Rec. 709)")
+    media = ET.SubElement(resources, 'media', id=generator._next_resource_id(), name=f"{title} markers",
+                          uid=generator._generate_uid())
+    sequence = ET.SubElement(media, 'sequence', format=format_id, duration=generator._frames_to_fcptime(length),
+                             tcStart="0s", tcFormat="NDF", audioLayout="stereo", audioRate="48k")
+    gap = ET.SubElement(ET.SubElement(sequence, 'spine'), 'gap', name="FilmColab script markers", offset="0s",
+                        duration=generator._frames_to_fcptime(length), start="0s")
+    for marker, frame in sorted(zip(markers, frames), key=lambda pair: pair[1]):
+        value = " ".join(marker.text.split())[:80]
+        attributes = {"start": generator._frames_to_fcptime(frame), "duration": "100/2500s", "value": value}
+        if marker.note:
+            attributes["note"] = marker.note
+        if marker.kind == "chapter":
+            ET.SubElement(gap, 'chapter-marker', posterOffset="0s", **attributes)
+        else:
+            ET.SubElement(gap, 'marker', completed="0", **attributes)
+    ET.SubElement(fcpxml, 'ref-clip', ref=media.get('id'), name=f"{title} markers",
+                  duration=generator._frames_to_fcptime(length))
+    return generator._prettify(fcpxml)
+
+
+@dataclass
+class CaptionSpan:
+    """One caption: its text and where it sits in the edit, in seconds (issue #389)."""
+    start: float
+    end: float
+    text: str
+
+
+# Lines of a shot that aren't said: directions, titles, speakers, parentheticals,
+# comments and cues, scene headings and transitions
+_UNSPOKEN = re.compile(r"^(!|#|@|//|>|\(.*\)$)")
+
+
+def spoken_text(markdown: Optional[str]) -> str:
+    """The lines of a shot that are said aloud, for captions (issue #389)."""
+    return "\n".join(line.strip() for line in (markdown or "").split("\n")
+                     if line.strip() and not _UNSPOKEN.match(line.strip()))
+
+
+def script_captions(shots: List[tuple]) -> List[CaptionSpan]:
+    """
+    Captions made from the script: each shot's spoken lines, split into
+    two-line chunks shared evenly over the shot. `shots` is (markdown, start,
+    length) in edit order. Shots with nothing to say get none.
+    """
+    generator = FCPXMLGenerator(storyboard_title="Captions")
+    spans = []
+    for markdown, start, length in shots:
+        text = spoken_text(markdown)
+        if not text or length <= 0:
+            continue
+        chunks = generator._split_into_caption_chunks(text, max_lines=2)
+        each = length / len(chunks)
+        for index, chunk in enumerate(chunks):
+            spans.append(CaptionSpan(start + index * each, start + (index + 1) * each, chunk))
+    return spans
+
+
+def captions_fcpxml(title: str, spans: List[CaptionSpan]) -> str:
+    """The captions on a gap as long as the edit, to drop at its start (issue #389)."""
+    generator = FCPXMLGenerator(storyboard_title=title)
+    rate = FCPXMLGenerator.FRAME_RATE
+    length = max([round(span.end * rate) for span in spans] + [0]) + rate
+    fcpxml = ET.Element('fcpxml', version="1.11")
+    resources = ET.SubElement(fcpxml, 'resources')
+    format_id = generator._next_resource_id()
+    ET.SubElement(resources, 'format', id=format_id, name="FFVideoFormat1080p25",
+                  frameDuration=FCPXMLGenerator.FRAME_DURATION, width=str(FCPXMLGenerator.WIDTH),
+                  height=str(FCPXMLGenerator.HEIGHT), colorSpace="1-1-1 (Rec. 709)")
+    media = ET.SubElement(resources, 'media', id=generator._next_resource_id(), name=f"{title} captions",
+                          uid=generator._generate_uid())
+    sequence = ET.SubElement(media, 'sequence', format=format_id, duration=generator._frames_to_fcptime(length),
+                             tcStart="0s", tcFormat="NDF", audioLayout="stereo", audioRate="48k")
+    gap = ET.SubElement(ET.SubElement(sequence, 'spine'), 'gap', name="FilmColab captions", offset="0s",
+                        duration=generator._frames_to_fcptime(length), start="0s")
+    for index, span in enumerate(spans):
+        start = round(span.start * rate)
+        frames = max(1, round(span.end * rate) - start)
+        caption = ET.SubElement(gap, 'caption', lane="-1", offset=generator._frames_to_fcptime(start),
+                                duration=generator._frames_to_fcptime(frames), role="iTT?captionFormat=ITT.en")
+        style_id = f"cap{index + 1}"
+        ET.SubElement(ET.SubElement(caption, 'text'), 'text-style', ref=style_id).text = \
+            generator._clean_text_for_xml(span.text)
+        ET.SubElement(ET.SubElement(caption, 'text-style-def', id=style_id), 'text-style',
+                      font="Helvetica Neue", fontSize="48", fontFace="Medium", fontColor="1 1 1 1")
+    ET.SubElement(fcpxml, 'ref-clip', ref=media.get('id'), name=f"{title} captions",
+                  duration=generator._frames_to_fcptime(length))
+    return generator._prettify(fcpxml)
+
+
+def srt_time(seconds: float) -> str:
+    millis = max(0, round(seconds * 1000))
+    hours, millis = divmod(millis, 3_600_000)
+    minutes, millis = divmod(millis, 60_000)
+    secs, millis = divmod(millis, 1000)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}"
+
+
+def captions_srt(spans: List[CaptionSpan]) -> str:
+    """The same captions as an SRT file (issue #389)."""
+    blocks = [f"{index}\n{srt_time(span.start)} --> {srt_time(span.end)}\n{span.text}\n"
+              for index, span in enumerate(spans, start=1)]
+    return "\n".join(blocks)
