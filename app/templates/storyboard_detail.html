@@ -37,6 +37,9 @@
             <li><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Export to Final Cut Pro</a></li>
             <li><a class="dropdown-item" href="#" onclick="exportJSON()"><i class="bi bi-filetype-json"></i> Export to JSON</a></li>
             <li><a class="dropdown-item" href="#" onclick="exportMarkdown()"><i class="bi bi-markdown"></i> Export the script (.md)</a></li>
+            <li><hr class="dropdown-divider editor-only"></li>
+            <li><button class="dropdown-item editor-only script-history-button" type="button" id="script-undo" disabled onclick="scriptHistory('undo')"><i class="bi bi-arrow-counterclockwise"></i> Undo in the script</button></li>
+            <li><button class="dropdown-item editor-only script-history-button" type="button" id="script-redo" disabled onclick="scriptHistory('redo')"><i class="bi bi-arrow-clockwise"></i> Redo in the script</button></li>
             <li class="bar-more-wide"><hr class="dropdown-divider"></li>
             <li class="bar-more-wide"><button class="dropdown-item" type="button" onclick="toggleTimeline()" id="timeline-toggle-btn" aria-pressed="true" aria-controls="mini-timeline"><i class="bi bi-toggles2"></i> <span>Hide the timeline</span></button></li>
             <li><hr class="dropdown-divider owner-only"></li>
@@ -76,17 +79,32 @@
 <div class="split-pane-container">
     <!-- Left pane: the script -->
     <div class="editor-pane">
-        <div class="editor-header">
-            <h2 class="panel-title">Script</h2>
-            <div class="editor-actions">
-            <button class="btn btn-light script-history-button" type="button" id="script-undo" disabled onclick="scriptHistory('undo')" title="Undo (Ctrl+Z)" aria-label="Undo"><i class="bi bi-arrow-counterclockwise"></i></button>
-            <button class="btn btn-light script-history-button" type="button" id="script-redo" disabled onclick="scriptHistory('redo')" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><i class="bi bi-arrow-clockwise"></i></button>
-            <button class="btn btn-light" type="button" onclick="openScriptVersions()" title="Script history" aria-label="Script history"><i class="bi bi-clock-history"></i></button>
-            <div class="dropdown">
-                <button class="btn btn-light" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="How to write the script" aria-label="How to write the script">
-                    <i class="bi bi-question-circle"></i>
-                </button>
-                <div class="dropdown-menu dropdown-menu-end script-help">
+        <h2 class="visually-hidden">Script</h2>
+        <div class="editor-content">
+            <div class="editor-highlight-wrapper">
+                <div id="markdown-highlight" class="editor-highlight font-monospace" aria-hidden="true"></div>
+                <textarea id="markdown-editor" class="form-control font-monospace" placeholder="### Hook&#10;&#10;! TALKING HEAD&#10;&#10;Ever wanted a robot arm on your desk? Today we build one." spellcheck="false"></textarea>
+            </div>
+        </div>
+        <!-- Counts, or the first warning or error from the script -->
+        <div id="status-bar" class="status-bar">
+            <strong class="script-fold-name">Script</strong>
+            <!-- Read out as it changes; the buttons after it are not part of the announcement -->
+            <span class="status-bar-live" role="status" aria-live="polite">
+            <span id="status-bar-text" class="status-bar-text"></span>
+            <span class="status-bar-stats">
+                <span id="script-words"></span>
+                <span id="script-time"></span>
+                <span id="script-focus"></span>
+                <span id="script-save-state" data-state="saved">Saved</span>
+            </span>
+            </span>
+            <!-- History and help sit at the end of the line: the script has no header (issue 373) -->
+            <span class="status-bar-tools">
+                <button class="btn btn-light status-bar-tool script-history-button" type="button" onclick="openScriptVersions()" title="Script history" aria-label="Script history"><i class="bi bi-clock-history"></i></button>
+                <span class="dropup">
+                    <button class="btn btn-light status-bar-tool" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="How to write the script" aria-label="How to write the script"><i class="bi bi-question-circle"></i></button>
+                    <div class="dropdown-menu dropdown-menu-end script-help">
                     <div data-writing="film">
                     <p><code>### INT. PLACE - DAY</code> starts a scene.</p>
                     <p><code>! WIDE SHOT</code> starts a shot and <code>## Title</code>, on the line above or below it, names it.</p>
@@ -102,24 +120,7 @@
                     <p>A missing <code>! SHOT</code> after a heading is added for you.</p>
                     <p class="mb-0">Lines starting <code>//</code> are comments: they stay in the script and are left out of the PDF and teleprompter.</p>
                 </div>
-            </div>
-            </div>
-        </div>
-        <div class="editor-content">
-            <div class="editor-highlight-wrapper">
-                <div id="markdown-highlight" class="editor-highlight font-monospace" aria-hidden="true"></div>
-                <textarea id="markdown-editor" class="form-control font-monospace" placeholder="### Hook&#10;&#10;! TALKING HEAD&#10;&#10;Ever wanted a robot arm on your desk? Today we build one." spellcheck="false"></textarea>
-            </div>
-        </div>
-        <!-- Counts, or the first warning or error from the script -->
-        <div id="status-bar" class="status-bar" role="status" aria-live="polite">
-            <strong class="script-fold-name">Script</strong>
-            <span id="status-bar-text" class="status-bar-text"></span>
-            <span class="status-bar-stats">
-                <span id="script-words"></span>
-                <span id="script-time"></span>
-                <span id="script-focus"></span>
-                <span id="script-save-state" data-state="saved">Saved</span>
+                </span>
             </span>
             <button type="button" id="status-bar-action" class="btn btn-light status-bar-action" hidden>Make scenes from headings</button>
             <!-- Storyboard view: the script is folded to this line -->

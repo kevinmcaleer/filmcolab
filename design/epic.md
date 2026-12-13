@@ -2200,3 +2200,20 @@ script (#302).
 - Still to come in epic #381: the filmstrip that replaces the timeline band
   (#372), the script header (#373), fewer sheet tabs (#374), quieter cards
   (#375), the outline (#393) and the phone pass (#380).
+
+
+## The script without a header (issue #373, epic #381)
+
+- The editor pane has no `.editor-header`: a visually hidden `<h2>` names it
+  for screen readers. Script history and the "?" format hint are
+  `.status-bar-tool` buttons at the end of the status line (the hint is a
+  `dropup`). Undo and Redo (`#script-undo`, `#script-redo`) are items in the
+  project tools menu and stay on Ctrl/Cmd+Z.
+- The status line's live region is now `.status-bar-live` (the message and the
+  counts), so the buttons beside it are not read out with every change.
+- The script is a centred column: `.editor-highlight-wrapper` sets
+  `--script-column` (46rem, about 80 characters) and `--script-gutter`, and
+  the textarea and `.editor-highlight` both take their side padding from the
+  gutter, which keeps the two layers on the same lines. Below the column's
+  width the gutter is the old 1rem.
+

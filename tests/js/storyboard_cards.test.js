@@ -168,7 +168,7 @@ describe('shot status', () => {
 
     test('the project menu holds every tool, and the stage bar the stages (issues 331, 371)', () => {
         const items = [...doc.querySelectorAll('.bar-more + .dropdown-menu .dropdown-item')];
-        assert.deepEqual(items.map(item => item.textContent.trim()), ['Share', 'Teleprompter', 'Cuts', 'Export to Final Cut Pro', 'Export to JSON', 'Export the script (.md)', 'Hide the timeline', 'Edit details', 'Archive', 'Delete']);
+        assert.deepEqual(items.map(item => item.textContent.trim()), ['Share', 'Teleprompter', 'Cuts', 'Export to Final Cut Pro', 'Export to JSON', 'Export the script (.md)', 'Undo in the script', 'Redo in the script', 'Hide the timeline', 'Edit details', 'Archive', 'Delete']);
         assert.ok(doc.getElementById('stage-bar'), 'the stage bar takes the shoot list, map and videos');
     });
 });

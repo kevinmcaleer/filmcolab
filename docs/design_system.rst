@@ -238,6 +238,9 @@ never scrolls.
   Timeline is a toggle that wears ``accent-soft`` when on.
 - **Workspace.** ``.workspace`` is a flex column: the timeline strip, then
   ``.split-pane-container`` with the Script pane and the storyboard sheet. Each pane scrolls its own content.
+- **The script has no head.** Its history and format hint are
+  ``.status-bar-tool`` buttons at the end of the status line, and the text is
+  a centred column of about 80 characters (``--script-column``).
 - **Pane heads.** ``.editor-header`` holds an ``h2.panel-title`` and 32px
   controls. Add scene is the one primary button.
 - **Timeline.** A slim strip with its zoom buttons in one row. Hiding it is

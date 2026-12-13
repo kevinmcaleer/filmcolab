@@ -74,20 +74,41 @@ describe('the work fills the window', () => {
         assert.match(css, /\.split-pane-container\s*\{[^}]*flex:\s*1/);
     });
 
-    test('pane heads say Script and Storyboard, with Add scene the one primary', async () => {
+    test('the script has no header: its name is for screen readers and Add scene is the one primary (issue 373)', async () => {
         const { doc } = await loadWorkspace();
-        assert.equal(doc.querySelector('.editor-pane .panel-title').textContent, 'Script');
+        assert.equal(doc.querySelector('.editor-pane .editor-header'), null);
+        assert.equal(doc.querySelector('.editor-pane > h2.visually-hidden').textContent, 'Script');
         assert.equal(doc.querySelector('.cards-pane .panel-title').textContent, 'Storyboard');
         const primaries = [...doc.querySelectorAll('.split-pane-container .editor-header .btn-primary')];
         assert.deepEqual(primaries.map(b => b.textContent.trim()), ['Add scene']);
     });
 
-    test('the format hint is behind a "?" button, not a footer', async () => {
+    test('history and the format hint are two quiet buttons at the end of the status line', async () => {
         const { doc } = await loadWorkspace();
         assert.equal(doc.querySelector('.editor-footer'), null);
-        const help = doc.querySelector('.editor-pane .editor-header [aria-label="How to write the script"]');
-        assert.ok(help);
+        const tools = [...doc.querySelectorAll('#status-bar .status-bar-tools .status-bar-tool')];
+        assert.deepEqual(tools.map(b => b.getAttribute('aria-label')), ['Script history', 'How to write the script']);
+        assert.ok(tools[1].closest('.dropup'), 'the hint opens upwards from the bottom of the script');
         assert.match(doc.querySelector('.script-help').textContent, /starts a scene/);
+        // The buttons are not inside the part that is read out as it changes
+        const live = doc.querySelector('#status-bar [role="status"]');
+        assert.ok(live.contains(doc.getElementById('status-bar-text')));
+        assert.ok(live.contains(doc.getElementById('script-save-state')));
+        assert.equal(live.querySelector('button'), null);
+    });
+
+    test('undo and redo are in the tools menu, and on the keyboard', async () => {
+        const { doc } = await loadWorkspace();
+        const menu = doc.getElementById('project-tools-menu');
+        assert.ok(menu.contains(doc.getElementById('script-undo')));
+        assert.ok(menu.contains(doc.getElementById('script-redo')));
+        assert.equal(doc.getElementById('script-undo').textContent.trim(), 'Undo in the script');
+    });
+
+    test('the script is a centred column with one gutter for the textarea and its highlight', () => {
+        assert.match(css, /--script-gutter:\s*max\(1rem, calc\(\(100% - var\(--script-column\)\) \/ 2\)\)/);
+        assert.match(css, /#markdown-editor\s*\{[^}]*padding:\s*1rem var\(--script-gutter\)/);
+        assert.match(css, /\.editor-highlight\s*\{[^}]*padding:\s*1rem var\(--script-gutter\)/);
     });
 
     test('the counts sit under the script', async () => {

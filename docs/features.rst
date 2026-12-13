@@ -326,7 +326,7 @@ project's source of truth, and the scene and shot cards are built from it.
 Changing a card in the storyboard pane writes the change back into the script
 and leaves the rest of the text alone. Every change is also kept on this
 device until it has saved, so if the browser crashes or you are logged out,
-opening the project again offers to restore it. Undo and Redo above the script,
+opening the project again offers to restore it. Undo and Redo in the project's "..." menu,
 or Ctrl+Z and Ctrl+Shift+Z, step through your typing and the edits made for
 you. When someone else's change arrives while you work, Undo still takes back
 only your own edits and leaves theirs in place.
@@ -338,7 +338,7 @@ what you wrote. Each card keeps its picture, status and comments when you type
 scenes above it, because cards are matched to the script by what they say
 rather than where they stand.
 
-The history button above the script lists earlier versions, with who saved
+The history button at the end of the line under the script lists earlier versions, with who saved
 each and when. Saves within five minutes of each other share one version, and
 the last 50 are kept. Picking a version shows the lines that restoring it would
 add and take away; restoring it keeps the current script as a version too, and

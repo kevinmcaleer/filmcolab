@@ -461,7 +461,7 @@ def test_close_buttons_have_a_name(path):
 
 def test_editor_status_is_a_live_region():
     html = (TEMPLATES / "storyboard_detail.html").read_text(encoding="utf-8")
-    assert re.search(r'id="status-bar"[^>]*role="status"', html)
+    assert re.search(r'class="status-bar-live" role="status"', html)
     assert re.search(r'id="ws-status"[^>]*role="status"', html)
     assert 'id="flash-messages" aria-live="polite"' in (TEMPLATES / "base.html").read_text(encoding="utf-8")
 
