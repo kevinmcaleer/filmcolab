@@ -113,3 +113,30 @@ class TestJekyll:
         assert response.status_code == 200
         assert '-grover-maps.md"' in response.headers["content-disposition"]
         assert "title: Grover maps\n" in response.text and "published: false" in response.text
+
+
+class TestFinalCutChapters:
+    """The final cut's YouTube chapters (#439) in the pack, and whether the description has them."""
+
+    def test_none_without_a_final_cut(self, client, auth_headers, project):
+        assert pack(client, auth_headers, project.id)["chapters"] is None
+
+    def test_chapters_and_the_description_check(self, client, auth_headers, project, db):
+        from app.models import Card, CardType, CutSceneMarker
+        from app.services.final_cut import set_final
+        from tests.conftest import make_ready_cut
+        scenes = [Card(storyboard_id=project.id, card_type=CardType.SCENE, title=t, position=i)
+                  for i, t in enumerate(["Hook", "Parts", "Build"])]
+        db.add_all(scenes)
+        db.commit()
+        cut = make_ready_cut(db, project.id, title="Final", frames=25 * 90)
+        for scene, seconds in zip(scenes, (0, 20, 50)):
+            db.add(CutSceneMarker(cut_id=cut.id, card_id=scene.id, start_frame=25 * seconds))
+        db.commit()
+        set_final(db, cut, True)
+
+        chapters = pack(client, auth_headers, project.id)["chapters"]
+        assert chapters == {"cut_id": cut.id, "cut_title": "Final", "text": "0:00 Hook\n0:20 Parts\n0:50 Build",
+                            "problems": [], "in_description": False}
+        write(client, auth_headers, project.id, "description", "A robot.\n\n0:00 Hook\n0:20  Parts\n0:50 Build\n")
+        assert pack(client, auth_headers, project.id)["chapters"]["in_description"] is True

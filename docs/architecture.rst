@@ -132,6 +132,17 @@ version 0. Personal API tokens are separate and are revoked one by one.
 uvicorn logs WebSocket URLs, which can carry ``?token=``;
 ``app/services/log_redaction.py`` blanks the value in its logs.
 
+Storyboard access
+~~~~~~~~~~~~~~~~~
+
+``app/services/access.py`` holds the one rule for who may see or change a
+storyboard (issue #61). ``get_storyboard_role`` returns owner, editor, viewer
+or nothing and raises no errors, so WebSocket handlers use it too.
+``get_user_storyboard`` raises 404 or 403 for REST endpoints, with
+``require_editor`` or ``require_owner`` for writes. An endpoint with a card id
+in its path uses ``get_card_with_access``, which also checks that the card
+belongs to that storyboard.
+
 Subscription-based Feature Access
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

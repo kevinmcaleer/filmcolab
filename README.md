@@ -1,6 +1,6 @@
-# MarkdownFilm
+# FilmColab
 
-A collaborative web-based storyboarding tool for filmmakers.
+A collaborative storyboarding, scripting and teleprompter tool for filmmakers and YouTubers, with export to Final Cut Pro.
 
 ## Features
 
@@ -40,27 +40,27 @@ git clone https://github.com/kevinmcaleer/filmcolab.git
 cd filmcolab
 ```
 
-2. Create and activate virtual environment:
+2. Create a virtual environment and install the dependencies with [uv](https://docs.astral.sh/uv/) (Python 3.11):
 ```bash
-python3 -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+uv venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+uv pip install -r requirements.txt
 ```
 
-3. Install dependencies:
-```bash
-pip install -r requirements.txt
-```
-
-4. Configure environment variables:
+3. Configure environment variables:
 ```bash
 cp .env.example .env
-# Edit .env with your configuration
+# Set DATABASE_URL and JWT_SECRET_KEY in .env
 ```
 
-5. Run the application:
+4. Bring the database up to date and run the application:
 ```bash
-python -m app.main
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
 ```
+
+Or run everything, Postgres included, in Docker: `docker compose -f docker-compose.dev.yml up`
+(see `docs/deployment.rst`).
 
 Visit http://localhost:8000
 
@@ -91,16 +91,17 @@ pytest --cov=app --cov-report=html
 
 ### Code Quality
 
+`tests/test_lint.py` runs ruff with the rules in `ruff.toml`; on its own:
+
 ```bash
-# Format code
-black .
-
-# Lint code
-flake8 app tests
-
-# Type checking
-mypy app
+ruff check app tests scripts
 ```
+
+### Documentation
+
+How features work is in `design/epic.md` and the Sphinx docs in `docs/`
+(`make -C docs html`). Contributor rules, for people and AI assistants alike,
+are in `claude.md`.
 
 ## Account Tiers
 
