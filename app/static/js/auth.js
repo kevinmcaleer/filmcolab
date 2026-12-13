@@ -36,7 +36,7 @@ document.getElementById('login-form')?.addEventListener('submit', async (e) => {
             return;
         }
 
-        setAuthToken(result.access_token);
+        await startSession(result.access_token);
         setCurrentUser({ username: data.username });
         // Back to the page that sent them here (e.g. an invitation), or their projects
         window.location.href = nextPathAfterLogin();
@@ -96,7 +96,7 @@ document.getElementById('register-form')?.addEventListener('submit', async (e) =
         }
 
         // Signed in at once (issue #320): on to where they were headed, or their first video
-        setAuthToken(result.access_token);
+        await startSession(result.access_token);
         setCurrentUser({ username: result.username });
         window.location.href = pathAfterRegister();
     } catch (error) {

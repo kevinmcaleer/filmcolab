@@ -16,7 +16,7 @@ services:
       SECRET_KEY: ${SECRET_KEY}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
-      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-15}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://www.filmcolab.net,https://filmcolab.net}
       APP_BASE_URL: ${APP_BASE_URL:-https://www.filmcolab.net}
       YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
@@ -32,7 +32,6 @@ services:
       MAX_UPLOAD_SIZE: ${MAX_UPLOAD_SIZE:-10485760}
       UPLOAD_DIR: /app/uploads
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      LOG_FILE: /app/logs/filmcolab.log
       MAIL_USERNAME: ${MAIL_USERNAME:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-no-reply@markdownfilm.com}
@@ -48,7 +47,6 @@ services:
       UVICORN_WORKERS: ${UVICORN_WORKERS:-1}
     volumes:
       - uploads_data:/app/uploads
-      - logs_data:/app/logs
 
   cloudflared:
     image: cloudflare/cloudflared:latest
@@ -76,4 +74,3 @@ services:
 
 volumes:
   uploads_data:
-  logs_data:

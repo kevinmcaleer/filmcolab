@@ -3510,7 +3510,73 @@ whose start is an estimate. The report (`GET .../final-cut`) carries
 `chapters`, `chapters_text`, `chapter_problems` and `can_edit`;
 `final_cut.js` draws the list, problems, a read-only textarea and Copy. The
 Publish view is the videos dialog, which already shows the final cut block.
-The publish pack (#172) isn't built, so it has nothing to switch over yet.
+The publish pack (#458) gets `chapters` from `publish_pack.final_cut_chapters()`: the text, problems and `in_description` (every chapter line found in the description document, compared with `_plain`); `publish_pack.js` shows it with Copy.
+
+**Frame grab (#443).** `services/cut_frames.py`: `grab_frame()` runs ffmpeg
+`-ss <t> -i <source> -frames:v 1 -q:v 2` on the stored source (local path, or
+a 10-minute bucket link), never the proxy. `shot_spans()` shares each
+chapter's frames among its shots by planned length (`duration` or 3s);
+`shot_at()` and `fill_plan()` (placed scenes, shots without `picture_key`, at
+most 60) build on it. The picture goes through `prepare_picture` and
+`store_picture` (#329), so it is resized and stored like an upload. API in
+`app/api/cut_frames.py`: `GET /cuts/{id}/shot-at?frame=`, `GET
+/cuts/{id}/frames/{n}.jpg` (members), `POST /cuts/{id}/frames/{n}/shot
+{replace}` (409 when the shot has a picture and replace is false), `GET|POST
+/cuts/{id}/fill-pictures {card_ids}` (editors), with card updates broadcast.
+`cut_frames.js` draws the menu under the player. No migration. Saving to
+thumbnail ideas waits for #171, so the frame downloads instead.
+
+**Transcribe a cut (#440).** Engine: faster-whisper on the server CPU
+(`TRANSCRIBE_ENGINE`, `TRANSCRIBE_MODEL`, default base; `off` for self-hosted
+installs), chosen so any cut can be transcribed from any device with no key;
+the decision is written up in `docs/deployment.rst`. Table `cut_transcripts`
+(one per cut, migration b7e2c4a9d1f6 after f4c8a1d6e3b9): status
+queued/running/ready/failed, progress, engine, language, `words` as
+`[{word, start, end}]` in seconds, the shape #391's TakeMatcher can read.
+`services/cut_transcripts.py`: `transcribe_cut()` on its own single-thread
+executor (not the cut processing one), ffmpeg 16 kHz mono WAV from the source
+(`cut_frames.source_input`), engine `(wav, on_progress) -> (language, words)`
+so tests pass a stand-in; `caption_cues()` breaks at 0.8s pauses, sentence
+ends, 84 characters or 6 seconds for SRT/VTT; `resume_unfinished()` runs at
+start-up. API `GET|POST /cuts/{id}/transcript`, `GET
+/cuts/{id}/transcript.srt|.vtt` (member routes only, so guests never see
+it). `cut_transcript.js`: third side tab, polls every 3s while running,
+`findPhrase()` (last word may be partly typed), `wordAt()` follows the
+playhead. Turning it on for guest reviewers is not built.
+
+**Script against what was said (#441).** `services/script_match.py`, no AI:
+`spoken_lines()` takes the script's said lines (not headings, `!` markers,
+`//` comments, `@` cues, all-caps cues, parentheticals) with their scene
+number, counted as the parser counts scenes. `match_words()` runs difflib on
+normalised words; runs of 2+ equal words are anchors (one word only when it
+is the whole line); a line said is its first to last anchored word. Unmatched
+transcript runs first finish the sentence of the line they touch, then are
+added lines (4+ words) or a few words more for the nearest line. Status from
+`2*matched/(script words + said words)`: said >= 0.9, changed, dropped.
+Dropped lines of 4+ words found in an added run (60% of words) are moved,
+and split the run. Scene start = its earliest line said; scenes starting
+before an earlier scene are moved. Changes: change/drop/add ids
+(`change-<line>`, `drop-<line>`, `add-<after>-<n>`), recomputed on apply.
+API `GET /cuts/{id}/script-match`, `POST .../script-match/chapters
+{script_hash, scene_ids}` (CutSceneMarker), `POST .../script-match/script
+{script_hash, change_ids}` (`write_script(keep_version=True)`, one version);
+`script_hash` guards against a script that changed (409). UI
+`script_match.js`, dialog `#script-match-dialog` opened from the Transcript
+tab. Moved lines are reported but not reordered in the script. The optional
+AI tidy-up through the gateway is not built.
+
+**Shorts on the cut (#442).** Table `cut_shorts` (migration c3f9a7e1d5b8
+after b7e2c4a9d1f6): title, start_frame, end_frame (inclusive). `services/
+cut_shorts.py`: `frames_to_timecode` (drop frame too), in/out on the cut's
+own clock (out = the frame after the last), `SHORT_LIMIT_SECONDS` 60 until
+#415's setting exists, text from the transcript words in the range, CSV.
+API `GET|POST /cuts/{id}/shorts`, `PUT|DELETE /cuts/{id}/shorts/{short}`,
+`GET /cuts/{id}/shorts.csv` (member routes; editors change). FCPXML markers
+take `shorts` (plain marker across the range, "Short: name"). UI
+`cut_shorts.js`: fourth side tab, `.player-scrub-shorts` band with grips
+dragged by pointer (saves on release). Not built: Shorts marked in the
+script (#415 not built), carrying ranges to a new cut version (#271 not
+built).
 
 ## Notes in the script (issue #27, epic #510)
 
@@ -3790,3 +3856,17 @@ Mockup agreed 2026-12-13 ("Build it as shown"):
   markdown` so the old script is kept in History even when the last version
   is minutes old.
 - PDF import is not part of this.
+
+## Security hardening (issue #62, epic #56)
+
+Each finding from the review, fixed or declined:
+
+1. **Rate limits** (`app/services/rate_limit.py`, in memory, one worker): log in 10 a minute per address, and 5 wrong passwords a minute per username whatever the address; register 10 and resend verification 5 a minute per address; teleprompter pairing 10 a minute per address. Over the limit is a 429 with "Wait a minute and try again."
+2. **Third-party files** stay on jsDelivr, pinned to exact versions with `integrity` (sha384) and `crossorigin`. `tests/test_security_hardening.py` fails on an unpinned URL or a missing hash. Vendoring was declined: the service worker already caches these files, and pinned hashes give the same protection against a changed upstream. The service worker refetches an opaque copy cached before the hashes.
+3. **Errors**: the FCPXML export logs the traceback and tells the browser only what to do next.
+4. **Download names**: every `Content-Disposition` filename is already reduced to letters, digits, spaces, `_` and `-`.
+5. **Placeholders** are drawn once per shot type per process (`placeholder_for_shot_type`, cached).
+6. **Settings**: `DATABASE_URL` has no default and the app stops with a clear message without it; a warning when `ALLOWED_ORIGINS` names localhost with `DEBUG` off.
+7. **Token in WebSocket URLs**: moved to issue #94 with the refresh-token work.
+8. **Headers**: `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` on every response (`app/services/security_headers.py`). A Content-Security-Policy is declined until the inline `onclick` handlers move into the scripts (#68).
+9. **Changing your email** marks the account unverified and sends a new verification link.

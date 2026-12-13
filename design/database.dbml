@@ -39,6 +39,7 @@ Table users {
   writing_style varchar(10) [note: 'film or youtube: default for their projects (issue #325); null means told from the script']
   is_active boolean [default: true]
   is_verified boolean [default: false]
+  token_version integer [not null, default: 0, note: 'in every login token; raised on password change or log out everywhere (#94)']
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
   
@@ -1009,6 +1010,32 @@ Table cut_scene_markers {
     cut_id
     (cut_id, card_id) [unique]
   }
+}
+
+// A cut's timed transcript (issue #440), made in the background from its audio.
+Table cut_transcripts {
+  id integer [primary key, increment]
+  cut_id integer [ref: - cuts.id, not null, unique, note: 'Deleted with the cut']
+  status varchar(10) [not null, default: 'queued', note: 'queued, running, ready or failed']
+  progress integer [not null, default: 0, note: '0-100 while running']
+  engine varchar(40) [note: 'e.g. faster-whisper:base']
+  language varchar(10) [note: 'Language the engine heard']
+  words json [note: 'List of {word, start, end} in seconds; the shape #391 reads']
+  error text
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+}
+
+// A Short on a cut (issue #442): a named range of the cut's frames.
+Table cut_shorts {
+  id integer [primary key, increment]
+  cut_id integer [ref: > cuts.id, not null, note: 'Deleted with the cut']
+  title varchar(120) [not null]
+  start_frame integer [not null, note: 'First frame in the Short']
+  end_frame integer [not null, note: 'Last frame in the Short']
+  created_by integer [ref: > users.id, note: 'Set to null when the user goes']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
 }
 
 Enum videonoteresolution {

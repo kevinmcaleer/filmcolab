@@ -4,7 +4,7 @@ Tests for card API endpoints.
 import pytest
 from fastapi import status
 
-from app.models import Storyboard, Card, CardImage
+from app.models import Storyboard, Card, CardImage, StoryboardCollaborator, CollaborationRole
 
 
 class TestCardCreate:
@@ -125,6 +125,28 @@ class TestCardCreate:
         
         assert response.status_code == status.HTTP_201_CREATED
     
+    def _shared_board(self, db, owner, editor, cards):
+        sb = Storyboard(user_id=owner.id, title="Shared")
+        db.add(sb)
+        db.commit()
+        db.add(StoryboardCollaborator(storyboard_id=sb.id, user_id=editor.id, role=CollaborationRole.EDITOR))
+        db.add_all(Card(storyboard_id=sb.id, title=f"Card {i}", markdown_content="", position=i)
+                   for i in range(1, cards + 1))
+        db.commit()
+        return sb
+
+    def test_pro_editor_gets_the_free_owners_limit(self, client, pro_auth_headers, db, test_user, pro_user):
+        """The limit follows the owner's plan, not the editor's (#67)."""
+        sb = self._shared_board(db, owner=test_user, editor=pro_user, cards=100)
+        response = client.post(f"/api/storyboards/{sb.id}/cards", headers=pro_auth_headers, json={"title": "One more"})
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert "owner" in response.json()["detail"]
+
+    def test_free_editor_is_not_limited_on_a_pro_owners_board(self, client, auth_headers, db, test_user, pro_user):
+        sb = self._shared_board(db, owner=pro_user, editor=test_user, cards=100)
+        response = client.post(f"/api/storyboards/{sb.id}/cards", headers=auth_headers, json={"title": "One more"})
+        assert response.status_code == status.HTTP_201_CREATED
+
     def test_create_card_no_access(self, client, auth_headers, db, premium_user):
         """Test creating card in storyboard user doesn't have access to."""
         sb = Storyboard(user_id=premium_user.id, title="Other's Storyboard")
@@ -287,7 +309,6 @@ class TestCardList:
         assert data["cards"][1]["title"] == "Card 2"
         assert data["cards"][2]["title"] == "Card 3"
     
-    @pytest.mark.skip(reason="Pagination not implemented")
     def test_list_cards_pagination(self, client, auth_headers, db, test_user):
         """Test card listing with pagination."""
         sb = Storyboard(user_id=test_user.id, title="Test")
@@ -312,7 +333,24 @@ class TestCardList:
         assert data["total"] == 10
         assert len(data["cards"]) == 3
         assert data["page"] == 2
+        assert data["page_size"] == 3
         assert data["cards"][0]["title"] == "Card 4"
+
+    def test_list_cards_past_the_last_page_is_empty(self, client, auth_headers, db, test_user):
+        sb = Storyboard(user_id=test_user.id, title="Test")
+        db.add(sb)
+        db.commit()
+        db.add_all(Card(storyboard_id=sb.id, title=f"Card {i}", markdown_content="", position=i) for i in range(1, 4))
+        db.commit()
+        data = client.get(f"/api/storyboards/{sb.id}/cards?page=5&page_size=2", headers=auth_headers).json()
+        assert data["total"] == 3 and data["cards"] == []
+
+    def test_list_cards_rejects_a_page_size_over_100(self, client, auth_headers, db, test_user):
+        sb = Storyboard(user_id=test_user.id, title="Test")
+        db.add(sb)
+        db.commit()
+        response = client.get(f"/api/storyboards/{sb.id}/cards?page_size=101", headers=auth_headers)
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 class TestCardGet:
@@ -407,7 +445,6 @@ class TestCardUpdate:
     
     def test_viewer_cannot_update(self, client, auth_headers, db, test_user, premium_user):
         """Test that viewer role cannot update cards."""
-        from app.models import StoryboardCollaborator, CollaborationRole
         
         sb = Storyboard(user_id=premium_user.id, title="Shared")
         db.add(sb)
@@ -544,7 +581,6 @@ class TestCardDelete:
     
     def test_viewer_cannot_delete(self, client, auth_headers, db, test_user, premium_user):
         """Test that viewer cannot delete cards."""
-        from app.models import StoryboardCollaborator, CollaborationRole
         
         sb = Storyboard(user_id=premium_user.id, title="Shared")
         db.add(sb)
@@ -647,3 +683,38 @@ class TestCardImages:
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
         assert len(data) == 2
+
+
+class TestCardImageAccess:
+    """Card images are reached only through the card's own storyboard (#61)."""
+
+    def _boards(self, db, test_user, premium_user):
+        mine = Storyboard(user_id=test_user.id, title="Mine")
+        theirs = Storyboard(user_id=premium_user.id, title="Theirs")
+        db.add_all([mine, theirs])
+        db.commit()
+        their_card = Card(storyboard_id=theirs.id, title="Secret", markdown_content="", position=1)
+        my_card = Card(storyboard_id=mine.id, title="Card", markdown_content="", position=1)
+        db.add_all([their_card, my_card])
+        db.commit()
+        db.add(CardImage(card_id=their_card.id, image_url="https://example.com/secret.jpg"))
+        db.commit()
+        return mine, my_card, their_card
+
+    def test_another_storyboards_card_images_are_not_listed(self, client, auth_headers, db, test_user, premium_user):
+        mine, _, their_card = self._boards(db, test_user, premium_user)
+        response = client.get(f"/api/storyboards/{mine.id}/cards/{their_card.id}/images", headers=auth_headers)
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+
+    @pytest.mark.parametrize("url", ["javascript:alert(1)", "data:text/html,hi", "//evil.example/x.png", "x" * 10])
+    def test_image_url_must_be_web_or_app_path(self, client, auth_headers, db, test_user, premium_user, url):
+        mine, my_card, _ = self._boards(db, test_user, premium_user)
+        response = client.post(f"/api/storyboards/{mine.id}/cards/{my_card.id}/images",
+                               headers=auth_headers, json={"image_url": url})
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    def test_an_app_path_is_accepted(self, client, auth_headers, db, test_user, premium_user):
+        mine, my_card, _ = self._boards(db, test_user, premium_user)
+        response = client.post(f"/api/storyboards/{mine.id}/cards/{my_card.id}/images",
+                               headers=auth_headers, json={"image_url": "/uploads/shot.png"})
+        assert response.status_code == status.HTTP_201_CREATED

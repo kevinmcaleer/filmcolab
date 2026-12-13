@@ -7,6 +7,7 @@ import logging
 from fastapi import FastAPI
 from starlette.routing import Route
 from fastapi.middleware.cors import CORSMiddleware
+from app.services.security_headers import SecurityHeaders
 from app.services.static_serving import CompressText, VersionedStaticFiles
 from config.settings import settings
 
@@ -39,6 +40,10 @@ from app.api.pictures import router as pictures_router
 from app.api.review_links import router as review_links_router
 from app.api.video_notes import router as video_notes_router
 from app.api.cut_chapters import router as cut_chapters_router
+from app.api.cut_frames import router as cut_frames_router
+from app.api.cut_transcripts import router as cut_transcripts_router
+from app.api.script_match import router as script_match_router
+from app.api.cut_shorts import router as cut_shorts_router
 from app.api.documents import router as documents_router
 from app.api.creative_direction import router as creative_direction_router
 from app.api.ideas import router as ideas_router
@@ -52,6 +57,7 @@ from app.api.schedule import router as schedule_router
 from app.api.slides import router as slides_router
 from app.api.slide_styles import router as slide_styles_router
 from app.mcp_server.http import mcp_endpoint
+from app.services import log_redaction
 
 # Configure logging
 logging.basicConfig(
@@ -59,6 +65,9 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
 )
 logger = logging.getLogger(__name__)
+
+# No tokens from WebSocket URLs in uvicorn's logs (#94)
+log_redaction.install()
 
 # Refuse to start with insecure configuration
 settings.validate()
@@ -87,11 +96,13 @@ def resume_cut_processing() -> None:
     """Pick up review cuts that were being processed when the app stopped."""
     from app.models import SessionLocal
     from app.services.cut_processing import resume_unfinished
+    from app.services.cut_transcripts import resume_unfinished as resume_transcripts
     try:
         with SessionLocal() as db:
             resumed = resume_unfinished(db)
-        if resumed:
-            logger.info("Resumed processing %s cuts", resumed)
+            transcripts = resume_transcripts(db)
+        if resumed or transcripts:
+            logger.info("Resumed processing %s cuts and %s transcripts", resumed, transcripts)
     except Exception:  # noqa: BLE001 - the app must start even if the table is missing
         logger.warning("Couldn't check for unfinished cuts", exc_info=True)
 
@@ -113,6 +124,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# nosniff and a referrer policy on every response (#62)
+app.add_middleware(SecurityHeaders)
 
 # Pages, scripts, styles and API answers go out compressed (issue #472)
 app.add_middleware(CompressText, minimum_size=1000, compresslevel=6)
@@ -148,6 +162,10 @@ app.include_router(pictures_router, prefix="/api")
 app.include_router(review_links_router, prefix="/api")
 app.include_router(video_notes_router, prefix="/api")
 app.include_router(cut_chapters_router, prefix="/api")
+app.include_router(cut_frames_router, prefix="/api")
+app.include_router(cut_transcripts_router, prefix="/api")
+app.include_router(script_match_router, prefix="/api")
+app.include_router(cut_shorts_router, prefix="/api")
 app.include_router(documents_router, prefix="/api")
 app.include_router(creative_direction_router, prefix="/api")
 app.include_router(ideas_router, prefix="/api")

@@ -35,6 +35,7 @@ from app.models import CollaborationRole, Cut, CutStatus, GuestReviewer, User, V
 from app.services.cut_chapters import cut_chapters
 from app.services.fcpxml_markers import cut_markers_fcpxml
 from app.services.notes_live import notes_rooms
+from app.services.access import get_storyboard_role
 
 logger = logging.getLogger(__name__)
 
@@ -145,7 +146,6 @@ def guest_author(reviewer: GuestReviewer) -> dict:
 
 async def find_member_note(note_id: int, user: User, db: Session):
     """A note on a cut the member can open, with their role, or 404."""
-    from app.api.storyboards import get_storyboard_role
     note = db.get(VideoNote, note_id)
     if note is None or not can_see(note, user.id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Note not found")
@@ -178,7 +178,7 @@ async def notes_for_final_cut(cut_id: int, current_user: User = Depends(get_curr
     cut = await find_cut(cut_id, current_user, db)
     if cut.status != CutStatus.READY:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This cut is still being processed.")
-    text = cut_markers_fcpxml(cut, cut_notes(db, cut.id, current_user.id), cut_chapters(db, cut))
+    text = cut_markers_fcpxml(cut, cut_notes(db, cut.id, current_user.id), cut_chapters(db, cut), cut.shorts)
     filename = f"{cut.title} notes.fcpxml"
     return Response(
         content=text,

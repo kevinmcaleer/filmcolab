@@ -6,6 +6,9 @@ from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 from config.settings import settings
 
+# Stop with a clear message rather than a SQLAlchemy URL error (#62)
+settings.validate()
+
 # Create database engine
 engine = create_engine(
     settings.DATABASE_URL,

@@ -35,6 +35,9 @@ markdown2==2.4.10
 # Review cut storage in S3 or Cloudflare R2 (MEDIA_STORAGE=s3)
 boto3>=1.35.0
 
+# Transcribing cuts on the server (TRANSCRIBE_ENGINE=faster-whisper, issue #440)
+faster-whisper>=1.1.0
+
 # Image Generation
 Pillow>=10.1.0
 segno==1.6.6
@@ -52,5 +55,3 @@ httpx==0.28.1
 # WebSockets for Real-time Collaboration
 websockets==17.3
 
-# Logging
-python-json-logger==2.0.7

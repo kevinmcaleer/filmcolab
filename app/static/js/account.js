@@ -130,6 +130,24 @@ async function loadBilling() {
     }
 }
 
+// End every session on every device, this one too (#94)
+async function logoutEverywhere() {
+    const confirmed = await askConfirm({
+        title: 'Log out everywhere?',
+        body: 'Every device that is logged in to your account, this one included, will need to log in again.',
+        confirmLabel: 'Log out everywhere',
+    });
+    if (!confirmed) return;
+    try {
+        await apiRequest('/api/auth/logout-everywhere', { method: 'POST' });
+    } catch (error) {
+        showFlashMessage("Couldn't log out everywhere. Check your connection and try again.", 'danger');
+        return;
+    }
+    removeAuthToken();
+    window.location.href = '/login';
+}
+
 function changePlan() {
     // Checkout is not connected yet
     showFlashMessage("Changing plan isn't available yet.", 'info');
@@ -139,6 +157,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!requireAuth()) return;
     if (document.getElementById('profile-content')) {
         document.getElementById('profile-form').addEventListener('submit', updateProfile);
+        document.getElementById('logout-everywhere')?.addEventListener('click', logoutEverywhere);
         loadProfile();
         initApiTokens();
     }
