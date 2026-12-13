@@ -148,3 +148,9 @@
 .shoot-note {
     margin-top: var(--fc-space-3);
 }
+
+/* Open the teleprompter at this shot (issue 334) */
+.shoot-read {
+    margin-top: var(--fc-space-2);
+    padding-left: 0;
+}

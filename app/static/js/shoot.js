@@ -49,21 +49,71 @@ function allShots() {
     })));
 }
 
-// [heading, shots] groups by scene or by location, in order of first appearance
+const SHOOT_GROUPINGS = ['scene', 'location', 'setup'];
+
+// A solo creator's setups (issue 334), in the order they are usually filmed:
+// everything on the tripod, then the overhead rig, then the screen
+const SETUPS = [
+    ['talking_head', 'Talking head'],
+    ['top_down', 'Top-down'],
+    ['screen_recording', 'Screen recording'],
+    ['broll', 'B-roll'],
+    ['other', 'Other shots'],
+];
+
+function shotSetup(shot) {
+    const kind = typeof shotKind === 'function' ? shotKind(shot.camera_direction) : null;
+    return SETUPS.some(([key]) => key === kind) ? kind : 'other';
+}
+
+// [heading, shots] groups by scene, location or setup. Scenes and locations
+// come in order of first appearance, setups in SETUPS order; shots keep
+// script order inside a group.
 function shootGroups() {
     const groups = new Map();
+    if (shoot.grouping === 'setup') SETUPS.forEach(([key, label]) => groups.set(key, [label, []]));
     allShots().forEach(shot => {
-        const key = shoot.grouping === 'location' ? sceneLocation(shot.scene.title) : `${shot.scene.id}`;
+        const key = shoot.grouping === 'location' ? sceneLocation(shot.scene.title)
+            : shoot.grouping === 'setup' ? shotSetup(shot) : `${shot.scene.id}`;
         if (!groups.has(key)) {
             groups.set(key, [shoot.grouping === 'location' ? key : shot.scene.title, []]);
         }
         groups.get(key)[1].push(shot);
     });
-    return [...groups.values()];
+    return [...groups.values()].filter(([, shots]) => shots.length);
+}
+
+function shotSeconds(shot) {
+    return shot.duration || 3;
 }
 
 function progressText(shots) {
     return `${shots.filter(isFilmed).length} of ${countOf(shots.length, 'shot')} filmed`;
+}
+
+// "2 of 5 shots filmed · 1m 10s" for a group heading
+function groupSummary(shots) {
+    return `${progressText(shots)} · ${formatDuration(shots.reduce((sum, shot) => sum + shotSeconds(shot), 0))}`;
+}
+
+// Recorded rather than filmed: a screen recording, or a shot that is all voice-over
+function isRecordedShot(shot) {
+    if (shotSetup(shot) === 'screen_recording') return true;
+    const cues = String(shot.markdown_content || '').split('\n').map(line => line.trim()).filter(line => line.startsWith('@'));
+    return cues.length > 0 && cues.every(cue => /\((V\.?O\.?|VO|VOICE[- ]?OVER)\)/i.test(cue));
+}
+
+// A title someone typed, else the first words of what the shot says or shows,
+// so an untitled shot is not "MEDIUM SHOT" twice (issue 334)
+function shotListTitle(shot) {
+    const title = String(shot.title || '').trim();
+    const direction = String(shot.camera_direction || '').trim();
+    if (title && title.toUpperCase() !== direction.toUpperCase()) return title;
+    const line = String(shot.markdown_content || '').split('\n').map(l => l.trim())
+        .find(l => l && !/^(@|!|#|>|\/\/|\()/.test(l));
+    if (!line) return title || 'Untitled shot';
+    const words = line.split(/\s+/);
+    return words.length > 8 ? `${words.slice(0, 8).join(' ')}…` : line;
 }
 
 function scriptPreview(markdown) {
@@ -102,16 +152,18 @@ function shotHTML(shot) {
     const props = (details.props || []).map(p => p.quantity > 1 ? `${p.name} (${p.quantity})` : p.name);
     const filmed = isFilmed(shot);
     const editable = canMarkShots();
+    const title = shotListTitle(shot);
+    const done = isRecordedShot(shot) ? ['Recorded', 'Mark recorded'] : ['Filmed', 'Mark filmed'];
     return `
         <li class="shoot-shot${filmed ? ' is-filmed' : ''}" data-card-id="${shot.id}">
             <button type="button" class="shoot-mark" onclick="toggleFilmed(${shot.id})" ${editable ? '' : 'disabled'}
-                    aria-pressed="${filmed}" aria-label="${filmed ? 'Filmed' : 'Mark filmed'}: ${shootText(shot.title)}">
+                    aria-pressed="${filmed}" aria-label="${filmed ? done[0] : done[1]}: ${shootText(title)}">
                 <i class="bi ${filmed ? 'bi-check-circle-fill' : 'bi-circle'}" aria-hidden="true"></i>
             </button>
             <div class="shoot-shot-body">
-                <p class="shoot-shot-title"><span class="shoot-number">${shot.number}</span> ${shootText(shot.title)}</p>
-                <p class="shoot-meta">${shootText([shotSetupText(shot.camera_direction), formatDuration(shot.duration || 3),
-                    SHOOT_STATUS_WORDS[shot.shot_status] || ''].filter(Boolean).join(' · '))}</p>
+                <p class="shoot-shot-title"><span class="shoot-number">${shot.number}</span> ${shootText(title)}</p>
+                <p class="shoot-meta">${shootText([shotSetupText(shot.camera_direction), formatDuration(shotSeconds(shot)),
+                    SHOOT_STATUS_WORDS[shot.shot_status] || (filmed && isRecordedShot(shot) ? 'Recorded' : '')].filter(Boolean).join(' · '))}</p>
                 ${scriptPreview(shot.markdown_content)}
                 ${shotCuesHTML(shot.markdown_content)}
                 ${shotNotes(shot.markdown_content).map(note => `<p class="shoot-meta"><i class="bi bi-sticky" aria-hidden="true"></i> ${shootText(note)}</p>`).join('')}
@@ -121,6 +173,9 @@ function shotHTML(shot) {
                 <input type="text" class="form-control shoot-note" id="shoot-note-${shot.id}" maxlength="2000"
                        placeholder="Note, for example: take 3 is the one" value="${shootText(shot.shoot_note || '')}"
                        ${editable ? '' : 'readonly'} onchange="saveShootNote(${shot.id}, this.value)">
+                <button type="button" class="btn btn-link shoot-read" onclick="readOnTeleprompter(${shot.id})">
+                    <i class="bi bi-tv" aria-hidden="true"></i> Read on teleprompter
+                </button>
             </div>
         </li>`;
 }
@@ -136,7 +191,7 @@ function renderShoot() {
         if (!visible.length) return '';
         return `
             <section class="shoot-group">
-                <h2 class="shoot-group-title">${shootText(heading)} <span>${progressText(groupShots)}</span></h2>
+                <h2 class="shoot-group-title">${shootText(heading)} <span>${groupSummary(groupShots)}</span></h2>
                 <ol class="list-unstyled shoot-list">${visible.map(shotHTML).join('')}</ol>
             </section>`;
     }).join('');
@@ -184,9 +239,21 @@ function saveShootPrefs() {
     } catch (error) { /* private browsing: not remembered */ }
 }
 
+// Open the teleprompter at this shot. Any teleprompter already open, such as
+// the paired phone, goes there too; one opened next starts there.
+let shootSocket = null;
+
+function readOnTeleprompter(cardId) {
+    if (shootSocket && shootSocket.readyState === WebSocket.OPEN) {
+        shootSocket.send(JSON.stringify({ type: 'teleprompter_seek', card_id: cardId, line: 0 }));
+    }
+    // One tab for the teleprompter, so a second press reuses it
+    window.open(`/storyboards/${shootStoryboardId}/teleprompter`, `filmcolab-teleprompter-${shootStoryboardId}`);
+}
+
 function setShootGrouping(grouping) {
-    shoot.grouping = grouping === 'location' ? 'location' : 'scene';
-    ['scene', 'location'].forEach(name => {
+    shoot.grouping = SHOOT_GROUPINGS.includes(grouping) ? grouping : 'scene';
+    SHOOT_GROUPINGS.forEach(name => {
         const button = document.getElementById(`group-${name}`);
         button.classList.toggle('active', name === shoot.grouping);
         button.setAttribute('aria-pressed', String(name === shoot.grouping));
@@ -239,6 +306,7 @@ function connectShootSocket() {
     if (!token || !window.WebSocket) return;
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const socket = new WebSocket(`${protocol}//${window.location.host}/ws/storyboard/${shootStoryboardId}?token=${encodeURIComponent(token)}`);
+    shootSocket = socket;
     const live = document.getElementById('shoot-live');
     socket.onopen = () => { live.textContent = 'Live'; };
     socket.onmessage = (event) => {
@@ -255,7 +323,7 @@ function connectShootSocket() {
 document.addEventListener('DOMContentLoaded', () => {
     try {
         const prefs = JSON.parse(localStorage.getItem(SHOOT_PREFS_KEY)) || {};
-        shoot.grouping = prefs.grouping === 'location' ? 'location' : 'scene';
+        shoot.grouping = SHOOT_GROUPINGS.includes(prefs.grouping) ? prefs.grouping : 'scene';
         shoot.hideFilmed = Boolean(prefs.hideFilmed);
     } catch (error) { /* no saved preferences */ }
     setShootGrouping(shoot.grouping);

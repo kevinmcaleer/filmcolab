@@ -289,8 +289,16 @@ shots are filmed. The workflow board shows the same count.
 **Shoot** on the project's stage bar opens the shoot list, a page made for a phone on
 set: every shot with its camera direction, script, cast and props. Tap the
 circle to mark a shot filmed (tap again to undo) and type a note under it.
-Group the list by scene or by location, and hide what is filmed. Changes show
-up on everyone's screen at once. Viewers can read the list but not mark it.
+Group the list by scene, by location or **by setup**, and hide what is filmed.
+By setup puts every talking-head shot together, then top-down, screen
+recordings, B-roll and the rest, so each camera setup is filmed once; each
+group shows how many shots it has and how long they run. The choice is
+remembered on that device. A shot with no title of its own shows its first
+words. Screen recordings and voice-over shots are ticked as recorded rather
+than filmed. **Read on teleprompter** under a shot opens the teleprompter at
+that shot, and moves any teleprompter already open, such as the paired phone.
+Changes show up on everyone's screen at once. Viewers can read the list but
+not mark it.
 
 In Final Cut Pro exports, a filmed shot's marker is a to-do and an edited
 shot's marker is a completed to-do, with the note. The shot list exports add a
