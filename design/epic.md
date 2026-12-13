@@ -2985,7 +2985,7 @@ every one resolved. The output link is the cut's page. `cut_approved` waits for
 cut for review" and "Next: Work through the notes", all pointing at the Edit page.
 
 **Cuts for working alone (#433).** `video_notes.only_me` (migration
-e3b7d9f1a5c2): a member's note to self. `VideoNoteCreate.only_me` is honoured
+e3b7d9f1a5c2, after e4b8d2f6a1c3): a member's note to self. `VideoNoteCreate.only_me` is honoured
 on the member route only; replies inherit their thread's flag. `visible_to()`
 filters lists (members see others' notes plus their own private ones, guests
 see none), `can_see()` makes every single-note route 404 for anyone but the

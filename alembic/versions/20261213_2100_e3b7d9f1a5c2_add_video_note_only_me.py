@@ -4,7 +4,7 @@ A note on a cut can be for its author only (issue #433): other members,
 guest reviewers and review links never get it.
 
 Revision ID: e3b7d9f1a5c2
-Revises: d7a1c3e5b8f2
+Revises: e4b8d2f6a1c3
 Create Date: 2026-12-13 21:00:00.000000
 
 """
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'e3b7d9f1a5c2'
-down_revision: Union[str, None] = 'd7a1c3e5b8f2'
+down_revision: Union[str, None] = 'e4b8d2f6a1c3'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
