@@ -227,5 +227,5 @@
 - [x] #448 Download the slides as a Keynote file
 - [x] #447 Slide styles: save your transitions and builds once
 - [x] #446 Start the slides from the script
-- [ ] #449 Show slide cues in the teleprompter, shoot list and Final Cut companion
+- [x] #449 Show slide cues in the teleprompter, shoot list and Final Cut companion
 - [ ] #450 Read and write a project's slides over MCP

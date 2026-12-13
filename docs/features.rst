@@ -197,7 +197,7 @@ shot's card and on the shoot list, and goes to Final Cut Pro as a keyword on
 the clip and a "Kind:" line in its note.
 
 Inside a talking-head shot, ``// B-roll: servo close-up`` and ``// On screen:
-Parts list`` are one-line cues: they stay with the shot, show on the shoot list
+Parts list`` are one-line cues (so is ``// Slide:``, see `Slide cues`_): they stay with the shot, show on the shoot list
 and in the clip's note in Final Cut, and are left out of the teleprompter and
 the timing like other ``//`` lines.
 
@@ -272,8 +272,8 @@ locations) and four built from the script for filming on your own:
   the line it covers.
 * **Screen recordings**: ``! SCREEN RECORDING`` shots, named by their ``##``
   title, such as ``## Thonny``.
-* **Graphics and on-screen text**: ``// On screen:`` cues and shots that name a
-  graphic, title card or lower third.
+* **Graphics and on-screen text**: ``// On screen:`` and ``// Slide:`` cues
+  and shots that name a graphic, title card or lower third.
 * **Parts and links**: ``// Part: BME280 sensor - https://…`` and ``// Link:``
   lines, and links written as ``[Raspberry Pi Pico W](https://…)``. **Copy for
   the description** copies them as plain text, ready to paste under a video.
@@ -1055,6 +1055,28 @@ script now**; delete it or keep it.
 
 **Copy cue** under a slide copies ``// Slide: What you need``, to paste into
 the script where that slide comes up.
+
+Slide cues
+~~~~~~~~~~
+
+A ``// Slide: What you need`` line in a shot says that slide is up from that
+point. Type ``/`` and pick **Slide cue** to add one. Like other ``//`` cues it
+is never read out and doesn't change the timing, and because it is a line in
+the script it moves with the words around it when you edit.
+
+- **Teleprompter**: a small easel marker with the slide's title shows
+  where to change slide. It is never part of the words to read.
+- **Shoot list**: each group lists the slides it shows, and each shot shows
+  its slide cue with the other cues.
+- **Final Cut companion**: under the scene's heading, "Slide up" names the
+  slide that is up at the current shot. A cue on the scene counts from its
+  first shot, and a slide stays up until the next cue.
+- **Graphics list** and the clip's note in Final Cut name the slide as
+  "Slide: What you need".
+
+.. image:: _static/slides/slide-cues.png
+   :alt: The teleprompter with a slide marker between two lines of the script
+   :width: 640
 
 Downloading the slides
 ~~~~~~~~~~~~~~~~~~~~~~

@@ -136,14 +136,28 @@ function shotSetupText(direction) {
     return plain(label) === plain(direction) ? label : [label, direction].filter(Boolean).join(' · ');
 }
 
-const CUE_ICONS = { broll: 'bi-camera-reels', on_screen: 'bi-fonts' };
-const CUE_WORDS = { broll: 'B-roll', on_screen: 'On screen' };
+const CUE_ICONS = { broll: 'bi-camera-reels', on_screen: 'bi-fonts', slide: 'bi-easel' };
+const CUE_WORDS = { broll: 'B-roll', on_screen: 'On screen', slide: 'Slide' };
 
-// "// B-roll:" and "// On screen:" cues, one line each
+// "// B-roll:", "// On screen:" and "// Slide:" cues, one line each
 function shotCuesHTML(markdown) {
     if (typeof shotCues !== 'function') return '';
     return shotCues(markdown).map(cue => `<p class="shoot-meta"><i class="bi ${CUE_ICONS[cue.kind]}" aria-hidden="true"></i> `
         + `${CUE_WORDS[cue.kind]}: ${shootText(cue.text)}</p>`).join('');
+}
+
+// The slides a group's shots show, in order, once each (issue 449)
+function groupSlides(shots) {
+    if (typeof shotCues !== 'function') return [];
+    const titles = shots.flatMap(shot => shotCues(shot.markdown_content).filter(cue => cue.kind === 'slide').map(cue => cue.text));
+    return [...new Set(titles)];
+}
+
+function groupSlidesHTML(shots) {
+    const slides = groupSlides(shots);
+    if (!slides.length) return '';
+    return `<p class="shoot-meta shoot-group-slides"><i class="bi bi-easel" aria-hidden="true"></i> `
+        + `${slides.length === 1 ? 'Slide' : 'Slides'}: ${shootText(slides.join(', '))}</p>`;
 }
 
 function shotHTML(shot) {
@@ -192,6 +206,7 @@ function renderShoot() {
         return `
             <section class="shoot-group">
                 <h2 class="shoot-group-title">${shootText(heading)} <span>${groupSummary(groupShots)}</span></h2>
+                ${groupSlidesHTML(groupShots)}
                 <ol class="list-unstyled shoot-list">${visible.map(shotHTML).join('')}</ol>
             </section>`;
     }).join('');

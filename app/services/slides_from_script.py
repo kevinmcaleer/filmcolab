@@ -17,7 +17,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from app.services.script_parser import CUE_COMMENT
+from app.services.script_parser import CUE_COMMENT, cue_kind
 
 SECTION_COMMENT = re.compile(r"^<!--\s*section:\s*(\S+)(?:\s+([0-9a-f]+))?\s*-->$")
 LIST_LINE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(.*\S)\s*$")
@@ -82,7 +82,7 @@ def script_sections(script: str, title: str, description: Optional[str] = None) 
         section = ScriptSection(section_key(heading, taken), heading, short_hash("\n".join([heading, *lines])))
         for line in lines:
             cue = CUE_COMMENT.match(line.strip())
-            if cue and not cue.group(1).lower().startswith("b") and cue.group(2).strip():
+            if cue and cue_kind(cue.group(1)) == "on_screen" and cue.group(2).strip():
                 section.bullets.append(cue.group(2).strip())
                 continue
             item = LIST_LINE.match(line)

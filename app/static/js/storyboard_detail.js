@@ -2343,7 +2343,7 @@ function parseMarkdownToScenes(markdown) {
 
 // A `// Note:` line: a production note kept in its shot's text (issue #209),
 // and so are the `// B-roll:` and `// On screen:` cues (issue 325)
-const NOTE_LINE = /^\/\/\s*(?:note|props?|b[- ]?roll|on[- ]screen(?: text)?)\s*:/i;
+const NOTE_LINE = /^\/\/\s*(?:note|props?|b[- ]?roll|on[- ]screen(?: text)?|slide)\s*:/i;
 
 // Calculate duration from text content, at the project owner's reading speed
 // (150 words a minute unless they set their own, issue #326), plus a pause at

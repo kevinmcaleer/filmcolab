@@ -123,6 +123,7 @@ function companionText(text) {
 function scriptLineClass(line) {
     const text = line.trim();
     if (!text) return 'blank';
+    if (COMPANION_SLIDE_CUE.test(text)) return 'slide';
     if (text.startsWith('//')) return 'comment';
     if (text.startsWith('###')) return 'scene';
     if (text.startsWith('##')) return 'title';
@@ -131,6 +132,34 @@ function scriptLineClass(line) {
     if (text.startsWith('>>')) return 'transition';
     if (/^\(.*\)$/.test(text)) return 'parenthetical';
     return 'action';
+}
+
+// `// Slide: What you need`: the slide that is up from that line (issue 449)
+const COMPANION_SLIDE_CUE = /^\/\/\s*slide\s*:\s*(.+)$/i;
+
+function slideCuesIn(markdown) {
+    return String(markdown || '').split('\n').map(line => line.trim().match(COMPANION_SLIDE_CUE)?.[1]?.trim()).filter(Boolean);
+}
+
+// The slide up at the shot: its own last slide cue, else the last one before it
+// (a cue in a scene's own text counts from that scene's first shot)
+function slideAtShot(shots, shot) {
+    let slide = null;
+    let scene = null;
+    for (const s of shots) {
+        const cues = s.sceneIndex !== scene ? slideCuesIn(s.scene?.markdown_content) : [];
+        scene = s.sceneIndex;
+        cues.push(...slideCuesIn(s.markdown_content));
+        if (cues.length) slide = cues[cues.length - 1];
+        if (s === shot) break;
+    }
+    return slide;
+}
+
+function slideNowHTML(shot) {
+    const slide = slideAtShot(companion.shots, shot);
+    if (!slide) return '';
+    return `<p class="companion-slide-now"><i class="bi bi-easel" aria-hidden="true"></i> Slide: ${companionText(slide)}</p>`;
 }
 
 // An `// On screen: Part list` cue's text (issue #325), or null
@@ -213,6 +242,7 @@ function renderScriptTab() {
     const typing = document.activeElement?.id === 'companion-script-note';
     panel.innerHTML = `
         <h2 class="companion-scene-heading">${companionText(shot.scene.title)}</h2>
+        ${slideNowHTML(shot)}
         ${scriptLinesHTML(shot.scene.markdown_content)}
         ${sceneShots.map(s => `
             <article class="companion-script-shot${s === shot ? ' current' : ''}" data-shot-index="${companion.shots.indexOf(s)}">

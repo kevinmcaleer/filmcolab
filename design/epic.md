@@ -2974,3 +2974,27 @@ cover the device-specific needs.
   markdown but keeps the slide's other setting comments and its notes; "Keep
   my slide" only rewrites the hash. Sections reload when the tab comes back.
 - Copy cue copies `// Slide: <title>`; issue #449 reads those cues.
+
+## Slide cues in the teleprompter, shoot list and companion (issue #449, epic #451)
+
+- A cue is a `// Slide: <title>` line in a shot (or a scene's own text), so it
+  moves with the script when it is edited and needs no table. `CUE_COMMENT` in
+  `script_parser.py` takes `slide`; `cue_kind(word)` gives `broll`,
+  `on_screen` or `slide`; `CUE_LABELS["slide"] = "Slide"`. The FCPXML note
+  gets "Slide: <title>" through `shot_cues`.
+- JS: `SHOT_CUE_LINE`/`shotCueKind` in `shot_kinds.js`; `script_cards.js` and
+  the `NOTE_LINE` in `storyboard_detail.js` keep the line in card content.
+- Teleprompter: `slideMarkerHTML` draws `.prompter-slide` (a block between
+  lines, or inline inside dialogue and narration) instead of dropping the
+  comment; it is not counted as words to read.
+- Shoot list: `groupSlides(shots)` / `groupSlidesHTML` under each group
+  heading; the shot's cue list shows it with the `bi-easel` icon.
+- Companion: `slideAtShot(shots, shot)` walks the timeline: a scene's cue
+  counts from its first shot, a shot's cue from that shot, and it stays up
+  until the next cue. `slideNowHTML` sits under the scene heading.
+- Creator lists put slide cues in Graphics as "Slide: <title>".
+  `slides_from_script` ignores them (only `// On screen:` makes bullets).
+- `/` menu: `slide-cue` in the notes group (film) and the cues group (YouTube).
+- Not done here: the Edit checklist (#436, epic #444) does not exist yet; it
+  can list the deck's slides when it lands.
+
