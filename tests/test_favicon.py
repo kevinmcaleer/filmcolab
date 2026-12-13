@@ -31,7 +31,7 @@ def test_each_named_icon_is_served(href):
 def test_top_bar_shows_the_logo_with_a_name():
     html = client.get("/login").text
     assert '<a class="navbar-brand" href="/" aria-label="FilmColab">' in html
-    assert 'class="app-bar-logo" src="/static/img/logo.svg"' in html
+    assert 'class="app-bar-logo" src="/static/img/logo.svg?v=' in html
 
 
 @pytest.mark.parametrize("url,media_type", [("/favicon.ico", "image/x-icon"), ("/apple-touch-icon.png", "image/png")])

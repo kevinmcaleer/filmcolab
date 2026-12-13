@@ -7,7 +7,7 @@ import logging
 from fastapi import FastAPI
 from starlette.routing import Route
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
+from app.services.static_serving import CompressText, VersionedStaticFiles
 from config.settings import settings
 
 # Import API routers
@@ -101,8 +101,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Pages, scripts, styles and API answers go out compressed (issue #472)
+app.add_middleware(CompressText, minimum_size=1000, compresslevel=6)
+
 # Mount static files
-app.mount("/static", StaticFiles(directory="app/static"), name="static")
+app.mount("/static", VersionedStaticFiles(directory="app/static"), name="static")
 
 # Include API routers under /api prefix
 app.include_router(auth_router, prefix="/api")

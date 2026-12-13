@@ -26,6 +26,13 @@ stamped at the latest Alembic revision; an existing database is upgraded
 with ``alembic upgrade head``, so a new image migrates the database itself.
 ``cloudflared`` waits for the app's healthcheck (``GET /api/health``).
 
+The app compresses pages, scripts, styles and API answers itself (gzip), so
+it is quick on a local network with no proxy in front. Static files asked
+for with ``?v=`` are sent with ``Cache-Control: public, max-age=31536000,
+immutable``: the value changes whenever a static file changes, so a browser
+or Cloudflare can keep each one until the next update. Media and the MCP
+stream are sent as they are (``app/services/static_serving.py``).
+
 The app runs a **single uvicorn worker** (``UVICORN_WORKERS=1``). The
 collaboration and teleprompter WebSocket rooms live in process memory, so
 every device on a storyboard must reach the same process; with several

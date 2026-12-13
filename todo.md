@@ -205,3 +205,19 @@
 - [x] #339 Script tab that follows the playhead
 - [x] #340 Teleprompter tab
 - [x] #341 Pair a phone with a QR code in the panel
+
+## Epic #484: A quick projects page you can read at a glance
+- [x] #472 Compress and cache the app's own files
+- [ ] #471 Open a project faster
+- [ ] #470 Show the projects page at once, without a spinner
+- [ ] #474 New project in place
+- [ ] #473 Tile actions happen at once, with Undo
+- [ ] #479 Covers
+- [ ] #478 Home view with Pinned and Recent
+- [ ] #480 Folders become Series and Seasons
+- [ ] #481 Series editing without dialogs
+- [ ] #482 Series shelves with drag and drop
+- [ ] #475 Add scenes and shots without waiting
+- [ ] #483 Find as you type, and keys
+- [ ] #476 Quick switcher
+- [ ] #477 Speed check in CI
