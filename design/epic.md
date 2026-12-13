@@ -2948,3 +2948,27 @@ what it replaced, so `undoMark()` (Backspace) puts the old start back or
 resets to the estimate. Esc or Done ends it. No server change. Starting a
 new version from the previous one's chapters waits for #245, and real shot
 times from a Final Cut import wait for #390.
+
+## Notes in the script (issue #27, epic #510)
+
+- The sheet's Notes tab edits the script's notes block: a `// Notes` line and
+  the `//` lines under it, up to the first line that is not a comment. A bare
+  `//` is a blank line in the tab. `js/script_props.js`: `scriptNotes(md)`
+  reads it, `withScriptNotes(md, notes)` rewrites it where it is, or adds it
+  at the end of the comments at the top of the script with a blank line on
+  each side (so it never joins `// Locations:`), and empty notes remove it.
+- `storyboard_detail.js`: `loadNotes` fills the tab from the editor (not while
+  you type in it, and not before `savedScript` has loaded: the tab is disabled
+  until then). `setScriptNotes` changes only the lines that differ with
+  `setRangeText(..., 'preserve')`, so the editor's caret and scroll stay put,
+  then fires `input` so the draft, highlight, storyboard and save follow as
+  for typing. Typing in the script, and a script from the server, refresh it.
+- The parsers already skip `//` lines, so notes make no card or time, and the
+  teleprompter skips them. `// Notes` has no colon, so the PDF's front matter
+  stops there and the notes never reach its title page.
+- `storyboards.notes` (the old Notes tab) is no longer written. The first time
+  an editor opens the tab, any text there moves into the script's notes and
+  the column is cleared with `PUT /api/storyboards/{id}` `{"notes": ""}`.
+- `GET /api/storyboards/{id}` returns `script_notes` (`app/services/
+  script_notes.py`); the edit companion lists it as project notes, or the old
+  `notes` while a project has none in its script.
