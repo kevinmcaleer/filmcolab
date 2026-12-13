@@ -156,6 +156,15 @@ describe('the filmstrip replaced the timeline band', () => {
     test('a section keeps its colour as a line under its group', () => {
         assert.match(css, /\.filmstrip-group\s*\{[^}]*border-bottom:\s*2px solid var\(--scene\)/);
     });
+
+    test('a section is as wide as its pictures, so the row has no gaps', () => {
+        const group = css.match(/\.filmstrip-group\s*\{([^}]*)\}/)[1];
+        assert.doesNotMatch(group, /min-width/);
+        // Only a section with no shots keeps room for its name
+        assert.match(css, /\.filmstrip-group:not\(:has\(\.filmstrip-shot\)\)\s*\{\s*min-width:\s*9rem/);
+        // The name is cut to the section, it never widens it
+        assert.match(css, /\.filmstrip-name\s*\{[^}]*width:\s*0;\s*min-width:\s*100%/);
+    });
 });
 
 // The timeline came back as a thin rail under the script (epic 381): each
