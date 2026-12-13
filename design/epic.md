@@ -2955,3 +2955,47 @@ cover the device-specific needs.
 - Word list changes made while measuring: "robot arm", "weather station",
   "power supply" and "web server" added as two-word things; "hole" and "photo"
   taken out (`scripts/things_overrides.txt`).
+
+## Experiment: a trained scorer for the breakdown (issue #365, epic #368)
+
+Question: does a small trained model find enough more than the rules to be
+worth its download? Step 1 of the issue was tried; the answer is no, so
+nothing ships and the page loads nothing new.
+
+- `scripts/breakdown_scorer_experiment.js` (run with `node`) trains a logistic
+  regression over 13 clues about each noun the scan finds: on the things
+  list, the list calls it a set piece, in an action line, only spoken, how
+  often it is mentioned, more than one word, has a describing word, handled
+  by a verb ("grabs", "plugs", "solders"...) within five words before it, has
+  an article, an abstract ending, a digit, the writing style.
+- It is scored on the test set of #364 (`tests/fixtures/breakdown/gold.json`,
+  7 scripts, 135 candidates, 75 things on the hand lists), each script by a
+  model trained on the other six, with the same matching as
+  `breakdown_score.test.js`.
+
+| At a 0.5 cut-off            | Found | Correct |
+|-----------------------------|-------|---------|
+| Rules as shipped            | 94.7% | 93.4%   |
+| Rules, filtered by scorer   | 85.3% | 94.1%   |
+| Rules plus scorer rescues   | 94.7% | 86.7%   |
+| Scorer alone                | 85.3% | 86.7%   |
+
+- Other cut-offs (0.3, 0.7) trade one number for the other and never beat the
+  rules on both. The scorer rescued nothing the rules had missed.
+- Why: the things list already carries nearly all of the signal (its weight
+  is 2.5; "handled by a verb" is 0.6 and "has an article" 0.8). And there is
+  little left to win: 72 of the 75 things are among the candidates at all, so
+  a perfect scorer could lift Found by 1.3 points at most. The misses are
+  things the scan never offers ("car keys" folded into "car", "bearing" read
+  as a verb), which a scorer over candidates cannot reach.
+- The model would be 13 numbers (under 100 bytes), so size was never the
+  obstacle.
+- Step 2 of the issue (label 2,000 to 5,000 scenes offline, train a token
+  classifier of 11 to 23 MB) was not run. It needs a corpus of scripts with a
+  clear licence and a test set large enough to show a real gain; with 75
+  things, one item is 1.3 points. The scores here are also on scripts the
+  rules were tuned on. Until real scripts show the rules failing, the cheaper
+  fixes are in the scan and the things list.
+- `tests/js/breakdown_scorer_experiment.test.js` runs the script and fails if
+  a scorer variant comes out ahead of the rules, which would be the moment to
+  look again.
