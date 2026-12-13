@@ -15,7 +15,7 @@ async function loadChecks(answer) {
     const window = await loadPage({
         template: 'storyboard_detail.html',
         url: 'http://localhost/storyboards/5',
-        scripts: ['app.js', 'sidebar.js', 'comment_pins.js', 'script_checks.js'],
+        scripts: ['app.js', 'sidebar.js', 'comment_pins.js', 'script_checks.js', 'script_checks_pane.js'],
     });
     const doc = window.document;
     doc.getElementById('markdown-editor').value = SCRIPT;
@@ -118,5 +118,32 @@ describe('script checks', () => {
         window.apiRequest = async () => { throw new Error('offline'); };
         await window.loadFindings();
         assert.equal(flashes.length, 1);
+    });
+});
+
+describe('the Checks list loads when the tab opens', () => {
+    test('the page marks the script without the list code, and fetches it for the open tab', async () => {
+        const window = await loadPage({
+            template: 'storyboard_detail.html',
+            url: 'http://localhost/storyboards/5',
+            scripts: ['app.js', 'sidebar.js', 'comment_pins.js', 'script_checks.js'],
+        });
+        const doc = window.document;
+        doc.getElementById('markdown-editor').value = SCRIPT;
+        window.apiRequest = async () => ANSWER();
+        const fetched = () => [...doc.querySelectorAll('script[src]')]
+            .filter(s => s.getAttribute('src').startsWith('/static/js/script_checks_pane.js')).length;
+        window.wireScriptChecks();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.ok(window.openFindingCount() > 0);
+        assert.ok(window.scriptFindingMarks(SCRIPT).length > 0);
+        assert.equal(fetched(), 0, 'not fetched while the tab is shut');
+        doc.getElementById('checks-pane').hidden = false;
+        window.loadFindings();
+        window.loadFindings();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.equal(fetched(), 1);
+        const page = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', 'app', 'templates', 'storyboard_detail.html'), 'utf8');
+        assert.ok(!page.includes('script_checks_pane.js'), 'not loaded with the page');
     });
 });
