@@ -24,9 +24,13 @@ from app.services.scene_migration import (
     validate_parent_card,
     get_or_create_default_scene,
     move_shot_to_scene,
-    reorder_scenes
+    reorder_scenes,
+    place_among_siblings,
+    renumber_siblings,
+    sibling_count,
 )
 from app.services.script_sync import merge_card_changes
+from app.services.card_order import ordered_cards
 from config.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -96,15 +100,18 @@ async def get_storyboard_with_access(
     return await get_user_storyboard(storyboard_id, user, db, require_editor=require_editor)
 
 
-async def reorder_cards(storyboard_id: int, db: Session) -> None:
-    """Reorder all cards in a storyboard to ensure consecutive positions."""
-    cards = db.query(Card).filter(
-        Card.storyboard_id == storyboard_id
-    ).order_by(Card.position).all()
-    
-    for idx, card in enumerate(cards, start=1):
-        card.position = idx
-    db.commit()
+def resolve_parent(db: Session, storyboard_id: int, card_type: CardType, parent_card_id) -> int:
+    """
+    The parent a new card gets, checked against the hierarchy rules. A shot
+    with no scene goes into the default scene.
+    """
+    try:
+        validate_parent_card(db, storyboard_id, card_type, parent_card_id)
+    except ValueError as e:
+        if card_type == CardType.SHOT and parent_card_id is None:
+            return get_or_create_default_scene(db, storyboard_id).id
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    return parent_card_id
 
 
 @router.post("", response_model=CardResponse, status_code=status.HTTP_201_CREATED)
@@ -135,65 +142,7 @@ async def create_card(
     await check_card_limit(storyboard, current_user, db)
 
     card_type = CardType(card_data.card_type)
-    parent_card_id = card_data.parent_card_id
-
-    # Validate parent card based on card type
-    try:
-        validate_parent_card(db, storyboard_id, card_type, parent_card_id)
-    except ValueError as e:
-        # For shots without parent, auto-create/get default scene
-        if card_type == CardType.SHOT and parent_card_id is None:
-            default_scene = get_or_create_default_scene(db, storyboard_id)
-            parent_card_id = default_scene.id
-        else:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=str(e)
-            )
-
-    # Determine position based on card type
-    if card_type == CardType.SCENE:
-        # Scene position is among scenes only
-        if card_data.position is not None:
-            position = card_data.position
-            # Shift existing scenes at or after this position
-            cards_to_shift = db.query(Card).filter(
-                Card.storyboard_id == storyboard_id,
-                Card.card_type == CardType.SCENE,
-                Card.position >= position
-            ).order_by(Card.position.desc()).all()
-
-            for card_obj in cards_to_shift:
-                card_obj.position = card_obj.position + 1
-            db.commit()
-        else:
-            # Add to end of scenes
-            max_position = db.query(func.max(Card.position)).filter(
-                Card.storyboard_id == storyboard_id,
-                Card.card_type == CardType.SCENE
-            ).scalar()
-            position = (max_position or 0) + 1
-    else:
-        # Shot/note position is within parent scene
-        if card_data.position is not None:
-            position = card_data.position
-            # Shift existing shots within same parent
-            cards_to_shift = db.query(Card).filter(
-                Card.storyboard_id == storyboard_id,
-                Card.parent_card_id == parent_card_id,
-                Card.position >= position
-            ).order_by(Card.position.desc()).all()
-
-            for card_obj in cards_to_shift:
-                card_obj.position = card_obj.position + 1
-            db.commit()
-        else:
-            # Add to end of parent's children
-            max_position = db.query(func.max(Card.position)).filter(
-                Card.storyboard_id == storyboard_id,
-                Card.parent_card_id == parent_card_id
-            ).scalar()
-            position = (max_position or 0) + 1
+    parent_card_id = resolve_parent(db, storyboard_id, card_type, card_data.parent_card_id)
 
     # Create card
     card = Card(
@@ -202,13 +151,14 @@ async def create_card(
         markdown_content=card_data.markdown_content,
         card_type=card_type,
         parent_card_id=parent_card_id,
-        position=position,
         duration=card_data.duration,
         camera_direction=card_data.camera_direction,
         dialogue=card_data.dialogue,
         placeholder_config=dump_placeholder_config(card_data.placeholder_config),
         colour=card_data.colour
     )
+    # Among scenes for a scene, within its parent for a shot or note
+    place_among_siblings(db, card, card_data.position)
     db.add(card)
     db.commit()
     db.refresh(card)
@@ -233,6 +183,26 @@ async def create_card(
     )
 
     return card
+
+
+def insert_position(db: Session, after_card: Card, card: Card):
+    """
+    Where an inserted card goes in its own group: just after after_card when
+    they share a group, first when after_card is its scene, after the scene a
+    shot is in when a scene is inserted after that shot, otherwise the end.
+    """
+    def group(c):
+        return (c.card_type == CardType.SCENE, None if c.card_type == CardType.SCENE else c.parent_card_id)
+
+    if group(after_card) == group(card):
+        return after_card.position + 1
+    if after_card.id == card.parent_card_id:
+        return 1
+    if card.card_type == CardType.SCENE and after_card.parent_card_id is not None:
+        scene = db.query(Card).filter(Card.id == after_card.parent_card_id).first()
+        if scene is not None and scene.card_type == CardType.SCENE:
+            return scene.position + 1
+    return None
 
 
 @router.post("/insert", response_model=CardResponse, status_code=status.HTTP_201_CREATED)
@@ -269,31 +239,25 @@ async def insert_card(
             detail="Card to insert after not found"
         )
     
-    # Shift positions of cards after the insertion point
-    cards_to_shift = db.query(Card).filter(
-        Card.storyboard_id == storyboard_id,
-        Card.position > after_card.position
-    ).order_by(Card.position.desc()).all()
-    
-    for card_obj in cards_to_shift:
-        old_pos = card_obj.position
-        card_obj.position = old_pos + 1
-    db.commit()  # Commit the shifts first
-    
-    # Create new card
-    new_position = after_card.position + 1
+    card_type = CardType(card_data.card_type)
+    parent_card_id = card_data.parent_card_id
+    if parent_card_id is None and card_type != CardType.SCENE:
+        # Beside a shot, or first in a scene
+        parent_card_id = after_card.id if after_card.card_type == CardType.SCENE else after_card.parent_card_id
+    parent_card_id = resolve_parent(db, storyboard_id, card_type, parent_card_id)
+
     card = Card(
         storyboard_id=storyboard_id,
         title=card_data.title,
         markdown_content=card_data.markdown_content,
-        card_type=CardType(card_data.card_type),
-        parent_card_id=card_data.parent_card_id,
-        position=new_position,
+        card_type=card_type,
+        parent_card_id=parent_card_id,
         duration=card_data.duration,
         camera_direction=card_data.camera_direction,
         dialogue=card_data.dialogue,
         placeholder_config=dump_placeholder_config(card_data.placeholder_config)
     )
+    place_among_siblings(db, card, insert_position(db, after_card, card))
     db.add(card)
     db.commit()
     db.refresh(card)
@@ -327,7 +291,8 @@ async def list_cards(
     db: Session = Depends(get_db)
 ):
     """
-    List all cards in a storyboard (flat list).
+    List all cards in a storyboard as a flat list in story order: each scene,
+    then its shots and notes (issue #58).
 
     For hierarchical view, use GET /storyboards/{id}/cards/hierarchy
 
@@ -341,9 +306,7 @@ async def list_cards(
     """
     await get_storyboard_with_access(storyboard_id, current_user, db)
 
-    cards = db.query(Card).filter(
-        Card.storyboard_id == storyboard_id
-    ).order_by(Card.position).all()
+    cards = ordered_cards(db, storyboard_id)
 
     return {
         "cards": cards,
@@ -412,6 +375,53 @@ async def get_card(
     return card
 
 
+def check_new_place(db: Session, card: Card, card_type: CardType, parent_card_id) -> None:
+    """
+    Refuse a type or parent change that breaks the hierarchy: the parent must
+    pass the create rules, must not be the card or one of its own children, and
+    a scene with shots can't stop being a scene (they would be left without one).
+    """
+    if card.card_type == CardType.SCENE and card_type != CardType.SCENE and card.child_cards:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A scene with shots can't change type. Move or delete its shots first."
+        )
+    try:
+        validate_parent_card(db, card.storyboard_id, card_type, parent_card_id)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    ancestor_id = parent_card_id
+    while ancestor_id is not None:
+        if ancestor_id == card.id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="A card can't be inside itself"
+            )
+        ancestor_id = db.query(Card.parent_card_id).filter(Card.id == ancestor_id).scalar()
+
+
+def move_to_new_group(db: Session, card: Card, card_update: CardUpdate) -> None:
+    """
+    Apply a type or parent change from PUT /cards/{id}. The card goes to the
+    end of its new group and the group it left is renumbered.
+    """
+    card_type = CardType(card_update.card_type) if card_update.card_type is not None else card.card_type
+    if card_update.parent_card_id is not None:
+        parent_card_id = card_update.parent_card_id
+    elif card_type == CardType.SCENE:
+        parent_card_id = None  # A scene sits at the top
+    else:
+        parent_card_id = card.parent_card_id
+    if (card_type, parent_card_id) == (card.card_type, card.parent_card_id):
+        return
+
+    check_new_place(db, card, card_type, parent_card_id)
+    old_type, old_parent = card.card_type, card.parent_card_id
+    card.card_type, card.parent_card_id = card_type, parent_card_id
+    place_among_siblings(db, card)
+    renumber_siblings(db, card.storyboard_id, old_type, old_parent)
+
+
 @router.put("/{card_id}", response_model=CardResponse)
 async def update_card(
     storyboard_id: int,
@@ -446,15 +456,13 @@ async def update_card(
             detail="Card not found"
         )
     
+    move_to_new_group(db, card, card_update)
+
     # Update fields
     if card_update.title is not None:
         card.title = card_update.title
     if card_update.markdown_content is not None:
         card.markdown_content = card_update.markdown_content
-    if card_update.card_type is not None:
-        card.card_type = CardType(card_update.card_type)
-    if card_update.parent_card_id is not None:
-        card.parent_card_id = card_update.parent_card_id
     if card_update.duration is not None:
         card.duration = card_update.duration
     if card_update.camera_direction is not None:
@@ -561,40 +569,18 @@ async def reorder_card(
     
     old_position = card.position
     new_position = reorder_data.new_position
-    
-    # Validate new position is within valid range
-    max_position = db.query(Card).filter(Card.storyboard_id == storyboard_id).count()
+
+    # Positions count within the card's own group: scenes, or its scene's shots
+    max_position = sibling_count(db, card)
     if new_position < 1 or new_position > max_position:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Invalid position. Must be between 1 and {max_position}"
         )
-    
-    if old_position == new_position:
-        return card
-    
-    # Shift other cards
-    if new_position < old_position:
-        # Moving up: shift cards down
-        db.query(Card).filter(
-            Card.storyboard_id == storyboard_id,
-            Card.position >= new_position,
-            Card.position < old_position
-        ).update({Card.position: Card.position + 1})
-    else:
-        # Moving down: shift cards up
-        db.query(Card).filter(
-            Card.storyboard_id == storyboard_id,
-            Card.position > old_position,
-            Card.position <= new_position
-        ).update({Card.position: Card.position - 1})
-    
-    card.position = new_position
+
+    place_among_siblings(db, card, new_position)
     db.commit()
     db.refresh(card)
-    
-    # Ensure positions are consecutive
-    await reorder_cards(storyboard_id, db)
 
     logger.info(f"Card reordered: {card_id} from position {old_position} to {new_position}")
     merge_card_changes(db, storyboard_id, current_user.id)
@@ -639,11 +625,13 @@ async def delete_card(
             detail="Card not found"
         )
     
+    group = (card.card_type, card.parent_card_id)
     db.delete(card)
-    db.commit()
+    db.flush()
 
-    # Reorder remaining cards
-    await reorder_cards(storyboard_id, db)
+    # Close the gap in the card's own group only
+    renumber_siblings(db, storyboard_id, *group)
+    db.commit()
 
     logger.info(f"Card deleted: {card_id}")
     merge_card_changes(db, storyboard_id, current_user.id)

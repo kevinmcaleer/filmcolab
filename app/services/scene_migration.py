@@ -401,14 +401,17 @@ def move_shot_to_scene(
     new_position: Optional[int] = None
 ) -> Card:
     """
-    Move a shot to a different scene.
+    Move a shot (or note) into a scene, which can be the scene it is in.
+
+    The target scene's shots make room for it and the scene it left closes
+    the gap, so both stay numbered 1..N. A position past the end puts it last.
 
     Args:
         db: Database session
         storyboard_id: Storyboard ID
         shot_id: Shot card ID
         new_scene_id: Target scene ID
-        new_position: Optional position in new scene
+        new_position: Optional 1-based position in the target scene
 
     Returns:
         Updated shot card
@@ -416,7 +419,6 @@ def move_shot_to_scene(
     Raises:
         ValueError: If validation fails
     """
-    # Get the shot
     shot = db.query(Card).filter(
         Card.id == shot_id,
         Card.storyboard_id == storyboard_id
@@ -428,7 +430,6 @@ def move_shot_to_scene(
     if shot.card_type == CardType.SCENE:
         raise ValueError("Cannot move a scene as a shot")
 
-    # Validate new scene
     new_scene = db.query(Card).filter(
         Card.id == new_scene_id,
         Card.storyboard_id == storyboard_id,
@@ -438,34 +439,17 @@ def move_shot_to_scene(
     if not new_scene:
         raise ValueError("Target scene not found")
 
+    if new_position is not None and new_position < 1:
+        raise ValueError("Position must be 1 or more")
+
     old_scene_id = shot.parent_card_id
-
-    # Update parent
     shot.parent_card_id = new_scene_id
-
-    # Determine new position
-    if new_position is not None:
-        shot.position = new_position
-    else:
-        # Add to end of new scene
-        max_pos = db.query(func.max(Card.position)).filter(
-            Card.parent_card_id == new_scene_id
-        ).scalar() or 0
-        shot.position = max_pos + 1
+    place_among_siblings(db, shot, new_position)
+    if old_scene_id != new_scene_id:
+        renumber_siblings(db, storyboard_id, shot.card_type, old_scene_id)
 
     db.commit()
     db.refresh(shot)
-
-    # Reorder old scene's shots if needed
-    if old_scene_id:
-        old_shots = db.query(Card).filter(
-            Card.parent_card_id == old_scene_id
-        ).order_by(Card.position).all()
-
-        for idx, old_shot in enumerate(old_shots, start=1):
-            old_shot.position = idx
-        db.commit()
-
     return shot
 
 
@@ -497,11 +481,69 @@ def reorder_scenes(db: Session, storyboard_id: int, scene_order: List[int]) -> L
     # Create lookup
     scene_map = {s.id: s for s in scenes}
 
-    # Update positions
-    for position, scene_id in enumerate(scene_order, start=1):
-        scene_map[scene_id].position = position
+    # Listed scenes first, any left out keep their order after them
+    listed = [scene_map[scene_id] for scene_id in scene_order]
+    rest = db.query(Card).filter(
+        Card.storyboard_id == storyboard_id,
+        Card.card_type == CardType.SCENE,
+        Card.id.notin_(scene_order)
+    ).order_by(Card.position, Card.id).all()
+    for position, scene in enumerate([*listed, *rest], start=1):
+        scene.position = position
 
     db.commit()
 
     # Return in new order
     return [scene_map[sid] for sid in scene_order]
+
+
+# ---- Positions ---------------------------------------------------------------
+# A card's position is scene-scoped: scenes are numbered 1..N among the
+# storyboard's scenes, and a scene's shots and notes are numbered 1..N among
+# the cards with that parent. Every write below keeps each group 1..N.
+
+def sibling_query(db: Session, storyboard_id: int, card_type: CardType, parent_card_id: Optional[int]):
+    """The cards numbered together with a card of this type and parent."""
+    query = db.query(Card).filter(Card.storyboard_id == storyboard_id)
+    if card_type == CardType.SCENE:
+        return query.filter(Card.card_type == CardType.SCENE)
+    query = query.filter(Card.card_type != CardType.SCENE)
+    if parent_card_id is None:
+        return query.filter(Card.parent_card_id.is_(None))
+    return query.filter(Card.parent_card_id == parent_card_id)
+
+
+def ordered_siblings(db: Session, card: Card) -> List[Card]:
+    """The card's group in position order, without the card itself."""
+    siblings = sibling_query(db, card.storyboard_id, card.card_type, card.parent_card_id) \
+        .order_by(Card.position, Card.id).all()
+    return [sibling for sibling in siblings if sibling is not card]
+
+
+def renumber_siblings(db: Session, storyboard_id: int, card_type: CardType, parent_card_id: Optional[int]) -> None:
+    """Number one group 1..N in its current order (closes gaps and ties)."""
+    siblings = sibling_query(db, storyboard_id, card_type, parent_card_id) \
+        .order_by(Card.position, Card.id).all()
+    for position, sibling in enumerate(siblings, start=1):
+        sibling.position = position
+    db.flush()
+
+
+def sibling_count(db: Session, card: Card) -> int:
+    """How many cards are in the card's group, the card included."""
+    return len(ordered_siblings(db, card)) + 1
+
+
+def place_among_siblings(db: Session, card: Card, position: Optional[int] = None) -> int:
+    """
+    Put the card at a 1-based position in its group (the end when None or
+    past the end) and number the group 1..N. The card's storyboard, type and
+    parent must already be set. Returns the card's position.
+    """
+    siblings = ordered_siblings(db, card)
+    index = len(siblings) if position is None else max(0, min(position - 1, len(siblings)))
+    siblings.insert(index, card)
+    for number, sibling in enumerate(siblings, start=1):
+        sibling.position = number
+    db.flush()
+    return card.position
