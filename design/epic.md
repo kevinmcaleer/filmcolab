@@ -2451,6 +2451,17 @@ asked for in that order.
 The script is never shown from an older visit: an editor that shows old text
 and then swaps it would invite typing into the wrong version.
 
+## The projects page draws at once (issue #470, epic #484)
+
+`storyboards.js` keeps the list the server last sent (projects, folders and
+plan) in `localStorage` under `filmcolab.projects`. On arriving,
+`loadStoryboards` draws that list straight away and asks the server as
+before; the server's list is drawn only if it differs, so tiles do not
+flicker. The spinner is only seen on a first visit.
+
+The kept list is marked with the end of the login token. A new login does not
+match it and `removeAuthToken` (log out, or an expired login) deletes it. The
+Show archived view is never kept.
 
 ## Your own picture on a shot (epic #336, issue #329)
 

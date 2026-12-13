@@ -27,6 +27,8 @@ function setAuthToken(token) {
 function removeAuthToken() {
     localStorage.removeItem('auth_token');
     localStorage.removeItem('current_user');
+    // The projects page's kept list belongs to this login (issue #470)
+    localStorage.removeItem('filmcolab.projects');
 }
 
 // Check if user is authenticated
