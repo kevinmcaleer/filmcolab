@@ -108,3 +108,47 @@ class TestMarkdownEndpoints:
         response = client.put(f"/api/script/storyboards/{sb['id']}/markdown", headers=auth_headers,
                               json={"markdown": markdown})
         assert response.status_code == status.HTTP_403_FORBIDDEN
+
+
+class TestShotTitleAboveItsMarker:
+    """Issue #324: `## Title` before `! MARKER` names the shot that follows."""
+
+    TITLE_FIRST = ("### INT. WORKSHOP - DAY\n## Hook\n! CLOSE ON\nHello.\n\n"
+                   "## Intro\n! MEDIUM SHOT\nHi robot makers.\n")
+    TITLE_AFTER = ("### INT. WORKSHOP - DAY\n! CLOSE ON\n## Hook\nHello.\n\n"
+                   "! MEDIUM SHOT\n## Intro\nHi robot makers.\n")
+
+    def shots(self, markdown):
+        return [(c.title, c.camera_direction, c.content) for c in parse_editor_cards(markdown) if c.type == "shot"]
+
+    def test_both_orders_give_the_same_cards(self):
+        expected = [("Hook", "CLOSE ON", "Hello."), ("Intro", "MEDIUM SHOT", "Hi robot makers.")]
+        assert self.shots(self.TITLE_FIRST) == expected
+        assert self.shots(self.TITLE_AFTER) == expected
+
+    def test_title_first_on_the_first_shot_of_a_scene_with_blank_lines(self):
+        markdown = "### A\n\n## Hook\n\n! CLOSE ON\n\nHello.\n\n### B\n\n## Outro\n\n! WIDE\n\nBye."
+        assert [s[0] for s in self.shots(markdown)] == ["Hook", "Outro"]
+
+    def test_a_title_straight_after_a_marker_stays_with_it(self):
+        # As cards_to_markdown writes a titled shot with no text
+        markdown = "### A\n\n! CLOSE\n\n## Hook\n\n! WIDE\n\n## Next\n\nText."
+        assert [s[0] for s in self.shots(markdown)] == ["Hook", "Next"]
+
+    def test_the_stored_script_splits_title_first_shots_into_their_own_blocks(self):
+        from app.services.script_store import split_script
+        _, blocks = split_script(self.TITLE_FIRST)
+        assert [b.text.split("\n")[0] for b in blocks] == ["### INT. WORKSHOP - DAY", "## Hook", "## Intro"]
+        assert [b.card.title for b in blocks] == ["INT. WORKSHOP - DAY", "Hook", "Intro"]
+
+    def test_a_changed_title_first_shot_keeps_its_title_above(self):
+        from app.services.script_store import merge_cards_into_script
+        scenes = [{"card_type": "scene", "title": "INT. WORKSHOP - DAY", "markdown_content": "", "shots": [
+            {"card_type": "shot", "title": "Cold open", "camera_direction": "CLOSE ON", "markdown_content": "Hello.",
+             "duration": calculate_duration("Hello.")},
+            {"card_type": "shot", "title": "Intro", "camera_direction": "MEDIUM SHOT", "markdown_content": "Hi robot makers.",
+             "duration": calculate_duration("Hi robot makers.")},
+        ]}]
+        merged = merge_cards_into_script(self.TITLE_FIRST, scenes)
+        assert merged.startswith("### INT. WORKSHOP - DAY\n\n## Cold open\n! CLOSE ON\n\nHello.\n")
+        assert merged.endswith("## Intro\n! MEDIUM SHOT\nHi robot makers.\n")

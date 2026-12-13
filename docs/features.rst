@@ -224,6 +224,10 @@ source and the visual card view. If a scene heading is followed straight by
 dialogue or action, the editor adds a ``! SHOT`` marker after the heading for
 you, both when you paste a script and as you type.
 
+A shot's ``## Title`` can go on the line above its ``!`` marker or below it:
+``## Hook`` then ``! CLOSE ON`` names the close-up "Hook". A title straight
+after a marker always belongs to that marker's shot.
+
 Typing ``/`` at the start of a line (or after a space) opens a menu of script
 elements: scene heading, shot, shot title, transition, action, dialogue,
 parenthetical, comment, note, duration and separator, plus a dialogue entry for

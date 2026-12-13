@@ -15,7 +15,8 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
 from app.services.script_parser import (
-    DURATION_COMMENT, NOTE_COMMENT, EditorCard, card_body, card_heading, parse_editor_cards,
+    DURATION_COMMENT, NOTE_COMMENT, EditorCard, card_body, card_heading, is_leading_shot_title,
+    parse_editor_cards,
 )
 
 TITLE_LIMIT = 255
@@ -49,17 +50,29 @@ class ScriptBlock:
         return "".join(self.lines)
 
 
-def is_heading(line: str) -> bool:
-    stripped = line.strip()
-    return stripped.startswith("###") or (stripped.startswith("!") and len(stripped) > 1)
+def is_heading(lines: List[str], index: int) -> bool:
+    """A line that starts a card's block: a scene heading, a shot marker, or a
+    shot title written above its marker (issue #324)."""
+    stripped = lines[index].strip()
+    if stripped.startswith("###"):
+        return True
+    if stripped.startswith("!") and len(stripped) > 1:
+        # A marker under its own leading title is already in the title's block
+        before = index - 1
+        while before >= 0 and not lines[before].strip():
+            before -= 1
+        return not (before >= 0 and is_leading_shot_title(lines, before))
+    return is_leading_shot_title(lines, index)
 
 
 def split_script(markdown: str) -> Tuple[str, List[ScriptBlock]]:
     """The text before the first heading, and a block for each card."""
     preamble: List[str] = []
     blocks: List[ScriptBlock] = []
-    for line in (markdown or "").splitlines(keepends=True):
-        if is_heading(line):
+    raw_lines = (markdown or "").splitlines(keepends=True)
+    plain = [line.rstrip("\r\n") for line in raw_lines]
+    for index, line in enumerate(raw_lines):
+        if is_heading(plain, index):
             blocks.append(ScriptBlock([line]))
         elif blocks:
             blocks[-1].lines.append(line)
@@ -113,12 +126,24 @@ def kept_comments(block: ScriptBlock) -> List[str]:
 def rewrite_block(card: dict, old: Optional[ScriptBlock]) -> str:
     """A changed or new card, with the comments of the block it replaces."""
     text = card_heading(card)
+    if old is not None and card.get("card_type") != "scene" and old.lines and is_leading_shot_title(
+            [line.rstrip("\n") for line in old.lines], 0):
+        # Keep a title written above its marker there (issue #324)
+        text = _title_first(text)
     if old is not None:
         comments = kept_comments(old)
         if comments:
             text += "".join(c if c.endswith("\n") else c + "\n" for c in comments) + "\n"
     text += card_body(card)
     return text.rstrip("\n") + "\n\n"
+
+
+def _title_first(heading: str) -> str:
+    """`! CAMERA\n\n## Title\n\n` as `## Title\n! CAMERA\n\n`; unchanged without a title."""
+    lines = [line for line in heading.split("\n") if line]
+    if len(lines) != 2:
+        return heading
+    return f"{lines[1]}\n{lines[0]}\n\n"
 
 
 def flat_cards(scenes: List[dict]) -> List[dict]:
