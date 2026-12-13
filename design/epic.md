@@ -2119,3 +2119,20 @@ script (#302).
 - `// B-roll:` and `// On screen:` lines stay in their shot's text like
   `// Note:` (parser, script_store `kept_comments`, script_cards
   `blockComments`), and take no time.
+
+## Creator lists (issue #327)
+
+- services/creator_lists.py reads the stored script (`storyboard_markdown`) on
+  every request: B-roll (`! B-ROLL` shots, `// B-roll:` cues with the last
+  spoken line before them, else the shot's first), screen recordings, graphics
+  (`// On screen:` cues, GRAPHIC/TITLE CARD/LOWER THIRD shots) and parts and
+  links (`// Part:`, `// Link:`, `[name](url)`, deduplicated).
+- `GET /api/lists/storyboards/{id}/{broll|screen|graphics|links}` with
+  format html, json, csv or text (links only, the description text). The route
+  is declared after the crew lists so their fixed paths match first.
+- Ticks are kept in localStorage (`filmcolab.listTicks.<project>.<list>`),
+  keyed by name, URL and shot number; there is no table. A showing list
+  reloads after each script save and when the Lists tab opens.
+- The list chooser has two optgroups; YouTube style puts "For a creator"
+  first. The YouTube slash menu gains "Part or link".
+- Open: this list is meant to feed the publish pack in #172.

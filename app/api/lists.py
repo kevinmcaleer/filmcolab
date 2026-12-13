@@ -2,6 +2,8 @@
 Lists API - Generates shot lists, call sheets, props lists, and location lists.
 """
 import logging
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
@@ -15,6 +17,11 @@ from app.services.list_generators import (
     PropsListGenerator,
     LocationsListGenerator
 )
+from app.services.creator_lists import (
+    creator_lists, description_text, to_csv as creator_list_csv, to_dict as creator_list_dict,
+    to_html as creator_list_html,
+)
+from app.services.script_sync import storyboard_markdown
 
 logger = logging.getLogger(__name__)
 
@@ -249,3 +256,37 @@ async def get_locations_list(
     return generator.to_dict()
 
 
+
+
+# The lists a solo creator needs (issue #327): read from the script each time.
+# Declared after the fixed lists above so their paths keep matching first.
+@router.get("/storyboards/{storyboard_id}/{list_key}")
+async def get_creator_list(
+    storyboard_id: int,
+    list_key: Literal["broll", "screen", "graphics", "links"],
+    format: str = Query("html", description="Output format: json, html, csv, or text (parts and links only)"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    B-roll to capture, screen recordings, graphics and on-screen text, or parts
+    and links, from the project's script. `format=text` gives the parts and
+    links as plain text for a video description.
+    """
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+    items = creator_lists(storyboard_markdown(db, storyboard))[list_key]
+
+    if format == "html":
+        return Response(content=creator_list_html(list_key, items, storyboard.id), media_type="text/html")
+    if format == "csv":
+        filename = f"{_safe_filename(storyboard.title)}_{list_key}.csv"
+        return Response(
+            content=creator_list_csv(list_key, items),
+            media_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+        )
+    if format == "text":
+        if list_key != "links":
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only parts and links come as text")
+        return Response(content=description_text(items), media_type="text/plain")
+    return creator_list_dict(list_key, items)

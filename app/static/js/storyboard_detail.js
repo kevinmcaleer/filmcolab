@@ -509,6 +509,7 @@ function applyWritingStyle(root = document) {
     root.querySelectorAll('[data-writing]').forEach(el => {
         el.hidden = el.dataset.writing !== writingStyle();
     });
+    orderListChoices();
 }
 
 // Add new scene from button
@@ -1710,6 +1711,7 @@ async function syncMarkdownToCardsRealtime() {
         });
         savedScript = markdown;
         settleScriptDraft(storyboardId, markdown);
+        refreshOpenList();
         scriptSaveRetryDelay = SCRIPT_SAVE_RETRY_FIRST_MS;
         scriptSaveRetriesLeft = SCRIPT_SAVE_RETRIES;
         if (scriptSaveTimer === null) setScriptSaveState('saved');
@@ -3810,11 +3812,77 @@ const listTitles = {
     'shots': 'Shot List',
     'callsheet': 'Call Sheet',
     'props': 'Props List',
-    'locations': 'Locations'
+    'locations': 'Locations',
+    'broll': 'B-roll list',
+    'screen': 'Screen recordings list',
+    'graphics': 'Graphics list',
+    'links': 'Parts and links list',
 };
 
+// The creator lists (issue 327) come first in the YouTube writing style,
+// the crew's lists in the Film style
+function orderListChoices() {
+    const select = document.getElementById('list-type-select');
+    const creator = document.getElementById('creator-lists');
+    const crew = document.getElementById('crew-lists');
+    if (!select || !creator || !crew) return;
+    const [first, second] = writingStyle() === 'youtube' ? [creator, crew] : [crew, creator];
+    select.append(first, second);
+}
 
-async function loadSelectedList() {
+// Ticks on a creator list are kept in this browser, per project and list
+function listTicksKey(listType) {
+    return `filmcolab.listTicks.${storyboardId}.${listType}`;
+}
+
+function readListTicks(listType) {
+    try {
+        return JSON.parse(localStorage.getItem(listTicksKey(listType)) || '{}') || {};
+    } catch {
+        return {};
+    }
+}
+
+function wireListTicks(listType, root) {
+    const ticks = readListTicks(listType);
+    root.querySelectorAll('.creator-list-tick').forEach(box => {
+        box.checked = Boolean(ticks[box.dataset.tickKey]);
+        box.closest('.creator-list-item')?.classList.toggle('is-done', box.checked);
+        box.addEventListener('change', () => {
+            const now = readListTicks(listType);
+            if (box.checked) now[box.dataset.tickKey] = true;
+            else delete now[box.dataset.tickKey];
+            localStorage.setItem(listTicksKey(listType), JSON.stringify(now));
+            box.closest('.creator-list-item')?.classList.toggle('is-done', box.checked);
+        });
+    });
+}
+
+// The parts and links as plain text, ready for a YouTube description
+async function copyPartsAndLinks() {
+    try {
+        const response = await fetch(`/api/lists/storyboards/${storyboardId}/links?format=text`, {
+            headers: { 'Authorization': `Bearer ${getAuthToken()}` }
+        });
+        if (!response.ok) throw new Error('The server did not send the list');
+        await navigator.clipboard.writeText(await response.text());
+        showFlashMessage('Parts and links copied. Paste them into the video description.', 'success');
+    } catch (error) {
+        console.error('Failed to copy parts and links:', error);
+        showFlashMessage("Couldn't copy the parts and links. Check your connection and try again.", 'danger');
+    }
+}
+
+// A list that is showing follows the script: reload it shortly after the script is saved
+let listRefreshTimer = null;
+function refreshOpenList() {
+    if (!currentListType || document.getElementById('lists-pane')?.hidden) return;
+    clearTimeout(listRefreshTimer);
+    listRefreshTimer = setTimeout(() => loadSelectedList({ quiet: true }), 800);
+}
+
+
+async function loadSelectedList({ quiet = false } = {}) {
     const select = document.getElementById('list-type-select');
     const listType = select.value;
 
@@ -3835,9 +3903,11 @@ async function loadSelectedList() {
     const contentEl = document.getElementById('lists-content');
     const downloadBtn = document.getElementById('download-list-btn');
 
-    loadingEl.hidden = false;
-    contentEl.innerHTML = '';
-    downloadBtn.disabled = true;
+    if (!quiet) {
+        loadingEl.hidden = false;
+        contentEl.innerHTML = '';
+        downloadBtn.disabled = true;
+    }
 
     try {
         const token = getAuthToken();
@@ -3854,7 +3924,9 @@ async function loadSelectedList() {
 
         loadingEl.hidden = true;
         const htmlContent = await response.text();
+        if (currentListType !== listType) return;
         contentEl.innerHTML = htmlContent;
+        wireListTicks(listType, contentEl);
         downloadBtn.disabled = false;
 
     } catch (error) {

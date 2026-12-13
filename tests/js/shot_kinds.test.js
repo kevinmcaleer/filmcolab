@@ -38,7 +38,7 @@ describe('writing style on the project page (issue 325)', () => {
     test('YouTube: the slash menu leads with sections, setups and cues', async () => {
         const { window } = await page('youtube');
         assert.deepEqual(labels(window).slice(0, 9), ['Section', 'Talking head', 'B-roll', 'Screen recording',
-            'Top-down', 'Close-up', 'On-screen text', 'B-roll cue', 'Note']);
+            'Top-down', 'Close-up', 'On-screen text', 'B-roll cue', 'Part or link']);
         assert.ok(!labels(window).includes('Scene heading'));
     });
 

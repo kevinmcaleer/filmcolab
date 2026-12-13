@@ -1684,6 +1684,86 @@
     font-size: var(--fc-type-page-body-size);
 }
 
+/* The creator lists (issue #327): tick-box rows built from the script */
+.creator-list-head {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+    margin-bottom: var(--fc-space-2);
+}
+
+.creator-list-title {
+    margin: 0;
+    font-size: var(--fc-type-ui-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.creator-list-count {
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.creator-list-copy {
+    margin-left: auto;
+}
+
+.creator-list-items {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.creator-list-item {
+    display: flex;
+    gap: var(--fc-space-2);
+    align-items: flex-start;
+    padding: var(--fc-space-2) 0;
+    border-bottom: 1px solid var(--fc-color-line);
+}
+
+.creator-list-tick {
+    flex: none;
+    margin-top: 0.2rem;
+}
+
+.creator-list-body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.creator-list-name {
+    font-size: var(--fc-type-ui-size);
+    overflow-wrap: anywhere;
+}
+
+.creator-list-item.is-done .creator-list-name {
+    color: var(--fc-color-muted);
+    text-decoration: line-through;
+}
+
+.creator-list-detail,
+.creator-list-where {
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.creator-list-detail {
+    font-style: italic;
+}
+
+.creator-list-kind {
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+    font-weight: var(--fc-type-micro-strong-weight);
+}
+
+.creator-list-empty {
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+    padding: var(--fc-space-2);
+}
+
 /* Editor pane hidden state */
 .editor-pane.hidden {
     flex: 0 0 0px !important;
@@ -2290,6 +2370,7 @@
 .slash-menu-item[data-command="parenthetical"] i { color: var(--fc-color-script-parenthetical); }
 .slash-menu-item[data-command="on-screen-text"] i,
 .slash-menu-item[data-command="b-roll-cue"] i,
+.slash-menu-item[data-command="part-or-link"] i,
 .slash-menu-item[data-command="comment"] i,
 .slash-menu-item[data-command="note"] i,
 .slash-menu-item[data-command="duration"] i { color: var(--fc-color-script-comment); }

@@ -115,6 +115,7 @@
                     <p><code>### Hook</code> starts a section: any name works.</p>
                     <p><code>! TALKING HEAD</code>, <code>! SCREEN RECORDING</code>, <code>! B-ROLL</code> or <code>! TOP DOWN</code> starts a shot, and <code>## Title</code> names it.</p>
                     <p><code>// B-roll: what to show</code> and <code>// On screen: text</code> are cues inside a shot: they stay out of what you read.</p>
+                    <p><code>// Part: Pico W - https://…</code> and <code>// Link:</code> lines fill the Parts and links list, ready for the description.</p>
                     </div>
                     <p>Type <code>/</code> on an empty line to pick from a menu.</p>
                     <p>A missing <code>! SHOT</code> after a heading is added for you.</p>
@@ -279,10 +280,18 @@
                 <div class="p-2 border-bottom">
                     <select class="form-select form-select-sm" id="list-type-select" onchange="loadSelectedList()">
                         <option value="">Choose a list…</option>
+                        <optgroup label="For the crew" id="crew-lists">
                         <option value="shots">Shot list</option>
                         <option value="callsheet">Call sheet</option>
                         <option value="props">Props list</option>
                         <option value="locations">Locations</option>
+                        </optgroup>
+                        <optgroup label="For a creator" id="creator-lists">
+                        <option value="broll">B-roll to capture</option>
+                        <option value="screen">Screen recordings</option>
+                        <option value="graphics">Graphics and on-screen text</option>
+                        <option value="links">Parts and links</option>
+                        </optgroup>
                     </select>
                 </div>
 
