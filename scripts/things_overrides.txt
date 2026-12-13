@@ -1,0 +1,122 @@
+# Hand corrections to the physical-things word list (issue #357).
+# Run `python scripts/build_things.py <wordnet dict>` after changing this file.
+#
+#   p van        add the word, or move it, to a category:
+#                p prop, w wardrobe, v vehicle, a animal, s set piece
+#   - pocket     remove the word
+#
+# Words WordNet files under another meaning first
+v van
+p mug
+p passport
+p screw
+p bracket
+p teabag
+p tea bag
+p filament
+p printer
+p 3d printer
+p header
+p cup
+p phone
+p mobile phone
+p laptop
+p tablet
+p charger
+p remote
+p monitor
+p screen
+p keyboard
+p mouse
+p drill
+p plug
+p glasses
+p battery
+p battery pack
+p power bank
+p tripod
+p microphone
+p mic
+w gloves
+w glasses
+w sunglasses
+w jeans
+w trainers
+p servo
+p breadboard
+p jumper wire
+p soldering iron
+p multimeter
+p usb cable
+p sd card
+p led
+p resistor
+p capacitor
+p sensor
+p motor
+p gripper
+
+# Things that are part of a person, a place or a shape, not something to bring
+- pocket
+- corner
+- angle
+- back
+- front
+- side
+- top
+- bottom
+- end
+- edge
+- middle
+- centre
+- center
+- face
+- head
+- hand
+- arm
+- leg
+- foot
+- eye
+- mouth
+- finger
+- link
+- line
+- point
+- shot
+- cut
+- scene
+- set
+- take
+- piece
+- part
+- thing
+- stuff
+- work
+- job
+- place
+- way
+- lot
+- bit
+- kind
+- sort
+- time
+- second
+- minute
+- video
+- film
+- movie
+- image
+- code
+- program
+- file
+- page
+- site
+- web
+- net
+- post
+- channel
+- description
+- comment
+- subscribe
+- intro
+- outro
