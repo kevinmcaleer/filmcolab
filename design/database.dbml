@@ -39,6 +39,7 @@ Table users {
   writing_style varchar(10) [note: 'film or youtube: default for their projects (issue #325); null means told from the script']
   is_active boolean [default: true]
   is_verified boolean [default: false]
+  token_version integer [not null, default: 0, note: 'in every login token; raised on password change or log out everywhere (#94)']
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
   

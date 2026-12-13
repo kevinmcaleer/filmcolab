@@ -55,6 +55,7 @@ from app.api.schedule import router as schedule_router
 from app.api.slides import router as slides_router
 from app.api.slide_styles import router as slide_styles_router
 from app.mcp_server.http import mcp_endpoint
+from app.services import log_redaction
 
 # Configure logging
 logging.basicConfig(
@@ -62,6 +63,9 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
 )
 logger = logging.getLogger(__name__)
+
+# No tokens from WebSocket URLs in uvicorn's logs (#94)
+log_redaction.install()
 
 # Refuse to start with insecure configuration
 settings.validate()

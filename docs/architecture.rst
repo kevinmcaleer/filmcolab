@@ -110,6 +110,28 @@ lists, ``GET /api/storyboards/{id}/cards``) uses
 ``app.services.card_order.ordered_cards``, which runs the lazy migration and
 returns each scene followed by its shots and notes (issue #58).
 
+Sessions and tokens
+~~~~~~~~~~~~~~~~~~~
+
+Logging in gives a login (access) token that lasts 15 minutes
+(``ACCESS_TOKEN_EXPIRE_MINUTES``). The login page then calls
+``POST /api/auth/session``, which sets ``fc_refresh``: an httpOnly,
+``SameSite=Strict`` cookie on ``/api/auth`` holding a 14-day refresh token
+(``REFRESH_TOKEN_EXPIRE_DAYS``). ``app.js`` swaps it for a new login token at
+``POST /api/auth/refresh`` a few minutes before the old one runs out, and once
+more if a request still gets a 401, so an editor in use never drops to the
+login page. Each refresh renews the cookie too (issue #94).
+
+Every login, display and refresh token carries the user's ``token_version``
+(claim ``tv``). Changing the password, or **Log out everywhere** on the
+profile page (``POST /api/auth/logout-everywhere``), raises it, which turns
+away every older token on every device; a password change gives the browser
+that made it a fresh cookie. Tokens made before #94 have no claim and count as
+version 0. Personal API tokens are separate and are revoked one by one.
+
+uvicorn logs WebSocket URLs, which can carry ``?token=``;
+``app/services/log_redaction.py`` blanks the value in its logs.
+
 Storyboard access
 ~~~~~~~~~~~~~~~~~
 

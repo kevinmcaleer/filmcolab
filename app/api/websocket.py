@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect, Qu
 from sqlalchemy.orm import Session
 
 from app.models import Cut, SessionLocal, User, Storyboard
-from app.services.auth import decode_access_token, is_scoped_token, token_can_read_teleprompter
+from app.services.auth import decode_access_token, is_scoped_token, token_can_read_teleprompter, token_version_matches
 from app.services.api_tokens import is_api_token, user_for_api_token
 from app.services.websocket_manager import manager, teleprompter_manager, valid_control
 from app.api.storyboards import get_storyboard_role
@@ -45,7 +45,9 @@ def get_user_from_payload(payload: Optional[dict], db: Session) -> Optional[User
         return None
 
     user = db.query(User).filter(User.username == username).first()
-    return user if user and user.is_active else None
+    if not user or not user.is_active or not token_version_matches(payload, user):
+        return None
+    return user
 
 
 def check_socket_access(

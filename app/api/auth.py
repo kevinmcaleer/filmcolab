@@ -3,7 +3,7 @@ User authentication and account management API endpoints.
 """
 import logging
 from datetime import timedelta
-from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status, BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.models import get_db, User, Account, AccountType
@@ -11,9 +11,10 @@ from app.api.schemas import (
     RegisterResponse, UserCreate, UserLogin, UserResponse, UserUpdate,
     Token, AccountResponse, UserWithAccountResponse
 )
-from app.api.dependencies import get_current_active_user
+from app.api.dependencies import get_current_active_user, get_session_user
 from app.services.auth import (
-    verify_password, get_password_hash, create_access_token
+    REFRESH_TOKEN_SCOPE, create_access_token, create_session_tokens, decode_access_token,
+    get_password_hash, token_version_matches, verify_password,
 )
 from app.services.email import (
     create_verification_token,
@@ -114,7 +115,7 @@ async def register(
 def access_token_for(user: User) -> str:
     """A bearer token for the user, as logging in gives."""
     return create_access_token(
-        data={"sub": user.username},
+        data={"sub": user.username, "tv": user.token_version or 0},
         expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
     )
 
@@ -197,6 +198,8 @@ async def get_current_user_info(
 @router.put("/me", response_model=UserResponse)
 async def update_current_user(
     user_update: UserUpdate,
+    request: Request,
+    response: Response,
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db)
@@ -242,6 +245,10 @@ async def update_current_user(
 
     if user_update.password:
         current_user.hashed_password = get_password_hash(user_update.password)
+        # Every other device has to log in with the new password (#94); this
+        # browser gets a fresh refresh cookie, so it carries on
+        current_user.token_version = (current_user.token_version or 0) + 1
+        set_refresh_cookie(response, request, current_user)
     
     db.commit()
     db.refresh(current_user)
@@ -342,3 +349,70 @@ async def resend_verification(
 
     logger.info(f"Resent verification email to user {current_user.id}")
     return {"message": "Verification email sent"}
+
+
+# --- Sessions: refresh cookie, log out, log out everywhere (#94) ---------------
+
+REFRESH_COOKIE = "fc_refresh"
+
+
+def set_refresh_cookie(response: Response, request: Request, user: User) -> str:
+    """Put a new refresh token in an httpOnly cookie; returns the matching access token."""
+    access, refresh = create_session_tokens(user)
+    response.set_cookie(
+        REFRESH_COOKIE, refresh,
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 3600,
+        httponly=True, samesite="strict", secure=request.url.scheme == "https", path="/api/auth",
+    )
+    return access
+
+
+def clear_refresh_cookie(response: Response) -> None:
+    response.delete_cookie(REFRESH_COOKIE, path="/api/auth")
+
+
+@router.post("/session", status_code=status.HTTP_204_NO_CONTENT)
+async def start_session(request: Request, response: Response, current_user: User = Depends(get_session_user)):
+    """
+    Give this browser a refresh cookie for the login token it holds. The login
+    page calls it straight after logging in or registering.
+    """
+    set_refresh_cookie(response, request, current_user)
+
+
+@router.post("/refresh", response_model=Token)
+async def refresh_session(request: Request, response: Response, db: Session = Depends(get_db)):
+    """
+    A new access token from the refresh cookie, which is renewed too, so an
+    editor in use never drops to the login page. 401 when the cookie is
+    missing, expired, or from before a password change or log out everywhere.
+    """
+    payload = decode_access_token(request.cookies.get(REFRESH_COOKIE, ""))
+    user = None
+    if payload and payload.get("scope") == REFRESH_TOKEN_SCOPE:
+        user = db.query(User).filter(User.username == payload.get("sub")).first()
+    if not user or not user.is_active or not token_version_matches(payload, user):
+        clear_refresh_cookie(response)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Log in again.",
+                            headers={"WWW-Authenticate": "Bearer"})
+    access = set_refresh_cookie(response, request, user)
+    return {"access_token": access, "token_type": "bearer"}
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(response: Response):
+    """Forget this browser's refresh cookie. The page drops its access token itself."""
+    clear_refresh_cookie(response)
+
+
+@router.post("/logout-everywhere", status_code=status.HTTP_204_NO_CONTENT)
+async def logout_everywhere(
+    response: Response,
+    current_user: User = Depends(get_session_user),
+    db: Session = Depends(get_db),
+):
+    """End every session this user has, on every device, this one included."""
+    current_user.token_version = (current_user.token_version or 0) + 1
+    db.commit()
+    clear_refresh_cookie(response)
+    logger.info("User %s logged out everywhere", current_user.id)

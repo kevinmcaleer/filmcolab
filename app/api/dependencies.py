@@ -8,7 +8,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 from app.models import get_db, User, Account, AccountType
-from app.services.auth import decode_access_token, is_scoped_token, token_can_read_teleprompter
+from app.services.auth import decode_access_token, is_scoped_token, token_can_read_teleprompter, token_version_matches
 from app.services.api_tokens import is_api_token, user_for_api_token
 
 logger = logging.getLogger(__name__)
@@ -137,6 +137,13 @@ def _active_user_from_payload(payload: dict, db: Session) -> User:
             headers={"WWW-Authenticate": "Bearer"},
         )
     
+    if not token_version_matches(payload, user):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="You were logged out. Log in again.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
