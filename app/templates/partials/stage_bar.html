@@ -1,0 +1,7 @@
+<!-- The stages of one video on every page of a project (issue 331), built by stage_bar.js from the workflow steps. Each page's route sets stage_page. -->
+<nav class="stage-bar" id="stage-bar" aria-label="Stages of this video" data-storyboard-id="{{ storyboard_id }}" data-page="{{ stage_page }}" hidden>
+    <ol class="stage-bar-stages" id="stage-bar-stages"></ol>
+    <a class="stage-bar-map" id="stage-bar-map" href="/storyboards/{{ storyboard_id }}/workflow"></a>
+    <a class="btn btn-primary stage-bar-next" id="stage-bar-next" href="" hidden></a>
+</nav>
+<script src="{{ url_for('static', path='/js/stage_bar.js') }}?v={{ app_version }}"></script>

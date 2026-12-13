@@ -42,12 +42,15 @@ function showMainVideo() {
     if (main.thumbnail_url) img.src = main.thumbnail_url;
 }
 
-function openVideosModal() {
+// stats: open the main video's numbers too (the stage bar's Learn)
+async function openVideosModal({ stats = false } = {}) {
     document.getElementById('video-link-form').hidden = !canEditVideos();
     document.getElementById('video-link-error').textContent = '';
     renderVideoList();
     bootstrap.Modal.getOrCreateInstance(document.getElementById('videosModal')).show();
-    loadProjectVideos();
+    await loadProjectVideos();
+    const main = projectVideos.find(video => video.is_main) || projectVideos[0];
+    if (stats && main && !openVideoStats.has(main.id) && typeof toggleVideoStats === 'function') toggleVideoStats(main.id);
 }
 
 // "Published Dec 8, 2026 · 12m 5s", from what is known
@@ -107,6 +110,8 @@ async function linkVideo(form) {
         });
         form.reset();
         await loadProjectVideos();
+        // Linking a video ticks "Upload to YouTube": the stage bar moves on
+        if (typeof refreshStageBar === 'function') refreshStageBar();
         if (!video.title) editVideoDetails(video.id);
     } catch (error) {
         errorEl.textContent = error.message;

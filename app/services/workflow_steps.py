@@ -141,6 +141,13 @@ def check_auto_steps(storyboard: Storyboard, steps: List[ProjectStep], db: Sessi
             complete_auto_steps(storyboard.id, "fcpxml_exported", db)
 
 
+def shot_counts(storyboard_id: int, db: Session) -> dict:
+    """How many shots the project has and how many of them are filmed (the stage bar's "Film 6 shots")."""
+    statuses = [row[0] for row in db.query(Card.shot_status).filter(
+        Card.storyboard_id == storyboard_id, Card.card_type == CardType.SHOT)]
+    return {"shots_total": len(statuses), "shots_filmed": sum(s in ("filmed", "edited") for s in statuses)}
+
+
 def visible_steps(steps: List[ProjectStep]) -> List[ProjectStep]:
     """Human steps always; agent steps once any agent step has started (no AI connected: none have)."""
     agents_used = any(step.kind == "agent" and step.status != "todo" for step in steps)

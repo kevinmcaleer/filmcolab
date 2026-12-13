@@ -73,6 +73,7 @@ def step_list(storyboard, db: Session, include_hidden: bool = False) -> dict:
         "done": sum(step.status in wf.FINISHED_STATUSES for step in shown),
         "total": len(shown),
         "agent_steps_hidden": len(steps) - len(shown),
+        **wf.shot_counts(storyboard.id, db),
     }
 
 

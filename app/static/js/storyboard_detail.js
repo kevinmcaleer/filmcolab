@@ -31,12 +31,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         const link = document.getElementById(id);
         if (link) link.href = `/storyboards/${storyboardId}/cuts`;
     }
-    const companionLink = document.getElementById('companion-link');
-    if (companionLink) companionLink.href = `/storyboards/${storyboardId}/companion`;
-    const shootLink = document.getElementById('shoot-link');
-    if (shootLink) shootLink.href = `/storyboards/${storyboardId}/shoot`;
-    const mapLink = document.getElementById('workflow-map-link');
-    if (mapLink) mapLink.href = `/storyboards/${storyboardId}/workflow`;
     // On this page the brand leads back to the list of projects
     document.querySelector('.navbar-brand')?.setAttribute('href', '/storyboards');
     restoreWorkspacePrefs();
@@ -57,10 +51,31 @@ document.addEventListener('DOMContentLoaded', async () => {
     initializeCommentsForm();
     initializeCommentPins();
     loadComments();
-    // The workflow map links here with #videos to open the published videos
-    if (window.location.hash === '#videos' && typeof openVideosModal === 'function') openVideosModal();
+    // The workflow map and the stage bar on other pages link here with a place
+    if (window.location.hash) openProjectPlace(window.location.hash);
     startWritingIfNew();
 });
+
+// A place on this page from the stage bar (issue 331): the script, the
+// shots, the published videos and their numbers, or the Final Cut Pro export
+function openProjectPlace(hash) {
+    if (hash === '#script') {
+        if (!editorPaneVisible) toggleEditorPane();
+        document.getElementById('markdown-editor')?.focus();
+    } else if (hash === '#storyboard') {
+        const shots = document.querySelector('.cards-pane');
+        shots?.scrollIntoView?.({ block: 'nearest' });
+        shots?.querySelector('button, a[href]')?.focus();
+    } else if (hash === '#videos' || hash === '#stats') {
+        if (typeof openVideosModal === 'function') openVideosModal({ stats: hash === '#stats' });
+    } else if (hash === '#export-fcpxml') {
+        exportFCPXML();
+    } else {
+        return;
+    }
+    // A reload should not run the export again
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+}
 
 // A project just made (?start=1, issue #320) opens with the cursor at the end
 // of its script, ready to type
@@ -869,6 +884,8 @@ function openCompanion(event) {
 function showOwnerActions() {
     const owner = canManageProject(storyboard);
     document.querySelectorAll('.owner-only').forEach(el => el.closest('li').classList.toggle('d-none', !owner));
+    // The menu holds only Edit details, Archive and Delete on a wide window
+    document.querySelector('.bar-more')?.closest('.dropdown')?.classList.toggle('bar-more-owner', !owner);
     showArchiveState();
 }
 
@@ -956,6 +973,8 @@ async function exportFCPXML() {
         URL.revokeObjectURL(url);
 
         showFlashMessage('Final Cut Pro file downloaded. Unzip it and import the .fcpxml file.', 'success');
+        // The export ticks its step: the stage bar moves on to editing
+        if (typeof refreshStageBar === 'function') refreshStageBar();
     } catch (error) {
         console.error('Failed to export FCPXML:', error);
         showFlashMessage(`Couldn't export: ${error.message}. Try again.`, 'danger');

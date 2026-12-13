@@ -1,0 +1,124 @@
+const { test, describe } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadPage } = require('./helpers');
+
+// The default steps, as the steps API lists them for a person (no agent has run)
+function defaultSteps(done = []) {
+    return [
+        ['finish_script', 'Finish the script', 'script', 'project'],
+        ['check_shots', 'Check the shots and timing', 'storyboard', 'project'],
+        ['read_through', 'Read through on the teleprompter', 'rehearse', 'teleprompter'],
+        ['film', 'Film every shot', 'shoot', 'shoot'],
+        ['export_fcpxml', 'Send the timeline to Final Cut Pro', 'edit', 'project'],
+        ['edit', 'Edit the video', 'edit', 'companion'],
+        ['upload', 'Upload to YouTube', 'publish', 'videos'],
+        ['review_results', 'Review how the video did', 'learn', 'videos'],
+    ].map(([key, name, stage, page], index) => ({
+        id: index + 1, key, name, stage, page, kind: 'human', status: done.includes(key) ? 'done' : 'todo',
+    }));
+}
+
+const PAGES = { 'shoot.html': 'shoot', 'cuts.html': 'cuts' };
+
+async function loadBar({ template = 'shoot.html', done = [], shots = [0, 6], steps = null, refuse = false } = {}) {
+    const window = await loadPage({
+        template,
+        context: { storyboard_id: 7, stage_page: PAGES[template] },
+        url: 'http://localhost/storyboards/7/shoot',
+        scripts: ['app.js', 'stage_bar.js'],
+        setup: (w) => w.localStorage.setItem('auth_token', 'test-token'),
+    });
+    const list = steps || defaultSteps(done);
+    window.apiRequest = async (endpoint) => {
+        if (refuse) throw new Error('Not found');
+        assert.equal(endpoint, '/api/storyboards/7/steps');
+        return {
+            steps: list, done: list.filter(s => s.status === 'done').length, total: list.length,
+            agent_steps_hidden: 0, shots_filmed: shots[0], shots_total: shots[1],
+        };
+    };
+    await window.refreshStageBar();
+    return { window, doc: window.document };
+}
+
+const stage = (doc, key) => doc.querySelector(`.stage-bar a[data-stage="${key}"]`);
+
+describe('stage bar (issue 331)', () => {
+    test('lists the stages in order, each a link to its page', async () => {
+        const { doc } = await loadBar();
+        const links = [...doc.querySelectorAll('.stage-bar-stage a')];
+        assert.deepEqual(links.map(a => a.dataset.stage), ['script', 'storyboard', 'rehearse', 'shoot', 'edit', 'publish', 'learn']);
+        assert.equal(stage(doc, 'script').getAttribute('href'), '/storyboards/7#script');
+        assert.equal(stage(doc, 'rehearse').getAttribute('href'), '/storyboards/7/teleprompter');
+        assert.equal(stage(doc, 'shoot').getAttribute('href'), '/storyboards/7/shoot');
+        assert.equal(stage(doc, 'edit').getAttribute('href'), '/storyboards/7/companion');
+        assert.equal(stage(doc, 'publish').getAttribute('href'), '/storyboards/7#videos');
+        assert.equal(stage(doc, 'learn').getAttribute('href'), '/storyboards/7#stats');
+        assert.equal(doc.getElementById('stage-bar').hidden, false);
+        assert.equal(doc.getElementById('stage-bar-map').getAttribute('href'), '/storyboards/7/workflow');
+    });
+
+    test('marks finished stages and the current one, and names the next step', async () => {
+        const { doc } = await loadBar({ done: ['finish_script', 'check_shots'] });
+        assert.ok(stage(doc, 'script').classList.contains('done'));
+        assert.match(stage(doc, 'script').textContent, /Script, done/);
+        assert.ok(stage(doc, 'storyboard').classList.contains('done'));
+        assert.equal(stage(doc, 'rehearse').getAttribute('aria-current'), 'step');
+        assert.equal(stage(doc, 'shoot').getAttribute('aria-current'), null);
+        const next = doc.getElementById('stage-bar-next');
+        assert.equal(next.textContent, 'Next: Read it through');
+        assert.equal(next.getAttribute('href'), '/storyboards/7/teleprompter');
+        assert.ok(next.classList.contains('btn-primary'));
+        assert.equal(doc.getElementById('stage-bar-map').textContent, '2 of 8 steps');
+    });
+
+    test('the page you are on is marked', async () => {
+        const { doc } = await loadBar();
+        assert.ok(stage(doc, 'shoot').classList.contains('here'));
+        assert.ok(!stage(doc, 'script').classList.contains('here'));
+    });
+
+    test('counts the shots still to film', async () => {
+        const { doc } = await loadBar({ done: ['finish_script', 'check_shots', 'read_through'], shots: [1, 6] });
+        assert.equal(doc.getElementById('stage-bar-next').textContent, 'Next: Film 5 shots');
+        assert.equal(stage(doc, 'shoot').querySelector('.stage-bar-count').textContent, '1 of 6');
+    });
+
+    test('moves on as steps tick, the automatic ones included', async () => {
+        const later = ['finish_script', 'check_shots', 'read_through', 'film'];
+        let { doc } = await loadBar({ done: later });
+        assert.equal(doc.getElementById('stage-bar-next').textContent, 'Next: Send to Final Cut Pro');
+        assert.equal(doc.getElementById('stage-bar-next').getAttribute('href'), '/storyboards/7#export-fcpxml');
+        assert.equal(stage(doc, 'shoot').querySelector('.stage-bar-count'), null);
+        ({ doc } = await loadBar({ done: [...later, 'export_fcpxml', 'edit'] }));
+        assert.equal(doc.getElementById('stage-bar-next').textContent, 'Next: Link the published video');
+        assert.equal(doc.getElementById('stage-bar-next').getAttribute('href'), '/storyboards/7#videos');
+        ({ doc } = await loadBar({ done: defaultSteps().map(s => s.key) }));
+        assert.equal(doc.getElementById('stage-bar-next').hidden, true);
+        assert.ok(stage(doc, 'learn').classList.contains('done'));
+    });
+
+    test('skips agent steps and names a step of your own', async () => {
+        const steps = [
+            { id: 1, key: 'titles', name: 'Suggest titles', stage: 'publish', kind: 'agent', status: 'todo' },
+            { id: 2, key: 'thumbnail_test', name: 'Test two thumbnails', stage: 'learn', kind: 'human', status: 'todo' },
+        ];
+        const { doc } = await loadBar({ steps });
+        assert.equal(doc.getElementById('stage-bar-next').textContent, 'Next: Test two thumbnails');
+        assert.equal(doc.getElementById('stage-bar-next').getAttribute('href'), '/storyboards/7#stats');
+        assert.equal(stage(doc, 'learn').getAttribute('aria-current'), 'step');
+        assert.ok(stage(doc, 'script').classList.contains('done'));
+    });
+
+    test('a page with its own primary button gets a light next button', async () => {
+        const { doc } = await loadBar({ template: 'cuts.html' });
+        const next = doc.getElementById('stage-bar-next');
+        assert.ok(next.classList.contains('btn-light'));
+        assert.ok(!next.classList.contains('btn-primary'));
+    });
+
+    test('stays hidden when the steps can not be read', async () => {
+        const { doc } = await loadBar({ refuse: true });
+        assert.equal(doc.getElementById('stage-bar').hidden, true);
+    });
+});
