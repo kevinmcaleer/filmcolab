@@ -200,7 +200,9 @@ describe('the time rail', () => {
         assert.deepEqual(parts().map(p => p.style.flexGrow), ['10', '5', '15']);
         assert.deepEqual(parts().map(p => p.querySelector('.time-rail-name').textContent), ['Hook <i>', 'Outro', 'Untitled']);
         assert.deepEqual(parts().map(p => p.querySelector('.time-rail-time').textContent), ['0:10', '0:05', '0:15']);
-        assert.deepEqual(parts().map(p => p.getAttribute('aria-label')), ['Hook <i>, 0:10', 'Outro, 0:05', 'Untitled, 0:15']);
+        // Named by its own text, so the spoken name holds what is on show
+        assert.deepEqual(parts().map(p => p.getAttribute('aria-label')), [null, null, null]);
+        assert.deepEqual(parts().map(p => p.textContent), ['Hook <i> 0:10', 'Outro 0:05', 'Untitled 0:15']);
         assert.ok(parts()[0].classList.contains('scene-colour-1'));
         assert.ok(parts()[1].classList.contains('scene-colour-2'));
         // Names are text, never markup

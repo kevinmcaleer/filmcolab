@@ -2410,7 +2410,7 @@ function renderTimeRail() {
     parts.innerHTML = scenes.map((scene, index) => {
         const title = escapeHtml(scene.title || 'Untitled');
         const time = formatTimecode(getSceneDuration(scene));
-        return `<button type="button" class="time-rail-part ${sceneColourClass(index)}" data-scene-id="${scene.id}" tabindex="${index === 0 ? 0 : -1}" title="${title} (${time})" aria-label="${title}, ${time}"><span class="time-rail-name">${title}</span><span class="time-rail-time">${time}</span></button>`;
+        return `<button type="button" class="time-rail-part ${sceneColourClass(index)}" data-scene-id="${scene.id}" tabindex="${index === 0 ? 0 : -1}" title="${title} (${time})"><span class="time-rail-name">${title}</span> <span class="time-rail-time">${time}</span></button>`;
     }).join('') + '<span class="time-rail-playhead" id="time-rail-playhead" aria-hidden="true"></span>';
     // As wide as its share of the time
     parts.querySelectorAll('.time-rail-part').forEach((part, index) => {
