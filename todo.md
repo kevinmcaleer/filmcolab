@@ -224,3 +224,4 @@
 
 ## Epic #510: Loose ends from 2025
 - [x] #22 Shot colours: eight pastels from the card menu or Edit shot
+- [x] #27 Notes tab kept in the script as `// Notes` lines
