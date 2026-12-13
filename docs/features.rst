@@ -423,6 +423,13 @@ the grip up for the full cards. The filmstrip redraws as you type. It replaced
 the timeline band and its zoom buttons. A phone has no room for the row and
 folds the storyboard to its bar.
 
+A thin timeline runs under the script: one coloured line for each section, as
+long as its share of the video, with a red tick where you are. Point at it and
+it grows to show each section's name and time and the total length; move away
+and it shrinks again. Press a section to jump to it. On a phone or tablet, tap
+the line to open it, tap a section to jump, or tap anywhere else to close it.
+With the keyboard, Tab to it and use the arrow keys.
+
 Script Rendering
 ~~~~~~~~~~~~~~~~
 

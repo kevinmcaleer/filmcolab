@@ -1820,6 +1820,192 @@
     }
 }
 
+/* Time rail: the timeline at rest. 6px under the script, each section as wide
+   as its share of the time, with a tick at the playhead. The track is laid
+   over the rail's top edge so that growing it moves nothing else. */
+.time-rail {
+    flex: none;
+    position: relative;
+    height: 6px;
+    background: var(--fc-color-bar);
+}
+
+.time-rail-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    align-items: stretch;
+    gap: var(--fc-space-4);
+    height: 6px;
+    padding: 0 var(--fc-space-4);
+    background: var(--fc-color-bar);
+    overflow: hidden;
+    transition: height 0.14s ease, padding 0.14s ease;
+}
+
+.time-rail-parts {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+    display: flex;
+    gap: 2px;
+}
+
+.time-rail-part {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+    padding: 0;
+    border: 0;
+    border-left: 0 solid var(--scene);
+    border-radius: var(--fc-radius-pill);
+    background: var(--scene);
+    color: transparent;
+    font-size: var(--fc-type-micro-size);
+    white-space: nowrap;
+    overflow: hidden;
+    container-type: inline-size;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+/* A short section keeps its name and drops its time: the tooltip and the
+   screen reader label still carry both */
+@container (max-width: 88px) {
+    .time-rail-time {
+        display: none;
+    }
+}
+
+.time-rail-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: var(--fc-type-micro-strong-weight);
+}
+
+.time-rail-time {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.time-rail-total {
+    display: none;
+    align-self: center;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+    font-variant-numeric: tabular-nums;
+}
+
+.time-rail-playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    margin-left: -1px;
+    border-radius: var(--fc-radius-pill);
+    background: var(--fc-color-playhead);
+    pointer-events: none;
+    transition: left 0.25s linear;
+}
+
+/* Grown: a band with each section's name and time, and the total. It opens
+   for the keyboard's focus and for .is-open, which a tap sets on a touch
+   screen (storyboard_detail.js); a mouse opens it by pointing, below. */
+.time-rail:focus-within .time-rail-track,
+.time-rail.is-open .time-rail-track {
+    height: 30px;
+    padding: var(--fc-space-1) var(--fc-space-4);
+    border-top: 1px solid var(--fc-color-line);
+}
+
+.time-rail:focus-within .time-rail-part,
+.time-rail.is-open .time-rail-part {
+    padding: 0 var(--fc-space-3);
+    border-left-width: 3px;
+    border-radius: var(--fc-radius-sm);
+    background: color-mix(in srgb, var(--scene) 16%, var(--fc-color-bar));
+    color: var(--fc-color-ink);
+}
+
+.time-rail:focus-within .time-rail-time,
+.time-rail.is-open .time-rail-time {
+    color: var(--fc-color-muted);
+}
+
+.time-rail:focus-within .time-rail-total,
+.time-rail.is-open .time-rail-total {
+    display: inline;
+}
+
+.time-rail-part:focus-visible {
+    outline: 2px solid var(--fc-color-accent);
+    outline-offset: -2px;
+}
+
+/* Pointing opens it after a beat, so a mouse passing over on its way to the
+   tabs does not set it off */
+@media (hover: hover) {
+    .time-rail:hover .time-rail-track {
+        height: 30px;
+        padding: var(--fc-space-1) var(--fc-space-4);
+        border-top: 1px solid var(--fc-color-line);
+        transition-delay: 0.12s;
+    }
+
+    .time-rail:hover .time-rail-part {
+        padding: 0 var(--fc-space-3);
+        border-left-width: 3px;
+        border-radius: var(--fc-radius-sm);
+        background: color-mix(in srgb, var(--scene) 16%, var(--fc-color-bar));
+        color: var(--fc-color-ink);
+        cursor: pointer;
+        transition-delay: 0.12s;
+    }
+
+    .time-rail:hover .time-rail-part:hover {
+        background: color-mix(in srgb, var(--scene) 30%, var(--fc-color-bar));
+    }
+
+    .time-rail:hover .time-rail-time {
+        color: var(--fc-color-muted);
+    }
+
+    .time-rail:hover .time-rail-total {
+        display: inline;
+    }
+}
+
+/* A finger needs more than 6px to land on: the rail's target reaches a little
+   way up into the line above it */
+@media (hover: none) {
+    .time-rail::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: -8px;
+        bottom: 0;
+        z-index: 3;
+    }
+
+    .time-rail.is-open::before {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .time-rail-track,
+    .time-rail-part,
+    .time-rail-playhead {
+        transition: none;
+    }
+}
+
 /* Filmstrip: the folded storyboard, one row of the shots' pictures in script
    order, grouped by section (issue 372). It sits where the sheet's body would. */
 .filmstrip {
