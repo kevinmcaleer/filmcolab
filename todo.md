@@ -238,10 +238,9 @@
 - [x] #439 YouTube chapters from the final cut (publish pack #172 not built yet)
 - [x] #443 Frame grab for a shot card or the thumbnail (thumbnail ideas #171 not built: frame downloads instead)
 - [x] #440 Transcribe a cut (faster-whisper on the server; guest access not built)
-- [ ] #441, #442
+- [x] #441 Compare the script with what was said (text matching; optional AI tidy-up not built)
+- [ ] #442
 
-
-- [ ] #434, #435, #438, #439, #440, #441, #442, #443
 ## Epic #464: Run a video from idea to distribution in FilmColab
 - [x] #454 Project documents: brief, research, outline and the rest as notes on the project
 - [x] #455 Creative direction and a decision log on each project

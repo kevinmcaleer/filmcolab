@@ -173,3 +173,116 @@
     flex: 1;
     min-width: 0;
 }
+
+/* The script against what was said (issue #441) */
+.script-match-summary {
+    font-weight: 600;
+    margin-bottom: var(--fc-space-4);
+}
+
+.script-match-section + .script-match-section {
+    border-top: 1px solid var(--fc-color-line);
+    margin-top: var(--fc-space-5);
+    padding-top: var(--fc-space-5);
+}
+
+.script-match-heading {
+    font-size: var(--fc-type-panel-title-size);
+    font-weight: 600;
+    margin-bottom: var(--fc-space-2);
+}
+
+.script-match-hint {
+    color: var(--fc-color-muted);
+}
+
+.script-match-lines,
+.script-match-choices {
+    list-style: none;
+    margin: var(--fc-space-3) 0;
+    padding: 0;
+}
+
+.script-match-line {
+    display: grid;
+    grid-template-columns: 8.5rem 1fr auto;
+    gap: var(--fc-space-3);
+    align-items: baseline;
+    padding: var(--fc-space-2) 0;
+    border-bottom: 1px solid var(--fc-color-line);
+}
+
+.script-match-line p {
+    margin: 0;
+}
+
+.script-match-status {
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
+}
+
+.script-match-line.is-changed .script-match-status,
+.script-match-line.is-moved .script-match-status {
+    color: var(--fc-color-warn-ink);
+}
+
+.script-match-line.is-dropped .script-match-status {
+    color: var(--fc-color-danger);
+}
+
+.script-match-line.is-added .script-match-status {
+    color: var(--fc-color-ok);
+}
+
+.script-match-line.is-dropped .script-match-written {
+    text-decoration: line-through;
+    color: var(--fc-color-muted);
+}
+
+.script-match-said {
+    color: var(--fc-color-muted);
+}
+
+.script-match-said::before {
+    content: "Said: ";
+    font-weight: 600;
+}
+
+.script-match-time {
+    padding: 0;
+    font-family: var(--fc-font-mono);
+}
+
+.script-match-choices .form-check {
+    margin-bottom: var(--fc-space-2);
+}
+
+.script-match-kind {
+    font-weight: 600;
+    margin-right: var(--fc-space-2);
+}
+
+.script-match-choices del {
+    color: var(--fc-color-danger);
+}
+
+.script-match-choices ins {
+    color: var(--fc-color-ok);
+    text-decoration: none;
+}
+
+.script-match-flag {
+    margin-left: var(--fc-space-2);
+    color: var(--fc-color-warn-ink);
+    font-size: var(--fc-type-small-size);
+}
+
+@media (max-width: 575.98px) {
+    .script-match-line {
+        grid-template-columns: 1fr auto;
+    }
+
+    .script-match-status {
+        grid-column: 1 / -1;
+    }
+}

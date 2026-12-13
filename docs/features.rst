@@ -1100,6 +1100,18 @@ place a phrase is said (Enter steps through them). **SRT** and **VTT**
 download captions with the real timings. Clients on a review link never see
 the transcript.
 
+**Script and what was said.** Once a cut has a transcript, **Compare with the
+script** in the Transcript tab lines the script's spoken lines up with what
+was said (issue #441). It is plain text matching, with no AI. Each line is
+marked said as written, said differently (with what was said), dropped or
+moved, and lines added on the day are listed after the line they follow.
+Click a time to play from there. Owners and editors get two suggestions,
+and nothing changes until they say so: **Place chosen chapters** starts each
+ticked scene where it was first said, and **Update the script** makes the
+ticked changes as one new version of the script, keeping the old one in its
+history. If the script changed since the comparison was made, both are
+refused; compare again.
+
 **The script beside the cut.** On a cut's page, **Script** beside **Notes**
 shows the project's scenes with each shot's storyboard picture and its lines
 (issue #434). As the cut plays, the scene under the playhead is highlighted

@@ -125,7 +125,15 @@ async function initCutReview() {
     });
     const transcriptPane = document.getElementById('cut-transcript');
     if (transcriptPane && typeof createCutTranscript === 'function') {
-        createCutTranscript(transcriptPane, cutReviewPlayer, cutTranscriptApi(cut.id), { canEdit, cutTitle: cut.title })
+        const matchDialog = document.getElementById('script-match-dialog');
+        const scriptMatch = matchDialog && typeof createScriptMatch === 'function'
+            ? createScriptMatch(matchDialog, cutReviewPlayer, scriptMatchApi(cut.id), {
+                onChapters: () => cutReviewChapters.load().catch(() => {}),
+            })
+            : null;
+        createCutTranscript(transcriptPane, cutReviewPlayer, cutTranscriptApi(cut.id), {
+            canEdit, cutTitle: cut.title, onCompare: scriptMatch ? () => scriptMatch.open() : null,
+        })
             .load().catch((error) => showFlashMessage(`Couldn't load the transcript. ${error.message}`, 'danger'));
     }
     await Promise.all([
