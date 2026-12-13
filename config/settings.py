@@ -2,6 +2,7 @@
 Application settings and configuration.
 All configuration is loaded from environment variables.
 """
+import logging
 import os
 from typing import List
 from dotenv import load_dotenv
@@ -22,10 +23,9 @@ class Settings:
     SECRET_KEY: str = os.getenv("SECRET_KEY", "")
     
     # Database
-    DATABASE_URL: str = os.getenv(
-        "DATABASE_URL",
-        "postgresql://markdownfilm_user:password@192.168.2.3:5433/markdownfilm"
-    )
+    # No default: a forgotten setting should stop the app, not point it at a
+    # database on someone's network with a guessable password (#62)
+    DATABASE_URL: str = os.getenv("DATABASE_URL", "")
     
     # CORS
     ALLOWED_ORIGINS: List[str] = os.getenv(
@@ -75,6 +75,10 @@ class Settings:
     CUT_WORK_DIR: str = os.getenv("CUT_WORK_DIR", "")
     FFMPEG_PATH: str = os.getenv("FFMPEG_PATH", "ffmpeg")
     FFPROBE_PATH: str = os.getenv("FFPROBE_PATH", "ffprobe")
+    # Transcribing cuts (issue #440): "faster-whisper" on this server, or "off"
+    TRANSCRIBE_ENGINE: str = os.getenv("TRANSCRIBE_ENGINE", "faster-whisper")
+    # Whisper model size: tiny, base, small, medium or large-v3 (bigger is slower and better)
+    TRANSCRIBE_MODEL: str = os.getenv("TRANSCRIBE_MODEL", "base")
     # How long a media URL handed to a browser stays usable
     MEDIA_URL_HOURS: int = int(os.getenv("MEDIA_URL_HOURS", "6"))
     # "local" (the uploads volume) or "s3" (S3, Cloudflare R2 or MinIO)
@@ -87,7 +91,6 @@ class Settings:
     
     # Logging
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
-    LOG_FILE: str = os.getenv("LOG_FILE", "logs/markdownfilm.log")
 
     # Email
     MAIL_USERNAME: str = os.getenv("MAIL_USERNAME", "")
@@ -95,7 +98,7 @@ class Settings:
     MAIL_FROM: str = os.getenv("MAIL_FROM", "no-reply@markdownfilm.kevs.wtf")
     MAIL_PORT: int = int(os.getenv("MAIL_PORT", "587"))
     MAIL_SERVER: str = os.getenv("MAIL_SERVER", "smtp.office365.com")
-    MAIL_FROM_NAME: str = os.getenv("MAIL_FROM_NAME", "MarkdownFilm")
+    MAIL_FROM_NAME: str = os.getenv("MAIL_FROM_NAME", "FilmColab")
     MAIL_STARTTLS: bool = os.getenv("MAIL_STARTTLS", "True").lower() == "true"
     MAIL_SSL_TLS: bool = os.getenv("MAIL_SSL_TLS", "False").lower() == "true"
 
@@ -122,6 +125,16 @@ class Settings:
             raise RuntimeError(
                 "JWT_SECRET_KEY is not set. Set it to a long random value, e.g. "
                 "`python -c \"import secrets; print(secrets.token_urlsafe(48))\"`."
+            )
+        if not self.DATABASE_URL:
+            raise RuntimeError(
+                "DATABASE_URL is not set. Put it in .env, for example "
+                "DATABASE_URL=postgresql://user:password@host:5432/markdownfilm, "
+                "or DATABASE_URL=sqlite:///./filmcolab.db to try FilmColab locally."
+            )
+        if not self.DEBUG and any("localhost" in origin for origin in self.ALLOWED_ORIGINS):
+            logging.getLogger(__name__).warning(
+                "ALLOWED_ORIGINS includes localhost while DEBUG is off; set it to the site's own address."
             )
 
 

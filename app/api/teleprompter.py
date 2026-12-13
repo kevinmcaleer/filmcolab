@@ -16,11 +16,15 @@ from app.models import get_db, User, Storyboard, TeleprompterPairing
 from app.api.dependencies import get_current_user
 from app.api.storyboards import get_user_storyboard, get_storyboard_role
 from app.services.auth import create_display_token
+from app.services.rate_limit import rate_limited
 from config.settings import settings
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["teleprompter"])
+
+# Guessing pairing codes (#62)
+pair_rate = rate_limited("teleprompter-pair", limit=10)
 
 
 class PairingResponse(BaseModel):
@@ -131,7 +135,7 @@ def _replace_pairing_code(db: Session, storyboard_id: int, user_id: int) -> Tele
     return pairing
 
 
-@router.post("/teleprompter/pair", response_model=DisplayTokenResponse)
+@router.post("/teleprompter/pair", response_model=DisplayTokenResponse, dependencies=[Depends(pair_rate)])
 async def pair_display(request: PairRequest, db: Session = Depends(get_db)):
     """
     Exchange a pairing code for a display token. Each code works once.

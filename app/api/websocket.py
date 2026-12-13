@@ -1,6 +1,7 @@
 """
 WebSocket endpoint for real-time storyboard collaboration.
 """
+import json
 import logging
 from typing import Optional, Tuple
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect, Query
@@ -9,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.models import Cut, SessionLocal, User, Storyboard
 from app.services.auth import decode_access_token, is_scoped_token, token_can_read_teleprompter, token_version_matches
 from app.services.api_tokens import is_api_token, user_for_api_token
-from app.services.websocket_manager import manager, teleprompter_manager
+from app.services.websocket_manager import manager, teleprompter_manager, valid_control
 from app.api.storyboards import get_storyboard_role
 from app.api.review_links import open_link, reviewer_from_cookie
 from app.services.notes_live import notes_rooms
@@ -17,6 +18,21 @@ from app.services.notes_live import notes_rooms
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["websocket"])
+
+
+async def receive_message(websocket: WebSocket) -> Optional[dict]:
+    """
+    The next JSON object from a client, or None for anything else (bad JSON,
+    a list, a number), which the caller skips rather than dropping the socket.
+    WebSocketDisconnect passes through.
+    """
+    text = await websocket.receive_text()
+    try:
+        message = json.loads(text)
+    except ValueError:
+        logger.debug("Ignored a WebSocket message that is not JSON")
+        return None
+    return message if isinstance(message, dict) else None
 
 
 def get_user_from_payload(payload: Optional[dict], db: Session) -> Optional[User]:
@@ -129,8 +145,9 @@ async def websocket_endpoint(
 
     try:
         while True:
-            # Keep connection alive and handle any client messages
-            data = await websocket.receive_json()
+            data = await receive_message(websocket)
+            if data is None:
+                continue
 
             # Handle ping/pong for connection health
             if data.get("type") == "ping":
@@ -140,19 +157,12 @@ async def websocket_endpoint(
                 await seek_teleprompter(storyboard_id, data, websocket)
 
     except WebSocketDisconnect:
-        manager.disconnect(websocket, storyboard_id, user_id)
-        # Notify others that user left
-        await manager.broadcast(
-            storyboard_id,
-            {
-                "type": "user_left",
-                "user_id": user_id,
-                "active_users": manager.get_active_user_count(storyboard_id)
-            }
-        )
+        pass
     except Exception as e:
-        logger.error(f"WebSocket error: {e}")
-        manager.disconnect(websocket, storyboard_id, user_id)
+        logger.error("WebSocket error on storyboard %s: %s", storyboard_id, e)
+    finally:
+        # Every way out tells the others, so their "N here" counts stay right
+        await manager.leave(websocket, storyboard_id, user_id)
 
 
 @router.websocket("/ws/teleprompter/{storyboard_id}")
@@ -215,12 +225,17 @@ async def teleprompter_websocket(
 
     try:
         while True:
-            data = await websocket.receive_json()
+            data = await receive_message(websocket)
+            if data is None:
+                continue
 
             if data.get("type") == "ping":
                 await websocket.send_json({"type": "pong"})
 
             elif data.get("type") == "control":
+                if not valid_control(data.get("control"), data.get("value")):
+                    logger.debug("Dropped teleprompter control %r", data.get("control"))
+                    continue
                 # Broadcast control change to all other clients
                 await teleprompter_manager.broadcast_control(
                     storyboard_id,
@@ -243,12 +258,12 @@ async def teleprompter_websocket(
                     await manager.broadcast(storyboard_id, {"type": "teleprompter_cue", "cue": cue})
 
     except WebSocketDisconnect:
+        pass
+    except Exception as e:
+        logger.error("Teleprompter WebSocket error on storyboard %s: %s", storyboard_id, e)
+    finally:
         teleprompter_manager.disconnect(websocket, storyboard_id, user_id)
         await teleprompter_manager.broadcast_connection_count(storyboard_id)
-        await clear_cue_if_closed(storyboard_id)
-    except Exception as e:
-        logger.error(f"Teleprompter WebSocket error: {e}")
-        teleprompter_manager.disconnect(websocket, storyboard_id, user_id)
         await clear_cue_if_closed(storyboard_id)
 
 

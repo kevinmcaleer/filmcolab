@@ -20,6 +20,7 @@ from app.api.dependencies import get_current_user
 from app.services.av_script import render_av_pdf
 from app.services.script_renderer import render_script_pdf
 from config.settings import settings
+from app.services.access import get_user_storyboard
 
 logger = logging.getLogger(__name__)
 
@@ -132,7 +133,6 @@ async def render_storyboard_script(
     comments are left out the way the renderer leaves them out of any script.
     `layout=av` gives the two-column view, timed at the owner's reading speed.
     """
-    from app.api.storyboards import get_user_storyboard
     from app.services.script_sync import storyboard_markdown
 
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
@@ -179,7 +179,6 @@ async def get_storyboard_markdown(
     db: Session = Depends(get_db)
 ):
     """The storyboard's script in md2script markdown, built from its cards."""
-    from app.api.storyboards import get_user_storyboard
     from app.services.script_sync import storyboard_markdown
 
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
@@ -197,7 +196,6 @@ async def put_storyboard_markdown(
     Replace the storyboard's script: the markdown is parsed into scene and shot
     cards exactly as the editor does, and open editors update live.
     """
-    from app.api.storyboards import get_user_storyboard
     from app.services.script_sync import write_script
 
     await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
@@ -242,7 +240,6 @@ async def list_script_versions(
     db: Session = Depends(get_db)
 ):
     """Earlier versions of the script, newest first (#300)."""
-    from app.api.storyboards import get_user_storyboard
 
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
     return [version_summary(v) for v in storyboard.script_versions]
@@ -256,7 +253,6 @@ async def get_script_version(
     db: Session = Depends(get_db)
 ):
     """One earlier version of the script, in full."""
-    from app.api.storyboards import get_user_storyboard
 
     await get_user_storyboard(storyboard_id, current_user, db)
     version = get_version(db, storyboard_id, version_id)
@@ -271,7 +267,6 @@ async def restore_script_version(
     db: Session = Depends(get_db)
 ):
     """Put an earlier version back. The script it replaces is kept as a version too."""
-    from app.api.storyboards import get_user_storyboard
     from app.services.script_sync import write_script
 
     await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)

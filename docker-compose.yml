@@ -32,7 +32,6 @@ services:
       MAX_UPLOAD_SIZE: ${MAX_UPLOAD_SIZE:-10485760}
       UPLOAD_DIR: /app/uploads
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      LOG_FILE: /app/logs/filmcolab.log
       MAIL_USERNAME: ${MAIL_USERNAME:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-no-reply@markdownfilm.com}
@@ -48,7 +47,6 @@ services:
       UVICORN_WORKERS: ${UVICORN_WORKERS:-1}
     volumes:
       - uploads_data:/app/uploads
-      - logs_data:/app/logs
 
   cloudflared:
     image: cloudflare/cloudflared:latest
@@ -76,4 +74,3 @@ services:
 
 volumes:
   uploads_data:
-  logs_data:

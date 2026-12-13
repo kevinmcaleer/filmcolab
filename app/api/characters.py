@@ -13,6 +13,7 @@ from app.models import CardCast
 from app.services.character_sync import character_keys
 from app.services.script_characters import character_key
 from app.api.dependencies import get_current_user
+from app.services.access import get_user_storyboard
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +27,6 @@ async def get_storyboard_with_access(
     require_editor: bool = False
 ) -> Storyboard:
     """Get storyboard if user has access (edit access if require_editor)."""
-    from app.api.storyboards import get_user_storyboard
     return await get_user_storyboard(storyboard_id, user, db, require_editor=require_editor)
 
 
