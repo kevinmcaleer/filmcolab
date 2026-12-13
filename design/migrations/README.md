@@ -143,11 +143,18 @@ alembic history
 
 ### f8c4d6e0b2a3 - Script Versions
 - **Date**: 2026-12-11
-- **Revision ID**: f8c4d6e0b2a3 (revises d9e3b5f2a8c1)
+- **Revision ID**: f8c4d6e0b2a3 (revises e4a7c1d9b3f6, the channel learnings migration, which also follows d9e3b5f2a8c1)
 - **Description**: Earlier versions of a project's script you can restore (epic #303, issue #300).
 - **Changes**:
   - Created `script_versions` (storyboard_id, markdown, user_id, created_at); rows cascade-delete with their storyboard, and `user_id` is set NULL if the user is deleted
   - Added nullable `storyboards.script_saved_by` (FK users, SET NULL) and `storyboards.script_saved_at`: who saved the current script and when, so the next save can tell whether to keep it as a version
+
+### b6e2d8f4a1c3 - User reading speed
+- **Date**: 2026-12-13
+- **Revision ID**: b6e2d8f4a1c3 (revises f8c4d6e0b2a3)
+- **Description**: A person's own words a minute for script timings (epic #336, issue #326).
+- **Changes**:
+  - Added nullable `users.words_per_minute` (integer, 60–300 through the API); NULL means 150. A project's timings use its owner's value.
 
 ## Notes
 

@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
 from app.services.script_parser import (
-    DURATION_COMMENT, NOTE_COMMENT, EditorCard, card_body, card_heading, parse_editor_cards,
+    DEFAULT_WORDS_PER_MINUTE, DURATION_COMMENT, NOTE_COMMENT, EditorCard, card_body, card_heading, parse_editor_cards,
 )
 
 TITLE_LIMIT = 255
@@ -54,7 +54,7 @@ def is_heading(line: str) -> bool:
     return stripped.startswith("###") or (stripped.startswith("!") and len(stripped) > 1)
 
 
-def split_script(markdown: str) -> Tuple[str, List[ScriptBlock]]:
+def split_script(markdown: str, words_per_minute: int = DEFAULT_WORDS_PER_MINUTE) -> Tuple[str, List[ScriptBlock]]:
     """The text before the first heading, and a block for each card."""
     preamble: List[str] = []
     blocks: List[ScriptBlock] = []
@@ -70,7 +70,7 @@ def split_script(markdown: str) -> Tuple[str, List[ScriptBlock]]:
     # with the text before it
     kept: List[ScriptBlock] = []
     for block in blocks:
-        parsed = parse_editor_cards(block.text)
+        parsed = parse_editor_cards(block.text, words_per_minute)
         if parsed:
             block.card = parsed[0]
             kept.append(block)
@@ -129,13 +129,14 @@ def flat_cards(scenes: List[dict]) -> List[dict]:
     return flat
 
 
-def merge_cards_into_script(markdown: str, scenes: List[dict]) -> str:
+def merge_cards_into_script(markdown: str, scenes: List[dict],
+                            words_per_minute: int = DEFAULT_WORDS_PER_MINUTE) -> str:
     """
     The stored script updated to match the cards: unchanged cards keep their
     text, changed cards are rewritten with their comments, new ones are added
     where they now sit and deleted ones are taken out.
     """
-    preamble, blocks = split_script(markdown)
+    preamble, blocks = split_script(markdown, words_per_minute)
     cards = flat_cards(scenes)
     old = [parsed_signature(b.card) for b in blocks]
     new = [stored_signature(c) for c in cards]

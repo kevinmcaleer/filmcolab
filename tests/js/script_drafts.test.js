@@ -73,6 +73,9 @@ describe('script drafts', () => {
         assert.equal(window.readScriptDraft(7).text, editor.value);
         assert.equal(window.document.getElementById('status-bar-text').textContent.trim(),
             "Couldn't save the script. Your text is kept on this device.");
+        // Issue #326: the line says so, and the save is tried again
+        assert.equal(window.document.getElementById('script-save-state').textContent, 'Not saved, retrying');
+        window.close(); // stops the retry timer
     });
 
     test('a script with no scenes left is not sent over one that has cards', async () => {
