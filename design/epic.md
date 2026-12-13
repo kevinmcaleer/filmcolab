@@ -2985,6 +2985,27 @@ Ideas that are not projects yet, in place of the vault's `Ideas/` notes.
   link hides under 576px (reach Ideas from the box) and on the project page.
 - **MCP**: `list_ideas`, `add_idea`, `update_idea`, `start_project_from_idea`.
 
+## Publish pack (issue #458, epic #464)
+
+- **The pack** (`app/services/publish_pack.py`): blog post, YouTube
+  description, social posts and newsletter, in that order because each links
+  to the one before. They are project documents; the pack page
+  (`/storyboards/{id}/documents#publish`, `publish_pack.js`) shows each one's
+  state with Open or Write it.
+- **Required mentions**: `publish_requirements` rows (words or a link, the
+  kinds it must appear in, a note). Each is checked in each place as met,
+  missing or not written yet; matching ignores case, spacing, `https://`,
+  `www.` and a trailing slash. A miss in a written document counts:
+  `requirements_missing` on the steps list puts "2 missing" beside Publish.
+  Agents get them as `required_mentions` in `/direction/context`. When the
+  client brief (#421) lands, its required mentions should write these rows.
+- **Jekyll draft**: `GET /storyboards/{id}/blog-post.md` keeps the post's own
+  front matter and adds what it lacks: title (locked working title, else the
+  post's heading, else the project title), date (target publish date, else
+  today), tags, cover (the main video's YouTube thumbnail), `youtube`, and
+  `published: false`. File name `YYYY-MM-DD-slug.md`.
+- **MCP**: `get_publish_pack`, `add_required_mention`.
+
 ## Script checks (issue #457, epic #464)
 
 - **Storage**: `script_findings` (review notes and fact checks: quote, finding,

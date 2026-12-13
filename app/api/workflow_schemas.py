@@ -101,3 +101,4 @@ class StepListResponse(BaseModel):
     shots_filmed: int = 0  # of those, filmed or edited
     findings_open: int = 0  # review notes and fact checks still to deal with (issue #457)
     publish_held: bool = False  # the impact score says revise and nobody has let it through
+    requirements_missing: int = 0  # required mentions missing from a written pack document (issue #458)

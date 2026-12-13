@@ -73,6 +73,7 @@ function nextStepHref(bar, step) {
 function stageCount(stage, list) {
     if (stage === 'script' && list.findings_open) return `${list.findings_open} to check`;
     if (stage === 'publish' && list.publish_held) return 'Held';
+    if (stage === 'publish' && list.requirements_missing) return `${list.requirements_missing} missing`;
     if (stage !== 'shoot' || !list.shots_total) return '';
     return `${list.shots_filmed} of ${list.shots_total}`;
 }

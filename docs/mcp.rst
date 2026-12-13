@@ -150,6 +150,11 @@ Tools
        script text it is about so it shows on that line (earlier open ones
        close: fixed where the text has gone); list them with whether each is
        still in the script; mark one fixed or dismissed
+   * - ``get_publish_pack``, ``add_required_mention``
+     - The blog post, description, social posts and newsletter in the order
+       to write them with their state, and each required mention (a
+       sponsor's product name or link) met or missing in each place; add one
+       from a sponsor brief
    * - ``set_impact_score``
      - Record the verdict (ship or revise), overall score and dimensions.
        Revise holds the Publish steps and documents for agents until a later
@@ -236,6 +241,13 @@ verdict is OK or verified, and an ``impact_score`` document with
 score. They show in the script's **Checks** tab, where each can be rewritten,
 marked fixed or dismissed; the stage bar shows how many are left beside
 Script and *Held* beside Publish while a Revise holds it.
+
+The publish pack is written in order: blog post, description, social posts,
+newsletter. ``get_creative_direction`` returns ``required_mentions`` (a
+sponsor's product name or link and where it must appear) and
+``get_publish_pack`` checks them; the Documents page's **Publish pack**
+shows the same, and downloads the blog post as a Jekyll draft
+(``published: false``) for the site's ``_posts`` folder.
 
 Make an API token named after the pipeline (for example *Claude pipeline*):
 documents and decisions it writes show that name, marked as your assistant.

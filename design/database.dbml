@@ -402,6 +402,20 @@ Table script_findings {
   }
 }
 
+Table publish_requirements {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'ON DELETE CASCADE (#458)']
+  mention varchar(300) [not null, note: 'Words or a link a sponsor or client needs to appear']
+  places json [not null, note: 'Document kinds it must appear in: description, blog_post, social_posts, newsletter']
+  note text
+  added_by varchar(120)
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    storyboard_id
+  }
+}
+
 Table impact_scores {
   id integer [primary key, increment]
   storyboard_id integer [ref: > storyboards.id, not null, note: 'ON DELETE CASCADE; the newest is the project score (#457)']

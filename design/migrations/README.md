@@ -220,6 +220,13 @@ alembic history
   - Added `script_findings` (kind, pass, quote, finding, severity or verdict, source, suggestion, status, who wrote and closed it, the script it was written against and the one that closed it).
   - Added `impact_scores` (verdict, overall, dimensions, summary, who wrote it, who let a Revise through).
 
+### c6e2a8d4f1b7 - Required mentions
+- **Date**: 2026-12-14
+- **Revision ID**: c6e2a8d4f1b7 (revises b4d8f1a3c6e9)
+- **Description**: A sponsor's or client's required mentions, checked in the publish pack (epic #464, issue #458).
+- **Changes**:
+  - Added `publish_requirements` (project, the words or link, the documents it must appear in, a note, who added it).
+
 ## Notes
 
 - All migrations are documented in this directory

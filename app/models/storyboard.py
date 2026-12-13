@@ -108,6 +108,9 @@ class Storyboard(Base):
                                    order_by="ScriptFinding.id")
     impact_scores = relationship("ImpactScore", back_populates="storyboard", cascade="all, delete-orphan",
                                  order_by="ImpactScore.created_at.desc(), ImpactScore.id.desc()")
+    # A sponsor's or client's required mentions (issue #458)
+    publish_requirements = relationship("PublishRequirement", back_populates="storyboard",
+                                        cascade="all, delete-orphan", order_by="PublishRequirement.id")
     user_states = relationship("ProjectUserState", back_populates="storyboard", cascade="all, delete-orphan")
     workflow_steps = relationship("ProjectStep", back_populates="storyboard", cascade="all, delete-orphan",
                                   order_by="ProjectStep.position")

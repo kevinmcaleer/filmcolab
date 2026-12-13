@@ -49,6 +49,7 @@ describe('stage bar (issue 331)', () => {
         assert.equal(window.stageCount('script', { findings_open: 3 }), '3 to check');
         assert.equal(window.stageCount('script', {}), '');
         assert.equal(window.stageCount('publish', { publish_held: true }), 'Held');
+        assert.equal(window.stageCount('publish', { requirements_missing: 2 }), '2 missing');
         assert.equal(window.stageCount('shoot', { shots_total: 6, shots_filmed: 1 }), '1 of 6');
     });
 
