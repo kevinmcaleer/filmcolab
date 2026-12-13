@@ -47,22 +47,12 @@ function setCurrentUser(user) {
     localStorage.setItem('current_user', JSON.stringify(user));
 }
 
-// The address of a socket path on this site (0.0.0.0 doesn't work for sockets)
+// Sockets send the token as a subprotocol, not in the URL (#94)
 function socketUrl(path) {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    return `${protocol}//${window.location.host.replace('0.0.0.0', 'localhost')}${path}`;
+    return `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host.replace('0.0.0.0', 'localhost')}${path}`;
 }
-
-// The subprotocols that carry a token to the server without putting it in
-// the URL, where access logs would keep it (#94)
-function tokenProtocols(token) {
-    return token ? ['bearer', token] : [];
-}
-
-// Open a WebSocket to a path on this site, signed in with the token
-function openSocket(path, token = getAuthToken()) {
-    return new WebSocket(socketUrl(path), tokenProtocols(token));
-}
+function tokenProtocols(token) { return token ? ['bearer', token] : []; }
+function openSocket(path, token = getAuthToken()) { return new WebSocket(socketUrl(path), tokenProtocols(token)); }
 
 // Logout function: forget the refresh cookie too (#94)
 async function logout() {
@@ -75,9 +65,7 @@ async function logout() {
     window.location.href = '/login';
 }
 
-// ---- Sessions (#94) ----
-// Login tokens last 15 minutes. An httpOnly refresh cookie renews them while
-// someone keeps working, so an editor never drops to the login page.
+// ---- Sessions (#94): 15-minute tokens, renewed from an httpOnly cookie ----
 
 // Right after logging in or registering: keep the token and get the cookie
 async function startSession(token) {
@@ -100,8 +88,7 @@ function tokenClaims(token) {
     }
 }
 
-// Only a full login token kept by this page can be refreshed: not a hosted
-// API token, nor a phone's display token
+// Only a login token kept by this page can be refreshed
 function canRefreshSession() {
     const token = hostedAuthToken ? null : localStorage.getItem('auth_token');
     const claims = token && tokenClaims(token);
@@ -110,8 +97,7 @@ function canRefreshSession() {
 
 let refreshing = null;
 
-// Swap the refresh cookie for a new login token; true when that worked.
-// Calls made at the same moment share one refresh.
+// Swap the refresh cookie for a new login token; true when that worked
 function refreshSession() {
     if (!canRefreshSession()) return Promise.resolve(false);
     refreshing ??= (async () => {
@@ -130,9 +116,7 @@ function refreshSession() {
     return refreshing;
 }
 
-// Renew the token a few minutes before it runs out, so sockets and media
-// links opened from it keep working too. One timer, set only for a token
-// that can be refreshed.
+// Renew the token a few minutes before it runs out (one timer)
 const REFRESH_MARGIN_SECONDS = 5 * 60;
 let refreshTimer = null;
 
