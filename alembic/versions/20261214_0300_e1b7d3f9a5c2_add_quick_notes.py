@@ -4,7 +4,7 @@ Quick notes (issue #456): lines jotted while building or filming, for the
 Build log or the Script notes, placed in the script or ticked off.
 
 Revision ID: e1b7d3f9a5c2
-Revises: f4c8a1d6e3b9
+Revises: a7c3e9f1b5d2
 Create Date: 2026-12-14 03:00:00.000000
 
 """
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'e1b7d3f9a5c2'
-down_revision: Union[str, None] = 'f4c8a1d6e3b9'
+down_revision: Union[str, None] = 'a7c3e9f1b5d2'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
