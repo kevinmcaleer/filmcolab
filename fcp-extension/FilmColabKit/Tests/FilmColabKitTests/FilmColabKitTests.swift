@@ -330,9 +330,88 @@ final class HostDropTests: XCTestCase {
         XCTAssertTrue(query.contains("text=A%20%26%20B"), query)
     }
 
+    func testScriptMarkersRequest() async throws {
+        let transport = StubTransport()
+        transport.responses["/api/export/storyboards/7/fcpxml/script-markers"] = (200, "<fcpxml/>")
+        let client = FilmColabClient(baseURL: URL(string: "https://filmcolab.test")!, token: "fc_x", transport: transport)
+        _ = try await client.scriptMarkersFCPXML(storyboardID: 7)
+        XCTAssertNil(transport.requests.last?.url?.query)
+        _ = try await client.scriptMarkersFCPXML(storyboardID: 7, sequence: "Cut & 2")
+        XCTAssertEqual(transport.requests.last?.url?.query, "sequence=Cut%20%26%202")
+    }
+
+    func testCaptionsRequest() async throws {
+        let transport = StubTransport()
+        transport.responses["/api/export/storyboards/7/fcpxml/captions"] = (200, "<fcpxml/>")
+        let client = FilmColabClient(baseURL: URL(string: "https://filmcolab.test")!, token: "fc_x", transport: transport)
+        _ = try await client.captionsFCPXML(storyboardID: 7, sequence: "Cut 1")
+        XCTAssertEqual(transport.requests.last?.url?.query, "sequence=Cut%201")
+    }
+
     func testOtherMessagesAreIgnored() {
         XCTAssertNil(HostDrop(type: "seek", body: ["seconds": NSNumber(value: 2)]))
         XCTAssertNil(HostDrop(type: "markers", body: ["name": "a.fcpxml"]))
         XCTAssertNil(HostDrop(type: "markers", body: ["fcpxml": ""]))
+    }
+}
+
+final class TakesTests: XCTestCase {
+    private func transcript(_ name: String, _ text: String, from start: Double = 0) -> Transcript {
+        let words = text.split(separator: " ").enumerated().map { index, word in
+            TranscriptWord(text: String(word), start: start + Double(index), end: start + Double(index) + 0.8)
+        }
+        return Transcript(clipName: name, path: "/Clips/\(name).mov", duration: start + Double(words.count) + 5, words: words)
+    }
+
+    func testSpokenLinesLeaveOutWhatIsNotSaid() {
+        let lines = spokenLines("! CLOSE UP\n## Pins\n@KEV\n(quietly)\nThe sensor has three pins.\n// B-roll: x\n>> CUT TO:\nConnect power.")
+        XCTAssertEqual(lines, ["The sensor has three pins.", "Connect power."])
+    }
+
+    func testTokens() {
+        XCTAssertEqual(matchTokens("It’s 3.3 volts, not 5!"), ["it's", "3", "3", "volts", "not", "5"])
+    }
+
+    func testBestTakeFirstAndSeveralTakesInOneClip() {
+        let line = "The sensor has three pins power ground and signal"
+        let clipA = transcript("A", "ok so the sensor has um three pins power ground and signal right uh the sensor has three pins power ground signal")
+        let clipB = transcript("B", "the sensor has two pins")
+        let takes = TakeMatcher().takes(of: line, in: [clipA, clipB])
+        XCTAssertEqual(takes.count, 2, "two takes in A, B is too far off")
+        XCTAssertEqual(takes[0].clipName, "A")
+        XCTAssertEqual(takes[0].score, 1, accuracy: 0.001)
+        XCTAssertEqual(takes[0].start, 2)
+        XCTAssertEqual(takes[0].end, 11.8, accuracy: 0.001)
+        XCTAssertEqual(takes[1].score, 8.0 / 9.0, accuracy: 0.001)
+        XCTAssertEqual(takes[1].start, 14)
+    }
+
+    func testNoTakeForAnUnsaidLine() {
+        XCTAssertTrue(TakeMatcher().takes(of: "Connect power to the 3.3 volt pin", in: [transcript("A", "hello there")]).isEmpty)
+        XCTAssertTrue(TakeMatcher().takes(of: "", in: [transcript("A", "hello")]).isEmpty)
+    }
+
+    func testTakeFCPXML() {
+        let take = TakeMatch(clipName: "IMG & 1", path: "/Clips/IMG 1.mov", start: 42, end: 49, score: 1)
+        let xml = takeFCPXML(take, clipDuration: 60, frameRate: 29.97, width: 3840, height: 2160)
+        XCTAssertTrue(xml.contains("frameDuration=\"1001/30000s\""))
+        XCTAssertTrue(xml.contains("src=\"file:///Clips/IMG%201.mov\""))
+        XCTAssertTrue(xml.contains("name=\"IMG &amp; 1\""))
+        // 41.75s at 29.97 is frame 1251; 7.5s is 225 frames
+        XCTAssertTrue(xml.contains("start=\"\(1251 * 1001)/30000s\" duration=\"\(225 * 1001)/30000s\""), xml)
+        XCTAssertEqual(frameDuration(for: 25).0, 100)
+        XCTAssertEqual(frameDuration(for: 25).1, 2500)
+    }
+
+    func testSetShotStatusSendsJSON() async throws {
+        let transport = StubTransport()
+        transport.responses["/api/storyboards/7/cards/12"] = (200, "{}")
+        let client = FilmColabClient(baseURL: URL(string: "https://filmcolab.test")!, token: "fc_x", transport: transport)
+        try await client.setShotStatus(storyboardID: 7, cardID: 12, status: "pickup")
+        let request = try XCTUnwrap(transport.requests.last)
+        XCTAssertEqual(request.httpMethod, "PUT")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        let body = try XCTUnwrap(request.httpBody)
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: body) as? [String: String], ["shot_status": "pickup"])
     }
 }
