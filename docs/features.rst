@@ -267,7 +267,15 @@ Undo in the script takes the restore back.
 The editor supports syntax highlighting and real-time sync between the markdown
 source and the visual card view. If a scene heading is followed straight by
 dialogue or action, the editor adds a ``! SHOT`` marker after the heading for
-you, both when you paste a script and as you type.
+you, both when you paste a script and as you type. Text that is in no shot,
+such as paragraphs written above the first scene heading, gets a ``! SHOT``
+line when the script saves, so it shows on the storyboard and the teleprompter.
+
+A script written as plain headings and paragraphs (``# Hook``, ``# Intro``)
+shows "This text isn't in a scene yet." under the editor with a **Make scenes
+from headings** button: each heading becomes a scene and each paragraph a
+shot, and Undo puts the text back. The teleprompter reads a script with no
+``@`` character cues as plain text.
 
 The line under the script shows how many words it has, how long they take to
 say against the project's target length ("2m 45s of your 8m target", or "1m

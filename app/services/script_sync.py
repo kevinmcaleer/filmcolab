@@ -74,14 +74,14 @@ def _shot_changed(existing: dict, shot: EditorCard) -> bool:
 async def write_script(db: Session, storyboard_id: int, markdown: str, user: User,
                        keep_version: bool = False) -> Dict:
     """Store the markdown, then sync the cards to it; returns counts and parser warnings."""
-    # As in the editor, text straight after a scene heading becomes a `! SHOT`
+    # As in the editor, text that is in no shot gets a `! SHOT` line
     markdown, markers_added = insert_missing_shot_markers(markdown)
     storyboard = db.query(Storyboard).filter(Storyboard.id == storyboard_id).first()
     # Timed at the owner's reading speed, as the editor times it (issue #326)
     parsed = parse_editor_scenes(markdown, storyboard.words_per_minute)
     warnings = []
     if markers_added:
-        warnings.append(f"Added ! SHOT after {markers_added} scene heading(s) followed directly by text")
+        warnings.append(f"Added {markers_added} ! SHOT line{'s' if markers_added != 1 else ''} so all of the text is in a shot")
 
     save_script(db, storyboard, markdown, user.id, keep_version=keep_version)
 

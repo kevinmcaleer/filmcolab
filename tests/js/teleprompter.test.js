@@ -117,6 +117,21 @@ describe('extractDialogueHTML', () => {
         assert.deepEqual(texts, ['First.', 'Second.']);
     });
 
+    test('reads plain text when the script has no character cues (#323)', () => {
+        window.eval('readsPlainText = true');
+        const markdown = '# Hook\nEver wanted a robot arm?\nToday we build one.\n\n- show the arm\n(beat)\n// Duration: 5s\nHi robot makers.';
+        const el = parse(window, window.extractDialogueHTML(markdown, 3));
+        const texts = [...el.querySelectorAll('.dialogue-text')].map(n => n.textContent);
+        assert.deepEqual(texts, ['Ever wanted a robot arm? Today we build one.', 'Hi robot makers.']);
+        assert.equal(el.querySelector('.character-name'), null);
+        assert.equal(el.querySelector('span').dataset.line, '1');
+    });
+
+    test('a script reads as plain text only when no card has a character cue', () => {
+        assert.equal(window.scriptReadsPlainText([{ markdown_content: '', shots: [{ markdown_content: 'Words.' }] }]), true);
+        assert.equal(window.scriptReadsPlainText([{ shots: [{ markdown_content: 'Words.' }, { markdown_content: '@KEV\nHi' }] }]), false);
+    });
+
     test('escapes dialogue content', () => {
         const html = window.extractDialogueHTML('@<b>\n<script>alert(1)</script>');
         assert.ok(!html.includes('<script>'));

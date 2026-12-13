@@ -130,7 +130,8 @@ describe('undo in the script editor', () => {
 
     test("undo takes back your typing and keeps another person's change", async () => {
         const start = editor.value;
-        typeAtEnd('\nMy line');
+        // A comment: plain text would also get a `! SHOT` line when saved (#323)
+        typeAtEnd('\n// My line');
         await window.flushScriptSave();
         api.script = '// From someone else\n' + editor.value;
         await window.updateMarkdownFromCards({ force: true });
@@ -142,7 +143,7 @@ describe('undo in the script editor', () => {
         assert.equal(api.script, editor.value);
 
         window.scriptHistory('redo');
-        assert.equal(editor.value, '// From someone else\n' + start + '\nMy line');
+        assert.equal(editor.value, '// From someone else\n' + start + '\n// My line');
     });
 
     test('Ctrl+Z and Ctrl+Shift+Z use the same history', () => {

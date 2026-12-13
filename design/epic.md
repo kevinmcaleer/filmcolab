@@ -176,8 +176,24 @@ so regenerating the markdown from the cards gives the same text.
 - Headings followed by `!`, `##`, `---`, another heading or nothing are left
   alone. Blank lines and `//` comments are skipped when deciding, but the
   marker goes before the comments so the shot owns them.
-- Content before the first heading still becomes an implicit scene and shot
-  with a "Missing ! marker" warning, as before.
+- Text that no shot is open for also gets `! SHOT` on its line before it when
+  the editor saves (issue #323): text above the first heading (below the
+  front matter), after a `---` separator, or after a scene's `##` title.
+  Pasted text is only checked for its own scene headings, since it lands
+  inside the script. The server's `insert_missing_shot_markers` does the same,
+  so plainly written scripts give an "Untitled Scene" with one shot.
+
+## Plainly written scripts (Issue #323)
+A script with words but no `###` scene heading shows "This text isn't in a
+scene yet." in the status bar instead of the counts. When it has `#` headings
+(or `##` ones and no `#`), a "Make scenes from headings" button
+(`makeScenesFromHeadings` in `script_headings.js`) turns each into a `###`
+scene and each paragraph under it into a `! SHOT`; a list stays in the shot
+above it, a section that already has a `!` line is left as written, and the
+`! SHOT` added above a heading is taken out. It is one edit that Undo takes
+back. The teleprompter reads a script with no `@` character cues anywhere as
+plain text, one block per paragraph, skipping headings, markers, comments,
+lists and lines in brackets; scripts with cues still show only dialogue.
 
 
 # Markdown Syntax Guide
@@ -1005,8 +1021,8 @@ The teleprompter extracts dialogue from markdown using these patterns:
 - Found while porting: `parseMarkdownToScenes` drops text that has no `!`
   marker (its orphan-shot branch never runs because `saveCurrentCard` clears
   the buffer first). The editor hides this by inserting `! SHOT` markers;
-  `set_script` does the same, and text before the first heading or marker
-  is ignored in both.
+  `set_script` does the same. Since #323 text before the first heading or
+  marker gets a `! SHOT` line too, so none is ignored.
 
 ## Tabbed Sidebar (Issue #82)
 - The Characters, Script, Lists, Notes and Comments panes are now tabs of one

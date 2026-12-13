@@ -2213,6 +2213,14 @@
     margin-right: 0.25rem;
 }
 
+.status-bar-action {
+    flex: none;
+    margin-left: var(--fc-space-8);
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: inherit;
+}
+
 /* Words, time against the target, the shot you're on and saved state (#326) */
 .status-bar-stats {
     flex: none;
