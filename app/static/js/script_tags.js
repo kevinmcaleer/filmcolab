@@ -30,6 +30,72 @@ const TAG_STYLE_KINDS = {
 const TAG_LINE = /^\/\/\s*(parts?|props?|tools?|software|wardrobe|vehicles?|animals?|set)\s*:\s*(.*)$/i;
 const TAG_NAME_MAX = 80;
 
+// A project's own categories (issue 362): a name and one of the eight colours
+// each. Their lines start with the name, "// Camera gear: overhead rig", and
+// their kind is "own:" and the name in lower case. A project can also show a
+// built-in kind its writing style leaves out, and hide one it does not use.
+const TAG_OWN_LINE = /^\/\/\s*([^:/]{1,40}?)\s*:\s*(.*)$/;
+const TAG_OWN_PREFIX = 'own:';
+// The breakdown's name for each kind's group, which is how the project stores what it shows and hides
+const TAG_KIND_GROUPS = {
+    part: 'parts', tool: 'tools', software: 'software', prop: 'props',
+    wardrobe: 'wardrobe', vehicle: 'vehicles', animal: 'animals', set: 'set',
+};
+
+let tagCategories = { own: [], show: [], hide: [] };
+let tagCategoriesFrom = null; // the project's stored choices the categories were last read from
+
+// Sets the project's categories: { own: [{ name, colour }], show: [group], hide: [group or "own:key"] }
+function setTagCategories(choices) {
+    const own = [];
+    for (const category of (choices && choices.own) || []) {
+        const name = String((category && category.name) || '').replace(/\s+/g, ' ').trim();
+        if (!name || own.some(other => tagKey(other.name) === tagKey(name))) continue;
+        own.push({ name, colour: Math.min(8, Math.max(1, Number(category.colour) || 1)) });
+    }
+    tagCategories = { own, show: [...((choices && choices.show) || [])], hide: [...((choices && choices.hide) || [])] };
+    return tagCategories;
+}
+
+// The categories now: on the project page, read again whenever the project's choices are replaced
+function tagCategoriesNow() {
+    if (typeof storyboard !== 'undefined' && storyboard && storyboard.breakdown_choices !== tagCategoriesFrom) {
+        tagCategoriesFrom = storyboard.breakdown_choices;
+        setTagCategories(tagCategoriesFrom);
+    }
+    return tagCategories;
+}
+
+function tagOwnKind(name) {
+    return TAG_OWN_PREFIX + tagKey(name);
+}
+
+// What a kind is called and its colour, for built-in kinds and the project's own; null for neither
+function tagKindInfo(kind) {
+    if (TAG_KINDS[kind]) return TAG_KINDS[kind];
+    const own = tagCategoriesNow().own.find(category => tagOwnKind(category.name) === kind);
+    return own ? { word: own.name, label: own.name, plural: own.name, colour: own.colour, own: true } : null;
+}
+
+// The end of a kind's CSS class: its own for a built-in kind, its colour for one of the project's
+function tagClass(kind) {
+    const info = tagKindInfo(kind);
+    return info && info.own ? `c${info.colour}` : kind;
+}
+
+// The key the project stores for a kind when it shows or hides it
+function tagStoredKey(kind) {
+    return TAG_KIND_GROUPS[kind] || kind;
+}
+
+function tagKindHidden(kind, style) {
+    const { show, hide } = tagCategoriesNow();
+    const key = tagStoredKey(kind);
+    if (hide.includes(key)) return true;
+    if (!TAG_KINDS[kind]) return false;
+    return !(TAG_STYLE_KINDS[style] || TAG_STYLE_KINDS.film).includes(kind) && !show.includes(key);
+}
+
 function tagKindOfWord(word) {
     const lower = word.toLowerCase();
     return TAG_KINDS[lower] ? lower : lower.replace(/s$/, '');
@@ -71,9 +137,13 @@ function tagNamesIn(kind, text) {
 // A line read as a tag line: { kind, word, names: [{ name, from, to }] } with
 // offsets into the line, or null
 function readTagLine(line) {
-    const match = line.trim().match(TAG_LINE);
-    if (!match) return null;
-    const kind = tagKindOfWord(match[1]);
+    let match = line.trim().match(TAG_LINE);
+    let kind = match ? tagKindOfWord(match[1]) : null;
+    if (!match) {
+        match = line.trim().match(TAG_OWN_LINE);
+        kind = match ? tagOwnKind(match[1]) : null;
+        if (!match || !tagKindInfo(kind)) return null;
+    }
     const textStart = line.length - line.trimStart().length + match[0].length - match[2].length;
     return {
         kind,
@@ -224,7 +294,7 @@ function addTag(text, offset, name, kind) {
     if (same) return null;
     let insertAt = shot.end;
     while (insertAt > shot.start + 1 && !lines[insertAt - 1].trim()) insertAt--;
-    lines.splice(insertAt, 0, `// ${TAG_KINDS[kind].word}: ${name}`);
+    lines.splice(insertAt, 0, `// ${tagKindInfo(kind).word}: ${name}`);
     return { text: lines.join('\n'), name, shot: shot.label };
 }
 
@@ -273,7 +343,8 @@ function shotsTagging(text, name) {
 // The kinds a script uses, in the order the legend shows them: the style's own first
 function tagKindsInUse(text, style) {
     const used = new Set(scriptTags(text).map(tag => tag.kind));
-    const order = [...(TAG_STYLE_KINDS[style] || TAG_STYLE_KINDS.film), ...Object.keys(TAG_KINDS)];
+    const order = [...(TAG_STYLE_KINDS[style] || TAG_STYLE_KINDS.film), ...Object.keys(TAG_KINDS),
+        ...tagCategoriesNow().own.map(category => tagOwnKind(category.name))];
     return [...new Set(order)].filter(kind => used.has(kind));
 }
 
@@ -281,6 +352,8 @@ if (typeof module !== 'undefined') {
     module.exports = {
         TAG_KINDS, TAG_STYLE_KINDS, readTagLine, scriptTags, tagMarks, tagAt, wordAt, tagNameFrom,
         addTag, removeTag, shotsTagging, tagKindsInUse,
+        setTagCategories, tagCategoriesNow, tagOwnKind, tagKindInfo, tagClass, tagKindHidden, tagStoredKey,
+        tagKey, scriptLines,
     };
 }
 
@@ -325,7 +398,13 @@ function renderTagLegend() {
     toggle.setAttribute('aria-pressed', String(on));
     legend.hidden = !on || !kinds.length;
     legend.innerHTML = kinds.map(kind =>
-        `<span class="tag-legend-item"><span class="tag-dot tag-dot-${kind}" aria-hidden="true"></span>${TAG_KINDS[kind].plural}</span>`).join('');
+        `<span class="tag-legend-item"><span class="tag-dot tag-dot-${tagClass(kind)}" aria-hidden="true"></span>${escapeTagHtml(tagKindInfo(kind).plural)}</span>`).join('');
+    const categories = document.getElementById('tag-categories-button');
+    if (categories) categories.hidden = !kinds.length || (typeof isViewOnlyProject === 'function' && isViewOnlyProject(typeof storyboard !== 'undefined' ? storyboard : null));
+}
+
+function escapeTagHtml(text) {
+    return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 // The menu's code is fetched the first time it is needed, so the project page
@@ -355,6 +434,10 @@ function initScriptTags() {
     editor.dataset.tags = 'ready';
     editor.addEventListener('input', renderTagLegend);
     document.getElementById('tags-toggle')?.addEventListener('click', () => setTagTints(!tagTintsOn()));
+    document.getElementById('tag-categories-button')?.addEventListener('click', (event) => {
+        const button = event.currentTarget;
+        loadTagMenu().then(() => { initTagMenu(); toggleTagCategories(button); }).catch(error => console.error(error));
+    });
     renderTagLegend();
     if (typeof initTagMenu === 'function') {
         initTagMenu();

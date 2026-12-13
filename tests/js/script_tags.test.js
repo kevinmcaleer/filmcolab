@@ -202,7 +202,7 @@ describe('tagging on the project page (issue 361)', () => {
         assert.equal(key.defaultPrevented, true);
         assert.equal(doc.getElementById('tag-menu').hidden, false);
         assert.equal(doc.querySelector('.tag-menu-title').textContent, 'Tag “screwdriver” as');
-        assert.deepEqual(menuItems(), ['Part 1', 'Tool 2', 'Software or file 3', 'Prop 4']);
+        assert.deepEqual(menuItems(), ['Part 1', 'Tool 2', 'Software or file 3', 'Prop 4', 'New category…']);
         assert.equal(doc.getElementById('tag-chip').hidden, true);
     });
 

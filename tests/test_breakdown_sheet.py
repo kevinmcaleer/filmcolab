@@ -147,3 +147,44 @@ def test_every_kind_of_line_is_its_own_category():
     rows = list(csv.reader(io.StringIO(bring_csv(all_needs(script), "film"))))
     assert ["", "Wardrobe", "gloves", "2", "1.1", "Docks"] in rows
     assert ["", "Vehicle", "white van", "1", "1.1", "Docks"] in rows
+
+
+class TestOwnCategories:
+    """Issue #362: a project's own categories are lines too, and reach the lists and the spreadsheet."""
+    SCRIPT = ("### Intro\n\n! TALKING HEAD\n\nHi.\n// Camera gear: overhead rig, softbox x2\n// Part: Pico\n"
+              "// Lighting: key light\n// Someone else: not a category\n\n### Build\n\n! TOP DOWN\n\n// camera gear: Overhead rig\n")
+
+    def test_scenes_list_them_last_under_their_name(self):
+        from app.services.breakdown_sheet import scene_needs
+        intro, build = scene_needs(self.SCRIPT, ["Camera gear", "Lighting"])
+        assert [(key, [i.name for i in items]) for key, _, items in intro.rows() if items] == [
+            ("parts", ["Pico"]), ("own:Camera gear", ["overhead rig", "softbox"]), ("own:Lighting", ["key light"])]
+        assert intro.own["Camera gear"][1].quantity == 2
+        assert [i.name for i in build.own["Camera gear"]] == ["Overhead rig"]
+        # Without the project's categories the lines are plain comments
+        assert scene_needs(self.SCRIPT)[0].own == {}
+
+    def test_everything_to_bring_and_its_spreadsheet(self):
+        from app.services.breakdown_sheet import all_needs, bring_csv, bring_dict, bring_html, by_scene_csv, by_scene_html, scene_needs
+        needs = all_needs(self.SCRIPT, ["Camera gear", "Lighting"])
+        rig = needs["own:Camera gear"][0]
+        assert (rig.name, rig.shots, rig.scenes) == ("overhead rig", ["1.1", "2.1"], ["Intro", "Build"])
+        data = bring_dict(needs, "youtube")
+        assert data["labels"]["own:Camera gear"] == "Camera gear"
+        assert [i["name"] for i in data["items"]["own:Lighting"]] == ["key light"]
+        assert "Camera gear,overhead rig,1," in bring_csv(needs, "youtube")
+        html = bring_html(needs, "youtube")
+        assert "Camera gear <span" in html and 'id="needs-own-camera-gear-0"' in html
+        scenes = scene_needs(self.SCRIPT, ["Camera gear", "Lighting"])
+        assert by_scene_csv(scenes, "youtube").splitlines()[0].endswith("Set,Camera gear,Lighting")
+        assert "<dt>Camera gear</dt>" in by_scene_html(scenes, "youtube")
+
+    def test_the_list_route_reads_the_projects_categories(self, client, auth_headers, db, test_user):
+        from app.models import Storyboard
+        sb = Storyboard(user_id=test_user.id, title="Arm", script_markdown=self.SCRIPT,
+                        breakdown_choices={"own": [{"name": "Camera gear", "colour": 5}]})
+        db.add(sb)
+        db.commit()
+        data = client.get(f"/api/lists/storyboards/{sb.id}/bring?format=json", headers=auth_headers).json()
+        assert data["labels"]["own:Camera gear"] == "Camera gear"
+        assert "own:Lighting" not in data["items"]
