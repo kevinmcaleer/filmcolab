@@ -2,7 +2,6 @@
 Scene migration service for converting flat card structures to hierarchical scenes/shots.
 """
 import logging
-import re
 from typing import List, Dict, Any, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import func
