@@ -568,6 +568,26 @@ Table script_versions {
   }
 }
 
+Table slide_decks {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: - storyboards.id, unique, not null, note: 'One deck per project; cascade delete']
+  markdown text [not null, note: 'Slide markdown as typed (pykeynote format), issue #445']
+  saved_by integer [ref: > users.id, note: 'Who saved it last; SET NULL on user delete']
+  saved_at timestamp [default: `now()`]
+}
+
+Table slide_deck_versions {
+  id integer [primary key, increment]
+  deck_id integer [ref: > slide_decks.id, not null, note: 'Cascade delete']
+  markdown text [not null]
+  user_id integer [ref: > users.id, note: 'Who wrote this version; SET NULL on user delete']
+  created_at timestamp [default: `now()`]
+
+  Indexes {
+    deck_id
+  }
+}
+
 Table script_templates {
   id integer [primary key, increment]
   user_id integer [ref: > users.id, not null, note: 'ON DELETE CASCADE. FilmColab\'s own templates are files in app/script_templates/']

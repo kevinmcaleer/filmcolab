@@ -2871,3 +2871,30 @@ cover the device-specific needs.
   "Raspberry Pi Pico".
 - Category (part, tool, software or screen) is the panel's job (#359, #362):
   it knows the shot kind each mention sits in.
+
+## Slides in a project (issue #445, epic #451)
+
+- One deck per project in `slide_decks` (`app/models/slide_deck.py`): slide
+  markdown in the format `pykeynote` reads, stored exactly as typed. Saves go
+  through `services/slide_decks.save_slides`, which keeps versions in
+  `slide_deck_versions` with the script's rules (#300): the deck before each
+  stretch of editing (5-minute gap), newest 50, always on a restore.
+- API (`app/api/slides.py`): `GET/PUT /api/storyboards/{id}/slides`,
+  `GET .../slides/versions`, `GET .../slides/versions/{v}`,
+  `POST .../slides/versions/{v}/restore`. Reading needs access; writing needs
+  owner or editor.
+- Page `/storyboards/{id}/slides` (`slides.html`, `js/slides.js`,
+  `css/slides.css`): markdown left, preview right. `js/slides_markdown.js`
+  splits the markdown into slides the way pykeynote's `parse_markdown` does
+  (--- not in a code fence, comments as settings, `#`/`##`, bullets by two
+  spaces, images, pipe tables, `???` notes). The preview is HTML, sized from
+  the slide's width with container units, not pixel exact.
+- Workflow: Slides is a step stage (`StepStage` in `workflow_schemas.py`),
+  not a project stage, so the projects board keeps its columns. The step is
+  `make_slides` (`SLIDES_STEP`), placed after the storyboard steps by
+  `add_slides_step`. `ensure_project_steps` adds it for formats in
+  `SLIDE_FORMATS` (tutorial, explainer) or projects that already have a deck;
+  the first save adds it to projects whose steps were already copied. The
+  stage bar shows Slides only when a step has that stage.
+- Duplicate project (#404) and download all (#416) don't exist yet; when they
+  do, they should carry `slide_decks` too.

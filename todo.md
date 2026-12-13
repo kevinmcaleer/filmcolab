@@ -221,3 +221,11 @@
 - [ ] #483 Find as you type, and keys
 - [ ] #476 Quick switcher
 - [ ] #477 Speed check in CI
+
+## Epic #451: Slides for a video, exported to Keynote
+- [x] #445 Slides in a project: slide markdown and a Slides view
+- [ ] #448 Download the slides as a Keynote file
+- [ ] #447 Slide styles: save your transitions and builds once
+- [ ] #446 Start the slides from the script
+- [ ] #449 Show slide cues in the teleprompter, shoot list and Final Cut companion
+- [ ] #450 Read and write a project's slides over MCP

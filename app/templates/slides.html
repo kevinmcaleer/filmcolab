@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Slides - FilmColab{% endblock %}
+
+{% block body_attrs %} class="app-page slides-page" data-storyboard-id="{{ storyboard_id }}"{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='/css/slides.css') }}?v={{ app_version }}">
+{% endblock %}
+
+{% block stage_bar %}{% include "partials/stage_bar.html" %}{% endblock %}
+
+{% block content %}
+<!-- A project's slides (issue 445): the slide markdown beside a preview of each slide -->
+<div class="slides-workspace">
+    <div class="slides-head">
+        <p class="slides-back"><a href="/storyboards/{{ storyboard_id }}" id="slides-project-link"><i class="bi bi-arrow-left" aria-hidden="true"></i> <span id="slides-project-name">Project</span></a></p>
+        <h1 class="page-title slides-title">Slides</h1>
+        <span class="slides-save-state" id="slides-save-state" role="status"></span>
+        <div class="slides-actions" id="slides-actions">
+            <button type="button" class="btn btn-light" id="slides-history-button"><i class="bi bi-clock-history" aria-hidden="true"></i> History</button>
+        </div>
+    </div>
+
+    <div id="slides-loading" class="text-center my-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading…</span>
+        </div>
+    </div>
+
+    <div class="slides-split" id="slides-split" hidden>
+        <section class="slides-editor-pane" aria-labelledby="slides-editor-label">
+            <label class="slides-pane-title" id="slides-editor-label" for="slides-editor">Slide markdown</label>
+            <textarea id="slides-editor" class="form-control font-monospace slides-editor" spellcheck="true" placeholder="# Title of the video&#10;## A subtitle&#10;&#10;---&#10;&#10;# Why robots?&#10;&#10;- They're fun&#10;- They're useful&#10;&#10;???&#10;Notes only you see."></textarea>
+            <p class="slides-help">A line of <code>---</code> starts a new slide. <code>#</code> is the title, <code>##</code> the subtitle, <code>-</code> a bullet, and notes go after <code>???</code>.</p>
+        </section>
+        <section class="slides-preview-pane" aria-labelledby="slides-preview-label">
+            <h2 class="slides-pane-title" id="slides-preview-label">Preview <span class="slides-count" id="slides-count"></span></h2>
+            <div class="page-panel slides-empty" id="slides-empty" hidden>
+                <p class="page-body">No slides yet. Write the first one on the left: a <code>#</code> title is enough.</p>
+            </div>
+            <ol class="slide-list" id="slide-list" aria-label="Slides"></ol>
+        </section>
+    </div>
+</div>
+
+<!-- Earlier versions of the slides -->
+<div class="modal fade" id="slidesHistoryModal" tabindex="-1" aria-labelledby="slidesHistoryModalLabel">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="slidesHistoryModalLabel">Slide history</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="page-body" id="slides-history-empty" hidden>No earlier versions yet. One is kept each time you come back to edit the slides.</p>
+                <ul class="slides-version-list" id="slides-version-list" aria-label="Earlier versions"></ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/slides_markdown.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/slides.js') }}?v={{ app_version }}"></script>
+{% endblock %}

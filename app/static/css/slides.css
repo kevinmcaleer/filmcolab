@@ -1,0 +1,277 @@
+/* A project's slides (issue #445): the markdown beside a preview of each slide */
+.slides-workspace {
+    display: flex;
+    flex-direction: column;
+    /* The window less the top bar and the page's own margins (my-4) */
+    height: calc(100dvh - var(--fc-bar-height) - 3rem);
+    padding: 0 var(--fc-space-4);
+}
+
+.slides-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--fc-space-4) var(--fc-space-6);
+    margin-bottom: var(--fc-space-6);
+}
+
+.slides-back {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: var(--fc-type-ui-size);
+}
+
+.slides-title {
+    margin: 0;
+}
+
+.slides-save-state {
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.slides-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-3);
+    margin-left: auto;
+}
+
+.slides-split {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--fc-space-8);
+    min-height: 0;
+}
+
+.slides-split[hidden] {
+    display: none;
+}
+
+.slides-editor-pane,
+.slides-preview-pane {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.slides-pane-title {
+    margin: 0 0 var(--fc-space-3);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-strong-size);
+    font-weight: var(--fc-type-small-strong-weight);
+}
+
+/* Beside the pane so it wins over Bootstrap's textarea.form-control height */
+.slides-editor-pane .slides-editor {
+    flex: 1;
+    min-height: 240px;
+    resize: none;
+    font-size: var(--fc-type-script-size);
+    line-height: var(--fc-type-script-line);
+}
+
+.slides-help {
+    margin: var(--fc-space-3) 0 var(--fc-space-6);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.slides-count {
+    margin-left: var(--fc-space-2);
+    font-weight: var(--fc-type-small-weight);
+}
+
+.slide-list {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--fc-space-8);
+    margin: 0;
+    padding: 0 var(--fc-space-2) var(--fc-space-8) 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.slide-item {
+    container-type: inline-size;
+}
+
+/* A slide: 16:9, its text sized from the slide's width */
+.slide-frame {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    padding: 6% 7%;
+    overflow: hidden;
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-bar);
+    color: var(--fc-color-ink);
+    text-align: left;
+    /* Text scales with the slide, as on a projector: every size below is in em of this */
+    --slide-text: 3cqw;
+    font-size: var(--slide-text);
+}
+
+.slide-item.here .slide-frame {
+    outline: 2px solid var(--fc-color-accent);
+    outline-offset: 2px;
+}
+
+.slide-heading {
+    font-size: 2em;
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+.slide-subheading {
+    margin-top: 1.5cqw;
+    color: var(--fc-color-muted);
+    font-size: 1.13em;
+}
+
+/* A slide with only a title and subtitle: centred, as Keynote's Title layout */
+.slide-frame-title {
+    justify-content: center;
+    text-align: center;
+}
+
+.slide-frame-title .slide-heading {
+    font-size: 2.5em;
+}
+
+.slide-content {
+    display: flex;
+    flex: 1;
+    gap: 4cqw;
+    min-height: 0;
+    margin-top: 3cqw;
+}
+
+.slide-body {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.35;
+}
+
+.slide-body ul {
+    margin: 0;
+    list-style: disc;
+    padding-left: 3.5cqw;
+}
+
+.slide-body p {
+    margin: 0 0 1.5cqw;
+}
+
+.slide-level-1 { margin-left: 4cqw; }
+.slide-level-2 { margin-left: 8cqw; }
+.slide-level-3,
+.slide-level-4 { margin-left: 12cqw; }
+
+.slide-table {
+    width: 100%;
+    margin-top: 2cqw;
+    border-collapse: collapse;
+    font-size: 0.8em;
+}
+
+.slide-table th,
+.slide-table td {
+    padding: 0.6cqw 1cqw;
+    border-bottom: 1px solid var(--fc-color-line);
+}
+
+.slide-pictures {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 2cqw;
+    min-width: 0;
+}
+
+.slide-picture {
+    flex: 1 1 40%;
+    min-width: 0;
+    max-height: 100%;
+    border-radius: var(--fc-radius-sm);
+    object-fit: cover;
+}
+
+.slide-picture-missing {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1cqw;
+    padding: 2cqw;
+    border: 1px dashed var(--fc-color-line);
+    color: var(--fc-color-muted);
+    font-size: 0.8em;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.slide-picture-missing .bi {
+    font-size: 1.67em;
+}
+
+.slide-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-2) var(--fc-space-4);
+    margin-top: var(--fc-space-3);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.slide-number {
+    color: var(--fc-color-ink);
+    font-weight: var(--fc-type-small-strong-weight);
+}
+
+.slide-notes {
+    margin: var(--fc-space-2) 0 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+    white-space: pre-line;
+}
+
+.slides-version-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.slides-version {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--fc-space-4);
+    padding: var(--fc-space-3) 0;
+    border-bottom: 1px solid var(--fc-color-line);
+}
+
+/* Narrow windows: the preview under the markdown */
+@media (max-width: 991.98px) {
+    .slides-workspace {
+        height: auto;
+        padding: var(--fc-space-4);
+    }
+
+    .slides-split {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .slides-editor-pane .slides-editor {
+        min-height: 50vh;
+    }
+
+    .slide-list {
+        overflow: visible;
+    }
+}

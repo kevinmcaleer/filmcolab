@@ -973,3 +973,59 @@ square for Android's shaped icons), drawn from ``logo.svg``.
 
 The phone teleprompter display and the Final Cut Pro panel are unchanged and
 still open from their own links.
+
+Slides
+------
+
+A project can have one deck of slides, kept beside its script (epic #451).
+Open it from **Slides** in the project's tools menu, or from the Slides stage
+in the top bar.
+
+.. image:: _static/slides/slides-view.png
+   :alt: The Slides view: slide markdown on the left, a preview of each slide on the right
+   :width: 640
+
+The deck is written as slide markdown, the format the ``pykeynote`` library
+reads and writes, so a deck made in FilmColab opens in Keynote and one exported
+from Keynote can be pasted in:
+
+.. code-block:: markdown
+
+   <!-- transition: wipe 0.75s -->
+   # Build a robot arm
+   ## For under £50
+
+   ---
+
+   <!-- build: body, fade and move, by bullet -->
+   # What you need
+
+   - A Raspberry Pi Pico
+     - or a Pico W
+   - Four servos
+
+   ![The arm](https://example.com/arm.jpg)
+
+   ???
+   Hold up each part as you name it.
+
+- A line of ``---`` starts a new slide.
+- ``#`` is the slide's title; a ``##`` straight after it is the subtitle.
+- ``-`` is a bullet; two spaces before it indent it a level.
+- ``![alt](address)`` is a picture; a ``.mp4`` or ``.mov`` is a video.
+- Pipe tables become Keynote tables.
+- Everything after ``???`` is presenter notes.
+- Settings go in HTML comments: ``layout``, ``transition``, ``build`` and
+  ``skipped``, as pykeynote's README describes.
+
+The preview beside the markdown is simple, not pixel exact: it shows each
+slide's text, pictures, settings and notes, and marks the slide the cursor is
+in. Press a slide to put the cursor on it. The deck saves a second after you
+stop typing, exactly as typed. **History** keeps the deck as it was before
+each stretch of editing (the newest 50), and **Put back** restores one; the
+deck it replaces is kept too. Viewers can read the slides but not change them.
+
+The Slides stage sits between Storyboard and Rehearse, and shows only in
+projects with a **Make the slides** step. Tutorials and explainers get that
+step from the start; any other project gets it when its slides are first
+saved. A project without slides shows nothing extra.

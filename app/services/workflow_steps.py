@@ -21,7 +21,7 @@ OPEN_STATUSES = ("todo", "running", "waiting")
 FINISHED_STATUSES = ("done", "skipped")
 STEP_KINDS = ("human", "agent")
 AUTO_EVENTS = ("read_through", "all_shots_filmed", "fcpxml_exported", "video_linked")
-STEP_PAGES = ("project", "teleprompter", "shoot", "companion", "videos")
+STEP_PAGES = ("project", "slides", "teleprompter", "shoot", "companion", "videos")
 AUTO_DONE_BY = "FilmColab"
 MAX_TEMPLATE_STEPS = 60
 
@@ -79,6 +79,9 @@ def ensure_project_steps(storyboard: Storyboard, db: Session) -> List[ProjectSte
                            stage=step["stage"], kind=step.get("kind") or "human", auto=step.get("auto"),
                            page=step.get("page")))
     db.flush()
+    from app.services.slide_decks import add_slides_step, get_deck, uses_slides
+    if uses_slides(storyboard) or get_deck(db, storyboard) is not None:
+        add_slides_step(db, storyboard)
     return db.query(ProjectStep).filter(ProjectStep.storyboard_id == storyboard.id).order_by(ProjectStep.position).all()
 
 

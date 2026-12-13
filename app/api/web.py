@@ -171,6 +171,16 @@ async def cuts_page(request: Request, storyboard_id: int):
     )
 
 
+@router.get("/storyboards/{storyboard_id}/slides", response_class=HTMLResponse)
+async def slides_page(request: Request, storyboard_id: int):
+    """A project's slides: the slide markdown beside a preview of each slide (issue #445)."""
+    return templates.TemplateResponse(
+        request,
+        "slides.html",
+        {"user": None, "storyboard_id": storyboard_id, "stage_page": "slides"}
+    )
+
+
 @router.get("/review/{token}", response_class=HTMLResponse)
 async def review_page(request: Request, token: str):
     """A client's review page for one cut; no account needed (issue #237)."""
