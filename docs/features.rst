@@ -428,6 +428,15 @@ the last 50 are kept. Picking a version shows the lines that restoring it would
 add and take away; restoring it keeps the current script as a version too, and
 Undo in the script takes the restore back.
 
+**Import a script** in the project's "..." menu brings in a script written
+elsewhere: a Fountain file (``.fountain``, or Fountain saved as ``.txt``) or a
+Final Draft file (``.fdx``). Scene headings, character cues, parentheticals,
+dialogue, transitions and notes come across as the lines above, and a line
+such as ``CLOSE ON THE ENVELOPE`` becomes a shot. Before anything changes you
+are told how many scenes, shots and characters were found. Importing over a
+script replaces it: the script as it was is kept in History, and Undo puts it
+back. The file is read in your browser. PDF files are not read.
+
 The editor supports syntax highlighting and real-time sync between the markdown
 source and the visual card view. If a scene heading is followed straight by
 dialogue or action, the editor adds a ``! SHOT`` marker after the heading for
@@ -453,6 +462,13 @@ retrying" after a failed save (tried again three times), or "Offline, kept on
 this device". Timings use the project owner's reading speed, set on the
 Profile page in words a minute (150 until they set it); shot lengths on cards,
 the timeline and the shoot list follow it once the script next saves.
+
+A shot's length is worked out from its words at the same reading speed, plus
+a second either side (3s at least). You don't type it: the Length field in
+**Edit shot** is blank, shows the worked-out length under it and follows the
+words as you type. Type a number there to set your own length, which goes in
+the script as a ``// Duration: 12s`` line and shows on the card with a pin;
+clear the field to hand the length back to the words.
 
 Typing ``/`` at the start of a line (or after a space) opens a menu of script
 elements: scene heading, shot, shot title, transition, action, dialogue,
@@ -503,6 +519,17 @@ Fold a section from its arrow, and drag a section's row to move the whole
 section. With the keyboard, the arrow keys walk the list, Right and Left
 unfold and fold. The outline stays closed until you ask for it, remembers your
 choice on this device, and is left out on windows narrower than 1100 px.
+
+To change a shot's type, rest the pointer on the shot for half a second: on
+its ``!`` line in the script, its row in the outline, its picture in the
+filmstrip or its card in the storyboard. A list of shot types opens beside it
+with the current one ticked; pick one and the shot's ``!`` line is rewritten
+(``! SHOT`` becomes ``! B-ROLL``), as one change that Undo takes back. A
+pointer passing over shows nothing. Selecting the text of a ``!`` line opens
+the list too, and so does tabbing to a shot in the outline or filmstrip: Tab
+again goes into the list, the arrow keys move and Escape closes it. A YouTube
+project lists its setups first, a film project its framings. People who can
+only view a project don't get the list.
 
 A thin timeline runs under the script: one coloured line for each section, as
 long as its share of the video, with a red tick where you are. Point at it and
@@ -600,6 +627,29 @@ beside Final Cut Pro or an iPad on the desk.
   Under the shot at the playhead, **Next** shows the next shot, how long
   until it starts, its camera direction and its ``// B-roll:`` and
   ``// On screen:`` cues; click it to jump there.
+  **Following your real cut.** Shot times come from the script until you line
+  them up with an edit. In Final Cut Pro, open your edited project (any
+  project that isn't FilmColab's export) and the Script tab follows its
+  playhead. As the playhead reaches a shot, tap **Starts here** on it (or on
+  the Next box); the shot is pinned there for that Final Cut project, and the
+  shots after it follow at their planned lengths until the next one you pin.
+  **Unpin** puts a shot back. Each Final Cut project keeps its own times.
+- **Markers from the script.** In the Final Cut panel, drag the bookmark next
+  to the project's name to the start of your edit: each scene becomes a
+  chapter marker and each ``// B-roll:`` or ``// On screen:`` cue a to-do on
+  its shot, so the timeline index is the edit's checklist. With a real cut
+  open they follow its Starts here times
+  (``GET /api/export/storyboards/{id}/fcpxml/script-markers[?sequence=…]``).
+- **Captions from the script.** Drag the captions bubble in the Final Cut
+  panel to the start of your edit: each shot's spoken lines (not directions,
+  speakers, parentheticals or cues) become captions shared over the shot, in
+  two-line chunks, timed to your real cut when one is open. The same captions
+  download as SRT from
+  ``GET /api/export/storyboards/{id}/fcpxml/captions?format=srt``.
+- **Find the best take.** The Final Cut panel's Takes tab transcribes the
+  clips you drop in, on your Mac (nothing is uploaded), and lists where each
+  line of the shot at the playhead was said, best take first. Drag a take onto
+  the timeline; a line in no take can mark the shot Needs pickup.
   **Comments** lists comments made at the playhead in time order, then
   those quoting the current shot's script, then the rest. Owners and editors
   type a comment and it is saved at the playhead: the shot, the time into
@@ -651,6 +701,10 @@ Export storyboards to FCPXML 1.11 format:
 - Scene chapter markers for navigation
 - Automatic 2-line caption splitting for FCP compliance
 - Downloads as ZIP containing ``.fcpxml`` and ``Media/`` folder
+- Scenes and shots in story order: each scene, then its shots
+- Note cards stay off the timeline; their text goes in their scene's clip note
+- No library location in the file, so Final Cut imports it into the library you
+  choose on any Mac
 
 JSON Export
 ~~~~~~~~~~~

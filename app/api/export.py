@@ -10,13 +10,17 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from app.models import get_db, User, Storyboard, Card, CardType, CollaborationRole, ExportHistory
+from app.models import get_db, User, Storyboard, Card, CardType, CollaborationRole, ExportHistory, SequenceShotStart
 from app.api.storyboards import get_storyboard_role, DEFAULT_SHOT_SECONDS
 from app.services.workflow_steps import complete_auto_steps
 from app.api.dependencies import get_current_user
-from app.services.fcpxml_generator import FCPXMLGenerator, FCPXMLCard
+from app.services.fcpxml_generator import (
+    FCPXMLGenerator, FCPXMLCard, ScriptMarker, captions_fcpxml, captions_srt, script_captions, script_markers_fcpxml,
+)
+from app.services.script_parser import CUE_LABELS, shot_cues
 from app.services.placeholder_layers import card_placeholder
 from app.services.card_pictures import picture_bytes
+from app.services.card_order import ordered_cards
 from app.services.script_sync import storyboard_markdown
 
 logger = logging.getLogger(__name__)
@@ -54,7 +58,8 @@ async def get_user_storyboard(
     return storyboard
 
 
-def fcpxml_card(card: Card, seconds: int, placeholder_filename: Optional[str] = None) -> FCPXMLCard:
+def fcpxml_card(card: Card, seconds: int, placeholder_filename: Optional[str] = None,
+                notes: Optional[List[str]] = None) -> FCPXMLCard:
     """A card as the FCPXML generator takes it, with its production notes."""
     return FCPXMLCard(
         id=card.id,
@@ -71,6 +76,7 @@ def fcpxml_card(card: Card, seconds: int, placeholder_filename: Optional[str] = 
         props=[f"{p.prop.name} ({p.quantity})" if (p.quantity or 1) > 1 else p.prop.name
                for p in card.props if p.prop],
         locations=sorted({loc.location.name for loc in card.locations if loc.location}),
+        notes=notes or [],
     )
 
 
@@ -78,10 +84,30 @@ EXPORT_DEFAULT_SECONDS = 5
 
 
 def export_cards(storyboard_id: int, db: Session) -> List[Card]:
-    """The cards the full FCPXML export puts on the timeline, in timeline order."""
-    return db.query(Card).filter(
-        Card.storyboard_id == storyboard_id
-    ).order_by(Card.position).all()
+    """
+    The cards the full FCPXML export puts on the timeline, in timeline order:
+    scenes and shots. Note cards go in their scene's clip note (issue #141).
+    """
+    return [card for card in ordered_cards(db, storyboard_id) if card.card_type != CardType.NOTE]
+
+
+def note_card_text(card: Card) -> str:
+    """A note card as one line of its scene's clip note."""
+    content = " ".join((card.markdown_content or "").split())
+    return f"{card.title}: {content}" if content else card.title
+
+
+def export_scene_notes(storyboard_id: int, db: Session) -> Dict[int, List[str]]:
+    """Each scene's note cards, in order, by scene id."""
+    notes = db.query(Card).filter(
+        Card.storyboard_id == storyboard_id,
+        Card.card_type == CardType.NOTE,
+        Card.parent_card_id.isnot(None)
+    ).order_by(Card.position, Card.id).all()
+    by_scene: Dict[int, List[str]] = {}
+    for note in notes:
+        by_scene.setdefault(note.parent_card_id, []).append(note_card_text(note))
+    return by_scene
 
 
 def export_seconds(card: Card) -> int:
@@ -150,8 +176,10 @@ async def export_fcpxml_project(
     cards = export_cards(storyboard_id, db)
     if not cards:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This project has no scenes or shots yet")
+    notes = export_scene_notes(storyboard_id, db)
     generator = FCPXMLGenerator(storyboard_title=storyboard.title, storyboard_description=storyboard.description)
-    content = generator.generate([fcpxml_card(card, export_seconds(card)) for card in cards])
+    content = generator.generate([fcpxml_card(card, export_seconds(card), notes=notes.get(card.id))
+                                  for card in cards])
     return Response(content=content, media_type="application/xml")
 
 
@@ -163,6 +191,115 @@ def shots_for_drag(card: Card, db: Session) -> List[Card]:
             Card.card_type == CardType.SHOT
         ).order_by(Card.position).all()
     return [card]
+
+
+def real_cut_starts(storyboard_id: int, sequence_name: str, db: Session) -> Dict[int, float]:
+    """
+    Where each shot starts in a real Final Cut edit (issue #390), as the edit
+    companion works it out: pinned shots start where they were tapped, the
+    others follow the shot before at their planned length. Scenes take no
+    time; they start with their first shot.
+    """
+    pins = {row.card_id: row.start_seconds for row in db.query(SequenceShotStart).filter(
+        SequenceShotStart.storyboard_id == storyboard_id, SequenceShotStart.sequence_name == sequence_name)}
+    starts, start, previous = {}, 0.0, 0.0
+    waiting_scenes = []
+    for card in export_cards(storyboard_id, db):
+        if card.card_type == CardType.SCENE:
+            waiting_scenes.append(card.id)
+            continue
+        if card.card_type != CardType.SHOT:
+            continue
+        if card.id in pins:
+            start = max(pins[card.id], previous)
+        starts[card.id] = start
+        for scene_id in waiting_scenes:
+            starts[scene_id] = start
+        waiting_scenes = []
+        previous = start
+        start += card.duration or DEFAULT_SHOT_SECONDS
+    for scene_id in waiting_scenes:
+        starts[scene_id] = start
+    return starts
+
+
+@router.get("/storyboards/{storyboard_id}/fcpxml/script-markers")
+async def export_script_markers(
+    storyboard_id: int,
+    sequence: Optional[str] = Query(None, max_length=255),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Markers made from the script to drag onto the edit (issue #388): a chapter
+    marker at each scene and a to-do marker on each shot with a `// B-roll:`
+    or `// On screen:` cue. Timed like FilmColab's export, or, with
+    `sequence`, like that real Final Cut edit (its "Starts here" pins, #390).
+    """
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+    name = (sequence or "").strip()
+    starts = real_cut_starts(storyboard_id, name, db) if name else export_starts(storyboard_id, db)
+    markers = []
+    for card in export_cards(storyboard_id, db):
+        if card.id not in starts:
+            continue
+        if card.card_type == CardType.SCENE:
+            markers.append(ScriptMarker(starts[card.id], "chapter", card.title))
+        elif card.card_type == CardType.SHOT:
+            for kind, text in shot_cues(card.markdown_content or ""):
+                markers.append(ScriptMarker(starts[card.id], "todo", f"{CUE_LABELS[kind]}: {text}",
+                                            note=f"{card.title}: {CUE_LABELS[kind]}: {text}"))
+    if not markers:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="No scenes or B-roll and on-screen cues to mark yet")
+    content = script_markers_fcpxml(storyboard.title, markers)
+    return Response(content=content, media_type="application/xml")
+
+
+def shot_spans(storyboard_id: int, sequence_name: str, db: Session) -> list:
+    """
+    (markdown, start, length) for each shot in edit order: as in FilmColab's
+    export, or in a real cut when `sequence_name` is given, where a shot runs
+    until the next one starts (#390).
+    """
+    cards = export_cards(storyboard_id, db)
+    if not sequence_name:
+        starts = export_starts(storyboard_id, db)
+        return [(card.markdown_content, starts[card.id], export_seconds(card))
+                for card in cards if card.card_type == CardType.SHOT]
+    starts = real_cut_starts(storyboard_id, sequence_name, db)
+    shots = [card for card in cards if card.card_type == CardType.SHOT]
+    spans = []
+    for index, card in enumerate(shots):
+        start = starts[card.id]
+        planned = card.duration or DEFAULT_SHOT_SECONDS
+        following = starts[shots[index + 1].id] if index + 1 < len(shots) else None
+        length = following - start if following is not None and following > start else planned
+        spans.append((card.markdown_content, start, length))
+    return spans
+
+
+@router.get("/storyboards/{storyboard_id}/fcpxml/captions")
+async def export_script_captions(
+    storyboard_id: int,
+    sequence: Optional[str] = Query(None, max_length=255),
+    format: str = Query("fcpxml", pattern="^(fcpxml|srt)$"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Captions made from the script (issue #389): each shot's spoken lines in
+    two-line chunks over the shot, as FCPXML to drop at the start of the edit
+    or as SRT. Timed like the export, or like a real cut with `sequence`.
+    """
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+    spans = script_captions(shot_spans(storyboard_id, (sequence or "").strip(), db))
+    if not spans:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="The script has no spoken lines yet")
+    if format == "srt":
+        return Response(content=captions_srt(spans), media_type="application/x-subrip",
+                        headers={"Content-Disposition": f'attachment; filename="{export_filename(storyboard.title)}.srt"'})
+    return Response(content=captions_fcpxml(storyboard.title, spans), media_type="application/xml")
 
 
 TITLE_MAX_SECONDS = 60
@@ -265,6 +402,7 @@ async def export_fcpxml(
         with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
             # Generate placeholder images and build FCPXMLCard list
             fcpxml_cards = []
+            notes = export_scene_notes(storyboard_id, db)
             for i, card in enumerate(cards):
                 # Generate placeholder image
                 # Your own picture when the shot has one (issue #329), else the drawn still
@@ -279,7 +417,8 @@ async def export_fcpxml(
                 # Add placeholder to ZIP
                 zip_file.writestr(f"Media/{placeholder_filename}", placeholder_bytes)
 
-                fcpxml_cards.append(fcpxml_card(card, export_seconds(card), placeholder_filename))
+                fcpxml_cards.append(fcpxml_card(card, export_seconds(card), placeholder_filename,
+                                                notes=notes.get(card.id)))
 
             # Generate FCPXML
             generator = FCPXMLGenerator(
@@ -345,10 +484,7 @@ async def export_json(
     # Get storyboard with access check
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
 
-    # Get cards ordered by position
-    cards = db.query(Card).filter(
-        Card.storyboard_id == storyboard_id
-    ).order_by(Card.position).all()
+    cards = ordered_cards(db, storyboard_id)
 
     # Build export data
     export_data = {
