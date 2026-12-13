@@ -188,6 +188,81 @@ alembic history
   - Added nullable `cards.picture_key` (string 255): the file in the media storage, `pictures/<storyboard>/<card>-<random>.jpg`. A new picture gets a new key.
   - Added nullable `cards.picture_bytes`, `cards.picture_width`, `cards.picture_height` (integers): the kept JPEG's size, for storage per plan (issue #251), and its pixels.
 
+### e9b4d6f8a1c3 - Breakdown choices
+- **Date**: 2026-12-13
+- **Revision ID**: e9b4d6f8a1c3 (revises d7a1c3e5b8f2)
+- **Description**: What was decided about the things the script breakdown found (epic #368, issue #359).
+- **Changes**:
+  - Added nullable `storyboards.breakdown_choices` (JSON): `{"dismissed": [key], "names": {key: name}, "groups": {key: group}}`. NULL until the first decision.
+### e3f7a9c1d5b8 - Shot colour
+- **Date**: 2026-12-13
+- **Revision ID**: e3f7a9c1d5b8 (revises e4b8d2f6a1c3)
+- **Description**: A pastel a person gives a shot card to organise the storyboard (epic #510, issue #22).
+- **Changes**:
+  - Added nullable `cards.colour` (string 16): `rose`, `peach`, `lemon`, `mint`, `aqua`, `sky`, `lavender` or `sand`, checked by the API. NULL means no colour. Drawn with the `--fc-color-shot-<name>` tokens.
+### e4a7c9b2d6f1 - Project documents
+- **Date**: 2026-12-13
+- **Revision ID**: e4a7c9b2d6f1 (revises d7a1c3e5b8f2)
+- **Description**: A video's brief, research, outline and the rest as markdown documents on the project (epic #464, issue #454).
+- **Changes**:
+  - Added `project_documents` (storyboard, kind, title, position, markdown, status, who last wrote it and how).
+  - Added `project_document_versions` (the text before each change, who wrote it, when).
+
+### f2b8d4a6c9e3 - Creative direction
+- **Date**: 2026-12-13
+- **Revision ID**: f2b8d4a6c9e3 (revises e4a7c9b2d6f1)
+- **Description**: Each project's locked creative decisions and decision log, and each creator's channel profile (epic #464, issue #455).
+- **Changes**:
+  - Added `creative_directions` (one per project: titles, pillar, audience, tone, mention limits, hook, thumbnail, notes, locked fields).
+  - Added `creative_decisions` (the decision log: what, why, by whom, person or assistant, when).
+  - Added `channel_profiles` (one per user: voice, pillars, audiences, notes).
+
+### a3c9e5b7d1f4 - Ideas bank
+- **Date**: 2026-12-13
+- **Revision ID**: a3c9e5b7d1f4 (revises f2b8d4a6c9e3)
+- **Description**: Ideas that are not projects yet (epic #464, issue #453).
+- **Changes**:
+  - Added `ideas` (owner, title, text, status, rating, priority, rank, starred, topics, pillar, audience, difficulty, series, date, the project it became, and an import key for #461).
+
+### b4d8f1a3c6e9 - Script checks
+- **Date**: 2026-12-14
+- **Revision ID**: b4d8f1a3c6e9 (revises a3c9e5b7d1f4)
+- **Description**: Review notes and fact checks on script lines, and impact scores (epic #464, issue #457).
+- **Changes**:
+  - Added `script_findings` (kind, pass, quote, finding, severity or verdict, source, suggestion, status, who wrote and closed it, the script it was written against and the one that closed it).
+  - Added `impact_scores` (verdict, overall, dimensions, summary, who wrote it, who let a Revise through).
+
+### c6e2a8d4f1b7 - Required mentions
+- **Date**: 2026-12-14
+- **Revision ID**: c6e2a8d4f1b7 (revises b4d8f1a3c6e9)
+- **Description**: A sponsor's or client's required mentions, checked in the publish pack (epic #464, issue #458).
+- **Changes**:
+  - Added `publish_requirements` (project, the words or link, the documents it must appear in, a note, who added it).
+
+### d8a4c2e6b9f3 - Content calendar
+- **Date**: 2026-12-14
+- **Revision ID**: d8a4c2e6b9f3 (revises c6e2a8d4f1b7)
+- **Description**: Schedule template, fixed stage due dates, embargo and pencilled ideas (epic #464, issue #459).
+- **Changes**:
+  - Added `schedule_templates` (one per user: days before publishing each stage is due, cadence in days, calendar feed token).
+  - Added `storyboards.stage_dues` (due dates kept when the publish date moved without them), `storyboards.embargo_until` and `storyboards.embargo_note`.
+  - Added `ideas.planned_date` (an idea pencilled into a calendar slot).
+### e2b7d4f9a6c1 - Slides in a project
+- **Date**: 2026-12-13
+- **Revision ID**: e2b7d4f9a6c1 (revises e4b8d2f6a1c3)
+- **Description**: A project's slides as slide markdown, with earlier versions (epic #451, issue #445).
+- **Changes**:
+  - Added `slide_decks`: one row per project (`storyboard_id` unique, cascade delete), `markdown` as typed, `saved_by` and `saved_at`.
+  - Added `slide_deck_versions`: the deck as it was before a stretch of editing (`deck_id`, `markdown`, `user_id`, `created_at`), newest 50 kept.
+
+### f4c8a1d6e3b9 - Slide styles
+- **Date**: 2026-12-13
+- **Revision ID**: f4c8a1d6e3b9 (revises e2b7d4f9a6c1)
+- **Description**: Transitions and builds set once for a whole deck (epic #451, issue #447).
+- **Changes**:
+  - Added `slide_styles` (`user_id` cascade, `name`, `settings` JSON).
+  - Added nullable `slide_decks.style_ref` (string 40) and `users.default_slide_style` (string 40).
+
 ## Notes
 
 - All migrations are documented in this directory

@@ -9465,7 +9465,6 @@ pholdall
 pholder
 pholdfast
 pholding device
-phole
 aholibut
 pholland gin
 phollandaise
@@ -14309,7 +14308,6 @@ pphonograph recording
 pphonograph recording disk
 aphoronid
 pphosphate
-pphoto
 aphotoblepharon palpebratus
 pphotocathode
 pphotocell
@@ -15164,6 +15162,7 @@ ppower pack
 ppower saw
 ppower shovel
 ppower steering
+ppower supply
 ppower takeoff
 ppower tool
 ppower train
@@ -16231,6 +16230,7 @@ wrobe-de-chambre
 arobin
 arobin redbreast
 probot
+probot arm
 vrobot bomb
 probot pilot
 probotics equipment
@@ -21305,6 +21305,7 @@ pweather radar
 pweather satellite
 pweather sheet
 vweather ship
+pweather station
 pweather strip
 pweather stripping
 pweather vane
@@ -21320,6 +21321,7 @@ aweaver finch
 pweaver's hitch
 pweaver's knot
 aweaverbird
+pweb server
 pweb site
 aweb spinner
 aweb-spinning mite

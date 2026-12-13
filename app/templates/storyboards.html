@@ -4,6 +4,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', path='/css/storyboards.css') }}?v={{ app_version }}">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/obsidian_import.css') }}?v={{ app_version }}">
 {% endblock %}
 
 {% block content %}
@@ -19,6 +20,9 @@
         <kbd class="project-find-key" aria-hidden="true">/</kbd>
     </div>
     <div class="projects-header-actions">
+        <button type="button" class="btn btn-light" data-bs-toggle="modal" data-bs-target="#obsidianImportModal" id="projects-import" title="Import a video folder from Obsidian">
+            <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Import
+        </button>
         <a href="/storyboards/new" class="btn btn-primary" id="new-storyboard-btn" data-new-project title="New project (N)">
             <i class="bi bi-plus-lg"></i> New project
         </a>
@@ -116,6 +120,8 @@
 </div>
 
 {% include "partials/project_modals.html" %}
+{% set import_what = "production" %}
+{% include "partials/obsidian_import.html" %}
 {% endblock %}
 
 {% block extra_js %}
@@ -128,4 +134,5 @@
 <script src="{{ url_for('static', path='/js/project_actions.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/project_folders.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/storyboards.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/obsidian_import.js') }}?v={{ app_version }}"></script>
 {% endblock %}

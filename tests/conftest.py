@@ -2,7 +2,6 @@
 Test configuration and fixtures.
 """
 import os
-import sys
 import anyio.from_thread
 import pytest
 from typing import Generator
@@ -16,11 +15,24 @@ os.environ["SECRET_KEY"] = "test-secret-key-for-testing-only"
 os.environ["JWT_SECRET_KEY"] = "test-jwt-secret-key-for-testing-only-must-be-at-least-32-chars"
 os.environ["DEBUG"] = "False"
 
-import anyio.from_thread
+import bcrypt
 from fastapi.testclient import TestClient
 from app.main import app
 from app.models import Base, get_db, User, Account, AccountType
 from app.services.auth import get_password_hash
+
+
+# bcrypt's default cost takes about a quarter of a second per hash, and the
+# user fixtures hash a password for nearly every test. The lowest cost keeps
+# the same code path at a fraction of the time (#69).
+_default_gensalt = bcrypt.gensalt
+
+
+def _cheap_gensalt(rounds: int = 4, prefix: bytes = b"2b") -> bytes:
+    return _default_gensalt(rounds=4, prefix=prefix)
+
+
+bcrypt.gensalt = _cheap_gensalt
 
 
 # Use in-memory SQLite for tests

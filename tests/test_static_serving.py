@@ -2,7 +2,6 @@
 The app's own files go out compressed and are kept by the browser while their
 ?v= URL stays the same (issue #472).
 """
-import gzip
 
 from app.services.static_serving import KEEP_FOREVER, compresses, has_version
 

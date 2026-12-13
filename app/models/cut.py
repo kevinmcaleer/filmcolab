@@ -8,9 +8,9 @@ name files in the media storage (local volume, S3 or R2).
 """
 import enum
 
-from sqlalchemy import BigInteger, Column, DateTime, Enum, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, Boolean, Column, DateTime, Enum, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
-from sqlalchemy.sql import func
+from sqlalchemy.sql import false, func
 
 from app.models.database import Base
 
@@ -53,6 +53,8 @@ class Cut(Base):
     # The filmstrip is one row of frames, one every ``filmstrip_interval`` seconds
     filmstrip_frames = Column(Integer, nullable=True)
     filmstrip_interval = Column(Float, nullable=True)
+    # The finished video's cut, one per project (issue #438)
+    is_final = Column(Boolean, nullable=False, default=False, server_default=false())
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
