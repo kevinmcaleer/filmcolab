@@ -746,8 +746,12 @@
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
-    gap: var(--fc-space-5) var(--fc-space-6);
-    padding: var(--fc-space-4);
+    /* The gaps have names because the "+" between two cards sits in their middle */
+    --shot-gap: var(--fc-space-4);
+    --section-gap: var(--fc-space-6);
+    gap: var(--fc-space-5) var(--section-gap);
+    /* Room at the sides for the "+" of a card at the edge of the row */
+    padding: var(--fc-space-4) var(--fc-space-8);
     overflow-y: auto;
 }
 
@@ -834,7 +838,7 @@
 .scene-shots-group {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--fc-space-4);
+    gap: var(--shot-gap, var(--fc-space-4));
     min-height: 40px;
     min-width: 0;
 }
@@ -1014,12 +1018,18 @@
     z-index: var(--fc-layer-panel);
 }
 
-/* Insert shot buttons (left/right edges) */
+/* Insert shot buttons. Each "+" is centred on the middle of the gap beside
+   its card, so one card's right "+" and the next card's left "+" are the same
+   spot and nothing jumps as the pointer crosses the gap. The offset is the
+   card's border, half the gap and half the button. */
 .shot-card-insert {
+    --insert-size: 18px;
+    --insert-gap: var(--shot-gap, var(--fc-space-4));
+    --insert-offset: calc(-1px - var(--insert-gap) / 2 - var(--insert-size) / 2);
     position: absolute;
     top: 0;
     bottom: 0;
-    width: 18px;
+    width: var(--insert-size);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1029,16 +1039,32 @@
     transition: opacity 0.15s;
 }
 
-.shot-card:hover .shot-card-insert {
+/* The nearer "+" is the stronger one: the page sets --insert-left and
+   --insert-right from where the pointer is on the card (updateInsertDots) */
+.shot-card:hover .shot-card-insert-left {
+    opacity: var(--insert-left, 1);
+}
+
+.shot-card:hover .shot-card-insert-right {
+    opacity: var(--insert-right, 1);
+}
+
+.shot-card .shot-card-insert:hover {
     opacity: 1;
 }
 
 .shot-card-insert-left {
-    left: -12px;
+    left: var(--insert-offset);
 }
 
 .shot-card-insert-right {
-    right: -12px;
+    right: var(--insert-offset);
+}
+
+/* The first and last card of a section face the wider gap between sections */
+.shot-card:first-child > .shot-card-insert-left,
+.shot-card:last-child > .shot-card-insert-right {
+    --insert-gap: var(--section-gap, var(--fc-space-6));
 }
 
 .shot-card-insert i {

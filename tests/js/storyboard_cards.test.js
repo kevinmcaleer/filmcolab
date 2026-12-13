@@ -284,3 +284,48 @@ describe('comments made in the edit companion (issue #211)', () => {
         assert.equal(loads, 1);
     });
 });
+
+describe('the "+" buttons beside a shot card', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const css = fs.readFileSync(path.join(__dirname, '../../app/static/css/storyboard.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rule = (selector) => (css.match(new RegExp(`(?:^|\\})\\s*${selector.replace(/[.:]/g, '\\$&')}\\s*\\{([^}]*)\\}`)) || [])[1];
+
+    test('the "+" between two shots sits in the middle of the gap', () => {
+        const insert = rule('.shot-card-insert');
+        assert.match(insert, /--insert-offset:\s*calc\(-1px - var\(--insert-gap\) \/ 2 - var\(--insert-size\) \/ 2\)/);
+        assert.match(insert, /--insert-gap:\s*var\(--shot-gap/);
+        assert.match(rule('.shot-card-insert-left'), /left:\s*var\(--insert-offset\)/);
+        assert.match(rule('.shot-card-insert-right'), /right:\s*var\(--insert-offset\)/);
+        // The row's gap is the same value the button is centred on
+        assert.match(rule('.scene-shots-group'), /gap:\s*var\(--shot-gap/);
+        // Section ends face the gap between sections
+        assert.match(css, /\.shot-card:first-child > \.shot-card-insert-left,\s*\.shot-card:last-child > \.shot-card-insert-right \{\s*--insert-gap:\s*var\(--section-gap/);
+        assert.match(rule('.swimlanes-container'), /gap:\s*var\(--fc-space-5\) var\(--section-gap\)/);
+    });
+
+    test('the nearer "+" is the stronger one', async () => {
+        const { window } = await loadStoryboardPage();
+        const fade = window.insertDotOpacities;
+        assert.deepEqual({ ...fade(100, 100, 170) }, { left: 1, right: 0.15 });
+        assert.deepEqual({ ...fade(270, 100, 170) }, { left: 0.15, right: 1 });
+        const middle = fade(185, 100, 170);
+        assert.equal(middle.left, middle.right);
+        const nearRight = fade(240, 100, 170);
+        assert.ok(nearRight.right > nearRight.left);
+        // Past the edge (over the button itself) counts as the edge
+        assert.deepEqual({ ...fade(280, 100, 170) }, { left: 0.15, right: 1 });
+
+        window.initInsertDots();
+        window.document.getElementById('scenes-container').innerHTML =
+            window.createShotCardHTML({ id: 7, card_type: 'shot', title: 'Desk', camera_direction: 'WIDE', parent_card_id: 3 }, 1);
+        const card = window.document.querySelector('.shot-card');
+        card.getBoundingClientRect = () => ({ left: 100, width: 170 });
+        card.querySelector('.shot-card-title').dispatchEvent(
+            new window.MouseEvent('mousemove', { bubbles: true, clientX: 270 }));
+        assert.equal(card.style.getPropertyValue('--insert-right'), '1');
+        assert.equal(card.style.getPropertyValue('--insert-left'), '0.15');
+        assert.match(css, /\.shot-card:hover \.shot-card-insert-left \{\s*opacity:\s*var\(--insert-left, 1\)/);
+        assert.match(css, /\.shot-card:hover \.shot-card-insert-right \{\s*opacity:\s*var\(--insert-right, 1\)/);
+    });
+});
