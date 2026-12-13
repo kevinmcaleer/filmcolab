@@ -31,6 +31,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initTimeRail();
     initInsertDots();
     initScriptOutline();
+    initShotTypeMenu();
 
     await loadStoryboard();
     await loadCharacters(false);
@@ -527,11 +528,17 @@ async function setShotStatus(cardId, status) {
     }
 }
 
-// The card footer shows the shot's kind, length and status. A shot with no duration shows
-// the default the section's time counts, muted, so the two always agree.
+// The card footer shows the shot's kind, length and status. The length is
+// worked out from the shot's words unless a `// Duration:` line sets it
+// (issue #16). A shot with no duration shows the default the section's time
+// counts, muted, so the two always agree.
 function shotDurationHTML(shot) {
+    if (shot.duration && shot.duration_set) {
+        return `<span class="shot-duration shot-duration-set" title="Length set by hand">`
+            + `<i class="bi bi-pin-angle" aria-hidden="true"></i> ${formatDuration(shot.duration)}</span>`;
+    }
     if (shot.duration) {
-        return `<span class="shot-duration">${formatDuration(shot.duration)}</span>`;
+        return `<span class="shot-duration" title="Worked out from the words">${formatDuration(shot.duration)}</span>`;
     }
     return `<span class="shot-duration shot-duration-default" title="No duration set: counted as ${DEFAULT_SHOT_SECONDS}s">`
         + `${formatDuration(DEFAULT_SHOT_SECONDS)}</span>`;
@@ -1074,12 +1081,14 @@ async function editCard(cardId, { openThumbnail = false } = {}) {
     document.getElementById('card-title').value = card.title;
     document.getElementById('card-type').value = card.card_type;
     document.getElementById('card-content').value = card.markdown_content || '';
-    document.getElementById('card-duration').value = card.duration || '';
+    // The length field only holds a length set by hand; the words give the rest (issue #16)
+    document.getElementById('card-duration').value = card.duration_set ? card.duration : '';
     document.getElementById('card-camera').value = card.camera_direction || '';
     document.getElementById('delete-card-btn').hidden = false;
 
     renderCardProps();
     renderCardColour(card);
+    renderCardLength();
     await populateShotTypeDropdown(card.camera_direction);
     resetThumbnailEditor(card);
 
@@ -1088,6 +1097,22 @@ async function editCard(cardId, { openThumbnail = false } = {}) {
     if (openThumbnail) {
         modalEl.addEventListener('shown.bs.modal', () => openThumbnailPanel(), { once: true });
     }
+}
+
+// "Worked out from 24 words: 12s." under the length field, kept up to date
+// as the shot's text changes, and the same length as the field's placeholder
+function cardLengthHint(content) {
+    const words = countSpokenWords(content);
+    const seconds = calculateDuration(content);
+    if (!words) return `No words yet, so it runs ${formatDuration(seconds)}. Type a length to set your own.`;
+    return `Worked out from ${countOf(words, 'word')}: ${formatDuration(seconds)}. Type a length to set your own.`;
+}
+
+function renderCardLength() {
+    const content = document.getElementById('card-content').value;
+    const help = document.getElementById('card-duration-help');
+    if (help) help.textContent = cardLengthHint(content);
+    document.getElementById('card-duration').placeholder = String(calculateDuration(content));
 }
 
 // Props in the Edit shot dialog (issue 360). The script field is the truth:
@@ -1160,7 +1185,10 @@ function wireCardProps() {
         prop.quantity = Math.min(Math.max(parseInt(event.target.value, 10) || 1, 1), 999);
         setCardProps(props);
     });
-    document.getElementById('card-content').addEventListener('input', renderCardProps);
+    document.getElementById('card-content').addEventListener('input', () => {
+        renderCardProps();
+        renderCardLength();
+    });
 }
 wireCardProps();
 
@@ -1419,6 +1447,37 @@ async function exportJSON() {
         console.error('Failed to export JSON:', error);
         showFlashMessage(`Couldn't export: ${error.message}. Try again.`, 'danger');
     }
+}
+
+// Import a Fountain or Final Draft script (#366). The reader is fetched on
+// first use, so the page does not carry it for everyone.
+let scriptImportLoading = null;
+function importScript() {
+    if (isViewOnlyProject(storyboard)) return;
+    if (typeof chooseScriptToImport === 'function') {
+        chooseScriptToImport();
+        return;
+    }
+    if (!scriptImportLoading) {
+        const version = document.getElementById('import-script-item')?.dataset.version;
+        scriptImportLoading = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = `/static/js/script_import.js${version ? `?v=${version}` : ''}`;
+            script.onload = resolve;
+            script.onerror = reject;
+            document.body.appendChild(script);
+        });
+    }
+    scriptImportLoading.then(() => chooseScriptToImport()).catch(() => {
+        scriptImportLoading = null;
+        showFlashMessage("Couldn't load the importer. Check your connection and try again.", 'danger');
+    });
+}
+
+// The next save keeps the script it replaces as a version, however recent the last one is
+let keepNextScriptVersion = false;
+function keepScriptVersionOnNextSave() {
+    keepNextScriptVersion = true;
 }
 
 // The script as it is on screen, as a .md file (#302). Made in the browser,
@@ -2053,8 +2112,9 @@ async function syncMarkdownToCardsRealtime() {
     try {
         const saved = await apiRequest(`/api/script/storyboards/${storyboardId}/markdown`, {
             method: 'PUT',
-            body: JSON.stringify({ markdown })
+            body: JSON.stringify(keepNextScriptVersion ? { markdown, keep_version: true } : { markdown })
         });
+        keepNextScriptVersion = false;
         savedScript = markdown;
         // Characters follow the script (issue 328): show who it added or removed, and fresh counts
         if (saved && ((saved.characters_added || []).length || (saved.characters_removed || []).length)) {
@@ -2278,7 +2338,9 @@ function parseMarkdownToScenes(markdown) {
             currentCard.content = contentLines.join('\n').trim();
             currentCard.sourceLines = trimmedSourceLines();
             if (currentDuration !== null) {
+                // A `// Duration:` line overrides the length the words give (issue #16)
                 currentCard.duration = currentDuration;
+                currentCard.durationSet = true;
             } else {
                 currentCard.duration = calculateDuration(currentCard.content);
             }

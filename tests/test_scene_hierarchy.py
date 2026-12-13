@@ -178,31 +178,25 @@ class TestGetOrCreateDefaultScene:
 class TestMoveShot:
     """Tests for moving shots between scenes."""
 
-    def test_move_shot_to_different_scene(self):
-        """Shot can be moved to a different scene."""
-        db = MagicMock(spec=Session)
+    def test_move_shot_to_different_scene(self, db, test_user):
+        """A shot moved without a position goes to the end of the new scene."""
+        from app.models import Storyboard
+        sb = Storyboard(user_id=test_user.id, title="Move")
+        db.add(sb)
+        db.commit()
+        old = Card(storyboard_id=sb.id, title="Old", card_type=CardType.SCENE, position=1)
+        new = Card(storyboard_id=sb.id, title="New", card_type=CardType.SCENE, position=2)
+        db.add_all([old, new])
+        db.commit()
+        shot = Card(storyboard_id=sb.id, title="Moving", card_type=CardType.SHOT, parent_card_id=old.id, position=1)
+        db.add(shot)
+        db.add_all([Card(storyboard_id=sb.id, title=f"S{i}", card_type=CardType.SHOT,
+                         parent_card_id=new.id, position=i) for i in range(1, 4)])
+        db.commit()
 
-        # Mock shot
-        shot = MagicMock()
-        shot.id = 1
-        shot.card_type = CardType.SHOT
-        shot.parent_card_id = 10
+        move_shot_to_scene(db, sb.id, shot.id, new.id, None)
 
-        # Mock new scene
-        new_scene = MagicMock()
-        new_scene.id = 20
-        new_scene.card_type = CardType.SCENE
-
-        # Query returns shot, then new scene
-        db.query.return_value.filter.return_value.first.side_effect = [shot, new_scene]
-        # Max position in new scene
-        db.query.return_value.filter.return_value.scalar.return_value = 3
-        # Old shots query
-        db.query.return_value.filter.return_value.order_by.return_value.all.return_value = []
-
-        result = move_shot_to_scene(db, 1, 1, 20, None)
-
-        assert shot.parent_card_id == 20
+        assert shot.parent_card_id == new.id
         assert shot.position == 4  # Max + 1
 
     def test_cannot_move_scene_as_shot(self):
