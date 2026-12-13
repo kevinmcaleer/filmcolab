@@ -237,11 +237,7 @@
 - [x] #438 Mark a cut as final and compare it with the plan (approval offer waits for #246)
 - [x] #439 YouTube chapters from the final cut (publish pack #172 not built yet)
 - [ ] #440, #441, #442, #443
-- [ ] #439, #440, #441, #442, #443
-- [ ] #438, #439, #440, #441, #442, #443
 
-
-- [ ] #434, #435, #438, #439, #440, #441, #442, #443
 ## Epic #56: Card order and positions
 - [x] #59 Card positions are scene-scoped on every write (delete, reorder, insert, move, update)
 - [ ] #59 item 6: card limit counts against the owner's plan, not the editor's (left for the collaborator work)
