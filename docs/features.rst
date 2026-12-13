@@ -469,7 +469,8 @@ computer, a tablet and a phone:
   is a choice in Lists
 - A Comments tab, with the number of open comments, appears once the project
   is shared or has a comment. Before that, Comments is in the "..." menu
-- **Script as a PDF** is in the "..." menu; its tab shows while it is open
+- **PDF** is a tab after Notes: the script as a PDF, with the Screenplay and
+  Two-column layouts. **Script as a PDF** in the "..." menu opens the same tab
 - Picking a tab raises the sheet if only its bar is showing
 - Drag the sheet's bar to give a panel more or less room
 - Alt+1, Alt+2 and so on open the tabs on show, in order, and the arrow keys
