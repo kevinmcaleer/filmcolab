@@ -9,9 +9,9 @@
             <img class="home-logo" src="/static/img/logo.svg" alt="" width="64" height="64"> FilmColab
         </h1>
         <p class="lead mb-4">
-            Write the script, plan the shots and read it to camera, together.
+            Your next YouTube video, from the first line of the script to how it did.
         </p>
-        
+
         {% if not user %}
         <div class="d-grid gap-2 d-sm-flex justify-content-sm-center">
             <a href="/register" class="btn btn-primary px-4 gap-3">Get started</a>
@@ -26,33 +26,70 @@
     </div>
 </div>
 
-<div class="row mt-5">
-    <div class="col-md-4 mb-4">
+<figure class="home-shot mt-5">
+    <img src="/static/img/home-project.png" width="1440" height="900" loading="lazy"
+         alt="A project in FilmColab: the script on the left, its timeline above and the shots below, with the stages from Script to Learn and a Next: Read it through button">
+</figure>
+
+<h2 class="home-steps-heading mt-5">One video, six steps</h2>
+<ol class="row list-unstyled home-steps mt-3">
+    <li class="col-md-6 col-lg-4 mb-4">
         <div class="card h-100">
-            <div class="card-body text-center">
+            <div class="card-body">
+                <i class="bi bi-pencil text-primary feature-icon" aria-hidden="true"></i>
+                <h3 class="card-title home-step-title mt-3">1. Write the script</h3>
+                <p class="card-text">Type it as you would say it. Headings become sections, and the time it takes to say adds up as you go.</p>
+            </div>
+        </div>
+    </li>
+    <li class="col-md-6 col-lg-4 mb-4">
+        <div class="card h-100">
+            <div class="card-body">
                 <i class="bi bi-grid-3x3 text-primary feature-icon" aria-hidden="true"></i>
-                <h5 class="card-title mt-3">Visual storyboarding</h5>
-                <p class="card-text">Lay out your scenes and shots as cards you can drag into order.</p>
+                <h3 class="card-title home-step-title mt-3">2. Plan the shots</h3>
+                <p class="card-text">Each section turns into shots you can see, reorder and give a picture: talking head, B-roll, screen recording.</p>
             </div>
         </div>
-    </div>
-    <div class="col-md-4 mb-4">
+    </li>
+    <li class="col-md-6 col-lg-4 mb-4">
         <div class="card h-100">
-            <div class="card-body text-center">
-                <i class="bi bi-people text-primary feature-icon" aria-hidden="true"></i>
-                <h5 class="card-title mt-3">Work together live</h5>
-                <p class="card-text">Write and plan with your team at the same time, wherever they are.</p>
+            <div class="card-body">
+                <i class="bi bi-phone text-primary feature-icon" aria-hidden="true"></i>
+                <h3 class="card-title home-step-title mt-3">3. Rehearse on your phone</h3>
+                <p class="card-text">Read it on the teleprompter, on a computer or a phone on the camera, at your own pace.</p>
             </div>
         </div>
-    </div>
-    <div class="col-md-4 mb-4">
+    </li>
+    <li class="col-md-6 col-lg-4 mb-4">
         <div class="card h-100">
-            <div class="card-body text-center">
-                <i class="bi bi-download text-primary feature-icon" aria-hidden="true"></i>
-                <h5 class="card-title mt-3">Export to Final Cut Pro</h5>
-                <p class="card-text">Send your project to Final Cut Pro as an XML file.</p>
+            <div class="card-body">
+                <i class="bi bi-camera-video text-primary feature-icon" aria-hidden="true"></i>
+                <h3 class="card-title home-step-title mt-3">4. Shoot</h3>
+                <p class="card-text">Tick shots off the shoot list on your phone as you film, so nothing gets missed.</p>
             </div>
         </div>
-    </div>
-</div>
+    </li>
+    <li class="col-md-6 col-lg-4 mb-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <i class="bi bi-film text-primary feature-icon" aria-hidden="true"></i>
+                <h3 class="card-title home-step-title mt-3">5. Edit in Final Cut Pro</h3>
+                <p class="card-text">Send the timeline to Final Cut Pro with every shot and note in place, and keep the script beside the edit.</p>
+            </div>
+        </div>
+    </li>
+    <li class="col-md-6 col-lg-4 mb-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <i class="bi bi-graph-up text-primary feature-icon" aria-hidden="true"></i>
+                <h3 class="card-title home-step-title mt-3">6. See how it did</h3>
+                <p class="card-text">Link the published video to see its views and learn what to try next time.</p>
+            </div>
+        </div>
+    </li>
+</ol>
+
+<p class="home-together text-center">
+    Working with an editor or a client? Share a project, write together live and send cuts for review.
+</p>
 {% endblock %}
