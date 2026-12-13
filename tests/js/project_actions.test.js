@@ -252,21 +252,26 @@ describe('plan count and limit', () => {
         assert.equal(window.planCountText({ account_type: 'pro', storyboard_limit: -1, storyboard_count: 12 }), '12 projects on the Pro plan');
     });
 
-    test('at the limit a notice says why New project is off and links to Upgrade', async () => {
+    test('at the limit the count stays quiet until New project is pressed (#320)', async () => {
         const { window, doc } = await loadChooser();
         const notice = doc.getElementById('plan-limit-message');
         const button = doc.getElementById('new-storyboard-btn');
-        assert.equal(notice.hidden, true);
         window.updatePlanInfo({ account_type: 'free', storyboard_limit: 1, storyboard_count: 1, can_create: false, upgrade_message: 'Upgrade to Premium to add more.' });
+        assert.equal(notice.hidden, true);
+        assert.equal(doc.getElementById('plan-count').textContent, '1 of 1 on the Free plan');
+
+        const click = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+        button.dispatchEvent(click);
+        assert.ok(click.defaultPrevented);
         assert.equal(notice.hidden, false);
         assert.match(notice.textContent, /You have used every project on your plan\. Upgrade to Premium to add more\./);
         assert.equal(notice.querySelector('a').getAttribute('href'), '/billing');
-        assert.equal(button.getAttribute('aria-disabled'), 'true');
-        assert.equal(button.getAttribute('aria-describedby'), 'plan-limit-message');
 
         window.updatePlanInfo({ account_type: 'premium', storyboard_limit: 10, storyboard_count: 1, can_create: true });
         assert.equal(notice.hidden, true);
-        assert.equal(button.hasAttribute('aria-disabled'), false);
+        const open = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+        button.dispatchEvent(open);
+        assert.equal(open.defaultPrevented, false);
         assert.equal(doc.getElementById('plan-count').textContent, '1 of 10 on the Premium plan');
     });
 });

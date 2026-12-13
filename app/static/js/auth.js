@@ -95,16 +95,21 @@ document.getElementById('register-form')?.addEventListener('submit', async (e) =
             return;
         }
 
-        showFlashMessage('Account created. Log in to start.', 'success');
-        // Back to login, keeping where they were headed
-        setTimeout(() => {
-            window.location.href = withNext('/login');
-        }, 1500);
+        // Signed in at once (issue #320): on to where they were headed, or their first video
+        setAuthToken(result.access_token);
+        setCurrentUser({ username: result.username });
+        window.location.href = pathAfterRegister();
     } catch (error) {
         console.error('Registration error:', error);
         showFlashMessage("Couldn't create the account. Check your connection and try again.", 'danger');
     }
 });
+
+// After creating an account: the page's safe ?next= (an invitation, say), else
+// the one question that starts a first project
+function pathAfterRegister(search = window.location.search) {
+    return safeNextPath(new URLSearchParams(search).get('next')) || '/welcome';
+}
 
 // A login/register URL that carries this page's safe ?next= along
 function withNext(path) {

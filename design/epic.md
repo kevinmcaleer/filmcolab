@@ -123,6 +123,22 @@ the title. A leading title starts its shot's block in `splitScriptGroups` and
 a rewritten shot keeps its title above the marker. The parser's `headerLine`
 for that shot is the title's line.
 
+## Sign up straight into the first project (Issue #320)
+- `POST /api/auth/register` returns `RegisterResponse`: the user plus
+  `access_token` (`access_token_for`, shared with login). `auth.js` keeps it
+  and goes to `pathAfterRegister()`: a safe `?next=`, else `/welcome`.
+- `/welcome` (`welcome.html`, `welcome.js`): one field, "What's your next
+  video about?", focused; Start writing posts the project and opens
+  `/storyboards/{id}?start=1`. Someone with a project is sent to `/storyboards`.
+- `?start=1` on the project page (`startWritingIfNew`) puts the cursor at the
+  end of the script and drops the parameter.
+- Projects page: the New project dialog focuses Title on `shown.bs.modal` and
+  goes straight to the new project (the old 500ms delay raced the
+  `/storyboards/new` close handler, which sent you back to the list). The plan
+  limit notice no longer shows on load; `planIsFull` makes New project show it
+  instead of the dialog. Mockup agreed with Kev:
+  https://claude.ai/artifact/RQFGT7j2cEuH3hQ7LFdM42 (templates come with #321).
+
 ## Script status line and reading speed (Issue #326)
 - `users.words_per_minute` (NULL = 150, 60–300 via PUT /api/auth/me, a field
   on Profile). `Storyboard.words_per_minute` is the owner's, sent with the

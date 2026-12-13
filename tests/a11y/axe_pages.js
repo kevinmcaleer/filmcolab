@@ -26,6 +26,7 @@ function pagesToCheck(projectId) {
         ['New project', '/storyboards/new'],
         ['Project', project],
         ['Project, side panel open', project, { prepare: (page) => page.click('#sidebar-tab-characters') }],
+        ['Your next video', '/welcome'],
         ['Profile', '/profile'],
         ['Billing', '/billing'],
         ['Teleprompter', `${project}/teleprompter`],
