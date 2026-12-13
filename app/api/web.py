@@ -46,6 +46,33 @@ async def apple_touch_icon():
     return FileResponse(STATIC_DIR / "img" / "apple-touch-icon.png", media_type="image/png")
 
 
+@router.get("/manifest.webmanifest", include_in_schema=False)
+async def web_app_manifest():
+    """The web app manifest that makes FilmColab installable as an app."""
+    return FileResponse(STATIC_DIR / "manifest.webmanifest", media_type="application/manifest+json")
+
+
+@router.get("/sw.js", include_in_schema=False)
+async def service_worker():
+    """
+    The service worker, at the root so it covers every page.
+
+    no-cache makes the browser check for a new worker on every visit, so a
+    deploy reaches installed apps straight away.
+    """
+    return FileResponse(
+        STATIC_DIR / "js" / "sw.js",
+        media_type="text/javascript",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+@router.get("/offline", response_class=HTMLResponse, include_in_schema=False)
+async def offline(request: Request):
+    """What the installed app shows when there is no connection."""
+    return templates.TemplateResponse(request, "offline.html", {})
+
+
 @router.get("/", response_class=HTMLResponse)
 async def index(request: Request):
     """Home page."""

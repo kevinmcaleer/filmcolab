@@ -896,3 +896,47 @@ The Final Cut Pro export carries a grey still for each card, drawn on the
 server from the nearest of its older settings (framing, people, background,
 camera move, label). Thumbnails made before the layer list keep working and
 open as layers. Esc closes the panel before the dialog.
+
+Install FilmColab as an app
+---------------------------
+
+FilmColab is a Progressive Web App, so it can be installed and opens in its
+own window on the project list, with the clapper F as its icon.
+
+- **Chrome or Edge on a Mac or PC:** the install button in the address bar,
+  or **Install app** in the account menu (it shows only when the browser
+  offers to install).
+- **Safari on a Mac:** File > Add to Dock.
+- **iPhone and iPad:** Share > Add to Home Screen, in Safari (and, from
+  iOS 16.4, in other browsers' share menus).
+- **Android:** the browser menu's **Install app**, or **Install app** in the
+  account menu.
+
+.. image:: _static/install-app/install-menu.png
+   :alt: The account menu with Install app above Log out
+   :width: 640
+
+The installed app is the same site: it needs a connection, signs in the same
+way and gets every update as soon as it is deployed. The service worker
+(``app/static/js/sw.js``, served at ``/sw.js``) keeps only the app shell:
+
+- Versioned static files (``/static/...?v=``) and the pinned Bootstrap files
+  from jsDelivr are kept after their first load, so the app opens quickly.
+- Pages, ``/api`` requests, uploads, video and websockets always go to the
+  network, so live collaboration, saves and logins work as in a browser tab.
+- With no connection a page shows **You're offline** (``/offline``), which
+  reloads itself when the connection comes back.
+
+.. image:: _static/install-app/offline-phone.png
+   :alt: The offline page on a phone in the dark theme
+   :width: 240
+
+``pwa.js`` registers the worker as ``/sw.js?v=<app_version>``. The version
+changes with every deploy that touches a static file, which installs a new
+worker and deletes the old cache. ``/manifest.webmanifest`` is
+``app/static/manifest.webmanifest``; its icons are ``icon-192.png``,
+``icon-512.png`` and ``icon-maskable-512.png`` (the mark on a full purple
+square for Android's shaped icons), drawn from ``logo.svg``.
+
+The phone teleprompter display and the Final Cut Pro panel are unchanged and
+still open from their own links.
