@@ -3,7 +3,7 @@ Run the FilmColab MCP server over stdio:
 
     FILMCOLAB_URL=https://www.filmcolab.net FILMCOLAB_API_TOKEN=fc_... python -m app.mcp_server
 
-FILMCOLAB_EXPORT_DIR sets where export_fcpxml saves files (default: the
+FILMCOLAB_EXPORT_DIR sets where export_fcpxml and export_keynote save files (default: the
 current directory).
 """
 import logging

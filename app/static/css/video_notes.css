@@ -209,12 +209,23 @@
     color: var(--fc-color-muted);
 }
 
+.note-only-me {
+    margin: 0;
+    font-size: var(--fc-type-small-size);
+}
+
+/* A note to self (#433) */
+.note-only-me-chip,
 .note-status {
     padding: 0 var(--fc-space-3);
     border-radius: var(--fc-radius-pill);
     background: var(--fc-color-hover);
     color: var(--fc-color-muted);
     font-size: var(--fc-type-micro-size);
+}
+
+.note-only-me-chip .bi {
+    margin-right: var(--fc-space-1);
 }
 
 .note-status-done {

@@ -69,7 +69,8 @@ from a checkout of this repository. It talks to FilmColab over HTTPS:
    }
 
 ``FILMCOLAB_URL`` defaults to ``https://www.filmcolab.net``. ``FILMCOLAB_EXPORT_DIR``
-is where ``export_fcpxml`` saves ZIP files (default: the current directory).
+is where ``export_fcpxml`` and ``export_keynote`` save their files (default:
+the current directory).
 
 Tools
 -----
@@ -127,6 +128,41 @@ Tools
        on the workflow map as done by the token's name
    * - ``set_shot_status``
      - Mark a shot ``planned``, ``filmed`` or ``edited``, with a note
+   * - ``get_edit_checklist``
+     - Everything left to do in the edit: open notes on the video's cuts
+       (cut, time and author) and shots that need a pickup, with a link to each
+   * - ``list_ideas``, ``add_idea``, ``update_idea``
+     - The ideas bank: best, open, drafts, done or all, sorted and filtered;
+       add an idea as a draft, or change one
+   * - ``start_project_from_idea``
+     - Make a storyboard in Develop from an idea, carrying its text, series,
+       topics, pillar and audience over
+   * - ``get_creative_direction``
+     - Read first: the video's creative direction with the channel profile's
+       defaults filled in, which fields are locked, and the decision log
+   * - ``update_creative_direction``, ``add_decision``
+     - Fill in fields that are not locked (a locked one is refused), and add
+       a row to the decision log credited to the token's name
+   * - ``list_documents``, ``read_document``
+     - The video's documents (brief, research, outline, hook, fact check,
+       blog post and the rest) with one line summaries, and one by kind or id
+   * - ``write_document``, ``add_note``
+     - Save the whole document of a kind (earlier text stays in its history)
+       and finish the workflow step of the same key; or add a free-form note
+   * - ``add_findings``, ``list_findings``, ``update_finding``
+     - Post a pass of script review notes or fact checks, each quoting the
+       script text it is about so it shows on that line (earlier open ones
+       close: fixed where the text has gone); list them with whether each is
+       still in the script; mark one fixed or dismissed
+   * - ``get_publish_pack``, ``add_required_mention``
+     - The blog post, description, social posts and newsletter in the order
+       to write them with their state, and each required mention (a
+       sponsor's product name or link) met or missing in each place; add one
+       from a sponsor brief
+   * - ``set_impact_score``
+     - Record the verdict (ship or revise), overall score and dimensions.
+       Revise holds the Publish steps and documents for agents until a later
+       score says ship or the creator lets it through
    * - ``get_channel_learnings``
      - What the channel's published videos say so far: best and weakest
        formats, lengths and hook styles with sample sizes, and the top videos,
@@ -135,6 +171,20 @@ Tools
    * - ``get_video_stats``
      - A storyboard's main video with its numbers by day, at 24 hours, 7 days
        and 28 days, and its title and thumbnail changes
+   * - ``get_slides``
+     - The project's slide markdown as written, how many slides and the
+       animation style the deck gets
+   * - ``set_slides``
+     - Write the whole deck, or one slide with ``slide_number`` (one more than
+       the count adds a slide at the end). The deck before is always kept in
+       History, so it can be put back
+   * - ``list_slide_styles``
+     - The built-in slide styles and your own, with your default
+   * - ``export_keynote``
+     - The Keynote (.key) file, 16:9 or 4:3: saved to disk over stdio, base64
+       over HTTP, with ``slides_page`` (the Slides page, whose Download menu
+       gets the same file) and any ``missing_pictures``. Ticks the Make the
+       slides step
 
 Reporting progress
 ------------------
@@ -162,6 +212,151 @@ A sample prompt that walks a video through the stages:
    update_step "finish_script" to waiting, so I know it is my turn. When I say
    I have filmed a shot, call set_shot_status with filmed and my note. When
    every shot is filmed, set_stage to edit.
+
+Running your video pipeline into FilmColab
+------------------------------------------
+
+A pipeline of agents that wrote numbered notes into an Obsidian production
+folder can write into a project instead (epic #464). Each stage's note is a
+document of a kind, and the ``00 Creative Direction`` note is the project's
+creative direction:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 30 35
+
+   * - Vault note
+     - Document kind
+     - Workflow step finished
+   * - 00 Creative Direction
+     - ``get_creative_direction``, ``update_creative_direction``, ``add_decision``
+     -
+   * - 01 Script
+     - the script: ``get_script``, ``set_script``
+     -
+   * - 02 Shot List, 03 Graphics, 05 Build Log
+     - ``shot_list``, ``graphics``, ``build_log``
+     -
+   * - 04 Research, 08 Outline
+     - ``research``, ``outline``
+     - research, outline
+   * - 06 Talking Points, 07 Brief, 09 Hook, 10 Thumbnail
+     - ``talking_points``, ``brief``, ``hook``, ``thumbnail``
+     -
+   * - 11 Script Review, 12 Fact Check, 13 Impact Score
+     - ``script_review``, ``fact_check``, ``impact_score``
+     -
+   * - 14 YouTube Description, 15 Blog Post, 16 Social Posts, 17 Newsletter
+     - ``description``, ``blog_post``, ``social_posts``, ``newsletter``
+     - description, blog_post, social_posts, newsletter
+
+Script review and fact check findings belong on the script's lines: post
+them with ``add_findings`` (each ``quote`` exact script text). A
+``fact_check`` document written with a table (``Claim``, ``Verdict``,
+``Source``, ``Note`` columns) also becomes findings, leaving out claims whose
+verdict is OK or verified, and an ``impact_score`` document with
+``VERDICT: SHIP`` or ``REVISE`` and ``Overall: 73/100`` lines becomes the
+score. They show in the script's **Checks** tab, where each can be rewritten,
+marked fixed or dismissed; the stage bar shows how many are left beside
+Script and *Held* beside Publish while a Revise holds it.
+
+The publish pack is written in order: blog post, description, social posts,
+newsletter. ``get_creative_direction`` returns ``required_mentions`` (a
+sponsor's product name or link and where it must appear) and
+``get_publish_pack`` checks them; the Documents page's **Publish pack**
+shows the same, and downloads the blog post as a Jekyll draft
+(``published: false``) for the site's ``_posts`` folder.
+
+Make an API token named after the pipeline (for example *Claude pipeline*):
+documents and decisions it writes show that name, marked as your assistant.
+A version of the pipeline prompt that targets FilmColab in place of vault paths:
+
+.. code-block:: text
+
+   Use FilmColab for this video, not files on disk. The project is storyboard
+   <id>; if there is none yet, create_storyboard with the working title.
+
+   Before every stage, call get_creative_direction and honour it. Locked fields
+   are my decisions: never contradict them. When a stage settles something,
+   call add_decision with what and why. Use update_creative_direction for the
+   title shortlist, pillar, audience, hook and thumbnail concept you propose.
+
+   Run the stages in order. Each one reads what it needs with read_document
+   (and get_script) and saves its whole output with write_document:
+   1. brief, 2. talking_points, 3. research, 4. outline, 5. hook,
+   6. thumbnail, 7. the script with set_script, 8. script_review,
+   9. fact_check (and its claims with add_findings), 10. a revision of the script with set_script,
+   11. impact_score with set_impact_score too, then if the verdict is SHIP: 12. blog_post,
+   13. description, 14. social_posts, 15. newsletter.
+   If the impact score says REVISE, stop after it and tell me why.
+   Mark a stage's document done only when it is final. Report progress with
+   update_step and set_stage as you go.
+
+Bringing your vault across
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+To start from what the vault already holds (issue #461), use **Import** on
+the Ideas page to pick the ``Ideas`` folder, and **Import** on the Projects
+page to pick a production folder (one video) or a folder of them. Nothing
+changes until you press Import: first a list says what each note becomes.
+
+- An idea note keeps its status (``Open``, ``🧠 Draft``, ``🔄 In Progress``,
+  ``✅ Done``, Paused and Sleeping as open, Duplicate as dropped), rating,
+  priority, rank, starred, topics, pillar, audience, difficulty, series and
+  date, whichever way the keys are spelt and whether values are lists.
+- In a production folder the note's name decides: ``01 Script`` is the
+  script, ``00 Creative Direction`` fills the creative direction (the working
+  title locked), its decision log becomes decisions and the note is kept as a
+  note, ``Nav`` notes are left out, and the rest become documents of their
+  kind. Unnumbered notes, and a second note of a kind, become notes.
+- Pictures the notes show (``![[wiring.png]]``) are uploaded with them when
+  they are in the folder picked; a missing one is listed.
+- Importing again updates what the last import made (keeping the text it
+  replaces as a version) or, if you choose, leaves it alone. Decisions are
+  not added twice.
+
+The same thing is ``POST /api/import/obsidian`` with ``what`` (ideas or
+production), ``files`` (each ``{path, text}`` for a note or ``{path, data}``
+with base64 for a picture), ``on_existing`` and ``dry_run``.
+
+Planning on the calendar
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+The content calendar (**Calendar** on the workflow board, issue #459) puts
+each project on its publish date, by month or as a list, with the fortnights
+that have no video yet marked as empty slots. Pick an idea for an empty slot
+to pencil it in without making a project. **Schedule** sets how many days
+before publishing each stage is due (a two week rhythm to start with) and
+how often you publish; the board and the stage bar then show each stage's
+due date and mark a late one. Moving a publish date asks whether the due
+dates move too. An embargo holds a time and a note, such as *publish the
+moment it lifts*. **Add to your calendar** gives a private link your
+calendar app can subscribe to.
+Slides
+------
+
+The slide tools let an agent write a project's Keynote deck (issue #450).
+They use the web app's role checks: a viewer's token can read the slides but
+not write them. Every ``set_slides`` keeps the deck it replaces as a version,
+so a person can put it back from **History** on the Slides page. Slides are
+the slide markdown described in :doc:`features` (``---`` between slides,
+``# Title``, ``## Subtitle``, bullets, ``![](shot:<card id>)`` for a shot's
+picture). REST: ``GET`` and ``PUT /api/storyboards/{id}/slides`` (with
+``keep_version``), ``GET /api/slide-styles`` and
+``GET /api/storyboards/{id}/slides/keynote?aspect=16:9``.
+
+A sample prompt that drafts a deck from the approved script:
+
+.. code-block:: text
+
+   Use FilmColab. Call get_script on storyboard <id>; it is approved. Draft
+   slides for it with set_slides: a title slide from the video's title with a
+   one-line subtitle, then one slide per ### section with no more than four
+   short bullets taken from its // On screen: cues and lists. Don't write
+   transitions or builds, the deck's style adds them. Put each slide's talking
+   point in its notes. Then, for each slide, tell me which shot it goes with
+   and the line to add there, such as "// Slide: What you need". Finally call
+   export_keynote and give me the slides_page link.
 
 Learning from published videos
 ------------------------------

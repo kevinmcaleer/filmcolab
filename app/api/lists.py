@@ -21,6 +21,9 @@ from app.services.creator_lists import (
     creator_lists, description_text, to_csv as creator_list_csv, to_dict as creator_list_dict,
     to_html as creator_list_html,
 )
+from app.services.breakdown_sheet import (
+    all_needs, bring_csv, bring_dict, bring_html, by_scene_csv, by_scene_dict, by_scene_html, own_names, scene_needs,
+)
 from app.services.script_sync import storyboard_markdown
 
 logger = logging.getLogger(__name__)
@@ -258,12 +261,30 @@ async def get_locations_list(
 
 
 
+def needs_list_response(storyboard: Storyboard, markdown: str, list_key: str, format: str):
+    """What the script needs, scene by scene (`byscene`) or all together (`bring`) (issue #363)."""
+    style = storyboard.effective_writing_style
+    by_scene = list_key == "byscene"
+    own = own_names(storyboard.breakdown_choices)
+    data = scene_needs(markdown, own) if by_scene else all_needs(markdown, own)
+    if format == "html":
+        return Response(content=(by_scene_html if by_scene else bring_html)(data, style), media_type="text/html")
+    if format == "csv":
+        name = "by_scene" if by_scene else "to_bring"
+        return Response(
+            content=(by_scene_csv if by_scene else bring_csv)(data, style),
+            media_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{_safe_filename(storyboard.title)}_{name}.csv"'}
+        )
+    return (by_scene_dict if by_scene else bring_dict)(data, style)
+
+
 # The lists a solo creator needs (issue #327): read from the script each time.
 # Declared after the fixed lists above so their paths keep matching first.
 @router.get("/storyboards/{storyboard_id}/{list_key}")
 async def get_creator_list(
     storyboard_id: int,
-    list_key: Literal["broll", "screen", "graphics", "links"],
+    list_key: Literal["broll", "screen", "graphics", "links", "byscene", "bring"],
     format: str = Query("html", description="Output format: json, html, csv, or text (parts and links only)"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -272,9 +293,15 @@ async def get_creator_list(
     B-roll to capture, screen recordings, graphics and on-screen text, or parts
     and links, from the project's script. `format=text` gives the parts and
     links as plain text for a video description.
+
+    `byscene` is each scene with who speaks in it, its parts and its props;
+    `bring` is every part and prop once, with the shots that need it (issue #363).
     """
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
-    items = creator_lists(storyboard_markdown(db, storyboard))[list_key]
+    markdown = storyboard_markdown(db, storyboard)
+    if list_key in ("byscene", "bring"):
+        return needs_list_response(storyboard, markdown, list_key, format)
+    items = creator_lists(markdown)[list_key]
 
     if format == "html":
         return Response(content=creator_list_html(list_key, items, storyboard.id), media_type="text/html")

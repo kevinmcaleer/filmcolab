@@ -25,7 +25,7 @@ A note may also point at a spot on the picture (``pos_x``, ``pos_y``: 0 to
 """
 import enum
 
-from sqlalchemy import Column, DateTime, Enum, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Enum, Float, ForeignKey, Integer, String, Text, false
 from sqlalchemy.orm import backref, relationship
 from sqlalchemy.sql import func
 
@@ -66,6 +66,8 @@ class VideoNote(Base):
     author_name = Column(String(100), nullable=False)
     author_email = Column(String(255), nullable=False, default="", server_default="")
     parent_id = Column(Integer, ForeignKey("video_notes.id", ondelete="CASCADE"), nullable=True, index=True)
+    # A note to self (#433): only its author sees it, never other members or guests
+    only_me = Column(Boolean, nullable=False, default=False, server_default=false())
     resolution = Column(Enum(VideoNoteResolution), nullable=True)
     resolved_at = Column(DateTime(timezone=True), nullable=True)
     resolved_by = Column(String(100), nullable=True)

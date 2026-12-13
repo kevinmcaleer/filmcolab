@@ -166,6 +166,15 @@
 .script-line-comment,
 .script-line-transition { color: var(--fc-color-script-comment); }
 .script-line-parenthetical { color: var(--fc-color-script-parenthetical); }
+.script-line-slide { color: var(--fc-color-accent); }
+
+/* The slide up at the playhead's shot (issue 449) */
+.companion-slide-now {
+    margin: 0 0 var(--fc-space-3);
+    color: var(--fc-color-accent);
+    font-size: var(--fc-type-small-strong-size);
+    font-weight: var(--fc-type-small-strong-weight);
+}
 
 .companion-script-shot {
     margin: var(--fc-space-4) 0;
