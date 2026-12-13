@@ -10,7 +10,7 @@ async function loadChooser({ storyboards = [PROJECT], url = 'http://localhost/st
     const window = await loadPage({
         template: 'storyboards.html',
         url,
-        scripts: ['app.js', 'script_templates.js', 'dialogs.js', 'project_actions.js', 'project_folders.js', 'storyboards.js'],
+        scripts: ['app.js', 'script_templates.js', 'dialogs.js', 'shot_kinds.js', 'shot_thumbnails.js', 'project_actions.js', 'project_folders.js', 'project_covers.js', 'storyboards.js'],
         stubs: { bootstrap: { Modal: { getOrCreateInstance: () => ({ show() {}, hide() {} }) } } },
         setup: (w) => w.localStorage.setItem('auth_token', 'test-token'),
     });
@@ -25,7 +25,7 @@ async function loadChooser({ storyboards = [PROJECT], url = 'http://localhost/st
             if (fail) throw new Error('offline');
             return { id: 99 };
         }
-        return { storyboards, plan: PLAN };
+        return { storyboards, plan: { ...PLAN, storyboard_count: storyboards.length } };
     };
     await window.loadStoryboards();
     const doc = window.document;

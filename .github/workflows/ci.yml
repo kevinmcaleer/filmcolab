@@ -53,3 +53,27 @@ jobs:
       # cache lock, and setup-uv's cache prune at the end of the job times out
       - run: .venv/bin/uvicorn app.main:app --port 8000 & npx --yes wait-on --timeout 60000 http-get://localhost:8000/login
       - run: npm run a11y
+
+  # Fails when the projects page or a project needs more requests, script or
+  # time than tests/speed/budget.json allows (issue #477)
+  speed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: sqlite:////tmp/speed.db
+      SECRET_KEY: ci
+      JWT_SECRET_KEY: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: uv venv && uv pip install -r requirements.txt
+      - run: npm ci && npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: uv run --no-project python init_db.py
+      - run: .venv/bin/uvicorn app.main:app --port 8000 & npx --yes wait-on --timeout 60000 http-get://localhost:8000/login
+      - run: npm run speed

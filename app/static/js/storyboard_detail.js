@@ -340,6 +340,30 @@ function createShotCardHTML(shot, number) {
 }
 
 
+// The owner picks the shot drawn as the project's cover on the projects page (issue #479)
+function projectCoverItem(shot, item) {
+    if (!canManageProject(storyboard)) return '';
+    return storyboard.cover_card_id === shot.id
+        ? item('setProjectCover(null)', 'bi-card-image', 'Stop using as cover')
+        : item(`setProjectCover(${shot.id})`, 'bi-card-image', 'Use as project cover');
+}
+
+async function setProjectCover(shotId) {
+    try {
+        const updated = await apiRequest(`/api/storyboards/${storyboardId}`, {
+            method: 'PUT',
+            body: JSON.stringify({ cover_card_id: shotId })
+        });
+        storyboard.cover_card_id = updated.cover_card_id;
+        renderSwimlanes();
+        showFlashMessage(shotId
+            ? 'This shot is now the cover on the projects page.'
+            : 'The cover on the projects page is chosen for you again.', 'success');
+    } catch (error) {
+        showFlashMessage(`Couldn't change the cover. ${error.message}`, 'danger');
+    }
+}
+
 // The "..." menu on a shot card: always there, for touch and keyboard too
 function shotMenuHTML(shot) {
     const item = (action, icon, label, extra = '') =>
@@ -353,6 +377,7 @@ function shotMenuHTML(shot) {
             <ul class="dropdown-menu dropdown-menu-end">
                 ${item(`editCard(${shot.id})`, 'bi-pencil', 'Edit')}
                 ${item(`editCardThumbnail(${shot.id})`, 'bi-image', 'Edit thumbnail')}
+                ${projectCoverItem(shot, item)}
                 <li><hr class="dropdown-divider"></li>
                 ${SHOT_STATUSES.filter(([status]) => status !== (shot.shot_status || 'planned')).map(([status, , action]) =>
                     item(`setShotStatus(${shot.id}, '${status}')`, SHOT_STATUS_ICONS[status], action)).join('')}
@@ -423,7 +448,9 @@ function shotDurationHTML(shot) {
 
 // Name a scene or shot where it sits: a field over its label. Enter, or
 // leaving the field, saves; Esc keeps the old name.
-function renameInPlace(anchor, currentTitle, label, onSave) {
+// With onEnter, Enter hands the name to it instead, changed or not (issue #475).
+// With onCancel, Esc calls it.
+function renameInPlace(anchor, currentTitle, label, onSave, { onEnter = null, onCancel = null } = {}) {
     if (!anchor || anchor.querySelector('.inline-rename')) return null;
     const input = document.createElement('input');
     input.type = 'text';
@@ -432,20 +459,22 @@ function renameInPlace(anchor, currentTitle, label, onSave) {
     input.setAttribute('aria-label', label);
 
     let done = false;
-    const finish = (save) => {
+    const finish = (save, entered = false) => {
         // A re-render took the field away to put it back (suspendRename)
         if (done || input.dataset.suspended) return;
         done = true;
         const title = input.value.trim();
         input.remove();
         anchor.classList.remove('renaming');
-        if (save && title && title !== currentTitle) onSave(title);
+        if (entered && onEnter) onEnter(title || currentTitle);
+        else if (save && title && title !== currentTitle) onSave(title);
+        else if (!save && onCancel) onCancel();
     };
     input.addEventListener('keydown', (event) => {
         event.stopPropagation();
         if (event.key === 'Enter') {
             event.preventDefault();
-            finish(true);
+            finish(true, true);
         } else if (event.key === 'Escape') {
             event.preventDefault();
             finish(false);
@@ -494,6 +523,9 @@ function suspendRename() {
     return {
         kind: input.dataset.renameKind,
         id: Number(input.dataset.renameId),
+        group: Number(input.dataset.renameGroup),
+        shot: Number(input.dataset.renameShot),
+        chained: input.dataset.renameChained === '1',
         value: input.value,
         start: input.selectionStart,
         end: input.selectionEnd,
@@ -502,7 +534,8 @@ function suspendRename() {
 
 function resumeRename(rename) {
     if (!rename) return;
-    const input = rename.kind === 'scene' ? editSceneTitle(rename.id) : editShotTitle(rename.id);
+    const input = rename.kind === 'new' ? nameNewCard(rename.group, rename.shot, rename.chained)
+        : rename.kind === 'scene' ? editSceneTitle(rename.id) : editShotTitle(rename.id);
     if (!input) return;
     input.value = rename.value;
     input.setSelectionRange(rename.start, rename.end);
@@ -572,16 +605,97 @@ function applyWritingStyle(root = document) {
     if (typeof updateSheetTabs === 'function') updateSheetTabs();
 }
 
+// ---- Adding without waiting (issue #475) ----
+// A new scene or shot is drawn from the script at once, with its name field
+// open, and the save runs behind it. Enter saves the name and starts the
+// next one; Esc stops. Until the save answers the card has no id, so it is
+// found by its place: which scene, and which shot in it (-1 for the scene).
+
+function newCardAnchor(group, shot) {
+    const groupEl = document.querySelectorAll('#scenes-container .scene-group')[group];
+    if (!groupEl) return null;
+    if (shot === -1) return groupEl.querySelector('.scene-marker');
+    return groupEl.querySelectorAll('.shot-card')[shot]?.querySelector('.shot-card-title') || null;
+}
+
+// `chained` is a card that Enter started: Esc there takes it away again, so
+// stopping does not leave an unnamed card behind
+function nameNewCard(group, shot, chained = false) {
+    const card = shot === -1 ? scenes[group] : scenes[group]?.shots?.[shot];
+    if (!card) return null;
+    const input = renameInPlace(
+        newCardAnchor(group, shot), card.title, shot === -1 ? 'Scene title' : 'Shot title',
+        (title) => renameCardAt(group, shot, title),
+        {
+            onEnter: (title) => renameCardAt(group, shot, title, { thenAdd: true }),
+            onCancel: chained ? () => removeNewCardAt(group, shot) : null,
+        });
+    if (input) Object.assign(input.dataset, { renameKind: 'new', renameGroup: group, renameShot: shot, renameChained: chained ? '1' : '' });
+    return input;
+}
+
+// Take back the card Enter started, if it is still last and as it was made
+async function removeNewCardAt(group, shot) {
+    try {
+        await editScript((groups) => {
+            const at = groups[group];
+            if (shot === -1) {
+                if (group !== groups.length - 1 || !at || at.shots.length || at.scene?.text.trim() !== newSceneBlock(newSceneTitle()).text.trim()) return false;
+                groups.pop();
+            } else {
+                if (!at || shot !== at.shots.length - 1 || at.shots[shot].text.trim() !== newShotBlock(newShotTitle()).text.trim()) return false;
+                at.shots.pop();
+            }
+            return true;
+        });
+    } catch (error) {
+        console.error('Failed to take the new card away:', error);
+    }
+}
+
+const newSceneTitle = () => (writingStyle() === 'youtube' ? NEW_SECTION_TITLE : NEW_SCENE_TITLE);
+const newShotTitle = () => (writingStyle() === 'youtube' ? NEW_SETUP_TITLE : NEW_SHOT_TITLE);
+
+// Name the card at this place and, with thenAdd, start the next one after
+// it, as one edit to the script and one save
+async function renameCardAt(group, shot, title, { thenAdd = false } = {}) {
+    let next = null;
+    try {
+        const saved = await editScript((groups) => {
+            const at = groups[group];
+            if (!at || (shot === -1 ? !at.scene : !at.shots[shot])) return false;
+            if (shot === -1) {
+                at.scene = renameSceneBlock(at.scene, title);
+                if (thenAdd) {
+                    groups.push({ scene: newSceneBlock(newSceneTitle()), shots: [] });
+                    next = [groups.length - 1, -1];
+                }
+            } else {
+                at.shots[shot] = renameShotBlock(at.shots[shot], title);
+                if (thenAdd) {
+                    at.shots.push(newShotBlock(newShotTitle()));
+                    next = [group, at.shots.length - 1];
+                }
+            }
+            return true;
+        }, { shown: () => next && nameNewCard(...next, true) });
+        if (!saved) throw new Error('The script and the storyboard are out of step');
+    } catch (error) {
+        console.error('Failed to update title:', error);
+        showFlashMessage("Couldn't save the title. Check your connection and try again.", 'danger');
+    }
+}
+
 // Add new scene from button
 // The scene appears at once with a starting title, ready to be renamed in place
 async function addSceneFromButton() {
     try {
+        let group = -1;
         const saved = await editScript((groups) => {
-            groups.push({ scene: newSceneBlock(writingStyle() === 'youtube' ? NEW_SECTION_TITLE : NEW_SCENE_TITLE), shots: [] });
-        });
+            groups.push({ scene: newSceneBlock(newSceneTitle()), shots: [] });
+            group = groups.length - 1;
+        }, { shown: () => nameNewCard(group, -1) });
         if (!saved) throw new Error('The script and the storyboard are out of step');
-        const added = scenes[scenes.length - 1];
-        if (added && added.id) editSceneTitle(added.id);
     } catch (error) {
         console.error('Failed to create scene:', error);
         showFlashMessage("Couldn't add the scene. Check your connection and try again.", 'danger');
@@ -591,17 +705,14 @@ async function addSceneFromButton() {
 // Add shot to a specific scene
 async function addShotToScene(sceneId) {
     try {
-        let sceneIndex = -1;
+        let place = null;
         const saved = await editScript((groups, find) => {
             const at = find(sceneId);
             if (!at) return false;
-            sceneIndex = at.group;
-            groups[at.group].shots.push(newShotBlock(writingStyle() === 'youtube' ? NEW_SETUP_TITLE : NEW_SHOT_TITLE));
-        });
+            groups[at.group].shots.push(newShotBlock(newShotTitle()));
+            place = [at.group, groups[at.group].shots.length - 1];
+        }, { shown: () => nameNewCard(...place) });
         if (!saved) throw new Error('The script and the storyboard are out of step');
-        const shots = scenes[sceneIndex]?.shots || [];
-        const added = shots[shots.length - 1];
-        if (added && added.id) editShotTitle(added.id);
     } catch (error) {
         console.error('Failed to create shot:', error);
         showFlashMessage("Couldn't add the shot. Check your connection and try again.", 'danger');
@@ -1626,9 +1737,14 @@ async function flushScriptSave() {
 // cancel; find(cardId) gives {group, shot} (shot -1 for the scene itself).
 // The edit joins the browser's undo history where it can, the storyboard is
 // redrawn at once, and the script is saved. Resolves true when it was saved.
-async function editScript(change) {
+// `shown` runs as soon as the storyboard is redrawn, before the save is sent,
+// so a new card's name field does not wait for the server (issue #475).
+let cardEditSaving = Promise.resolve();
+async function editScript(change, { shown = null } = {}) {
     const editor = document.getElementById('markdown-editor');
     if (!editor || isViewOnlyProject(storyboard)) return false;
+    // One card edit's save at a time, in the order they were made
+    await cardEditSaving;
     // Deletes still showing Undo go through first, so the cards match the text
     if (typeof finishPendingUndoToasts === 'function') await finishPendingUndoToasts();
     await flushScriptSave();
@@ -1653,7 +1769,10 @@ async function editScript(change) {
     replaceWholeScript(editor, text);
     saveScriptDraft(storyboardId, editor.value);
     renderFromScript();
-    await saveScriptNow(editor);
+    if (shown) shown();
+    const saving = saveScriptNow(editor);
+    cardEditSaving = saving.catch(() => {});
+    await saving;
     return true;
 }
 

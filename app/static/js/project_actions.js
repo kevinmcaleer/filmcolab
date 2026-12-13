@@ -70,6 +70,11 @@ function openEditProjectModal(storyboard, onSaved) {
     form.elements.description.value = storyboard.description || '';
     form.elements.video_format.value = storyboard.video_format || '';
     form.elements.series.value = storyboard.series || '';
+    // Filed in a series, the project carries the series' name (issue #480)
+    const inSeries = storyboard.series_colour != null;
+    form.elements.series.readOnly = inSeries;
+    const seriesHint = document.getElementById('edit-project-series-hint');
+    if (seriesHint) seriesHint.hidden = !inSeries;
     form.elements.tags.value = (storyboard.tags || []).join(', ');
     form.elements.target_length.value = formatTargetLength(storyboard.target_seconds);
     form.elements.hook_style.value = storyboard.hook_style || '';

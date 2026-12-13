@@ -328,6 +328,8 @@ function updateNavbar() {
     if (navWorkflow) navWorkflow.hidden = !isLoggedIn;
     const navPerformance = document.getElementById('nav-performance');
     if (navPerformance) navPerformance.hidden = !isLoggedIn;
+    const navSwitcher = document.getElementById('nav-switcher');
+    if (navSwitcher) navSwitcher.hidden = !isLoggedIn;
     if (navLogin) navLogin.hidden = isLoggedIn;
     if (navRegister) navRegister.hidden = isLoggedIn;
 }
