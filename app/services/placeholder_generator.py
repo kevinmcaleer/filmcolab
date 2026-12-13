@@ -5,7 +5,7 @@ Similar to Final Cut Pro's placeholder generator.
 """
 import io
 import logging
-from typing import Optional, Tuple
+from typing import Optional
 from PIL import Image, ImageDraw
 
 from app.services.shot_kinds import shot_kind

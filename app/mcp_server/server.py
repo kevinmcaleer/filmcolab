@@ -6,6 +6,7 @@ the same tools serve stdio (one token from the environment) and HTTP (the
 caller's own bearer token on each request).
 """
 import base64
+import json
 import logging
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Literal, Optional
@@ -16,6 +17,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from app.api.storyboard_schemas import ProjectStage, VideoFormat
 from app.api.workflow_schemas import StepStatus
 from app.mcp_server.api import FilmColabAPI
+from app.services.slides_from_script import join_blocks, split_blocks
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +65,15 @@ creator lets it through.
 
 Write the publish pack in order (blog_post, description, social_posts,
 newsletter); get_creative_direction lists required_mentions, and
-get_publish_pack checks them before you finish."""
+get_publish_pack checks them before you finish.
+
+A project can hold slides for Keynote: slide markdown where `---` lines
+separate slides, `# Title` and `## Subtitle` start one, bullets follow, and
+`<!-- transition: ... -->` / `<!-- build: ... -->` comments set animation.
+get_slides reads them, set_slides writes the whole deck or one slide (the deck
+it replaces is kept in History), list_slide_styles shows the animation styles,
+and export_keynote makes the .key file. `// Slide: <title>` lines in the script
+mark where each slide comes up."""
 
 
 def _fields(**values) -> Dict[str, Any]:
@@ -396,6 +406,14 @@ def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServe
         return await api_for(ctx).put(f"/storyboards/{storyboard_id}/cards/{card_id}", _fields(
             shot_status=status, shoot_note=note))
 
+    @server.tool()
+    async def get_edit_checklist(ctx: Context, storyboard_id: int) -> dict:
+        """
+        Everything left to do in the edit: open notes on the video's cuts (with
+        the cut, the time and who wrote it) and shots that need a pickup.
+        """
+        return await api_for(ctx).get(f"/storyboards/{storyboard_id}/edit-checklist")
+
     # ---- published videos ----
 
     @server.tool()
@@ -554,6 +572,62 @@ def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServe
         """Characters with their actors, the scenes they are in and their screen time."""
         return await api_for(ctx).get(f"/lists/storyboards/{storyboard_id}/callsheet", format="json")
 
+    # ---- slides (issue #450) ----
+
+    @server.tool()
+    async def get_slides(ctx: Context, storyboard_id: int) -> dict:
+        """
+        The project's slide markdown exactly as written, how many slides it has
+        and the animation style it gets. Slides are separated by `---` lines.
+        """
+        deck = await api_for(ctx).get(f"/storyboards/{storyboard_id}/slides")
+        return {key: deck.get(key) for key in ("markdown", "slides", "exists", "saved_at", "saved_by", "style_ref", "style")}
+
+    @server.tool()
+    async def set_slides(ctx: Context, storyboard_id: int, markdown: str, slide_number: Optional[int] = None) -> dict:
+        """
+        Write the slides. Without slide_number, markdown replaces the whole
+        deck. With slide_number (1-based), it replaces just that slide, or adds
+        a slide at the end when it is one more than the count. The deck before
+        is always kept as a version, so it can be put back from History.
+        """
+        api = api_for(ctx)
+        if slide_number is not None:
+            current = (await api.get(f"/storyboards/{storyboard_id}/slides"))["markdown"]
+            markdown = replace_slide(current, slide_number, markdown)
+        deck = await api.put(f"/storyboards/{storyboard_id}/slides", {"markdown": markdown, "keep_version": True})
+        return {"slides": deck["slides"], "saved_at": deck.get("saved_at")}
+
+    @server.tool()
+    async def list_slide_styles(ctx: Context) -> dict:
+        """The built-in slide styles and your own (transitions and builds), with your default."""
+        return await api_for(ctx).get("/slide-styles")
+
+    @server.tool()
+    async def export_keynote(ctx: Context, storyboard_id: int, aspect: Literal["16:9", "4:3"] = "16:9") -> dict:
+        """
+        Make the slides as a Keynote (.key) file in the deck's style. Saved to
+        disk when the server runs locally, otherwise returned base64-encoded;
+        either way slides_page links to the Slides page, whose Download menu
+        gets the same file. Pictures that couldn't be found are listed in
+        missing_pictures. Ticks the project's Make the slides step.
+        """
+        api = api_for(ctx)
+        response = await api.request("GET", f"/storyboards/{storyboard_id}/slides/keynote", params={"aspect": aspect})
+        filename = _attachment_name(response.headers.get("content-disposition"), f"slides_{storyboard_id}.key")
+        result: Dict[str, Any] = {
+            "filename": filename, "bytes": len(response.content),
+            "slides_page": f"{api.base_url}/storyboards/{storyboard_id}/slides",
+            "missing_pictures": _missing_pictures(response.headers.get("x-slides-missing")),
+        }
+        if export_dir is not None:
+            path = Path(export_dir).expanduser() / filename
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(response.content)
+            logger.info("Saved Keynote export to %s", path)
+            return {**result, "path": str(path)}
+        return {**result, "key_base64": base64.b64encode(response.content).decode("ascii")}
+
     # ---- resources ----
 
     @server.resource("filmcolab://storyboards/{storyboard_id}/script", mime_type="text/markdown",
@@ -567,6 +641,37 @@ def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServe
         return await api_for(ctx).get(f"/storyboards/{storyboard_id}/cards/hierarchy")
 
     return server
+
+
+def replace_slide(deck: str, number: int, markdown: str) -> str:
+    """The deck with slide `number` (1-based) replaced by markdown, or added at the end when number is count + 1."""
+    blocks, separators = split_blocks(deck)
+    has_slides = bool((deck or "").strip())
+    count = len(blocks) if has_slides else 0
+    if number < 1 or number > count + 1:
+        raise ToolError(f"There is no slide {number}: the deck has {count} slides. Use 1 to {count + 1}.")
+    new_block = markdown.strip("\n").split("\n")
+    if number <= count:
+        # Keep the blank lines around the slide as they were
+        old = blocks[number - 1]
+        lead = next((i for i, line in enumerate(old) if line.strip()), len(old))
+        trail = next((i for i, line in enumerate(reversed(old)) if line.strip()), 0)
+        blocks[number - 1] = old[:lead] + new_block + (old[len(old) - trail:] if trail else [])
+        return join_blocks(blocks, separators)
+    if not has_slides:
+        return "\n".join(new_block) + "\n"
+    blocks[-1] = list(blocks[-1])
+    while blocks[-1] and not blocks[-1][-1].strip():
+        blocks[-1].pop()
+    blocks[-1].append("")
+    return join_blocks(blocks + [[""] + new_block + [""]], separators + ["---"])
+
+
+def _missing_pictures(header: Optional[str]) -> List[Dict[str, Any]]:
+    try:
+        return json.loads(header) if header else []
+    except ValueError:
+        return []
 
 
 def _attachment_name(disposition: Optional[str], fallback: str) -> str:

@@ -26,6 +26,7 @@ from app.api.web import router as web_router
 from app.api.export import router as export_router
 from app.api.lists import router as lists_router
 from app.api.comments import router as comments_router
+from app.api.sequence_starts import router as sequence_starts_router
 from app.api.teleprompter import router as teleprompter_router
 from app.api.folders import router as folders_router
 from app.api.videos import router as videos_router
@@ -48,6 +49,8 @@ from app.api.quick_notes import router as quick_notes_router
 from app.api.build_stage import router as build_stage_router
 from app.api.schedule import feed_router as calendar_feed_router
 from app.api.schedule import router as schedule_router
+from app.api.slides import router as slides_router
+from app.api.slide_styles import router as slide_styles_router
 from app.mcp_server.http import mcp_endpoint
 
 # Configure logging
@@ -132,6 +135,7 @@ app.include_router(placeholders_router, prefix="/api")
 app.include_router(export_router, prefix="/api")
 app.include_router(lists_router, prefix="/api")
 app.include_router(comments_router, prefix="/api")
+app.include_router(sequence_starts_router, prefix="/api")
 app.include_router(teleprompter_router, prefix="/api")
 app.include_router(folders_router, prefix="/api")
 app.include_router(videos_router, prefix="/api")
@@ -154,6 +158,8 @@ app.include_router(quick_notes_router, prefix="/api")
 app.include_router(build_stage_router, prefix="/api")
 app.include_router(schedule_router, prefix="/api")
 app.include_router(calendar_feed_router)
+app.include_router(slides_router, prefix="/api")
+app.include_router(slide_styles_router, prefix="/api")
 
 # MCP server for agents (Issue #80), ahead of the page routes
 mcp_endpoint.attach(app)

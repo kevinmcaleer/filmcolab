@@ -4,7 +4,8 @@ steps by hand, and the steps that complete themselves.
 """
 import pytest
 
-from app.models import CollaborationRole, ProjectStep, PublishedVideo, StoryboardCollaborator
+from app.models import (CollaborationRole, Cut, CutStatus, ProjectStep, PublishedVideo, ReviewLink,
+                        StoryboardCollaborator, VideoNote, VideoNoteResolution)
 from app.services import workflow_steps as wf
 
 SCRIPT = """### INT. WORKSHOP - DAY
@@ -98,8 +99,9 @@ class TestTemplate:
 class TestProjectSteps:
     def test_a_new_project_gets_the_human_steps(self, client, auth_headers, project):
         listed = steps(client, auth_headers, project["id"])
+        # Client review steps wait for a review link (issue #437)
         assert [s["key"] for s in listed["steps"]] == [
-            s["key"] for s in wf.DEFAULT_STEPS if s["kind"] == "human" and s["stage"] != "build"]
+            s["key"] for s in wf.DEFAULT_STEPS if s["kind"] == "human" and s["stage"] != "build" and s["auto"] not in wf.CLIENT_EVENTS]
         assert listed["done"] == 0 and listed["total"] == len(listed["steps"])
         assert listed["agent_steps_hidden"] == sum(s["kind"] == "agent" for s in wf.DEFAULT_STEPS)
         assert all(s["status"] == "todo" for s in listed["steps"])
@@ -264,7 +266,8 @@ def test_actor_name_prefers_the_token_name(test_user):
 def test_include_hidden_lists_the_agent_steps(client, auth_headers, project):
     listed = client.get(f"/api/storyboards/{project['id']}/steps?include_hidden=true", headers=auth_headers).json()
     # Not a build video: its Build steps are left out (issue #460)
-    assert len(listed["steps"]) == sum(s["stage"] != "build" for s in wf.DEFAULT_STEPS)
+    client_steps = sum(s["auto"] in wf.CLIENT_EVENTS for s in wf.DEFAULT_STEPS if s["stage"] != "build")
+    assert len(listed["steps"]) == sum(s["stage"] != "build" for s in wf.DEFAULT_STEPS) - client_steps
     assert listed["agent_steps_hidden"] == 0
 
 
@@ -275,3 +278,69 @@ def test_a_step_finished_with_a_token_is_credited_to_its_name(client, auth_heade
     done = client.put(f"/api/storyboards/{project['id']}/steps/{target['id']}", headers=headers,
                       json={"status": "done"}).json()
     assert done["done_by"] == "Claude Code"
+
+
+class TestCutSteps:
+    """Edit steps that a cut ticks (issue #437)"""
+
+    def add_cut(self, db, project_id, status=CutStatus.READY):
+        cut = Cut(storyboard_id=project_id, title="Rough cut", original_filename="rough.mov", status=status,
+                  size_bytes=10, received_bytes=10)
+        db.add(cut)
+        db.commit()
+        return cut
+
+    def keys(self, client, headers, project_id):
+        return [s["key"] for s in steps(client, headers, project_id)["steps"]]
+
+    def test_an_uploaded_cut_ticks_the_edit_step_and_the_next_moves_on(self, client, auth_headers, project, db):
+        edit = step(client, auth_headers, project["id"], "edit")
+        assert edit["auto"] == "cut_uploaded" and edit["page"] == "edit" and edit["status"] == "todo"
+        self.add_cut(db, project["id"], CutStatus.PROCESSING)
+        assert step(client, auth_headers, project["id"], "edit")["status"] == "todo"
+        cut = self.add_cut(db, project["id"])
+        edit = step(client, auth_headers, project["id"], "edit")
+        assert edit["status"] == "done" and edit["done_by"] == wf.AUTO_DONE_BY
+        assert edit["output_url"] == f"/cuts/{cut.id}"
+
+    def test_client_steps_join_after_a_review_link(self, client, auth_headers, project, db):
+        assert "share_cut" not in self.keys(client, auth_headers, project["id"])
+        cut = self.add_cut(db, project["id"])
+        db.add(ReviewLink(cut_id=cut.id))
+        db.commit()
+        keys = self.keys(client, auth_headers, project["id"])
+        assert keys[keys.index("edit") + 1:keys.index("edit") + 3] == ["share_cut", "review_notes"]
+        assert keys.index("review_notes") < keys.index("upload")
+        assert step(client, auth_headers, project["id"], "share_cut")["status"] == "done"
+        assert step(client, auth_headers, project["id"], "review_notes")["status"] == "todo"
+
+    def test_notes_done_when_every_thread_is_closed(self, client, auth_headers, project, db):
+        cut = self.add_cut(db, project["id"])
+        db.add(ReviewLink(cut_id=cut.id))
+        note = VideoNote(cut_id=cut.id, start_frame=1, content="Trim", author_name="Sam")
+        db.add(note)
+        db.commit()
+        assert step(client, auth_headers, project["id"], "review_notes")["status"] == "todo"
+        note.resolution = VideoNoteResolution.DONE
+        db.commit()
+        assert step(client, auth_headers, project["id"], "review_notes")["status"] == "done"
+
+    def test_an_older_project_keeps_its_ticks(self, client, auth_headers, project, db):
+        """A project made before #437: its Edit step had no event and may be ticked already"""
+        steps(client, auth_headers, project["id"])
+        old = db.query(ProjectStep).filter(ProjectStep.storyboard_id == project["id"], ProjectStep.key == "edit").one()
+        old.auto, old.page, old.name = None, "companion", "Edit the video"
+        wf.set_step_status(old, "done", "kev")
+        db.commit()
+        edit = step(client, auth_headers, project["id"], "edit")
+        assert edit["auto"] == "cut_uploaded" and edit["page"] == "edit"
+        assert edit["status"] == "done" and edit["done_by"] == "kev" and edit["name"] == "Edit the video"
+
+    def test_a_custom_template_without_cut_steps_gets_none(self, client, auth_headers, db):
+        client.put("/api/workflow-template", headers=auth_headers,
+                   json={"steps": [{"key": "film", "name": "Film", "stage": "shoot"}]})
+        mine = client.post("/api/storyboards", headers=auth_headers, json={"title": "Mine"}).json()
+        cut = self.add_cut(db, mine["id"])
+        db.add(ReviewLink(cut_id=cut.id))
+        db.commit()
+        assert self.keys(client, auth_headers, mine["id"]) == ["film"]

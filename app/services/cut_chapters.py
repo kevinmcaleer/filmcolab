@@ -13,7 +13,7 @@ from typing import Dict, List
 
 from sqlalchemy.orm import Session
 
-from app.models import Card, CardType, Cut, CutSceneMarker
+from app.models import Card, CardType, Cut
 
 # As on the storyboard timeline (storyboard_detail.js)
 DEFAULT_SCENE_SECONDS = 5

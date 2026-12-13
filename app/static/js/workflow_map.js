@@ -9,7 +9,7 @@ if (!requireAuth()) {
 
 const mapStoryboardId = Number(document.getElementById('wmap').dataset.storyboardId);
 const MAP_STAGES = [
-    ['develop', 'Develop'], ['script', 'Script'], ['storyboard', 'Storyboard'], ['build', 'Build'], ['rehearse', 'Rehearse'],
+    ['develop', 'Develop'], ['script', 'Script'], ['storyboard', 'Storyboard'], ['build', 'Build'], ['slides', 'Slides'], ['rehearse', 'Rehearse'],
     ['shoot', 'Shoot'], ['edit', 'Edit'], ['publish', 'Publish'], ['learn', 'Learn'],
 ];
 // [status, label, icon, menu action]
@@ -22,7 +22,7 @@ const STEP_STATUSES = [
 ];
 const STEP_STATUS = Object.fromEntries(STEP_STATUSES.map(([status, label, icon, action]) => [status, { label, icon, action }]));
 const STEP_PAGE_NAMES = {
-    project: 'Open the project', teleprompter: 'Open the teleprompter', shoot: 'Open the shoot list',
+    project: 'Open the project', slides: 'Open the slides', teleprompter: 'Open the teleprompter', shoot: 'Open the shoot list',
     companion: 'Open the edit companion', videos: 'Open published videos',
 };
 
@@ -46,7 +46,7 @@ function isFinished(step) {
 function stepPageURL(step) {
     const base = `/storyboards/${mapStoryboardId}`;
     return {
-        project: base, teleprompter: `${base}/teleprompter`, shoot: `${base}/shoot`,
+        project: base, slides: `${base}/slides`, teleprompter: `${base}/teleprompter`, shoot: `${base}/shoot`,
         companion: `${base}/companion`, videos: `${base}#videos`,
     }[step.page] || '';
 }

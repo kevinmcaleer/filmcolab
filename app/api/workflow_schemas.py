@@ -6,11 +6,13 @@ from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.api.storyboard_schemas import ProjectStage
 from app.services.workflow_steps import MAX_TEMPLATE_STEPS
 
 StepStatus = Literal["todo", "running", "waiting", "done", "skipped"]
 StepKind = Literal["human", "agent"]
+# A step's stage: a project stage, or Slides, an optional stage of its own between
+# Storyboard and Rehearse that only projects with slides show (issue #445)
+StepStage = Literal["develop", "script", "storyboard", "slides", "rehearse", "shoot", "edit", "publish", "learn"]
 
 
 def clean_name(value: str) -> str:
@@ -24,7 +26,7 @@ class TemplateStep(BaseModel):
     """A step in a template. A step without a key is new; a key from the template keeps its auto and page."""
     key: Optional[str] = Field(None, max_length=40)
     name: str = Field(..., max_length=120)
-    stage: ProjectStage
+    stage: StepStage
     kind: StepKind = "human"
 
     @field_validator("name")
@@ -99,6 +101,7 @@ class StepListResponse(BaseModel):
     agent_steps_hidden: int  # agent steps left out because no agent has run yet
     shots_total: int = 0  # shot cards in the project, for "Film 6 shots" in the stage bar
     shots_filmed: int = 0  # of those, filmed or edited
+    edit_left: int = 0  # items on the Edit checklist (#436), for the count beside Edit
     findings_open: int = 0  # review notes and fact checks still to deal with (issue #457)
     publish_held: bool = False  # the impact score says revise and nobody has let it through
     requirements_missing: int = 0  # required mentions missing from a written pack document (issue #458)
@@ -107,3 +110,16 @@ class StepListResponse(BaseModel):
     notes_open: int = 0  # quick notes for the script not yet placed or ticked (issue #456)
     stage_dues: Dict[str, str] = {}  # each stage's due date, ISO (issue #459)
     late_stage: Optional[str] = None  # the project's own stage, when its due date has passed
+
+
+class EditChecklistItem(BaseModel):
+    kind: Literal["note", "pickup"]
+    id: int  # the note's or the shot card's id
+    label: str
+    detail: str
+    url: str
+
+
+class EditChecklistResponse(BaseModel):
+    items: List[EditChecklistItem]
+    count: int

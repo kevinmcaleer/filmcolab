@@ -188,6 +188,18 @@ alembic history
   - Added nullable `cards.picture_key` (string 255): the file in the media storage, `pictures/<storyboard>/<card>-<random>.jpg`. A new picture gets a new key.
   - Added nullable `cards.picture_bytes`, `cards.picture_width`, `cards.picture_height` (integers): the kept JPEG's size, for storage per plan (issue #251), and its pixels.
 
+### e9b4d6f8a1c3 - Breakdown choices
+- **Date**: 2026-12-13
+- **Revision ID**: e9b4d6f8a1c3 (revises d7a1c3e5b8f2)
+- **Description**: What was decided about the things the script breakdown found (epic #368, issue #359).
+- **Changes**:
+  - Added nullable `storyboards.breakdown_choices` (JSON): `{"dismissed": [key], "names": {key: name}, "groups": {key: group}}`. NULL until the first decision.
+### e3f7a9c1d5b8 - Shot colour
+- **Date**: 2026-12-13
+- **Revision ID**: e3f7a9c1d5b8 (revises e4b8d2f6a1c3)
+- **Description**: A pastel a person gives a shot card to organise the storyboard (epic #510, issue #22).
+- **Changes**:
+  - Added nullable `cards.colour` (string 16): `rose`, `peach`, `lemon`, `mint`, `aqua`, `sky`, `lavender` or `sand`, checked by the API. NULL means no colour. Drawn with the `--fc-color-shot-<name>` tokens.
 ### e4a7c9b2d6f1 - Project documents
 - **Date**: 2026-12-13
 - **Revision ID**: e4a7c9b2d6f1 (revises d7a1c3e5b8f2)
@@ -235,6 +247,21 @@ alembic history
   - Added `schedule_templates` (one per user: days before publishing each stage is due, cadence in days, calendar feed token).
   - Added `storyboards.stage_dues` (due dates kept when the publish date moved without them), `storyboards.embargo_until` and `storyboards.embargo_note`.
   - Added `ideas.planned_date` (an idea pencilled into a calendar slot).
+### e2b7d4f9a6c1 - Slides in a project
+- **Date**: 2026-12-13
+- **Revision ID**: e2b7d4f9a6c1 (revises e4b8d2f6a1c3)
+- **Description**: A project's slides as slide markdown, with earlier versions (epic #451, issue #445).
+- **Changes**:
+  - Added `slide_decks`: one row per project (`storyboard_id` unique, cascade delete), `markdown` as typed, `saved_by` and `saved_at`.
+  - Added `slide_deck_versions`: the deck as it was before a stretch of editing (`deck_id`, `markdown`, `user_id`, `created_at`), newest 50 kept.
+
+### f4c8a1d6e3b9 - Slide styles
+- **Date**: 2026-12-13
+- **Revision ID**: f4c8a1d6e3b9 (revises e2b7d4f9a6c1)
+- **Description**: Transitions and builds set once for a whole deck (epic #451, issue #447).
+- **Changes**:
+  - Added `slide_styles` (`user_id` cascade, `name`, `settings` JSON).
+  - Added nullable `slide_decks.style_ref` (string 40) and `users.default_slide_style` (string 40).
 
 ### e1b7d3f9a5c2 - Quick notes
 - **Date**: 2026-12-14

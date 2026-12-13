@@ -87,8 +87,9 @@ function fullerName(name, all) {
 
 // Every name the lines mention:
 // [{ name, kind, action, dialogue, found: [{ line, section, shot, source }] }], in script order.
-// `characters` are people's names to leave out.
-function findNames(lines, { characters = [] } = {}) {
+// `characters` are people's names to leave out. `known` are names to find even
+// where a capital proves nothing, at the start of a sentence: "Thonny opens".
+function findNames(lines, { characters = [], known = [] } = {}) {
     const people = new Set();
     for (const person of characters) {
         const lower = String(person || '').toLowerCase().trim();
@@ -99,6 +100,7 @@ function findNames(lines, { characters = [] } = {}) {
     const isCharacter = (name) => people.has(name.toLowerCase());
     // First pass: the words written as names in the middle of a sentence
     const knownNames = new Set();
+    for (const name of known) String(name).toLowerCase().split(/\s+/).filter(Boolean).forEach(word => knownNames.add(word));
     for (const line of lines || []) {
         for (const found of namesInLine(line.text, isCharacter)) {
             if (found.kind === 'name') found.name.split(' ').forEach(word => knownNames.add(word.toLowerCase()));

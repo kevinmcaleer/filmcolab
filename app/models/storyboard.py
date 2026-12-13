@@ -70,6 +70,11 @@ class Storyboard(Base):
     writing_style = Column(String(10), nullable=True)
     # Names found in capitals that the owner deleted, so they are not found again (issue #355)
     dismissed_characters = Column(JSON, nullable=True)
+    # YouTube chapter names and scenes left out, by scene card id (#439): {"12": {"title": "...", "skip": true}}
+    chapter_edits = Column(JSON, nullable=True)
+    # What the owner decided about the script breakdown (issue #359):
+    # {"dismissed": [key], "names": {key: name}, "groups": {key: group}}
+    breakdown_choices = Column(JSON, nullable=True)
 
     # Relationships
     owner = relationship("User", back_populates="storyboards", foreign_keys=[user_id])
@@ -112,6 +117,8 @@ class Storyboard(Base):
     stage_changes = relationship("ProjectStageChange", back_populates="storyboard", cascade="all, delete-orphan")
     script_versions = relationship("ScriptVersion", back_populates="storyboard", cascade="all, delete-orphan",
                                    order_by="ScriptVersion.created_at.desc()")
+    # The project's slides, if it has any (issue #445)
+    slide_deck = relationship("SlideDeck", back_populates="storyboard", uselist=False, cascade="all, delete-orphan")
     # Each person's pin and last-opened time (issue #478)
     documents = relationship("ProjectDocument", back_populates="storyboard", cascade="all, delete-orphan")
     creative_direction = relationship("CreativeDirection", back_populates="storyboard", uselist=False,
