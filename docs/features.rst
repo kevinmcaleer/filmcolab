@@ -499,6 +499,17 @@ section. With the keyboard, the arrow keys walk the list, Right and Left
 unfold and fold. The outline stays closed until you ask for it, remembers your
 choice on this device, and is left out on windows narrower than 1100 px.
 
+To change a shot's type, rest the pointer on the shot for half a second: on
+its ``!`` line in the script, its row in the outline, its picture in the
+filmstrip or its card in the storyboard. A list of shot types opens beside it
+with the current one ticked; pick one and the shot's ``!`` line is rewritten
+(``! SHOT`` becomes ``! B-ROLL``), as one change that Undo takes back. A
+pointer passing over shows nothing. Selecting the text of a ``!`` line opens
+the list too, and so does tabbing to a shot in the outline or filmstrip: Tab
+again goes into the list, the arrow keys move and Escape closes it. A YouTube
+project lists its setups first, a film project its framings. People who can
+only view a project don't get the list.
+
 A thin timeline runs under the script: one coloured line for each section, as
 long as its share of the video, with a red tick where you are. Point at it and
 it grows to show each section's name and time and the total length; move away
