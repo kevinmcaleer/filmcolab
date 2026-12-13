@@ -71,8 +71,9 @@ function nextStepHref(bar, step) {
     return stageBarHref(bar, STAGE_BAR_PAGES[step.stage] || '/workflow');
 }
 
-// "1 of 6" beside Shoot while shots are still to film
+// "1 of 6" beside Shoot while shots are still to film; "3 left" beside Edit (issue 436)
 function stageCount(stage, list) {
+    if (stage === 'edit') return list.edit_left ? `${list.edit_left} left` : '';
     if (stage !== 'shoot' || !list.shots_total) return '';
     return `${list.shots_filmed} of ${list.shots_total}`;
 }

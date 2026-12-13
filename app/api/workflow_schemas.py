@@ -99,3 +99,17 @@ class StepListResponse(BaseModel):
     agent_steps_hidden: int  # agent steps left out because no agent has run yet
     shots_total: int = 0  # shot cards in the project, for "Film 6 shots" in the stage bar
     shots_filmed: int = 0  # of those, filmed or edited
+    edit_left: int = 0  # items on the Edit checklist (#436), for the count beside Edit
+
+
+class EditChecklistItem(BaseModel):
+    kind: Literal["note", "pickup"]
+    id: int  # the note's or the shot card's id
+    label: str
+    detail: str
+    url: str
+
+
+class EditChecklistResponse(BaseModel):
+    items: List[EditChecklistItem]
+    count: int

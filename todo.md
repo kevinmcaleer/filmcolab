@@ -227,5 +227,5 @@
 - [x] #432 Edit stage page: Final Cut hand-off and cuts in one place
 - [x] #437 Tick Edit steps on their own (cut_approved waits for #246)
 - [x] #433 Cuts for working alone (notes to self; script pane in #434)
-- [ ] #436 Edit checklist
+- [x] #436 Edit checklist (to-do markers wait for #403)
 - [ ] #434, #435, #438, #439, #440, #441, #442, #443

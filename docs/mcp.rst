@@ -127,6 +127,9 @@ Tools
        on the workflow map as done by the token's name
    * - ``set_shot_status``
      - Mark a shot ``planned``, ``filmed`` or ``edited``, with a note
+   * - ``get_edit_checklist``
+     - Everything left to do in the edit: open notes on the video's cuts
+       (cut, time and author) and shots that need a pickup, with a link to each
    * - ``get_channel_learnings``
      - What the channel's published videos say so far: best and weakest
        formats, lengths and hook styles with sample sizes, and the top videos,
