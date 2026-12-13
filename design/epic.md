@@ -3438,7 +3438,7 @@ whose start is an estimate. The report (`GET .../final-cut`) carries
 `chapters`, `chapters_text`, `chapter_problems` and `can_edit`;
 `final_cut.js` draws the list, problems, a read-only textarea and Copy. The
 Publish view is the videos dialog, which already shows the final cut block.
-The publish pack (#172) isn't built, so it has nothing to switch over yet.
+The publish pack (#458) gets `chapters` from `publish_pack.final_cut_chapters()`: the text, problems and `in_description` (every chapter line found in the description document, compared with `_plain`); `publish_pack.js` shows it with Copy.
 
 ## Notes in the script (issue #27, epic #510)
 
