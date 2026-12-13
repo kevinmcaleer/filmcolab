@@ -2614,3 +2614,18 @@ filed anywhere the page stays one plain grid.
 - **New episode.** The dashed tile at the end of a shelf names a project in
   place and makes it last in that series ("New project" in a plain folder).
   A series opened on its own shows the same order and the same tile.
+
+## Adding scenes and shots without waiting (issue #475, epic #484)
+
+Add scene and Add shot change the script, redraw the storyboard from it and
+open the new card's name field before the save is sent (`editScript`'s
+`shown` step in `storyboard_detail.js`). Until the save answers the card has
+no id, so its field is found by place: which scene, and which shot in it.
+
+- **Enter** saves the name and starts the next scene, or the next shot in
+  the same scene, as one edit and one save.
+- **Esc** stops. On the card the button added, the starting name stays, as
+  before. On a card that Enter started, the card is taken away again.
+- Leaving the field saves the name and stops.
+- Card edits save one at a time, in order (`cardEditSaving`), so a quick
+  Enter waits for the save before it and nothing overtakes.
