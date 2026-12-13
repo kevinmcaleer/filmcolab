@@ -2542,13 +2542,10 @@ function initializeWebSocket() {
         return;
     }
 
-    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    // Replace 0.0.0.0 with localhost (0.0.0.0 doesn't work for WebSocket clients)
-    const host = window.location.host.replace('0.0.0.0', 'localhost');
-    const wsUrl = `${wsProtocol}//${host}/ws/storyboard/${storyboardId}?token=${token}`;
+    const wsPath = `/ws/storyboard/${storyboardId}`;
 
     try {
-        websocket = new WebSocket(wsUrl);
+        websocket = openSocket(wsPath, token);
 
         websocket.onopen = () => {
             console.log('WebSocket connected');

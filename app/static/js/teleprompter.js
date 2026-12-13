@@ -1482,11 +1482,10 @@ function connectWebSocket() {
         return;
     }
 
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws/teleprompter/${storyboardId}?token=${token}`;
+    const wsPath = `/ws/teleprompter/${storyboardId}`;
 
     try {
-        ws = new WebSocket(wsUrl);
+        ws = openSocket(wsPath, token);
 
         ws.onopen = () => {
             console.log('Teleprompter WebSocket connected');

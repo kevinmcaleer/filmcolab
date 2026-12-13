@@ -47,6 +47,23 @@ function setCurrentUser(user) {
     localStorage.setItem('current_user', JSON.stringify(user));
 }
 
+// The address of a socket path on this site (0.0.0.0 doesn't work for sockets)
+function socketUrl(path) {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${protocol}//${window.location.host.replace('0.0.0.0', 'localhost')}${path}`;
+}
+
+// The subprotocols that carry a token to the server without putting it in
+// the URL, where access logs would keep it (#94)
+function tokenProtocols(token) {
+    return token ? ['bearer', token] : [];
+}
+
+// Open a WebSocket to a path on this site, signed in with the token
+function openSocket(path, token = getAuthToken()) {
+    return new WebSocket(socketUrl(path), tokenProtocols(token));
+}
+
 // Logout function: forget the refresh cookie too (#94)
 async function logout() {
     removeAuthToken();

@@ -347,8 +347,7 @@ const SHOOT_QUIET_MESSAGES = new Set(['pong', 'user_joined', 'user_left', 'telep
 function connectShootSocket() {
     const token = getAuthToken();
     if (!token || !window.WebSocket) return;
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const socket = new WebSocket(`${protocol}//${window.location.host}/ws/storyboard/${shootStoryboardId}?token=${encodeURIComponent(token)}`);
+    const socket = openSocket(`/ws/storyboard/${shootStoryboardId}`, token);
     shootSocket = socket;
     const live = document.getElementById('shoot-live');
     socket.onopen = () => { live.textContent = 'Live'; };
