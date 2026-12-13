@@ -113,3 +113,37 @@ main {
     align-items: center;
     gap: var(--fc-space-6);
 }
+
+/* Home page (issue 322): a project as it looks, then the six steps of one video */
+.home-shot {
+    max-width: 1080px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.home-shot img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-lg);
+    box-shadow: var(--fc-shadow-float);
+}
+
+.home-steps-heading {
+    text-align: center;
+    font-size: var(--fc-type-page-title-size);
+    font-weight: var(--fc-type-page-title-weight);
+    line-height: var(--fc-type-page-title-line);
+}
+
+.home-step-title {
+    font-size: var(--fc-type-panel-title-size);
+    font-weight: var(--fc-type-panel-title-weight);
+    line-height: var(--fc-type-panel-title-line);
+}
+
+.home-together {
+    color: var(--fc-color-muted);
+    margin-bottom: var(--fc-space-8);
+}

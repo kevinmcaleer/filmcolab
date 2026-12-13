@@ -2340,7 +2340,7 @@ function updateTimeline() {
     const durationEl = document.getElementById('timeline-total-duration');
 
     if (!track || !scenes || scenes.length === 0) {
-        if (track) track.innerHTML = '<div class="text-muted small p-2">No scenes yet</div>';
+        if (track) track.innerHTML = '<div class="text-muted small p-2">No sections yet</div>';
         if (ruler) ruler.innerHTML = '';
         if (durationEl) durationEl.textContent = '0:00';
         return;
@@ -3503,7 +3503,7 @@ async function renderScript({ quiet = false } = {}) {
         const markdown = editor ? editor.value : '';
 
         if (!markdown.trim()) {
-            if (!quiet) showFlashMessage('The script is empty. Write a scene first, then render.', 'warning');
+            if (!quiet) showFlashMessage('The script is empty. Write something first, then open the PDF.', 'warning');
             loadingEl.hidden = true;
             emptyEl.hidden = false;
             renderBtn.disabled = false;
