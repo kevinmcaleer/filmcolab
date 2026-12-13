@@ -28,6 +28,8 @@ final class PanelModel: ObservableObject {
     @Published private(set) var pairing: Pairing?
     @Published private(set) var isPairing = false
     @Published private(set) var pairingError: String?
+    /// Markers (and later titles) the Script tab offers to drag into Final Cut (issue #384)
+    @Published var hostDrop: HostDrop?
 
     /// The edit companion's Script tab and the teleprompter (issues #339, #340)
     let scriptPage = HostedPage()
@@ -60,8 +62,11 @@ final class PanelModel: ObservableObject {
             self.sendPlayheadToScript()
         }
         scriptPage.onMessage = { [weak self] type, body in
-            guard type == "seek", let seconds = (body["seconds"] as? NSNumber)?.doubleValue else { return }
-            self?.scriptSeeked(to: seconds)
+            if type == "seek", let seconds = (body["seconds"] as? NSNumber)?.doubleValue {
+                self?.scriptSeeked(to: seconds)
+            } else if let drop = HostDrop(type: type, body: body) {
+                self?.hostDrop = drop
+            }
         }
         scriptPage.onLoaded = { [weak self] in
             self?.lastCompanionSeconds = nil
@@ -154,6 +159,7 @@ final class PanelModel: ObservableObject {
         teleprompterPage.clear()
         lastCompanionSeconds = nil
         pairing = nil
+        hostDrop = nil
     }
 
     // MARK: Pairing a phone (issue #341)
@@ -192,6 +198,12 @@ final class PanelModel: ObservableObject {
                 throw error
             }
         }
+    }
+
+    /// The tile's drag: the page already sent the FCPXML
+    func dragProvider(for drop: HostDrop) -> NSItemProvider {
+        let data = drop.fcpxmlData ?? Data()
+        return fcpxmlItemProvider(named: drop.dragName) { data }
     }
 
     func dragProvider(forProject storyboard: StoryboardSummary) -> NSItemProvider {

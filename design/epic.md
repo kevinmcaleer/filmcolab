@@ -2381,3 +2381,25 @@ Cut Pro. Style: flat colour with the section's colour as the accent
   issue said: options (place, scale, text) and the section colour need the
   markup inline.
 
+## Outline beside the script (issue #393, epic #381)
+
+Kev's idea, 2026-12-13; he agreed the mockup ("Build it as shown").
+
+- `app/static/js/script_outline.js`. `#script-outline` is absolute over the
+  left of `.editor-content`; `.outline-open` on that element sets
+  `--script-gutter-left` to at least 17.5rem so the script keeps clear. On a
+  wide window the script column does not move.
+- Closed by default. `#outline-toggle` on the status line and Alt+O call
+  `toggleScriptOutline()`; the choice is in `localStorage` under
+  `filmcolab.outline`. Under 1100px (`OUTLINE_MEDIA`, and a media rule) it is
+  not offered and a saved "open" is ignored, not cleared.
+- `renderScriptOutline()` runs from `renderFilmstrip()`, so it follows every
+  editor sync, and draws nothing while closed. `updateScriptOutlineCurrent()`
+  runs from `setPlayheadCue`: the shot's row, or its section's when folded.
+- A press calls `showFilmstripShot` / `showFilmstripScene`. Folds are kept for
+  the visit only. Roving tabindex with the tree keys.
+- Dragging a section row calls `reorderScenes(order)`, split out of
+  `handleSceneReorder`, the same request the storyboard's lanes send.
+- Not built: in the Storyboard view the script pane is folded, so the outline
+  is not on show there and does not scroll the cards.
+

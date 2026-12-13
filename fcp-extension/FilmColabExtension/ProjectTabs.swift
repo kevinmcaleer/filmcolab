@@ -52,3 +52,44 @@ struct TeleprompterTab: View {
         }
     }
 }
+
+/// A tile over the Script tab to drag what the page offered (notes as
+/// markers) onto the Final Cut timeline, with a way to put it away (#384).
+struct HostDropTile: View {
+    @ObservedObject var model: PanelModel
+    let drop: HostDrop
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "bookmark.fill")
+                .foregroundStyle(.red)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(drop.heading)
+                    .font(.headline)
+                Text(drop.detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 4)
+            Button {
+                model.hostDrop = nil
+            } label: {
+                Image(systemName: "xmark")
+            }
+            .buttonStyle(.borderless)
+            .help("Close")
+            .accessibilityLabel("Close")
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .windowBackgroundColor)))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.red.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+        .shadow(color: .black.opacity(0.2), radius: 6, y: 2)
+        .padding(10)
+        .onDrag { model.dragProvider(for: drop) }
+        .help("Drag onto the Final Cut timeline")
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Drag onto the Final Cut timeline")
+    }
+}
