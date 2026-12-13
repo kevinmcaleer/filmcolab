@@ -421,7 +421,8 @@ pictures, a group for each section with its name, colour and time. Press a
 picture to move the script to that shot; the shot you are on is outlined. Pull
 the grip up for the full cards. The filmstrip redraws as you type. It replaced
 the timeline band and its zoom buttons. A phone has no room for the row and
-folds the storyboard to its bar.
+folds the storyboard to its bar, upright or on its side. On a touch screen
+the "..." menus on shot cards and sections are full size buttons.
 
 A thin timeline runs under the script: one coloured line for each section, as
 long as its share of the video, with a red tick where you are. Point at it and

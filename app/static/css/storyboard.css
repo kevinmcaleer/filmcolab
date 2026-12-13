@@ -843,6 +843,26 @@
     }
 }
 
+/* A finger needs more to hit (issue 380): the menus are a full control, and
+   the section's square is hit well outside its 10px */
+@media (pointer: coarse) {
+    .shot-card-menu-button,
+    .scene-marker-menu-button {
+        min-height: var(--fc-control);
+        width: var(--fc-control);
+    }
+
+    .scene-marker-line {
+        position: relative;
+    }
+
+    .scene-marker-line::before {
+        content: "";
+        position: absolute;
+        inset: -11px;
+    }
+}
+
 .shot-card-menu .dropdown-item .bi {
     margin-right: var(--fc-space-3);
 }
@@ -2131,9 +2151,9 @@
     padding-top: var(--fc-space-3);
 }
 
-/* Folded in the Script view, the row takes the sheet's body. A phone folds to
-   the bar alone (storyboard_sheet.js). */
-@media (min-width: 768px) {
+/* Folded in the Script view, the row takes the sheet's body. A phone, upright
+   or on its side, folds to the bar alone (storyboard_sheet.js). */
+@media (min-width: 768px) and (min-height: 500px) {
     .workspace[data-sheet="min"]:not([data-project-view="storyboard"]) .filmstrip {
         display: flex;
     }

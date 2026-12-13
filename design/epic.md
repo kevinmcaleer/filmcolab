@@ -2259,6 +2259,13 @@ as an option.
   `(hover: none)` matches, and a press on a part calls `showFilmstripScene`.
   A `pointerdown` outside closes it. Roving tabindex, arrow keys, Home, End,
   Escape. No zoom, no ruler, no drag, no preference.
+- Phones and tablets (issue #380), checked with touch at 360x740, 390x844,
+  844x390, 820x1100 and 1100x820: no sideways scroll at any of them.
+  `SHEET_PHONE_MEDIA` also matches screens under 500px tall, so a phone on
+  its side folds to the bar alone, and the filmstrip rule needs
+  `(min-height: 500px)`. Under `(pointer: coarse)` the card and section
+  menu buttons are `--fc-control` (32px) and the section square has a 32px
+  hit area. Taking every control to 44px is #218, not done here.
 - Left for later: a to-scale view for rehearsed times (#170) and retention
   (#204) is decided in those issues. The Edit companion keeps its own
   timeline tab.
