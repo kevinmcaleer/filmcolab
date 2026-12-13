@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<FinalDraft DocumentType="Script" Template="No" Version="5">
+  <Content>
+    <Paragraph Type="Scene Heading">
+      <Text>INT. KITCHEN - NIGHT</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>A kettle whistles on the stove. </Text>
+      <Text Style="Bold">MARA</Text>
+      <Text>, 30s, grabs a chipped mug.</Text>
+    </Paragraph>
+    <Paragraph Type="Character">
+      <Text>MARA</Text>
+    </Paragraph>
+    <Paragraph Type="Parenthetical">
+      <Text>(quietly)</Text>
+    </Paragraph>
+    <Paragraph Type="Dialogue">
+      <Text>One more job. Then I'm done.</Text>
+    </Paragraph>
+    <Paragraph Type="Shot">
+      <Text>Close on the envelope</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>She slides a crumpled envelope across the table.</Text>
+    </Paragraph>
+    <DualDialogue>
+      <Paragraph Type="Character">
+        <Text>Jonah (O.S.)</Text>
+      </Paragraph>
+      <Paragraph Type="Dialogue">
+        <Text>You said that last time.</Text>
+      </Paragraph>
+    </DualDialogue>
+    <Paragraph Type="Transition">
+      <Text>CUT TO:</Text>
+    </Paragraph>
+    <Paragraph Type="Scene Heading">
+      <Text>Ext. Docks - Dawn</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text>A white van rolls past stacked shipping containers.</Text>
+    </Paragraph>
+    <Paragraph Type="Action">
+      <Text></Text>
+    </Paragraph>
+  </Content>
+  <TitlePage>
+    <Content>
+      <Paragraph Alignment="Center">
+        <Text></Text>
+      </Paragraph>
+      <Paragraph Alignment="Center">
+        <Text>The Last Delivery</Text>
+      </Paragraph>
+      <Paragraph Alignment="Center">
+        <Text>by A. Writer</Text>
+      </Paragraph>
+    </Content>
+  </TitlePage>
+</FinalDraft>

@@ -30,6 +30,7 @@ from app.services.scene_migration import (
     sibling_count,
 )
 from app.services.script_sync import merge_card_changes
+from app.services.card_order import ordered_cards
 from config.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -289,7 +290,8 @@ async def list_cards(
     db: Session = Depends(get_db)
 ):
     """
-    List all cards in a storyboard (flat list).
+    List all cards in a storyboard as a flat list in story order: each scene,
+    then its shots and notes (issue #58).
 
     For hierarchical view, use GET /storyboards/{id}/cards/hierarchy
 
@@ -303,9 +305,7 @@ async def list_cards(
     """
     await get_storyboard_with_access(storyboard_id, current_user, db)
 
-    cards = db.query(Card).filter(
-        Card.storyboard_id == storyboard_id
-    ).order_by(Card.position).all()
+    cards = ordered_cards(db, storyboard_id)
 
     return {
         "cards": cards,
