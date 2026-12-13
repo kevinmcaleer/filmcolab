@@ -1,4 +1,4 @@
-<!-- Quick notes (issue #456): jot a line for the Build log or Script notes, then put it in the script or tick it off. Built by quick_notes.js. -->
+<!-- Quick notes (issue #456): jot a line for the Build log or Script notes, then put it in the script or tick it off. Built by quick_notes.js, which stage_bar.js fetches on the first press. -->
 <div class="modal fade" id="quickNoteModal" tabindex="-1" aria-labelledby="quickNoteLabel" data-storyboard-id="{{ storyboard_id }}">
     <div class="modal-dialog modal-dialog-scrollable">
         <div class="modal-content">
@@ -27,4 +27,3 @@
         </div>
     </div>
 </div>
-<script src="{{ url_for('static', path='/js/quick_notes.js') }}?v={{ app_version }}"></script>

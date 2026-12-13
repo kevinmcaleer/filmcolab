@@ -175,7 +175,8 @@ async function putQuickNote(id) {
 
 function wireQuickNotes() {
     const modal = document.getElementById('quickNoteModal');
-    if (!modal) return;
+    if (!modal || modal.dataset.wired) return;
+    modal.dataset.wired = 'true';
     quickNotes.storyboardId = Number(modal.dataset.storyboardId);
     try {
         const target = localStorage.getItem(QUICK_NOTE_TARGET);
@@ -214,4 +215,4 @@ function wireQuickNotes() {
     if (readQueue().length) flushQuickNotes().then(sent => { if (sent) renderQuickNotes(); });
 }
 
-document.addEventListener('DOMContentLoaded', wireQuickNotes);
+// stage_bar.js loads this file when it is needed and wires it then
