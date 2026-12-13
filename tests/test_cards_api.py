@@ -1,7 +1,6 @@
 """
 Tests for card API endpoints.
 """
-import pytest
 from fastapi import status
 
 from app.models import Storyboard, Card, CardImage, StoryboardCollaborator, CollaborationRole
@@ -309,7 +308,6 @@ class TestCardList:
         assert data["cards"][1]["title"] == "Card 2"
         assert data["cards"][2]["title"] == "Card 3"
     
-    @pytest.mark.skip(reason="Pagination not implemented")
     def test_list_cards_pagination(self, client, auth_headers, db, test_user):
         """Test card listing with pagination."""
         sb = Storyboard(user_id=test_user.id, title="Test")
@@ -334,7 +332,24 @@ class TestCardList:
         assert data["total"] == 10
         assert len(data["cards"]) == 3
         assert data["page"] == 2
+        assert data["page_size"] == 3
         assert data["cards"][0]["title"] == "Card 4"
+
+    def test_list_cards_past_the_last_page_is_empty(self, client, auth_headers, db, test_user):
+        sb = Storyboard(user_id=test_user.id, title="Test")
+        db.add(sb)
+        db.commit()
+        db.add_all(Card(storyboard_id=sb.id, title=f"Card {i}", markdown_content="", position=i) for i in range(1, 4))
+        db.commit()
+        data = client.get(f"/api/storyboards/{sb.id}/cards?page=5&page_size=2", headers=auth_headers).json()
+        assert data["total"] == 3 and data["cards"] == []
+
+    def test_list_cards_rejects_a_page_size_over_100(self, client, auth_headers, db, test_user):
+        sb = Storyboard(user_id=test_user.id, title="Test")
+        db.add(sb)
+        db.commit()
+        response = client.get(f"/api/storyboards/{sb.id}/cards?page_size=101", headers=auth_headers)
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 class TestCardGet:

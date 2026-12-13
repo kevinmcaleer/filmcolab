@@ -2,8 +2,8 @@
 Card API endpoints.
 """
 import logging
-from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -266,6 +266,8 @@ async def insert_card(
 @router.get("", response_model=CardListResponse)
 async def list_cards(
     storyboard_id: int,
+    page: int = Query(1, ge=1),
+    page_size: Optional[int] = Query(None, ge=1, le=100),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -273,24 +275,19 @@ async def list_cards(
     List all cards in a storyboard as a flat list in story order: each scene,
     then its shots and notes (issue #58).
 
-    For hierarchical view, use GET /storyboards/{id}/cards/hierarchy
-
-    Args:
-        storyboard_id: Storyboard ID
-        current_user: Current authenticated user
-        db: Database session
-
-    Returns:
-        List of cards
+    With page_size (1 to 100) it returns that page of the list; without it,
+    every card, as before (issue #72). For the hierarchical view, use
+    GET /storyboards/{id}/cards/hierarchy.
     """
     await get_storyboard_with_access(storyboard_id, current_user, db)
 
     cards = ordered_cards(db, storyboard_id)
+    total = len(cards)
+    if page_size:
+        start = (page - 1) * page_size
+        cards = cards[start:start + page_size]
 
-    return {
-        "cards": cards,
-        "total": len(cards)
-    }
+    return {"cards": cards, "total": total, "page": page if page_size else 1, "page_size": page_size}
 
 
 @router.get("/hierarchy", response_model=HierarchicalCardsResponse)
