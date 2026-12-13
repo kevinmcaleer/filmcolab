@@ -9,6 +9,10 @@
 //         shots' pictures (issue 372). A phone has no room for the row.
 
 const SHEET_BAR_PX = 54;
+// With a mouse on a wide window the bar is slimmer (issue 374); the stylesheet
+// sets the same height under the same media query
+const SHEET_SLIM_BAR_PX = 36;
+const SHEET_SLIM_MEDIA = '(min-width: 768px) and (pointer: fine)';
 const SHEET_MID = 45;
 const SHEET_TOP = 78;
 // Movement (px) below which a press on the bar is a tap, not a drag
@@ -92,9 +96,14 @@ function sheetColumn() {
 }
 
 // How tall the folded sheet is: its bar, and the filmstrip where there is room
+function sheetBarPx() {
+    const slim = typeof window.matchMedia === 'function' && window.matchMedia(SHEET_SLIM_MEDIA).matches;
+    return slim ? SHEET_SLIM_BAR_PX : SHEET_BAR_PX;
+}
+
 function sheetFoldedPx() {
     const phone = typeof window.matchMedia === 'function' && window.matchMedia(SHEET_PHONE_MEDIA).matches;
-    return phone ? SHEET_BAR_PX : SHEET_BAR_PX + SHEET_FILMSTRIP_PX;
+    return phone ? sheetBarPx() : sheetBarPx() + SHEET_FILMSTRIP_PX;
 }
 
 function currentSheetSnaps() {
@@ -136,7 +145,7 @@ function setSheetSize(size, settle = true, remember = true) {
     if (!settle) return;
     // Folded, the sheet shows the filmstrip, which is the storyboard: a panel
     // left open would leave its tab lit over the shots
-    if (folded && !sheetIsFull() && sheetFoldedPx() > SHEET_BAR_PX
+    if (folded && !sheetIsFull() && sheetFoldedPx() > sheetBarPx()
         && workspace.dataset.view === 'panels' && typeof closeSidebar === 'function') {
         closeSidebar();
     }

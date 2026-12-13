@@ -34,7 +34,7 @@ describe('creator lists on the Lists tab (issue 327)', () => {
         window.applyWritingStyle();
         assert.deepEqual(groupOrder(window.document), ['crew-lists', 'creator-lists']);
         const values = [...window.document.querySelectorAll('#creator-lists option')].map(o => o.value);
-        assert.deepEqual(values, ['broll', 'screen', 'graphics', 'links']);
+        assert.deepEqual(values, ['broll', 'screen', 'graphics', 'links', 'presenters']);
     });
 
     test('a list loads from the script and its ticks stay in this browser', async () => {

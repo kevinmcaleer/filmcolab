@@ -46,6 +46,9 @@ async function refreshShareDialog() {
         shareState.invites = isShareOwner()
             ? await apiRequest(`/api/storyboards/${shareState.storyboard.id}/invitations`)
             : [];
+        // The page shows a Comments tab once the project is shared (issue 374)
+        shareState.storyboard.shared = shareState.people.length > 1 || shareState.invites.length > 0;
+        if (typeof updateSheetTabs === 'function') updateSheetTabs();
     } catch (error) {
         setShareError(error.message);
     }

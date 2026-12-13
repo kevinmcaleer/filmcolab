@@ -31,9 +31,11 @@
         </button>
         <ul class="dropdown-menu dropdown-menu-end" id="project-tools-menu">
             <li><a class="dropdown-item" href="#" onclick="shareStoryboard()"><i class="bi bi-share"></i> Share</a></li>
+            <li><button class="dropdown-item" type="button" id="comments-item" onclick="openSidebarTab('comments')"><i class="bi bi-chat-dots"></i> Comments</button></li>
             <li><a class="dropdown-item" href="" id="teleprompter-link" target="_blank"><i class="bi bi-tv"></i> Teleprompter</a></li>
             <li><a class="dropdown-item" href="" id="cuts-link" title="Upload cuts for client review"><i class="bi bi-camera-reels"></i> Cuts</a></li>
             <li><hr class="dropdown-divider"></li>
+            <li><button class="dropdown-item" type="button" id="script-pdf-item" onclick="openSidebarTab('script')"><i class="bi bi-file-pdf"></i> Script as a PDF</button></li>
             <li><a class="dropdown-item" href="#" onclick="exportFCPXML()"><i class="bi bi-film"></i> Export to Final Cut Pro</a></li>
             <li><a class="dropdown-item" href="#" onclick="exportJSON()"><i class="bi bi-filetype-json"></i> Export to JSON</a></li>
             <li><a class="dropdown-item" href="#" onclick="exportMarkdown()"><i class="bi bi-markdown"></i> Export the script (.md)</a></li>
@@ -114,13 +116,14 @@
         <button type="button" class="sheet-grip" id="sheet-grip" role="slider" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="78" aria-valuenow="45" onclick="stepSheet()" title="Drag to resize, or press to step between the filmstrip, half and full" aria-label="Resize the storyboard sheet">
             <span aria-hidden="true"></span>
         </button>
-        <div class="sheet-tabs" id="sheet-tabs" role="tablist" aria-label="Storyboard and panels">
-            <button type="button" class="sheet-tab" role="tab" id="sheet-tab-storyboard" data-tab="storyboard" aria-controls="cards-pane" aria-selected="true" onclick="showSheetTab('storyboard')"><i class="bi bi-grid-3x2-gap" aria-hidden="true"></i><span class="sheet-tab-label">Storyboard</span></button>
-            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-characters" data-tab="characters" aria-controls="characters-pane" aria-selected="false" tabindex="-1" title="Characters (Alt+1)" data-youtube-title="Presenters (Alt+1)" onclick="showSheetTab('characters')"><i class="bi bi-people" aria-hidden="true"></i><span class="sheet-tab-label" data-youtube-text="Presenters">Characters</span></button>
-            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-script" data-tab="script" aria-controls="script-pane" aria-selected="false" tabindex="-1" title="Script as a PDF (Alt+2)" onclick="showSheetTab('script')"><i class="bi bi-file-pdf" aria-hidden="true"></i><span class="sheet-tab-label">PDF</span></button>
-            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-lists" data-tab="lists" aria-controls="lists-pane" aria-selected="false" tabindex="-1" title="Lists (Alt+3)" onclick="showSheetTab('lists')"><i class="bi bi-list-check" aria-hidden="true"></i><span class="sheet-tab-label">Lists</span></button>
-            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-notes" data-tab="notes" aria-controls="notes-pane" aria-selected="false" tabindex="-1" title="Notes (Alt+4)" onclick="showSheetTab('notes')"><i class="bi bi-journal-text" aria-hidden="true"></i><span class="sheet-tab-label">Notes</span></button>
-            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-comments" data-tab="comments" aria-controls="comments-pane" aria-selected="false" tabindex="-1" title="Comments (Alt+5)" onclick="showSheetTab('comments')"><i class="bi bi-chat-dots" aria-hidden="true"></i><span class="sheet-tab-label">Comments</span></button>
+        <div class="sheet-tabs" id="sheet-tabs" role="tablist" aria-label="Shots and panels">
+            <button type="button" class="sheet-tab" role="tab" id="sheet-tab-storyboard" data-tab="storyboard" aria-controls="cards-pane" aria-selected="true" onclick="showSheetTab('storyboard')"><i class="bi bi-grid-3x2-gap" aria-hidden="true"></i><span class="sheet-tab-label">Shots</span></button>
+            {# Lists and Notes always have a tab. The others show when the project calls for them, or while they are open (issue 374, sidebar.js) #}
+            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-characters" data-tab="characters" aria-controls="characters-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('characters')"><i class="bi bi-people" aria-hidden="true"></i><span class="sheet-tab-label" data-youtube-text="Presenters">Characters</span></button>
+            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-lists" data-tab="lists" aria-controls="lists-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('lists')"><i class="bi bi-list-check" aria-hidden="true"></i><span class="sheet-tab-label">Lists</span></button>
+            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-notes" data-tab="notes" aria-controls="notes-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('notes')"><i class="bi bi-journal-text" aria-hidden="true"></i><span class="sheet-tab-label">Notes</span></button>
+            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-comments" data-tab="comments" aria-controls="comments-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('comments')" hidden><i class="bi bi-chat-dots" aria-hidden="true"></i><span class="sheet-tab-label">Comments</span><span class="sheet-tab-count" id="sheet-comments-count" hidden></span></button>
+            <button type="button" class="sheet-tab" role="tab" id="sidebar-tab-script" data-tab="script" aria-controls="script-pane" aria-selected="false" tabindex="-1" onclick="showSheetTab('script')" hidden><i class="bi bi-file-pdf" aria-hidden="true"></i><span class="sheet-tab-label">PDF</span></button>
         </div>
         <button type="button" class="btn btn-light sheet-action sheet-add-scene editor-only" onclick="raiseSheetIfFolded(); addSceneFromButton()" title="Add scene" aria-label="Add scene" data-youtube-title="Add section"><i class="bi bi-plus-lg"></i><span class="sheet-add-label" data-youtube-text=" Add section"> Add scene</span></button>
     </div>
@@ -254,6 +257,7 @@
                         <option value="screen">Screen recordings</option>
                         <option value="graphics">Graphics and on-screen text</option>
                         <option value="links">Parts and links</option>
+                        <option value="presenters" data-writing="youtube">Presenters</option>
                         </optgroup>
                     </select>
                 </div>

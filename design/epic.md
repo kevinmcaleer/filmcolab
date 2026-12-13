@@ -2250,3 +2250,44 @@ as an option.
   (#204) is decided in those issues. The Edit companion keeps its own
   timeline tab.
 
+
+## Three tabs in the sheet (issue #374, epic #381)
+
+Kev chose on 2026-12-13 to fold Presenters into Lists for YouTube projects.
+
+- The bar's tabs are Shots (was Storyboard; ids and `data-tab="storyboard"`
+  are unchanged), Lists and Notes. `sheetTabWanted(name)` in `sidebar.js`
+  decides the rest: Characters only when `body[data-script-style="film"]`,
+  Comments when `storyboard.shared`, the user is not the owner, or there is a
+  comment. `updateSheetTabs()` hides the others, numbers the Alt shortcuts by
+  the tabs on show and fills `#sheet-comments-count` with the open threads.
+- A panel without a tab still opens with `openSidebarTab`, and its tab shows
+  for as long as it is open. Presenters is an option in the Lists chooser
+  (`loadSelectedList` hands it to the Characters panel); "Script as a PDF" and
+  "Comments" are items in the "..." menu.
+- `GET /api/storyboards/{id}` returns `shared` (true when the project has a
+  collaborator). The share dialog updates it on the page as people are added.
+- The bar is 36px where `(min-width: 768px) and (pointer: fine)` matches, in
+  the stylesheet and in `sheetBarPx()`; elsewhere it stays 54px so the tabs
+  remain finger-sized under the grip.
+
+
+## Quieter shot cards (issue #375, epic #381)
+
+- A section is a column: `.scene-marker` is now its horizontal head (square
+  `.scene-marker-line`, which shows the section in the script; the label,
+  which renames it; `.scene-marker-time`; a Bootstrap dropdown in
+  `.scene-marker-actions`) above `.scene-shots-group`. The tint behind the
+  shots is gone.
+- Kev (2026-12-13) did not want the always-visible "+" at the end of each
+  section: `.add-shot-card` and the trailing `.scene-marker-add` are removed.
+  Shots are added from the hover dot beside a card, the section menu's Add
+  shot, or `.add-shot-line` in an empty section.
+- The card's and the section's "..." have `opacity: 0` until hover or
+  `:focus-within`, and are always shown under `@media (hover: none)`.
+- `shotDisplayTitle(shot)` shows a title that is only the camera direction in
+  sentence case, on the card and in the filmstrip's labels. The stored title
+  is unchanged.
+- The footer drops the clock icon and the rule; `.shot-duration` is pushed to
+  the end of the line.
+

@@ -59,7 +59,9 @@ describe('shot card footer', () => {
         const el = card({ title: 'PAN LEFT', camera_direction: 'PAN LEFT', duration: 65 });
         const meta = el.querySelector('.shot-card-meta');
         assert.equal(meta.textContent.trim(), '1m 5s');
-        assert.ok(meta.querySelector('.bi-clock'));
+        // One quiet line: no icon, and the length sits at the far end (issue 375)
+        assert.equal(meta.querySelector('.bi-clock'), null);
+        assert.ok(meta.querySelector('.shot-duration'));
         assert.equal(meta.querySelector('.bi-camera-video'), null);
     });
 
@@ -71,8 +73,17 @@ describe('shot card footer', () => {
     });
 
     test('the title appears once per card', () => {
-        const el = card({ title: 'WIDE SHOT', camera_direction: 'WIDE SHOT', duration: 4 });
-        assert.equal(el.textContent.split('WIDE SHOT').length - 1, 1);
+        const el = card({ title: 'Opening', camera_direction: 'WIDE SHOT', duration: 4 });
+        assert.equal(el.textContent.split('Opening').length - 1, 1);
+    });
+
+    test('a shot named only by its ! line is shown in sentence case (issue 375)', () => {
+        const title = (shot) => card(shot).querySelector('.shot-card-title').textContent;
+        assert.equal(title({ title: 'SHOT', camera_direction: 'SHOT' }), 'Shot');
+        assert.equal(title({ title: 'TALKING HEAD', camera_direction: 'TALKING HEAD' }), 'Talking head');
+        // A title someone typed is left as typed
+        assert.equal(title({ title: 'USB-C', camera_direction: 'CLOSE UP' }), 'USB-C');
+        assert.equal(title({ title: 'Replacing the wire', camera_direction: 'TALKING HEAD' }), 'Replacing the wire');
     });
 
     test('a shot with no duration shows the default, muted', () => {
@@ -82,7 +93,7 @@ describe('shot card footer', () => {
         assert.equal(span.textContent.trim(), window.formatDuration(window.eval('DEFAULT_SHOT_SECONDS')));
     });
 
-    test('the actions are in one menu that is always on the card', () => {
+    test('the actions are in one menu on the card', () => {
         const el = card({ title: 'WIDE SHOT', camera_direction: 'WIDE SHOT' });
         const button = el.querySelector('.shot-card-menu-button');
         assert.equal(button.getAttribute('aria-label'), 'More for WIDE SHOT');
@@ -149,6 +160,33 @@ describe('shot status', () => {
         assert.doesNotMatch(none.textContent, /filmed/);
     });
 
+    test('a section head has its number, name, time and one menu (issue 375)', () => {
+        const marker = window.createSceneMarkerElement({ id: 4, title: 'Hook', duration: 5, shots: [{ duration: 4 }, { duration: 8 }] }, 2);
+        assert.match(marker.querySelector('.scene-marker-label').textContent.trim(), /^2\. Hook$/);
+        assert.equal(marker.querySelector('.scene-marker-time').textContent, '0:12');
+        assert.equal(marker.querySelector('.scene-marker-line').getAttribute('aria-label'), 'Show Hook in the script');
+        const labels = [...marker.querySelectorAll('.scene-marker-actions .dropdown-item')].map(b => b.textContent.trim());
+        assert.deepEqual(labels, ['Add shot', 'Rename', 'Edit', 'Delete']);
+        assert.equal(marker.querySelector('.scene-marker-menu-button').getAttribute('aria-label'), 'More for Hook');
+    });
+
+    test('there is no "+" column: an empty section has one quiet line, a full one has none', () => {
+        window.eval(`
+            scenes = [
+                { id: 1, title: 'Hook', shots: [{ id: 2, card_type: 'shot', title: 'Wide', camera_direction: 'WIDE SHOT' }] },
+                { id: 3, title: 'Outro', shots: [] },
+            ];
+            cards = flattenScenes(scenes);
+        `);
+        window.renderSwimlanes();
+        assert.equal(doc.querySelector('.add-shot-card'), null);
+        assert.equal(doc.querySelector('.scene-marker-add'), null);
+        const lines = [...doc.querySelectorAll('.add-shot-line')];
+        assert.equal(lines.length, 1);
+        assert.equal(lines[0].textContent.trim(), 'Add a shot');
+        assert.equal(lines[0].closest('.scene-shots-group').dataset.sceneId, '3');
+    });
+
     test('setShotStatus saves the status and reloads the cards', async () => {
         api.cards.push({ id: 1, card_type: 'scene', title: 'A' }, { id: 2, card_type: 'shot', parent_card_id: 1, title: 'B' });
         await window.setShotStatus(2, 'filmed');
@@ -168,7 +206,7 @@ describe('shot status', () => {
 
     test('the project menu holds every tool, and the stage bar the stages (issues 331, 371)', () => {
         const items = [...doc.querySelectorAll('.bar-more + .dropdown-menu .dropdown-item')];
-        assert.deepEqual(items.map(item => item.textContent.trim()), ['Share', 'Teleprompter', 'Cuts', 'Export to Final Cut Pro', 'Export to JSON', 'Export the script (.md)', 'Undo in the script', 'Redo in the script', 'Edit details', 'Archive', 'Delete']);
+        assert.deepEqual(items.map(item => item.textContent.trim()), ['Share', 'Comments', 'Teleprompter', 'Cuts', 'Script as a PDF', 'Export to Final Cut Pro', 'Export to JSON', 'Export the script (.md)', 'Undo in the script', 'Redo in the script', 'Edit details', 'Archive', 'Delete']);
         assert.ok(doc.getElementById('stage-bar'), 'the stage bar takes the shoot list, map and videos');
     });
 });
@@ -195,8 +233,16 @@ describe('scene and card styles', () => {
     test('scene colours come from the tokens, never from hsl in the script', () => {
         assert.doesNotMatch(script, /hsla?\(/);
         assert.match(rule('.scene-marker-line'), /var\(--scene/);
-        assert.match(rule('.scene-shots-group'), /color-mix\(in srgb, var\(--scene/);
+        // No tinted lane: the square and the filmstrip's line carry the colour (issue 375)
+        assert.doesNotMatch(rule('.scene-shots-group'), /background/);
         assert.match(rule('.filmstrip-group'), /var\(--scene\)/);
+    });
+
+    test('the menus show on hover and focus, and always where nothing can hover', () => {
+        assert.match(rule('.shot-card-menu-button'), /opacity:\s*0/) ;
+        assert.match(css, /\.shot-card:hover \.shot-card-menu-button,\s*\.shot-card:focus-within \.shot-card-menu-button,[^{]*\{\s*opacity:\s*1/);
+        assert.match(css, /\.scene-group:hover \.scene-marker-actions,\s*\.scene-marker:focus-within \.scene-marker-actions,[^{]*\{\s*opacity:\s*1/);
+        assert.match(css, /@media \(hover: none\) \{\s*\.shot-card-menu-button,\s*\.scene-marker-actions\s*\{\s*opacity:\s*1/);
     });
 
     test('cards do not lift on hover', () => {

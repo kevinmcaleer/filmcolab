@@ -196,6 +196,24 @@ describe('the sheet on a phone', () => {
     });
 });
 
+describe('the slimmer bar where a mouse points (issue 374)', () => {
+    test('the bar is 36px on a wide window with a mouse, and 54px for a finger', async () => {
+        const { window } = await loadSheet({ phone: false });
+        assert.equal(window.sheetBarPx(), 54);
+        assert.equal(window.sheetFoldedPx(), 154);
+        window.matchMedia = (query) => ({ matches: query === '(min-width: 768px) and (pointer: fine)' });
+        assert.equal(window.sheetBarPx(), 36);
+        // Folded, the filmstrip sits under it
+        assert.equal(window.sheetFoldedPx(), 136);
+    });
+
+    test('the stylesheet sets the same height under the same query', () => {
+        const slim = sheetCss.slice(sheetCss.indexOf('@media (min-width: 768px) and (pointer: fine)'));
+        assert.match(slim, /\.workspace\s*\{\s*--sheet-bar-height:\s*36px/);
+        assert.match(slim, /\.sheet-tab\s*\{\s*min-height:\s*28px/);
+    });
+});
+
 describe('the sheet on a wide window', () => {
     test('opens at half and steps with the grip, as on a phone', async () => {
         const { window, doc } = await loadSheet({ phone: false });

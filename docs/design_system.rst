@@ -260,12 +260,19 @@ never scrolls.
   the grip is a ``slider`` that the arrow keys step. There is no side-by-side
   split and no Script toggle.
 - **Sheet tabs.** The sheet's bar carries a ``tablist`` of ``.sheet-tab``
-  buttons at every width: Storyboard, Characters, PDF, Lists, Notes and
-  Comments (``sidebar.js``). The sheet's body holds the storyboard or the
+  buttons at every width: Shots, Lists and Notes (``sidebar.js``). A panel
+  gets a tab of its own only when the project calls for it: Characters in the
+  film writing style, Comments (with ``.sheet-tab-count``, the open threads)
+  once the project is shared or has a comment. A panel without a tab opens
+  from elsewhere (Presenters from the Lists chooser, the PDF and Comments
+  from the "..." menu) and shows its tab while it is open. Do not add a
+  permanent tab: add a list or a menu item. With a mouse on a window 768px or
+  wider the bar is 36px (``--sheet-bar-height``, ``sheetBarPx()``); for a
+  finger it stays 54px. The sheet's body holds the storyboard or the
   chosen panel; ``data-view`` on ``.workspace`` is ``storyboard`` or
   ``panels``. There is no rail, side panel column, resize divider or maximise:
-  the sheet's stops size a panel. The tooltips keep the Alt+1 to Alt+5
-  shortcuts, the row scrolls sideways when it does not fit, and Add scene
+  the sheet's stops size a panel. Alt+1, Alt+2 and so on pick the tabs on
+  show, in order, and the tooltips say which; the row scrolls sideways when it does not fit, and Add scene
   shows on the Storyboard tab only.
 - **Top bar.** The project page's bar holds the name, the stage switch, the
   next step and one "..." menu with every tool (Share, Teleprompter, Cuts,
@@ -285,9 +292,12 @@ Scenes and shot cards
 
 - **Scene colour.** A scene wears one of ``scene-1`` to ``scene-8`` by its
   position, repeating after eight. ``.scene-colour-N`` (in ``theme.css``) sets
-  ``--scene``; the filmstrip group, the scene marker's line, the tint behind
-  the scene's shots (12% of the colour) and the strip on a project tile read
-  it. Text on a scene colour is ``on-scene``. Never build a colour in script.
+  ``--scene``; the filmstrip group, the square in a section's head and the
+  strip on a project tile read it. There is no tinted lane behind the shots.
+- **Section head.** ``.scene-marker`` sits above its shots: the square, the
+  number and name in ``small`` strong, the time in ``micro`` ``muted``, and a
+  "..." menu (Add shot, Rename, Edit, Delete). It never makes a section wider
+  than its shots: a long name is cut with an ellipsis. Text on a scene colour is ``on-scene``. Never build a colour in script.
 - **Shot card.** On ``bar`` with a 1px ``line`` border and ``radius-md``. No
   lift on hover: the border turns ``accent``. Title in ``ui-strong``, text in
   ``small``, length in ``micro`` with tabular numerals. The card under the
@@ -295,8 +305,17 @@ Scenes and shot cards
   (``.shot-card-picked``) wears an ``accent`` ring and the ``pop`` shadow. On
   a touch screen a card is picked up only after a 250ms press and hold, so a
   swipe scrolls; a mouse drags at once.
-- **Card actions.** Edit, Edit thumbnail and Delete are in a "..." menu that
-  is always on the card. Nothing is reachable by hover alone.
+- **Card actions.** Edit, Edit thumbnail and Delete are in a "..." menu. It
+  and the section's "..." show when the card or section is pointed at or has
+  the keyboard focus, and always where nothing can hover (``@media (hover:
+  none)``), so nothing is reachable by hover alone.
+- **Adding a shot.** There is no "+" column. A shot is added from the dot
+  beside a card, the section's "..." menu, or the one quiet "Add a shot" line
+  (``.add-shot-line``) in an empty section. Add section, in the sheet bar, is
+  the one add button always on show.
+- **Card footer.** One line: the kind, then the status, and the length at the
+  far end, with no icon and no rule above it. A shot named only by its ``!``
+  line (SHOT, TALKING HEAD) shows its title in sentence case.
 
 Projects page
 -------------
