@@ -41,6 +41,26 @@ teleprompter remote control stops working. One async worker comfortably
 serves this app's traffic. Raising the worker count needs the rooms backed
 by a shared broker (for example Redis pub/sub) first.
 
+The app runs as an unprivileged ``app`` user (uid 1000). The entrypoint
+starts as root only long enough to give that user the uploads volume
+(including files that older images wrote as root), then drops to ``app``
+with ``setpriv`` before migrating and starting uvicorn. The image holds the
+app's own requirements (``requirements-app.txt``) and ffmpeg, without a
+compiler, tests or docs. Logs go to stderr: read them with
+``docker compose logs app``.
+
+On your own machine
+-------------------
+
+``docker-compose.dev.yml`` runs the app with its own Postgres 16, the code
+mounted into the container and uvicorn reloading on every save. No tunnel and
+no auto-update::
+
+    docker compose -f docker-compose.dev.yml up
+
+Then open ``http://localhost:8000``. The database lives in the ``dev_db``
+volume; ``docker compose -f docker-compose.dev.yml down -v`` starts afresh.
+
 Updating on its own
 -------------------
 
@@ -175,6 +195,6 @@ Production Checklist
 - Configure Stripe keys for payment processing
 - Ensure PostgreSQL is accessible and migrations are applied
 - Set up TLS/SSL termination (via reverse proxy)
-- Configure log aggregation for the ``python-json-logger`` output
+- Read the app's logs with ``docker compose logs app``: it logs to stderr only
 
 See ``design/deployment_tasks.md`` for the latest deployment steps and requirements.
