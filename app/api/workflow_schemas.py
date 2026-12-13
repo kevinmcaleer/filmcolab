@@ -97,3 +97,5 @@ class StepListResponse(BaseModel):
     done: int  # finished (done or skipped) among the steps shown
     total: int
     agent_steps_hidden: int  # agent steps left out because no agent has run yet
+    shots_total: int = 0  # shot cards in the project, for "Film 6 shots" in the stage bar
+    shots_filmed: int = 0  # of those, filmed or edited

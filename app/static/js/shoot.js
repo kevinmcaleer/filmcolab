@@ -135,6 +135,8 @@ async function updateShot(cardId, changes) {
         await apiRequest(`/api/storyboards/${shootStoryboardId}/cards/${cardId}`, {
             method: 'PUT', body: JSON.stringify(changes),
         });
+        // "1 of 6" on the stage bar, and the next step once every shot is filmed
+        if ('shot_status' in changes && typeof refreshStageBar === 'function') refreshStageBar();
     } catch (error) {
         Object.assign(target, before);
         renderShoot();

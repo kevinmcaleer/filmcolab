@@ -1,0 +1,180 @@
+// The stage bar (issue 331): the stages of one video in order, the current one
+// marked, each a link to its page, and one button that names the next step.
+// It reads the workflow map's steps, so steps FilmColab ticks itself (the
+// read-through, filming, the Final Cut Pro export, a linked video) move it on.
+
+// The stages in the bar. Develop is agent work before the script, so it stays on the map.
+const STAGE_BAR_STAGES = [
+    ['script', 'Script'], ['storyboard', 'Storyboard'], ['rehearse', 'Rehearse'],
+    ['shoot', 'Shoot'], ['edit', 'Edit'], ['publish', 'Publish'], ['learn', 'Learn'],
+];
+
+// Where each stage's work happens, under /storyboards/{id}
+const STAGE_BAR_PAGES = {
+    script: '#script', storyboard: '#storyboard', rehearse: '/teleprompter', shoot: '/shoot',
+    edit: '/companion', publish: '#videos', learn: '#stats',
+};
+
+// Pages a step can name (workflow_steps.STEP_PAGES)
+const STEP_BAR_PAGES = {
+    project: '#script', teleprompter: '/teleprompter', shoot: '/shoot', companion: '/companion', videos: '#videos',
+};
+
+// Pages with a primary button of their own: the next step is a light button there
+const PAGES_WITH_OWN_PRIMARY = ['cuts'];
+
+let stageBarSteps = null;
+
+function stageBarBase(bar) {
+    return `/storyboards/${bar.dataset.storyboardId}`;
+}
+
+// A path under the project: "#stats" stays a hash on the project page itself
+function stageBarHref(bar, path) {
+    return `${stageBarBase(bar)}${path}`;
+}
+
+function stageBarFinished(step) {
+    return step.status === 'done' || step.status === 'skipped';
+}
+
+// The next step a person does: agents run their own steps
+function nextStageBarStep(steps) {
+    return steps.find(step => step.kind !== 'agent' && !stageBarFinished(step)) || null;
+}
+
+// The button's words for the next step
+function nextStepLabel(step, list) {
+    const left = Math.max(0, (list.shots_total || 0) - (list.shots_filmed || 0));
+    switch (step.key) {
+        case 'finish_script': return 'Next: Finish the script';
+        case 'check_shots': return 'Next: Check the shots';
+        case 'read_through': return 'Next: Read it through';
+        case 'film': return left ? `Next: Film ${countOf(left, 'shot')}` : 'Next: Film the shots';
+        case 'export_fcpxml': return 'Next: Send to Final Cut Pro';
+        case 'edit': return 'Next: Edit the video';
+        case 'upload': return 'Next: Link the published video';
+        case 'review_results': return 'Next: See how it did';
+        default: return `Next: ${step.name}`;
+    }
+}
+
+// Where the button goes; the Final Cut Pro export runs from the project page
+function nextStepHref(bar, step) {
+    if (step.key === 'export_fcpxml') return stageBarHref(bar, '#export-fcpxml');
+    if (step.page && STEP_BAR_PAGES[step.page]) return stageBarHref(bar, STEP_BAR_PAGES[step.page]);
+    return stageBarHref(bar, STAGE_BAR_PAGES[step.stage] || '/workflow');
+}
+
+// "1 of 6" beside Shoot while shots are still to film
+function stageCount(stage, list) {
+    if (stage !== 'shoot' || !list.shots_total) return '';
+    return `${list.shots_filmed} of ${list.shots_total}`;
+}
+
+function renderStageBar(bar, list) {
+    const steps = list.steps || [];
+    const next = nextStageBarStep(steps);
+    const current = next ? next.stage : 'learn';
+    const currentIndex = STAGE_BAR_STAGES.findIndex(([key]) => key === current);
+    const page = bar.dataset.page;
+    const items = STAGE_BAR_STAGES.map(([key, label], index) => {
+        const inStage = steps.filter(step => step.stage === key);
+        const done = inStage.length > 0 ? inStage.every(stageBarFinished) : index < currentIndex;
+        const count = stageCount(key, list);
+        const li = document.createElement('li');
+        li.className = 'stage-bar-stage';
+        const link = document.createElement('a');
+        link.href = stageBarHref(bar, STAGE_BAR_PAGES[key]);
+        link.dataset.stage = key;
+        if (done) link.classList.add('done');
+        if (key === current) link.setAttribute('aria-current', 'step');
+        if (key === page) link.classList.add('here');
+        if (done) {
+            const tick = document.createElement('i');
+            tick.className = 'bi bi-check2';
+            tick.setAttribute('aria-hidden', 'true');
+            link.append(tick);
+        }
+        link.append(document.createTextNode(label));
+        if (done) {
+            const state = document.createElement('span');
+            state.className = 'visually-hidden';
+            state.textContent = ', done';
+            link.append(state);
+        }
+        if (count && !done) {
+            const small = document.createElement('span');
+            small.className = 'stage-bar-count';
+            small.textContent = count;
+            link.append(' ', small);
+        }
+        li.append(link);
+        return li;
+    });
+    const stages = document.getElementById('stage-bar-stages');
+    stages.replaceChildren(...items);
+
+    const map = document.getElementById('stage-bar-map');
+    map.textContent = `${list.done} of ${countOf(list.total, 'step')}`;
+    map.title = 'Open the workflow map';
+
+    const button = document.getElementById('stage-bar-next');
+    const light = PAGES_WITH_OWN_PRIMARY.includes(page);
+    button.classList.toggle('btn-primary', !light);
+    button.classList.toggle('btn-light', light);
+    if (next) {
+        button.textContent = nextStepLabel(next, list);
+        button.href = nextStepHref(bar, next);
+        button.hidden = false;
+    } else {
+        button.hidden = true;
+    }
+    bar.hidden = false;
+    // On a phone (once the bar shows) the strip scrolls: keep the current stage in view
+    const currentLink = stages.querySelector('[aria-current="step"]');
+    if (currentLink && stages.scrollWidth > stages.clientWidth) {
+        stages.scrollLeft = Math.max(0, currentLink.parentElement.offsetLeft - stages.offsetLeft - 48);
+    }
+}
+
+// Read the steps again: after an export, on return from the teleprompter, when a shot is filmed
+async function refreshStageBar() {
+    const bar = document.getElementById('stage-bar');
+    if (!bar || !bar.dataset.storyboardId || !getAuthToken()) return;
+    try {
+        stageBarSteps = await apiRequest(`/api/storyboards/${bar.dataset.storyboardId}/steps`);
+        renderStageBar(bar, stageBarSteps);
+    } catch (error) {
+        // A project the person can't open has no bar
+        bar.hidden = true;
+    }
+}
+
+// On the project page itself, links to its own views and dialogs work without a reload
+function followStageBarLink(event) {
+    const link = event.target.closest('a[href]');
+    const bar = document.getElementById('stage-bar');
+    if (!link || !bar || bar.dataset.page !== 'project') return;
+    const url = new URL(link.href, window.location.href);
+    // The edit companion opens in its narrow window beside Final Cut
+    if (url.pathname === `${stageBarBase(bar)}/companion` && typeof openCompanion === 'function') {
+        openCompanion(event);
+        return;
+    }
+    if (url.pathname !== stageBarBase(bar) || !url.hash) return;
+    if (typeof openProjectPlace !== 'function') return;
+    event.preventDefault();
+    openProjectPlace(url.hash);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const bar = document.getElementById('stage-bar');
+    if (!bar) return;
+    bar.addEventListener('click', followStageBarLink);
+    refreshStageBar();
+    // Steps tick on other pages (the teleprompter, the shoot list on a phone)
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') refreshStageBar();
+    });
+});

@@ -114,11 +114,28 @@ before planning a video. Edit it and **Save wording** to send your own
 wording instead; **Use the summary** goes back. With fewer than five measured
 videos it says there is not enough data to judge.
 
+Stage bar and next step
+~~~~~~~~~~~~~~~~~~~~~~~
+
+Under the top bar of every project page (the script, the shoot list, cuts and
+the workflow map) a strip shows the video's stages in order: Script,
+Storyboard, Rehearse, Shoot, Edit, Publish and Learn. Finished stages have a
+tick, the stage you are in is highlighted, and each one links to the page where
+its work happens: the teleprompter for Rehearse, the shoot list for Shoot (with
+how many shots are filmed), the edit companion for Edit, published videos for
+Publish and the video's numbers for Learn.
+
+On the right, the steps count opens the workflow map, and one button names the
+next unfinished step, such as **Next: Read it through**, **Next: Film 6
+shots**, **Next: Send to Final Cut Pro** or **Next: Link the published
+video**. It moves on as steps tick, including the ones FilmColab ticks itself.
+The project's "..." menu keeps only Edit details, Archive and Delete.
+
 Workflow map
 ~~~~~~~~~~~~
 
-Every project has a workflow map (**Workflow map** in the project's "..."
-menu, or the steps count on its workflow board tile): the steps from idea to
+Every project has a workflow map (the steps count on the project's stage bar,
+or on its workflow board tile): the steps from idea to
 published, stage by stage, left to right. Each step shows whether it is to
 do, running, waiting for you, done or skipped, who did it and when, a note,
 and a link to what it produced or the page where it happens. Tap the circle to
@@ -143,7 +160,7 @@ such as "take 3 is the one". Change it from the shot's "..." menu; filmed and
 edited shots get a badge, and scene markers and the status bar count how many
 shots are filmed. The workflow board shows the same count.
 
-**Shoot list** in the project's "..." menu opens a page made for a phone on
+**Shoot** on the project's stage bar opens the shoot list, a page made for a phone on
 set: every shot with its camera direction, script, cast and props. Tap the
 circle to mark a shot filmed (tap again to undo) and type a note under it.
 Group the list by scene or by location, and hide what is filmed. Changes show
@@ -291,8 +308,8 @@ page. See :doc:`mcp`.
 Published videos
 ~~~~~~~~~~~~~~~~
 
-Once a video is out, link it to its project from the project page's "..."
-menu, **Published videos**. Paste a YouTube link (watch, ``youtu.be``,
+Once a video is out, link it to its project from **Publish** on the project's
+stage bar (**Learn** opens the same list with the main video's numbers). Paste a YouTube link (watch, ``youtu.be``,
 ``/shorts/`` or ``/live/``) or the 11-character video id. FilmColab looks up
 the title and thumbnail without signing in to Google (and the publish date and
 length when the server has a YouTube API key); if the lookup fails, choose
@@ -323,8 +340,8 @@ Edit companion
 ~~~~~~~~~~~~~~
 
 A narrow page to keep beside the edit: the project's script, notes, timeline
-and comments, following the shot you are on. Open it from the project page's
-"..." menu, **Edit companion**, or go to ``/storyboards/<id>/companion``. It is
+and comments, following the shot you are on. Open it from **Edit** on the
+project's stage bar, or go to ``/storyboards/<id>/companion``. It is
 laid out for a panel 320 to 480 pixels wide, so it fits a narrow browser window
 beside Final Cut Pro or an iPad on the desk.
 
