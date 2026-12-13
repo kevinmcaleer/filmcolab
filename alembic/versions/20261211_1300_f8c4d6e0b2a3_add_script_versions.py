@@ -4,7 +4,7 @@ Earlier versions of each project's script, to look at and restore (epic #303,
 issue #300), and who last saved the script so its version is credited.
 
 Revision ID: f8c4d6e0b2a3
-Revises: d9e3b5f2a8c1
+Revises: e4a7c1d9b3f6
 Create Date: 2026-12-11 13:00:00.000000
 
 """
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'f8c4d6e0b2a3'
-down_revision: Union[str, None] = 'd9e3b5f2a8c1'
+down_revision: Union[str, None] = 'e4a7c1d9b3f6'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
