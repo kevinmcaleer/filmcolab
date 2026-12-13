@@ -74,6 +74,26 @@
                     <input class="form-check-input" type="checkbox" role="switch" id="gallery-archived" checked>
                     <label class="form-check-label" for="gallery-archived">Show archived</label>
                 </div>
+                <div class="form-field">
+                    <label for="gallery-prop" class="form-label">Props</label>
+                    <ul class="prop-list" aria-label="Props in this shot">
+                        <li class="prop-item">
+                            <span class="prop-name">Crowbar</span>
+                            <input type="number" class="form-control prop-quantity" min="1" value="1" aria-label="How many: Crowbar">
+                            <button type="button" class="btn btn-light prop-remove" title="Remove Crowbar" aria-label="Remove Crowbar"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                        </li>
+                        <li class="prop-item">
+                            <span class="prop-name">Walkie-talkie</span>
+                            <input type="number" class="form-control prop-quantity" min="1" value="2" aria-label="How many: Walkie-talkie">
+                            <button type="button" class="btn btn-light prop-remove" title="Remove Walkie-talkie" aria-label="Remove Walkie-talkie"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                        </li>
+                    </ul>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="gallery-prop" placeholder="Crowbar">
+                        <button type="button" class="btn btn-light">Add prop</button>
+                    </div>
+                    <div class="form-text">A <code>.prop-list</code>: one <code>.prop-item</code> for each thing a shot needs, with how many.</div>
+                </div>
             </div>
         </div>
     </section>

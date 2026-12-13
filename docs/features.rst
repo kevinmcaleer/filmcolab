@@ -237,6 +237,31 @@ them, and **Merge with** in a character's editor joins two names for one
 person, such as BOB and ROBERT, with every shot either was in. Deleting a name
 found in capitals stops it being found again; an ``@`` line brings it back.
 
+Props
+-----
+
+A prop is a ``// Prop:`` line inside a shot, so it travels with the script
+through versions, undo and export::
+
+    ! CLOSE ON
+    // Prop: crowbar
+    // Props: torch, walkie-talkie x2
+
+* **Edit shot** has a Props field: type a name and press Enter, set how many,
+  or remove one. It offers the props other shots already use. The field edits
+  the ``// Prop:`` lines in the shot's script, and typing those lines by hand
+  does the same thing.
+* The ``/`` menu has **Prop**.
+* ``x2``, ``(x2)`` or ``2 x`` gives a number. Several props can share a line,
+  separated by commas.
+* The **Props list** on the Lists tab, the shot list, the shoot list and the
+  Final Cut companion all show them. Props assigned through the API still
+  appear, joined by name.
+
+The rules are in ``app/services/script_props.py`` and
+``app/static/js/script_props.js``; both are tested against
+``tests/fixtures/script_props.json``.
+
 Lists for a creator
 ~~~~~~~~~~~~~~~~~~~
 

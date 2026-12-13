@@ -1014,6 +1014,7 @@ async function editCard(cardId, { openThumbnail = false } = {}) {
     document.getElementById('card-camera').value = card.camera_direction || '';
     document.getElementById('delete-card-btn').hidden = false;
 
+    renderCardProps();
     await populateShotTypeDropdown(card.camera_direction);
     resetThumbnailEditor(card);
 
@@ -1023,6 +1024,80 @@ async function editCard(cardId, { openThumbnail = false } = {}) {
         modalEl.addEventListener('shown.bs.modal', () => openThumbnailPanel(), { once: true });
     }
 }
+
+// Props in the Edit shot dialog (issue 360). The script field is the truth:
+// the list shows its "// Prop:" lines, and every change rewrites them.
+function cardPropsNow() {
+    return propsIn(document.getElementById('card-content').value);
+}
+
+function setCardProps(props) {
+    const field = document.getElementById('card-content');
+    field.value = withProps(field.value, props);
+    renderCardProps();
+}
+
+function renderCardProps() {
+    const list = document.getElementById('card-props-list');
+    if (!list) return;
+    const props = cardPropsNow();
+    list.hidden = props.length === 0;
+    list.innerHTML = props.map((prop, index) => `
+        <li class="prop-item">
+            <span class="prop-name">${escapeHtml(prop.name)}</span>
+            <input type="number" class="form-control prop-quantity" min="1" max="999" value="${prop.quantity}"
+                   data-prop-index="${index}" aria-label="How many: ${escapeHtml(prop.name)}">
+            <button type="button" class="btn btn-light prop-remove" data-prop-index="${index}"
+                    title="Remove ${escapeHtml(prop.name)}" aria-label="Remove ${escapeHtml(prop.name)}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </li>`).join('');
+    const inShot = new Set(props.map(p => p.name.toLowerCase()));
+    document.getElementById('card-prop-suggestions').innerHTML = projectPropNames(cards)
+        .filter(name => !inShot.has(name.toLowerCase()))
+        .map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
+}
+
+function addCardProp() {
+    const input = document.getElementById('card-prop-input');
+    const added = input.value.split(',').map(parseProp).filter(p => p.name);
+    if (!added.length) return;
+    const props = cardPropsNow();
+    for (const prop of added) {
+        const same = props.find(p => p.name.toLowerCase() === prop.name.toLowerCase());
+        if (same) same.quantity = Math.max(same.quantity, prop.quantity);
+        else props.push(prop);
+    }
+    setCardProps(props);
+    input.value = '';
+    input.focus();
+}
+
+function wireCardProps() {
+    const list = document.getElementById('card-props-list');
+    if (!list) return;
+    document.getElementById('card-prop-add').addEventListener('click', addCardProp);
+    document.getElementById('card-prop-input').addEventListener('keydown', (event) => {
+        // Enter adds the prop; it must not save the whole shot
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        addCardProp();
+    });
+    list.addEventListener('click', (event) => {
+        const button = event.target.closest('.prop-remove');
+        if (!button) return;
+        setCardProps(cardPropsNow().filter((_, index) => index !== Number(button.dataset.propIndex)));
+        document.getElementById('card-prop-input').focus();
+    });
+    list.addEventListener('change', (event) => {
+        if (!event.target.matches('.prop-quantity')) return;
+        const props = cardPropsNow();
+        const prop = props[Number(event.target.dataset.propIndex)];
+        if (!prop) return;
+        prop.quantity = Math.min(Math.max(parseInt(event.target.value, 10) || 1, 1), 999);
+        setCardProps(props);
+    });
+    document.getElementById('card-content').addEventListener('input', renderCardProps);
+}
+wireCardProps();
 
 function editCardThumbnail(cardId) {
     return editCard(cardId, { openThumbnail: true });
@@ -2266,7 +2341,7 @@ function parseMarkdownToScenes(markdown) {
 
 // A `// Note:` line: a production note kept in its shot's text (issue #209),
 // and so are the `// B-roll:` and `// On screen:` cues (issue 325)
-const NOTE_LINE = /^\/\/\s*(?:note|b[- ]?roll|on[- ]screen(?: text)?)\s*:/i;
+const NOTE_LINE = /^\/\/\s*(?:note|props?|b[- ]?roll|on[- ]screen(?: text)?)\s*:/i;
 
 // Calculate duration from text content, at the project owner's reading speed
 // (150 words a minute unless they set their own, issue #326), plus a pause at
