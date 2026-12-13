@@ -5,7 +5,7 @@ dismissed, renamed and moved to another group (issue #359). NULL until the
 first decision.
 
 Revision ID: e9b4d6f8a1c3
-Revises: d7a1c3e5b8f2
+Revises: e4b8d2f6a1c3
 Create Date: 2026-12-13 21:00:00.000000
 
 """
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'e9b4d6f8a1c3'
-down_revision: Union[str, None] = 'd7a1c3e5b8f2'
+down_revision: Union[str, None] = 'e4b8d2f6a1c3'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
