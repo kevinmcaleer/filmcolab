@@ -3440,6 +3440,59 @@ whose start is an estimate. The report (`GET .../final-cut`) carries
 Publish view is the videos dialog, which already shows the final cut block.
 The publish pack (#172) isn't built, so it has nothing to switch over yet.
 
+**Frame grab (#443).** `services/cut_frames.py`: `grab_frame()` runs ffmpeg
+`-ss <t> -i <source> -frames:v 1 -q:v 2` on the stored source (local path, or
+a 10-minute bucket link), never the proxy. `shot_spans()` shares each
+chapter's frames among its shots by planned length (`duration` or 3s);
+`shot_at()` and `fill_plan()` (placed scenes, shots without `picture_key`, at
+most 60) build on it. The picture goes through `prepare_picture` and
+`store_picture` (#329), so it is resized and stored like an upload. API in
+`app/api/cut_frames.py`: `GET /cuts/{id}/shot-at?frame=`, `GET
+/cuts/{id}/frames/{n}.jpg` (members), `POST /cuts/{id}/frames/{n}/shot
+{replace}` (409 when the shot has a picture and replace is false), `GET|POST
+/cuts/{id}/fill-pictures {card_ids}` (editors), with card updates broadcast.
+`cut_frames.js` draws the menu under the player. No migration. Saving to
+thumbnail ideas waits for #171, so the frame downloads instead.
+
+**Transcribe a cut (#440).** Engine: faster-whisper on the server CPU
+(`TRANSCRIBE_ENGINE`, `TRANSCRIBE_MODEL`, default base; `off` for self-hosted
+installs), chosen so any cut can be transcribed from any device with no key;
+the decision is written up in `docs/deployment.rst`. Table `cut_transcripts`
+(one per cut, migration b7e2c4a9d1f6 after f4c8a1d6e3b9): status
+queued/running/ready/failed, progress, engine, language, `words` as
+`[{word, start, end}]` in seconds, the shape #391's TakeMatcher can read.
+`services/cut_transcripts.py`: `transcribe_cut()` on its own single-thread
+executor (not the cut processing one), ffmpeg 16 kHz mono WAV from the source
+(`cut_frames.source_input`), engine `(wav, on_progress) -> (language, words)`
+so tests pass a stand-in; `caption_cues()` breaks at 0.8s pauses, sentence
+ends, 84 characters or 6 seconds for SRT/VTT; `resume_unfinished()` runs at
+start-up. API `GET|POST /cuts/{id}/transcript`, `GET
+/cuts/{id}/transcript.srt|.vtt` (member routes only, so guests never see
+it). `cut_transcript.js`: third side tab, polls every 3s while running,
+`findPhrase()` (last word may be partly typed), `wordAt()` follows the
+playhead. Turning it on for guest reviewers is not built.
+
+**Script against what was said (#441).** `services/script_match.py`, no AI:
+`spoken_lines()` takes the script's said lines (not headings, `!` markers,
+`//` comments, `@` cues, all-caps cues, parentheticals) with their scene
+number, counted as the parser counts scenes. `match_words()` runs difflib on
+normalised words; runs of 2+ equal words are anchors (one word only when it
+is the whole line); a line said is its first to last anchored word. Unmatched
+transcript runs first finish the sentence of the line they touch, then are
+added lines (4+ words) or a few words more for the nearest line. Status from
+`2*matched/(script words + said words)`: said >= 0.9, changed, dropped.
+Dropped lines of 4+ words found in an added run (60% of words) are moved,
+and split the run. Scene start = its earliest line said; scenes starting
+before an earlier scene are moved. Changes: change/drop/add ids
+(`change-<line>`, `drop-<line>`, `add-<after>-<n>`), recomputed on apply.
+API `GET /cuts/{id}/script-match`, `POST .../script-match/chapters
+{script_hash, scene_ids}` (CutSceneMarker), `POST .../script-match/script
+{script_hash, change_ids}` (`write_script(keep_version=True)`, one version);
+`script_hash` guards against a script that changed (409). UI
+`script_match.js`, dialog `#script-match-dialog` opened from the Transcript
+tab. Moved lines are reported but not reordered in the script. The optional
+AI tidy-up through the gateway is not built.
+
 ## Notes in the script (issue #27, epic #510)
 
 - The sheet's Notes tab edits the script's notes block: a `// Notes` line and

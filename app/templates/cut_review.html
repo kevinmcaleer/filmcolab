@@ -25,17 +25,35 @@
     <div class="review-body">
         <div class="review-stage" id="review-stage">
             <div id="review-player"></div>
+            <!-- A frame for a shot card or the YouTube thumbnail (issue #443) -->
+            <div class="cut-frame-tools" id="cut-frame-tools" hidden></div>
             <p class="review-keys">Space plays and pauses. J, K and L shuttle. Arrows step one frame. Pause and click the picture to add a note on that spot, or press C. I and O mark a range. [ and ] go to the previous and next scene. While marking chapters, S starts the next scene at the playhead and Backspace undoes it. Download markers for Final Cut Pro gives open notes as to-do markers, done notes as completed ones and scenes as chapter markers.</p>
         </div>
         <div class="review-side">
             <section class="cut-chapters" id="cut-chapters" aria-label="Scenes"></section>
             <!-- Notes, or the script following the playhead (issue #434); members only, never on a review link -->
-            <div class="btn-group cut-side-tabs" role="tablist" aria-label="Notes or script">
+            <div class="btn-group cut-side-tabs" role="tablist" aria-label="Notes, script or transcript">
                 <button type="button" class="btn btn-light active" role="tab" id="cut-tab-notes" aria-selected="true" aria-controls="review-notes" data-side="notes">Notes</button>
                 <button type="button" class="btn btn-light" role="tab" id="cut-tab-script" aria-selected="false" aria-controls="cut-script" data-side="script">Script</button>
+                <button type="button" class="btn btn-light" role="tab" id="cut-tab-transcript" aria-selected="false" aria-controls="cut-transcript" data-side="transcript">Transcript</button>
             </div>
             <aside class="review-notes" id="review-notes" role="tabpanel" aria-labelledby="cut-tab-notes"></aside>
             <section class="cut-script" id="cut-script" role="tabpanel" aria-labelledby="cut-tab-script" hidden></section>
+            <!-- What was said, word by word (issue #440) -->
+            <section class="cut-script cut-transcript" id="cut-transcript" role="tabpanel" aria-labelledby="cut-tab-transcript" hidden></section>
+        </div>
+    </div>
+</div>
+
+<!-- The script against what was said (issue #441), opened from the Transcript tab -->
+<div class="modal fade script-match-dialog" id="script-match-dialog" tabindex="-1" aria-labelledby="script-match-title">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="script-match-title">Script and what was said</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" data-match-body></div>
         </div>
     </div>
 </div>
@@ -47,5 +65,8 @@
 <script src="{{ url_for('static', path='/js/cut_chapters.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/shot_thumbnails.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/cut_script.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/cut_frames.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/cut_transcript.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/script_match.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/cut_review.js') }}?v={{ app_version }}"></script>
 {% endblock %}
