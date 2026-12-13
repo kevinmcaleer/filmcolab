@@ -16,10 +16,9 @@ from config.settings import settings
 # Import all models to ensure they're registered with Base
 from app.models.user import User, Account
 from app.models.storyboard import Storyboard, StoryboardCollaborator
-from app.models.card import Card, CardImage, CardVersion, CardComment
+from app.models.card import Card, CardImage
 from app.models.character import Character, Actor, CharacterActor, CardCast
 from app.models.production import Location, CardLocation, Prop, CardProp
-from app.models.scene import Scene, SceneCard
 from app.models.export import ExportHistory
 from app.models.teleprompter import TeleprompterPairing
 from app.models.folder import ProjectFolder

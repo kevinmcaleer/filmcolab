@@ -54,8 +54,6 @@ class Card(Base):
     cast = relationship("CardCast", back_populates="card", cascade="all, delete-orphan")
     locations = relationship("CardLocation", back_populates="card", cascade="all, delete-orphan")
     props = relationship("CardProp", back_populates="card", cascade="all, delete-orphan")
-    versions = relationship("CardVersion", back_populates="card", cascade="all, delete-orphan")
-    comments = relationship("CardComment", back_populates="card", cascade="all, delete-orphan")
 
 
 class CardImage(Base):
@@ -73,35 +71,3 @@ class CardImage(Base):
     card = relationship("Card", back_populates="images")
 
 
-class CardVersion(Base):
-    """Card version history (Premium/Pro feature)."""
-    __tablename__ = "card_versions"
-
-    id = Column(Integer, primary_key=True, index=True)
-    card_id = Column(Integer, ForeignKey("cards.id"), nullable=False)
-    version_number = Column(Integer, nullable=False)
-    title = Column(String(255))
-    description = Column(Text)
-    markdown_content = Column(Text)
-    created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-
-    # Relationships
-    card = relationship("Card", back_populates="versions")
-
-
-class CardComment(Base):
-    """Card comment model (Pro feature)."""
-    __tablename__ = "card_comments"
-
-    id = Column(Integer, primary_key=True, index=True)
-    card_id = Column(Integer, ForeignKey("cards.id"), nullable=False)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    comment_text = Column(Text, nullable=False)
-    parent_comment_id = Column(Integer, ForeignKey("card_comments.id"))
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
-
-    # Relationships
-    card = relationship("Card", back_populates="comments")
-    parent_comment = relationship("CardComment", remote_side=[id], backref="replies")

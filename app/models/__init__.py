@@ -4,10 +4,9 @@ Models package - SQLAlchemy ORM models.
 from app.models.database import Base, get_db, engine, SessionLocal
 from app.models.user import User, Account, AccountType, EmailVerificationToken
 from app.models.storyboard import Storyboard, StoryboardCollaborator, CollaborationRole
-from app.models.card import Card, CardImage, CardVersion, CardComment, CardType
+from app.models.card import Card, CardImage, CardType
 from app.models.character import Character, Actor, CharacterActor, CardCast
 from app.models.production import Location, CardLocation, Prop, CardProp
-from app.models.scene import Scene, SceneCard
 from app.models.export import ExportHistory
 from app.models.comment import Comment
 from app.models.teleprompter import TeleprompterPairing
@@ -80,8 +79,6 @@ __all__ = [
     # Card
     "Card",
     "CardImage",
-    "CardVersion",
-    "CardComment",
     "CardType",
     # Character & Actor
     "Character",
@@ -94,8 +91,6 @@ __all__ = [
     "Prop",
     "CardProp",
     # Scene
-    "Scene",
-    "SceneCard",
     # Export
     "ExportHistory",
     # Comment

@@ -685,52 +685,6 @@ Table card_props {
   }
 }
 
-// Scenes (Grouping of cards)
-Table scenes {
-  id integer [primary key, increment]
-  storyboard_id integer [ref: > storyboards.id, not null]
-  title varchar(255) [not null]
-  description text
-  position integer [not null]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
-  
-  Indexes {
-    storyboard_id
-    (storyboard_id, position)
-  }
-}
-
-// Scene Cards (Cards within scenes)
-Table scene_cards {
-  id integer [primary key, increment]
-  scene_id integer [ref: > scenes.id, not null]
-  card_id integer [ref: > cards.id, not null]
-  position integer [not null]
-  
-  Indexes {
-    (scene_id, card_id) [unique]
-    (scene_id, position)
-  }
-}
-
-// Card Versions (for version history - Premium/Pro feature)
-Table card_versions {
-  id integer [primary key, increment]
-  card_id integer [ref: > cards.id, not null]
-  version_number integer [not null]
-  title varchar(255)
-  description text
-  markdown_content text
-  created_by integer [ref: > users.id, not null]
-  created_at timestamp [default: `now()`]
-  
-  Indexes {
-    card_id
-    (card_id, version_number)
-  }
-}
-
 // Earlier versions of a project's script (#300). A save keeps the script it
 // replaces when the newest version is over five minutes old; 50 are kept.
 Table script_versions {
@@ -792,23 +746,6 @@ Table script_templates {
 
   Indexes {
     user_id
-  }
-}
-
-// Card Comments (Pro feature)
-Table card_comments {
-  id integer [primary key, increment]
-  card_id integer [ref: > cards.id, not null]
-  user_id integer [ref: > users.id, not null]
-  comment_text text [not null]
-  parent_comment_id integer [ref: > card_comments.id]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
-  
-  Indexes {
-    card_id
-    user_id
-    parent_comment_id
   }
 }
 
