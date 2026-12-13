@@ -60,8 +60,8 @@ describe('script shots and cue lines (issue 359)', () => {
         assert.equal(removeCueLines(text, 'mug').removed, 0);
     });
 
-    test('parts and software are written as parts, the rest as props', () => {
-        assert.deepEqual(['parts', 'software', 'tools', 'props', 'wardrobe'].map(cueForGroup), ['part', 'part', 'prop', 'prop', 'prop']);
+    test('each group is written as a line of its own kind', () => {
+        assert.deepEqual(['parts', 'software', 'tools', 'props', 'wardrobe', 'vehicles'].map(cueForGroup), ['part', 'software', 'tool', 'prop', 'wardrobe', 'vehicle']);
     });
 });
 
@@ -118,7 +118,7 @@ describe('breakdown of a script (issue 359)', () => {
     test('a line written by hand is listed in the group of its kind', () => {
         const breakdown = breakdownOf(`${SCRIPT}\n// Part: Googly eyes\n// Prop: Hot glue gun`, 'youtube', { characters: ['Kev'] });
         assert.deepEqual([item(breakdown, 'Googly eyes').group, item(breakdown, 'Googly eyes').byHand], ['parts', true]);
-        assert.equal(item(breakdown, 'Hot glue gun').group, 'tools');
+        assert.equal(item(breakdown, 'Hot glue gun').group, 'props');
         assert.equal(breakdownWhere(item(breakdown, 'Googly eyes')), 'Shot 2.2 · added by hand');
     });
 

@@ -3012,6 +3012,105 @@ cover the device-specific needs.
 - A viewer sees the list without its buttons.
 - `findNames` takes `known` names so software at the start of a sentence
   ("Thonny opens") is found.
+
+## Script breakdown: per scene, everything to bring, the shoot list (issue #363, epic #368)
+
+- `app/services/breakdown_sheet.py` reads the stored script each time, like the
+  creator lists: `scene_needs(markdown)` gives each scene with its people
+  (`@NAME` cues), parts (`// Part:`) and props (`// Prop:`); `all_needs` gives
+  each part and prop once with its largest quantity, its shots ("2.1") and its
+  scenes. Order is script order, never flat card position (#58).
+- Two list keys on the existing route `GET /api/lists/storyboards/{id}/{key}`:
+  `byscene` ("What each scene needs", "section" in the YouTube style) and
+  `bring` ("Everything to bring"), each as html, csv or json. One route holds
+  every key because a second route on the same path would never be reached.
+- The Lists tab offers both after Breakdown. Everything to bring uses the
+  creator lists' tick boxes (kept in the browser).
+- Shoot list: `What to bring` is a folded block above the shots, filled from
+  `bring?format=json`: the parts and props whose shots are not all filmed
+  (`thingsToBring` in `js/shoot.js`). It stays open or shut while shots are
+  ticked.
+- Copying the parts as text for the description was already there (#327).
+- Not in this change: the breakdown's other groups (wardrobe, vehicles) are
+  written as `// Prop:` lines, so they show under Props here until custom
+  categories (#362) give lines a category of their own.
+
+## Script breakdown: tagging words by hand (issue #361, epic #368)
+
+- Kev chose (card, 2026-12-13) tags kept as script lines, not stored beside
+  the script as the issue first said. A tag is a line inside a shot whose
+  first word is its kind: `// Part:`, `// Tool:`, `// Software:`, `// Prop:`,
+  `// Wardrobe:`, `// Vehicle:`, `// Animal:`, `// Set:` (plurals read too).
+  No new table: undo, versions, export and the lists all read the one text.
+- `js/script_tags.js` holds the rules (`TAG_KINDS`, `readTagLine`,
+  `scriptTags`, `tagMarks`, `addTag`, `removeTag`) and the tints' switch and
+  legend. `js/script_tags_menu.js` is the "Tag as…" chip and menu, fetched the
+  first time words are selected or Alt+T is pressed.
+- Tints: `tagMarks(text)` gives ranges for every place the action or dialogue
+  says a tagged name (plural forms too, longest name first) and for the names
+  in the tag lines. They are drawn by `markedLineHtml` in the highlight layer
+  as `.script-tag-<kind>`, a tint and underline in one of the eight scene
+  colours, inside any comment mark. The Tags button (`filmcolab.tags`) hides
+  them; the legend lists the kinds in use and hides below 1100px.
+- Tagging writes the line after the shot's last words (`rewriteScriptText`,
+  one undoable edit). Tagging a name as another kind moves it in that shot.
+  Removing takes the line out of the shot the caret is in, or out of the
+  shots that have it when this one has none.
+- The Breakdown list (#359) now writes each group as its own kind (tools as
+  `// Tool:`, wardrobe as `// Wardrobe:`), and What each scene needs,
+  Everything to bring and the shoot list (#363) show every kind. The Props
+  list and the Parts and links list still read only `// Prop:` and `// Part:`.
+- Speed budget raised on purpose: one more request (47) and 610 KB of script
+  on the project page, for `script_tags.js`.
+- Left for #362: categories of your own, with a name and colour.
+
+## Breakdown categories per style, and your own (issue #362, epic #368)
+
+Mockup agreed 2026-12-13 ("Build it as shown"):
+`script-breakdown/362-mockup/` in the project files.
+
+- A project's own categories are a name and one of the eight scene colours
+  each, at most 12. A tag of one is a line that starts with its name,
+  `// Camera gear: overhead rig`, so the script stays the source of truth.
+  Its kind (tags) and group (breakdown) are both `own:` and the name in lower
+  case.
+- Stored beside the Breakdown list's decisions, so no migration:
+  `storyboards.breakdown_choices` gains `own: [{name, colour}]`, `show:
+  [group]` (built-in groups switched on that the writing style leaves out)
+  and `hide: [group or "own:key"]`. `PUT /api/storyboards/{id}` now replaces
+  only the parts of `breakdown_choices` it is sent, because the list and the
+  categories each save their own part. `groups` values may be `own:key`.
+  Names are checked on both sides: up to 24 letters, numbers, spaces and
+  `'&+-`, not a word a script line already starts with (`OwnCategory` in
+  `storyboard_schemas.py`, `tagCategoryNameError` in the page).
+- `js/script_tags.js` (on the page): `setTagCategories`, `tagCategoriesNow`
+  (reads `storyboard.breakdown_choices` again whenever it is replaced),
+  `tagKindInfo(kind)`, `tagClass(kind)` (`c1` to `c8` for an own category;
+  CSS `.script-tag-cN`, `.tag-dot-cN`), `tagKindHidden`, and `readTagLine`
+  reads an own category's line.
+- `js/script_tags_menu.js` (fetched on first use) holds the rest:
+  `tagMenuKinds(style)`, `tagCategoryNameError`, `tagCounts`,
+  `retagLines(text, fromKind, toWord)`, "New category…" in the Tag as menu
+  (`showNewCategoryInMenu`), the Categories list (`#tag-categories`,
+  `toggleTagCategories`, opened by `#tag-categories-button` beside the
+  legend) and `offerTagMoveForStyle(before, after)`.
+- Rename: the script's lines are rewritten first (`rewriteScriptText`, one
+  undoable edit), then the category, its place in `hide` and any `groups`
+  values are saved under the new key. Delete asks first; its lines stay as
+  plain comments.
+- `js/breakdown.js`: `setBreakdownCategories(choices)` and
+  `breakdownGroups(style)` (the style's groups, shown extras, then own, each
+  with `hidden`). A hidden group suggests nothing but still lists what the
+  script already has. The panel offers "Move to" for every group switched on.
+- Server lists: `scene_needs(markdown, own)` and `all_needs(markdown, own)`
+  in `breakdown_sheet.py`; `SceneNeeds.rows()` yields every category, own
+  last, and the CSV files gain a column or a kind for each.
+- Style change: after Edit details saves a different writing style, the page
+  offers to move props to parts (YouTube) or parts to props (film). A
+  `// Props: a, b` line becomes one `// Part:` line each.
+- Speed budget for the project page raised from 610 to 616 KB of script on
+  purpose: reading own-category lines has to be on the page to tint them. The
+  menu, the form and the Categories list are in the lazy file.
 ## Import Fountain and Final Draft scripts (issue #366, epic #368)
 
 - "Import a script" in the project's "..." menu (editors only) opens a file
