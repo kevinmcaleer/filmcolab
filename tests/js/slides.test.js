@@ -250,3 +250,12 @@ describe('shot pictures on slides (issue 448)', () => {
         assert.equal(doc.getElementById('slides-shot-picture').hidden, true);
     });
 });
+
+describe('Slides for Keynote on the project page (issue 448)', () => {
+    test('fetches the download code only when asked', async () => {
+        const fs = require('node:fs');
+        const page = fs.readFileSync(require('node:path').join(__dirname, '..', '..', 'app', 'templates', 'storyboard_detail.html'), 'utf8');
+        assert.ok(!page.includes('slides_download.js'), 'not loaded with the page');
+        assert.match(page, /onclick="downloadProjectSlides\(\)"/);
+    });
+});
