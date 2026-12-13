@@ -573,6 +573,15 @@ When loading a storyboard for the first time after the hierarchy feature is enab
 3. Shots following scenes are automatically assigned as children
 4. Orphan shots (shots without a scene) get an "Untitled Scene" created for them
 
+## Story order (issue #58)
+`Card.position` counts scenes among scenes and shots within their scene, so it
+can't order a whole storyboard. `app/services/card_order.py::ordered_cards`
+runs the lazy migration, then returns each scene followed by its shots and
+notes in position order; cards without a scene go last. The FCPXML export,
+its timeline offsets (`export_starts`), the JSON export, the shot list, call
+sheet, props and locations lists and `GET /api/storyboards/{id}/cards` all use
+it. The script PDF already reads the hierarchy through `get_hierarchical_cards`.
+
 ## API Endpoints
 
 ### Get Hierarchical Cards

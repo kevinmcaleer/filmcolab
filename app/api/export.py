@@ -17,6 +17,7 @@ from app.api.dependencies import get_current_user
 from app.services.fcpxml_generator import FCPXMLGenerator, FCPXMLCard
 from app.services.placeholder_layers import card_placeholder
 from app.services.card_pictures import picture_bytes
+from app.services.card_order import ordered_cards
 from app.services.script_sync import storyboard_markdown
 
 logger = logging.getLogger(__name__)
@@ -79,9 +80,7 @@ EXPORT_DEFAULT_SECONDS = 5
 
 def export_cards(storyboard_id: int, db: Session) -> List[Card]:
     """The cards the full FCPXML export puts on the timeline, in timeline order."""
-    return db.query(Card).filter(
-        Card.storyboard_id == storyboard_id
-    ).order_by(Card.position).all()
+    return ordered_cards(db, storyboard_id)
 
 
 def export_seconds(card: Card) -> int:
@@ -345,10 +344,7 @@ async def export_json(
     # Get storyboard with access check
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
 
-    # Get cards ordered by position
-    cards = db.query(Card).filter(
-        Card.storyboard_id == storyboard_id
-    ).order_by(Card.position).all()
+    cards = ordered_cards(db, storyboard_id)
 
     # Build export data
     export_data = {

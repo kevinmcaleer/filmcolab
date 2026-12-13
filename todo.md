@@ -200,6 +200,9 @@
 - [x] #151 Follow the playhead
 - [ ] #152 Distribute (Developer ID, notarised)
 
+## Epic #56: Scene and shot hierarchy follow-ups
+- [x] #58 Exports, lists and GET cards in story order (scene, then its shots)
+
 ## Epic #337: Teleprompter and script in the Final Cut panel
 - [x] #338 Hosted pages sign in with the panel's API token (#token=)
 - [x] #339 Script tab that follows the playhead

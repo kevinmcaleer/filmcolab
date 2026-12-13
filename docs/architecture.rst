@@ -37,6 +37,7 @@ Project Structure
     |   |   +-- database.py      # Database session and engine
     |   +-- services/       # Business logic layer
     |   |   +-- auth.py               # Auth and JWT logic
+    |   |   +-- card_order.py         # Cards in story order (scene, then its shots)
     |   |   +-- email.py              # Email verification service
     |   |   +-- fcpxml_generator.py   # Final Cut Pro XML export
     |   |   +-- list_generators.py    # Shot list, call sheet generation
@@ -101,6 +102,13 @@ Cards use a parent-child relationship for scene/shot hierarchy:
 
 A lazy migration service automatically converts flat card lists into the
 hierarchical structure when a storyboard is first loaded.
+
+``Card.position`` is scoped: scenes are numbered among scenes, and shots and
+notes within their scene, so ordering a whole storyboard by position mixes
+scenes up. Anything that reads every card in order (exports, the production
+lists, ``GET /api/storyboards/{id}/cards``) uses
+``app.services.card_order.ordered_cards``, which runs the lazy migration and
+returns each scene followed by its shots and notes (issue #58).
 
 Subscription-based Feature Access
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
