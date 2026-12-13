@@ -116,3 +116,31 @@ describe('publish pack', () => {
         assert.equal(viewer.doc.querySelectorAll('[data-pack-remove]').length, 0);
     });
 });
+
+describe('chapters from the final cut (#439)', () => {
+    test('hidden without a final cut', async () => {
+        const { doc } = await loadPack(packData({ chapters: null }));
+        assert.equal(doc.getElementById('publish-pack-chapters').hidden, true);
+    });
+
+    test('shows the text, whether the description has it, and copies it', async () => {
+        const chapters = { cut_id: 3, cut_title: 'Final', text: '0:00 Hook\n0:20 Parts', problems: ['YouTube needs at least 3 chapters; this list has 2.'], in_description: false };
+        const { window, doc, flashes } = await loadPack(packData({ chapters }));
+        assert.equal(doc.getElementById('publish-pack-chapters').hidden, false);
+        assert.equal(doc.getElementById('publish-pack-chapters-text').value, '0:00 Hook\n0:20 Parts');
+        assert.match(doc.getElementById('publish-pack-chapters-hint').textContent, /Paste them into the YouTube description/);
+        assert.match(doc.getElementById('publish-pack-chapter-problems').textContent, /at least 3 chapters/);
+        const copied = [];
+        Object.defineProperty(window.navigator, 'clipboard', { value: { writeText: async (t) => copied.push(t) }, configurable: true });
+        doc.getElementById('publish-pack-chapters-copy').click();
+        await tick();
+        assert.deepEqual(copied, ['0:00 Hook\n0:20 Parts']);
+        assert.match(flashes.at(-1), /Chapters copied/);
+    });
+
+    test('says when the description already has them', async () => {
+        const chapters = { cut_id: 3, cut_title: 'Final', text: '0:00 Hook', problems: [], in_description: true };
+        const { doc } = await loadPack(packData({ chapters }));
+        assert.match(doc.getElementById('publish-pack-chapters-hint').textContent, /description has them/);
+    });
+});

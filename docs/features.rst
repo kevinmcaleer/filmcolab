@@ -1076,7 +1076,9 @@ leaving out the opening scene folds it into the next chapter. FilmColab
 checks YouTube's rules (at least three chapters, each at least ten seconds)
 and says what to fix, and a scene whose start you have not marked on the cut
 says Estimated so a guessed time isn't published by mistake. The same list
-shows in the project's published videos.
+shows in the project's published videos. The publish pack shows the same
+chapters under **Chapters**, says whether the YouTube description has them
+yet, and copies them in one click.
 
 **Use this frame.** Under the player on a cut's page, **Use this frame**
 pauses and offers what to do with the picture at the playhead (issue #443).
