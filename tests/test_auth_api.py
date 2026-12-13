@@ -28,6 +28,16 @@ class TestUserRegistration:
         assert data["is_active"] is True
         assert "id" in data
         assert "hashed_password" not in data
+
+    def test_register_returns_a_signed_in_session(self, client, db):
+        """Issue #320: creating an account signs you in, with no second log in."""
+        data = client.post("/api/auth/register", json={
+            "email": "kev@example.com", "username": "kev", "password": "robotarm-2026",
+        }).json()
+        assert data["token_type"] == "bearer"
+        me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {data['access_token']}"})
+        assert me.status_code == status.HTTP_200_OK
+        assert me.json()["username"] == "kev"
     
     def test_register_duplicate_email(self, client, test_user):
         """Test registration with duplicate email."""

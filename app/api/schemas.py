@@ -37,6 +37,12 @@ class UserResponse(UserBase):
         from_attributes = True
 
 
+class RegisterResponse(UserResponse):
+    """A new user, already signed in (issue #320): the same token login gives."""
+    access_token: str
+    token_type: str = "bearer"
+
+
 class UserUpdate(BaseModel):
     """User update schema."""
     email: Optional[EmailStr] = None

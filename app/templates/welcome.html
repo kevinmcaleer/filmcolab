@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Your next video - FilmColab{% endblock %}
+
+{% block body_attrs %} class="app-page"{% endblock %}
+
+{% block content %}
+<div class="page">
+    <form id="welcome-form" class="page-panel" novalidate>
+        <h1 class="page-title">What's your next video about?</h1>
+        <div class="form-field">
+            <label for="welcome-title" class="form-label">Working title</label>
+            <input type="text" class="form-control" id="welcome-title" name="title" maxlength="255" autofocus required aria-describedby="welcome-title-help">
+            <div class="form-text" id="welcome-title-help">You can rename it any time.</div>
+        </div>
+        <div class="page-actions">
+            <button type="submit" class="btn btn-primary">Start writing</button>
+            <a href="/storyboards" class="btn btn-light">Skip to my projects</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/welcome.js') }}?v={{ app_version }}"></script>
+{% endblock %}
