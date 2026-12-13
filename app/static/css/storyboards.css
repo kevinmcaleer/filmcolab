@@ -436,3 +436,55 @@
 .project-new-templates .template-choice {
     margin-bottom: 0;
 }
+
+/* Home in rows: Pinned, Recent, More projects (issue #478) */
+.project-sections[hidden] {
+    display: none;
+}
+
+.project-section + .project-section {
+    margin-top: var(--fc-space-8);
+}
+
+.project-section-title {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-3);
+    margin: 0 0 var(--fc-space-4);
+    color: var(--fc-color-ink);
+    font-size: var(--fc-type-ui-strong-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.project-section-title .bi {
+    color: var(--fc-color-muted);
+}
+
+/* The pin in the cover's corner: there when you point at the tile, and always once pinned */
+.project-pin {
+    position: absolute;
+    z-index: 1;
+    top: var(--fc-space-3);
+    right: var(--fc-space-3);
+    width: var(--fc-control);
+    height: var(--fc-control);
+    padding: 0;
+    color: var(--fc-color-muted);
+    opacity: 0;
+}
+
+.project-tile:hover .project-pin,
+.project-pin:focus-visible,
+.project-pin.is-pinned {
+    opacity: 1;
+}
+
+.project-pin.is-pinned {
+    color: var(--fc-color-accent);
+}
+
+@media (hover: none) {
+    .project-pin {
+        opacity: 1;
+    }
+}

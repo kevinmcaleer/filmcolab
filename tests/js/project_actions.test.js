@@ -183,7 +183,7 @@ describe('project tiles', () => {
         const { doc } = await loadChooser([FULL]);
         assert.equal(card(doc, 1).querySelector('.project-tile-name').getAttribute('href'), '/storyboards/1');
         const labels = [...card(doc, 1).querySelectorAll('.dropdown-item')].map(b => b.textContent.trim());
-        assert.deepEqual(labels, ['Edit details', 'Move to folder', 'Archive', 'Delete']);
+        assert.deepEqual(labels, ['Pin to Home', 'Edit details', 'Move to folder', 'Archive', 'Delete']);
         assert.equal(card(doc, 1).querySelector('.project-menu-button').getAttribute('aria-label'), 'More for Robot build');
     });
 

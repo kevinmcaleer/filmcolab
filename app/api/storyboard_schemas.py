@@ -141,6 +141,9 @@ class StoryboardResponse(StoryboardBase):
     # Shots filmed (filmed or edited) and shots edited, for progress (only the list fills these in)
     shots_filmed: Optional[int] = None
     shots_edited: Optional[int] = None
+    # The current user's own pin and last-opened time (issue #478; only the list and pin fill these in)
+    pinned: bool = False
+    opened_at: Optional[datetime] = None
     # The shot chosen as the cover, and the shots a tile can draw its cover
     # from: the chosen one first, then the first few (issue #479; only the list fills cover_shots in)
     cover_card_id: Optional[int] = None
@@ -151,6 +154,11 @@ class StoryboardResponse(StoryboardBase):
 
     class Config:
         from_attributes = True
+
+
+class PinChange(BaseModel):
+    """Pin a project to the top of your own projects page, or unpin it."""
+    pinned: bool
 
 
 class StageChange(BaseModel):

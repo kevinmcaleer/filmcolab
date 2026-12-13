@@ -259,6 +259,20 @@ Table project_folders {
   }
 }
 
+Table project_user_states {
+  id integer [primary key, increment]
+  user_id integer [ref: > users.id, not null, note: 'ON DELETE CASCADE']
+  storyboard_id integer [ref: > storyboards.id, not null, note: 'ON DELETE CASCADE']
+  pinned_at timestamptz [note: 'Set when this person pinned the project (#478); NULL when not pinned']
+  last_opened_at timestamptz [note: 'When this person last opened the project; orders their projects page']
+
+  Indexes {
+    user_id
+    storyboard_id
+    (user_id, storyboard_id) [unique]
+  }
+}
+
 Table teleprompter_pairings {
   id integer [primary key, increment]
   code varchar(64) [unique, not null, note: 'Single-use random code shown as a QR code']

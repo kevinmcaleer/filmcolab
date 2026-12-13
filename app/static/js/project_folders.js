@@ -6,20 +6,22 @@
 // shared with them are listed under "Shared with me".
 
 const FOLDER_PREFS_KEY = 'project_chooser_prefs';
+// Home shows what you pinned and opened last, then everything else (issue #478)
+const HOME = 'home';
 const ALL_PROJECTS = 'all';
 const SHARED_PROJECTS = 'shared';
 const PROJECT_DRAG_TYPE = 'application/x-filmcolab-project';
 const FOLDER_DRAG_TYPE = 'application/x-filmcolab-folder';
 
 let folders = [];
-let selectedFolder = ALL_PROJECTS; // ALL_PROJECTS, SHARED_PROJECTS or a folder id
+let selectedFolder = HOME; // HOME, ALL_PROJECTS, SHARED_PROJECTS or a folder id
 let folderPanelCollapsed = false;
 
 // Remember the selected folder and whether the panel is collapsed
 function readFolderPrefs() {
     try {
         const prefs = JSON.parse(localStorage.getItem(FOLDER_PREFS_KEY)) || {};
-        selectedFolder = prefs.selectedFolder ?? ALL_PROJECTS;
+        selectedFolder = prefs.selectedFolder ?? HOME;
         folderPanelCollapsed = Boolean(prefs.collapsed);
     } catch (e) {
         // Missing or unreadable: defaults
@@ -63,12 +65,13 @@ function sharedProjects() {
 
 // The projects the card grid shows for the selected tree node
 function visibleStoryboards() {
-    if (selectedFolder === ALL_PROJECTS) return storyboards;
+    if (selectedFolder === HOME || selectedFolder === ALL_PROJECTS) return storyboards;
     if (selectedFolder === SHARED_PROJECTS) return sharedProjects();
     return ownedProjectsIn(selectedFolder);
 }
 
 function selectedFolderName() {
+    if (selectedFolder === HOME) return 'Home';
     if (selectedFolder === ALL_PROJECTS) return 'All projects';
     if (selectedFolder === SHARED_PROJECTS) return 'Shared with me';
     return findFolder(selectedFolder)?.name ?? 'All projects';
@@ -87,6 +90,9 @@ function renderFolderTree() {
     const tree = document.getElementById('folder-tree');
     const shared = sharedProjects();
     tree.innerHTML = `
+        <li role="treeitem">
+            ${folderRowHTML({ key: HOME, icon: 'bi-house', name: 'Home', count: '' })}
+        </li>
         <li role="treeitem" aria-expanded="true">
             ${folderRowHTML({ key: ALL_PROJECTS, icon: 'bi-collection', name: 'All projects', count: storyboards.length, dropTarget: true })}
             <ul role="group" class="folder-group" data-parent="">
