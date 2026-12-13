@@ -608,6 +608,12 @@ beside Final Cut Pro or an iPad on the desk.
   its shot, so the timeline index is the edit's checklist. With a real cut
   open they follow its Starts here times
   (``GET /api/export/storyboards/{id}/fcpxml/script-markers[?sequence=…]``).
+- **Captions from the script.** Drag the captions bubble in the Final Cut
+  panel to the start of your edit: each shot's spoken lines (not directions,
+  speakers, parentheticals or cues) become captions shared over the shot, in
+  two-line chunks, timed to your real cut when one is open. The same captions
+  download as SRT from
+  ``GET /api/export/storyboards/{id}/fcpxml/captions?format=srt``.
   **Comments** lists comments made at the playhead in time order, then
   those quoting the current shot's script, then the rest. Owners and editors
   type a comment and it is saved at the playhead: the shot, the time into

@@ -32,6 +32,12 @@ struct OutlineView: View {
                 .onDrag { model.dragProvider(forScriptMarkers: storyboard) }
                 .help("Drag to the start of your edit: a chapter marker for each scene and a to-do for each B-roll and on-screen cue")
                 .accessibilityLabel("Drag the script's markers into Final Cut")
+            Image(systemName: "captions.bubble")
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 2)
+                .onDrag { model.dragProvider(forCaptions: storyboard) }
+                .help("Drag to the start of your edit: the script's spoken lines as captions, timed to each shot")
+                .accessibilityLabel("Drag the script's captions into Final Cut")
             if let url = model.webURL(of: storyboard) {
                 Button { openURL(url) } label: {
                     Image(systemName: "safari")

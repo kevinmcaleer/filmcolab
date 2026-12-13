@@ -257,6 +257,22 @@ final class PanelModel: ObservableObject {
         }
     }
 
+    /// The script's spoken lines as captions (issue #389), timed like the
+    /// open real cut when there is one, else like the export.
+    func dragProvider(forCaptions storyboard: StoryboardSummary) -> NSItemProvider {
+        let client = client
+        let sequence = isFollowingRealCut ? timelineState.sequenceName : nil
+        return fcpxmlItemProvider(named: "\(storyboard.title) captions") { [weak self] in
+            guard let client else { throw FilmColabError.badToken }
+            do {
+                return try await client.captionsFCPXML(storyboardID: storyboard.id, sequence: sequence)
+            } catch {
+                await self?.show(error)
+                throw error
+            }
+        }
+    }
+
     func dragProvider(forProject storyboard: StoryboardSummary) -> NSItemProvider {
         let client = client
         return fcpxmlItemProvider(named: storyboard.title) { [weak self] in

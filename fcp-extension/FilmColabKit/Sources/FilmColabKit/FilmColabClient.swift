@@ -107,6 +107,13 @@ public struct FilmColabClient: Sendable {
         return try await fetch("api/export/storyboards/\(storyboardID)/fcpxml/script-markers", query: query)
     }
 
+    /// Captions made from the script's spoken lines (issue #389), timed like
+    /// the export, or like a real cut when `sequence` names one.
+    public func captionsFCPXML(storyboardID: Int, sequence: String? = nil) async throws -> Data {
+        let query = sequence.map { [URLQueryItem(name: "sequence", value: $0)] } ?? []
+        return try await fetch("api/export/storyboards/\(storyboardID)/fcpxml/captions", query: query)
+    }
+
     /// A line of the script as a Basic Title to drop on the timeline (issue #386).
     public func titleFCPXML(storyboardID: Int, text: String, seconds: Double) async throws -> Data {
         try await fetch("api/export/storyboards/\(storyboardID)/fcpxml/title", query: [

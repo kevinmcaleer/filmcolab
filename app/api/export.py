@@ -14,7 +14,9 @@ from app.models import get_db, User, Storyboard, Card, CardType, CollaborationRo
 from app.api.storyboards import get_storyboard_role, DEFAULT_SHOT_SECONDS
 from app.services.workflow_steps import complete_auto_steps
 from app.api.dependencies import get_current_user
-from app.services.fcpxml_generator import FCPXMLGenerator, FCPXMLCard, ScriptMarker, script_markers_fcpxml
+from app.services.fcpxml_generator import (
+    FCPXMLGenerator, FCPXMLCard, ScriptMarker, captions_fcpxml, captions_srt, script_captions, script_markers_fcpxml,
+)
 from app.services.script_parser import CUE_LABELS, shot_cues
 from app.services.placeholder_layers import card_placeholder
 from app.services.card_pictures import picture_bytes
@@ -227,6 +229,52 @@ async def export_script_markers(
                             detail="No scenes or B-roll and on-screen cues to mark yet")
     content = script_markers_fcpxml(storyboard.title, markers)
     return Response(content=content, media_type="application/xml")
+
+
+def shot_spans(storyboard_id: int, sequence_name: str, db: Session) -> list:
+    """
+    (markdown, start, length) for each shot in edit order: as in FilmColab's
+    export, or in a real cut when `sequence_name` is given, where a shot runs
+    until the next one starts (#390).
+    """
+    cards = export_cards(storyboard_id, db)
+    if not sequence_name:
+        starts = export_starts(storyboard_id, db)
+        return [(card.markdown_content, starts[card.id], export_seconds(card))
+                for card in cards if card.card_type == CardType.SHOT]
+    starts = real_cut_starts(storyboard_id, sequence_name, db)
+    shots = [card for card in cards if card.card_type == CardType.SHOT]
+    spans = []
+    for index, card in enumerate(shots):
+        start = starts[card.id]
+        planned = card.duration or DEFAULT_SHOT_SECONDS
+        following = starts[shots[index + 1].id] if index + 1 < len(shots) else None
+        length = following - start if following is not None and following > start else planned
+        spans.append((card.markdown_content, start, length))
+    return spans
+
+
+@router.get("/storyboards/{storyboard_id}/fcpxml/captions")
+async def export_script_captions(
+    storyboard_id: int,
+    sequence: Optional[str] = Query(None, max_length=255),
+    format: str = Query("fcpxml", pattern="^(fcpxml|srt)$"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Captions made from the script (issue #389): each shot's spoken lines in
+    two-line chunks over the shot, as FCPXML to drop at the start of the edit
+    or as SRT. Timed like the export, or like a real cut with `sequence`.
+    """
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+    spans = script_captions(shot_spans(storyboard_id, (sequence or "").strip(), db))
+    if not spans:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="The script has no spoken lines yet")
+    if format == "srt":
+        return Response(content=captions_srt(spans), media_type="application/x-subrip",
+                        headers={"Content-Disposition": f'attachment; filename="{export_filename(storyboard.title)}.srt"'})
+    return Response(content=captions_fcpxml(storyboard.title, spans), media_type="application/xml")
 
 
 TITLE_MAX_SECONDS = 60
