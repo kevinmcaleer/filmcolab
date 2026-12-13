@@ -10,9 +10,11 @@ from sqlalchemy import func, or_
 
 from app.models import (
     get_db, User, Account, AccountType, Storyboard,
-    StoryboardCollaborator, CollaborationRole, Card, CardType, PublishedVideo, ProjectStageChange, ProjectStep
+    StoryboardCollaborator, CollaborationRole, Card, CardType, PublishedVideo, ProjectStageChange, ProjectStep,
+    CreativeDirection, ScheduleTemplate
 )
 from app.services.youtube import watch_url
+from app.services.ideas import mark_done_for as mark_idea_done
 from app.services.workflow_steps import FINISHED_STATUSES, ensure_project_steps, visible_steps
 from app.api.storyboard_schemas import (
     StoryboardCreate, StoryboardUpdate, StoryboardResponse,
@@ -177,6 +179,8 @@ def add_tile_summaries(responses: List[StoryboardResponse], db: Session) -> None
     add_cover_shots(by_id, cards, db)
     add_main_videos(by_id, db)
     add_step_progress(by_id, db)
+    add_working_titles(by_id, db)
+    add_stage_dues(by_id, db)
 
 
 def add_cover_shots(by_id: dict, cards: list, db: Session) -> None:
@@ -198,6 +202,35 @@ def add_step_progress(by_id: dict, db: Session) -> None:
         shown = visible_steps(rows)
         by_id[storyboard_id].steps_total = len(shown)
         by_id[storyboard_id].steps_done = sum(row.status in FINISHED_STATUSES for row in shown)
+
+
+def add_working_titles(by_id: dict, db: Session) -> None:
+    """Each project's locked working title from its creative direction (issue #455), in one query."""
+    rows = db.query(CreativeDirection.storyboard_id, CreativeDirection.working_title, CreativeDirection.locked).filter(
+        CreativeDirection.storyboard_id.in_(by_id), CreativeDirection.working_title.isnot(None))
+    for storyboard_id, title, locked in rows:
+        if "working_title" in (locked or []):
+            by_id[storyboard_id].working_title = title
+
+
+def add_stage_dues(by_id: dict, db: Session) -> None:
+    """The due date of the stage each project is in, by its owner's schedule template (issue #459)."""
+    from types import SimpleNamespace
+
+    from app.services import schedule as sched
+    rows = db.query(Storyboard.id, Storyboard.user_id, Storyboard.stage, Storyboard.target_publish_date,
+                    Storyboard.stage_dues).filter(Storyboard.id.in_(by_id)).all()
+    rows = [row for row in rows if row.target_publish_date or row.stage_dues]
+    if not rows:
+        return
+    templates = {t.user_id: sched.stages_of(t) for t in
+                 db.query(ScheduleTemplate).filter(ScheduleTemplate.user_id.in_({row.user_id for row in rows}))}
+    for row in rows:
+        project = SimpleNamespace(stage=row.stage, target_publish_date=row.target_publish_date,
+                                  stage_dues=row.stage_dues)
+        dues = sched.effective_dues(project, templates.get(row.user_id, sched.DEFAULT_STAGES))
+        by_id[row.id].stage_due = dues.get(row.stage)
+        by_id[row.id].stage_late = sched.late_stage(project, dues) is not None
 
 
 def add_main_videos(by_id: dict, db: Session) -> None:
@@ -501,9 +534,10 @@ async def update_storyboard(
 ):
     """
     Update a storyboard. Owner only, except that editors may save the notes
-    on their own (the editor's Notes pane sends nothing else).
+    and the breakdown's choices on their own (the Notes pane and the
+    Breakdown list send nothing else).
     """
-    notes_only = storyboard_update.model_fields_set == {"notes"}
+    notes_only = bool(storyboard_update.model_fields_set) and storyboard_update.model_fields_set <= {"notes", "breakdown_choices"}
     storyboard = await get_user_storyboard(
         storyboard_id, current_user, db, require_owner=not notes_only, require_editor=notes_only
     )
@@ -518,6 +552,12 @@ async def update_storyboard(
         storyboard.notes = storyboard_update.notes
     if storyboard_update.is_public is not None:
         storyboard.is_public = storyboard_update.is_public
+    if storyboard_update.breakdown_choices is not None:
+        # The Breakdown list and the tag categories each send their own part: keep the rest
+        sent = storyboard_update.breakdown_choices
+        kept = dict(storyboard.breakdown_choices or {})
+        kept.update({key: value for key, value in sent.model_dump().items() if key in sent.model_fields_set})
+        storyboard.breakdown_choices = kept
     if "folder_id" in storyboard_update.model_fields_set:
         folder = None
         if storyboard_update.folder_id is not None:
@@ -555,6 +595,8 @@ async def set_stage(
         db.add(ProjectStageChange(storyboard_id=storyboard.id, from_stage=storyboard.stage,
                                   to_stage=change.stage, changed_by=current_user.id))
         storyboard.stage = change.stage
+        if change.stage == "learn":
+            mark_idea_done(db, storyboard)
         db.commit()
         db.refresh(storyboard)
         logger.info(f"Storyboard {storyboard.id} moved to {change.stage} by user {current_user.id}")
@@ -619,6 +661,7 @@ async def set_archived(storyboard_id: int, archived: bool, user: User, db: Sessi
     storyboard = await get_user_storyboard(storyboard_id, user, db, require_owner=True)
     if archived and storyboard.archived_at is None:
         storyboard.archived_at = datetime.now(timezone.utc)
+        mark_idea_done(db, storyboard)
     elif not archived:
         storyboard.archived_at = None
     db.commit()

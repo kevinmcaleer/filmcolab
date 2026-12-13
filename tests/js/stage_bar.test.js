@@ -43,7 +43,48 @@ async function loadBar({ template = 'shoot.html', done = [], shots = [0, 6], ste
 
 const stage = (doc, key) => doc.querySelector(`.stage-bar a[data-stage="${key}"]`);
 
+describe('the Slides stage (issue 445)', () => {
+    test('shows between Storyboard and Rehearse only when the project has a Slides step', async () => {
+        const steps = defaultSteps(['finish_script', 'check_shots']);
+        steps.splice(2, 0, { id: 99, key: 'make_slides', name: 'Make the slides', stage: 'slides', page: 'slides', kind: 'human', status: 'todo' });
+        const { doc } = await loadBar({ steps });
+        const links = [...doc.querySelectorAll('.stage-bar-stage a')].map(a => a.dataset.stage);
+        assert.deepEqual(links.slice(0, 4), ['script', 'storyboard', 'slides', 'rehearse']);
+        assert.equal(stage(doc, 'slides').getAttribute('href'), '/storyboards/7/slides');
+        assert.equal(stage(doc, 'slides').getAttribute('aria-current'), 'step');
+        const next = doc.getElementById('stage-bar-next');
+        assert.equal(next.textContent, 'Next: Make the slides');
+        assert.equal(next.getAttribute('href'), '/storyboards/7/slides');
+    });
+
+    test('is left out of projects without slides', async () => {
+        const { doc } = await loadBar();
+        assert.equal(stage(doc, 'slides'), null);
+    });
+});
+
 describe('stage bar (issue 331)', () => {
+    test('counts checks beside Script and shows Held beside Publish (issue 457)', async () => {
+        const { window } = await loadBar();
+        assert.equal(window.stageCount('script', { findings_open: 3 }), '3 to check');
+        assert.equal(window.stageCount('script', {}), '');
+        assert.equal(window.stageCount('publish', { publish_held: true }), 'Held');
+        assert.equal(window.stageCount('publish', { requirements_missing: 2 }), '2 missing');
+        assert.equal(window.stageCount('shoot', { shots_total: 6, shots_filmed: 1 }), '1 of 6');
+        assert.equal(window.stageCount('edit', { late_stage: 'edit' }), 'Late');
+    });
+
+    test('names each stage due date and marks the late one (issue 459)', async () => {
+        const { window, doc } = await loadBar();
+        const bar = doc.querySelector('.stage-bar');
+        window.renderStageBar(bar, { steps: defaultSteps(), done: 0, total: 8, shots_total: 0,
+            stage_dues: { script: '2026-12-09', edit: '2026-12-15' }, late_stage: 'script' });
+        assert.match(stage(doc, 'script').title, /^Script due Dec 9, 2026/);
+        assert.ok(stage(doc, 'script').classList.contains('late'));
+        assert.equal(stage(doc, 'script').querySelector('.stage-bar-count').textContent, 'Late');
+        assert.ok(!stage(doc, 'edit').classList.contains('late'));
+    });
+
     test('lists the stages in order, each a link to its page', async () => {
         const { doc } = await loadBar();
         const links = [...doc.querySelectorAll('.stage-bar-stage a')];
