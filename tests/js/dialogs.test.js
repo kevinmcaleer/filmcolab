@@ -145,7 +145,50 @@ describe('naming and deleting on the project page', () => {
         input.value = 'INT. KITCHEN - NIGHT';
         input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         await settle();
-        assert.equal(api.cards.find(c => c.id === 5).title, 'INT. KITCHEN - NIGHT');
+        const titles = () => api.cards.filter(c => c.card_type === 'scene').map(c => c.title);
+        assert.deepEqual(titles(), ['INT. LAB', 'EXT. ROOF', 'INT. KITCHEN - NIGHT', 'INT. NEW SCENE - DAY']);
+        // Enter started the next scene, with its own field (issue #475)
+        const next = doc.querySelector('.inline-rename');
+        assert.equal(next.value, 'INT. NEW SCENE - DAY');
+        assert.equal(next.closest('.scene-group'), doc.querySelectorAll('.scene-group')[3]);
+        next.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await settle();
+        assert.equal(doc.querySelector('.inline-rename'), null, 'Esc stops');
+        assert.deepEqual(titles(), ['INT. LAB', 'EXT. ROOF', 'INT. KITCHEN - NIGHT'], 'and takes the scene it started away');
+    });
+
+    test('the name field of a new shot is there before the server answers (issue #475)', async () => {
+        // Hold the save until the test lets it through
+        let release;
+        const held = new Promise((resolve) => { release = resolve; });
+        const request = window.apiRequest;
+        window.apiRequest = async (endpoint, options = {}) => {
+            if (options.method === 'PUT') await held;
+            return request(endpoint, options);
+        };
+        const adding = window.addShotToScene(4);
+        await new Promise((resolve) => setImmediate(resolve));
+        const input = doc.querySelector('.scene-group:nth-child(2) .shot-card .inline-rename');
+        assert.ok(input, 'the field is open on the new card');
+        assert.equal(api.cards.length, 4, 'and nothing is saved yet');
+        release();
+        await adding;
+        assert.equal(api.cards.length, 5);
+        assert.equal(doc.querySelector('.shot-card[data-card-id="5"] .inline-rename').value, 'WIDE SHOT', 'the field moved to the saved card');
+    });
+
+    test('Enter on a new shot saves its name and starts the next in the same scene', async () => {
+        await window.addShotToScene(4);
+        const input = doc.querySelector('.inline-rename');
+        input.value = 'DRONE OVER ROOF';
+        input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await settle();
+        const shots = api.cards.filter(c => c.parent_card_id === 4).map(c => c.title);
+        assert.deepEqual(shots, ['DRONE OVER ROOF', 'WIDE SHOT']);
+        const next = doc.querySelector('.inline-rename');
+        assert.equal(next.closest('.shot-card'), doc.querySelectorAll('.scene-group')[1].querySelectorAll('.shot-card')[1]);
+        // One save for the name and the next shot together
+        assert.equal(api.requests.filter(r => r.method === 'PUT').length, 2);
     });
 
     test('a new shot is named on its card; Esc keeps the starting title', async () => {

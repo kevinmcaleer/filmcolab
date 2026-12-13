@@ -94,6 +94,7 @@ Table storyboards {
   last_accessed_at timestamp [default: `now()`, note: 'Updated when storyboard is viewed, used for sorting dashboard']
   archived_at timestamptz [note: 'Set when the owner archives it; archived storyboards are hidden from the project chooser by default but still count towards plan limits']
   folder_id integer [ref: > project_folders.id, note: 'The owner\'s folder on the project chooser; NULL is the root. ON DELETE SET NULL']
+  series_position integer [note: 'Place among the storyboards of its folder: the episode order of a series (#482). NULL until first ordered, and those come last']
   video_format varchar(20) [note: 'tutorial, review, build, explainer, walkthrough, showcase or other; NULL when not set (#196)']
   series varchar(120) [note: 'The series the video belongs to (#196). Follows the name of the series the storyboard is filed in (#480); free text outside a series']
   tags json [note: 'Topic tags, a list of strings (#196)']

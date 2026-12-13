@@ -227,6 +227,39 @@
         </div>
     </section>
 
+    <section class="page-panel gallery-section" id="gallery-switcher" aria-labelledby="gallery-switcher-title">
+        <h2 class="page-section-title" id="gallery-switcher-title">Quick switcher</h2>
+        <div class="switcher-panel">
+            <div class="switcher-field">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="text" class="switcher-input" value="rov" aria-label="Find a project">
+            </div>
+            <div class="switcher-list">
+                <p class="switcher-head">Projects</p>
+                <div class="switcher-row is-chosen">
+                    <span class="switcher-cover scene-colour-4" aria-hidden="true"></span>
+                    <span class="switcher-text"><strong>Rover: motors and encoders</strong><span class="switcher-note">Rover, Edit</span></span>
+                </div>
+                <p class="switcher-head">Series</p>
+                <div class="switcher-row">
+                    <span class="switcher-cover"><span class="series-dot scene-colour-4" aria-hidden="true"></span></span>
+                    <span class="switcher-text"><strong>Rover</strong><span class="switcher-note">3 projects in this series</span></span>
+                </div>
+                <p class="switcher-head">Do</p>
+                <div class="switcher-row">
+                    <span class="switcher-cover"><i class="bi bi-plus-lg" aria-hidden="true"></i></span>
+                    <span class="switcher-text"><strong>New project called “rov”</strong></span>
+                </div>
+            </div>
+            <p class="switcher-keys" aria-hidden="true">
+                <span><kbd>↑</kbd><kbd>↓</kbd> to move</span>
+                <span><kbd>Enter</kbd> to open</span>
+                <span><kbd>Esc</kbd> to close</span>
+                <span class="switcher-keys-end">Opens from any page with <kbd>B</kbd></span>
+            </p>
+        </div>
+    </section>
+
     <section class="page-panel gallery-section" id="gallery-tiles" aria-labelledby="gallery-tiles-title">
         <h2 class="page-section-title" id="gallery-tiles-title">Project tile and plan card</h2>
         <div class="gallery-columns">
@@ -252,6 +285,7 @@
                     <p class="project-tile-meta">Edited 2 hours ago</p>
                 </div>
             </article>
+            <button type="button" class="project-new-episode"><i class="bi bi-plus-lg" aria-hidden="true"></i> New episode</button>
             <form class="project-tile project-tile-new" onsubmit="return false">
                 <div class="project-tile-top"><div class="project-cover" aria-hidden="true"></div></div>
                 <div class="project-tile-body">

@@ -41,3 +41,10 @@ class FolderResponse(BaseModel):
 
 class FolderListResponse(BaseModel):
     folders: List[FolderResponse]
+
+
+class FolderOrder(BaseModel):
+    """The folders of one parent in the order they should show; null is the top level.
+    A folder listed that was elsewhere moves here."""
+    parent_folder_id: Optional[int] = None
+    folder_ids: List[int] = Field(..., min_length=1, max_length=500)

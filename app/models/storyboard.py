@@ -34,6 +34,10 @@ class Storyboard(Base):
     # The owner's folder on the project chooser; NULL means the root
     folder_id = Column(Integer, ForeignKey("project_folders.id", ondelete="SET NULL"), nullable=True, index=True)
 
+    # Where it comes among the projects of its folder: the episode order of a
+    # series (issue #482). NULL until it is first ordered: such projects come last.
+    series_position = Column(Integer, nullable=True)
+
     # The shot drawn as the project's cover on its tile (issue #479). A card id
     # with no constraint: a shot that has gone is treated as no choice.
     cover_card_id = Column(Integer, nullable=True)

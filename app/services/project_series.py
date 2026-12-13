@@ -6,6 +6,7 @@ the Performance page follows where the project is filed.
 """
 from typing import Iterable, Optional, Set
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models import ProjectFolder, Storyboard
@@ -56,8 +57,24 @@ def follow_folders(user_id: int, db: Session, were_in_series: Iterable[int] = ()
 def file_project(project: Storyboard, folder: Optional[ProjectFolder]) -> None:
     """Move a project to a folder, or to the root with None; its Series field follows."""
     was = series_name(project.folder)
+    if (folder.id if folder else None) != project.folder_id:
+        project.series_position = None  # last in the folder it joins, until it is placed
     project.folder = folder
     project.folder_id = folder.id if folder else None
     now = series_name(folder)
     if now or was:
         project.series = now
+
+
+def next_position(folder_id: int, db: Session) -> int:
+    """The place after the last project of a folder: where a new episode goes."""
+    last = db.query(func.max(Storyboard.series_position)).filter(Storyboard.folder_id == folder_id).scalar()
+    count = db.query(func.count(Storyboard.id)).filter(Storyboard.folder_id == folder_id).scalar()
+    return max(count, (last + 1) if last is not None else 0)
+
+
+def order_projects(projects: Iterable[Storyboard], folder: Optional[ProjectFolder]) -> None:
+    """File these projects in the folder, in this order (issue #482)."""
+    for position, project in enumerate(projects):
+        file_project(project, folder)
+        project.series_position = position

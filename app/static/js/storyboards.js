@@ -7,8 +7,8 @@ if (!requireAuth()) {
 
 let storyboards = [];
 let showArchived = false;
-// The chooser's filters; an empty value lets every project through
-const projectFilter = { format: '', series: '', tag: '' };
+// What is typed in Find a project; empty lets every project through (issue #483)
+let projectFind = '';
 
 // Load storyboards on page load
 document.addEventListener('DOMContentLoaded', async () => {
@@ -59,11 +59,10 @@ function showProjects(list) {
     folders = list.folders || [];
     if (typeof selectedFolder === 'number' && !findFolder(selectedFolder)) selectedFolder = ALL_PROJECTS;
     document.getElementById('storyboards-loading').hidden = true;
+    currentPlan = list.plan || null;
     fillSeriesOptions(storyboards);
-    renderProjectFilters();
     renderFolderTree();
     renderStoryboards();
-    currentPlan = list.plan || null;
     if (currentPlan) updatePlanInfo(currentPlan);
 }
 
@@ -149,56 +148,11 @@ function sceneStrip(sb) {
     return strip;
 }
 
-// ---- Covers (issue #479) ----
-// Every tile has a 16:9 cover so projects can be told apart at a glance: the
-// published video's own thumbnail, else a shot of the project drawn with the
-// layered thumbnails (shot_thumbnails.js).
-
-// Kinds of shot that show the subject of the video, not just someone talking
-const COVER_TELLING_KINDS = ['screen_recording', 'top_down', 'broll'];
-
-function isTellingShot(shot) {
-    return Boolean(shot.placeholder_config)
-        || COVER_TELLING_KINDS.includes(shotKind(shot.camera_direction))
-        || thumbnailPropsIn(`${shot.title || ''} ${shot.markdown_content || ''}`).length > 0;
-}
-
-// The shot a cover is drawn from: the one chosen on the project page, else
-// the first that shows something, else the first; null when there are no shots
-function coverShot(sb) {
-    const shots = sb.cover_shots || [];
-    return shots.find(shot => shot.id === sb.cover_card_id) || shots.find(isTellingShot) || shots[0] || null;
-}
-
-// A colour for the cover's tint: its series' colour, so a series reads as a
-// set (issue #480), else one that is the same every time for the project
-function coverColour(sb) {
-    return sb.series_colour || (sb.id % SCENE_COLOURS) + 1;
-}
-
-const STAGE_CHIPS = {
-    develop: 'Develop', script: 'Script', storyboard: 'Storyboard', rehearse: 'Rehearse',
-    shoot: 'Shoot', edit: 'Edit', publish: 'Publish', learn: 'Published',
-};
-
-// Where the video is: "Script", "Shoot 3 of 14", "Published"
-function stageChipText(sb) {
-    const shots = (sb.scene_shots || []).reduce((sum, n) => sum + n, 0);
-    if (sb.stage === 'shoot' && shots) return `Shoot ${sb.shots_filmed || 0} of ${shots}`;
-    if (sb.stage === 'publish' && sb.main_video) return 'Published';
-    return STAGE_CHIPS[sb.stage] || STAGE_CHIPS.script;
-}
-
+// A tile's cover and its stage chip; the picture itself is drawn in project_covers.js
 function coverHTML(sb) {
-    const video = sb.main_video;
-    const shot = coverShot(sb);
-    // With no shots yet the cover is drawn from the project's name
-    const picture = video && video.thumbnail_url
-        ? `<img src="${escapeHtml(video.thumbnail_url)}" alt="" loading="lazy">`
-        : shotThumbnailSvg(shot || { id: sb.id, title: sb.title }, { title: !shot });
     const chip = stageChipText(sb);
     return `
-        <div class="project-cover scene-colour-${coverColour(sb)}" aria-hidden="true">${picture}</div>
+        <div class="project-cover scene-colour-${coverColour(sb)}" aria-hidden="true">${coverPictureHTML(sb)}</div>
         <span class="project-stage${chip === 'Published' ? ' is-done' : ''}">${chip}</span>`;
 }
 
@@ -225,6 +179,8 @@ function projectMenuHTML(sb) {
                 ${item(`togglePin(${sb.id})`, sb.pinned ? 'bi-pin-angle-fill' : 'bi-pin-angle', sb.pinned ? 'Unpin' : 'Pin to Home')}
                 ${item(`editStoryboardModal(${sb.id})`, 'bi-pencil', 'Edit details')}
                 ${item(`openMoveProjectModal(${sb.id})`, 'bi-folder-symlink', 'Move to series or folder')}
+                ${sb.folder_id != null ? item(`moveEpisodeBy(${sb.id}, -1)`, 'bi-arrow-left', 'Move earlier')
+                    + item(`moveEpisodeBy(${sb.id}, 1)`, 'bi-arrow-right', 'Move later') : ''}
                 ${sb.archived_at
                     ? item(`archiveStoryboard(${sb.id}, false)`, 'bi-box-arrow-up', 'Unarchive')
                     : item(`archiveStoryboard(${sb.id}, true)`, 'bi-archive', 'Archive')}
@@ -236,37 +192,33 @@ function projectMenuHTML(sb) {
 
 const ROLE_NAMES = { editor: 'Can edit', viewer: 'Can view' };
 
-// Does the project pass the chooser's format, series and tag filters?
-function matchesProjectFilter(sb) {
-    return (!projectFilter.format || sb.video_format === projectFilter.format)
-        && (!projectFilter.series || sb.series === projectFilter.series)
-        && (!projectFilter.tag || (sb.tags || []).includes(projectFilter.tag));
+// ---- Find as you type (issue #483) ----
+// One field narrows the tiles by name, series, tag or format. Every word
+// typed has to be somewhere in the project. While finding, the tiles are one
+// grid of everything that matches, wherever it is filed.
+
+function findWords() {
+    return projectFind.toLowerCase().split(/\s+/).filter(Boolean);
 }
 
-function setProjectFilter(key, value) {
-    projectFilter[key] = value;
+function findText(sb) {
+    const tags = (sb.tags || []).flatMap(tag => [tag, `#${tag}`]);
+    return [sb.title, sb.series, VIDEO_FORMAT_NAMES[sb.video_format] || sb.video_format, ...tags]
+        .filter(Boolean).join(' ').toLowerCase();
+}
+
+function matchesProjectFind(sb) {
+    const words = findWords();
+    if (!words.length) return true;
+    const text = findText(sb);
+    return words.every(word => text.includes(word));
+}
+
+function setProjectFind(value) {
+    projectFind = value;
+    const field = document.getElementById('project-find');
+    if (field && field.value !== value) field.value = value;
     renderStoryboards();
-}
-
-// Fill one filter's options, keeping its choice while that choice still exists
-function fillFilter(select, key, allLabel, values) {
-    if (!values.some(([value]) => value === projectFilter[key])) projectFilter[key] = '';
-    const option = (value, label) => Object.assign(document.createElement('option'), { value, textContent: label });
-    select.replaceChildren(option('', allLabel), ...values.map(([value, label]) => option(value, label)));
-    select.value = projectFilter[key];
-    select.hidden = values.length === 0;
-}
-
-// Offer only the formats, series and tags the loaded projects use
-function renderProjectFilters() {
-    const distinct = (values) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b));
-    const formats = distinct(storyboards.map(sb => sb.video_format)).map(f => [f, VIDEO_FORMAT_NAMES[f] || f]);
-    const series = distinct(storyboards.map(sb => sb.series)).map(name => [name, name]);
-    const tags = distinct(storyboards.flatMap(sb => sb.tags || [])).map(tag => [tag, tag]);
-    fillFilter(document.getElementById('filter-format'), 'format', 'All formats', formats);
-    fillFilter(document.getElementById('filter-series'), 'series', 'All series', series);
-    fillFilter(document.getElementById('filter-tag'), 'tag', 'All tags', tags);
-    document.getElementById('project-filters').hidden = formats.length + series.length + tags.length === 0;
 }
 
 // The tile's format, series and publish date as small tags, and its topic tags
@@ -388,32 +340,197 @@ function projectSection(section) {
     return el;
 }
 
+// ---- Shelves (issue #482) ----
+// All projects is one shelf per series, season and folder, each in episode
+// order. A tile drags along its shelf to reorder and onto another to move.
+
+const TILE_TOUCH_HOLD_MS = 250; // as shot cards: a swipe scrolls, a press and hold picks up
+let newProjectFolder = null; // the folder whose New episode tile is naming a project
+let shelfSortables = [];
+
+// Placed projects first, in their order; the rest after, as the list had them
+function episodeOrder(projects) {
+    const place = (sb) => sb.series_position ?? Number.MAX_SAFE_INTEGER;
+    return projects.slice().sort((a, b) => place(a) - place(b));
+}
+
+function projectShelves(visible) {
+    if (!folders.length) return null;
+    const shelves = [];
+    const add = (folder, trail) => {
+        const projects = episodeOrder(visible.filter(sb => canManageProject(sb) && sb.folder_id === folder.id));
+        // An empty series still shows, so its first episode can be started there
+        if (projects.length || isSeries(folder)) {
+            shelves.push({ key: `folder-${folder.id}`, folder, title: [...trail, folder.name].join(', '), projects });
+        }
+        childFolders(folder.id).forEach(child => add(child, [...trail, folder.name]));
+    };
+    childFolders(null).forEach(folder => add(folder, []));
+    const loose = visible.filter(sb => canManageProject(sb) && sb.folder_id == null);
+    if (loose.length || (creatingProject && newProjectFolder == null)) {
+        shelves.push({ key: 'loose', folder: null, title: 'Not in a series', projects: loose });
+    }
+    const shared = visible.filter(sb => !canManageProject(sb));
+    if (shared.length) shelves.push({ key: 'shared', shared: true, title: 'Shared with me', projects: shared });
+    // Nothing filed anywhere: one plain grid says it better than one shelf
+    if (shelves.length === 1 && shelves[0].key === 'loose') return null;
+    return shelves;
+}
+
+// "New episode" in a series or season, "New project" in a plain folder
+function newEpisodeTile(folder) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'project-new-episode';
+    button.dataset.newEpisode = folder.id;
+    button.innerHTML = `<i class="bi bi-plus-lg" aria-hidden="true"></i> New ${folderWord(folder) === 'folder' ? 'project' : 'episode'}`;
+    button.addEventListener('click', () => startNewProject(folder.id));
+    return button;
+}
+
+function shelfElement(shelf) {
+    const el = document.createElement('section');
+    el.className = 'project-section project-shelf';
+    el.dataset.section = shelf.key;
+    const title = document.createElement('h3');
+    title.className = 'project-section-title';
+    const published = shelf.projects.filter(sb => stageChipText(sb) === 'Published').length;
+    const count = shelf.projects.length
+        ? `${countOf(shelf.projects.length, 'project')}${published ? `, ${published} published` : ''}` : 'No projects yet';
+    const series = shelf.folder ? seriesOfFolder(shelf.folder.id) : null;
+    const mark = series ? `<span class="series-dot scene-colour-${series.colour || 1}" aria-hidden="true"></span>`
+        : `<i class="bi ${shelf.shared ? 'bi-people' : shelf.folder ? 'bi-folder' : 'bi-collection'}" aria-hidden="true"></i>`;
+    title.innerHTML = `${mark}
+        ${shelf.folder
+            ? `<button type="button" class="btn btn-link project-shelf-name" onclick="selectFolder(${shelf.folder.id})">${escapeHtml(shelf.title)}</button>`
+            : `<span>${shelf.title}</span>`}
+        <span class="project-shelf-count">${count}</span>`;
+    const grid = document.createElement('div');
+    grid.className = 'project-grid';
+    if (!shelf.shared) grid.dataset.shelf = shelf.folder ? shelf.folder.id : '';
+    grid.append(...shelf.projects.map(projectTile));
+    if (shelf.folder && !planIsFull) grid.append(newEpisodeTile(shelf.folder));
+    el.append(title, grid);
+    return el;
+}
+
+// Tiles drag along a shelf and between shelves; on a touch screen after a press and hold
+function makeShelvesSortable() {
+    shelfSortables.forEach(sortable => sortable.destroy());
+    shelfSortables = [];
+    if (typeof Sortable === 'undefined') return;
+    document.querySelectorAll('#storyboards-container[data-shelf], #storyboards-container [data-shelf]').forEach((grid) => {
+        shelfSortables.push(new Sortable(grid, {
+            animation: 150,
+            group: 'projects',
+            draggable: '.storyboard-card[data-project-id]',
+            filter: '.dropdown, .project-pin',
+            preventOnFilter: false,
+            ghostClass: 'project-tile-ghost',
+            chosenClass: 'project-tile-picked',
+            delay: TILE_TOUCH_HOLD_MS,
+            delayOnTouchOnly: true,
+            touchStartThreshold: 5,
+            // The rail's rows take the same drag
+            setData: (dataTransfer, tile) => dataTransfer.setData(PROJECT_DRAG_TYPE, tile.dataset.projectId),
+            onEnd: shelfDropped,
+        }));
+    });
+}
+
+function shelfDropped(event) {
+    // Dropped on a row of the rail: that move is already under way
+    if (Date.now() - railDropAt < 500) return undefined;
+    if (event.to === event.from && event.oldIndex === event.newIndex) return undefined;
+    const ids = [...event.to.querySelectorAll('.storyboard-card[data-project-id]')].map(tile => Number(tile.dataset.projectId));
+    if (event.to.dataset.shelf === '') {
+        // Projects outside a series have no order of their own
+        if (event.to === event.from) return refreshProjects();
+        return moveProject(Number(event.item.dataset.projectId), null);
+    }
+    return orderShelf(Number(event.to.dataset.shelf), ids);
+}
+
+// Show a folder's projects in this order at once, then tell the server. A
+// project from elsewhere is filed in the folder.
+async function orderShelf(folderId, ids) {
+    const before = ids.map(id => ({ ...findStoryboard(id) }));
+    const left = projectsInSeries();
+    ids.forEach((id, position) => Object.assign(findStoryboard(id), { folder_id: folderId, series_position: position }));
+    followFolders(left);
+    refreshProjects();
+    try {
+        await apiRequest('/api/storyboards/order', {
+            method: 'PUT',
+            body: JSON.stringify({ folder_id: folderId, storyboard_ids: ids })
+        });
+    } catch (error) {
+        before.forEach(was => Object.assign(findStoryboard(was.id), {
+            folder_id: was.folder_id ?? null, series_position: was.series_position ?? null, series: was.series ?? null,
+        }));
+        followFolders();
+        refreshProjects();
+        showFlashMessage(`Couldn't move the project. ${error.message}`, 'danger');
+    }
+}
+
+// Move earlier and Move later in a tile's menu: the keyboard's way to reorder
+function moveEpisodeBy(id, step) {
+    const project = findStoryboard(id);
+    if (!project || project.folder_id == null) return undefined;
+    const ids = episodeOrder(ownedProjectsIn(project.folder_id)).map(sb => sb.id);
+    const from = ids.indexOf(id);
+    const to = from + step;
+    if (to < 0 || to >= ids.length) return undefined;
+    ids.splice(to, 0, ...ids.splice(from, 1));
+    return orderShelf(project.folder_id, ids);
+}
+
 // Render the selected folder's projects as tiles
 function renderStoryboards() {
     const container = document.getElementById('storyboards-container');
-    const inFolder = visibleStoryboards();
-    const visible = inFolder.filter(matchesProjectFilter);
-    const none = storyboards.length === 0;
+    const finding = findWords().length > 0;
+    // Finding looks everywhere, or through the archive while that is open
+    const inFolder = finding && selectedFolder !== ARCHIVE ? liveProjects() : visibleStoryboards();
+    const visible = inFolder.filter(matchesProjectFind);
+    // Archived projects still count on the plan, so the archive stays in reach when nothing else is left
+    const none = storyboards.length === 0 && !showArchived && !(currentPlan?.storyboard_count > 0);
     const typing = parkNewProjectTile();
     container.innerHTML = '';
-    document.getElementById('folder-heading').textContent = selectedFolderName();
+    document.getElementById('folder-heading').textContent = finding
+        ? `${visible.length === 0 ? 'No projects' : countOf(visible.length, 'project')} found` : selectedFolderName();
     document.getElementById('storyboards-empty').hidden = !none;
     document.getElementById('chooser-layout').hidden = none;
-    document.getElementById('folder-empty').hidden = none || inFolder.length > 0;
+    const inArchive = selectedFolder === ARCHIVE;
+    document.getElementById('folder-empty').hidden = none || finding || inArchive || inFolder.length > 0;
+    document.getElementById('archive-empty').hidden = none || finding || !inArchive || inFolder.length > 0;
     document.getElementById('folder-empty-word').textContent =
         typeof selectedFolder === 'number' ? folderWord(findFolder(selectedFolder)) : 'folder';
-    document.getElementById('filter-empty').hidden = inFolder.length === 0 || visible.length > 0;
+    document.getElementById('filter-empty').hidden = !finding || visible.length > 0;
     container.hidden = visible.length === 0;
 
-    const sections = selectedFolder === HOME ? homeSections(visible) : null;
-    container.classList.toggle('project-grid', !sections);
-    container.classList.toggle('project-sections', Boolean(sections));
+    const sections = !finding && selectedFolder === HOME ? homeSections(visible) : null;
+    const shelves = !finding && selectedFolder === ALL_PROJECTS ? projectShelves(visible) : null;
+    const inOneFolder = !finding && typeof selectedFolder === 'number' ? findFolder(selectedFolder) : null;
+    container.classList.toggle('project-grid', !sections && !shelves);
+    container.classList.toggle('project-sections', Boolean(sections || shelves));
+    delete container.dataset.shelf;
     if (sections) {
         container.append(...sections.map(projectSection));
+    } else if (shelves) {
+        container.append(...shelves.map(shelfElement));
+        container.hidden = shelves.length === 0;
+    } else if (inOneFolder) {
+        // One series, season or folder: its projects in episode order
+        container.dataset.shelf = inOneFolder.id;
+        container.append(...episodeOrder(visible).map(projectTile));
+        if (!planIsFull) container.append(newEpisodeTile(inOneFolder));
+        container.hidden = false;
     } else {
         container.append(...visible.map(projectTile));
     }
     placeNewProjectTile(typing);
+    makeShelvesSortable();
 }
 
 // ---- New project, made in place (issue #474) ----
@@ -426,11 +543,13 @@ let openingNewProject = false;
 
 const newProjectForm = () => document.getElementById('create-storyboard-form');
 
-function startNewProject() {
+// With a folder, the project is named on that folder's shelf and made in it (issue #482)
+function startNewProject(folderId = null) {
     if (planIsFull) {
         showPlanLimit();
         return;
     }
+    newProjectFolder = folderId;
     creatingProject = true;
     renderStoryboards();
     document.getElementById('storyboard-title').focus();
@@ -440,6 +559,7 @@ function startNewProject() {
 
 function cancelNewProject() {
     creatingProject = false;
+    newProjectFolder = null;
     newProjectForm().reset();
     showTemplateChoice();
     renderStoryboards();
@@ -464,14 +584,21 @@ function placeNewProjectTile(typing) {
     const form = newProjectForm();
     const container = document.getElementById('storyboards-container');
     // On Home the tile leads the Recent row, since a new project is the most recent
-    const grid = container.querySelector('[data-section="recent"] .project-grid')
-        || container.querySelector('.project-section:not([data-section="pinned"]) .project-grid')
-        || container.querySelector('.project-grid') || container;
-    grid.prepend(form);
+    const episode = newProjectFolder == null ? null : container.querySelector(`[data-new-episode="${newProjectFolder}"]`);
+    if (episode) {
+        // A new episode is named where it will go: at the end of its shelf
+        episode.replaceWith(form);
+    } else {
+        const grid = container.querySelector('[data-section="recent"] .project-grid')
+            || container.querySelector('[data-shelf=""]')
+            || container.querySelector('.project-section:not([data-section="pinned"]) .project-grid')
+            || container.querySelector('.project-grid') || container;
+        grid.prepend(form);
+    }
     form.hidden = false;
     container.hidden = false;
     // With the tile showing, nothing is empty
-    ['storyboards-empty', 'folder-empty', 'filter-empty'].forEach(id => { document.getElementById(id).hidden = true; });
+    ['storyboards-empty', 'folder-empty', 'filter-empty', 'archive-empty'].forEach(id => { document.getElementById(id).hidden = true; });
     document.getElementById('chooser-layout').hidden = false;
     if (typing) typing.focus();
 }
@@ -529,7 +656,7 @@ newProjectForm()?.addEventListener('submit', async (e) => {
                 title: name,
                 template: chosenTemplate(form),
                 // Made inside the folder you are looking at
-                folder_id: typeof selectedFolder === 'number' ? selectedFolder : null,
+                folder_id: newProjectFolder ?? (typeof selectedFolder === 'number' ? selectedFolder : null),
             })
         });
         // Straight into the new project's script (#320)
@@ -559,11 +686,76 @@ function isTypingTarget(element) {
     return Boolean(element?.closest?.('input, textarea, select, [contenteditable="true"], [contenteditable=""]'));
 }
 
+// ---- Keys (issue #483) ----
+// "/" finds, the arrow keys move between tiles, Enter opens the one in
+// focus (its name is a link), N starts a project and P pins.
+
+const projectTiles = () => [...document.querySelectorAll('#storyboards-container .storyboard-card')];
+
+function focusTile(tile) {
+    tile?.querySelector('.project-tile-name')?.focus();
+    return Boolean(tile);
+}
+
+// The tile next to this one: along the row, or the nearest in the row above or below
+function tileInDirection(current, key) {
+    const tiles = projectTiles();
+    const at = tiles.indexOf(current);
+    if (key === 'ArrowRight') return tiles[at + 1] || null;
+    if (key === 'ArrowLeft') return tiles[at - 1] || null;
+    const box = current.getBoundingClientRect();
+    const down = key === 'ArrowDown';
+    const beyond = tiles.map(tile => [tile, tile.getBoundingClientRect()])
+        .filter(([, b]) => (down ? b.top > box.top + 1 : b.top < box.top - 1));
+    if (!beyond.length) return null;
+    const row = (down ? Math.min : Math.max)(...beyond.map(([, b]) => b.top));
+    const centre = (b) => b.left + b.width / 2;
+    return beyond.filter(([, b]) => Math.abs(b.top - row) <= 1)
+        .sort(([, a], [, b]) => Math.abs(centre(a) - centre(box)) - Math.abs(centre(b) - centre(box)))[0][0];
+}
+
 document.addEventListener('keydown', (event) => {
-    if (event.key.toLowerCase() !== 'n' || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (isTypingTarget(event.target) || document.querySelector('.modal.show')) return;
-    event.preventDefault();
-    startNewProject();
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (isTypingTarget(event.target) || document.querySelector('.modal.show, .dropdown-menu.show')) return;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    const tile = document.activeElement?.closest?.('.storyboard-card') || null;
+    if (key === 'n') {
+        event.preventDefault();
+        startNewProject();
+    } else if (key === '/') {
+        event.preventDefault();
+        document.getElementById('project-find')?.focus();
+    } else if (key === 'p') {
+        const target = tile || document.querySelector('#storyboards-container .storyboard-card:hover');
+        if (!target) return;
+        event.preventDefault();
+        const id = Number(target.dataset.storyboardId);
+        togglePin(id);
+        if (tile) focusTile(document.querySelector(`.storyboard-card[data-storyboard-id="${id}"]`));
+    } else if (key.startsWith('Arrow') && !event.target.closest?.('.folder-panel')) {
+        const next = tile ? tileInDirection(tile, key) : (key === 'ArrowDown' || key === 'ArrowRight') && projectTiles()[0];
+        if (next) {
+            event.preventDefault();
+            focusTile(next);
+        }
+    }
+});
+
+// In the field: typing narrows at once, the down arrow goes to the tiles,
+// Enter opens the first match and Esc clears
+const findField = document.getElementById('project-find');
+findField?.addEventListener('input', () => setProjectFind(findField.value));
+findField?.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown') {
+        if (focusTile(projectTiles()[0])) event.preventDefault();
+    } else if (event.key === 'Enter') {
+        const first = projectTiles()[0]?.querySelector('.project-tile-name');
+        if (first && findWords().length) window.location.href = first.getAttribute('href');
+    } else if (event.key === 'Escape') {
+        event.preventDefault();
+        setProjectFind('');
+        findField.blur();
+    }
 });
 
 function findStoryboard(id) {
@@ -585,7 +777,6 @@ function editStoryboardModal(id) {
 // The page after a change made here: tiles, folders, filters and the kept list
 function refreshProjects() {
     fillSeriesOptions(storyboards);
-    renderProjectFilters();
     renderFolderTree();
     renderStoryboards();
     saveProjectsCache({ storyboards: storyboards.filter(sb => !sb.archived_at), folders, plan: currentPlan });
@@ -639,14 +830,9 @@ async function archiveStoryboard(id, archived) {
     const project = findStoryboard(id);
     if (!project) return;
     const before = project.archived_at || null;
-    let taken = null;
+    // An archived project leaves every row but Archive, and comes back the same way
     const show = (value) => {
         project.archived_at = value;
-        if (value && !showArchived) taken = takeOutProject(id);
-        if (!value && taken) {
-            taken.putBack();
-            taken = null;
-        }
         refreshProjects();
     };
     const tell = (value) => apiRequest(`/api/storyboards/${id}/${value ? 'archive' : 'unarchive'}`, { method: 'POST' });
@@ -673,9 +859,11 @@ async function archiveStoryboard(id, archived) {
     await saving;
 }
 
-// The Show archived switch also lists archived projects, dimmed
-async function toggleShowArchived(checked) {
-    showArchived = checked;
+// Open the Archive row, fetching the archived projects the first time
+async function openArchive() {
+    selectedFolder = ARCHIVE;
+    saveFolderPrefs();
+    showArchived = true;
     await loadStoryboards();
 }
 
