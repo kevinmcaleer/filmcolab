@@ -230,5 +230,9 @@
 - [x] #449 Show slide cues in the teleprompter, shoot list and Final Cut companion
 - [ ] #450 Read and write a project's slides over MCP
 
+## Epic #56: Card order and positions
+- [x] #59 Card positions are scene-scoped on every write (delete, reorder, insert, move, update)
+- [ ] #59 item 6: card limit counts against the owner's plan, not the editor's (left for the collaborator work)
+
 ## Epic #510: Loose ends from 2025
 - [x] #27 Notes tab kept in the script as `// Notes` lines
