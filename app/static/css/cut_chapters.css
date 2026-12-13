@@ -17,6 +17,32 @@
     background: var(--fc-color-bar);
 }
 
+.cut-chapters-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--fc-space-4);
+}
+
+/* Mark chapters as you watch (issue #435) */
+.cut-chapters-marking {
+    padding: var(--fc-space-5) var(--fc-space-6);
+    border-radius: var(--fc-radius-sm);
+    background: var(--fc-color-accent-soft);
+}
+
+.cut-chapters-next {
+    margin: 0 0 var(--fc-space-4);
+    font-size: var(--fc-type-ui-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.cut-chapters-marking-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-3);
+}
+
 .cut-chapters-title {
     margin: 0;
     font-size: var(--fc-type-panel-title-size);

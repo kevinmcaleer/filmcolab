@@ -10,9 +10,9 @@ const READY = {
 
 async function loadCutsPage({ cuts = [], role = 'owner' } = {}) {
     const window = await loadPage({
-        template: 'cuts.html',
+        template: 'edit.html',
         context: { storyboard_id: 3 },
-        url: 'http://localhost/storyboards/3/cuts',
+        url: 'http://localhost/storyboards/3/edit',
         scripts: ['app.js', 'dialogs.js', 'cuts.js'],
         setup: (w) => w.localStorage.setItem('auth_token', 'test-token'),
     });

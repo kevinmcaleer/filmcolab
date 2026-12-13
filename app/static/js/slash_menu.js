@@ -117,6 +117,15 @@ const SLASH_COMMANDS = [
         insert: () => ({ before: '// Prop: ', placeholder: 'Crowbar' }),
     },
     {
+        id: 'slide-cue',
+        label: 'Slide cue',
+        keywords: ['//', 'slide', 'keynote', 'deck', 'presentation'],
+        group: 'notes',
+        icon: 'easel',
+        block: true,
+        insert: () => ({ before: '// Slide: ', placeholder: 'Slide title' }),
+    },
+    {
         id: 'duration',
         label: 'Duration',
         keywords: ['time', 'seconds', 'length'],
@@ -188,6 +197,7 @@ const YOUTUBE_SLASH_COMMANDS = [
         block: true,
         insert: () => ({ before: '// Part: ', placeholder: 'Raspberry Pi Pico W - https://' }),
     },
+    { ...slashCommandById('slide-cue'), group: 'cues' },
     slashCommandById('prop'),
     slashCommandById('note'),
     slashCommandById('shot-title'),

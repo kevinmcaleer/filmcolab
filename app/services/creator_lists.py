@@ -6,8 +6,9 @@ Four lists sit beside the crew's shot list, call sheet, props and locations:
 - B-roll to capture: `! B-ROLL` shots and `// B-roll:` cues, each with the
   line it covers.
 - Screen recordings to make: `! SCREEN RECORDING` shots.
-- Graphics and on-screen text: `// On screen:` cues and shots whose camera
-  direction names a graphic, title card or lower third.
+- Graphics and on-screen text: `// On screen:` and `// Slide:` cues (a slide
+  is named "Slide: ..."), and shots whose camera direction names a graphic,
+  title card or lower third.
 - Parts and links: `// Part:` and `// Link:` lines and markdown links such as
   `[Raspberry Pi Pico](https://...)`, ready to paste into a video description.
 
@@ -20,7 +21,7 @@ from dataclasses import asdict, dataclass
 from html import escape
 from typing import Dict, List
 
-from app.services.script_parser import CUE_COMMENT, parse_editor_cards, without_comments
+from app.services.script_parser import CUE_COMMENT, cue_kind, parse_editor_cards, without_comments
 from app.services.shot_kinds import shot_kind
 
 CREATOR_LISTS = {
@@ -121,11 +122,15 @@ def creator_lists(markdown: str) -> Dict[str, List[CreatorItem]]:
         if line.startswith("//"):
             cue = CUE_COMMENT.match(line)
             if cue and cue.group(2).strip():
-                target = "broll" if cue.group(1).lower().startswith("b") else "graphics"
+                kind = cue_kind(cue.group(1))
+                target = "broll" if kind == "broll" else "graphics"
+                name = cue.group(2).strip()
+                if kind == "slide":
+                    name = f"Slide: {name}"
                 covers = last_spoken
                 if not covers and 0 <= shot_index < len(shots):
                     covers = _first_spoken_line(shots[shot_index].content)
-                lists[target].append(CreatorItem(name=cue.group(2).strip(), detail=covers, section=section, shot=where()))
+                lists[target].append(CreatorItem(name=name, detail=covers, section=section, shot=where()))
                 continue
             link = LINK_COMMENT.match(line)
             if link and link.group(2).strip():

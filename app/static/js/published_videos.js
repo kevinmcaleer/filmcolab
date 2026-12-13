@@ -48,9 +48,33 @@ async function openVideosModal({ stats = false } = {}) {
     document.getElementById('video-link-error').textContent = '';
     renderVideoList();
     bootstrap.Modal.getOrCreateInstance(document.getElementById('videosModal')).show();
-    await loadProjectVideos();
+    await Promise.all([loadProjectVideos(), showFinalCut()]);
     const main = projectVideos.find(video => video.is_main) || projectVideos[0];
     if (stats && main && !openVideoStats.has(main.id) && typeof toggleVideoStats === 'function') toggleVideoStats(main.id);
+}
+
+// The final cut against the plan (#438) needs final_cut.js and its CSS, which
+// the project page fetches only when this dialog first opens (speed budget)
+function loadFinalCutModule() {
+    if (typeof loadFinalCut === 'function') return Promise.resolve();
+    const own = document.querySelector('script[src*="published_videos.js"]');
+    const version = own ? new URL(own.src, window.location.href).search : '';
+    const style = document.createElement('link');
+    style.rel = 'stylesheet';
+    style.href = `/static/css/final_cut.css${version}`;
+    document.head.appendChild(style);
+    return new Promise((resolve) => {
+        const script = document.createElement('script');
+        script.src = `/static/js/final_cut.js${version}`;
+        script.onload = resolve;
+        script.onerror = resolve;
+        document.body.appendChild(script);
+    });
+}
+
+async function showFinalCut() {
+    await loadFinalCutModule();
+    if (typeof loadFinalCut === 'function') await loadFinalCut(storyboardId);
 }
 
 // "Published Dec 8, 2026 · 12m 5s", from what is known

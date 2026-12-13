@@ -26,6 +26,7 @@ PAGE_URLS = [
     "/workflow",
     "/storyboards/56/shoot",
     "/storyboards/56/workflow",
+    "/storyboards/56/edit",
 ]
 
 
@@ -34,6 +35,20 @@ def test_page_renders(url):
     response = client.get(url)
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
+
+
+def test_old_cuts_address_opens_the_edit_stage():
+    """Cuts moved onto the Edit stage page (issue #432); old links still work"""
+    response = client.get("/storyboards/56/cuts", follow_redirects=False)
+    assert response.status_code == 301
+    assert response.headers["location"] == "/storyboards/56/edit"
+
+
+def test_edit_page_is_the_edit_stage():
+    response = client.get("/storyboards/56/edit")
+    assert 'data-page="edit"' in response.text
+    assert 'id="edit-export-button"' in response.text
+    assert 'id="cut-upload-button"' in response.text
 
 
 def test_invite_page_escapes_the_token():
