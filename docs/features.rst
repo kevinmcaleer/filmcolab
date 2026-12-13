@@ -1038,6 +1038,10 @@ file. The first Keynote download ticks the **Make the slides** step.
 
 Pictures come only from the project:
 
+.. image:: _static/slides/shot-picture.png
+   :alt: The Shot picture menu listing a shot with its picture
+   :width: 640
+
 - **Shot picture** on the Slides page lists the shots that have a picture of
   their own and puts one on the slide at the cursor, as
   ``![Arm close up](shot:12)``. The preview shows it.
