@@ -371,6 +371,22 @@ computer, a tablet and a phone:
 - The PDF tab renders the script again each time it is opened, so it always
   shows the script as it stands; **Render** refreshes it while the tab is open
 
+**Notes** is for talking points and things to remember, typed from wherever
+you are in the script. They are kept in the script itself, at the top, as
+``//`` lines under a ``// Notes`` line::
+
+    // Notes
+    // - Mention the servo kit
+    // - Sponsor read before the build
+
+Typing in the tab changes those lines without moving your place in the
+script, and typing them in the script shows in the tab. Like every ``//``
+line they take no time, make no shot and stay off the teleprompter and the
+script PDF. Move the block anywhere in the script and the tab still finds it.
+Notes kept on a project before this move into the script the first time an
+editor opens the tab. The edit companion in Final Cut Pro lists them as
+project notes.
+
 Markdown Script Editor
 ----------------------
 
@@ -583,6 +599,9 @@ beside Final Cut Pro or an iPad on the desk.
   playhead has the same statuses as buttons (pressing the lit one puts it
   back to planned) and a note box that saves a comment at the playhead.
   A shot that needs a pickup still counts as to film; a cut shot doesn't.
+  Under the shot at the playhead, **Next** shows the next shot, how long
+  until it starts, its camera direction and its ``// B-roll:`` and
+  ``// On screen:`` cues; click it to jump there.
   **Comments** lists comments made at the playhead in time order, then
   those quoting the current shot's script, then the rest. Owners and editors
   type a comment and it is saved at the playhead: the shot, the time into
