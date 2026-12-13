@@ -346,7 +346,15 @@ Each card becomes a separate clip in the timeline with:
 - **Caption track**: Native FCP captions containing dialogue/action from markdown content (toggleable in FCP)
 - **Header overlay**: Yellow text at top showing card number, type, title, and camera direction
 - **Markers**: Each clip boundary is marked for easy navigation
-- **Duration**: Clip length matches the card's duration setting
+- **Duration**: Clip length matches the card's duration setting (5s when it has none)
+
+Scenes and shots come in story order (`ordered_cards`, #58). Note cards are left
+off the timeline, the timeline offsets and the drag clips; a scene's note cards
+are added to its clip note as `Note card: title: text` (#141). The `library`
+element has no `location`, so Final Cut imports into the library you pick
+rather than a path on one Mac. `tests/test_fcpxml_generator.py` checks order,
+timing and structure (gap children in DTD order, resource references, no
+control characters); Apple's DTD isn't shipped, so it isn't validated against.
 
 ### API Endpoint
 `GET /api/export/storyboards/{id}/fcpxml` - Download FCPXML file
@@ -573,6 +581,15 @@ When loading a storyboard for the first time after the hierarchy feature is enab
 3. Shots following scenes are automatically assigned as children
 4. Orphan shots (shots without a scene) get an "Untitled Scene" created for them
 
+## Story order (issue #58)
+`Card.position` counts scenes among scenes and shots within their scene, so it
+can't order a whole storyboard. `app/services/card_order.py::ordered_cards`
+runs the lazy migration, then returns each scene followed by its shots and
+notes in position order; cards without a scene go last. The FCPXML export,
+its timeline offsets (`export_starts`), the JSON export, the shot list, call
+sheet, props and locations lists and `GET /api/storyboards/{id}/cards` all use
+it. The script PDF already reads the hierarchy through `get_hierarchical_cards`.
+
 ## API Endpoints
 
 ### Get Hierarchical Cards
@@ -617,6 +634,37 @@ When loading a storyboard for the first time after the hierarchy feature is enab
   "scene_order": [3, 1, 2]
 }
 ```
+
+## Card Positions (Issue #59)
+A card's `position` is **scene-scoped**, never a count across the whole storyboard:
+- Scenes are numbered 1..N among the storyboard's scenes.
+- A scene's shots and notes are numbered 1..N among the cards with that
+  `parent_card_id` (a note under a shot is numbered among that shot's notes;
+  top-level notes and orphan shots form one group with no parent).
+
+Every write keeps every group 1..N with no gaps or ties. The helpers in
+`app/services/scene_migration.py` do it: `place_among_siblings` puts a card at
+a position in its group (the end when none is given or it is past the end) and
+renumbers the group; `renumber_siblings` closes the gap in a group a card left.
+- `POST /cards` with `position` shifts the card's own group only.
+- `POST /cards/insert` puts the new card just after `insert_after_card_id` in
+  its group. A shot or note with no `parent_card_id` takes the scene of the card
+  it follows (inserted after a scene, it goes first in that scene); a scene
+  inserted after a shot goes after that shot's scene. The parent is checked with
+  the same rules as create.
+- `PUT /cards/{id}/reorder` takes a position within the card's group and
+  refuses one outside 1..N for that group.
+- `POST /cards/{id}/move` makes room in the target scene and closes the gap in
+  the old one; a position past the end puts the shot last, below 1 is refused.
+- `PUT /cards/{id}` with a new `parent_card_id` or `card_type` checks the
+  parent with the create rules (a shot's parent must be a scene in the same
+  storyboard), refuses a card inside itself or its own children, and refuses
+  turning a scene with shots into anything else (its shots would be left with no
+  scene). Turning a card into a scene clears its parent. The card goes last in
+  its new group and its old group is renumbered.
+- `DELETE /cards/{id}` renumbers only the deleted card's group.
+- `PUT /scenes/reorder` numbers the listed scenes first; any scene left out of
+  the list keeps its order after them.
 
 ## Card Creation Rules
 - When creating a **scene**: `parent_card_id` must be null
@@ -1085,6 +1133,21 @@ The teleprompter extracts dialogue from markdown using these patterns:
   dialogue block). Parentheticals and comments stay inside the block.
 - The edit goes through `execCommand('insertText')` so Ctrl+Z restores the
   typed `/query`, with a `setRangeText` fallback.
+
+## Shot type list on a shot
+- Resting the pointer on a shot for 500 ms (`SHOT_TYPE_MENU_DELAY`) opens a
+  list of the shot kinds (`SHOT_KIND_LABELS`) beside it; a quicker pass shows
+  nothing. It opens on a `!` line in the script (the drawn `.hl-shot` under
+  the pointer, matched to the nth `!` line), on `.outline-shot`,
+  `.filmstrip-shot` and `.shot-card`, on a selection inside one `!` line, and
+  on keyboard focus (`:focus-visible`) in the outline and filmstrip.
+- `static/js/shot_type_menu.js`. Picking a kind rewrites only that `!` line to
+  `SHOT_KIND_DIRECTIONS[kind]` (each reads back as its kind through `shotKind`),
+  keeping the indent, then fires `input` so it saves and Undo takes it back.
+  A shot named by a `## Title` above its marker is found from its parsed card.
+- The list stays open while the pointer crosses to it (250 ms grace), and
+  closes on leaving both, a key in the script, a scroll, a press elsewhere or
+  Escape. Viewers get no list.
 
 ## `@` Character Autosuggest in the Script Editor
 - `attachSlashMenu` also opens on `@` (same placement rule as `/`, so email
@@ -3093,3 +3156,72 @@ Ideas that are not projects yet, in place of the vault's `Ideas/` notes.
 - **API** (`app/api/schedule.py`): `GET /api/calendar?start&end`,
   `GET/PUT/DELETE /api/schedule-template`,
   `GET/PUT /api/storyboards/{id}/schedule`, `GET /api/calendar/feed`.
+## Shot length from the words (issue #16, epic #510)
+
+- A shot's length is `calculateDuration(content)` (`calculate_duration` on the
+  server): its spoken words at the owner's reading speed (`script_stats.js`,
+  `setReadingSpeed`) plus 2s, between 3s and 300s. Nothing new is stored: the
+  server already times shots this way when the script saves.
+- A `// Duration: 12s` line in the shot overrides it. `parseMarkdownToScenes`
+  marks such a shot `durationSet`, and `scenesFromScript` passes it on as
+  `duration_set`. The card footer shows a set length with a pin
+  (`.shot-duration-set`, title "Length set by hand").
+- Edit shot's Length field holds only a length set by hand: blank otherwise,
+  with the worked-out seconds as its placeholder and `cardLengthHint` under it
+  ("Worked out from 24 words: 12s."), redrawn as the text changes. Blank on
+  save drops the `// Duration:` line (`rewriteBlock`), so a shot whose words
+  change no longer keeps its old length by accident.
+
+## Notes in the script (issue #27, epic #510)
+
+- The sheet's Notes tab edits the script's notes block: a `// Notes` line and
+  the `//` lines under it, up to the first line that is not a comment. A bare
+  `//` is a blank line in the tab. `js/script_props.js`: `scriptNotes(md)`
+  reads it, `withScriptNotes(md, notes)` rewrites it where it is, or adds it
+  at the end of the comments at the top of the script with a blank line on
+  each side (so it never joins `// Locations:`), and empty notes remove it.
+- `storyboard_detail.js`: `loadNotes` fills the tab from the editor (not while
+  you type in it, and not before `savedScript` has loaded: the tab is disabled
+  until then). `setScriptNotes` changes only the lines that differ with
+  `setRangeText(..., 'preserve')`, so the editor's caret and scroll stay put,
+  then fires `input` so the draft, highlight, storyboard and save follow as
+  for typing. Typing in the script, and a script from the server, refresh it.
+- The parsers already skip `//` lines, so notes make no card or time, and the
+  teleprompter skips them. `// Notes` has no colon, so the PDF's front matter
+  stops there and the notes never reach its title page.
+- `storyboards.notes` (the old Notes tab) is no longer written. The first time
+  an editor opens the tab, any text there moves into the script's notes and
+  the column is cleared with `PUT /api/storyboards/{id}` `{"notes": ""}`.
+- `GET /api/storyboards/{id}` returns `script_notes` (`app/services/
+  script_notes.py`); the edit companion lists it as project notes, or the old
+  `notes` while a project has none in its script.
+
+## Import Fountain and Final Draft scripts (issue #366, epic #368)
+
+- "Import a script" in the project's "..." menu (editors only) opens a file
+  picker for `.fountain`, `.spmd`, `.txt` and `.fdx`. The reader,
+  `js/script_import.js`, is fetched on first use (`importScript` in
+  `storyboard_detail.js`), so the project page's speed budget is unchanged.
+- Everything happens in the browser. `readFountain(text)` and `readFdx(xml)`
+  both return `{ title, parts }`, parts being `{ type, text }` with the types
+  scene, shot, action, character, parenthetical, dialogue, transition and
+  note. `partsToScript` writes md2script: `### HEADING`, `! SHOT`, `@NAME`,
+  `(parenthetical)`, `>> CUT TO:`, `// note`, and `// Title:` at the top.
+- Fountain: title page keys at the top (only Title is kept), boneyard
+  removed, `[[notes]]` alone on a line and `= synopsis` and `# section` lines
+  become comments, forced lines (`.`, `@`, `!`, `>`, `~`) are read, scene
+  numbers and the dual dialogue `^` are dropped. A line of capitals that opens
+  with a shot word (CLOSE ON, WIDE, POV, INSERT...) becomes a `!` shot.
+- Final Draft: each `Paragraph` under `FinalDraft/Content` by its `Type`
+  (Scene Heading, Action, General, Character, Parenthetical, Dialogue,
+  Transition, Shot); the first line of `TitlePage` is the title. A file is
+  taken as Final Draft by its name or by its first tag.
+- A scene whose first lines are not a shot gets `! SHOT`, as the editor would
+  add on saving. The counts in the question ("Found 2 scenes, 3 shots and 3
+  characters") come from the same pass.
+- Nothing is replaced before the question is answered. The swap is one edit
+  (`replaceScriptText`), so Undo puts the old script back, and the save that
+  follows sends `keep_version: true` on `PUT /api/script/storyboards/{id}/
+  markdown` so the old script is kept in History even when the last version
+  is minutes old.
+- PDF import is not part of this.

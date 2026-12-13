@@ -27,6 +27,7 @@ from app.services.project_series import file_project, next_position, order_proje
 from config.settings import settings
 
 from app.services.script_store import with_script_title
+from app.services.script_notes import script_notes
 from app.services.shot_status import nothing_to_film
 from app.services.project_user_states import add_user_states, last_opened, mark_opened, set_pinned
 from app.services.project_covers import cover_candidates, cover_shots_for, shots_in_script_order
@@ -490,6 +491,7 @@ async def get_storyboard(
     response.shared = db.query(StoryboardCollaborator.id).filter(
         StoryboardCollaborator.storyboard_id == storyboard.id
     ).first() is not None
+    response.script_notes = script_notes(storyboard.script_markdown)
     return response
 
 
