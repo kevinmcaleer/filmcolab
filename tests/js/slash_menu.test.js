@@ -297,3 +297,36 @@ describe('slash menu in the script editor', () => {
         assert.equal(field.dataset.slashMenu, 'on');
     });
 });
+
+describe('saving while the "/" menu is open', () => {
+    let window;
+    let api;
+    let editor;
+    beforeEach(async () => {
+        ({ window, api } = await loadStoryboardPage());
+        window.eval("storyboard = { id: 7, title: 'Test' }");
+        window.initializeMarkdownEditor();
+        editor = window.document.getElementById('markdown-editor');
+        editor.focus();
+    });
+
+    const wait = (ms) => new Promise(resolve => window.setTimeout(resolve, ms));
+    const saves = () => api.requests.filter(r => r.method === 'PUT' && r.endpoint.endsWith('/markdown'));
+
+    test('waits for the menu to close, so no "! SHOT" line appears above the "/"', async () => {
+        editor.value = '### Intro\n\n';
+        editor.setSelectionRange(editor.value.length, editor.value.length);
+        editor.setRangeText('/', editor.selectionStart, editor.selectionEnd, 'end');
+        editor.dispatchEvent(new window.InputEvent('input', { bubbles: true, inputType: 'insertText', data: '/' }));
+        assert.equal(window.document.querySelector('.slash-menu').hidden, false);
+
+        await wait(1300);
+        assert.equal(editor.value, '### Intro\n\n/');
+        assert.equal(saves().length, 0);
+
+        // Escape leaves the "/" as text, which is then saved
+        editor.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await wait(1300);
+        assert.equal(saves().length, 1);
+    });
+});

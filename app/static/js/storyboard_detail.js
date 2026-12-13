@@ -1823,12 +1823,25 @@ function scriptSlashCommands() {
     return [...slashCommandsForStyle(writingStyle()), ...names.map(characterSlashCommand)];
 }
 
+// The "/" and "@" menus, by the id of the textarea they belong to
+const slashMenus = {};
+
+// True while the script editor's "/" or "@" menu is showing
+function isScriptSlashMenuOpen() {
+    const menu = slashMenus['markdown-editor'];
+    return Boolean(menu && menu.isOpen());
+}
+
 // Add the "/" menu and "@" character list to the script editor and the card editor's script field
 function initializeSlashMenus() {
     for (const id of ['markdown-editor', 'card-content']) {
         const textarea = document.getElementById(id);
         if (textarea && !textarea.dataset.slashMenu) {
-            attachSlashMenu(textarea, {
+            slashMenus[id] = attachSlashMenu(textarea, {
+                // Picking a command fires `input`, which saves; Escape or leaving the editor does not
+                onClose: () => {
+                    if (id === 'markdown-editor' && scriptSaveWaitsForMenu) scheduleScriptSave();
+                },
                 getCommands: scriptSlashCommands,
                 getCharacters: () => scriptCharacterNames(textarea.value),
             });
@@ -1942,15 +1955,27 @@ function scheduleScriptRender() {
 }
 
 // Saves the script a second after typing stops
+const SCRIPT_SAVE_DELAY = 1000;
 let scriptSaveTimer = null;
+// A save held back while the "/" menu was open, sent once it closes
+let scriptSaveWaitsForMenu = false;
 function scheduleScriptSave() {
     const editor = document.getElementById('markdown-editor');
+    scriptSaveWaitsForMenu = false;
     isEditingMarkdown = true;
     lastMarkdownEditTime = Date.now();
     if (scriptSaveState !== 'offline') setScriptSaveState('saving');
     scriptSaveRetriesLeft = SCRIPT_SAVE_RETRIES;
     clearTimeout(scriptSaveTimer);
     scriptSaveTimer = setTimeout(async () => {
+        // While the "/" menu is open, the half-typed command is not script
+        // text yet: saving now would put a `! SHOT` line above it
+        // (the menu's onClose starts the wait again)
+        if (isScriptSlashMenuOpen()) {
+            scriptSaveTimer = null;
+            scriptSaveWaitsForMenu = true;
+            return;
+        }
         scriptSaveTimer = null;
         await saveScriptNow(editor);
         // Keep editing flag true for a while to prevent regeneration from server updates
@@ -1960,7 +1985,7 @@ function scheduleScriptSave() {
                 isEditingMarkdown = false;
             }
         }, 3000);
-    }, 1000);
+    }, SCRIPT_SAVE_DELAY);
 }
 
 async function saveScriptNow(editor = document.getElementById('markdown-editor')) {
@@ -1975,7 +2000,8 @@ async function saveScriptNow(editor = document.getElementById('markdown-editor')
 // Sends typing that is waiting for its save now, so a card change made next
 // starts from the script as it is on screen
 async function flushScriptSave() {
-    if (scriptSaveTimer === null) return;
+    if (scriptSaveTimer === null && !scriptSaveWaitsForMenu) return;
+    scriptSaveWaitsForMenu = false;
     clearTimeout(scriptSaveTimer);
     scriptSaveTimer = null;
     await saveScriptNow();
