@@ -2428,3 +2428,29 @@ Agreed with Kev from mockups on 2026-12-13 ("Build it as shown").
 - Added to the mockup: Side for props, an icon in the swatch of text and
   badge rows, a camera-move badge.
 - Not built: your own picture as the top layer. It waits for #329.
+
+## Installable app (PWA)
+
+Kev asked on 2026-12-13 for FilmColab to be installable as an app. It is a
+Progressive Web App rather than a native wrapper: one codebase, updates land
+with each deploy, and the phone teleprompter and Final Cut panel already
+cover the device-specific needs.
+
+- `app/static/manifest.webmanifest`, served at `/manifest.webmanifest`:
+  standalone, `start_url` `/storyboards` (the project list; signed-out users
+  are sent to Log in by `app.js`), scope `/`, purple theme colour, a
+  "New project" shortcut.
+- Icons from `logo.svg`: `icon-192.png`, `icon-512.png`, and
+  `icon-maskable-512.png` with the mark at 85% on a full-bleed purple square
+  so Android's masks don't crop it. `apple-touch-icon.png` stays for iOS.
+- `partials/favicon.html` (on every page, teleprompter and companion too)
+  links the manifest, adds the iOS home screen title, and loads `pwa.js`.
+- `pwa.js` registers `/sw.js?v=<app_version>` and turns the browser's
+  `beforeinstallprompt` into **Install app** in the account menu.
+- `sw.js` handles GET only: navigations go to the network with `/offline` as
+  the fallback; versioned `/static/` files and version-pinned jsDelivr files
+  are cache-first. Nothing under `/api`, no uploads or video, and websockets
+  can't be intercepted by a service worker at all. The cache is named after
+  the version, and older caches are deleted when a new worker activates.
+- `/sw.js` is sent with `Cache-Control: no-cache` so a deploy is picked up on
+  the next visit.
