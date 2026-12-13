@@ -51,6 +51,8 @@ function saveProjectsCache(list) {
     }
 }
 
+let currentPlan = null; // the plan as last sent, kept in step with deletes made here
+
 // Draw the page from a list: { storyboards, folders, plan }
 function showProjects(list) {
     storyboards = list.storyboards || [];
@@ -61,7 +63,8 @@ function showProjects(list) {
     renderProjectFilters();
     renderFolderTree();
     renderStoryboards();
-    if (list.plan) updatePlanInfo(list.plan);
+    currentPlan = list.plan || null;
+    if (currentPlan) updatePlanInfo(currentPlan);
 }
 
 const listText = (list) => JSON.stringify([list.storyboards, list.folders, list.plan]);
@@ -72,6 +75,8 @@ const listText = (list) => JSON.stringify([list.storyboards, list.folders, list.
 let projectsLoaded = false;
 async function loadStoryboards() {
     const loadingEl = document.getElementById('storyboards-loading');
+    // A delete still waiting behind its Undo toast is carried out first, so the list is true
+    if (typeof finishPendingUndoToasts === 'function') await finishPendingUndoToasts();
     const kept = !projectsLoaded && !showArchived ? readProjectsCache() : null;
     projectsLoaded = true;
     if (kept) showProjects(kept);
@@ -170,7 +175,7 @@ function projectMenuHTML(sb) {
                     ? item(`archiveStoryboard(${sb.id}, false)`, 'bi-box-arrow-up', 'Unarchive')
                     : item(`archiveStoryboard(${sb.id}, true)`, 'bi-archive', 'Archive')}
                 <li><hr class="dropdown-divider"></li>
-                ${item(`deleteStoryboardConfirm(${sb.id})`, 'bi-trash', 'Delete', ' text-danger')}
+                ${item(`deleteProjectFromTile(${sb.id})`, 'bi-trash', 'Delete', ' text-danger')}
             </ul>
         </div>`;
 }
@@ -434,26 +439,103 @@ function findStoryboard(id) {
 function editStoryboardModal(id) {
     openEditProjectModal(findStoryboard(id), (updated) => {
         Object.assign(findStoryboard(id), updated);
-        fillSeriesOptions(storyboards);
-        renderProjectFilters();
-        renderFolderTree();
-        renderStoryboards();
+        refreshProjects();
     });
 }
 
-// Delete a project after confirming in a modal (or archive it instead), then reload the list
-function deleteStoryboardConfirm(id) {
-    openDeleteProjectModal(findStoryboard(id), loadStoryboards, loadStoryboards);
+// ---- Tile actions happen at once (issue #473) ----
+// Delete, archive and move change the page first and tell the server behind
+// it, with Undo in place of a dialog. Nothing reloads the whole list.
+
+// The page after a change made here: tiles, folders, filters and the kept list
+function refreshProjects() {
+    fillSeriesOptions(storyboards);
+    renderProjectFilters();
+    renderFolderTree();
+    renderStoryboards();
+    saveProjectsCache({ storyboards: storyboards.filter(sb => !sb.archived_at), folders, plan: currentPlan });
 }
 
-// Archive or unarchive from a card, then reload the list
+// Take a project off the page; the answer puts it back where it was
+function takeOutProject(id) {
+    const index = storyboards.findIndex(sb => sb.id === id);
+    if (index === -1) return null;
+    const [project] = storyboards.splice(index, 1);
+    return { project, putBack: () => storyboards.splice(Math.min(index, storyboards.length), 0, project) };
+}
+
+// Projects you own count toward the plan
+function adjustPlanCount(project, change) {
+    if (!currentPlan || !canManageProject(project)) return;
+    currentPlan.storyboard_count += change;
+    currentPlan.can_create = currentPlan.storyboard_limit === -1 || currentPlan.storyboard_count < currentPlan.storyboard_limit;
+    updatePlanInfo(currentPlan);
+}
+
+// The tile goes at once, with Undo for a few seconds. The project is deleted
+// on the server when the toast times out; Undo only has to show it again.
+function deleteProjectFromTile(id) {
+    const taken = takeOutProject(id);
+    if (!taken) return;
+    const { project, putBack } = taken;
+    const restore = () => {
+        putBack();
+        adjustPlanCount(project, 1);
+        refreshProjects();
+    };
+    adjustPlanCount(project, -1);
+    refreshProjects();
+    showUndoToast(`Deleted "${project.title}"`, {
+        undo: restore,
+        commit: async () => {
+            try {
+                await apiRequest(`/api/storyboards/${id}`, { method: 'DELETE', keepalive: true });
+            } catch (error) {
+                restore();
+                showFlashMessage(`Couldn't delete "${project.title}". ${error.message}`, 'danger');
+            }
+        },
+    });
+}
+
+// Archive or unarchive from a tile. The tile changes at once and the server
+// is told behind it; archiving offers Undo, which unarchives.
 async function archiveStoryboard(id, archived) {
-    try {
-        await setProjectArchived(findStoryboard(id), archived);
-        await loadStoryboards();
-    } catch (error) {
-        showFlashMessage(error.message, 'danger');
+    const project = findStoryboard(id);
+    if (!project) return;
+    const before = project.archived_at || null;
+    let taken = null;
+    const show = (value) => {
+        project.archived_at = value;
+        if (value && !showArchived) taken = takeOutProject(id);
+        if (!value && taken) {
+            taken.putBack();
+            taken = null;
+        }
+        refreshProjects();
+    };
+    const tell = (value) => apiRequest(`/api/storyboards/${id}/${value ? 'archive' : 'unarchive'}`, { method: 'POST' });
+
+    show(archived ? new Date().toISOString() : null);
+    const saving = tell(archived).then(() => true, (error) => {
+        show(before);
+        showFlashMessage(`Couldn't ${archived ? 'archive' : 'unarchive'} "${project.title}". ${error.message}`, 'danger');
+        return false;
+    });
+    if (archived) {
+        showUndoToast(`Archived "${project.title}"`, {
+            undo: async () => {
+                if (!(await saving)) return;
+                show(null);
+                tell(false).catch((error) => {
+                    show(project.archived_at || new Date().toISOString());
+                    showFlashMessage(`Couldn't unarchive "${project.title}". ${error.message}`, 'danger');
+                });
+            },
+            commit: () => {},
+        });
     }
+    await saving;
 }
 
 // The Show archived switch also lists archived projects, dimmed
