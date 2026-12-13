@@ -39,7 +39,7 @@ class User(Base):
 
     # Relationships
     account = relationship("Account", back_populates="user", uselist=False)
-    storyboards = relationship("Storyboard", back_populates="owner")
+    storyboards = relationship("Storyboard", back_populates="owner", foreign_keys="Storyboard.user_id")
     collaborations = relationship(
         "StoryboardCollaborator",
         back_populates="user",

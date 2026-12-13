@@ -8,6 +8,7 @@ used instead.
 import asyncio
 import logging
 import httpx
+from datetime import datetime
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
@@ -178,3 +179,77 @@ async def put_storyboard_markdown(
 
     await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
     return await write_script(db, storyboard_id, script.markdown, current_user)
+
+
+class ScriptVersionSummary(BaseModel):
+    id: int
+    created_at: datetime
+    author: Optional[str] = None
+    lines: int
+
+
+class ScriptVersionDetail(ScriptVersionSummary):
+    markdown: str
+
+
+def version_summary(version) -> dict:
+    return {
+        "id": version.id,
+        "created_at": version.created_at,
+        "author": version.user.username if version.user else None,
+        "lines": len(version.markdown.splitlines()),
+    }
+
+
+def get_version(db: Session, storyboard_id: int, version_id: int):
+    from app.models import ScriptVersion
+    version = db.query(ScriptVersion).filter(
+        ScriptVersion.id == version_id, ScriptVersion.storyboard_id == storyboard_id
+    ).first()
+    if version is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="That version of the script isn't here.")
+    return version
+
+
+@router.get("/storyboards/{storyboard_id}/versions", response_model=list[ScriptVersionSummary])
+async def list_script_versions(
+    storyboard_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Earlier versions of the script, newest first (#300)."""
+    from app.api.storyboards import get_user_storyboard
+
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db)
+    return [version_summary(v) for v in storyboard.script_versions]
+
+
+@router.get("/storyboards/{storyboard_id}/versions/{version_id}", response_model=ScriptVersionDetail)
+async def get_script_version(
+    storyboard_id: int,
+    version_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """One earlier version of the script, in full."""
+    from app.api.storyboards import get_user_storyboard
+
+    await get_user_storyboard(storyboard_id, current_user, db)
+    version = get_version(db, storyboard_id, version_id)
+    return {**version_summary(version), "markdown": version.markdown}
+
+
+@router.post("/storyboards/{storyboard_id}/versions/{version_id}/restore", response_model=ScriptWriteResult)
+async def restore_script_version(
+    storyboard_id: int,
+    version_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Put an earlier version back. The script it replaces is kept as a version too."""
+    from app.api.storyboards import get_user_storyboard
+    from app.services.script_sync import write_script
+
+    await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    version = get_version(db, storyboard_id, version_id)
+    return await write_script(db, storyboard_id, version.markdown, current_user, keep_version=True)

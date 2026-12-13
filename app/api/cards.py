@@ -207,7 +207,7 @@ async def create_card(
     db.refresh(card)
 
     logger.info(f"Card created: {card.id} in storyboard {storyboard_id}")
-    merge_card_changes(db, storyboard_id)
+    merge_card_changes(db, storyboard_id, current_user.id)
 
     # Broadcast to connected clients
     await ws_manager.broadcast_card_created(
@@ -292,7 +292,7 @@ async def insert_card(
     db.refresh(card)
 
     logger.info(f"Card inserted: {card.id} after card {after_card.id}")
-    merge_card_changes(db, storyboard_id)
+    merge_card_changes(db, storyboard_id, current_user.id)
 
     # Broadcast to connected clients
     await ws_manager.broadcast_card_created(
@@ -463,7 +463,7 @@ async def update_card(
     db.refresh(card)
 
     logger.info(f"Card updated: {card_id}")
-    merge_card_changes(db, storyboard_id)
+    merge_card_changes(db, storyboard_id, current_user.id)
 
     # Broadcast to connected clients
     await ws_manager.broadcast_card_updated(
@@ -585,7 +585,7 @@ async def reorder_card(
     await reorder_cards(storyboard_id, db)
 
     logger.info(f"Card reordered: {card_id} from position {old_position} to {new_position}")
-    merge_card_changes(db, storyboard_id)
+    merge_card_changes(db, storyboard_id, current_user.id)
 
     # Broadcast to connected clients
     await ws_manager.broadcast_card_reordered(
@@ -634,7 +634,7 @@ async def delete_card(
     await reorder_cards(storyboard_id, db)
 
     logger.info(f"Card deleted: {card_id}")
-    merge_card_changes(db, storyboard_id)
+    merge_card_changes(db, storyboard_id, current_user.id)
 
     # Broadcast to connected clients
     await ws_manager.broadcast_card_deleted(storyboard_id, card_id, current_user.id)
@@ -756,7 +756,7 @@ async def move_card_to_scene(
         )
 
     logger.info(f"Card {card_id} moved to scene {move_data.new_parent_card_id}")
-    merge_card_changes(db, storyboard_id)
+    merge_card_changes(db, storyboard_id, current_user.id)
 
     # Broadcast to connected clients
     await ws_manager.broadcast_card_updated(
@@ -812,7 +812,7 @@ async def reorder_storyboard_scenes(
         )
 
     logger.info(f"Scenes reordered in storyboard {storyboard_id}")
-    merge_card_changes(db, storyboard_id)
+    merge_card_changes(db, storyboard_id, current_user.id)
 
     # Broadcast scene reorder to connected clients
     await ws_manager.broadcast(

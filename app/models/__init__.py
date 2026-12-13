@@ -22,6 +22,7 @@ from app.models.video_note import VideoNote, VideoNoteResolution, VideoNoteType
 from app.models.cut_chapter import CutSceneMarker
 from app.models.stage import ProjectStageChange
 from app.models.workflow import WorkflowTemplate, ProjectStep
+from app.models.script_version import ScriptVersion
 
 __all__ = [
     # Database
@@ -36,6 +37,7 @@ __all__ = [
     "EmailVerificationToken",
     # Storyboard
     "Storyboard",
+    "ScriptVersion",
     "PublishedVideo",
     "VideoStat",
     "JobRun",

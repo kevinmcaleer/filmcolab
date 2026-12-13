@@ -22,6 +22,7 @@ from app.services.scene_migration import get_hierarchical_cards
 from app.services.script_parser import (
     EditorCard, EditorScene, cards_to_markdown, insert_missing_shot_markers, parse_editor_scenes,
 )
+from app.services.script_versions import save_script
 from app.services.script_store import (
     align_cards, flat_cards, is_writing_script, merge_cards_into_script, parsed_signature, stored_signature,
     writing_script,
@@ -70,7 +71,8 @@ def _shot_changed(existing: dict, shot: EditorCard) -> bool:
     )
 
 
-async def write_script(db: Session, storyboard_id: int, markdown: str, user: User) -> Dict:
+async def write_script(db: Session, storyboard_id: int, markdown: str, user: User,
+                       keep_version: bool = False) -> Dict:
     """Store the markdown, then sync the cards to it; returns counts and parser warnings."""
     # As in the editor, text straight after a scene heading becomes a `! SHOT`
     markdown, markers_added = insert_missing_shot_markers(markdown)
@@ -80,8 +82,7 @@ async def write_script(db: Session, storyboard_id: int, markdown: str, user: Use
         warnings.append(f"Added ! SHOT after {markers_added} scene heading(s) followed directly by text")
 
     storyboard = db.query(Storyboard).filter(Storyboard.id == storyboard_id).first()
-    storyboard.script_markdown = markdown
-    db.commit()
+    save_script(db, storyboard, markdown, user.id, keep_version=keep_version)
 
     with writing_script():
         counts = await _sync_cards(db, storyboard_id, parsed, user)
@@ -189,7 +190,7 @@ def _put_in_order(db: Session, wanted: List[EditorCard], ids: List[int]) -> int:
     return moved
 
 
-def merge_card_changes(db: Session, storyboard_id: int) -> None:
+def merge_card_changes(db: Session, storyboard_id: int, user_id: Optional[int] = None) -> None:
     """
     After cards change outside the editor, write the change into the stored
     script. Saves from the editor skip this: the script is already the truth.
@@ -203,5 +204,4 @@ def merge_card_changes(db: Session, storyboard_id: int) -> None:
         storyboard.script_markdown, get_hierarchical_cards(db, storyboard_id)["scenes"]
     )
     if merged != storyboard.script_markdown:
-        storyboard.script_markdown = merged
-        db.commit()
+        save_script(db, storyboard, merged, user_id)

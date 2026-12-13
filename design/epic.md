@@ -1915,8 +1915,14 @@ next load, rebuilt the text from the cards, so any line without a card field
 - Every keystroke is copied to `localStorage` (`script_drafts.js`, #298) and
   cleared once the server has the same text. On load a draft that differs is
   offered back; leaving the page with a save still pending asks first.
-- Undo and Redo buttons call the browser's own history (#299); the edits made
-  for you already go through `execCommand('insertText')` so they are on it.
+- Undo and Redo (#299) use the page's own history, `ScriptHistory` in
+  `script_history.js`, because the browser's is lost whenever the page sets
+  the text, as it does when another person's change arrives. Each edit is kept
+  as a splice (position, text removed, text put in); typing without a pause or
+  a new line is one step. A change from the server goes through `rebase`,
+  which moves your edits after it and drops any edit it overlaps along with
+  older ones, and clears redo. Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y and the browser's
+  Edit menu (`beforeinput` historyUndo/historyRedo) all go through it.
 - A script with no scenes or shots left is not sent over one that has cards,
   so clearing the editor by mistake cannot delete every card and its pictures.
 
@@ -1947,6 +1953,23 @@ script (#302).
   bring a card back with its picture; the server merges the change into the
   script, and the page saves any pending typing first (`flushScriptSave`) and
   then loads the merged script (`updateMarkdownFromCards({ force: true })`).
+
+## Script versions (issue #300)
+
+- `script_versions` holds earlier scripts; `storyboards.script_saved_by` and
+  `script_saved_at` say who saved the current one and when.
+- Every write goes through `save_script` (`app/services/script_versions.py`):
+  the script it replaces is kept as a version when the newest version is more
+  than five minutes old (`VERSION_GAP`), so a burst of typing makes one
+  version. Only the newest 50 are kept
+  (`VERSION_LIMIT`).
+- `GET /api/script/storyboards/{id}/versions` lists them without text,
+  `GET .../versions/{vid}` returns one, and `POST .../versions/{vid}/restore`
+  writes it back through `write_script` with `keep_version=True`, so the script
+  it replaces is always kept and cards are matched as for any save.
+- `script_versions.js` shows a version as a line diff against the editor
+  (`diffScriptLines`) and puts it back with `replaceWholeScript`, so Undo in
+  the editor takes the restore back.
 
 ## Readers of the script (issue #302)
 
