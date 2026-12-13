@@ -1,7 +1,7 @@
 """
 Character and Actor models.
 """
-from sqlalchemy import JSON, Boolean, false, Column, Integer, String, DateTime, Text, ForeignKey
+from sqlalchemy import UniqueConstraint, JSON, Boolean, false, Column, Integer, String, DateTime, Text, ForeignKey
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -67,6 +67,7 @@ class CharacterActor(Base):
 class CardCast(Base):
     """Card cast (characters in specific cards)."""
     __tablename__ = "card_cast"
+    __table_args__ = (UniqueConstraint("card_id", "character_id", name="uq_card_cast_card_character"),)
 
     id = Column(Integer, primary_key=True, index=True)
     card_id = Column(Integer, ForeignKey("cards.id"), nullable=False)

@@ -269,3 +269,11 @@ alembic history
 - Database schema is defined in `/design/database.dbml`
 - Always test migrations in development before applying to production
 - Keep migrations small and focused on a single change
+
+### b9e5d2a8c4f6 - Unique Links and Foreign Key Indexes
+- **Date**: 2026-12-14
+- **Revision ID**: b9e5d2a8c4f6 (revises a7c3e9f1b5d2)
+- **Description**: Constraints and indexes from the codebase review (Issue #65).
+- **Changes**:
+  - Unique `accounts.user_id`, `card_cast (card_id, character_id)`, `card_locations (card_id, location_id)`, `card_props (card_id, prop_id)`; existing duplicates are deleted first, keeping the oldest row (for accounts, the one with a Stripe subscription), and each deletion is logged
+  - Indexes on `storyboards.user_id`, `comments.storyboard_id`, `storyboard_collaborators.user_id`, `card_images.card_id`, `email_verification_tokens.user_id`, skipped where an index already starts with that column

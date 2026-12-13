@@ -63,7 +63,7 @@ class CardImage(Base):
     __tablename__ = "card_images"
 
     id = Column(Integer, primary_key=True, index=True)
-    card_id = Column(Integer, ForeignKey("cards.id"), nullable=False)
+    card_id = Column(Integer, ForeignKey("cards.id"), nullable=False, index=True)
     image_url = Column(String(500), nullable=False)
     is_placeholder = Column(Boolean, default=True)
     position = Column(Integer, default=0)

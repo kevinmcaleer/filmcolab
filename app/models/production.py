@@ -1,7 +1,7 @@
 """
 Location and Prop models.
 """
-from sqlalchemy import Column, Integer, String, DateTime, Text, ForeignKey
+from sqlalchemy import UniqueConstraint, Column, Integer, String, DateTime, Text, ForeignKey
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -29,6 +29,7 @@ class Location(Base):
 class CardLocation(Base):
     """Card-Location mapping."""
     __tablename__ = "card_locations"
+    __table_args__ = (UniqueConstraint("card_id", "location_id", name="uq_card_locations_card_location"),)
 
     id = Column(Integer, primary_key=True, index=True)
     card_id = Column(Integer, ForeignKey("cards.id"), nullable=False)
@@ -59,6 +60,7 @@ class Prop(Base):
 class CardProp(Base):
     """Card-Prop mapping."""
     __tablename__ = "card_props"
+    __table_args__ = (UniqueConstraint("card_id", "prop_id", name="uq_card_props_card_prop"),)
 
     id = Column(Integer, primary_key=True, index=True)
     card_id = Column(Integer, ForeignKey("cards.id"), nullable=False)
