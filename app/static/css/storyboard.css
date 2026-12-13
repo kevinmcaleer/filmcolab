@@ -1894,7 +1894,7 @@
 }
 
 /* A short section keeps its name and drops its time: the tooltip and the
-   screen reader label still carry both */
+   button's own text still carry both */
 @container (max-width: 88px) {
     .time-rail-time {
         display: none;
