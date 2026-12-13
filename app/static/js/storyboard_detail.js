@@ -2123,6 +2123,7 @@ async function updateMarkdownFromCards({ force = false } = {}) {
         replaceChangedText(editor, script.markdown);
         updateHighlight();
     }
+    if (sidebarState.open && sidebarState.tab === 'notes') loadNotes();
 }
 
 // Changes only the part of the editor's text that differs, so the caret and
@@ -3791,36 +3792,65 @@ async function downloadCurrentList() {
 
 
 
+// The Notes panel (issue #27) shows and edits the script's `// Notes` block
+// (script_props.js), so notes travel with the script: versions, undo, export.
+// The panel follows the script as it changes, except while you type in it.
 function loadNotes() {
     const textarea = document.getElementById('notes-textarea');
-    if (!textarea) return;
-    textarea.value = (storyboard && storyboard.notes) || '';
+    const editor = document.getElementById('markdown-editor');
+    if (!textarea || !editor) return;
+    // Until the script has loaded there is nothing to show or write to
+    textarea.disabled = savedScript === null;
+    if (savedScript === null) return;
+    if (moveOldNotesIntoScript(editor)) return;
+    if (document.activeElement !== textarea) textarea.value = scriptNotes(editor.value);
 }
 
-let notesSaveTimer;
+// Notes typed before #27 were kept on the project, outside the script. The
+// first time an editor opens the project they move into the script's notes.
+function moveOldNotesIntoScript(editor) {
+    const old = storyboard && (storyboard.notes || '').trim();
+    if (!old || isViewOnlyProject(storyboard)) return false;
+    storyboard.notes = null;
+    const inScript = scriptNotes(editor.value);
+    setScriptNotes(inScript ? `${inScript}\n\n${old}` : old);
+    apiRequest(`/api/storyboards/${storyboardId}`, { method: 'PUT', body: JSON.stringify({ notes: '' }) })
+        .catch(error => console.error('Failed to clear the old notes:', error));
+    document.getElementById('notes-textarea').value = scriptNotes(editor.value);
+    return true;
+}
+
+// Writes the notes into the script without moving the caret or the view in
+// the editor, then saves it as typing there would
+function setScriptNotes(notes) {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || savedScript === null || isViewOnlyProject(storyboard)) return false;
+    const old = editor.value;
+    const text = withScriptNotes(old, notes);
+    if (text === old) return false;
+    let start = 0;
+    while (start < old.length && start < text.length && old[start] === text[start]) start++;
+    let oldEnd = old.length;
+    let newEnd = text.length;
+    while (oldEnd > start && newEnd > start && old[oldEnd - 1] === text[newEnd - 1]) {
+        oldEnd--;
+        newEnd--;
+    }
+    const { scrollTop, scrollHeight } = editor;
+    editor.setRangeText(text.slice(start, newEnd), start, oldEnd, 'preserve');
+    // Lines added above what you were reading push it down; keep it in view
+    if (start < editor.selectionStart) editor.scrollTop = scrollTop + (editor.scrollHeight - scrollHeight);
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+}
+
 function initializeNotesSave() {
     const textarea = document.getElementById('notes-textarea');
     if (!textarea) return;
-
-    textarea.addEventListener('input', () => {
-        if (isViewOnlyProject(storyboard)) return;
-        // Update local state immediately
-        if (storyboard) {
-            storyboard.notes = textarea.value;
-        }
-        // Debounce the server save
-        clearTimeout(notesSaveTimer);
-        notesSaveTimer = setTimeout(async () => {
-            try {
-                await apiRequest(`/api/storyboards/${storyboardId}`, {
-                    method: 'PUT',
-                    body: JSON.stringify({ notes: textarea.value })
-                });
-            } catch (error) {
-                console.error('Failed to save notes:', error);
-                showFlashMessage(`Notes not saved: ${error.message}`, 'danger');
-            }
-        }, 1000);
+    textarea.addEventListener('input', () => setScriptNotes(textarea.value));
+    // Typing in the script, or someone else's change, shows here
+    document.getElementById('markdown-editor')?.addEventListener('input', () => {
+        if (document.activeElement !== textarea) loadNotes();
     });
 }
 
