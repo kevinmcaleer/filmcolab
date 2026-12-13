@@ -101,6 +101,7 @@ async function loadStoryboard() {
         setReadingSpeed(storyboard.words_per_minute);
         if (readingWordsPerMinute !== speedBefore && savedScript !== null) scheduleScriptRender();
         updateScriptStats();
+        applyWritingStyle();
         showOwnerActions();
         applyViewOnly();
         if (typeof loadProjectVideos === 'function') loadProjectVideos();
@@ -277,7 +278,7 @@ function createShotCardHTML(shot, number) {
                 ${shotMenuHTML(shot)}
             </div>
             <div class="shot-card-content">${contentPreview || '&nbsp;'}</div>
-            <div class="shot-card-meta">${shotDurationHTML(shot)}${shotStatusBadgeHTML(shot)}</div>
+            <div class="shot-card-meta">${shotKindBadgeHTML(shot)}${shotDurationHTML(shot)}${shotStatusBadgeHTML(shot)}</div>
             <div class="shot-card-insert shot-card-insert-right" onclick="event.stopPropagation(); addShotToScene(${sceneId})" title="Insert shot after">
                 <i class="bi bi-plus"></i>
             </div>
@@ -316,6 +317,12 @@ const SHOT_STATUSES = [
 ];
 const SHOT_STATUS_ICONS = { planned: 'bi-circle', filmed: 'bi-camera-video', edited: 'bi-check2-circle' };
 
+// The shot's kind, such as Talking head or B-roll, from its "!" line (issue 325)
+function shotKindBadgeHTML(shot) {
+    const label = shot.card_type === 'shot' ? shotKindLabel(shot.camera_direction) : null;
+    return label ? `<span class="shot-kind-badge">${escapeHtml(label)}</span>` : '';
+}
+
 // A small badge once a shot is filmed or edited; planned shots have none
 function shotStatusBadgeHTML(shot) {
     const status = shot.shot_status || 'planned';
@@ -347,7 +354,7 @@ async function setShotStatus(cardId, status) {
     }
 }
 
-// The card footer shows only the shot's length. A shot with no duration shows
+// The card footer shows the shot's kind, length and status. A shot with no duration shows
 // the default the timeline uses, muted, so the two always agree.
 function shotDurationHTML(shot) {
     if (shot.duration) {
@@ -469,13 +476,47 @@ async function updateCardTitle(cardId, newTitle) {
 // What a new scene or shot is called until it is renamed
 const NEW_SCENE_TITLE = 'INT. NEW SCENE - DAY';
 const NEW_SHOT_TITLE = 'WIDE SHOT';
+// The same in the YouTube writing style (issue 325)
+const NEW_SECTION_TITLE = 'New section';
+const NEW_SETUP_TITLE = 'TALKING HEAD';
+
+// Film or YouTube: the project's own, its owner's default or told from the script
+function writingStyle() {
+    return storyboard?.effective_writing_style === 'youtube' ? 'youtube' : 'film';
+}
+
+// Swap the words that differ between the styles: "Characters" or "Presenters",
+// "Add scene" or "Add section", and the script help. Elements carry the YouTube
+// words in data-youtube-text, -title and -placeholder; the film words are what
+// the page was drawn with.
+function applyWritingStyle(root = document) {
+    const youtube = writingStyle() === 'youtube';
+    document.body.dataset.scriptStyle = writingStyle();
+    root.querySelectorAll('[data-youtube-text]').forEach(el => {
+        if (el.dataset.filmText === undefined) el.dataset.filmText = el.textContent;
+        el.textContent = youtube ? el.dataset.youtubeText : el.dataset.filmText;
+    });
+    root.querySelectorAll('[data-youtube-title]').forEach(el => {
+        if (el.dataset.filmTitle === undefined) el.dataset.filmTitle = el.getAttribute('title') || '';
+        const title = youtube ? el.dataset.youtubeTitle : el.dataset.filmTitle;
+        el.setAttribute('title', title);
+        if (el.hasAttribute('aria-label')) el.setAttribute('aria-label', title.replace(/\s*\(Alt\+\d\)$/, ''));
+    });
+    root.querySelectorAll('[data-youtube-placeholder]').forEach(el => {
+        if (el.dataset.filmPlaceholder === undefined) el.dataset.filmPlaceholder = el.getAttribute('placeholder') || '';
+        el.setAttribute('placeholder', youtube ? el.dataset.youtubePlaceholder : el.dataset.filmPlaceholder);
+    });
+    root.querySelectorAll('[data-writing]').forEach(el => {
+        el.hidden = el.dataset.writing !== writingStyle();
+    });
+}
 
 // Add new scene from button
 // The scene appears at once with a starting title, ready to be renamed in place
 async function addSceneFromButton() {
     try {
         const saved = await editScript((groups) => {
-            groups.push({ scene: newSceneBlock(NEW_SCENE_TITLE), shots: [] });
+            groups.push({ scene: newSceneBlock(writingStyle() === 'youtube' ? NEW_SECTION_TITLE : NEW_SCENE_TITLE), shots: [] });
         });
         if (!saved) throw new Error('The script and the storyboard are out of step');
         const added = scenes[scenes.length - 1];
@@ -494,7 +535,7 @@ async function addShotToScene(sceneId) {
             const at = find(sceneId);
             if (!at) return false;
             sceneIndex = at.group;
-            groups[at.group].shots.push(newShotBlock(NEW_SHOT_TITLE));
+            groups[at.group].shots.push(newShotBlock(writingStyle() === 'youtube' ? NEW_SETUP_TITLE : NEW_SHOT_TITLE));
         });
         if (!saved) throw new Error('The script and the storyboard are out of step');
         const shots = scenes[sceneIndex]?.shots || [];
@@ -709,17 +750,15 @@ async function populateShotTypeDropdown(currentCameraDirection) {
         select.appendChild(option);
     });
 
-    // Match current camera direction to a shot type
-    if (currentCameraDirection) {
-        const normalised = currentCameraDirection.trim().toUpperCase();
-        for (const t of types) {
-            const match = t.example_directions.some(d => d.toUpperCase() === normalised);
-            if (match) {
-                select.value = t.example_directions[0];
-                break;
-            }
-        }
-    }
+    matchShotTypeSelect(select, currentCameraDirection);
+}
+
+// Show the kind the camera direction names, so "CLOSE ON THE BOARD" reads
+// Close-up and "TALKING HEAD" reads Talking head (issue 325)
+function matchShotTypeSelect(select, cameraDirection) {
+    const kind = shotKind(cameraDirection);
+    const type = kind && (shotTypesCache || []).find(t => t.id === kind);
+    select.value = type ? (type.example_directions[0] || type.id) : '';
 }
 
 // The preview follows the camera direction until the card has its own thumbnail
@@ -744,19 +783,7 @@ function initShotTypeSync() {
     if (cameraInput) {
         cameraInput.addEventListener('input', () => {
             updateThumbnailPreview();
-            // Try to match typed value to dropdown
-            if (select && shotTypesCache) {
-                const val = cameraInput.value.trim().toUpperCase();
-                let matched = false;
-                for (const t of shotTypesCache) {
-                    if (t.example_directions.some(d => d.toUpperCase() === val)) {
-                        select.value = t.example_directions[0];
-                        matched = true;
-                        break;
-                    }
-                }
-                if (!matched) select.value = '';
-            }
+            if (select && shotTypesCache) matchShotTypeSelect(select, cameraInput.value);
         });
     }
 }
@@ -881,6 +908,7 @@ function editStoryboard() {
     openEditProjectModal(storyboard, (updated) => {
         storyboard = { ...storyboard, ...updated };
         document.getElementById('storyboard-title').textContent = storyboard.title;
+        applyWritingStyle();
     });
 }
 
@@ -1094,7 +1122,8 @@ function updateStatusBar(warnings, errors) {
         const sceneCount = scenes ? scenes.length : 0;
         const shotCount = scenes ? scenes.reduce((sum, s) => sum + (s.shots || []).length, 0) : 0;
         const progress = filmedProgress((scenes || []).flatMap(s => s.shots || []));
-        text.innerHTML = `${sceneCount} scene${sceneCount !== 1 ? 's' : ''}, ${shotCount} shot${shotCount !== 1 ? 's' : ''}${progress ? `, ${progress}` : ''}`;
+        const sceneWord = writingStyle() === 'youtube' ? 'section' : 'scene';
+        text.innerHTML = `${sceneCount} ${sceneWord}${sceneCount !== 1 ? 's' : ''}, ${shotCount} shot${shotCount !== 1 ? 's' : ''}${progress ? `, ${progress}` : ''}`;
     }
     updateScriptStats();
 }
@@ -1369,7 +1398,7 @@ function scriptCharacterNames(script = '') {
 // The "/" menu's commands: the md2script elements, then dialogue for each character
 function scriptSlashCommands() {
     const names = characters.map(c => (c.name || '').trim()).filter(Boolean);
-    return [...SLASH_COMMANDS, ...names.map(characterSlashCommand)];
+    return [...slashCommandsForStyle(writingStyle()), ...names.map(characterSlashCommand)];
 }
 
 // Add the "/" menu and "@" character list to the script editor and the card editor's script field
@@ -2028,8 +2057,9 @@ function parseMarkdownToScenes(markdown) {
     return { cards, warnings };
 }
 
-// A `// Note:` line: a production note kept in its shot's text (issue #209)
-const NOTE_LINE = /^\/\/\s*note\s*:/i;
+// A `// Note:` line: a production note kept in its shot's text (issue #209),
+// and so are the `// B-roll:` and `// On screen:` cues (issue 325)
+const NOTE_LINE = /^\/\/\s*(?:note|b[- ]?roll|on[- ]screen(?: text)?)\s*:/i;
 
 // Calculate duration from text content, at the project owner's reading speed
 // (150 words a minute unless they set their own, issue #326), plus a pause at

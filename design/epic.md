@@ -2093,3 +2093,29 @@ script (#302).
 - Known gap: the workflow map's "Now" marker and the board still follow the
   project's stage field, which is moved by hand, while the bar follows the
   steps.
+
+## Writing style and shot kinds (issue #325)
+
+- `storyboards.writing_style` and `users.writing_style` (migration
+  d4a8e2f6b1c9), each `film`, `youtube` or NULL.
+  `Storyboard.effective_writing_style` (services/writing_style.py) is the
+  project's, else the owner's, else told from the script: any `###` heading
+  starting INT., EXT. or I/E. means film. Sent as `effective_writing_style` on
+  every storyboard response; `PUT /api/auth/me` takes `writing_style`, where
+  `auto` clears it.
+- The style changes words only: `YOUTUBE_SLASH_COMMANDS` in slash_menu.js,
+  `applyWritingStyle()` in storyboard_detail.js swaps `data-youtube-text`,
+  `-title` and `-placeholder`, and shows the `[data-writing]` help block.
+  New sections are "New section" with a TALKING HEAD shot.
+- Shot kind is read from `camera_direction`, not stored separately:
+  services/shot_kinds.py and static/js/shot_kinds.js share
+  tests/fixtures/shot_kinds.json. Creator kinds (talking_head,
+  screen_recording, broll, top_down) match whole words before the film
+  framings, so `TOP DOWN` is no longer a high angle. `CLOSE ON` is now a
+  close-up. Card responses carry a computed `shot_kind`.
+- Each creator kind has a placeholder picture and thumbnail editor defaults.
+  FCPXML adds a `<keyword>` with the kind's label on each shot's gap and
+  "Kind:", "B-roll:" and "On screen:" lines in its note.
+- `// B-roll:` and `// On screen:` lines stay in their shot's text like
+  `// Note:` (parser, script_store `kept_comments`, script_cards
+  `blockComments`), and take no time.

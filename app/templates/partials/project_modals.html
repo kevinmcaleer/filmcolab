@@ -66,6 +66,15 @@
                                 <input type="date" class="form-control" id="edit-project-publish" name="target_publish_date">
                             </div>
                         </div>
+                        <div class="mb-2">
+                            <label for="edit-project-style" class="form-label">Writing style</label>
+                            <select class="form-select" id="edit-project-style" name="writing_style" aria-describedby="edit-project-style-help">
+                                <option value="">Your default</option>
+                                <option value="youtube">YouTube: sections, talking head, B-roll</option>
+                                <option value="film">Film: scene headings, camera shots</option>
+                            </select>
+                            <div class="form-text" id="edit-project-style-help">Changes the script menu and words, not the script.</div>
+                        </div>
                     </fieldset>
                     <div class="text-danger small" id="edit-project-error"></div>
                 </div>

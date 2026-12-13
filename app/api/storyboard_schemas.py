@@ -16,7 +16,8 @@ MAX_TAGS = 20
 TAG_LENGTH = 40
 
 # The fields that describe what kind of video a project is (issue #196)
-VIDEO_ATTRIBUTES = ("video_format", "series", "tags", "target_seconds", "hook_style", "target_publish_date")
+VIDEO_ATTRIBUTES = ("video_format", "series", "tags", "target_seconds", "hook_style", "target_publish_date",
+                    "writing_style")
 
 
 def clean_tags(tags: Optional[List[str]]) -> Optional[List[str]]:
@@ -42,6 +43,8 @@ class VideoAttributes(BaseModel):
     target_seconds: Optional[int] = Field(None, ge=1, le=36000)
     hook_style: Optional[str] = Field(None, max_length=120)
     target_publish_date: Optional[date] = None
+    # Film or YouTube words and menus in the editor (issue #325); null uses the owner's default
+    writing_style: Optional[Literal["film", "youtube"]] = None
 
     @field_validator("series", "hook_style", mode="before")
     @classmethod
@@ -50,7 +53,7 @@ class VideoAttributes(BaseModel):
             value = value.strip()
         return value or None
 
-    @field_validator("video_format", mode="before")
+    @field_validator("video_format", "writing_style", mode="before")
     @classmethod
     def blank_format_is_none(cls, value):
         return value or None
@@ -106,6 +109,8 @@ class StoryboardResponse(StoryboardBase):
     stage: str = "script"
     # The owner's reading speed, for script timings (issue #326)
     words_per_minute: Optional[int] = None
+    # The style the editor uses: the project's, the owner's default or told from the script (issue #325)
+    effective_writing_style: Optional[str] = None
     archived_at: Optional[datetime] = None
     # The owner's folder, or None at the root (always None for shared storyboards)
     folder_id: Optional[int] = None

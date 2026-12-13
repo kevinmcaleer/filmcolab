@@ -14,7 +14,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 import os
 
-from app.services.script_parser import shot_notes, without_comments
+from app.services.script_parser import CUE_LABELS, shot_cues, shot_notes, without_comments
+from app.services.shot_kinds import shot_kind_label
 
 
 @dataclass
@@ -241,11 +242,16 @@ class FCPXMLGenerator:
             note_text = f"Card #{i+1}: {card.title}"
             if card.camera_direction:
                 note_text += f"\nCamera: {card.camera_direction}"
+            kind_label = shot_kind_label(card.camera_direction) if card.card_type.lower() != 'scene' else None
+            if kind_label:
+                note_text += f"\nKind: {kind_label}"
             script = without_comments(card.markdown_content or "").strip()
             if script:
                 note_text += f"\nScript: {script[:100]}..."
             for production_note in shot_notes(card.markdown_content or ""):
                 note_text += f"\nNote: {production_note}"
+            for cue_kind, cue_text in shot_cues(card.markdown_content or ""):
+                note_text += f"\n{CUE_LABELS[cue_kind]}: {cue_text}"
             if card.shoot_note:
                 note_text += f"\nFrom the shoot: {card.shoot_note}"
             for label, values in (("Cast", card.cast), ("Props", card.props), ("Locations", card.locations)):
@@ -368,6 +374,14 @@ class FCPXMLGenerator:
             else:
                 # A shot's marker: a to-do once it is filmed, a completed to-do once edited (#199)
                 ET.SubElement(gap, 'marker', **shot_marker_attributes(card))
+                # The shot's kind as a keyword, so Final Cut can find every
+                # talking head or B-roll shot (issue #325)
+                if kind_label:
+                    ET.SubElement(gap, 'keyword',
+                        start="0s",
+                        duration=self._seconds_to_fcptime(card_duration),
+                        value=kind_label
+                    )
 
             current_offset += card_duration
 

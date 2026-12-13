@@ -32,6 +32,8 @@ async function loadProfile() {
         document.getElementById('profile-storyboard-limit').textContent = PLAN_PROJECTS[plan];
         document.getElementById('edit-fullname').value = user.full_name || '';
         document.getElementById('edit-wpm').value = user.words_per_minute || '';
+        const styleField = document.getElementById('edit-writing-style');
+        if (styleField) styleField.value = user.writing_style || 'auto';
 
         setCurrentUser(user);
     } catch (error) {
@@ -52,6 +54,8 @@ async function updateProfile(event) {
     if (speedField) setFieldError(speedField, '');
     const changes = { full_name: fullName || null };
     if (speed) changes.words_per_minute = Math.round(speed);
+    const styleField = document.getElementById('edit-writing-style');
+    if (styleField) changes.writing_style = styleField.value;
 
     try {
         const updated = await apiRequest('/api/auth/me', {

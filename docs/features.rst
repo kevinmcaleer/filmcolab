@@ -159,6 +159,36 @@ shots**, **Next: Send to Final Cut Pro** or **Next: Link the published
 video**. It moves on as steps tick, including the ones FilmColab ticks itself.
 The project's "..." menu keeps only Edit details, Archive and Delete.
 
+Writing style and shot kinds
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A project is written in one of two styles, which change the editor's menus and
+words but never how the script is stored:
+
+* **YouTube**: ``### Hook`` starts a section with any name, no INT. or EXT.
+  needed. The ``/`` menu leads with Section, Talking head, B-roll, Screen
+  recording, Top-down, Close-up, On-screen text, B-roll cue and Note, and the
+  Characters panel is called Presenters.
+* **Film**: the screenplay menu, with scene headings such as
+  ``### INT. PLACE - DAY``, transitions and parentheticals.
+
+Choose a project's style in **Edit details**, and the style your projects use
+by default on your Profile. Left to itself, FilmColab tells from the script: a
+scene heading starting INT. or EXT. means Film, anything else YouTube, so
+existing screenplays look as they did.
+
+The ``!`` line names the shot's kind: ``! TALKING HEAD`` (or TO CAMERA),
+``! SCREEN RECORDING``, ``! B-ROLL`` (or CUTAWAY), ``! TOP DOWN``, ``! CLOSE
+ON THE BOARD`` and the film framings such as ``! WIDE SHOT``. The kind picks the
+shot's placeholder picture, sets the Shot type list in Edit shot, shows on the
+shot's card and on the shoot list, and goes to Final Cut Pro as a keyword on
+the clip and a "Kind:" line in its note.
+
+Inside a talking-head shot, ``// B-roll: servo close-up`` and ``// On screen:
+Parts list`` are one-line cues: they stay with the shot, show on the shoot list
+and in the clip's note in Final Cut, and are left out of the teleprompter and
+the timing like other ``//`` lines.
+
 Workflow map
 ~~~~~~~~~~~~
 

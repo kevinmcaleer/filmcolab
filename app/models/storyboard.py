@@ -49,6 +49,8 @@ class Storyboard(Base):
     # Who saved script_markdown last, so the version it becomes is credited (#300)
     script_saved_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     script_saved_at = Column(DateTime(timezone=True), nullable=True)
+    # Film or YouTube words and menus in the editor (issue #325); NULL means the owner's default
+    writing_style = Column(String(10), nullable=True)
 
     # Relationships
     owner = relationship("User", back_populates="storyboards", foreign_keys=[user_id])
@@ -58,6 +60,13 @@ class Storyboard(Base):
         """The owner's reading speed: every script timing in the project uses it (issue #326)."""
         from app.services.script_parser import DEFAULT_WORDS_PER_MINUTE
         return (self.owner.words_per_minute if self.owner else None) or DEFAULT_WORDS_PER_MINUTE
+
+    @property
+    def effective_writing_style(self) -> str:
+        """Film or YouTube: the project's choice, else its owner's default, else
+        told from the script, where a scene heading with INT. or EXT. means Film (issue #325)."""
+        from app.services.writing_style import resolve_writing_style
+        return resolve_writing_style(self)
     collaborators = relationship("StoryboardCollaborator", back_populates="storyboard", cascade="all, delete-orphan")
     cards = relationship("Card", back_populates="storyboard", cascade="all, delete-orphan")
     scenes = relationship("Scene", back_populates="storyboard", cascade="all, delete-orphan")

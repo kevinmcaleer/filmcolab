@@ -57,6 +57,7 @@ function editProjectBody(form) {
         target_seconds: parseTargetLength(form.elements.target_length.value),
         hook_style: form.elements.hook_style.value.trim() || null,
         target_publish_date: form.elements.target_publish_date.value || null,
+        ...(form.elements.writing_style ? { writing_style: form.elements.writing_style.value || null } : {}),
     };
 }
 
@@ -73,6 +74,7 @@ function openEditProjectModal(storyboard, onSaved) {
     form.elements.target_length.value = formatTargetLength(storyboard.target_seconds);
     form.elements.hook_style.value = storyboard.hook_style || '';
     form.elements.target_publish_date.value = storyboard.target_publish_date || '';
+    if (form.elements.writing_style) form.elements.writing_style.value = storyboard.writing_style || '';
     errorEl.textContent = '';
     // Issue 321: a project of your own becomes a starting shape for the next
     const saveTemplate = document.getElementById('edit-project-save-template');

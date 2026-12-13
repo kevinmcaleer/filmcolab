@@ -26,7 +26,10 @@ A storyboard holds scenes, and each scene holds shots (cards). The script is
 md2script markdown: `### INT. PLACE - DAY` starts a scene, `! WIDE SHOT` starts
 a shot (its camera direction), `## Title` names the shot, `@NAME` is a
 character cue followed by dialogue, `>> CUT TO:` is a transition and `//`
-lines are comments or front matter.
+lines are comments or front matter. YouTube-style scripts use plain section
+headings (`### Hook`) and shot kinds such as `! TALKING HEAD`, `! B-ROLL`,
+`! SCREEN RECORDING` and `! TOP DOWN`; `// B-roll: ...` and `// On screen: ...`
+are cues inside a shot.
 
 To edit a script, call get_script, change the markdown and pass all of it to
 set_script: the cards are rebuilt from it exactly as the web editor does, and

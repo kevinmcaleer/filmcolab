@@ -229,7 +229,7 @@ function endsInBlankLine(text) {
 function blockComments(text) {
     return (text || '').split('\n').filter(line => {
         const t = line.trim();
-        return t.startsWith('//') && !/Duration:\s*\d+/i.test(t) && !/^\/\/\s*note\s*:/i.test(t);
+        return t.startsWith('//') && !/Duration:\s*\d+/i.test(t) && !/^\/\/\s*(?:note|b[- ]?roll|on[- ]screen(?: text)?)\s*:/i.test(t);
     });
 }
 

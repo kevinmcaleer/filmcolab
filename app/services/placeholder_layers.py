@@ -119,6 +119,10 @@ HORIZON = {"eye_level": 0.55, "high": 0.22, "low": 0.8, "aerial": None}
 # ---- Defaults from a camera direction ----
 
 SHOT_TYPE_DEFAULTS = {
+    "talking_head": {"framing": "medium_close_up"},
+    "screen_recording": {"framing": "wide", "people": 0, "background": "none", "label": "Screen recording"},
+    "broll": {"framing": "wide", "people": 0, "label": "B-roll"},
+    "top_down": {"framing": "close_up", "people": 0, "angle": "aerial", "background": "none", "label": "Top-down"},
     "wide": {"framing": "wide", "background": "exterior", "sky": True},
     "medium": {"framing": "medium"},
     "medium_close": {"framing": "medium_close_up"},

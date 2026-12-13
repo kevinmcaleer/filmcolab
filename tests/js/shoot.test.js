@@ -23,7 +23,7 @@ async function loadShoot({ role = 'owner', refuse = false, prefs = null } = {}) 
         template: 'shoot.html',
         context: { storyboard_id: 7 },
         url: 'http://localhost/storyboards/7/shoot',
-        scripts: ['app.js', 'shoot.js'],
+        scripts: ['app.js', 'shot_kinds.js', 'shoot.js'],
         setup: (w) => {
             w.localStorage.setItem('auth_token', 'test-token');
             w.WebSocket = undefined;
@@ -61,6 +61,16 @@ describe('shoot list helpers', () => {
         assert.equal(window.sceneLocation('INT./EXT. CAR - NIGHT'), 'CAR');
         assert.equal(window.sceneLocation('Opening'), 'Opening');
         assert.equal(window.sceneLocation(''), 'No location');
+    });
+
+    test('a shot says its kind once, and its B-roll and on-screen cues (issue 325)', async () => {
+        const { window } = await loadShoot();
+        assert.equal(window.shotSetupText('TALKING HEAD'), 'Talking head');
+        assert.equal(window.shotSetupText('MCU'), 'Medium close-up · MCU');
+        assert.equal(window.shotSetupText('PAN LEFT'), 'PAN LEFT');
+        const html = window.shotCuesHTML('Hi\n// B-roll: servos\n// On screen: Parts list');
+        assert.match(html, /bi-camera-reels.*B-roll: servos/);
+        assert.match(html, /bi-fonts.*On screen: Parts list/);
     });
 });
 

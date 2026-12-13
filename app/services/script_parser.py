@@ -172,6 +172,24 @@ def shot_notes(text: str) -> List[str]:
     return notes
 
 
+# One-line cues inside a shot (issue #325): `// B-roll: soldering close-up`
+# and `// On screen: Part list`. They are comments, so the spoken script and
+# the teleprompter stay as they are.
+CUE_COMMENT = re.compile(r"^//\s*(b[- ]?roll|on[- ]screen(?: text)?)\s*:\s*(.*)$", re.IGNORECASE)
+CUE_LABELS = {"broll": "B-roll", "on_screen": "On screen"}
+
+
+def shot_cues(text: str) -> List[Tuple[str, str]]:
+    """The B-roll and on-screen text cues in a shot's text, as (kind, text) pairs."""
+    cues = []
+    for line in (text or "").split("\n"):
+        match = CUE_COMMENT.match(line.strip())
+        if match and match.group(2).strip():
+            kind = "broll" if match.group(1).lower().startswith("b") else "on_screen"
+            cues.append((kind, match.group(2).strip()))
+    return cues
+
+
 def without_comments(text: str) -> str:
     """The text without `//` lines, for timing and previews."""
     return "\n".join(line for line in (text or "").split("\n") if not line.strip().startswith("//"))
@@ -305,7 +323,7 @@ def parse_editor_cards(markdown: str, words_per_minute: int = DEFAULT_WORDS_PER_
             match = DURATION_COMMENT.search(stripped)
             if match:
                 duration = int(match.group(1))
-            elif NOTE_COMMENT.match(stripped) and current is not None and current.type == "shot":
+            elif (NOTE_COMMENT.match(stripped) or CUE_COMMENT.match(stripped)) and current is not None and current.type == "shot":
                 content.append(line)
             continue
         if stripped == "---":
