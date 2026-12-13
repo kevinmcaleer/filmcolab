@@ -198,3 +198,9 @@
 - [x] #150 Drag scenes and shots onto the timeline
 - [x] #151 Follow the playhead
 - [ ] #152 Distribute (Developer ID, notarised)
+
+## Epic #337: Teleprompter and script in the Final Cut panel
+- [x] #338 Hosted pages sign in with the panel's API token (#token=)
+- [x] #339 Script tab that follows the playhead
+- [x] #340 Teleprompter tab
+- [x] #341 Pair a phone with a QR code in the panel

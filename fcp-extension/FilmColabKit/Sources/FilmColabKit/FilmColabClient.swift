@@ -105,23 +105,37 @@ public struct FilmColabClient: Sendable {
         try await get("api/export/storyboards/\(storyboardID)/fcpxml/timeline")
     }
 
+    /// A fresh phone pairing code for the project's teleprompter.
+    public func pairing(for storyboardID: Int) async throws -> Pairing {
+        try await get("api/storyboards/\(storyboardID)/teleprompter/pairing", method: "POST")
+    }
+
+    /// A FilmColab page signed in with this token, for hosting in the panel.
+    /// The token rides in the fragment, which is never sent to the server.
+    public func hostedPageURL(_ path: String) -> URL {
+        var parts = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        parts.fragment = "token=\(token)"
+        return parts.url!
+    }
+
     /// The web page for a project, to open in a browser.
     public func webURL(of storyboardID: Int) -> URL {
         baseURL.appendingPathComponent("storyboards/\(storyboardID)")
     }
 
-    func request(_ path: String, query: [URLQueryItem] = []) -> URLRequest {
+    func request(_ path: String, query: [URLQueryItem] = [], method: String = "GET") -> URLRequest {
         var parts = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { parts.queryItems = query }
         var request = URLRequest(url: parts.url!)
+        request.httpMethod = method
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.timeoutInterval = 20
         return request
     }
 
-    private func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
-        let data = try await fetch(path, query: query)
+    private func get<T: Decodable>(_ path: String, query: [URLQueryItem] = [], method: String = "GET") async throws -> T {
+        let data = try await fetch(path, query: query, method: method)
         do {
             return try JSONDecoder().decode(T.self, from: data)
         } catch {
@@ -129,11 +143,11 @@ public struct FilmColabClient: Sendable {
         }
     }
 
-    private func fetch(_ path: String, query: [URLQueryItem] = []) async throws -> Data {
+    private func fetch(_ path: String, query: [URLQueryItem] = [], method: String = "GET") async throws -> Data {
         let data: Data
         let response: HTTPURLResponse
         do {
-            (data, response) = try await transport.send(request(path, query: query))
+            (data, response) = try await transport.send(request(path, query: query, method: method))
         } catch let error as FilmColabError {
             throw error
         } catch {

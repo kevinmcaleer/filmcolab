@@ -40,4 +40,19 @@ Dragging and following the playhead:
   clicking a shot moves the playhead there, using the offsets from
   ``.../fcpxml/timeline``. Retiming clips in Final Cut makes it drift.
 
+Script and teleprompter (epic #337):
+
+- The **Script** tab hosts the edit companion page (``/storyboards/{id}/companion``)
+  in a web view. While the panel follows the playhead, Final Cut's playhead
+  drives ``FilmColabCompanion.setPlayhead`` and the page's ``seek`` messages move
+  Final Cut's playhead, converted between the export's and the companion's
+  clocks.
+- The **Teleprompter** tab hosts the teleprompter page in controller mode.
+  **Pair a phone** asks ``POST /api/storyboards/{id}/teleprompter/pairing`` for a
+  code and draws its QR code in the panel; the phone joins the same
+  remote-control room.
+- Hosted pages sign in with the panel's API token from ``#token=fc_…`` in
+  their address: ``app.js`` keeps it in memory only and removes it from the
+  address.
+
 Still to come: a signed, notarised download (#152).

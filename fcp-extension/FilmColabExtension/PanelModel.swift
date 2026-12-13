@@ -19,6 +19,20 @@ final class PanelModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var serverText: String
     @Published var tokenText = ""
+    @Published var tab: ProjectTab = ProjectTab(rawValue: UserDefaults.standard.string(forKey: "projectTab") ?? "") ?? .shots {
+        didSet {
+            defaults.set(tab.rawValue, forKey: "projectTab")
+            showPage(for: tab)
+        }
+    }
+    @Published private(set) var pairing: Pairing?
+    @Published private(set) var isPairing = false
+    @Published private(set) var pairingError: String?
+
+    /// The edit companion's Script tab and the teleprompter (issues #339, #340)
+    let scriptPage = HostedPage()
+    let teleprompterPage = HostedPage()
+    private var lastCompanionSeconds: Double?
     @Published private(set) var timelineMap: TimelineMap?
     @Published private(set) var timelineState = TimelineState()
 
@@ -43,6 +57,15 @@ final class PanelModel: ObservableObject {
         timeline.onChange = { [weak self] state in
             guard let self, self.timelineState != state else { return }
             self.timelineState = state
+            self.sendPlayheadToScript()
+        }
+        scriptPage.onMessage = { [weak self] type, body in
+            guard type == "seek", let seconds = (body["seconds"] as? NSNumber)?.doubleValue else { return }
+            self?.scriptSeeked(to: seconds)
+        }
+        scriptPage.onLoaded = { [weak self] in
+            self?.lastCompanionSeconds = nil
+            self?.sendPlayheadToScript()
         }
     }
 
@@ -86,6 +109,71 @@ final class PanelModel: ObservableObject {
     }
 
     /// Moves Final Cut's playhead to the start of a scene or shot.
+    // MARK: Script and teleprompter tabs (issues #339, #340)
+
+    private var playheadMapper: PlayheadMapper? {
+        guard isFollowing, let outline, let timelineMap else { return nil }
+        return PlayheadMapper(outline: outline, map: timelineMap)
+    }
+
+    /// Loads the page for a tab the first time it is shown for this project.
+    private func showPage(for tab: ProjectTab) {
+        guard case .outline(let storyboard) = screen, let client else { return }
+        switch tab {
+        case .shots:
+            break
+        case .script:
+            scriptPage.show(client.hostedPageURL("storyboards/\(storyboard.id)/companion"))
+        case .teleprompter:
+            teleprompterPage.show(client.hostedPageURL("storyboards/\(storyboard.id)/teleprompter"))
+        }
+    }
+
+    /// Final Cut's playhead, on the companion's clock, while following.
+    private func sendPlayheadToScript() {
+        guard scriptPage.url != nil else { return }
+        if let name = timelineState.sequenceName {
+            scriptPage.run("window.FilmColabCompanion && FilmColabCompanion.setSequence(\(jsString(name)))")
+        }
+        guard let mapper = playheadMapper, let seconds = timelineState.playheadSeconds,
+              let companion = mapper.companionSeconds(fromExport: seconds) else { return }
+        if let last = lastCompanionSeconds, abs(last - companion) < 0.04 { return }
+        lastCompanionSeconds = companion
+        scriptPage.run("window.FilmColabCompanion && FilmColabCompanion.setPlayhead(\(companion))")
+    }
+
+    /// A shot clicked or a time typed in the Script tab moves Final Cut's playhead.
+    private func scriptSeeked(to seconds: Double) {
+        guard let mapper = playheadMapper, let target = mapper.exportSeconds(fromCompanion: seconds) else { return }
+        lastCompanionSeconds = seconds
+        timeline.movePlayhead(toSeconds: target)
+    }
+
+    private func clearPages() {
+        scriptPage.clear()
+        teleprompterPage.clear()
+        lastCompanionSeconds = nil
+        pairing = nil
+    }
+
+    // MARK: Pairing a phone (issue #341)
+
+    func makePairing(for storyboard: StoryboardSummary) {
+        guard let client else { return }
+        isPairing = true
+        pairing = nil
+        pairingError = nil
+        Task {
+            do {
+                pairing = try await client.pairing(for: storyboard.id)
+            } catch {
+                pairingError = (error as? LocalizedError)?.errorDescription
+                    ?? "Couldn't make a pairing code. Try again."
+            }
+            isPairing = false
+        }
+    }
+
     func jump(to cardID: Int) {
         guard isFollowing, let start = timelineMap?.start(of: cardID) else { return }
         timeline.movePlayhead(toSeconds: Double(start))
@@ -158,6 +246,7 @@ final class PanelModel: ObservableObject {
         timelineMap = nil
         thumbnails = [:]
         errorMessage = nil
+        clearPages()
         screen = .signIn
     }
 
@@ -179,6 +268,7 @@ final class PanelModel: ObservableObject {
         outline = nil
         timelineMap = nil
         thumbnails = [:]
+        clearPages()
         screen = .outline(storyboard)
         run { try await self.loadOutline(of: storyboard) }
     }
@@ -187,6 +277,7 @@ final class PanelModel: ObservableObject {
         defaults.removeObject(forKey: Key.lastStoryboard)
         loadTask?.cancel()
         outline = nil
+        clearPages()
         screen = .storyboards
         run { try await self.loadStoryboards() }
     }
@@ -216,6 +307,8 @@ final class PanelModel: ObservableObject {
         guard screen == .outline(storyboard) else { return }
         outline = loaded
         timelineMap = loadedMap
+        showPage(for: tab)
+        sendPlayheadToScript()
         await loadThumbnails(for: loaded, of: storyboard, using: client)
     }
 
@@ -258,4 +351,12 @@ enum PanelError: LocalizedError {
     var errorDescription: String? {
         "Couldn't save the token in your keychain. Unlock your keychain and try again."
     }
+}
+
+/// A Swift string as a JavaScript string literal.
+func jsString(_ text: String) -> String {
+    guard let data = try? JSONEncoder().encode(text), let literal = String(data: data, encoding: .utf8) else {
+        return "\"\""
+    }
+    return literal
 }

@@ -35,9 +35,32 @@ struct OutlineView: View {
                 .accessibilityLabel("Open in FilmColab")
             }
         }
-        FollowBar(model: model)
-        Divider()
+        Picker("View", selection: $model.tab) {
+            ForEach(ProjectTab.allCases) { tab in
+                Text(tab.title).tag(tab)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
 
+        switch model.tab {
+        case .shots:
+            FollowBar(model: model)
+            Divider()
+            shots
+        case .script:
+            FollowBar(model: model)
+            Divider()
+            HostedPageView(page: model.scriptPage)
+        case .teleprompter:
+            TeleprompterTab(model: model, storyboard: storyboard)
+        }
+    }
+
+    @ViewBuilder
+    private var shots: some View {
         if let outline = model.outline {
             if outline.scenes.isEmpty {
                 EmptyMessage(title: "No scenes yet",
