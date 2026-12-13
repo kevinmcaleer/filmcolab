@@ -11,6 +11,11 @@ const SCENES = [
         { id: 21, title: 'Wiring', duration: null, camera_direction: null, markdown_content: '>> CUT TO:' },
     ] },
 ];
+const CUE_SCENES = [
+    { id: 1, title: 'INT. BENCH - DAY', markdown_content: '', shots: [
+        { id: 11, title: 'Pins', duration: 4, camera_direction: 'CLOSE UP', markdown_content: 'Three pins.\n// On screen: VCC · GND · DATA' },
+    ] },
+];
 const COMMENTS = [
     { id: 1, username: 'kev', content: 'Trim this.', quote: 'The servo turns.', resolved: false, created_at: new Date().toISOString(), replies: [] },
     { id: 2, username: 'sam', content: 'Nice intro.', quote: 'Today we build', resolved: false, created_at: new Date().toISOString(), replies: [{ id: 3, username: 'kev', content: 'Agreed.', created_at: new Date().toISOString() }] },
@@ -377,6 +382,28 @@ describe('companion page', () => {
         await window.downloadCommentMarkers();
         assert.deepEqual(fetched, [['/api/storyboards/9/comments/markers.fcpxml', 'Bearer test-token']]);
         assert.equal(JSON.stringify(posted.at(-1)), '{"type":"markers","name":"Robot_arm_comments.fcpxml","count":2,"fcpxml":"<fcpxml/>"}');
+    });
+
+    test('inside Final Cut an on-screen cue and selected text are offered as titles (#386)', async () => {
+        const browser = await loadCompanion({ scenes: CUE_SCENES });
+        assert.equal(browser.doc.querySelector('.companion-title-grip'), null, 'no grip in a browser');
+        const posted = [];
+        const webkit = { messageHandlers: { filmcolab: { postMessage: (m) => posted.push(m) } } };
+        const { window, doc } = await loadCompanion({ webkit, scenes: CUE_SCENES });
+        const grip = doc.querySelector('#tab-script .companion-title-grip');
+        assert.ok(grip, 'the cue has a grip');
+        assert.equal(grip.dataset.title, 'VCC · GND · DATA');
+        grip.click();
+        assert.equal(JSON.stringify(posted.at(-1)), '{"type":"title","text":"VCC · GND · DATA","seconds":4}');
+        window.getSelection = () => '  three   pins ';
+        window.offerSelectedTitle();
+        assert.equal(JSON.stringify(posted.at(-1)), '{"type":"title","text":"three pins","seconds":3}');
+        const before = posted.length;
+        window.offerSelectedTitle();
+        assert.equal(posted.length, before, 'the same selection is not offered twice');
+        window.getSelection = () => '';
+        window.offerSelectedTitle();
+        assert.equal(posted.length, before);
     });
 
     test('markers download as a file without a host, and a 404 is explained', async () => {

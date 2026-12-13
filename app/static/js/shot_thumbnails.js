@@ -613,14 +613,21 @@ function thumbnailSvg(layers, { label } = {}) {
     return `<svg class="shot-thumb" viewBox="0 0 ${THUMBNAIL_WIDTH} ${THUMBNAIL_HEIGHT}" preserveAspectRatio="xMidYMid slice" focusable="false" ${name}>${ordered.map(({ layer }) => thumbnailLayerSvg(layer)).join('')}</svg>`;
 }
 
+// Your own picture (issue 329) covers the drawing, cropped to the frame like a still
+function thumbnailPictureSvg(url, { label } = {}) {
+    const name = label ? `role="img" aria-label="${thumbnailEscape(label)}"` : 'aria-hidden="true"';
+    return `<svg class="shot-thumb shot-thumb-picture" viewBox="0 0 ${THUMBNAIL_WIDTH} ${THUMBNAIL_HEIGHT}" preserveAspectRatio="xMidYMid slice" focusable="false" ${name}><rect class="th-wall" width="${THUMBNAIL_WIDTH}" height="${THUMBNAIL_HEIGHT}"/><image href="${thumbnailEscape(url)}" width="${THUMBNAIL_WIDTH}" height="${THUMBNAIL_HEIGHT}" preserveAspectRatio="xMidYMid slice"/></svg>`;
+}
+
 function shotThumbnailSvg(card, options) {
+    if (card && card.picture_url) return thumbnailPictureSvg(card.picture_url, options);
     return thumbnailSvg(shotThumbnailLayers(card, options), options);
 }
 
 if (typeof module !== 'undefined') {
     module.exports = {
         THUMBNAIL_SLOTS, THUMBNAIL_ART, thumbnailLayersForKind, thumbnailLayersFromConfig,
-        shotThumbnailLayers, thumbnailSvg, shotThumbnailSvg,
+        shotThumbnailLayers, thumbnailSvg, shotThumbnailSvg, thumbnailPictureSvg,
         composeThumbnailLayers, thumbnailShotFacts, thumbnailPropsIn, THUMBNAIL_PROP_WORDS,
         THUMBNAIL_ART_NAMES, thumbnailArtList,
         thumbnailEditorLayers, thumbnailShownLayers, thumbnailLayerWith, thumbnailLayerChoices, thumbnailLayerName,

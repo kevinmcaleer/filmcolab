@@ -6,7 +6,7 @@ import io
 import zipfile
 from typing import Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
@@ -16,6 +16,7 @@ from app.services.workflow_steps import complete_auto_steps
 from app.api.dependencies import get_current_user
 from app.services.fcpxml_generator import FCPXMLGenerator, FCPXMLCard
 from app.services.placeholder_layers import card_placeholder
+from app.services.card_pictures import picture_bytes
 from app.services.script_sync import storyboard_markdown
 
 logger = logging.getLogger(__name__)
@@ -164,6 +165,30 @@ def shots_for_drag(card: Card, db: Session) -> List[Card]:
     return [card]
 
 
+TITLE_MAX_SECONDS = 60
+
+
+@router.get("/storyboards/{storyboard_id}/fcpxml/title")
+async def export_title_fcpxml(
+    storyboard_id: int,
+    text: str = Query(..., min_length=1, max_length=500),
+    seconds: float = Query(DEFAULT_SHOT_SECONDS, gt=0, le=TITLE_MAX_SECONDS),
+    lower_third: bool = False,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    A line of the script as a Basic Title to drop on a Final Cut timeline.
+    The panel's Script tab drags this for on-screen text cues and selected
+    text (issue #386).
+    """
+    await get_user_storyboard(storyboard_id, current_user, db)
+    if not text.strip():
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="The title has no text")
+    content = FCPXMLGenerator(storyboard_title="Title").generate_title_clip(text, seconds, lower_third)
+    return Response(content=content, media_type="application/xml")
+
+
 @router.get("/storyboards/{storyboard_id}/fcpxml/cards/{card_id}")
 async def export_card_fcpxml(
     storyboard_id: int,
@@ -242,8 +267,14 @@ async def export_fcpxml(
             fcpxml_cards = []
             for i, card in enumerate(cards):
                 # Generate placeholder image
-                placeholder_filename = f"placeholder_{i+1}.png"
-                placeholder_bytes = card_placeholder(card.placeholder_config, card.camera_direction)
+                # Your own picture when the shot has one (issue #329), else the drawn still
+                own = picture_bytes(card.picture_key) if card.picture_key else None
+                if own:
+                    placeholder_filename = f"shot_{i+1}.jpg"
+                    placeholder_bytes = own
+                else:
+                    placeholder_filename = f"placeholder_{i+1}.png"
+                    placeholder_bytes = card_placeholder(card.placeholder_config, card.camera_direction)
 
                 # Add placeholder to ZIP
                 zip_file.writestr(f"Media/{placeholder_filename}", placeholder_bytes)

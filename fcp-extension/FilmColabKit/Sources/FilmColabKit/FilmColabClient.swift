@@ -100,6 +100,14 @@ public struct FilmColabClient: Sendable {
         try await fetch("api/export/storyboards/\(storyboardID)/fcpxml/project")
     }
 
+    /// A line of the script as a Basic Title to drop on the timeline (issue #386).
+    public func titleFCPXML(storyboardID: Int, text: String, seconds: Double) async throws -> Data {
+        try await fetch("api/export/storyboards/\(storyboardID)/fcpxml/title", query: [
+            URLQueryItem(name: "text", value: text),
+            URLQueryItem(name: "seconds", value: String(format: "%.2f", min(max(seconds, 0.5), 60))),
+        ])
+    }
+
     /// Where each card sits in the exported project, for following the playhead.
     public func timeline(of storyboardID: Int) async throws -> TimelineMap {
         try await get("api/export/storyboards/\(storyboardID)/fcpxml/timeline")
@@ -123,9 +131,20 @@ public struct FilmColabClient: Sendable {
         baseURL.appendingPathComponent("storyboards/\(storyboardID)")
     }
 
+    private static let queryValueAllowed: CharacterSet = {
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&=+?#/")
+        return allowed
+    }()
+
     func request(_ path: String, query: [URLQueryItem] = [], method: String = "GET") -> URLRequest {
         var parts = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
-        if !query.isEmpty { parts.queryItems = query }
+        if !query.isEmpty {
+            // URLComponents leaves "&", "=" and "+" alone in values; a title's text can hold them
+            parts.percentEncodedQueryItems = query.map {
+                URLQueryItem(name: $0.name, value: $0.value?.addingPercentEncoding(withAllowedCharacters: Self.queryValueAllowed))
+            }
+        }
         var request = URLRequest(url: parts.url!)
         request.httpMethod = method
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
