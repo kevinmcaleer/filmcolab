@@ -38,7 +38,7 @@ alembic history
 ## Migration History
 
 ### Initial Schema
-- **Date**: TBD
+- **Date**: 2025, before the first Alembic revision (empty databases now get this schema from the models, see `app/services/database_setup.py`)
 - **Description**: Initial database schema with all tables
 - **Tables Created**:
   - users

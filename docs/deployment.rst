@@ -76,8 +76,10 @@ Configure the following environment variables for production:
 
    * - Variable
      - Description
+   * - ``JWT_SECRET_KEY``
+     - Strong random key that signs login tokens; the app won't start without it
    * - ``SECRET_KEY``
-     - Strong random key for JWT signing
+     - Strong random key that signs shot-picture links (falls back to ``JWT_SECRET_KEY``)
    * - ``DATABASE_URL``
      - PostgreSQL connection string
    * - ``DEBUG``
@@ -168,13 +170,13 @@ through the tunnel or the CDN) or another S3 provider.
 Production Checklist
 --------------------
 
-- Set a strong ``SECRET_KEY`` (at least 32 characters)
+- Set strong ``JWT_SECRET_KEY`` and ``SECRET_KEY`` values (at least 32 characters)
 - Set ``DEBUG=False``
 - Configure CORS ``ALLOWED_ORIGINS`` for your domain
 - Set up SMTP credentials for email verification
 - Configure Stripe keys for payment processing
 - Ensure PostgreSQL is accessible and migrations are applied
 - Set up TLS/SSL termination (via reverse proxy)
-- Configure log aggregation for the ``python-json-logger`` output
+- Read the app's logs with ``docker compose logs app``: it logs to stderr only
 
 See ``design/deployment_tasks.md`` for the latest deployment steps and requirements.
