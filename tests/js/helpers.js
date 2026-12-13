@@ -17,8 +17,11 @@ function renderTemplate(templateName, context) {
         source = fs.readFileSync(path.join(ROOT, 'app', 'templates', parent[1]), 'utf8')
             .replace(BLOCK, (_, name, body) => blocks[name] ?? body);
     }
-    source = source.replace(/\{% include "([^"]+)" %\}/g,
-        (_, name) => fs.readFileSync(path.join(ROOT, 'app', 'templates', name), 'utf8'));
+    // Includes inside included files too
+    const INCLUDE = /\{% include "([^"]+)" %\}/g;
+    while (INCLUDE.test(source)) {
+        source = source.replace(INCLUDE, (_, name) => fs.readFileSync(path.join(ROOT, 'app', 'templates', name), 'utf8'));
+    }
     return source
         .replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key) => String(context[key] ?? ''))
         .replace(/\{\{[\s\S]*?\}\}|\{%[\s\S]*?%\}/g, '');

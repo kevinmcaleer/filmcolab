@@ -6,21 +6,21 @@
 // read-through, filming, the Final Cut Pro export, a linked video) move it on.
 
 // The stages in the bar. Develop is agent work before the script, so it stays on the map.
-// Slides shows only in projects that have a Slides step (issue 445).
+// Slides (issue 445) and Build (issue #460) show only in projects that have them.
 const STAGE_BAR_STAGES = [
-    ['script', 'Script'], ['storyboard', 'Storyboard'], ['slides', 'Slides'], ['rehearse', 'Rehearse'],
+    ['script', 'Script'], ['storyboard', 'Storyboard'], ['slides', 'Slides'], ['build', 'Build'], ['rehearse', 'Rehearse'],
     ['shoot', 'Shoot'], ['edit', 'Edit'], ['publish', 'Publish'], ['learn', 'Learn'],
 ];
 
 // Where each stage's work happens, under /storyboards/{id}
 const STAGE_BAR_PAGES = {
-    script: '#script', storyboard: '#storyboard', slides: '/slides', rehearse: '/teleprompter', shoot: '/shoot',
+    script: '#script', storyboard: '#storyboard', build: '/build', slides: '/slides', rehearse: '/teleprompter', shoot: '/shoot',
     edit: '/edit', publish: '#videos', learn: '#stats',
 };
 
 // Pages a step can name (workflow_steps.STEP_PAGES)
 const STEP_BAR_PAGES = {
-    project: '#script', slides: '/slides', teleprompter: '/teleprompter', shoot: '/shoot', companion: '/companion', edit: '/edit',
+    project: '#script', build: '/build', slides: '/slides', teleprompter: '/teleprompter', shoot: '/shoot', companion: '/companion', edit: '/edit',
     videos: '#videos',
 };
 
@@ -79,6 +79,8 @@ function nextStepHref(bar, step) {
 function stageCount(stage, list) {
     if (stage === 'edit' && list.edit_left) return `${list.edit_left} left`;
     if (stage === 'script' && list.findings_open) return `${list.findings_open} to check`;
+    if (stage === 'script' && list.notes_open) return `${list.notes_open} ${list.notes_open === 1 ? 'note' : 'notes'}`;
+    if (stage === 'build' && list.build_needed_left) return `${list.build_needed_left} needed`;
     if (stage === 'publish' && list.publish_held) return 'Held';
     if (stage === 'publish' && list.requirements_missing) return `${list.requirements_missing} missing`;
     if (list.late_stage === stage) return 'Late';
@@ -133,7 +135,7 @@ function renderStageBar(bar, list) {
     const steps = list.steps || [];
     const next = nextStageBarStep(steps);
     const current = next ? next.stage : 'learn';
-    const stages = stageBarStages(steps);
+    const stages = stageBarStages(steps).filter(([key]) => key !== 'build' || list.build_stage);
     const currentIndex = stages.findIndex(([key]) => key === current);
     const page = bar.dataset.page;
     const items = stages.map(([key, label], index) => {
@@ -194,7 +196,27 @@ function renderStageBar(bar, list) {
     }
     bar.hidden = false;
     markStageBarHere();
+    fitStageBar(bar);
+    // Measured again once the fonts are in: before, the words can be wider
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitStageBar(bar));
 }
+
+// When the stages don't fit beside the site's links (a Build stage on a wide
+// window), the bar folds them into the chip as on narrower windows (issue #460)
+function fitStageBar(bar) {
+    const row = bar.parentElement;
+    if (!row || window.innerWidth <= 1200) {
+        bar.classList.remove('compact');
+        return;
+    }
+    bar.classList.remove('compact');
+    if (bar.scrollWidth > bar.clientWidth + 1 || row.scrollWidth > row.clientWidth + 1) bar.classList.add('compact');
+}
+
+window.addEventListener('resize', () => {
+    const bar = document.getElementById('stage-bar');
+    if (bar && !bar.hidden) fitStageBar(bar);
+});
 
 // Read the steps again: after an export, on return from the teleprompter, when a shot is filmed
 async function refreshStageBar() {
@@ -231,6 +253,43 @@ function followStageBarLink(event) {
     openProjectPlace(url.hash);
 }
 
+// Quick notes (issue #456) fetch their code when the pencil is first pressed,
+// or straight away when notes typed offline are still waiting to be sent
+const STAGE_BAR_VERSION = new URLSearchParams((document.currentScript?.src || '').split('?')[1] || '').get('v') || '';
+let quickNoteScript = null;
+
+function loadQuickNoteScript() {
+    if (typeof wireQuickNotes === 'function') return Promise.resolve();
+    if (!quickNoteScript) {
+        quickNoteScript = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = `/static/js/quick_notes.js${STAGE_BAR_VERSION ? `?v=${STAGE_BAR_VERSION}` : ''}`;
+            script.onload = () => { wireQuickNotes(); resolve(); };
+            script.onerror = () => { quickNoteScript = null; reject(new Error('not loaded')); };
+            document.body.appendChild(script);
+        });
+    }
+    return quickNoteScript;
+}
+
+async function openQuickNote() {
+    try {
+        await loadQuickNoteScript();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('quickNoteModal')).show();
+    } catch (error) {
+        showFlashMessage('Couldn\'t open quick notes. Check your connection and try again.', 'danger');
+    }
+}
+
+function initQuickNoteButton() {
+    const button = document.getElementById('quick-note-button');
+    if (!button || !document.getElementById('quickNoteModal')) return;
+    button.addEventListener('click', openQuickNote);
+    let waiting = false;
+    try { waiting = JSON.parse(localStorage.getItem('filmcolab.quickNotes') || '[]').length > 0; } catch (e) { /* private mode */ }
+    if (waiting) loadQuickNoteScript().catch(() => {});
+}
+
 function initStageBar() {
     const bar = document.getElementById('stage-bar');
     if (!bar) return;
@@ -245,6 +304,7 @@ function initStageBar() {
             document.getElementById('stage-bar-chip')?.focus();
         }
     });
+    initQuickNoteButton();
     refreshStageBar();
     // Steps tick on other pages (the teleprompter, the shoot list on a phone)
     document.addEventListener('visibilitychange', () => {

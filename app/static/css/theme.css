@@ -1029,6 +1029,39 @@ body {
     }
 }
 
+/* Wider windows whose bar is too full (a Build stage, the site's links): the
+   same chip, set by stage_bar.js when the stages don't fit (issue #460) */
+.stage-bar.compact .stage-bar-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+    margin: 0 auto;
+}
+
+.stage-bar.compact .stage-bar-stages {
+    display: none;
+    position: absolute;
+    top: calc(100% + var(--fc-space-3));
+    left: 50%;
+    z-index: var(--fc-layer-menu);
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 200px;
+    transform: translateX(-50%);
+    border: 1px solid var(--fc-color-line);
+    background: var(--fc-color-bar);
+    box-shadow: var(--fc-shadow-pop);
+}
+
+.stage-bar.compact.open .stage-bar-stages {
+    display: flex;
+}
+
+.stage-bar.compact .stage-bar-stage a {
+    flex: 1;
+    padding: var(--fc-space-3) var(--fc-space-4);
+}
+
 /* Phones: the stages take a row of their own under the bar */
 @media (max-width: 768px) {
     .app-bar {
@@ -1055,4 +1088,74 @@ body {
         left: 0;
         transform: none;
     }
+}
+
+/* Quick notes (issue #456) */
+.stage-bar-note {
+    flex: 0 0 auto;
+    position: relative;
+}
+
+.stage-bar-note-count {
+    margin-left: var(--fc-space-1);
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
+}
+
+.quick-note-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--fc-space-2);
+    margin-top: var(--fc-space-2);
+}
+
+.quick-note-status {
+    min-height: 1.25rem;
+    margin: var(--fc-space-2) 0 0;
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
+}
+
+.quick-note-heading {
+    margin-top: var(--fc-space-3);
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
+}
+
+.quick-note-item {
+    padding: var(--fc-space-2) 0;
+    border-top: 1px solid var(--fc-color-line);
+}
+
+.quick-note-item.closed .quick-note-text {
+    color: var(--fc-color-muted);
+    text-decoration: line-through;
+}
+
+.quick-note-item.waiting .quick-note-meta {
+    color: var(--fc-color-warn-ink);
+}
+
+.quick-note-meta {
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
+}
+
+.quick-note-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-2);
+    margin-top: var(--fc-space-2);
+}
+
+.quick-note-place {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-2);
+    margin-top: var(--fc-space-2);
+}
+
+.quick-note-place .form-select {
+    flex: 1 1 12rem;
 }

@@ -1,0 +1,112 @@
+/* The Build stage (issue #460) */
+.build {
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: var(--fc-space-3);
+}
+
+.build-project {
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
+}
+
+.build-title {
+    font-size: var(--fc-type-page-title-size);
+    font-weight: var(--fc-type-page-title-weight);
+    margin: 0;
+}
+
+.build-summary {
+    color: var(--fc-color-muted);
+    margin: var(--fc-space-1) 0 var(--fc-space-3);
+}
+
+.build-off {
+    max-width: 36rem;
+}
+
+.build-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--fc-space-3);
+}
+
+.build-panel {
+    background: var(--fc-color-bar);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-sm);
+    padding: var(--fc-space-3);
+}
+
+.build-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--fc-space-2);
+}
+
+.build-panel-title {
+    font-size: var(--fc-type-ui-strong-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+    margin: 0 0 var(--fc-space-2);
+}
+
+.build-subtitle {
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
+    margin: var(--fc-space-2) 0 var(--fc-space-1);
+}
+
+.build-check {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+    padding: var(--fc-space-1) 0;
+}
+
+.build-check label {
+    flex: 1 1 auto;
+}
+
+.build-check.done label {
+    color: var(--fc-color-muted);
+    text-decoration: line-through;
+}
+
+.build-add {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-2);
+    margin-top: var(--fc-space-2);
+}
+
+.build-add .form-control {
+    flex: 1 1 14rem;
+}
+
+.build-add .form-select {
+    flex: 0 0 auto;
+    width: auto;
+}
+
+.build-parts li {
+    padding: var(--fc-space-1) 0;
+}
+
+.build-hint,
+.build-empty {
+    font-size: var(--fc-type-small-size);
+    color: var(--fc-color-muted);
+    margin: var(--fc-space-2) 0 0;
+}
+
+.build-log {
+    max-height: 24rem;
+    overflow: auto;
+}
+
+@media (max-width: 768px) {
+    .build-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

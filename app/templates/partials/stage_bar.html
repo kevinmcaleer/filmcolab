@@ -10,5 +10,8 @@
             <li><a class="dropdown-item stage-bar-map" id="stage-bar-map" href="/storyboards/{{ storyboard_id }}/workflow"></a></li>
         </ul>
     </div>
+    <!-- Jot a note while building or filming (issue #456) -->
+    <button type="button" class="btn btn-light stage-bar-note" id="quick-note-button" aria-label="Quick note" title="Quick note"><i class="bi bi-pencil-square" aria-hidden="true"></i><span class="stage-bar-note-count" id="quick-note-count" hidden></span></button>
 </nav>
+{% include "partials/quick_notes.html" %}
 <script src="{{ url_for('static', path='/js/stage_bar.js') }}?v={{ app_version }}"></script>

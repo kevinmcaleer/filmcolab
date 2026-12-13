@@ -7,7 +7,7 @@ Constraints and indexes from the codebase review (issue #65):
 - indexes on foreign keys that list pages filter by.
 
 Revision ID: b9e5d2a8c4f6
-Revises: a7c3e9f1b5d2
+Revises: f3c9a1e7b5d8
 Create Date: 2026-12-14 10:00:00.000000
 
 """
@@ -20,7 +20,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'b9e5d2a8c4f6'
-down_revision: Union[str, None] = 'a7c3e9f1b5d2'
+down_revision: Union[str, None] = 'f3c9a1e7b5d8'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

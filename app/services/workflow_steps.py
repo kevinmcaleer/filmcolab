@@ -23,7 +23,7 @@ FINISHED_STATUSES = ("done", "skipped")
 STEP_KINDS = ("human", "agent")
 AUTO_EVENTS = ("read_through", "all_shots_filmed", "fcpxml_exported", "video_linked",
                "cut_uploaded", "cut_shared", "cut_notes_done", "slides_exported")
-STEP_PAGES = ("project", "slides", "teleprompter", "shoot", "companion", "edit", "videos")
+STEP_PAGES = ("project", "slides", "teleprompter", "shoot", "companion", "edit", "videos", "build")
 # Edit steps that a cut ticks (issue #437); the client ones join a project once it has a review link
 CUT_EVENTS = ("cut_uploaded", "cut_shared", "cut_notes_done")
 CLIENT_EVENTS = ("cut_shared", "cut_notes_done")
@@ -43,6 +43,12 @@ DEFAULT_STEPS = [
     _step("draft_script", "Draft the script", "script", "agent"),
     _step("finish_script", "Finish the script", "script", page="project"),
     _step("check_shots", "Check the shots and timing", "storyboard", page="project"),
+    # The optional Build stage (issue #460): shown only on projects that have it
+    _step("electronics", "Build the electronics", "build", page="build"),
+    _step("print", "Design and 3D print the parts", "build", page="build"),
+    _step("code", "Write the code", "build", page="build"),
+    _step("wire_up", "Wire it up", "build", page="build"),
+    _step("test", "Test it", "build", page="build"),
     _step("read_through", "Read through on the teleprompter", "rehearse", auto="read_through", page="teleprompter"),
     _step("film", "Film every shot", "shoot", auto="all_shots_filmed", page="shoot"),
     _step("export_fcpxml", "Send the timeline to Final Cut Pro", "edit", auto="fcpxml_exported", page="edit"),

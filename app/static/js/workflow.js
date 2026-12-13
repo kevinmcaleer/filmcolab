@@ -7,7 +7,7 @@ if (!requireAuth()) {
 }
 
 const WORKFLOW_STAGES = [
-    ['develop', 'Develop'], ['script', 'Script'], ['storyboard', 'Storyboard'], ['rehearse', 'Rehearse'],
+    ['develop', 'Develop'], ['script', 'Script'], ['storyboard', 'Storyboard'], ['build', 'Build'], ['rehearse', 'Rehearse'],
     ['shoot', 'Shoot'], ['edit', 'Edit'], ['publish', 'Publish'], ['learn', 'Learn'],
 ];
 const STAGE_NAMES = Object.fromEntries(WORKFLOW_STAGES);
@@ -118,7 +118,8 @@ function workflowProgress(project) {
 
 // Move to (owners and editors), and Archive or Unarchive (owners)
 function moveMenuHTML(project) {
-    const items = canMoveProject(project) ? WORKFLOW_STAGES.filter(([stage]) => stage !== project.stage).map(([stage, name]) =>
+    const items = canMoveProject(project) ? WORKFLOW_STAGES.filter(([stage]) => stage !== project.stage
+        && (stage !== 'build' || project.has_build_stage)).map(([stage, name]) =>
         `<li><button type="button" class="dropdown-item" onclick="moveProject(${project.id}, '${stage}')">${name}</button></li>`) : [];
     if (items.length) items.unshift('<li><h6 class="dropdown-header">Move to</h6></li>');
     if (project.role === 'owner') {
@@ -187,7 +188,9 @@ function renderWorkflow() {
         (visible.length === workflowProjects.length ? countOf(visible.length, 'project')
             : `${visible.length} of ${countOf(workflowProjects.length, 'project')}`);
 
-    board.innerHTML = WORKFLOW_STAGES.map(([stage, name]) => {
+    // The Build column (issue #460) only when a project has the stage or is in it
+    const withBuild = workflowProjects.some(p => p.has_build_stage || p.stage === 'build');
+    board.innerHTML = WORKFLOW_STAGES.filter(([stage]) => stage !== 'build' || withBuild).map(([stage, name]) => {
         const projects = visible.filter(p => (p.stage || 'script') === stage);
         return `
             <section class="workflow-column${projects.length ? '' : ' is-empty'}" data-stage="${stage}" aria-labelledby="stage-${stage}">
