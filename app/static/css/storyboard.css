@@ -600,128 +600,102 @@
     align-items: stretch;
 }
 
-/* Swimlanes Container (Continuous Flow) */
+/* The shots, section by section. Sections flow along the row and wrap. */
 .swimlanes-container {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
-    gap: 0.5rem;
-    padding: 0.75rem;
+    gap: var(--fc-space-5) var(--fc-space-6);
+    padding: var(--fc-space-4);
     overflow-y: auto;
 }
 
-/* Scene group (marker + shots kept together) */
+/* A section: its head, then its shots */
 .scene-group {
     display: flex;
-    align-items: flex-start;
-    gap: 0.5rem;
-    min-width: 200px;
+    flex-direction: column;
+    gap: var(--fc-space-2);
+    min-width: 170px;
+    max-width: 100%;
 }
 
-/* Scene Marker (FCP-style chapter marker) */
+/* The section's head (issue 375): a square in its colour, number and name,
+   time. No tinted lane: the square and the filmstrip's line carry the colour.
+   It never makes the section wider than its shots. */
 .scene-marker {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    align-self: stretch;
-    width: 28px;
-    min-width: 28px;
+    gap: var(--fc-space-2);
+    width: 0;
+    min-width: 100%;
+    min-height: 28px;
     position: relative;
-    cursor: default;
+}
+
+.scene-marker-line {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--fc-radius-sm);
+    background: var(--scene, var(--fc-color-line));
+    cursor: pointer;
 }
 
 .scene-marker-label {
-    font-size: var(--fc-type-micro-size);
-    font-weight: 600;
-    color: var(--fc-color-muted);
-    white-space: nowrap;
-    writing-mode: vertical-rl;
-    text-orientation: mixed;
-    transform: rotate(180deg);
-    padding: 0.25rem 0;
-    cursor: pointer;
-    max-height: 120px;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--fc-color-ink);
+    font-size: var(--fc-type-small-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+    cursor: pointer;
 }
 
 .scene-marker-label:hover {
     color: var(--fc-color-accent);
 }
 
-.scene-marker-line {
-    flex: 1;
-    width: 3px;
-    background: var(--scene, var(--fc-color-line));
-    cursor: pointer;
-    border-radius: var(--fc-radius-pill);
-    min-height: 20px;
-}
-
-/* Scene marker actions (overlay on marker) */
-.scene-marker-actions {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    opacity: 0;
-    transition: opacity 0.15s;
-    z-index: 10;
-    background: rgba(var(--fc-rgb-bar), 0.9);
-    border-radius: var(--fc-radius-sm);
-}
-
-.scene-marker:hover .scene-marker-actions {
-    opacity: 1;
-}
-
-.scene-marker-actions .btn {
-    padding: 0.15rem 0.3rem;
+.scene-marker-time {
+    flex: none;
+    color: var(--fc-color-muted);
     font-size: var(--fc-type-micro-size);
-    width: 22px;
-    height: 22px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border-radius: 50%;
+    font-variant-numeric: tabular-nums;
 }
 
-/* Add Scene marker */
-.scene-marker-add {
-    cursor: pointer;
-    opacity: 0.4;
-    transition: opacity 0.15s;
+/* The section's "..." shows when the section is pointed at or has the focus */
+.scene-marker-actions {
+    flex: none;
+    opacity: 0;
 }
 
-.scene-marker-add:hover {
+.scene-group:hover .scene-marker-actions,
+.scene-marker:focus-within .scene-marker-actions,
+.scene-marker-actions:has(.dropdown-menu.show) {
     opacity: 1;
 }
 
-.scene-marker-add .scene-marker-label {
-    color: var(--fc-color-accent);
-}
-
-.scene-marker-add .scene-marker-line {
-    border: 1px dashed var(--fc-color-line);
+.scene-marker-menu-button {
+    min-height: 24px;
+    width: 24px;
+    padding: 0;
+    border-color: transparent;
     background: transparent;
-    width: 0;
+    color: var(--fc-color-muted);
 }
 
-/* Scene Shots Group (wraps inline with scene markers) */
-/* A scene's shots sit on a light tint of its colour */
+.scene-marker-actions .dropdown-item .bi {
+    margin-right: var(--fc-space-3);
+}
+
 .scene-shots-group {
     display: flex;
     flex-wrap: wrap;
     gap: var(--fc-space-4);
     min-height: 40px;
     min-width: 0;
-    padding: var(--fc-space-3);
-    border-radius: var(--fc-radius-md);
-    background: color-mix(in srgb, var(--scene, transparent) 12%, transparent);
 }
 
 .scene-shots-group.sortable-drag-over {
@@ -729,26 +703,23 @@
     border-radius: var(--fc-radius-sm);
 }
 
-/* Add shot card (dashed placeholder inside each scene group) */
-.add-shot-card {
-    width: 28px;
-    min-width: 28px;
-    align-self: stretch;
-    display: flex;
+/* An empty section: one quiet line where its first card will go */
+.add-shot-line {
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    border: 2px dashed var(--fc-color-line);
-    border-radius: var(--fc-radius-sm);
-    cursor: pointer;
+    gap: var(--fc-space-1);
+    min-height: var(--fc-control);
+    padding: 0 var(--fc-space-3);
+    border: 0;
+    border-radius: var(--fc-radius-md);
+    background: transparent;
     color: var(--fc-color-muted);
-    font-size: var(--fc-type-ui-size);
-    transition: all 0.15s;
+    font-size: var(--fc-type-small-size);
 }
 
-.add-shot-card:hover {
-    border-color: var(--fc-color-accent);
+.add-shot-line:hover {
+    background: var(--fc-color-hover);
     color: var(--fc-color-accent);
-    background: rgba(var(--fc-rgb-accent), 0.05);
 }
 
 /* Shot Card */
@@ -828,7 +799,7 @@
     filter: drop-shadow(0 1px 2px var(--fc-color-scrim));
 }
 
-/* Title and the card's "..." menu, which is always there */
+/* Title and the card's "..." menu */
 .shot-card-head {
     display: flex;
     align-items: center;
@@ -854,6 +825,22 @@
     border-color: transparent;
     background: transparent;
     color: var(--fc-color-muted);
+    /* Shows when the card is pointed at or has the focus (issue 375) */
+    opacity: 0;
+}
+
+.shot-card:hover .shot-card-menu-button,
+.shot-card:focus-within .shot-card-menu-button,
+.shot-card-menu-button[aria-expanded="true"] {
+    opacity: 1;
+}
+
+/* A finger cannot point: both menus are always there (#125) */
+@media (hover: none) {
+    .shot-card-menu-button,
+    .scene-marker-actions {
+        opacity: 1;
+    }
 }
 
 .shot-card-menu .dropdown-item .bi {
@@ -930,12 +917,12 @@
     overflow: hidden;
 }
 
+/* One line: the kind, then the status, and the length at the far end */
 .shot-card-meta {
     display: flex;
+    align-items: center;
     gap: 0.5rem;
     margin-top: 0.5rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--fc-color-line);
     font-size: var(--fc-type-micro-size);
     font-variant-numeric: tabular-nums;
     color: var(--fc-color-muted);
@@ -949,6 +936,11 @@
 }
 
 /* A length nobody set: italic, at full strength so it stays readable */
+.shot-card-meta .shot-duration {
+    flex: none;
+    margin-left: auto;
+}
+
 .shot-card-meta .shot-duration-default {
     font-style: italic;
 }
@@ -1809,10 +1801,6 @@
         min-width: 0;
     }
 
-    .add-shot-card {
-        flex: 1 1 28px;
-        min-height: 36px;
-    }
 
     .shot-card-title {
         font-size: var(--fc-type-ui-size);
@@ -2343,7 +2331,7 @@
 .scene-marker .inline-rename {
     position: absolute;
     top: 0;
-    left: 0;
+    left: var(--fc-space-5);
     width: 260px;
     z-index: var(--fc-layer-float);
 }
@@ -2664,9 +2652,8 @@
 
 /* Viewers: hide the controls that change the storyboard (see applyViewOnly) */
 .view-only .editor-only,
-.view-only .add-shot-card,
+.view-only .add-shot-line,
 .view-only .shot-card-insert,
-.view-only .scene-marker-add,
 .view-only .scene-marker-actions,
 .view-only .shot-card-overlay .btn {
     display: none !important;

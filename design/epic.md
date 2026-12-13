@@ -2271,3 +2271,23 @@ Kev chose on 2026-12-13 to fold Presenters into Lists for YouTube projects.
   the stylesheet and in `sheetBarPx()`; elsewhere it stays 54px so the tabs
   remain finger-sized under the grip.
 
+
+## Quieter shot cards (issue #375, epic #381)
+
+- A section is a column: `.scene-marker` is now its horizontal head (square
+  `.scene-marker-line`, which shows the section in the script; the label,
+  which renames it; `.scene-marker-time`; a Bootstrap dropdown in
+  `.scene-marker-actions`) above `.scene-shots-group`. The tint behind the
+  shots is gone.
+- Kev (2026-12-13) did not want the always-visible "+" at the end of each
+  section: `.add-shot-card` and the trailing `.scene-marker-add` are removed.
+  Shots are added from the hover dot beside a card, the section menu's Add
+  shot, or `.add-shot-line` in an empty section.
+- The card's and the section's "..." have `opacity: 0` until hover or
+  `:focus-within`, and are always shown under `@media (hover: none)`.
+- `shotDisplayTitle(shot)` shows a title that is only the camera direction in
+  sentence case, on the card and in the filmstrip's labels. The stored title
+  is unchanged.
+- The footer drops the clock icon and the rule; `.shot-duration` is pushed to
+  the end of the line.
+

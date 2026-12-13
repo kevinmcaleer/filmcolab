@@ -292,9 +292,12 @@ Scenes and shot cards
 
 - **Scene colour.** A scene wears one of ``scene-1`` to ``scene-8`` by its
   position, repeating after eight. ``.scene-colour-N`` (in ``theme.css``) sets
-  ``--scene``; the filmstrip group, the scene marker's line, the tint behind
-  the scene's shots (12% of the colour) and the strip on a project tile read
-  it. Text on a scene colour is ``on-scene``. Never build a colour in script.
+  ``--scene``; the filmstrip group, the square in a section's head and the
+  strip on a project tile read it. There is no tinted lane behind the shots.
+- **Section head.** ``.scene-marker`` sits above its shots: the square, the
+  number and name in ``small`` strong, the time in ``micro`` ``muted``, and a
+  "..." menu (Add shot, Rename, Edit, Delete). It never makes a section wider
+  than its shots: a long name is cut with an ellipsis. Text on a scene colour is ``on-scene``. Never build a colour in script.
 - **Shot card.** On ``bar`` with a 1px ``line`` border and ``radius-md``. No
   lift on hover: the border turns ``accent``. Title in ``ui-strong``, text in
   ``small``, length in ``micro`` with tabular numerals. The card under the
@@ -302,8 +305,17 @@ Scenes and shot cards
   (``.shot-card-picked``) wears an ``accent`` ring and the ``pop`` shadow. On
   a touch screen a card is picked up only after a 250ms press and hold, so a
   swipe scrolls; a mouse drags at once.
-- **Card actions.** Edit, Edit thumbnail and Delete are in a "..." menu that
-  is always on the card. Nothing is reachable by hover alone.
+- **Card actions.** Edit, Edit thumbnail and Delete are in a "..." menu. It
+  and the section's "..." show when the card or section is pointed at or has
+  the keyboard focus, and always where nothing can hover (``@media (hover:
+  none)``), so nothing is reachable by hover alone.
+- **Adding a shot.** There is no "+" column. A shot is added from the dot
+  beside a card, the section's "..." menu, or the one quiet "Add a shot" line
+  (``.add-shot-line``) in an empty section. Add section, in the sheet bar, is
+  the one add button always on show.
+- **Card footer.** One line: the kind, then the status, and the length at the
+  far end, with no icon and no rule above it. A shot named only by its ``!``
+  line (SHOT, TALKING HEAD) shows its title in sentence case.
 
 Projects page
 -------------
