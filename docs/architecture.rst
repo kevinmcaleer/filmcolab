@@ -132,6 +132,21 @@ version 0. Personal API tokens are separate and are revoked one by one.
 uvicorn logs WebSocket URLs, which can carry ``?token=``;
 ``app/services/log_redaction.py`` blanks the value in its logs.
 
+The project page's script
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``app/static/js/storyboard_detail.js`` is built from the parts in
+``app/static/js/storyboard/`` (``page.js``, ``sheet.js``, ``editor.js``,
+``realtime.js`` and so on) by ``python scripts/build_storyboard_js.py``
+(issue #68). The parts are classic scripts that share globals, joined in the
+order the build script lists, so the browser still makes one request for
+them. Edit a part, then rebuild; ``tests/test_storyboard_js_build.py`` fails
+when the built file is out of date.
+
+Buttons in ``storyboard_detail.html`` name their handler with
+``data-page-action`` (and an argument with ``data-page-arg``) instead of an
+inline ``onclick``; one listener in ``page.js`` calls it.
+
 Storyboard access
 ~~~~~~~~~~~~~~~~~
 

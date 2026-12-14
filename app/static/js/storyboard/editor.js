@@ -1,0 +1,1045 @@
+// Escape HTML
+// Status bar
+function updateStatusBar(warnings, errors) {
+    const bar = document.getElementById('status-bar');
+    const text = document.getElementById('status-bar-text');
+    if (!bar || !text) return;
+
+    bar.classList.remove('has-warnings', 'has-errors', 'has-messages');
+    const action = document.getElementById('status-bar-action');
+    const editor = document.getElementById('markdown-editor');
+    const hint = editor ? sceneHint(editor.value) : null;
+    if (action) action.hidden = !(hint && hint.canMakeScenes && !(errors && errors.length) && !isViewOnlyProject(storyboard));
+
+    if (errors && errors.length > 0) {
+        bar.classList.add('has-errors', 'has-messages');
+        text.innerHTML = `<i class="bi bi-x-circle"></i> ${escapeHtml(errors[0])}${errors.length > 1 ? ` (+${errors.length - 1} more)` : ''}`;
+    } else if (hint) {
+        // Words but no scene heading: say so rather than count an untitled scene (#323)
+        bar.classList.add('has-warnings', 'has-messages');
+        text.innerHTML = `<i class="bi bi-exclamation-triangle"></i> ${escapeHtml(hint.text)}`;
+    } else if (warnings && warnings.length > 0) {
+        bar.classList.add('has-warnings', 'has-messages');
+        text.innerHTML = `<i class="bi bi-exclamation-triangle"></i> ${escapeHtml(warnings[0])}${warnings.length > 1 ? ` (+${warnings.length - 1} more)` : ''}`;
+    } else {
+        // Show scene/shot counts as default info
+        const sceneCount = scenes ? scenes.length : 0;
+        const shotCount = scenes ? scenes.reduce((sum, s) => sum + (s.shots || []).length, 0) : 0;
+        const progress = filmedProgress((scenes || []).flatMap(s => s.shots || []));
+        const sceneWord = writingStyle() === 'youtube' ? 'section' : 'scene';
+        text.innerHTML = `${sceneCount} ${sceneWord}${sceneCount !== 1 ? 's' : ''}, ${shotCount} shot${shotCount !== 1 ? 's' : ''}${progress ? `, ${progress}` : ''}`;
+    }
+    updateScriptStats();
+}
+
+// Words, time against the target and the shot or selection you are on (#326)
+function updateScriptStats() {
+    const editor = document.getElementById('markdown-editor');
+    const words = document.getElementById('script-words');
+    if (!editor || !words) return;
+    const parsedCards = parseMarkdownToScenes(editor.value).cards;
+    const totals = scriptTotals(parsedCards);
+    words.textContent = countOf(totals.words, 'word');
+    const time = document.getElementById('script-time');
+    const progress = targetProgress(totals.seconds, storyboard?.target_seconds);
+    time.textContent = progress.text;
+    time.classList.toggle('is-over', progress.over);
+    document.getElementById('script-focus').textContent =
+        focusStat(editor.value, parsedCards, editor.selectionStart, editor.selectionEnd);
+}
+
+let scriptStatsFrame = null;
+function scheduleScriptStats() {
+    if (scriptStatsFrame !== null) return;
+    scriptStatsFrame = requestAnimationFrame(() => {
+        scriptStatsFrame = null;
+        updateScriptStats();
+    });
+}
+
+// Saved, Saving…, Not saved, retrying, or offline (#326)
+let scriptSaveState = 'saved';
+function setScriptSaveState(state) {
+    scriptSaveState = state;
+    const el = document.getElementById('script-save-state');
+    if (!el) return;
+    el.textContent = saveStateText(state);
+    el.dataset.state = state;
+}
+
+// Turns plain `#` headings into scenes and paragraphs into shots, as one
+// change Undo takes back (#323)
+function makeScenesFromScriptHeadings() {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || isViewOnlyProject(storyboard)) return;
+    const made = makeScenesFromHeadings(editor.value);
+    if (!made) return;
+    replaceScriptText(editor, made.markdown);
+    showFlashMessage(`Made ${countOf(made.scenes, 'scene')} and ${countOf(made.shots, 'shot')} from your headings. Undo puts the text back.`, 'success');
+}
+
+function escapeHtml(text) {
+    // Escape quotes too: results are also interpolated into attribute values
+    return String(text ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
+// Render user-supplied markdown to sanitized HTML (marked does not sanitize)
+function renderMarkdown(markdown) {
+    return DOMPurify.sanitize(marked.parse(markdown));
+}
+
+const DEFAULT_SHOT_MARKER = '! SHOT';
+let isInsertingShotMarkers = false; // markers being added; their input events are not edits
+
+// Lines that already open a shot or end the scene, so no marker is needed before them
+function isShotOrSceneBoundary(trimmed) {
+    return trimmed.startsWith('!') || trimmed.startsWith('##') || trimmed === '---';
+}
+
+/**
+ * Insert a `! SHOT` marker wherever text would otherwise belong to no shot:
+ *
+ * - after every `###` scene heading that is followed directly by content.
+ *   Blank lines and `//` comments are looked past when deciding, but the
+ *   marker goes directly after the heading (before any comments) so the shot
+ *   owns them, as cardsToMarkdown places `// Duration` inside the shot.
+ *   Headings followed by a shot (`!`), shot title (`##`), separator (`---`),
+ *   another heading or nothing are left alone.
+ * - before text that no shot is open for: text above the first heading, after
+ *   a `---` separator, or after a scene heading's shot title (issue 323), so
+ *   plainly written scripts still give a scene, a shot and teleprompter text.
+ *
+ * With looseText false, only the first rule applies (for pasted text).
+ *
+ * Returns the fixed markdown and the insertions as {at, text}, where `at` is
+ * an offset in the original markdown.
+ */
+function insertMissingShotMarkers(markdown, { looseText = true } = {}) {
+    const lines = markdown.split('\n');
+    const insertions = [];
+    let lineStart = 0;
+    let inShot = false;
+
+    lines.forEach((line, i) => {
+        const lineEnd = lineStart + line.length;
+        const trimmed = line.trim();
+        if (trimmed.startsWith('###')) {
+            inShot = false;
+            let next = i + 1;
+            while (next < lines.length && (!lines[next].trim() || lines[next].trim().startsWith('//'))) {
+                next++;
+            }
+            if (next < lines.length && !isShotOrSceneBoundary(lines[next].trim())) {
+                // Keep one blank line either side of the marker
+                const followedByBlank = i + 1 < lines.length && !lines[i + 1].trim();
+                const text = `\n\n${DEFAULT_SHOT_MARKER}${followedByBlank ? '' : '\n'}`;
+                insertions.push({ at: lineEnd, text });
+                inShot = true;
+            }
+        } else if (trimmed.startsWith('!') && trimmed.length > 1) {
+            inShot = true;
+        } else if (trimmed === '---') {
+            inShot = false;
+        } else if (looseText && trimmed && !trimmed.startsWith('//') && !trimmed.startsWith('##') && !inShot) {
+            insertions.push({ at: lineStart, text: `${DEFAULT_SHOT_MARKER}\n\n` });
+            inShot = true;
+        }
+        lineStart = lineEnd + 1;
+    });
+
+    let fixed = markdown;
+    for (const { at, text } of [...insertions].reverse()) {
+        fixed = fixed.slice(0, at) + text + fixed.slice(at);
+    }
+    return { markdown: fixed, insertions };
+}
+
+// Insert text into the focused editor through the browser's editing commands,
+// so the change joins the undo stack (and fires `input`). Falls back to
+// setRangeText, which fires nothing, when unsupported or the editor lost focus.
+// Returns true when the browser fired `input` itself.
+function insertEditorText(editor, start, end, text) {
+    editor.setSelectionRange(start, end);
+    if (document.activeElement === editor) {
+        try {
+            if (document.execCommand('insertText', false, text)) return true;
+        } catch (e) {
+            // execCommand is unsupported here; use the fallback
+        }
+    }
+    editor.setRangeText(text, start, end, 'end');
+    return false;
+}
+
+// Add missing shot markers to the editor in place, keeping the caret on the same character
+function fixMissingShotMarkers(editor) {
+    const { insertions } = insertMissingShotMarkers(editor.value);
+    if (insertions.length === 0) return false;
+
+    const caret = editor.selectionStart;
+    const shift = insertions
+        .filter(({ at }) => at < caret)
+        .reduce((sum, { text }) => sum + text.length, 0);
+
+    // Insert from the end so earlier offsets stay valid; these are not user typing
+    isInsertingShotMarkers = true;
+    for (const { at, text } of [...insertions].reverse()) {
+        insertEditorText(editor, at, at, text);
+    }
+    isInsertingShotMarkers = false;
+    // Undo takes the markers back with the typing (a no-op when `input` recorded them)
+    noteScriptEdit(editor);
+    // The draft kept on this device matches what is about to be saved
+    if (readScriptDraft(storyboardId) !== null) saveScriptDraft(storyboardId, editor.value);
+    editor.setSelectionRange(caret + shift, caret + shift);
+    updateHighlight();
+    return true;
+}
+
+// Paste with missing shot markers already added, as one undoable edit
+function handleEditorPaste(e) {
+    const pasted = e.clipboardData ? e.clipboardData.getData('text') : '';
+    // Pasted text lands inside the script, so only its own scene headings are looked at
+    const { markdown: fixed, insertions } = insertMissingShotMarkers(pasted, { looseText: false });
+    if (insertions.length === 0) return;
+
+    e.preventDefault();
+    const editor = e.target;
+    if (!insertEditorText(editor, editor.selectionStart, editor.selectionEnd, fixed)) {
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+}
+
+// Syntax highlight the markdown content, with marks over commented passages
+// ({ id, from, to, active } in script offsets; see comment_pins.js)
+function highlightMarkdown(text, marks = []) {
+    // Process line by line with state tracking
+    let needsShotMarker = false; // true after a ### scene heading, until a ! shot marker
+    let lineStart = 0;
+
+    const html = text.split('\n').map(raw => {
+        const line = markedLineHtml(raw, lineStart, marks);
+        lineStart += raw.length + 1;
+        const trimmed = raw.trim();
+
+        // Scene headings (###)
+        if (trimmed.startsWith('###')) {
+            needsShotMarker = true;
+            return `<span class="hl-scene">${line}</span>`;
+        }
+
+        // Shot markers (!)
+        if (trimmed.startsWith('!') && trimmed.length > 1) {
+            needsShotMarker = false;
+            return `<span class="hl-shot">${line}</span>`;
+        }
+
+        // Shot titles (##)
+        if (trimmed.startsWith('##') && !trimmed.startsWith('###'))
+            return `<span class="hl-shot-title">${line}</span>`;
+
+        // Separators (---)
+        if (trimmed === '---') {
+            needsShotMarker = false;
+            return `<span class="hl-separator">${line}</span>`;
+        }
+
+        // Comments (//)
+        if (trimmed.startsWith('//'))
+            return `<span class="hl-comment">${line}</span>`;
+
+        // Content after a scene heading without a shot marker
+        if (needsShotMarker && trimmed.length > 0)
+            return `<span class="hl-error">${line}</span>`;
+
+        // Parentheticals: a whole line in brackets, such as (to camera)
+        if (trimmed.startsWith('(') && trimmed.endsWith(')'))
+            return `<span class="hl-parenthetical">${line}</span>`;
+
+        // Highlight @mentions inline
+        if (line.includes('@'))
+            return line.replace(/@(\w+)/g, '<span class="hl-character">@$1</span>');
+
+        return line;
+    }).join('\n');
+
+    // Trailing newline to keep highlight div height matched
+    return html + '\n';
+}
+
+function updateHighlight() {
+    const editor = document.getElementById('markdown-editor');
+    const highlight = document.getElementById('markdown-highlight');
+    if (!editor || !highlight) return;
+    trackCommentAnchors(editor.value);
+    // Comment pins, the tints on tagged words (issue #361, script_tags.js) and
+    // review notes and fact checks (issue #457)
+    const tagMarksNow = typeof scriptTagMarks === 'function' ? scriptTagMarks(editor.value) : [];
+    const findings = typeof scriptFindingMarks === 'function' ? scriptFindingMarks(editor.value) : [];
+    highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow, ...findings]);
+    if (typeof renderTagLegend === 'function') renderTagLegend();
+    updateEditorCueLine();
+}
+
+function syncHighlightScroll() {
+    const editor = document.getElementById('markdown-editor');
+    const highlight = document.getElementById('markdown-highlight');
+    if (!editor || !highlight) return;
+    highlight.scrollTop = editor.scrollTop;
+    highlight.scrollLeft = editor.scrollLeft;
+    updateEditorCueLine();
+}
+
+// Character names: the storyboard's characters, then any other dialogue cues in the script
+function scriptCharacterNames(script = '') {
+    const names = new Map();
+    const add = (name) => {
+        const cue = name.trim().toUpperCase();
+        if (cue && !names.has(cue)) names.set(cue, name.trim());
+    };
+    characters.forEach(c => add(c.name || ''));
+    for (const match of script.matchAll(/^@([^(,\n]+)/gm)) add(match[1]);
+    return [...names.values()];
+}
+
+// The "/" menu's commands: the md2script elements, then dialogue for each character
+function scriptSlashCommands() {
+    const names = characters.map(c => (c.name || '').trim()).filter(Boolean);
+    return [...slashCommandsForStyle(writingStyle()), ...names.map(characterSlashCommand)];
+}
+
+// The "/" and "@" menus, by the id of the textarea they belong to
+const slashMenus = {};
+
+// True while the script editor's "/" or "@" menu is showing
+function isScriptSlashMenuOpen() {
+    const menu = slashMenus['markdown-editor'];
+    return Boolean(menu && menu.isOpen());
+}
+
+// Add the "/" menu and "@" character list to the script editor and the card editor's script field
+function initializeSlashMenus() {
+    for (const id of ['markdown-editor', 'card-content']) {
+        const textarea = document.getElementById(id);
+        if (textarea && !textarea.dataset.slashMenu) {
+            slashMenus[id] = attachSlashMenu(textarea, {
+                // Picking a command fires `input`, which saves; Escape or leaving the editor does not
+                onClose: () => {
+                    if (id === 'markdown-editor' && scriptSaveWaitsForMenu) scheduleScriptSave();
+                },
+                getCommands: scriptSlashCommands,
+                getCharacters: () => scriptCharacterNames(textarea.value),
+            });
+            textarea.dataset.slashMenu = 'on';
+        }
+    }
+}
+
+async function initializeMarkdownEditor() {
+    updateHighlight();
+    initializeSlashMenus();
+
+    const editor = document.getElementById('markdown-editor');
+    if (editor) {
+        // Track when user is actively editing
+        editor.addEventListener('focus', () => {
+            isEditingMarkdown = true;
+        });
+
+        editor.addEventListener('blur', () => {
+            // Keep editing flag true briefly to allow sync to complete
+            setTimeout(() => {
+                isEditingMarkdown = false;
+            }, 1500);
+        });
+
+        editor.addEventListener('input', () => {
+            if (!applyingServerText) noteScriptEdit(editor);
+            if (isInsertingShotMarkers || applyingServerText || isViewOnlyProject(storyboard)) return;
+            // Kept on this device first, so a crash or logout loses nothing
+            saveScriptDraft(storyboardId, editor.value);
+            updateHighlight();
+            scheduleScriptRender();
+            scheduleScriptSave();
+        });
+
+        // Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) use the page's own history,
+        // which survives other people's changes arriving (#299)
+        editor.addEventListener('keydown', (event) => {
+            if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+            const key = event.key.toLowerCase();
+            const command = key === 'z' ? (event.shiftKey ? 'redo' : 'undo') : (key === 'y' && !event.shiftKey ? 'redo' : null);
+            if (!command) return;
+            event.preventDefault();
+            scriptHistory(command);
+        });
+        // Undo and Redo from the browser's Edit menu
+        editor.addEventListener('beforeinput', (event) => {
+            if (event.inputType !== 'historyUndo' && event.inputType !== 'historyRedo') return;
+            event.preventDefault();
+            scriptHistory(event.inputType === 'historyUndo' ? 'undo' : 'redo');
+        });
+
+        editor.addEventListener('paste', handleEditorPaste);
+        document.getElementById('status-bar-action')?.addEventListener('click', makeScenesFromScriptHeadings);
+        for (const type of ['select', 'keyup', 'mouseup', 'input', 'focus']) {
+            editor.addEventListener(type, scheduleScriptStats);
+        }
+        watchConnectionForScript();
+        editor.addEventListener('click', handleEditorClick);
+
+        // Sync scroll between editor and highlight backdrop
+        editor.addEventListener('scroll', syncHighlightScroll);
+
+        // Ask before leaving with a save still to send
+        window.addEventListener('beforeunload', (event) => {
+            if (scriptSavePending()) event.preventDefault();
+        });
+
+        if (savedScript !== null && !isViewOnlyProject(storyboard)) {
+            // Not awaited: the rest of the page starts while the question is open
+            offerScriptDraft(storyboardId, savedScript, (text) => replaceScriptText(editor, text));
+        }
+    }
+}
+
+// The storyboard as the editor's text describes it, or null when the text
+// has no cards while the project does (it is not saved over them either)
+function scenesFromEditor() {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return null;
+    const parsed = parseMarkdownToScenes(editor.value);
+    if (parsed.cards.length === 0 && cardRecords.length > 0) return null;
+    return scenesFromScript(parsed.cards, cardRecords);
+}
+
+// Redraw the storyboard, filmstrip and counts from the text, without waiting
+// for the save (issue #301)
+function renderFromScript() {
+    const drawn = scenesFromEditor();
+    if (!drawn) return;
+    const previousSceneCount = scenes.length;
+    scenes = withoutPendingCardDeletes(drawn);
+    cards = flattenScenes(scenes);
+    const containerEl = document.getElementById('scenes-container');
+    const emptyEl = document.getElementById('cards-empty');
+    emptyEl.hidden = scenes.length > 0;
+    containerEl.hidden = scenes.length === 0;
+    if (scenes.length) renderSwimlanes();
+    updateStatusBar(parseMarkdownToScenes(document.getElementById('markdown-editor').value).warnings);
+    renderFilmstrip();
+}
+
+let scriptRenderTimer = null;
+function scheduleScriptRender() {
+    clearTimeout(scriptRenderTimer);
+    scriptRenderTimer = setTimeout(() => {
+        scriptRenderTimer = null;
+        renderFromScript();
+    }, 250);
+}
+
+// Saves the script a second after typing stops
+const SCRIPT_SAVE_DELAY = 1000;
+let scriptSaveTimer = null;
+// A save held back while the "/" menu was open, sent once it closes
+let scriptSaveWaitsForMenu = false;
+function scheduleScriptSave() {
+    const editor = document.getElementById('markdown-editor');
+    scriptSaveWaitsForMenu = false;
+    isEditingMarkdown = true;
+    lastMarkdownEditTime = Date.now();
+    if (scriptSaveState !== 'offline') setScriptSaveState('saving');
+    scriptSaveRetriesLeft = SCRIPT_SAVE_RETRIES;
+    clearTimeout(scriptSaveTimer);
+    scriptSaveTimer = setTimeout(async () => {
+        // While the "/" menu is open, the half-typed command is not script
+        // text yet: saving now would put a `! SHOT` line above it
+        // (the menu's onClose starts the wait again)
+        if (isScriptSlashMenuOpen()) {
+            scriptSaveTimer = null;
+            scriptSaveWaitsForMenu = true;
+            return;
+        }
+        scriptSaveTimer = null;
+        await saveScriptNow(editor);
+        // Keep editing flag true for a while to prevent regeneration from server updates
+        setTimeout(() => {
+            // Only clear if no new edits happened
+            if (Date.now() - lastMarkdownEditTime > 3000) {
+                isEditingMarkdown = false;
+            }
+        }, 3000);
+    }, SCRIPT_SAVE_DELAY);
+}
+
+async function saveScriptNow(editor = document.getElementById('markdown-editor')) {
+    // Give content typed under a new scene heading its shot marker
+    fixMissingShotMarkers(editor);
+    // Sync locations from Locations section
+    await syncLocationsFromMarkdown();
+    // Then save the script, which syncs the cards
+    await syncMarkdownToCardsRealtime();
+}
+
+// Sends typing that is waiting for its save now, so a card change made next
+// starts from the script as it is on screen
+async function flushScriptSave() {
+    if (scriptSaveTimer === null && !scriptSaveWaitsForMenu) return;
+    scriptSaveWaitsForMenu = false;
+    clearTimeout(scriptSaveTimer);
+    scriptSaveTimer = null;
+    await saveScriptNow();
+}
+
+// Changes the script for a card action (issue #301). `change(groups, find)`
+// edits the scene groups from splitScriptGroups in place and returns false to
+// cancel; find(cardId) gives {group, shot} (shot -1 for the scene itself).
+// The edit joins the browser's undo history where it can, the storyboard is
+// redrawn at once, and the script is saved. Resolves true when it was saved.
+// `shown` runs as soon as the storyboard is redrawn, before the save is sent,
+// so a new card's name field does not wait for the server (issue #475).
+let cardEditSaving = Promise.resolve();
+async function editScript(change, { shown = null } = {}) {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || isViewOnlyProject(storyboard)) return false;
+    // One card edit's save at a time, in the order they were made
+    await cardEditSaving;
+    // Deletes still showing Undo go through first, so the cards match the text
+    if (typeof finishPendingUndoToasts === 'function') await finishPendingUndoToasts();
+    await flushScriptSave();
+    fixMissingShotMarkers(editor);
+    clearTimeout(scriptRenderTimer);
+    renderFromScript();
+
+    const script = splitScriptGroups(editor.value);
+    if (script.groups.length !== scenes.length) return false;
+    const find = (cardId) => {
+        for (let group = 0; group < scenes.length; group++) {
+            if (scenes[group].id === cardId) return { group, shot: -1 };
+            const shot = (scenes[group].shots || []).findIndex(s => s.id === cardId);
+            if (shot !== -1) return { group, shot };
+        }
+        return null;
+    };
+    if (change(script.groups, find) === false) return false;
+
+    const text = joinScriptGroups(script);
+    if (text === editor.value) return true;
+    replaceWholeScript(editor, text);
+    saveScriptDraft(storyboardId, editor.value);
+    renderFromScript();
+    if (shown) shown();
+    const saving = saveScriptNow(editor);
+    cardEditSaving = saving.catch(() => {});
+    await saving;
+    return true;
+}
+
+// Changes the script's text for a tool such as the breakdown (issue #359).
+// `transform(text)` returns the new text, or null to leave it. One undoable
+// edit, redrawn and saved as editScript does. Resolves true when it was saved.
+async function rewriteScriptText(transform) {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || isViewOnlyProject(storyboard)) return false;
+    await cardEditSaving;
+    if (typeof finishPendingUndoToasts === 'function') await finishPendingUndoToasts();
+    await flushScriptSave();
+    const text = transform(editor.value);
+    if (text === null || text === undefined || text === editor.value) return false;
+    replaceWholeScript(editor, text);
+    saveScriptDraft(storyboardId, editor.value);
+    renderFromScript();
+    const saving = saveScriptNow(editor);
+    cardEditSaving = saving.catch(() => {});
+    await saving;
+    return true;
+}
+
+// One undoable edit where the browser allows it without pulling the keyboard
+// up on a touch screen; otherwise the text is set in place
+function replaceWholeScript(editor, text) {
+    const old = editor.value;
+    let start = 0;
+    while (start < old.length && start < text.length && old[start] === text[start]) start++;
+    let oldEnd = old.length;
+    let newEnd = text.length;
+    while (oldEnd > start && newEnd > start && old[oldEnd - 1] === text[newEnd - 1]) {
+        oldEnd--;
+        newEnd--;
+    }
+    const previousFocus = document.activeElement;
+    const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (!touch && previousFocus !== editor) editor.focus({ preventScroll: true });
+    applyingServerText = true;
+    try {
+        insertEditorText(editor, start, oldEnd, text.slice(start, newEnd));
+    } finally {
+        applyingServerText = false;
+    }
+    noteScriptEdit(editor);
+    if (previousFocus && previousFocus !== editor && previousFocus.focus) previousFocus.focus({ preventScroll: true });
+    updateHighlight();
+}
+
+// Replaces the whole script as one edit that Undo can take back
+function replaceScriptText(editor, text) {
+    editor.focus();
+    editor.select();
+    let replaced = false;
+    try {
+        replaced = document.execCommand('insertText', false, text);
+    } catch (error) {
+        // execCommand is unsupported here; use the fallback
+    }
+    if (!replaced) {
+        editor.value = text;
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+}
+
+// Your edits to the script, kept by the page rather than the browser so that
+// other people's changes arriving don't wipe them (#299)
+const scriptUndo = new ScriptHistory();
+
+// Records a change you made to the script, typed or made for you
+function noteScriptEdit(editor) {
+    scriptUndo.record(editor.value);
+    updateScriptHistoryButtons();
+}
+
+function updateScriptHistoryButtons() {
+    const undo = document.getElementById('script-undo');
+    const redo = document.getElementById('script-redo');
+    if (undo) undo.disabled = !scriptUndo.canUndo;
+    if (redo) redo.disabled = !scriptUndo.canRedo;
+}
+
+// Undo or redo in the script. The result saves like typing.
+function scriptHistory(command) {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || editor.readOnly) return;
+    noteScriptEdit(editor);
+    const result = command === 'redo' ? scriptUndo.redo() : scriptUndo.undo();
+    updateScriptHistoryButtons();
+    if (!result) return;
+    const change = scriptSplice(editor.value, result.text);
+    if (change) editor.setRangeText(change.inserted, change.at, change.at + change.removed.length, 'preserve');
+    if (document.activeElement !== editor) editor.focus({ preventScroll: true });
+    editor.setSelectionRange(result.caret, result.caret);
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+// True while typing has not reached the server yet
+function scriptSavePending() {
+    return scriptSaveTimer !== null || readScriptDraft(storyboardId) !== null;
+}
+
+// The script is the source of truth (epic #303): save it as typed in one
+// request, and the server brings the scene and shot cards in line with it.
+let scriptSaveError = false;
+async function syncMarkdownToCardsRealtime() {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return;
+
+    const markdown = editor.value;
+    const parsed = parseMarkdownToScenes(markdown);
+
+    // Show warnings in status bar
+    updateStatusBar(parsed.warnings);
+
+    // A script with no scenes or shots left would delete every card and its
+    // pictures: keep it on this device until there is something to save
+    if (parsed.cards.length === 0 && scenes.length > 0) return;
+
+    const previousCardCount = cards.length;
+    const previousSceneCount = scenes.length;
+    try {
+        const saved = await apiRequest(`/api/script/storyboards/${storyboardId}/markdown`, {
+            method: 'PUT',
+            body: JSON.stringify(keepNextScriptVersion ? { markdown, keep_version: true } : { markdown })
+        });
+        keepNextScriptVersion = false;
+        savedScript = markdown;
+        // Characters follow the script (issue 328): show who it added or removed, and fresh counts
+        if (saved && ((saved.characters_added || []).length || (saved.characters_removed || []).length)) {
+            loadCharacters(false);
+        } else if (!document.getElementById('characters-pane')?.hidden) {
+            renderCharacters();
+        }
+        settleScriptDraft(storyboardId, markdown);
+        refreshOpenList();
+        scriptSaveRetryDelay = SCRIPT_SAVE_RETRY_FIRST_MS;
+        scriptSaveRetriesLeft = SCRIPT_SAVE_RETRIES;
+        if (scriptSaveTimer === null) setScriptSaveState('saved');
+        if (scriptSaveError) {
+            scriptSaveError = false;
+            updateStatusBar(parsed.warnings);
+        }
+    } catch (error) {
+        console.error('Failed to save the script:', error);
+        scriptSaveError = true;
+        showScriptSaveError(error);
+        retryScriptSave();
+    }
+
+    try {
+        // Reload cards in hierarchical format but don't update markdown (to avoid cursor jump)
+        const response = await apiRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
+        cardRecords = response.scenes || [];
+        // Drawn from the text as it is now, which may be ahead of the save
+        scenes = withoutPendingCardDeletes(scenesFromEditor() || cardRecords);
+
+        cards = flattenScenes(scenes);
+
+        const containerEl = document.getElementById('scenes-container');
+        const emptyEl = document.getElementById('cards-empty');
+
+        if (scenes.length === 0) {
+            emptyEl.hidden = false;
+            containerEl.hidden = true;
+        } else {
+            emptyEl.hidden = true;
+            containerEl.hidden = false;
+            renderSwimlanes();
+
+            // Highlight new cards briefly
+            if (cards.length > previousCardCount) {
+                highlightNewCards(previousCardCount);
+            }
+        }
+
+        renderFilmstrip();
+    } catch (error) {
+        console.error('Failed to reload cards after saving the script:', error);
+    }
+}
+
+// A failed save is tried again three times, waiting longer each time, then
+// waits for your next edit; it is tried at once when the browser comes back online
+const SCRIPT_SAVE_RETRY_FIRST_MS = 5000;
+const SCRIPT_SAVE_RETRIES = 3;
+let scriptSaveRetryDelay = SCRIPT_SAVE_RETRY_FIRST_MS;
+let scriptSaveRetriesLeft = SCRIPT_SAVE_RETRIES;
+let scriptSaveRetryTimer = null;
+function retryScriptSave() {
+    clearTimeout(scriptSaveRetryTimer);
+    if (navigator.onLine === false) {
+        setScriptSaveState('offline');
+        return;
+    }
+    if (scriptSaveRetriesLeft <= 0) {
+        setScriptSaveState('unsaved');
+        return;
+    }
+    setScriptSaveState('retrying');
+    scriptSaveRetriesLeft--;
+    scriptSaveRetryTimer = setTimeout(() => {
+        scriptSaveRetryTimer = null;
+        if (scriptSaveTimer === null) saveScriptNow();
+    }, scriptSaveRetryDelay);
+    scriptSaveRetryDelay *= 2;
+}
+
+function watchConnectionForScript() {
+    window.addEventListener('offline', () => setScriptSaveState('offline'));
+    window.addEventListener('online', () => {
+        if (scriptSavePending() || scriptSaveError) {
+            setScriptSaveState('saving');
+            saveScriptNow();
+        } else {
+            setScriptSaveState('saved');
+        }
+    });
+}
+
+function showScriptSaveError(error) {
+    const reason = error && error.message && !error.message.startsWith('Something went wrong') ? ` ${error.message}` : '';
+    updateStatusBar([], [`Couldn't save the script.${reason} Your text is kept on this device.`]);
+}
+
+// Highlight newly created cards
+function highlightNewCards(startIndex) {
+    const container = document.getElementById('scenes-container');
+    if (!container) return;
+
+    // Highlight both scene swimlanes and shot cards
+    const allCards = container.querySelectorAll('.scene-marker, .shot-card');
+    for (let i = startIndex; i < allCards.length; i++) {
+        const card = allCards[i];
+        card.classList.add('just-added');
+        setTimeout(() => card.classList.remove('just-added'), 1500);
+    }
+}
+
+// The script as the server last sent it; null until it has loaded
+let savedScript = null;
+
+// Put the saved script in the editor, unless someone is typing in it
+// With `force` (after your own change to a card) it is put in unless you
+// have typing that has not been saved yet.
+async function updateMarkdownFromCards({ force = false } = {}) {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return;
+
+    // Don't overwrite if user is actively editing or recently edited
+    const typing = () => force ? scriptSavePending() : (isEditingMarkdown || Date.now() - lastMarkdownEditTime < 5000);
+    if (typing()) return;
+
+    let script;
+    try {
+        script = await apiRequest(`/api/script/storyboards/${storyboardId}/markdown`);
+    } catch (error) {
+        console.error('Failed to load the script:', error);
+        return;
+    }
+    if (!script) return;
+    savedScript = script.markdown;
+    if (typing()) return;
+    if (editor.value !== script.markdown) {
+        replaceChangedText(editor, script.markdown);
+        updateHighlight();
+    }
+    if (sidebarState.open && sidebarState.tab === 'notes') loadNotes();
+}
+
+// Changes only the part of the editor's text that differs, so the caret and
+// the scroll stay put. Fires no save: the text came from the server.
+let applyingServerText = false;
+function replaceChangedText(editor, text) {
+    const old = editor.value;
+    let start = 0;
+    while (start < old.length && start < text.length && old[start] === text[start]) start++;
+    let oldEnd = old.length;
+    let newEnd = text.length;
+    while (oldEnd > start && newEnd > start && old[oldEnd - 1] === text[newEnd - 1]) {
+        oldEnd--;
+        newEnd--;
+    }
+    const { selectionStart, selectionEnd } = editor;
+    applyingServerText = true;
+    try {
+        editor.setRangeText(text.slice(start, newEnd), start, oldEnd, 'preserve');
+    } finally {
+        applyingServerText = false;
+    }
+    // Your edits after their change move with it, so Undo still works
+    scriptUndo.rebase(editor.value);
+    updateScriptHistoryButtons();
+    if (document.activeElement !== editor) editor.setSelectionRange(selectionStart, selectionEnd);
+}
+
+function isShotMarkerLine(trimmed) {
+    return trimmed.startsWith('!') && trimmed.length > 1;
+}
+
+function isShotTitleLine(trimmed) {
+    return trimmed.startsWith('##') && !trimmed.startsWith('###');
+}
+
+// True for a `## Title` written above its shot: the next line with text is a
+// `!` marker and the line with text before it is not (issue #324). A title
+// straight after a marker stays that shot's, as the editor writes cards.
+function isLeadingShotTitle(lines, index) {
+    if (!isShotTitleLine(lines[index].trim())) return false;
+    let before = index - 1;
+    while (before >= 0 && !lines[before].trim()) before--;
+    if (before >= 0 && isShotMarkerLine(lines[before].trim())) return false;
+    let after = index + 1;
+    while (after < lines.length && !lines[after].trim()) after++;
+    return after < lines.length && isShotMarkerLine(lines[after].trim());
+}
+
+// Parse markdown into scene and shot objects
+function parseMarkdownToScenes(markdown) {
+    const cards = [];
+    const warnings = [];
+    const lines = markdown.split('\n');
+
+    let currentCard = null;
+    let contentLines = [];
+    let contentLineNumbers = []; // editor line of each entry in contentLines
+    let currentDuration = null;
+    let lastSceneTitle = null;
+    let leadingTitle = null; // { title, line } of a `## Title` above the next shot
+
+    // Editor line of each line of the trimmed content
+    function trimmedSourceLines() {
+        let first = 0;
+        let last = contentLines.length;
+        while (first < last && !contentLines[first].trim()) first++;
+        while (last > first && !contentLines[last - 1].trim()) last--;
+        return contentLineNumbers.slice(first, last);
+    }
+
+    function addContentLine(line, lineNumber) {
+        contentLines.push(line);
+        contentLineNumbers.push(lineNumber);
+    }
+
+    // Helper to save current card
+    function saveCurrentCard() {
+        if (currentCard) {
+            currentCard.content = contentLines.join('\n').trim();
+            currentCard.sourceLines = trimmedSourceLines();
+            if (currentDuration !== null) {
+                // A `// Duration:` line overrides the length the words give (issue #16)
+                currentCard.duration = currentDuration;
+                currentCard.durationSet = true;
+            } else {
+                currentCard.duration = calculateDuration(currentCard.content);
+            }
+            if (currentCard.title) {
+                cards.push(currentCard);
+            }
+        }
+        contentLines = [];
+        contentLineNumbers = [];
+        currentDuration = null;
+    }
+
+    // Helper to create an implicit shot from orphaned content
+    function flushOrphanedContent() {
+        if (contentLines.length > 0 && contentLines.join('').trim()) {
+            const content = contentLines.join('\n').trim();
+            const firstLine = content.split('\n')[0].replace(/^#+\s*/, '').substring(0, 40) || 'Untitled Shot';
+            cards.push({
+                title: firstLine,
+                type: 'shot',
+                cameraDirection: 'SHOT',
+                content: content,
+                duration: calculateDuration(content),
+                sourceLines: trimmedSourceLines(),
+                missingMarker: true
+            });
+            const sceneCtx = lastSceneTitle ? ` in "${lastSceneTitle}"` : '';
+            warnings.push(`No camera direction: start the shot with a line such as ! WIDE SHOT${sceneCtx} — add a shot type (e.g. ! WIDE SHOT) before "${firstLine}"`);
+            contentLines = [];
+            contentLineNumbers = [];
+        }
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const trimmedLine = line.trim();
+
+        // Skip empty lines at the start
+        if (!currentCard && !trimmedLine) {
+            continue;
+        }
+
+        // Front matter comments
+        if (trimmedLine.startsWith('//')) {
+            const durationMatch = trimmedLine.match(/Duration:\s*(\d+)/i);
+            if (durationMatch) {
+                currentDuration = parseInt(durationMatch[1]);
+            } else if (NOTE_LINE.test(trimmedLine) && currentCard && currentCard.type === 'shot') {
+                // A production note stays with its shot (issue #209)
+                addContentLine(line, i);
+            }
+            continue;
+        }
+
+        // Scene separator - save current and continue
+        if (trimmedLine === '---') {
+            saveCurrentCard();
+            currentCard = null;
+            continue;
+        }
+
+        // Scene title (### format) - starts a new scene card
+        if (trimmedLine.startsWith('###')) {
+            saveCurrentCard();
+            // Flush any orphaned content before starting new scene
+            flushOrphanedContent();
+            lastSceneTitle = trimmedLine.replace(/^###\s*/, '').trim();
+            currentCard = {
+                title: lastSceneTitle,
+                type: 'scene',
+                cameraDirection: null,
+                content: '',
+                duration: null,
+                headerLine: i
+            };
+            continue;
+        }
+
+        // Shot marker (! format) - starts a new shot card
+        if (trimmedLine.startsWith('!') && trimmedLine.length > 1) {
+            saveCurrentCard();
+            const cameraDir = trimmedLine.replace(/^!\s*/, '').trim();
+            currentCard = {
+                title: (leadingTitle && leadingTitle.title) || cameraDir || 'Shot',
+                type: 'shot',
+                cameraDirection: cameraDir,
+                content: '',
+                duration: null,
+                headerLine: leadingTitle ? leadingTitle.line : i
+            };
+            leadingTitle = null;
+            continue;
+        }
+
+        // A shot title above its marker names the shot that follows (#324)
+        if (isLeadingShotTitle(lines, i)) {
+            leadingTitle = { title: trimmedLine.replace(/^##\s*/, '').trim(), line: i };
+            continue;
+        }
+
+        // Shot title (## format) - sets title for current shot card
+        if (trimmedLine.startsWith('##') && !trimmedLine.startsWith('###')) {
+            const shotTitle = trimmedLine.replace(/^##\s*/, '').trim();
+            if (currentCard && currentCard.type === 'shot' && shotTitle) {
+                currentCard.title = shotTitle;
+            }
+            continue;
+        }
+
+        // Regular content line
+        if (currentCard) {
+            // If current card is a scene and we hit non-empty content,
+            // save the scene and start collecting orphaned content
+            if (currentCard.type === 'scene' && trimmedLine) {
+                saveCurrentCard();
+                currentCard = null;
+                addContentLine(line, i);
+            } else {
+                addContentLine(line, i);
+            }
+        } else if (trimmedLine) {
+            // Content with no parent card — collect as orphaned
+            addContentLine(line, i);
+        }
+    }
+
+    // Save the last card and any trailing orphaned content
+    saveCurrentCard();
+    flushOrphanedContent();
+
+    return { cards, warnings };
+}
+
+// A `// Note:` line: a production note kept in its shot's text (issue #209),
+// and so are the `// B-roll:` and `// On screen:` cues (issue 325)
+const NOTE_LINE = /^\/\/\s*(?:note|props?|b[- ]?roll|on[- ]screen(?: text)?|slide)\s*:/i;
+
+// Calculate duration from text content, at the project owner's reading speed
+// (150 words a minute unless they set their own, issue #326), plus a pause at
+// the beginning (1s) and end (1s)
+function calculateDuration(text) {
+    if (!text || text.trim().length === 0) {
+        return 3; // Minimum 3 seconds for empty/visual-only scenes
+    }
+
+    const wordCount = countSpokenWords(text);
+    if (!wordCount) return 3;
+    const speakingTime = speakingSeconds(wordCount);
+
+    // Add pause at beginning (1s) and end (1s)
+    const totalDuration = speakingTime + 2;
+
+    // Minimum 3 seconds, maximum reasonable cap at 300 seconds (5 min)
+    return Math.max(3, Math.min(totalDuration, 300));
+}

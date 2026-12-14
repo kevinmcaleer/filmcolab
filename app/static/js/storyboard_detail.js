@@ -1,4 +1,5 @@
-// Storyboard detail page with cards
+// Built from js/storyboard/ by scripts/build_storyboard_js.py; edit those (#68)
+// The project page: sign-in check and first load
 
 // Check authentication
 if (!requireAuth()) {
@@ -85,6 +86,25 @@ function startWritingIfNew() {
     if (!editor || isViewOnlyProject(storyboard)) return;
     editor.focus();
     editor.setSelectionRange(editor.value.length, editor.value.length);
+}
+
+// The page's buttons name their handler in data-page-action (and an argument in
+// data-page-arg) instead of inline onclick, so markup and script stay apart (#68)
+document.addEventListener('click', (event) => {
+    const control = event.target.closest('[data-page-action]');
+    const action = control && window[control.dataset.pageAction];
+    if (typeof action !== 'function') return;
+    if (control.matches('a[href="#"]')) event.preventDefault();
+    action(...(control.dataset.pageArg === undefined ? [] : [control.dataset.pageArg]));
+});
+
+function openScriptView() {
+    showProjectView('script', { focus: true });
+}
+
+function addSceneFromSheet() {
+    raiseSheetIfFolded();
+    addSceneFromButton();
 }
 
 // ============================================
@@ -3365,7 +3385,7 @@ function createCharacterItemHTML(character, stats = { shots: 0, seconds: 0 }) {
 
     return `
         <div class="character-item" onclick="editCharacterModal(${character.id})">
-            <div class="character-avatar">${initials}</div>
+            <div class="character-avatar">${escapeHtml(initials)}</div>
             <div class="character-info">
                 <div class="character-name">${escapeHtml(character.name)}${aliases}</div>
                 <div class="character-stats">${characterStatsText(stats)}</div>

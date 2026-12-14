@@ -293,7 +293,7 @@ describe('no browser boxes', () => {
         const path = require('node:path');
         const root = path.resolve(__dirname, '..', '..', 'app');
         const files = [
-            ...fs.readdirSync(path.join(root, 'static', 'js')).map(f => path.join(root, 'static', 'js', f)),
+            ...fs.readdirSync(path.join(root, 'static', 'js'), { recursive: true }).filter(f => f.endsWith('.js')).map(f => path.join(root, 'static', 'js', f)),
             ...fs.readdirSync(path.join(root, 'templates'), { recursive: true })
                 .filter(f => f.endsWith('.html')).map(f => path.join(root, 'templates', f)),
         ];

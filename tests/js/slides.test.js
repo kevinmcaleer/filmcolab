@@ -256,6 +256,6 @@ describe('Slides for Keynote on the project page (issue 448)', () => {
         const fs = require('node:fs');
         const page = fs.readFileSync(require('node:path').join(__dirname, '..', '..', 'app', 'templates', 'storyboard_detail.html'), 'utf8');
         assert.ok(!page.includes('slides_download.js'), 'not loaded with the page');
-        assert.match(page, /onclick="downloadProjectSlides\(\)"/);
+        assert.match(page, /data-page-action="downloadProjectSlides"/);
     });
 });
