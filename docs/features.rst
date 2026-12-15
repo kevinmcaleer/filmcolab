@@ -1431,11 +1431,8 @@ Pictures come only from the project:
 Any other picture (a web address, a file on your computer) is left out, and
 the download says which slide it was on, rather than failing the whole deck.
 
-.. note::
-
-   Opening the downloaded file in Keynote, with its builds and transitions,
-   still needs checking by hand on a Mac (issue #448). pykeynote's own tests
-   open its files in Keynote 14.5.
+The downloaded file has been opened in Keynote on a Mac (December 2026): the
+slides, transitions and builds all play as written.
 
 Slide styles
 ~~~~~~~~~~~~
