@@ -875,6 +875,11 @@ circles in the top bar show who is here (issue #586):
   and everyone else by name, with what they are doing ("Editing the script",
   "Viewing the storyboard").
 - Alone, or offline, nothing shows.
+- In the script, each other person who can edit has a caret in their colour
+  with a small name flag ("Sam", or "Kevin · iPhone" for your own other
+  device) and a tint over what they have selected. The flag fades after two
+  seconds still. The outline shows a dot where they are, and **Go to** in the
+  menu brings their place into view (issue #587).
 
 Teleprompter
 -------------

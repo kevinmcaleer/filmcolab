@@ -10,7 +10,7 @@ import re
 import secrets
 from dataclasses import dataclass, field
 from itertools import count
-from typing import Any, Dict, Hashable, List, Optional
+from typing import Any, Dict, Hashable, List, Optional, Tuple
 
 # A person's colour is one of the eight scene colours (tokens scene-1..8)
 PERSON_COLOURS = 8
@@ -35,6 +35,8 @@ class Presence:
     view: str = ""
     mode: str = "viewing"
     said_hello: bool = False
+    # Where their caret or selection is in the script (#587): (start, end), or None
+    caret: Optional[Tuple[int, int]] = None
     joined: int = field(default_factory=lambda: next(_joined_order))
 
     def as_dict(self) -> Dict[str, Any]:
@@ -48,6 +50,7 @@ class Presence:
             "view": self.view,
             "mode": self.mode,
             "can_edit": self.can_edit,
+            "caret": list(self.caret) if self.caret else None,
         }
 
 
@@ -114,6 +117,23 @@ class PresenceRooms:
             presence.mode = mode if presence.can_edit else "viewing"
         presence.said_hello = True
         return (presence.as_dict(), presence.said_hello) != before
+
+    def set_caret(self, storyboard_id: int, socket: Hashable, start: Any, end: Any) -> bool:
+        """
+        Keep where someone's caret is: two offsets into the script, or both
+        None when they left it. Only people who can edit have one. Returns
+        True when it was taken.
+        """
+        presence = self.get(storyboard_id, socket)
+        if presence is None or not presence.can_edit or not presence.said_hello:
+            return False
+        if start is None and end is None:
+            presence.caret = None
+            return True
+        if not all(isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 10_000_000 for v in (start, end)):
+            return False
+        presence.caret = (min(start, end), max(start, end))
+        return True
 
     def people(self, storyboard_id: int) -> List[Dict[str, Any]]:
         """Everyone who has said hello, in the order they joined."""

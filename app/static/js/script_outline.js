@@ -114,6 +114,8 @@ function renderScriptOutline() {
     const again = focused && rows.find(row => outlineRowKey(row) === focused);
     if (again) again.focus();
     initOutlineSortable();
+    // Where other people are (issue #587)
+    if (typeof markOutlinePeople === 'function') markOutlinePeople();
 }
 
 // The row for where the playhead is: the shot, or its section when that is folded

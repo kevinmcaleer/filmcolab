@@ -152,13 +152,16 @@ async def websocket_endpoint(
 
     - welcome: {type, session_id} this socket's id, sent after its first hello
     - presence: {type, people: [{session_id, user_id, name, initials, colour,
-      device, view, mode, can_edit}]} everyone who has said hello, in the
+      device, view, mode, can_edit, caret}]} everyone who has said hello, in the
       order they joined; sent whenever that changes
 
     Message types sent by client:
     - hello: {type, device, view, mode} what this device is ("Mac", "iPhone"),
       what it shows ("script", "storyboard") and "editing" or "viewing"; send
       it after connecting and again when any of them changes
+    - caret: {type, start, end} where this device's caret or selection is in
+      the script, or nulls when it left; passed on to the others as
+      caret {type, session_id, start, end}. Only from people who can edit.
     - teleprompter_seek: {type, card_id, line} move the open teleprompters to
       this script line (picked in the editor or by dragging the playhead)
     - ping: {type: "ping"}
@@ -206,6 +209,9 @@ async def websocket_endpoint(
 
             elif data.get("type") == "hello":
                 await manager.hello(websocket, storyboard_id, data)
+
+            elif data.get("type") == "caret":
+                await manager.move_caret(websocket, storyboard_id, data)
 
     except WebSocketDisconnect:
         pass

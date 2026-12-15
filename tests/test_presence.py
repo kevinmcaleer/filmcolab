@@ -248,3 +248,56 @@ class TestPresenceOverSocket:
             left = mac.receive_json()
             assert left["type"] == "user_left"
             assert [p["device"] for p in left["people"]] == ["Mac"]
+
+
+class TestCarets:
+
+    def rooms_with(self, can_edit=True, hello=True):
+        rooms = PresenceRooms()
+        socket = object()
+        rooms.add(1, socket, 7, "Kev", can_edit)
+        if hello:
+            rooms.hello(1, socket, {"device": "Mac"})
+        return rooms, socket
+
+    def test_keeps_a_caret_in_order(self):
+        rooms, socket = self.rooms_with()
+        assert rooms.set_caret(1, socket, 12, 4) is True
+        assert rooms.people(1)[0]["caret"] == [4, 12]
+        assert rooms.set_caret(1, socket, None, None) is True
+        assert rooms.people(1)[0]["caret"] is None
+
+    @pytest.mark.parametrize("start, end", [(-1, 2), (1, None), ("1", 2), (True, 2), (1.5, 2), (0, 10_000_001)])
+    def test_ignores_a_malformed_caret(self, start, end):
+        rooms, socket = self.rooms_with()
+        rooms.set_caret(1, socket, 3, 3)
+        assert rooms.set_caret(1, socket, start, end) is False
+        assert rooms.people(1)[0]["caret"] == [3, 3]
+
+    def test_someone_who_can_only_view_has_no_caret(self):
+        rooms, socket = self.rooms_with(can_edit=False)
+        assert rooms.set_caret(1, socket, 1, 1) is False
+
+    def test_a_device_must_say_hello_first(self):
+        rooms, socket = self.rooms_with(hello=False)
+        assert rooms.set_caret(1, socket, 1, 1) is False
+        assert rooms.set_caret(1, object(), 1, 1) is False
+
+    def test_the_manager_passes_a_caret_on_to_the_others(self):
+        async def run():
+            room = ConnectionManager()
+            mac, phone = FakeSocket(), FakeSocket()
+            for socket, device in ((mac, "Mac"), (phone, "iPhone")):
+                await room.join(socket, 1, 7, name="Kev")
+                await room.hello(socket, 1, {"device": device})
+            await room.move_caret(phone, 1, {"start": 5, "end": 9})
+            await room.move_caret(phone, 1, {"start": "x", "end": 9})
+            await room.move_caret(phone, 1, {"start": None, "end": None})
+            return room, mac, phone
+        room, mac, phone = asyncio.run(run())
+        session = room.presence.get(1, phone).session_id
+        assert mac.of_type("caret") == [
+            {"type": "caret", "session_id": session, "start": 5, "end": 9},
+            {"type": "caret", "session_id": session, "start": None, "end": None},
+        ]
+        assert phone.of_type("caret") == []

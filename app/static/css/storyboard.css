@@ -821,6 +821,80 @@
     color: var(--fc-color-ink);
 }
 
+/* Other people's carets and selections (issue #587), over the text and
+   never in the way of the pointer */
+.remote-carets {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.remote-selection,
+.remote-caret {
+    position: absolute;
+}
+
+.remote-selection {
+    opacity: 0.22;
+}
+
+.remote-caret {
+    width: 2px;
+    margin-left: -1px;
+}
+
+.remote-caret-flag {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    padding: 0 var(--fc-space-2);
+    border-radius: var(--fc-radius-sm) var(--fc-radius-sm) var(--fc-radius-sm) 0;
+    background: inherit;
+    color: var(--fc-color-on-scene);
+    font-family: var(--fc-font-sans);
+    font-size: var(--fc-type-micro-size);
+    font-weight: 600;
+    line-height: 1.6;
+    white-space: nowrap;
+    transition: opacity 0.3s;
+}
+
+/* A flag that has not moved for a while fades, so it never sits over your words */
+.remote-caret.is-still .remote-caret-flag {
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .remote-caret-flag {
+        transition: none;
+    }
+}
+
+.remote-selection.is-colour-1, .remote-caret.is-colour-1, .outline-person-dot.is-colour-1 { background: var(--fc-color-scene-1); }
+.remote-selection.is-colour-2, .remote-caret.is-colour-2, .outline-person-dot.is-colour-2 { background: var(--fc-color-scene-2); }
+.remote-selection.is-colour-3, .remote-caret.is-colour-3, .outline-person-dot.is-colour-3 { background: var(--fc-color-scene-3); }
+.remote-selection.is-colour-4, .remote-caret.is-colour-4, .outline-person-dot.is-colour-4 { background: var(--fc-color-scene-4); }
+.remote-selection.is-colour-5, .remote-caret.is-colour-5, .outline-person-dot.is-colour-5 { background: var(--fc-color-scene-5); }
+.remote-selection.is-colour-6, .remote-caret.is-colour-6, .outline-person-dot.is-colour-6 { background: var(--fc-color-scene-6); }
+.remote-selection.is-colour-7, .remote-caret.is-colour-7, .outline-person-dot.is-colour-7 { background: var(--fc-color-scene-7); }
+.remote-selection.is-colour-8, .remote-caret.is-colour-8, .outline-person-dot.is-colour-8 { background: var(--fc-color-scene-8); }
+
+/* Where someone else is, in the outline */
+.outline-person-dot {
+    display: inline-block;
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-left: var(--fc-space-2);
+    border-radius: 50%;
+}
+
+.presence-go {
+    margin-left: auto;
+}
+
 /* Editor row under the playhead, drawn behind the text */
 .editor-teleprompter-line {
     position: absolute;

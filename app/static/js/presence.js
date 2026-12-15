@@ -95,8 +95,9 @@ function presenceCircle(doc, person, { size = '' } = {}) {
     return circle;
 }
 
-// Fills the top bar's #presence: a button with the circles and its menu
-function renderPresence(container, people, you) {
+// Fills the top bar's #presence: a button with the circles and its menu.
+// `onGoTo(person)`, when given, adds "Go to" for others in the script.
+function renderPresence(container, people, you, { onGoTo = null } = {}) {
     if (!container) return;
     const doc = container.ownerDocument;
     container.hidden = !presenceIsShown(people);
@@ -142,6 +143,15 @@ function renderPresence(container, people, you) {
         doing.textContent = personDoing(p);
         text.append(name, doing);
         item.append(presenceCircle(doc, p, { size: 'large' }), text);
+        if (onGoTo && p.session_id !== you && p.can_edit && Array.isArray(p.caret)) {
+            const go = doc.createElement('button');
+            go.type = 'button';
+            go.className = 'btn btn-link presence-go';
+            go.textContent = 'Go to';
+            go.setAttribute('aria-label', `Go to ${personName(p, people, you)} in the script`);
+            go.addEventListener('click', () => onGoTo(p));
+            item.appendChild(go);
+        }
         return item;
     });
     menu.replaceChildren(heading, ...items);

@@ -92,6 +92,18 @@ class ConnectionManager:
         if changed:
             await self.broadcast_presence(storyboard_id)
 
+    async def move_caret(self, websocket: WebSocket, storyboard_id: int, message: dict):
+        """Pass on where someone's caret moved to in the script (#587) to everyone else."""
+        start, end = message.get("start"), message.get("end")
+        if not self.presence.set_caret(storyboard_id, websocket, start, end):
+            return
+        presence = self.presence.get(storyboard_id, websocket)
+        caret = presence.caret
+        await self.broadcast(storyboard_id, {
+            "type": "caret", "session_id": presence.session_id,
+            "start": caret[0] if caret else None, "end": caret[1] if caret else None,
+        }, exclude=websocket)
+
     async def broadcast_presence(self, storyboard_id: int):
         """Send everyone in the room the list of who is here."""
         await self.broadcast(storyboard_id, {"type": "presence", "people": self.presence.people(storyboard_id)})

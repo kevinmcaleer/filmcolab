@@ -281,6 +281,7 @@ function updateHighlight() {
     highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow, ...findings]);
     if (typeof renderTagLegend === 'function') renderTagLegend();
     updateEditorCueLine();
+    if (typeof refreshRemoteCarets === 'function') refreshRemoteCarets();
 }
 
 function syncHighlightScroll() {
@@ -290,6 +291,7 @@ function syncHighlightScroll() {
     highlight.scrollTop = editor.scrollTop;
     highlight.scrollLeft = editor.scrollLeft;
     updateEditorCueLine();
+    if (typeof refreshRemoteCarets === 'function') refreshRemoteCarets();
 }
 
 // Character names: the storyboard's characters, then any other dialogue cues in the script

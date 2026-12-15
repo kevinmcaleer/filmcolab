@@ -45,6 +45,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // A PDF tab restored on page load opened before the script arrived
     if (sidebarState.open && sidebarState.tab === 'script') renderScript({ quiet: true });
     initializeWebSocket();
+    initializeRemoteCarets();
     initShotTypeSync();
 
     // Comments pinned to the script
@@ -1815,6 +1816,7 @@ function updateHighlight() {
     highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow, ...findings]);
     if (typeof renderTagLegend === 'function') renderTagLegend();
     updateEditorCueLine();
+    if (typeof refreshRemoteCarets === 'function') refreshRemoteCarets();
 }
 
 function syncHighlightScroll() {
@@ -1824,6 +1826,7 @@ function syncHighlightScroll() {
     highlight.scrollTop = editor.scrollTop;
     highlight.scrollLeft = editor.scrollLeft;
     updateEditorCueLine();
+    if (typeof refreshRemoteCarets === 'function') refreshRemoteCarets();
 }
 
 // Character names: the storyboard's characters, then any other dialogue cues in the script
@@ -2600,7 +2603,9 @@ function initializeWebSocket() {
             console.log('WebSocket connected');
             wsReconnectAttempts = 0;
             updateConnectionStatus(true);
+            caretSent = null;
             sendPresenceHello();
+            sendOwnCaret();
         };
 
         websocket.onclose = (event) => {
@@ -2664,6 +2669,10 @@ function handleWebSocketMessage(message) {
 
         case 'presence':
             showPresence(message.people);
+            break;
+
+        case 'caret':
+            moveRemoteCaret(message);
             break;
 
         case 'card_created':
@@ -2764,8 +2773,124 @@ function sendPresenceHello() {
 }
 
 function showPresence(people) {
-    presencePeople = Array.isArray(people) ? people : [];
-    renderPresence(document.getElementById('presence'), presencePeople, presenceSessionId);
+    // A caret's last move is kept across list updates, for its flag's fade
+    const moved = new Map(presencePeople.map(p => [p.session_id, p.movedAt]));
+    presencePeople = (Array.isArray(people) ? people : []).map(p => ({ ...p, movedAt: moved.get(p.session_id) }));
+    renderPresence(document.getElementById('presence'), presencePeople, presenceSessionId, { onGoTo: goToPerson });
+    refreshRemoteCarets();
+}
+
+// ---- Other people's carets in the script (issue #587) ----
+
+let caretText = null;
+let caretFadeTimer = null;
+
+function moveRemoteCaret(message) {
+    const person = presencePeople.find(p => p.session_id === message.session_id);
+    if (!person) return;
+    person.caret = message.start === null || message.start === undefined ? null : [message.start, message.end];
+    person.movedAt = Date.now();
+    refreshRemoteCarets();
+    // Redraw once the flag has been still long enough to fade
+    clearTimeout(caretFadeTimer);
+    caretFadeTimer = setTimeout(refreshRemoteCarets, CARET_FLAG_FADE_MS + 50);
+}
+
+function remoteCaretLayer() {
+    const wrapper = document.querySelector('.editor-highlight-wrapper');
+    if (!wrapper) return null;
+    let layer = wrapper.querySelector('.remote-carets');
+    if (!layer) {
+        layer = document.createElement('div');
+        layer.className = 'remote-carets';
+        layer.setAttribute('aria-hidden', 'true');
+        wrapper.appendChild(layer);
+    }
+    return layer;
+}
+
+// Redraws the carets. When the script's text changed since the last draw
+// (your typing, or text from the server), they move with it first.
+function refreshRemoteCarets() {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return;
+    const text = editor.value;
+    if (caretText !== null && caretText !== text) {
+        const change = scriptSplice(caretText, text);
+        if (change) {
+            for (const person of presencePeople) {
+                if (!Array.isArray(person.caret)) continue;
+                person.caret = person.caret.map(i => shiftOffset(i, change.at, change.removed.length, change.inserted.length));
+            }
+        }
+    }
+    caretText = text;
+    drawRemoteCarets(remoteCaretLayer(), document.getElementById('markdown-highlight'), editor,
+        presencePeople, presenceSessionId);
+    markOutlinePeople();
+}
+
+// A dot in the outline on the shot or section each person is in
+function markOutlinePeople() {
+    const tree = document.querySelector('.script-outline');
+    if (!tree) return;
+    tree.querySelectorAll('.outline-person-dot').forEach(dot => dot.remove());
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || typeof cueForEditorLine !== 'function') return;
+    for (const person of caretsToDraw(presencePeople, presenceSessionId, editor.value.length)) {
+        const line = editor.value.slice(0, person.caret[0]).split('\n').length - 1;
+        const cue = cueForEditorLine(editor.value, line);
+        if (!cue) continue;
+        const row = tree.querySelector(`.outline-row[data-card-id="${cue.card_id}"]`)
+            || tree.querySelector(`.outline-row:not([data-card-id])[data-scene-id="${cue.card_id}"]`);
+        if (!row) continue;
+        const dot = document.createElement('span');
+        dot.className = `outline-person-dot is-colour-${(person.colour % 8) + 1}`;
+        dot.title = `${personName(person, presencePeople, presenceSessionId)} is here`;
+        dot.setAttribute('aria-hidden', 'true');
+        row.appendChild(dot);
+    }
+}
+
+// "Go to" in the Who's here menu: bring their caret into view
+function goToPerson(person) {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || !Array.isArray(person.caret)) return;
+    if (typeof showProjectView === 'function') showProjectView('script');
+    const top = measureEditorLineTop(editor, person.caret[0]);
+    editor.scrollTop = Math.max(0, top - editor.clientHeight / 3);
+    syncHighlightScroll();
+}
+
+// Your own caret, sent at most every CARET_SEND_EVERY_MS
+let caretSendTimer = null;
+let caretSent = null;
+
+function sendOwnCaret() {
+    if (caretSendTimer !== null) return;
+    caretSendTimer = setTimeout(() => {
+        caretSendTimer = null;
+        const editor = document.getElementById('markdown-editor');
+        if (!editor || !websocket || websocket.readyState !== WebSocket.OPEN || editor.readOnly) return;
+        const inEditor = document.activeElement === editor;
+        const caret = inEditor ? [editor.selectionStart, editor.selectionEnd] : [null, null];
+        const key = caret.join(',');
+        if (key === caretSent) return;
+        caretSent = key;
+        websocket.send(JSON.stringify({ type: 'caret', start: caret[0], end: caret[1] }));
+    }, CARET_SEND_EVERY_MS);
+}
+
+function initializeRemoteCarets() {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return;
+    for (const type of ['select', 'keyup', 'mouseup', 'input', 'focus', 'blur']) {
+        editor.addEventListener(type, sendOwnCaret);
+    }
+    document.addEventListener('selectionchange', () => {
+        if (document.activeElement === editor) sendOwnCaret();
+    });
+    window.addEventListener('resize', refreshRemoteCarets);
 }
 
 // Cleanup WebSocket on page unload

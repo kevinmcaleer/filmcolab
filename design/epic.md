@@ -3908,3 +3908,10 @@ The bar's people count became a stack of circles (`#presence` in `storyboard_det
 - The menu names your own devices "You, on this Mac" and "You, on an iPhone", everyone else by name, with "Editing the script" or "Viewing the storyboard".
 - Alone, or offline, nothing shows. The "Someone joined" toast is gone: the circles say it.
 
+## Other people's carets in the script (issue #587, epic #584)
+
+- The page sends `caret` {start, end} (nulls on blur) at most every 100 ms; the server keeps it on the presence entry (`PresenceRooms.set_caret`: people who can edit, after hello) and passes it on as `caret` {session_id, start, end}. The `presence` list carries each entry's last `caret`, so someone who joins sees everyone at once.
+- `app/static/js/remote_carets.js` draws them in `.remote-carets`, a layer over the editor: positions come from a DOM Range on the highlight layer (`#markdown-highlight`), which holds the same text laid out the same way, so wrapped lines and tabs measure right. A bar and a flag per person, a tint per selected line; colours are the presence colours.
+- Carets move with text changes before the next update arrives: `refreshRemoteCarets` (called from `updateHighlight`, which runs for your typing and server text alike) finds the splice with `scriptSplice` and shifts each caret through it (`shiftOffset`).
+- The flag fades after two seconds still (`is-still`), so it never covers what you are typing. The outline gets `.outline-person-dot` on the row from `cueForEditorLine`, and the Who's here menu's **Go to** scrolls their caret into view.
+
