@@ -1,0 +1,277 @@
+import Foundation
+
+// Trim marks (issue #609, epic 618): what is worth keeping in each clip,
+// worked out from its words and silences alone.
+
+/// What a stretch of a clip is.
+public enum TrimKind: String, Codable, Sendable {
+    /// The take of a line to use
+    case keeper
+    /// A line begun and dropped before a fuller take
+    case falseStart
+    /// A complete take of a line that has another one kept
+    case repeated
+    /// No speech and low sound
+    case silence
+    /// Words that match no line: an ad-lib, or chat between takes
+    case offScript
+
+    /// Sent to Final Cut as Rejected. Off script is left for the editor.
+    public var isRejected: Bool { self == .falseStart || self == .repeated || self == .silence }
+}
+
+/// One marked stretch of a clip.
+public struct TrimMark: Equatable, Sendable, Identifiable {
+    public let kind: TrimKind
+    public let span: TimeSpan
+    /// The line it is a take of, for keepers, false starts and repeats
+    public let shotID: Int?
+    public let lineIndex: Int?
+    public let line: String?
+
+    public init(kind: TrimKind, span: TimeSpan, shotID: Int? = nil, lineIndex: Int? = nil, line: String? = nil) {
+        self.kind = kind
+        self.span = span
+        self.shotID = shotID
+        self.lineIndex = lineIndex
+        self.line = line
+    }
+
+    public var id: String { "\(kind.rawValue)-\(span.start)" }
+}
+
+/// A take chosen by hand as a line's keeper: the clip and where the take starts.
+public struct KeeperChoice: Codable, Equatable, Sendable {
+    public let path: String
+    public let start: Double
+
+    public init(path: String, start: Double) {
+        self.path = path
+        self.start = start
+    }
+}
+
+/// The key a line's keeper choice is stored under.
+public func lineKey(shotID: Int, lineIndex: Int) -> String {
+    "\(shotID):\(lineIndex)"
+}
+
+/// A project's clips, marked up.
+public struct TrimPlan: Equatable, Sendable {
+    /// Each clip's marks, by path, in time order and never overlapping
+    public let marks: [String: [TrimMark]]
+
+    public func marks(of path: String) -> [TrimMark] { marks[path] ?? [] }
+
+    /// Seconds of keepers in a clip, or in every clip.
+    public func keeperSeconds(in path: String? = nil) -> Double {
+        let chosen = path.map { marks(of: $0) } ?? marks.values.flatMap { $0 }
+        return chosen.filter { $0.kind == .keeper }.reduce(0) { $0 + $1.span.length }
+    }
+
+    /// Seconds of keepers of one scene's shots.
+    public func keeperSeconds(ofShots shotIDs: Set<Int>) -> Double {
+        marks.values.flatMap { $0 }
+            .filter { mark in mark.kind == .keeper && mark.shotID.map { shotIDs.contains($0) } == true }
+            .reduce(0) { $0 + $1.span.length }
+    }
+}
+
+/// Works out the marks. The rules:
+/// - the keeper of a line is its last complete take in the whole event
+///   (clips in the order filmed), or the one chosen by hand;
+/// - an earlier complete take is a repeat, a partial one a false start;
+/// - a line restarted inside one take keeps only the last run at it;
+/// - silences come from the clip's record;
+/// - three or more words in a row that are in no take are off script.
+public struct Trimmer {
+    /// A take with at least this share of its line's words is complete
+    public var complete = 0.85
+    /// Kept either side of a keeper, where nothing else is in the way
+    public var handle = 0.25
+    /// Words this far apart are separate stretches of off-script talk
+    public var pause = 1.5
+    public var minimumOffScriptWords = 3
+
+    public init() {}
+
+    public func plan(clips: [ClipMatch], transcripts: [Transcript],
+                     choices: [String: KeeperChoice] = [:]) -> TrimPlan {
+        let records = Dictionary(transcripts.map { ($0.path, $0) }, uniquingKeysWith: { _, last in last })
+        let order = clips.sorted { a, b in
+            if let first = a.recordedAt, let second = b.recordedAt, first != second { return first < second }
+            return a.clipName.localizedStandardCompare(b.clipName) == .orderedAscending
+        }
+        // Every take of every line, in the order said across the event, with
+        // a restart inside a take split off as a false start
+        var byLine: [String: [Candidate]] = [:]
+        var lineOrder: [String] = []
+        for (clipIndex, clip) in order.enumerated() {
+            for take in clip.takes {
+                let key = lineKey(shotID: take.shotID, lineIndex: take.lineIndex)
+                if byLine[key] == nil { lineOrder.append(key) }
+                let (restart, kept) = splitRestart(take, in: records[clip.path])
+                if let restart {
+                    byLine[key, default: []].append(Candidate(clipIndex: clipIndex, path: clip.path, take: take,
+                                                              span: restart, score: 0, isRestart: true))
+                }
+                byLine[key, default: []].append(Candidate(clipIndex: clipIndex, path: clip.path, take: take,
+                                                          span: kept, score: take.take.score, isRestart: false))
+            }
+        }
+
+        var marks: [String: [TrimMark]] = [:]
+        for key in lineOrder {
+            let candidates = byLine[key] ?? []
+            let real = candidates.filter { !$0.isRestart }
+            let kept = keeper(among: real, choice: choices[key])
+            for candidate in candidates {
+                let kind: TrimKind
+                if let kept, candidate == kept {
+                    kind = .keeper
+                } else if !candidate.isRestart && candidate.score >= complete {
+                    kind = .repeated
+                } else {
+                    kind = .falseStart
+                }
+                marks[candidate.path, default: []].append(
+                    TrimMark(kind: kind, span: candidate.span, shotID: candidate.take.shotID,
+                             lineIndex: candidate.take.lineIndex, line: candidate.take.line))
+            }
+        }
+
+        var finished: [String: [TrimMark]] = [:]
+        for clip in order {
+            finished[clip.path] = finish(marks[clip.path] ?? [], clip: clip, record: records[clip.path])
+        }
+        return TrimPlan(marks: finished)
+    }
+
+    // MARK: Keepers
+
+    struct Candidate: Equatable {
+        let clipIndex: Int
+        let path: String
+        let take: LineTake
+        let span: TimeSpan
+        let score: Double
+        let isRestart: Bool
+    }
+
+    private func keeper(among takes: [Candidate], choice: KeeperChoice?) -> Candidate? {
+        if let choice, let chosen = takes.first(where: {
+            $0.path == choice.path && abs($0.take.take.start - choice.start) < 0.05
+        }) {
+            return chosen
+        }
+        // Takes arrive in the order said, so the last complete one is the keeper
+        if let last = takes.last(where: { $0.score >= complete }) { return last }
+        // No complete take: the fullest, and of equals the later
+        var best: Candidate?
+        for take in takes where best == nil || take.score >= (best?.score ?? 0) - 0.0001 {
+            best = take
+        }
+        return best
+    }
+
+    /// A line restarted inside one take ("today we build a, today we build a
+    /// robot arm") is found as one long take. Where the line's opening words
+    /// come round again and the rest still says as much of the line, the
+    /// stretch before is a false start. Returns that stretch, if any, and
+    /// what is left of the take.
+    func splitRestart(_ take: LineTake, in record: Transcript?) -> (TimeSpan?, TimeSpan) {
+        let whole = TimeSpan(start: take.take.start, end: take.take.end)
+        guard let record else { return (nil, whole) }
+        let wanted = matchTokens(take.line)
+        guard wanted.count >= 2 else { return (nil, whole) }
+        let indexes = record.words.indices.filter {
+            record.words[$0].start >= take.take.start - 0.001 && record.words[$0].end <= take.take.end + 0.001
+        }
+        guard let first = indexes.first, let last = indexes.last, last > first else { return (nil, whole) }
+        let heard = record.words[first...last].map { matchTokens($0.text).joined(separator: " ") }
+        let (full, _, _) = TakeMatcher.commonRun(wanted, heard)
+        var restartAt: Int?
+        for offset in 1..<heard.count where heard[offset] == wanted[0] {
+            // The opening must come round again, not just its first word
+            guard offset + 1 < heard.count, heard[offset + 1] == wanted[1] else { continue }
+            let (rest, _, _) = TakeMatcher.commonRun(wanted, Array(heard[offset...]))
+            if rest >= full { restartAt = offset }
+        }
+        guard let restartAt else { return (nil, whole) }
+        let cut = record.words[first + restartAt].start
+        return (TimeSpan(start: whole.start, end: cut), TimeSpan(start: cut, end: whole.end))
+    }
+
+    // MARK: A clip's marks, tidied
+
+    /// Adds silences and off-script talk, gives keepers their handles, and
+    /// makes sure no two marks overlap: a keeper gives way to nothing.
+    private func finish(_ takes: [TrimMark], clip: ClipMatch, record: Transcript?) -> [TrimMark] {
+        let sorted = takes.sorted { $0.span.start < $1.span.start }
+        var marks: [TrimMark] = []
+        // Keepers first, widened by their handles as far as the neighbours allow
+        var lastKeeperEnd = 0.0
+        for (index, mark) in sorted.enumerated() where mark.kind == .keeper {
+            let before = max(index > 0 ? sorted[index - 1].span.end : 0, lastKeeperEnd)
+            let after = index + 1 < sorted.count ? sorted[index + 1].span.start : max(clip.duration, mark.span.end)
+            let start = max(min(mark.span.start, max(before, mark.span.start - handle)), lastKeeperEnd, 0)
+            let end = max(mark.span.end, min(after, mark.span.end + handle), start)
+            lastKeeperEnd = end
+            marks.append(TrimMark(kind: .keeper, span: TimeSpan(start: start, end: end), shotID: mark.shotID,
+                                  lineIndex: mark.lineIndex, line: mark.line))
+        }
+        // Then the rest, each cut back to the room left
+        var others = sorted.filter { $0.kind != .keeper }
+        for silence in record?.silences ?? [] {
+            others.append(TrimMark(kind: .silence, span: silence))
+        }
+        others += offScript(in: record, around: sorted)
+        for mark in others.sorted(by: { $0.span.start < $1.span.start }) {
+            for piece in Self.subtract(marks.map(\.span), from: mark.span) where piece.length >= 0.2 {
+                marks.append(TrimMark(kind: mark.kind, span: piece, shotID: mark.shotID,
+                                      lineIndex: mark.lineIndex, line: mark.line))
+            }
+        }
+        return marks.sorted { $0.span.start < $1.span.start }
+    }
+
+    /// Runs of words that are in no take.
+    private func offScript(in record: Transcript?, around takes: [TrimMark]) -> [TrimMark] {
+        guard let record else { return [] }
+        var marks: [TrimMark] = []
+        var run: [TranscriptWord] = []
+        func close() {
+            if run.count >= minimumOffScriptWords, let first = run.first, let last = run.last {
+                marks.append(TrimMark(kind: .offScript, span: TimeSpan(start: first.start, end: last.end)))
+            }
+            run = []
+        }
+        for word in record.words {
+            let middle = (word.start + word.end) / 2
+            let taken = takes.contains { $0.span.start <= middle && middle <= $0.span.end }
+            if taken {
+                close()
+            } else {
+                if let last = run.last, word.start - last.end > pause { close() }
+                run.append(word)
+            }
+        }
+        close()
+        return marks
+    }
+
+    /// What is left of `span` once every stretch in `taken` is cut out.
+    static func subtract(_ taken: [TimeSpan], from span: TimeSpan) -> [TimeSpan] {
+        var pieces = [span]
+        for cut in taken {
+            pieces = pieces.flatMap { piece -> [TimeSpan] in
+                guard cut.start < piece.end && cut.end > piece.start else { return [piece] }
+                var left: [TimeSpan] = []
+                if cut.start > piece.start { left.append(TimeSpan(start: piece.start, end: cut.start)) }
+                if cut.end < piece.end { left.append(TimeSpan(start: cut.end, end: piece.end)) }
+                return left
+            }
+        }
+        return pieces
+    }
+}

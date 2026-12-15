@@ -602,3 +602,96 @@ final class FootageTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(started), 20)
     }
 }
+
+final class TrimTests: XCTestCase {
+    private func transcript(_ name: String, _ text: String, recordedAt: Double? = nil,
+                            silences: [TimeSpan] = []) -> Transcript {
+        let words = text.split(separator: " ").enumerated().map { index, word in
+            TranscriptWord(text: String(word), start: Double(index), end: Double(index) + 0.8)
+        }
+        return Transcript(clipName: name, path: "/Clips/\(name).mov", duration: Double(words.count) + 5, words: words,
+                          recordedAt: recordedAt, silences: silences)
+    }
+
+    private let outline = StoryboardOutline(scenes: [
+        StoryboardScene(id: 1, title: "Hook", shots: [
+            Shot(id: 11, title: "Hello", markdownContent: "Today we build a robot arm from a pico."),
+            Shot(id: 12, title: "Why", markdownContent: "It costs less than a pizza to make."),
+        ]),
+    ])
+
+    private func plan(_ records: [Transcript], choices: [String: KeeperChoice] = [:]) -> TrimPlan {
+        Trimmer().plan(clips: FootageMatcher().match(records, to: outline), transcripts: records, choices: choices)
+    }
+
+    private func kinds(_ marks: [TrimMark]) -> [TrimKind] { marks.map(\.kind) }
+
+    func testTheLastOfFourTakesIsKept() {
+        let take = "today we build a robot arm from a pico"
+        let chat = "no hang on let me try that one more time right"
+        let clip = transcript("A", [take, chat, take, chat, "today we build a robot arm", chat, take].joined(separator: " "))
+        let marks = plan([clip]).marks(of: clip.path)
+        XCTAssertEqual(kinds(marks), [.repeated, .offScript, .repeated, .offScript, .falseStart, .offScript, .keeper])
+        XCTAssertEqual(marks.last?.span.start ?? 0, 56 - 0.25, accuracy: 0.001, "a handle before the keeper")
+        XCTAssertEqual(marks.last?.shotID, 11)
+    }
+
+    func testALineRestartedInsideOneTakeKeepsItsLastRun() {
+        let clip = transcript("A", "today we build a robot today we build a robot arm from a pico")
+        let marks = plan([clip]).marks(of: clip.path)
+        XCTAssertEqual(kinds(marks), [.falseStart, .keeper])
+        XCTAssertEqual(marks[0].span, TimeSpan(start: 0, end: 5))
+        XCTAssertEqual(marks[1].span.start, 5, "no handle into the false start")
+        XCTAssertEqual(marks[1].span.end, 13.8 + 0.25, accuracy: 0.001)
+    }
+
+    func testTheKeeperIsTheLastTakeInTheWholeEvent() {
+        let first = transcript("A", "today we build a robot arm from a pico", recordedAt: 100)
+        let second = transcript("B", "today we build a robot arm from a pico", recordedAt: 200)
+        let result = plan([second, first])
+        XCTAssertEqual(kinds(result.marks(of: first.path)), [.repeated])
+        XCTAssertEqual(kinds(result.marks(of: second.path)), [.keeper])
+    }
+
+    func testAChosenTakeSwapsWithTheKeeper() {
+        let first = transcript("A", "today we build a robot arm from a pico", recordedAt: 100)
+        let second = transcript("B", "today we build a robot arm from a pico", recordedAt: 200)
+        let result = plan([first, second], choices: [lineKey(shotID: 11, lineIndex: 0): KeeperChoice(path: first.path, start: 0)])
+        XCTAssertEqual(kinds(result.marks(of: first.path)), [.keeper])
+        XCTAssertEqual(kinds(result.marks(of: second.path)), [.repeated])
+    }
+
+    func testWithNoCompleteTakeTheFullestIsKept() {
+        let clip = transcript("A", "today we build a robot arm okay right so anyway today we build a robot arm from a")
+        let marks = plan([clip]).marks(of: clip.path)
+        XCTAssertEqual(kinds(marks), [.falseStart, .offScript, .keeper])
+    }
+
+    func testSilenceGivesWayToAKeeper() {
+        let clip = transcript("A", "today we build a robot arm from a pico",
+                              silences: [TimeSpan(start: 8.9, end: 13.8)])
+        let marks = plan([clip]).marks(of: clip.path)
+        XCTAssertEqual(kinds(marks), [.keeper, .silence])
+        XCTAssertEqual(marks[0].span.end, 8.8 + 0.25, accuracy: 0.001)
+        XCTAssertEqual(marks[1].span.start, 8.8 + 0.25, accuracy: 0.001)
+        XCTAssertEqual(marks[1].span.end, 13.8)
+        XCTAssertTrue(marks[1].kind.isRejected)
+        XCTAssertFalse(TrimKind.offScript.isRejected)
+    }
+
+    func testKeeperTotals() {
+        let clip = transcript("A", "today we build a robot arm from a pico and it costs less than a pizza to make")
+        let result = plan([clip])
+        XCTAssertEqual(kinds(result.marks(of: clip.path)), [.keeper, .keeper])
+        // 0 to 8.8 with a handle after, then 10 to 17.8 with a handle each side
+        XCTAssertEqual(result.keeperSeconds(), 9.05 + 8.3, accuracy: 0.001)
+        XCTAssertEqual(result.keeperSeconds(in: clip.path), 9.05 + 8.3, accuracy: 0.001)
+        XCTAssertEqual(result.keeperSeconds(ofShots: [12]), 8.3, accuracy: 0.001)
+        XCTAssertEqual(result.keeperSeconds(in: "/nowhere.mov"), 0)
+    }
+
+    func testSubtract() {
+        let left = Trimmer.subtract([TimeSpan(start: 2, end: 3), TimeSpan(start: 5, end: 9)], from: TimeSpan(start: 0, end: 6))
+        XCTAssertEqual(left, [TimeSpan(start: 0, end: 2), TimeSpan(start: 3, end: 5)])
+    }
+}
