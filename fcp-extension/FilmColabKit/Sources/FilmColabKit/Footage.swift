@@ -144,15 +144,27 @@ public struct FootageMatcher {
 
     public func match(_ transcripts: [Transcript], to outline: StoryboardOutline) -> [ClipMatch] {
         let lines = scriptLines(of: outline).filter(counts)
-        return transcripts.map { match($0, to: lines) }
+        // Words become numbers once, so comparing them is cheap: every word
+        // of the script gets one, and a word the script never uses is -1
+        var numbers: [String: Int] = [:]
+        let numbered = lines.map { line in
+            line.tokens.map { token -> Int in
+                if let known = numbers[token] { return known }
+                numbers[token] = numbers.count
+                return numbers.count - 1
+            }
+        }
+        return transcripts.map { transcript in
+            let heard = TakeMatcher.heard(transcript).map { numbers[$0] ?? -1 }
+            return match(transcript, heard: heard, to: lines, numbered: numbered)
+        }
     }
 
-    func match(_ transcript: Transcript, to lines: [ScriptLine]) -> ClipMatch {
-        let heard = TakeMatcher.heard(transcript)
+    private func match(_ transcript: Transcript, heard: [Int], to lines: [ScriptLine], numbered: [[Int]]) -> ClipMatch {
         var found: [LineTake] = []
         if !heard.isEmpty {
-            for line in lines {
-                for take in matcher.takes(of: line.tokens, heard: heard, in: transcript) {
+            for (line, tokens) in zip(lines, numbered) {
+                for take in matcher.takes(of: tokens, heard: heard, in: transcript) {
                     found.append(LineTake(sceneID: line.sceneID, shotID: line.shotID, lineIndex: line.index,
                                           line: line.text, take: take))
                 }

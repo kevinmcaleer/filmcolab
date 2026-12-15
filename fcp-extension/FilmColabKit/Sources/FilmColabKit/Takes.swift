@@ -151,7 +151,9 @@ public struct TakeMatcher {
 
     /// `heard` is `Self.heard(transcript)`, passed in so a whole script can be
     /// matched against a clip without splitting its words again (issue #606).
-    func takes(of wanted: [String], heard: [String], in transcript: Transcript) -> [TakeMatch] {
+    /// Words can be anything that compares: the Footage tab numbers them
+    /// first, which is much quicker over a whole event.
+    func takes<Word: Hashable>(of wanted: [Word], heard: [Word], in transcript: Transcript) -> [TakeMatch] {
         guard !wanted.isEmpty, heard.count == transcript.words.count else { return [] }
         let window = max(wanted.count, Int((Double(wanted.count) * slack).rounded(.up)))
         let wantedSet = Set(wanted)
@@ -203,7 +205,7 @@ public struct TakeMatcher {
 
     /// The longest common subsequence's length, and the first and last
     /// positions in `heard` that it uses.
-    static func commonRun(_ wanted: [String], _ heard: [String]) -> (Int, Int?, Int?) {
+    static func commonRun<Word: Equatable>(_ wanted: [Word], _ heard: [Word]) -> (Int, Int?, Int?) {
         let rows = wanted.count, cols = heard.count
         guard rows > 0, cols > 0 else { return (0, nil, nil) }
         var table = Array(repeating: Array(repeating: 0, count: cols + 1), count: rows + 1)
