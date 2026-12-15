@@ -2485,6 +2485,35 @@ Kev's idea, 2026-12-13; he agreed the mockup ("Build it as shown").
 - Not built: in the Storyboard view the script pane is folded, so the outline
   is not on show there and does not scroll the cards.
 
+## Writing in the outline (issue #592, epic #381)
+
+Kev asked on 2026-12-15 to sketch a video from the outline; he agreed the
+mockups ("Build it as shown"), then asked for dragging shots and sections.
+
+- `outlineEditing` in `script_outline.js` is the row being typed in:
+  `{ kind: 'rename' | 'shot' | 'section', group, shot, value }`. It is drawn by
+  `renderScriptOutline()`, so a redraw (a save answering, another device) puts
+  the field back with what was typed. A new row is not in the script until its
+  name is entered: Esc or Backspace on an empty name leaves nothing.
+- Names are written with `editScript` and the block helpers in
+  `script_cards.js` (`renameSceneBlock`, `renameShotBlock`, `newSceneBlock`,
+  `newShotBlock`). A new section at (group, shot) splits that group: its shots
+  from `shot` on move into the new section, as a heading typed there would.
+  `outlineWriting` keeps the field's blur from saving while `editScript` moves
+  the keyboard to the editor and back.
+- Section rows carry an `aria-hidden` `.outline-add`; the keyboard way is F2
+  then Enter. `#outline-add-section` and `#script-outline-keys` (the keys while
+  typing) sit under the tree. View-only projects get none of it.
+- Dragging: Sortable on the tree for sections and on each `.outline-shots` list
+  (always drawn, empty for an empty section, so a shot can be dropped there),
+  shared group `outline-shots`. Moves go through `moveScriptScene` /
+  `moveScriptShot` -> `moveScriptBlocks` in `script_cards.js`: plain comments
+  right on top of the moved card's heading go with it, plain comments right on
+  top of the next heading stay with that card, a trailing `---` stays in place,
+  shots written before any section stay first. `editScript` now passes the
+  whole `{ preamble, groups }` as a third argument for this.
+- The storyboard's own card drag still uses the server's move API.
+
 ## Layer editor (issue #378, epic #382)
 
 Agreed with Kev from mockups on 2026-12-13 ("Build it as shown").
