@@ -964,3 +964,121 @@ final class RoughCutTests: XCTestCase {
         XCTAssertNil(cut.pieces.first?.check)
     }
 }
+
+final class AngleTests: XCTestCase {
+    private let script = "today we build a robot arm from a pico and three small servos that cost ten pounds in total so grab your soldering iron and follow along"
+
+    /// A clip that hears `text`, one word a second from `from`.
+    private func record(_ name: String, _ text: String, from: Double = 0, duration: Double = 60, camera: String? = nil,
+                        recordedAt: Double? = nil, picture: Bool = true) -> Transcript {
+        let words = text.split(separator: " ").enumerated().map { index, word in
+            TranscriptWord(text: String(word), start: from + Double(index), end: from + Double(index) + 0.8)
+        }
+        return Transcript(clipName: name, path: "/Clips/\(name).mov", duration: duration, words: words, frameRate: 25,
+                          width: picture ? 1920 : nil, height: picture ? 1080 : nil, recordedAt: recordedAt,
+                          camera: camera, silences: [])
+    }
+
+    func testEachCameraHasItsAngle() {
+        XCTAssertEqual(cameraRole(camera: "Insta360 X4", fileName: "a.mp4", hasPicture: true), .insta360)
+        XCTAssertEqual(cameraRole(camera: nil, fileName: "VID_20261215_101010_00_001.insv", hasPicture: true), .insta360)
+        XCTAssertEqual(cameraRole(camera: "iPhone 16 Pro", fileName: "IMG_0001.MOV", hasPicture: true), .phone)
+        XCTAssertEqual(cameraRole(camera: nil, fileName: "IMG_0001.MOV", hasPicture: true), .phone)
+        XCTAssertEqual(cameraRole(camera: "Sony ILCE-7M4", fileName: "C0001.MP4", hasPicture: true), .main)
+        XCTAssertEqual(cameraRole(camera: nil, fileName: "C0001.MP4", hasPicture: true), .main)
+        XCTAssertEqual(cameraRole(camera: nil, fileName: "ZOOM0001.WAV", hasPicture: false), .sound)
+        XCTAssertEqual(CameraRole.allCases.map(\.defaultName), ["Main", "Sound", "iPhone", "Insta360"])
+    }
+
+    func testTheSameWordsTheSameTimeApartAreOneMoment() {
+        let main = record("Main", script, from: 10, camera: "Sony ILCE-7M4")
+        // The phone started 4.3 seconds after the main camera, and misheard a word
+        let phone = record("Phone", script.replacingOccurrences(of: "servos", with: "service"), from: 5.7, camera: "iPhone 16 Pro")
+        let finder = AngleFinder()
+        XCTAssertEqual(finder.lag(from: main, to: phone) ?? 0, 4.3, accuracy: 0.05)
+        XCTAssertEqual(finder.lag(from: phone, to: main) ?? 0, -4.3, accuracy: 0.05)
+        let other = record("Other", "here is a completely different thing that nobody has said in any of the other clips at all", camera: "Insta360 X4")
+        XCTAssertNil(finder.lag(from: main, to: other))
+
+        let groups = finder.groups([other, phone, main])
+        XCTAssertEqual(groups.count, 1)
+        XCTAssertEqual(groups[0].members.map(\.clipName), ["Main", "Phone"], "the main camera leads")
+        XCTAssertEqual(groups[0].members.map(\.role), [.main, .phone])
+        XCTAssertEqual(groups[0].members[0].start, 0, accuracy: 0.001)
+        XCTAssertEqual(groups[0].members[1].start, 4.3, accuracy: 0.05)
+        XCTAssertTrue(groups[0].isLead("/Clips/Main.mov"))
+        XCTAssertFalse(groups[0].isLead("/Clips/Phone.mov"))
+    }
+
+    func testOneCameraIsNeverTwoAngles() {
+        // Two takes of the same words on the same camera are takes, not angles
+        let first = record("A", script, camera: "Sony ILCE-7M4")
+        let second = record("B", script, from: 3, camera: "Sony ILCE-7M4")
+        XCTAssertTrue(AngleFinder().groups([first, second]).isEmpty)
+        XCTAssertTrue(AngleFinder().groups([first]).isEmpty)
+    }
+
+    func testASilentAngleIsGroupedByTheClock() {
+        let main = record("Main", script, duration: 60, camera: "Sony ILCE-7M4", recordedAt: 1000)
+        let overhead = record("Top", "", duration: 40, camera: "Insta360 X4", recordedAt: 1010)
+        let later = record("Later", "", duration: 40, camera: "iPhone 16 Pro", recordedAt: 1055)
+        let sound = record("Zoom", script, from: 2, picture: false)
+        let groups = AngleFinder().groups([main, overhead, later, sound])
+        XCTAssertEqual(groups.count, 1)
+        XCTAssertEqual(groups[0].members.map(\.clipName), ["Main", "Zoom", "Top"], "barely overlapping is not an angle")
+        XCTAssertEqual(groups[0].members.map(\.start), [2, 0, 12])
+    }
+
+    func testTheLeadCamerasMarksAreSharedWithEveryAngle() {
+        let outline = StoryboardOutline(scenes: [
+            StoryboardScene(id: 1, title: "Hook", shots: [Shot(id: 11, title: "Hello", markdownContent: script)]),
+        ])
+        let main = record("Main", script, from: 10, camera: "Sony ILCE-7M4")
+        let phone = record("Phone", script, from: 5.7, camera: "iPhone 16 Pro")
+        let records = [main, phone]
+        let matched = FootageMatcher().match(records, to: outline)
+        XCTAssertEqual(matched.map(\.takes.count), [1, 1])
+
+        // Without groups the line said once is a keeper on one clip and a repeat on the other
+        let apart = Trimmer().plan(clips: matched, transcripts: records)
+        XCTAssertEqual(Set(records.flatMap { apart.marks(of: $0.path) }.map(\.kind)), [.keeper, .repeated])
+
+        let groups = AngleFinder().groups(records)
+        let shared = shareTakes(matched, groups: groups)
+        XCTAssertEqual(shared.forTrim.map(\.takes.count), [1, 0], "only the main camera's take is judged")
+        XCTAssertEqual(shared.forSort.map(\.takes.count), [1, 1], "the phone is still filed under the scene")
+        let phoneTake = shared.forSort[1].takes[0].take
+        XCTAssertEqual(phoneTake.path, "/Clips/Phone.mov")
+        XCTAssertEqual(phoneTake.start, matched[0].takes[0].take.start - 4.3, accuracy: 0.05)
+
+        let plan = shareMarks(Trimmer().plan(clips: shared.forTrim, transcripts: records), groups: groups)
+        let mainKeeper = plan.marks(of: main.path).first { $0.kind == .keeper }
+        let phoneKeeper = plan.marks(of: phone.path).first { $0.kind == .keeper }
+        XCTAssertNotNil(mainKeeper)
+        XCTAssertNil(mainKeeper?.fromAngle)
+        XCTAssertEqual(phoneKeeper?.fromAngle, main.path)
+        XCTAssertEqual(phoneKeeper?.span.start ?? 0, (mainKeeper?.span.start ?? 0) - 4.3, accuracy: 0.05)
+        XCTAssertFalse(plan.marks(of: phone.path).contains { $0.kind == .repeated })
+        XCTAssertEqual(plan.keeperSeconds(), mainKeeper?.span.length ?? 0, accuracy: 0.001, "kept once, not twice")
+        XCTAssertGreaterThan(plan.keeperSeconds(in: phone.path), 0)
+        XCTAssertEqual(roughCut(outline: outline, plan: plan, records: records).pieces.map(\.path), [main.path])
+    }
+
+    func testAnAngleKeepsItsOwnMarksWhereTheLeadWasNotRecording() {
+        let group = AngleGroup(members: [
+            AngleMember(path: "/m.mov", clipName: "m", role: .main, start: 10, duration: 20),
+            AngleMember(path: "/p.mov", clipName: "p", role: .phone, start: 0, duration: 60),
+        ])
+        let plan = TrimPlan(marks: [
+            "/m.mov": [TrimMark(kind: .keeper, span: TimeSpan(start: 2, end: 8), shotID: 1, lineIndex: 0),
+                       TrimMark(kind: .silence, span: TimeSpan(start: 19.9, end: 20))],
+            "/p.mov": [TrimMark(kind: .silence, span: TimeSpan(start: 5, end: 12)),
+                       TrimMark(kind: .keeper, span: TimeSpan(start: 40, end: 45), shotID: 2, lineIndex: 0)],
+        ])
+        let marks = shareMarks(plan, groups: [group]).marks(of: "/p.mov")
+        XCTAssertEqual(marks.map(\.kind), [.silence, .keeper, .keeper])
+        XCTAssertEqual(marks.map(\.span), [TimeSpan(start: 5, end: 10), TimeSpan(start: 12, end: 18), TimeSpan(start: 40, end: 45)])
+        XCTAssertEqual(marks.map(\.fromAngle), [nil, "/m.mov", nil])
+    }
+}
+

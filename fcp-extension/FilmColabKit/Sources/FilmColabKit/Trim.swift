@@ -30,15 +30,18 @@ public struct TrimMark: Equatable, Sendable, Identifiable {
     public let line: String?
     /// How much of the line a keeper says (0 to 1), where known
     public let score: Double?
+    /// On another angle of the same moment: the clip this mark was copied from
+    public let fromAngle: String?
 
     public init(kind: TrimKind, span: TimeSpan, shotID: Int? = nil, lineIndex: Int? = nil, line: String? = nil,
-                score: Double? = nil) {
+                score: Double? = nil, fromAngle: String? = nil) {
         self.kind = kind
         self.span = span
         self.shotID = shotID
         self.lineIndex = lineIndex
         self.line = line
         self.score = score
+        self.fromAngle = fromAngle
     }
 
     public var id: String { "\(kind.rawValue)-\(span.start)" }
@@ -69,14 +72,15 @@ public struct TrimPlan: Equatable, Sendable {
 
     /// Seconds of keepers in a clip, or in every clip.
     public func keeperSeconds(in path: String? = nil) -> Double {
-        var chosen: [TrimMark] = []
-        if let path {
-            chosen = marks(of: path)
-        } else {
-            for clipMarks in marks.values { chosen += clipMarks }
-        }
         var total = 0.0
-        for mark in chosen where mark.kind == .keeper { total += mark.span.length }
+        if let path {
+            for mark in marks(of: path) where mark.kind == .keeper { total += mark.span.length }
+            return total
+        }
+        // A moment kept on three angles is kept once
+        for clipMarks in marks.values {
+            for mark in clipMarks where mark.kind == .keeper && mark.fromAngle == nil { total += mark.span.length }
+        }
         return total
     }
 
@@ -84,7 +88,7 @@ public struct TrimPlan: Equatable, Sendable {
     public func keeperSeconds(ofShots shotIDs: Set<Int>) -> Double {
         var total = 0.0
         for clipMarks in marks.values {
-            for mark in clipMarks where mark.kind == .keeper {
+            for mark in clipMarks where mark.kind == .keeper && mark.fromAngle == nil {
                 if let shotID = mark.shotID, shotIDs.contains(shotID) { total += mark.span.length }
             }
         }

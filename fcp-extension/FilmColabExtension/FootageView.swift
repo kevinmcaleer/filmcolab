@@ -306,7 +306,20 @@ struct FootageTab: View {
                 model.tab = .takes
             }
         }
+        var angle: String?
+        var angleHelp = ""
+        if let group = footage.group(of: clip.path), let member = group.member(clip.path) {
+            angle = "\(member.role.defaultName), \(countOf(group.members.count, "angle"))"
+            var others: [String] = []
+            for other in group.members where other.path != clip.path {
+                others.append("\(other.clipName) (\(other.role.defaultName))")
+            }
+            angleHelp = "Recorded the same moment as \(others.joined(separator: ", ")). "
+                + (group.isLead(clip.path) ? "Its marks are used for every angle."
+                                           : "Its marks come from the \(group.leadRole?.defaultName ?? "main") camera.")
+        }
         return FootageClipRow(clip: clip, detail: detail, byHand: byHand, outline: outline,
+                              angle: angle, angleHelp: angleHelp,
                               marks: footage.plan?.marks(of: clip.path) ?? [],
                               onKeep: { footage.keep($0, in: clip.path) },
                               onFile: { footage.file(clip.path, under: $0) },
@@ -341,6 +354,9 @@ private struct FootageClipRow: View {
     let detail: String
     let byHand: Bool
     let outline: StoryboardOutline
+    /// "Main, 3 angles" when other cameras recorded the same moment
+    let angle: String?
+    let angleHelp: String
     let marks: [TrimMark]
     let onKeep: (TrimMark) -> Void
     let onFile: (ClipAssignment?) -> Void
@@ -362,6 +378,15 @@ private struct FootageClipRow: View {
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1)
                             .background(Capsule().fill(Color.accentColor.opacity(0.2)))
+                    }
+                    if let angle {
+                        Label(angle, systemImage: "video")
+                            .font(.caption2)
+                            .lineLimit(1)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(Color.purple.opacity(0.25)))
+                            .help(angleHelp)
                     }
                 }
                 Text(detail)

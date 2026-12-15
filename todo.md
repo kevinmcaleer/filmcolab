@@ -287,7 +287,7 @@ See the open epics on the [project board](https://github.com/users/kevinmcaleer/
 - [ ] #608 Write scenes back to Final Cut as keywords (written; check in Final Cut that clips are updated, not copied)
 - [x] #609 Keepers, false starts, repeats and silence
 - [ ] #610 Favourite and Rejected ranges to Final Cut, totals against the plan (written; check in Final Cut)
-- [ ] #611 Find angles of the same moment
+- [ ] #611 Find angles of the same moment (grouping, badges and shared marks written; tightening against the sound and renaming angles still to do)
 - [ ] #612 Tag angles and build the multicam clip
 - [ ] #613 Rough cut project in script order (written, single clips until multicam #612; check in Final Cut)
 - [ ] #614 Check a timeline already started
