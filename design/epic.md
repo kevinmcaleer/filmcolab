@@ -3888,3 +3888,14 @@ Each finding from the review, fixed or declined:
 - The template's 41 inline `onclick` handlers are now `data-page-action` attributes with one delegated listener. The cards, filmstrip and comments that the script draws still use inline handlers; moving those is the next step before a Content-Security-Policy.
 - The bulk card-sync endpoint is no longer needed: since epic #303 the script is saved as one `PUT` of its markdown and the server parses it.
 - `innerHTML` audit: every user-written field goes through `escapeHtml`; a character's initials did not and now do. Lists come from the server already escaped.
+
+## Story cards: beats beside the script (Kev's ask, December 2026)
+
+Helper cards for telling a better story, after Kev pointed at card decks of storytelling tactics. The cards and their wording are our own, written from general story craft; nothing is copied from a published deck.
+
+- A beat is a line in the script, `// Beat: Setback`, under its section's heading, the same way a tag is a line (#361). No table and no migration: the script stays the one record, Undo and history cover it, and it is a comment to everything that reads the script aloud.
+- `app/static/js/story_beats.js` holds the cards (`STORY_CARDS`: name, group, question, a maker example, a film example, what to say when it is missing), the shapes (`STORY_SHAPES`: beats in order) and the rules (`scriptBeats`, `addBeat`, `removeBeat`, `shapeProgress`, `suggestBeat`, `layOutShape`), then the panel. It is fetched on first open by `loadStoryBeats` in `script_outline.js`, so the page's request count and budget do not move until someone opens it.
+- The suggested card is the earliest missing beat of the shape whose place in the shape is within one beat of where the caret's section is in the script, else the nearest. A story is told in order, so a missing setback is offered before the turning point.
+- The outline draws beats with a few lines of its own (`outlineBeats`), so the chips show without the panel code.
+- The chosen shape is kept in localStorage (`filmcolab.storyShape.<id>`), like the outline's state. It is a way of looking at the script, not part of it. Moving it to the project is the change to make if people want it to follow them between devices.
+- Not built: beats on the time rail, checks that read the prose (for example whether the opening asks a question), and drafting an answer with your own AI key (#174).

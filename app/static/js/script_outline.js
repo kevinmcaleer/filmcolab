@@ -75,7 +75,39 @@ function outlineSectionName(scene) {
     return shouted ? title.charAt(0) + title.slice(1).toLowerCase() : title;
 }
 
-function outlineSectionHTML(scene, index) {
+// ---- Story beats (story_beats.js) ----
+// A `// Beat: Hook` line under a section's heading is shown on its row. The
+// rules live in story_beats.js, fetched with the Story panel; this is only
+// enough of them to draw the outline without it.
+
+// The beats of each section, by the order of the `###` headings
+function outlineBeats(text) {
+    const sections = [];
+    String(text || '').split('\n').forEach((line) => {
+        if (/^\s*###(?!#)/.test(line)) {
+            sections.push([]);
+            return;
+        }
+        const beat = /^\s*\/\/\s*beats?\s*:\s*(.+?)\s*$/i.exec(line);
+        if (beat && sections.length) sections[sections.length - 1].push(beat[1]);
+    });
+    return sections;
+}
+
+// Text above the first heading is a section of its own in `scenes`, so the
+// headings line up with the end of the list
+function outlineBeatChips(index, count, beats) {
+    const heading = index - (count - beats.length);
+    const names = beats[heading] || [];
+    const wanted = typeof window !== 'undefined' ? window.storySuggestion : null;
+    const chips = names.map(name => `<span class="outline-beat">${escapeHtml(name)}</span>`);
+    if (wanted && wanted.section === heading && storyPanelOpen()) {
+        chips.push(`<span class="outline-beat outline-beat-missing">${escapeHtml(wanted.name)}?</span>`);
+    }
+    return chips.length ? `<span class="outline-beats">${chips.join('')}</span>` : '';
+}
+
+function outlineSectionHTML(scene, index, list = [], beats = []) {
     const shots = scene.shots || [];
     const folded = outlineFolded.has(scene.id);
     const expanded = shots.length ? ` aria-expanded="${!folded}"` : '';
@@ -83,7 +115,7 @@ function outlineSectionHTML(scene, index) {
     return `<li class="outline-section ${sceneColourClass(index)}" role="none" data-scene-id="${scene.id}">`
         + `<button type="button" class="outline-row outline-section-row" role="treeitem" aria-level="1"${expanded} tabindex="-1" data-scene-id="${scene.id}">`
         + `<span class="outline-chevron" aria-hidden="true">${chevron}</span><span class="outline-square" aria-hidden="true"></span>`
-        + `<span class="outline-name">${escapeHtml(outlineSectionName(scene))}</span> <span class="outline-time">${formatTimecode(getSceneDuration(scene))}</span></button>`
+        + `<span class="outline-name">${escapeHtml(outlineSectionName(scene))}</span> ${outlineBeatChips(index, list.length, beats)}<span class="outline-time">${formatTimecode(getSceneDuration(scene))}</span></button>`
         + (shots.length && !folded ? `<ul role="group">${shots.map((shot, i) => outlineShotHTML(shot, i + 1)).join('')}</ul>` : '')
         + '</li>';
 }
@@ -103,7 +135,8 @@ function renderScriptOutline() {
     const focused = outlineRowKey(document.activeElement?.closest?.('#script-outline .outline-row'));
     const scroll = outline.scrollTop;
     const list = typeof scenes !== 'undefined' ? scenes : [];
-    tree.innerHTML = list.map(outlineSectionHTML).join('');
+    const beats = outlineBeats(document.getElementById('markdown-editor')?.value);
+    tree.innerHTML = list.map((scene, index) => outlineSectionHTML(scene, index, list, beats)).join('');
     const total = document.getElementById('script-outline-total');
     if (total) total.textContent = list.length ? formatTimecode(getTotalDuration(list)) : '';
     const empty = document.getElementById('script-outline-empty');
@@ -216,7 +249,93 @@ function initOutlineSortable() {
     });
 }
 
+// ---- The Story panel: helper cards for the story's beats ----
+// Its code is fetched the first time it is opened, so the project page does
+// not pay for it on every visit.
+
+const STORY_PREFS_KEY = 'filmcolab.story';
+let storyBeatsLoading = null;
+
+function storyPanelOpen() {
+    const panel = typeof document !== 'undefined' ? document.getElementById('story-panel') : null;
+    return !!panel && !panel.hidden;
+}
+
+function loadStoryBeats() {
+    if (typeof initStoryPanel === 'function') return Promise.resolve();
+    if (!storyBeatsLoading) {
+        const own = document.querySelector('script[src*="/js/script_outline.js"]');
+        const from = own ? own.src : '/static/js/script_outline.js';
+        const fetched = (tag, attr, url, what) => new Promise((resolve, reject) => {
+            const el = document.createElement(tag);
+            if (tag === 'link') el.rel = 'stylesheet';
+            el[attr] = url;
+            el.onload = resolve;
+            el.onerror = () => reject(new Error(`${what} did not load`));
+            document.head.append(el);
+        });
+        storyBeatsLoading = Promise.all([
+            fetched('link', 'href', from.replace('/js/script_outline.js', '/css/story_beats.css'), 'The story cards’ styles'),
+            fetched('script', 'src', from.replace('/js/script_outline.js', '/js/story_beats.js'), 'The story cards'),
+        ]).catch((error) => {
+            storyBeatsLoading = null; // let the next ask try again
+            throw error;
+        });
+    }
+    return storyBeatsLoading;
+}
+
+function setStoryPanelOpen(open, { remember = true } = {}) {
+    const panel = document.getElementById('story-panel');
+    const toggle = document.getElementById('story-toggle');
+    if (!panel) return Promise.resolve();
+    panel.hidden = !open;
+    panel.closest('.editor-content')?.classList.toggle('story-open', open);
+    toggle?.setAttribute('aria-pressed', String(open));
+    if (remember) {
+        try {
+            localStorage.setItem(STORY_PREFS_KEY, open ? 'open' : 'closed');
+        } catch (error) {
+            // Private browsing: the panel still opens, it is just not remembered
+        }
+    }
+    if (!open) {
+        window.storySuggestion = null;
+        renderScriptOutline();
+        return Promise.resolve();
+    }
+    return loadStoryBeats().then(() => {
+        initStoryPanel();
+        renderStoryPanel();
+    }).catch((error) => {
+        console.error(error);
+        panel.hidden = true;
+        panel.closest('.editor-content')?.classList.remove('story-open');
+        toggle?.setAttribute('aria-pressed', 'false');
+        if (typeof showToast === 'function') showToast("Couldn't load the story cards. Check your connection and try again.", 'error');
+    });
+}
+
+function initStoryToggle() {
+    const toggle = document.getElementById('story-toggle');
+    if (!toggle || toggle.dataset.ready) return;
+    toggle.dataset.ready = 'true';
+    toggle.addEventListener('click', () => setStoryPanelOpen(!storyPanelOpen()));
+    document.getElementById('story-close')?.addEventListener('click', () => {
+        setStoryPanelOpen(false);
+        toggle.focus();
+    });
+    let wanted = false;
+    try {
+        wanted = localStorage.getItem(STORY_PREFS_KEY) === 'open';
+    } catch (error) {
+        wanted = false;
+    }
+    if (wanted) setStoryPanelOpen(true, { remember: false });
+}
+
 function initScriptOutline() {
+    initStoryToggle();
     const { outline, tree, toggle } = outlineElements();
     if (!outline || !tree) return;
     toggle?.addEventListener('click', toggleScriptOutline);
@@ -234,5 +353,5 @@ function initScriptOutline() {
 }
 
 if (typeof module !== 'undefined') {
-    module.exports = { OUTLINE_PREFS_KEY, OUTLINE_MEDIA };
+    module.exports = { OUTLINE_PREFS_KEY, OUTLINE_MEDIA, STORY_PREFS_KEY, outlineBeats, outlineBeatChips };
 }

@@ -1,0 +1,158 @@
+// Story beats (story_beats.js): the rules behind the Story panel's cards.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const {
+    STORY_CARDS, STORY_SHAPES, STORY_GROUPS, storyCard, storyShape, defaultStoryShape, readBeatLine, scriptSections,
+    scriptBeats, sectionAtOffset, addBeat, removeBeat, shapeProgress, suggestBeat, sectionForBeat, layOutShape,
+} = require('../../app/static/js/story_beats.js');
+const { outlineBeats } = require('../../app/static/js/script_outline.js');
+
+const SCRIPT = [
+    '### Cold open',
+    '// Beat: Hook',
+    '! TALKING HEAD',
+    'What if a robot arm could pass you a biscuit?',
+    '',
+    '### What you need',
+    '! TOP-DOWN',
+    'A Pico and four servos.',
+    '',
+    '### First test',
+    '! SCREEN RECORDING',
+    'Run the sweep script.',
+    '',
+    '### The finished arm',
+    '// beats: payoff',
+    '! TALKING HEAD',
+    'And there it is.',
+].join('\n');
+
+const problem = storyShape('problem');
+
+test('every card is complete and every shape uses cards that exist', () => {
+    const names = new Set();
+    for (const card of STORY_CARDS) {
+        assert.ok(card.name && card.question && card.example && card.film, card.name);
+        assert.ok(STORY_GROUPS[card.group], `${card.name} has a group`);
+        assert.ok(!names.has(card.name.toLowerCase()), `${card.name} is listed once`);
+        names.add(card.name.toLowerCase());
+        for (const text of [card.question, card.example, card.film, card.missing || '']) {
+            assert.ok(!text.includes('!'), `${card.name} has no exclamation mark`);
+        }
+    }
+    for (const shape of STORY_SHAPES) {
+        for (const beat of shape.beats) {
+            const card = storyCard(beat);
+            assert.ok(card, `${shape.name} uses ${beat}`);
+            assert.ok(card.missing, `${beat} says what is missing`);
+        }
+    }
+});
+
+test('a film starts with three acts and anything else with the maker shape', () => {
+    assert.equal(defaultStoryShape('film'), 'three-acts');
+    assert.equal(defaultStoryShape('youtube'), 'problem');
+    assert.equal(defaultStoryShape(undefined), 'problem');
+});
+
+test('a beat line is a comment that starts with Beat', () => {
+    assert.equal(readBeatLine('// Beat: Hook'), 'Hook');
+    assert.equal(readBeatLine('  //beats:  turning   point '), 'Turning point');
+    assert.equal(readBeatLine('// Beat: My own idea'), 'My own idea');
+    assert.equal(readBeatLine('// Part: Pico'), null);
+    assert.equal(readBeatLine('Beat: Hook'), null);
+});
+
+test('beats are read with the section they sit in', () => {
+    assert.deepEqual(scriptSections(SCRIPT).map(s => s.title), ['Cold open', 'What you need', 'First test', 'The finished arm']);
+    assert.deepEqual(scriptBeats(SCRIPT), [
+        { name: 'Hook', line: 1, section: 0 },
+        { name: 'Payoff', line: 14, section: 3 },
+    ]);
+    assert.deepEqual(scriptBeats('// Beat: Hook\nHello'), [{ name: 'Hook', line: 0, section: -1 }]);
+});
+
+test('the caret is in the section whose heading is above it', () => {
+    assert.equal(sectionAtOffset(SCRIPT, 0), 0);
+    assert.equal(sectionAtOffset(SCRIPT, SCRIPT.indexOf('Run the sweep')), 2);
+    assert.equal(sectionAtOffset('Loose text\n### One', 3), -1);
+});
+
+test('adding a beat writes its line under the heading, once', () => {
+    const added = addBeat(SCRIPT, 2, 'setback');
+    assert.ok(added.includes('### First test\n// Beat: Setback\n! SCREEN RECORDING'));
+    assert.equal(addBeat(added, 2, 'Setback'), added);
+    const second = addBeat(SCRIPT, 0, 'Stakes');
+    assert.ok(second.includes('### Cold open\n// Beat: Hook\n// Beat: Stakes\n! TALKING HEAD'));
+    assert.equal(addBeat('', -1, 'Hook'), '// Beat: Hook\n');
+    assert.ok(addBeat('Loose text', -1, 'Hook').startsWith('// Beat: Hook\nLoose text'));
+});
+
+test('removing a beat takes only its line out', () => {
+    assert.equal(removeBeat(addBeat(SCRIPT, 2, 'Setback'), 2, 'Setback'), SCRIPT);
+    assert.ok(!removeBeat(SCRIPT, null, 'payoff').includes('payoff'));
+    assert.equal(removeBeat(SCRIPT, 1, 'Hook'), SCRIPT);
+});
+
+test('a shape knows which of its beats the script has', () => {
+    assert.deepEqual(shapeProgress(problem, scriptBeats(SCRIPT)).map(b => `${b.name}:${b.has}`),
+        ['Hook:true', 'Stakes:false', 'Setback:false', 'Turning point:false', 'Payoff:true']);
+});
+
+test('the suggested beat is the earliest missing one that belongs about here', () => {
+    const beats = scriptBeats(SCRIPT);
+    assert.equal(suggestBeat(problem, beats, 0, 4), 'Stakes');
+    assert.equal(suggestBeat(problem, beats, 2, 4), 'Setback');
+    assert.equal(suggestBeat(problem, beats, 2, 4, ['Setback']), 'Turning point');
+    assert.equal(suggestBeat(problem, beats, 3, 4, ['Turning point']), 'Setback');
+    const all = problem.beats.map((name, line) => ({ name, line, section: 0 }));
+    assert.equal(suggestBeat(problem, all, 0, 4), null);
+    assert.equal(suggestBeat(problem, [], -1, 0), 'Hook');
+});
+
+test('a beat has a likely section even before the caret is in the script', () => {
+    assert.equal(sectionForBeat(problem, 'Hook', 5), 0);
+    assert.equal(sectionForBeat(problem, 'Setback', 5), 2);
+    assert.equal(sectionForBeat(problem, 'Payoff', 5), 4);
+    assert.equal(sectionForBeat(problem, 'Nope', 5), -1);
+});
+
+test('laying out a shape adds a section for each missing beat, in story order', () => {
+    const { text, added } = layOutShape(SCRIPT, problem);
+    assert.equal(added, 3);
+    for (const line of SCRIPT.split('\n')) assert.ok(text.includes(line), `keeps ${line}`);
+    assert.ok(text.includes('### Setback\n// Beat: Setback\n// What went wrong the first time, and what did it cost you?\n\n### Turning point'));
+    // The missing beats land in front of the section that holds the payoff
+    assert.deepEqual(scriptSections(text).map(s => s.title),
+        ['Cold open', 'What you need', 'First test', 'Stakes', 'Setback', 'Turning point', 'The finished arm']);
+    assert.deepEqual(shapeProgress(problem, scriptBeats(text)).filter(b => !b.has), []);
+    assert.deepEqual(layOutShape(text, problem), { text, added: 0 });
+});
+
+test('with nothing later to sit in front of, new sections go at the end', () => {
+    const fresh = layOutShape('', storyShape('question'));
+    assert.equal(fresh.added, 4);
+    assert.ok(fresh.text.startsWith('### Question\n// Beat: Question\n'));
+    assert.deepEqual(scriptSections(fresh.text).map(s => s.title), ['Question', 'First answer', 'Better answer', 'Real answer']);
+    const hookOnly = layOutShape('### Intro\n// Beat: Hook\n! SHOT\nHello', problem);
+    assert.ok(hookOnly.text.startsWith('### Intro\n// Beat: Hook\n! SHOT\nHello\n\n### Stakes\n'));
+    assert.equal(hookOnly.added, 4);
+    const payoffOnly = layOutShape('### End\n// Beat: Payoff\n! SHOT\nDone', problem);
+    assert.deepEqual(scriptSections(payoffOnly.text).map(s => s.title), ['Hook', 'Stakes', 'Setback', 'Turning point', 'End']);
+});
+
+test('the outline reads the same beats without the panel code', () => {
+    assert.deepEqual(outlineBeats(SCRIPT), [['Hook'], [], [], ['payoff']]);
+    assert.deepEqual(outlineBeats('// Beat: Hook\nno sections'), []);
+});
+
+test('the page offers the Story button and panel, and fetches the cards only when asked', () => {
+    const html = fs.readFileSync(path.join(__dirname, '../../app/templates/storyboard_detail.html'), 'utf8');
+    assert.ok(html.includes('id="story-toggle"'));
+    assert.ok(html.includes('id="story-panel"'));
+    assert.ok(!/<script[^>]*story_beats/.test(html), 'the cards are not a script tag on the page');
+});
