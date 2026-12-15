@@ -286,6 +286,33 @@
         </div>
     </section>
 
+    <section class="page-panel gallery-section" id="gallery-presence" aria-labelledby="gallery-presence-title">
+        <h2 class="page-section-title" id="gallery-presence-title">Who's here</h2>
+        <p class="page-body">One circle per open device, in the person's colour. A dashed circle can only view; a phone has a phone mark. Shown only when someone else is in the project. Drawn by <code>renderPresence</code> in <code>presence.js</code>.</p>
+        <div class="presence">
+            <button class="presence-button" type="button" aria-label="3 here: you on this Mac editing, you on an iPhone editing, Ana viewing" title="Who's here">
+                <span class="presence-circles">
+                    <span class="presence-circle is-colour-1" aria-hidden="true">KM</span>
+                    <span class="presence-circle is-colour-2" aria-hidden="true">KM<i class="bi bi-phone presence-device"></i></span>
+                    <span class="presence-circle is-colour-3 is-viewer" aria-hidden="true">AL</span>
+                </span>
+                <span class="presence-count">3 here</span>
+            </button>
+            <ul class="dropdown-menu presence-menu show gallery-static-menu">
+                <li class="dropdown-header">In this project now</li>
+                <li class="presence-person"><span class="presence-circle is-colour-1 is-large" aria-hidden="true">KM</span><span class="presence-person-text">
+                    <span class="presence-person-name">You, on this Mac</span>
+                    <span class="presence-person-doing">Editing the script</span></span></li>
+                <li class="presence-person"><span class="presence-circle is-colour-2 is-large" aria-hidden="true">KM<i class="bi bi-phone presence-device"></i></span><span class="presence-person-text">
+                    <span class="presence-person-name">You, on an iPhone</span>
+                    <span class="presence-person-doing">Editing the script</span></span></li>
+                <li class="presence-person"><span class="presence-circle is-colour-3 is-viewer is-large" aria-hidden="true">AL</span><span class="presence-person-text">
+                    <span class="presence-person-name">Ana</span>
+                    <span class="presence-person-doing">Viewing the storyboard</span></span></li>
+            </ul>
+        </div>
+    </section>
+
     <section class="page-panel gallery-section" id="gallery-switcher" aria-labelledby="gallery-switcher-title">
         <h2 class="page-section-title" id="gallery-switcher-title">Quick switcher</h2>
         <div class="switcher-panel">

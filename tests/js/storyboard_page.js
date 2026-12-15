@@ -125,7 +125,7 @@ async function loadStoryboardPage() {
     const window = await loadPage({
         template: 'storyboard_detail.html',
         url: `http://localhost/storyboards/${STORYBOARD_ID}`,
-        scripts: ['app.js', 'project_actions.js', 'share_dialog.js', 'sidebar.js', 'card_pictures.js', 'thumbnail_editor.js', 'shot_kinds.js', 'shot_thumbnails.js', 'script_characters.js', 'script_props.js', 'breakdown_words.js', 'breakdown_names.js', 'breakdown_scan.js', 'breakdown.js', 'breakdown_panel.js', 'slash_menu.js', 'script_tags_menu.js', 'script_tags.js', 'comment_pins.js', 'script_drafts.js', 'script_history.js', 'script_cards.js', 'script_headings.js', 'script_stats.js', 'script_versions.js', 'dialogs.js', 'script_outline.js', 'shot_type_menu.js', 'storyboard_sheet.js', 'storyboard_detail.js'],
+        scripts: ['app.js', 'project_actions.js', 'share_dialog.js', 'sidebar.js', 'card_pictures.js', 'thumbnail_editor.js', 'shot_kinds.js', 'shot_thumbnails.js', 'script_characters.js', 'script_props.js', 'breakdown_words.js', 'breakdown_names.js', 'breakdown_scan.js', 'breakdown.js', 'breakdown_panel.js', 'slash_menu.js', 'script_tags_menu.js', 'script_tags.js', 'comment_pins.js', 'script_drafts.js', 'script_history.js', 'presence.js', 'script_cards.js', 'script_headings.js', 'script_stats.js', 'script_versions.js', 'dialogs.js', 'script_outline.js', 'shot_type_menu.js', 'storyboard_sheet.js', 'storyboard_detail.js'],
         // CDN libraries the page expects; the markdown is rendered as plain text here
         stubs: {
             Sortable: FakeSortable,

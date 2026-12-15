@@ -863,6 +863,19 @@ Storyboard-level discussion system:
 - Relative timestamps
 - Real-time updates across connected users
 
+Who's here
+----------
+
+When anyone else has the project open, including you on another device,
+circles in the top bar show who is here (issue #586):
+
+- One circle per device, in that person's colour, with their initials. A
+  dashed circle can only view; a phone has a small phone mark.
+- Press the circles for the list: "You, on this Mac", "You, on an iPhone",
+  and everyone else by name, with what they are doing ("Editing the script",
+  "Viewing the storyboard").
+- Alone, or offline, nothing shows.
+
 Teleprompter
 -------------
 

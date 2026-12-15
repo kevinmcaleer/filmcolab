@@ -273,7 +273,7 @@ See the open epics on the [project board](https://github.com/users/kevinmcaleer/
 
 ## Epic #584: Live editing, see who is here and type together
 - [x] #585 Know who is in a project, on which device (server presence list)
-- [ ] #586 Show who's here as circles in the top bar
+- [x] #586 Show who's here as circles in the top bar
 - [ ] #587 Show other people's carets and selections in the script
 - [ ] #588 Server orders script edits from several devices
 - [ ] #589 Editor sends and applies script edits as they are typed

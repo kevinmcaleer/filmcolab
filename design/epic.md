@@ -3899,3 +3899,12 @@ The project page's socket (`/ws/storyboard/{id}`) now knows who is behind each c
 - The same person on two devices is two entries, each with its own colour: that is how "You, on an iPhone" shows.
 - Rooms live in memory, like the teleprompter's, so this assumes one Uvicorn worker.
 
+## Who's here in the top bar (issue #586, epic #584)
+
+The bar's people count became a stack of circles (`#presence` in `storyboard_detail.html`, drawn by `renderPresence` in `app/static/js/presence.js`).
+
+- On connecting, and whenever the Script or Storyboard view changes, the page sends `hello` with a device label worked out from the user agent (`deviceLabel`: Mac, iPhone, iPad, Android phone, Windows PC…), the view, and "viewing" for a view-only project. `welcome` gives its own session id; `presence` and `user_left` give the list.
+- You come first, then everyone in the order they arrived. Four circles at most, the last as "+N". Each is the person's initials on their colour (`.is-colour-1`..`8`, the scene tokens); a dashed circle can only view; a phone has a small phone mark. On a phone only your circle and "+N" show.
+- The menu names your own devices "You, on this Mac" and "You, on an iPhone", everyone else by name, with "Editing the script" or "Viewing the storyboard".
+- Alone, or offline, nothing shows. The "Someone joined" toast is gone: the circles say it.
+

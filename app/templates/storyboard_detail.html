@@ -19,7 +19,11 @@
         <img alt="" hidden><i class="bi bi-youtube" aria-hidden="true"></i>
     </a>
     <span class="live-status" id="ws-status" role="status" hidden></span>
-    <span class="live-people" id="active-users" hidden></span>
+    {# Who's here, one circle per open device (issue #586) #}
+    <div class="dropdown presence" id="presence" hidden>
+        <button class="presence-button" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Who's here" aria-label="Who's here"></button>
+        <ul class="dropdown-menu presence-menu"></ul>
+    </div>
 </div>
 {% endblock %}
 
@@ -604,6 +608,7 @@
 <script src="{{ url_for('static', path='/js/script_checks.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_drafts.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_history.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/presence.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_cards.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_headings.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_stats.js') }}?v={{ app_version }}"></script>

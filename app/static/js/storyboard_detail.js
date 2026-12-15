@@ -127,6 +127,7 @@ function showProjectView(view, { focus = false, remember = true } = {}) {
     const workspace = document.getElementById('workspace');
     if (workspace) workspace.dataset.projectView = view;
     if (typeof setStageBarView === 'function') setStageBarView(view);
+    if (typeof sendPresenceHello === 'function') sendPresenceHello();
     if (remember) {
         try {
             localStorage.setItem(projectViewKey(), view);
@@ -2599,12 +2600,15 @@ function initializeWebSocket() {
             console.log('WebSocket connected');
             wsReconnectAttempts = 0;
             updateConnectionStatus(true);
+            sendPresenceHello();
         };
 
         websocket.onclose = (event) => {
             console.log('WebSocket disconnected:', event.code, event.reason);
             const refusal = wsRefusalReason(event.code);
             updateConnectionStatus(false, refusal);
+            // Offline, the circles would be out of date
+            showPresence([]);
             if (refusal) {
                 return;
             }
@@ -2645,12 +2649,21 @@ function handleWebSocketMessage(message) {
 
     switch (message.type) {
         case 'user_joined':
-            showFlashMessage(`Someone joined. ${message.active_users} people are here now.`, 'info');
+            // The circles show who: the list follows once they say hello
             updateActiveUsers(message.active_users);
             break;
 
         case 'user_left':
             updateActiveUsers(message.active_users);
+            if (Array.isArray(message.people)) showPresence(message.people);
+            break;
+
+        case 'welcome':
+            presenceSessionId = message.session_id;
+            break;
+
+        case 'presence':
+            showPresence(message.people);
             break;
 
         case 'card_created':
@@ -2724,14 +2737,35 @@ function updateConnectionStatus(connected, refusal = null) {
 }
 
 function updateActiveUsers(count) {
-    const usersEl = document.getElementById('active-users');
-    if (!usersEl) return;
     activeUserCount = count;
     const statusEl = document.getElementById('ws-status');
     if (statusEl?.classList.contains('is-live')) statusEl.hidden = count <= 1;
-    usersEl.hidden = count <= 1;
-    usersEl.innerHTML = `<i class="bi bi-people" aria-hidden="true"></i> ${count}`;
-    usersEl.title = count === 1 ? 'Only you are here' : `${count} people are here`;
+}
+
+// Who's here (issues #585, #586): this device tells the room what it is and
+// what it shows, and draws the circles from the list the room sends back
+let presenceSessionId = null;
+let presencePeople = [];
+
+function presenceHello() {
+    return {
+        type: 'hello',
+        device: deviceLabel(navigator.userAgent, navigator.maxTouchPoints || 0),
+        view: typeof projectView === 'string' ? projectView : 'script',
+        mode: typeof isViewOnlyProject === 'function' && isViewOnlyProject(storyboard) ? 'viewing' : 'editing',
+    };
+}
+
+// Sent on connecting and whenever the view changes
+function sendPresenceHello() {
+    if (websocket && websocket.readyState === WebSocket.OPEN) {
+        websocket.send(JSON.stringify(presenceHello()));
+    }
+}
+
+function showPresence(people) {
+    presencePeople = Array.isArray(people) ? people : [];
+    renderPresence(document.getElementById('presence'), presencePeople, presenceSessionId);
 }
 
 // Cleanup WebSocket on page unload
