@@ -883,6 +883,11 @@ circles in the top bar show who is here (issue #586):
 - Typing is live: each change goes to everyone else as it is made, not when
   you pause, and changes made at the same moment are both kept, one after
   the other (issue #589).
+- The server saves the script a second after the last change, once for
+  everyone. A device that loses its connection keeps typing; when it is back
+  it gets what it missed and sends what you typed. Changes made outside the
+  editor, such as renaming a card on the storyboard, show up in every open
+  editor without losing anyone's typing (issue #590).
 
 Teleprompter
 -------------

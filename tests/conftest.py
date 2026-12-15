@@ -221,7 +221,10 @@ def socket_db(monkeypatch, client):
     which hung CI in test_cue_reaches_the_storyboard_editor.
     """
     from app.api import websocket as websocket_module
+    from app.services.websocket_manager import manager
     monkeypatch.setattr(websocket_module, "SessionLocal", TestingSessionLocal)
+    # The live script's saves (#590) use the test database too
+    monkeypatch.setattr(manager, "session_factory", TestingSessionLocal)
     with anyio.from_thread.start_blocking_portal() as portal:
         client.portal = portal
         yield

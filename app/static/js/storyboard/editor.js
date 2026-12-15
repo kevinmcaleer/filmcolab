@@ -660,6 +660,19 @@ async function syncMarkdownToCardsRealtime() {
 
     const previousCardCount = cards.length;
     const previousSceneCount = scenes.length;
+    // Live (issue #590): the text is already in the room, and the server
+    // stores it there; script_saved says when
+    // (offline, the typing waits on this device and goes to the room on reconnecting)
+    if (typeof liveScript !== 'undefined' && liveScript.active) {
+        if (!liveScript.allSaved) saveScriptDraft(storyboardId, markdown);
+        if (liveScript.live && liveScript.allSaved && scriptSaveTimer === null) {
+            await liveScriptStored();
+            return;
+        }
+        if (!liveScript.live) setScriptSaveState('offline');
+        await reloadCardsAfterSave(previousCardCount);
+        return;
+    }
     try {
         const saved = await apiRequest(`/api/script/storyboards/${storyboardId}/markdown`, {
             method: 'PUT',
@@ -689,6 +702,26 @@ async function syncMarkdownToCardsRealtime() {
         retryScriptSave();
     }
 
+    await reloadCardsAfterSave(previousCardCount);
+}
+
+// The server stored the live script with your typing in it (issue #590):
+// the draft on this device can go, and cards and characters catch up
+async function liveScriptStored() {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return;
+    clearScriptDraft(storyboardId);
+    savedScript = editor.value;
+    if (scriptSaveTimer === null) setScriptSaveState('saved');
+    if (scriptSaveError) {
+        scriptSaveError = false;
+        updateStatusBar(parseMarkdownToScenes(editor.value).warnings);
+    }
+    loadCharacters();
+    await reloadCardsAfterSave(cards.length);
+}
+
+async function reloadCardsAfterSave(previousCardCount) {
     try {
         // Reload cards in hierarchical format but don't update markdown (to avoid cursor jump)
         const response = await apiRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);

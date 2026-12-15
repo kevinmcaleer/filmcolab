@@ -210,7 +210,8 @@ class TestLiveEditsOverSocket:
                 mac.receive_json()  # user_joined
                 for device in (mac, phone):
                     device.send_json({"type": "script_open"})
-                    assert device.receive_json() == {"type": "script_state", "text": TEXT, "version": 0}
+                    state = device.receive_json()
+                    assert (state["type"], state["text"], state["version"]) == ("script_state", TEXT, 0)
                 phone.send_json({"type": "edit", "base": 0, "id": 1, "ops": from_splice(len(TEXT), 0, 0, "// Hi\n")})
                 assert phone.receive_json() == {"type": "edit_ack", "id": 1, "version": 1}
                 edit = mac.receive_json()
@@ -223,7 +224,9 @@ class TestLiveEditsOverSocket:
 
                 # Too far ahead: the whole script again
                 mac.send_json({"type": "edit", "base": 9, "id": 8, "ops": [1]})
-                assert mac.receive_json() == {"type": "resync", "text": "// Hi\n" + TEXT + "End.", "version": 2}
+                resync = mac.receive_json()
+                assert resync.pop("epoch")
+                assert resync == {"type": "resync", "text": "// Hi\n" + TEXT + "End.", "version": 2}
                 mac.send_json({"type": "edit", "base": 2, "id": 9, "ops": "nonsense"})
                 assert mac.receive_json()["type"] == "resync"
 
@@ -266,3 +269,20 @@ class TestLiveEditsOverSocket:
             mac.receive_json()
             assert manager.scripts.get(sb.id) is not None
         assert manager.scripts.get(sb.id) is None
+
+
+class TestCompose:
+
+    @pytest.mark.parametrize("seed", range(200))
+    def test_compose_is_one_after_the_other(self, seed):
+        from app.services.script_ot import compose
+        rng = random.Random(seed)
+        text = "".join(rng.choice("abc \n") for _ in range(rng.randint(0, 30)))
+        a = random_edit(rng, text)
+        b = random_edit(rng, apply(text, a))
+        assert apply(text, compose(a, b)) == apply(apply(text, a), b)
+
+    def test_edits_that_do_not_follow_each_other(self):
+        from app.services.script_ot import compose
+        with pytest.raises(EditError):
+            compose([3], [4])

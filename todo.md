@@ -277,4 +277,4 @@ See the open epics on the [project board](https://github.com/users/kevinmcaleer/
 - [x] #587 Show other people's carets and selections in the script
 - [x] #588 Server orders script edits from several devices
 - [x] #589 Editor sends and applies script edits as they are typed
-- [ ] #590 Save the merged script and catch up after reconnecting
+- [x] #590 Save the merged script and catch up after reconnecting

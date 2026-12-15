@@ -32,8 +32,10 @@ function initializeWebSocket() {
             updateConnectionStatus(false, refusal);
             // Offline, the circles would be out of date, and typing saves as before
             showPresence([]);
-            liveScript.stop();
+            // Typing goes on and is sent when the line is back (issue #590)
+            liveScript.offline();
             if (refusal) {
+                leaveLiveScript();
                 return;
             }
 
@@ -43,6 +45,8 @@ function initializeWebSocket() {
                 const delay = Math.min(1000 * Math.pow(2, wsReconnectAttempts), 30000);
                 console.log(`Reconnecting in ${delay}ms (attempt ${wsReconnectAttempts})`);
                 setTimeout(initializeWebSocket, delay);
+            } else {
+                leaveLiveScript();
             }
         };
 
@@ -95,7 +99,16 @@ function handleWebSocketMessage(message) {
             break;
 
         case 'script_state':
-            startLiveScript(message.text, message.version);
+            startLiveScript(message.text, message.version, message.epoch);
+            break;
+
+        case 'script_catchup':
+            catchUpLiveScript(message);
+            break;
+
+        case 'script_saved':
+            liveScript.saved(message.version);
+            if (liveScript.allSaved) liveScriptStored();
             break;
 
         case 'edit':
@@ -111,6 +124,8 @@ function handleWebSocketMessage(message) {
             break;
 
         case 'edit_refused':
+            // Can only view now: typing is kept as a draft, saved the old way
+            keepUnsentAsDraft();
             liveScript.stop();
             break;
 
@@ -355,14 +370,28 @@ const liveScript = new LiveScript({
 // view still gets everyone's typing
 function openLiveScript() {
     if (!document.getElementById('markdown-editor')) return;
-    liveScript.send({ type: 'script_open' });
+    liveScript.send(liveScript.openMessage());
 }
 
-function startLiveScript(text, version) {
+function startLiveScript(text, version, epoch = null) {
     const editor = document.getElementById('markdown-editor');
     if (!editor || typeof text !== 'string') return;
     const yours = editor.value;
-    liveScript.start(text, version);
+    if (liveScript.active) {
+        // Back after the room was closed or the server restarted (issue #590)
+        const unsent = liveScript.unsentEdit();
+        if (unsent && text === liveScript.confirmed) {
+            // Nobody changed it meanwhile: your offline typing goes on top
+            liveScript.start(text, version, epoch);
+            liveScript.local(yours);
+            return;
+        }
+        if (unsent) saveScriptDraft(storyboardId, yours);
+        liveScript.start(text, version, epoch);
+        if (yours !== text) showLiveText(editor, text);
+        return;
+    }
+    liveScript.start(text, version, epoch);
     if (yours === text) return;
     if (scriptSavePending() && !isViewOnlyProject(storyboard)) {
         // Typing that never reached the server goes to the room on top
@@ -385,12 +414,41 @@ function receiveLiveEdit(message) {
     // Anything you typed that has not been sent yet goes first
     noteLiveScriptText(editor.value);
     try {
-        liveScript.remote(message.ops, message.version);
+        liveScript.remote(message.ops, message.version, message);
     } catch (error) {
         console.error('A live edit did not fit; asking for the script again:', error);
         liveScript.stop();
         openLiveScript();
     }
+}
+
+// Back on the line: the edits made while this device was away come in,
+// and typing made offline goes out
+function catchUpLiveScript(message) {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return;
+    noteLiveScriptText(editor.value);
+    try {
+        liveScript.catchup(message.edits || [], message.base);
+    } catch (error) {
+        console.error('Catching up did not fit; asking for the script again:', error);
+        keepUnsentAsDraft();
+        liveScript.stop();
+        openLiveScript();
+    }
+}
+
+// Not coming back: the script saves from this device again, as it did
+// before live typing, with what is on screen
+function leaveLiveScript() {
+    const unsent = liveScript.unsent;
+    liveScript.stop();
+    if (unsent && typeof scheduleScriptSave === 'function') scheduleScriptSave();
+}
+
+function keepUnsentAsDraft() {
+    const editor = document.getElementById('markdown-editor');
+    if (editor && liveScript.unsent) saveScriptDraft(storyboardId, editor.value);
 }
 
 // The room couldn't place an edit, or forgot this device: start again from
@@ -405,7 +463,7 @@ function resyncLiveScript(message) {
     if (editor && liveScript.unsent && editor.value !== message.text) {
         saveScriptDraft(storyboardId, editor.value);
     }
-    liveScript.start(message.text, message.version);
+    liveScript.start(message.text, message.version, message.epoch || null);
     if (editor && editor.value !== message.text) showLiveText(editor, message.text);
 }
 

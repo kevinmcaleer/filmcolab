@@ -76,17 +76,18 @@ class FakeRoom {
     constructor(text) {
         this.text = text;
         this.log = [];
+        this.origins = [];
         this.devices = [];
         this.queue = [];
     }
 
     join(text) {
-        const device = { inbox: [] };
+        const device = { inbox: [], online: true };
         device.client = new LiveScript({
             send: (message) => this.queue.push({ from: device, message }),
             apply: () => {},
         });
-        device.client.start(this.text, this.log.length);
+        device.client.start(this.text, this.log.length, 'room');
         this.devices.push(device);
         return device;
     }
@@ -94,22 +95,44 @@ class FakeRoom {
     // Takes the next edit sent to the room, as the server does
     step() {
         const { from, message } = this.queue.shift();
+        // The same edit sent again after a reconnect is not applied twice
+        if (this.origins.some(o => o.client === message.client && o.id === message.id)) return;
         let op = message.ops;
         for (const done of this.log.slice(message.base)) [op] = otTransform(op, done);
         this.text = otApply(this.text, op);
         this.log.push(op);
+        this.origins.push({ client: message.client, id: message.id });
         const version = this.log.length;
-        from.inbox.push({ type: 'edit_ack', id: message.id, version });
+        if (from.online) from.inbox.push({ type: 'edit_ack', id: message.id, version });
         for (const device of this.devices) {
-            if (device !== from) device.inbox.push({ type: 'edit', ops: op, version });
+            if (device !== from && device.online) {
+                device.inbox.push({ type: 'edit', ops: op, version, client: message.client, id: message.id });
+            }
         }
+    }
+
+    // The line drops: what was on its way to the device is lost, and so,
+    // sometimes, is what it had sent
+    drop(device, loseSent) {
+        device.online = false;
+        device.inbox = [];
+        if (loseSent) this.queue = this.queue.filter(item => item.from !== device);
+        device.client.offline();
+    }
+
+    // Back on: the room sends the edits made since the device's version
+    reconnect(device) {
+        device.online = true;
+        const { base } = device.client.openMessage();
+        const edits = this.log.slice(base).map((ops, i) => ({ ops, ...this.origins[base + i] }));
+        device.client.catchup(edits, base);
     }
 
     // A device reads one message from the room
     deliver(device) {
         const message = device.inbox.shift();
         if (message.type === 'edit_ack') device.client.ack(message.id, message.version);
-        else device.client.remote(message.ops, message.version);
+        else device.client.remote(message.ops, message.version, message);
     }
 }
 
@@ -122,9 +145,9 @@ describe('LiveScript', () => {
         client.local('abcde');
         client.local('xabcde');
         assert.equal(sent.length, 1);
-        assert.deepEqual(sent[0], { type: 'edit', base: 4, ops: [3, 'd'], id: 1 });
+        assert.deepEqual(sent[0], { type: 'edit', base: 4, ops: [3, 'd'], id: 1, client: client.clientId });
         client.ack(1, 5);
-        assert.deepEqual(sent[1], { type: 'edit', base: 5, ops: ['x', 4, 'e'], id: 2 });
+        assert.deepEqual(sent[1], { type: 'edit', base: 5, ops: ['x', 4, 'e'], id: 2, client: client.clientId });
         client.ack(2, 6);
         assert.equal(client.unsent, false);
     });
@@ -147,6 +170,75 @@ describe('LiveScript', () => {
         client.remote(['x'], 1);
         assert.deepEqual(sent, []);
         assert.equal(client.live, false);
+    });
+
+    test('typing offline waits, then goes out on catching up', () => {
+        const sent = [];
+        const client = new LiveScript({ send: (m) => sent.push(m), apply: () => {} });
+        client.start('abc', 3, 'e1');
+        client.offline();
+        client.local('abcd');
+        client.local('abcde');
+        assert.deepEqual(sent, []);
+        assert.equal(client.active, true);
+        assert.equal(client.live, false);
+        assert.deepEqual(client.openMessage(), { type: 'script_open', base: 3, epoch: 'e1' });
+        // Someone typed at the start meanwhile
+        client.catchup([{ ops: ['>', 3], client: 'other', id: 1 }], 3);
+        assert.equal(client.text, '>abcde');
+        assert.deepEqual(sent, [{ type: 'edit', base: 4, ops: [4, 'de'], id: 1, client: client.clientId }]);
+    });
+
+    test('an edit that arrived before the line dropped is acknowledged by the catch-up', () => {
+        const sent = [];
+        const client = new LiveScript({ send: (m) => sent.push(m), apply: () => {} });
+        client.start('abc', 0, 'e1');
+        client.local('abcd');
+        client.offline();
+        client.local('abcde');
+        client.catchup([{ ops: [3, 'd'], client: client.clientId, id: 1 }], 0);
+        assert.equal(client.version, 1);
+        assert.equal(client.confirmed, 'abcd');
+        assert.deepEqual(sent[1], { type: 'edit', base: 1, ops: [4, 'e'], id: 2, client: client.clientId });
+    });
+
+    test('an edit lost with the line is sent again', () => {
+        const sent = [];
+        const client = new LiveScript({ send: (m) => sent.push(m), apply: () => {} });
+        client.start('abc', 0, 'e1');
+        client.local('abcd');
+        client.offline();
+        client.catchup([], 0);
+        assert.deepEqual(sent[1], sent[0]);
+    });
+
+    test('a first open asks for the whole script', () => {
+        const client = new LiveScript({ send: () => {}, apply: () => {} });
+        assert.deepEqual(client.openMessage(), { type: 'script_open' });
+        client.start('abc', 0);
+        assert.deepEqual(client.openMessage(), { type: 'script_open' });
+    });
+
+    test('all saved once the server stores the version your typing landed in', () => {
+        const client = new LiveScript({ send: () => {}, apply: () => {} });
+        client.start('abc', 0, 'e1');
+        assert.equal(client.allSaved, true);
+        client.local('abcd');
+        assert.equal(client.allSaved, false);
+        client.ack(1, 1);
+        assert.equal(client.allSaved, false);
+        client.remote(['x', 4], 2);
+        client.saved(1);
+        assert.equal(client.allSaved, true);
+        assert.deepEqual(client.unsentEdit(), null);
+    });
+
+    test('unsent typing is one edit on the room\'s text', () => {
+        const client = new LiveScript({ send: () => {}, apply: () => {} });
+        client.start('abc', 0, 'e1');
+        client.local('abcd');
+        client.local('abcde');
+        assert.equal(otApply(client.confirmed, client.unsentEdit()), 'abcde');
     });
 
     test('an old ack is ignored', () => {
@@ -180,6 +272,37 @@ describe('LiveScript', () => {
                 for (const device of devices) while (device.inbox.length) room.deliver(device);
             }
             for (const device of devices) assert.equal(device.client.text, room.text);
+        });
+    }
+
+    for (const seed of [11, 12, 13, 14, 15, 16]) {
+        test(`devices dropping off and coming back all end with the room's text (run ${seed})`, () => {
+            const next = rng(seed);
+            const room = new FakeRoom('### INTRO\n! SHOT\nHello.\n');
+            const devices = [room.join(), room.join(), room.join()];
+            for (let i = 0; i < 160; i++) {
+                const roll = next();
+                const device = devices[Math.floor(next() * devices.length)];
+                if (roll < 0.35) {
+                    device.client.local(otApply(device.client.text, randomEdit(next, device.client.text)));
+                } else if (roll < 0.6 && room.queue.length) {
+                    room.step();
+                } else if (roll < 0.68) {
+                    if (device.online) room.drop(device, next() < 0.5);
+                    else room.reconnect(device);
+                } else if (device.inbox.length) {
+                    room.deliver(device);
+                }
+            }
+            for (const device of devices) if (!device.online) room.reconnect(device);
+            while (room.queue.length || devices.some(d => d.inbox.length)) {
+                while (room.queue.length) room.step();
+                for (const device of devices) while (device.inbox.length) room.deliver(device);
+            }
+            for (const device of devices) {
+                assert.equal(device.client.text, room.text);
+                assert.equal(device.client.unsent, false);
+            }
         });
     }
 });

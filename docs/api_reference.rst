@@ -309,6 +309,9 @@ Services
 .. automodule:: app.services.script_ot
    :members:
 
+.. automodule:: app.services.live_script
+   :members:
+
 .. automodule:: app.services.api_tokens
    :members:
 

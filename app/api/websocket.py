@@ -167,9 +167,13 @@ async def websocket_endpoint(
       order they joined; sent whenever that changes
 
     Message types sent by client:
-    - script_open: {type} start editing live; answered with script_state
-      {type, text, version}
-    - edit: {type, base, ops, id} a live edit made on version `base` (ops as
+    - script_open: {type, base?, epoch?} start editing live; answered with
+      script_state {type, text, version, epoch}, or, for a device coming
+      back to the same room with the version it had, script_catchup {type,
+      edits: [{ops, client, id}], base, version, epoch}
+    - script_saved: {type, version} (sent) the server stored the room's
+      text as it was at that version
+    - edit: {type, base, ops, id, client} a live edit made on version `base` (ops as
       in app/services/script_ot.py); answered with edit_ack {type, id,
       version}, or resync {type, text, version} when it can't be placed, or
       edit_refused {type, id} for someone who can only view. Everyone else
@@ -232,7 +236,7 @@ async def websocket_endpoint(
                 await manager.move_caret(websocket, storyboard_id, data)
 
             elif data.get("type") == "script_open":
-                await manager.open_script(websocket, storyboard_id, lambda: stored_script(storyboard_id))
+                await manager.open_script(websocket, storyboard_id, lambda: stored_script(storyboard_id), data)
 
             elif data.get("type") == "edit":
                 await manager.edit_script(websocket, storyboard_id, data)

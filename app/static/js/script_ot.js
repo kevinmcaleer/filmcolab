@@ -177,67 +177,111 @@ function otTransformIndex(index, op, own = false) {
 // One device's side of the live script. `send(message)` puts a message on
 // the socket; `apply(op)` changes the editor's text for an edit from someone
 // else. Feed it the room's messages and your own text changes.
+//
+// It keeps its place when the connection drops (#590): typing goes on into
+// the buffer, and on reconnecting the room either sends the edits missed
+// (catchup) or, for a new room, the script to start again from.
 class LiveScript {
-    constructor({ send, apply }) {
+    constructor({ send, apply, clientId = null }) {
         this.send = send;
         this.applyRemote = apply;
-        this.version = null;   // the room's version this device is up to
-        this.text = null;      // the text as this device has it
-        this.pending = null;   // an edit sent and not yet acknowledged
-        this.buffer = null;    // typing made while it was in flight
+        this.clientId = clientId || Math.random().toString(36).slice(2, 14);
+        this.reset();
         this.nextId = 1;
     }
 
-    get live() {
+    reset() {
+        this.version = null;     // the room's version this device is up to
+        this.epoch = null;       // which room that version is in
+        this.text = null;        // the text as this device has it
+        this.confirmed = null;   // the room's text at `version`
+        this.pending = null;     // an edit sent and not yet acknowledged
+        this.buffer = null;      // typing made while it was in flight, or offline
+        this.connected = false;
+        this.ownVersion = 0;     // the version your last edit landed as
+        this.savedVersion = 0;   // the version the server last stored
+    }
+
+    // Has the room's script (it may be offline for now)
+    get active() {
         return this.version !== null;
     }
 
+    get live() {
+        return this.active && this.connected;
+    }
+
     // The room's text and version (script_state, or resync)
-    start(text, version) {
+    start(text, version, epoch = null) {
+        this.reset();
         this.text = text;
+        this.confirmed = text;
         this.version = version;
-        this.pending = null;
-        this.buffer = null;
+        this.epoch = epoch;
+        this.connected = true;
     }
 
     stop() {
-        this.version = null;
-        this.pending = null;
-        this.buffer = null;
+        this.reset();
+    }
+
+    // The connection dropped: keep everything and gather typing
+    offline() {
+        this.connected = false;
+    }
+
+    // What to ask the room for on (re)connecting
+    openMessage() {
+        return this.active && this.epoch
+            ? { type: 'script_open', base: this.version, epoch: this.epoch }
+            : { type: 'script_open' };
     }
 
     // Your text changed from `this.text` to `text`
     local(text) {
-        if (!this.live || text === this.text) return;
+        if (!this.active || text === this.text) return;
         const op = otFromTexts(this.text, text);
         this.text = text;
-        if (this.pending) {
+        if (this.pending || !this.connected) {
             this.buffer = this.buffer ? otCompose(this.buffer, op) : op;
         } else {
             this.sendEdit(op);
         }
     }
 
-    sendEdit(op) {
-        this.pending = { op, id: this.nextId++ };
-        this.send({ type: 'edit', base: this.version, ops: op, id: this.pending.id });
+    sendEdit(op, id = this.nextId++) {
+        this.pending = { op, id };
+        this.send({ type: 'edit', base: this.version, ops: op, id, client: this.clientId });
     }
 
     // edit_ack: your edit landed as `version`
     ack(id, version) {
         if (!this.pending || this.pending.id !== id) return;
+        this.confirmed = otApply(this.confirmed, this.pending.op);
         this.version = version;
+        this.ownVersion = version;
         this.pending = null;
-        if (this.buffer) {
-            const op = this.buffer;
-            this.buffer = null;
-            this.sendEdit(op);
-        }
+        this.flush();
     }
 
-    // edit: someone else's edit, made after everything up to version - 1
-    remote(op, version) {
-        if (!this.live) return;
+    // Sends typing gathered while an edit was in flight or the line was down
+    flush() {
+        if (this.pending || !this.buffer || !this.connected) return;
+        const op = this.buffer;
+        this.buffer = null;
+        this.sendEdit(op);
+    }
+
+    // edit: someone else's edit, made after everything up to version - 1.
+    // After a reconnect it can be your own, sent on the old connection:
+    // then it is the ack for the edit in flight.
+    remote(op, version, origin = {}) {
+        if (!this.active) return;
+        if (this.isOwnPending(origin)) {
+            this.ack(origin.id, version);
+            return;
+        }
+        this.confirmed = otApply(this.confirmed, op);
         let incoming = op;
         if (this.pending) [this.pending.op, incoming] = otTransform(this.pending.op, incoming);
         if (this.buffer) [this.buffer, incoming] = otTransform(this.buffer, incoming);
@@ -246,9 +290,49 @@ class LiveScript {
         this.applyRemote(incoming);
     }
 
+    // script_catchup: the edits made since `base` while this device was away,
+    // its own among them where they arrived
+    catchup(edits, base) {
+        this.connected = true;
+        let version = base;
+        for (const edit of edits) {
+            version++;
+            // Your own edit acks the one in flight, and typing gathered
+            // offline goes out on that version: the room shifts it past the rest
+            this.remote(edit.ops, version, edit);
+        }
+        // An edit sent just before the line went down never arrived: send it again
+        if (this.pending) {
+            const { op, id } = this.pending;
+            this.sendEdit(op, id);
+        } else {
+            this.flush();
+        }
+    }
+
+    isOwnPending(origin) {
+        return Boolean(this.pending && origin && origin.client === this.clientId && origin.id === this.pending.id);
+    }
+
+    // script_saved: the server stored the room's text at `version`
+    saved(version) {
+        this.savedVersion = Math.max(this.savedVersion, version);
+    }
+
+    // Everything you typed is stored on the server
+    get allSaved() {
+        return !this.unsent && this.savedVersion >= this.ownVersion;
+    }
+
     // Edits made but not yet in the room
     get unsent() {
         return Boolean(this.pending || this.buffer);
+    }
+
+    // Your unsent typing as one edit on `confirmed`, or null
+    unsentEdit() {
+        if (this.pending && this.buffer) return otCompose(this.pending.op, this.buffer);
+        return this.pending ? this.pending.op : this.buffer;
     }
 }
 
