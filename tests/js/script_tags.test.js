@@ -226,6 +226,11 @@ describe('tagging on the project page (issue 361)', () => {
             editor.dispatchEvent(altT(window));
             assert.notEqual(doc.getElementById('tag-menu')?.hidden, false, words);
         }
+        // The name on a tag line is still offered, to change or remove it
+        const onTagLine = editor.value.indexOf('// Part: SG90 servo') + '// Part: '.length;
+        editor.setSelectionRange(onTagLine, onTagLine + 'SG90 servo'.length);
+        editor.dispatchEvent(new window.Event('select', { bubbles: true }));
+        assert.equal(doc.getElementById('tag-chip').hidden, false);
     });
 
     test('choosing a kind writes the line, tints the words and says so', async () => {
