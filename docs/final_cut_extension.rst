@@ -120,7 +120,8 @@ Sorting footage (epic #618):
   ("today we build a, today we build a robot arm") keeps only its last run.
   Three or more words in a row that are in no take are off script. Keepers get
   a quarter-second handle where nothing is in the way, and no two marks
-  overlap. Each row draws the marks as a ribbon; **Keep another take** in the
+  overlap. Each row draws the marks as a ribbon (the grey bar itself is sound
+  with no words in it, and silence is a dark gap cut out of it); **Keep another take** in the
   row's menu swaps a repeat with the keeper, remembered per project.
 - The header shows filmed time, keeper time and the script's planned length,
   and each scene its keepers against its planned length.

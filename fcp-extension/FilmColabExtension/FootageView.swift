@@ -494,8 +494,9 @@ private struct TrimRibbon: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
+                // Sound with no words in it: the bar itself. Silence is cut out of it.
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(Color.secondary.opacity(0.15))
+                    .fill(Color.unmarkedSound)
                 ForEach(marks) { mark in
                     Rectangle()
                         .fill(mark.kind.color)
@@ -506,6 +507,8 @@ private struct TrimRibbon: View {
             .clipShape(RoundedRectangle(cornerRadius: 3))
         }
         .frame(height: 8)
+        .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.secondary.opacity(0.35), lineWidth: 0.5))
+        .help("Green is the take to keep, red a false start or repeat, orange talk that is not in the script. Grey is sound with no words, and the dark gaps are silence.")
         .accessibilityElement()
         .accessibilityLabel(summary)
     }
@@ -525,12 +528,23 @@ private struct TrimLegend: View {
                     RoundedRectangle(cornerRadius: 2)
                         .fill(kind.color)
                         .frame(width: 9, height: 9)
+                        .overlay(RoundedRectangle(cornerRadius: 2).stroke(Color.secondary.opacity(0.5), lineWidth: 0.5))
                         .accessibilityHidden(true)
                     Text(kind.legend)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
+            }
+            HStack(spacing: 4) {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Color.unmarkedSound)
+                    .frame(width: 9, height: 9)
+                    .accessibilityHidden(true)
+                Text("Sound, no words")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
             Spacer(minLength: 0)
         }
@@ -539,12 +553,17 @@ private struct TrimLegend: View {
     }
 }
 
+private extension Color {
+    /// A clip's sound where nothing was heard as words
+    static let unmarkedSound = Color.secondary.opacity(0.45)
+}
+
 private extension TrimKind {
     var color: Color {
         switch self {
         case .keeper: return .green
         case .falseStart, .repeated: return .red.opacity(0.75)
-        case .silence: return .secondary.opacity(0.45)
+        case .silence: return .black.opacity(0.7)
         case .offScript: return .orange
         }
     }
