@@ -4012,3 +4012,14 @@ Kev's ask: clips dropped into a Final Cut event need identifying against the sto
 - Clips belong to a project by being dropped on its Footage tab (`FootageLibrary`, `Footage/<storyboard id>.json`), because transcripts are shared by every project on the Mac.
 - Filing by hand is a menu on the row, not a drag: rows are also where later drags into Final Cut start (#610).
 - Not in this part: writing keywords back to Final Cut (#608), trim marks (#609, #610), angles (#611), filming time for B-roll (#616).
+
+## Trim marks and sending them to Final Cut (issues #609, #610, #608, epic #618)
+
+- `Trimmer.plan` (FilmColabKit `Trim.swift`) is a pure function of the matched clips, their records and any keepers chosen by hand. It returns each clip's marks in time order, never overlapping: keeper, false start, repeat, silence, off script.
+- "Last complete take wins" is judged across the whole event, clips in the order filmed (recording time, else name), because a retake is often a new clip.
+- The take matcher finds a line restarted mid-sentence as one long take, sometimes cut off at its window. `splitRestart` looks for the line's first two words coming round again and keeps the later run when it says as much of the line as the whole stretch; the earlier part becomes a false start. A line that repeats its own opening ("the servo and the servo horn") is not split.
+- Off-script talk is shown but never rejected: an ad-lib may be the best thing in the clip.
+- A keeper chosen by hand is stored as the clip's path and the take's start (`KeeperChoice` under `lineKey`), in the project's footage library on the Mac.
+- `footageFCPXML` sends ratings, a keyword per scene and the Scene field in one event. Final Cut's own Hide Rejected then leaves the keepers. The event carries the name of the event the clips were dragged from, so Final Cut puts the marks in that event.
+- Final Cut counts a rating's start in the clip's own timecode, so the record keeps `sourceStart`, read from the asset's `start` in the FCPXML Final Cut hands over when clips are dragged from its browser. The Takes tab's trimmed drag now uses it too.
+- Still to be checked in Final Cut on a Mac: that importing the event updates the clips already there rather than adding copies. If it adds copies, the fallback is a separate "sorted" event (#608).

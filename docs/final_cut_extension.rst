@@ -113,6 +113,26 @@ Sorting footage (epic #618):
   extension's Application Support folder (``Footage/<id>.json``). A shot with
   no clip offers **Mark Needs pickup**; clicking a clip opens its shot in the
   Takes tab (#607).
-- Nothing is uploaded and nothing is written back to Final Cut yet (#608).
+- ``Trimmer`` marks each clip up from its words and silences (#609). The
+  keeper of a line is its last complete take (85% of the line's words) in the
+  whole event, clips taken in the order filmed; earlier complete takes are
+  repeats and partial ones false starts. A line restarted inside one take
+  ("today we build a, today we build a robot arm") keeps only its last run.
+  Three or more words in a row that are in no take are off script. Keepers get
+  a quarter-second handle where nothing is in the way, and no two marks
+  overlap. Each row draws the marks as a ribbon; **Keep another take** in the
+  row's menu swaps a repeat with the keeper, remembered per project.
+- The header shows filmed time, keeper time and the script's planned length,
+  and each scene its keepers against its planned length.
+- Drag **Marks** from the header onto a library in Final Cut (#610, #608):
+  ``footageFCPXML`` writes an ``event`` whose ``asset-clip`` elements carry
+  ``rating`` ranges (keepers ``favorite``; false starts, repeats and silence
+  ``reject``; off-script talk is left unrated), a ``keyword`` per scene
+  ("2 Wiring the servo") and the Scene field. The event is named after the
+  one the clips were dragged from, and times are counted from each clip's
+  timecode start, both read from the FCPXML Final Cut hands over
+  (``droppedEvent``). Clips added from Finder have neither, so the event is
+  named "<project> footage" and times count from zero.
+- Nothing is uploaded.
 
 Still to come: a signed, notarised download (#152).
