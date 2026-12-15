@@ -752,7 +752,7 @@
     font-family: var(--fc-font-mono);
     font-size: var(--fc-type-script-size);
     line-height: 1.6;
-    padding: 1rem var(--script-gutter) 1rem var(--script-gutter-left, var(--script-gutter));
+    padding: 1rem var(--script-gutter-right, var(--script-gutter)) 1rem var(--script-gutter-left, var(--script-gutter));
     background: transparent;
     color: transparent;
     caret-color: var(--fc-color-ink);
@@ -764,7 +764,7 @@
     inset: 0;
     width: 100%;
     height: 100%;
-    padding: 1rem var(--script-gutter) 1rem var(--script-gutter-left, var(--script-gutter));
+    padding: 1rem var(--script-gutter-right, var(--script-gutter)) 1rem var(--script-gutter-left, var(--script-gutter));
     font-size: var(--fc-type-script-size);
     line-height: 1.6;
     overflow-y: auto;
@@ -4101,4 +4101,52 @@ body.is-resizing {
 .shot-colour-swatch:focus-visible {
     outline: 2px solid var(--fc-color-accent);
     outline-offset: 2px;
+}
+
+/* Story cards (story_beats.js): beats beside the script. The panel's own
+   styles are in story_beats.css, fetched with its code when it is first
+   opened; what the page needs without it is here. */
+.story-panel[hidden] {
+    display: none;
+}
+
+/* The script keeps clear of the open panel where there is room for both */
+@media (min-width: 1100px) {
+    .editor-content.story-open .editor-highlight-wrapper {
+        --script-gutter-right: max(var(--script-gutter), 23rem);
+    }
+}
+
+.story-toggle[aria-pressed="true"] {
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-ink);
+}
+
+/* A beat's line in the script */
+.hl-beat {
+    background: rgba(var(--fc-rgb-scene-3), 0.14);
+    box-shadow: -3px 0 0 var(--fc-color-script-character);
+}
+
+/* Beats on the outline's section rows */
+.outline-beats {
+    display: inline-flex;
+    flex: none;
+    gap: var(--fc-space-1);
+}
+
+.outline-beat {
+    padding: 0 var(--fc-space-2);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-pill);
+    background: var(--bs-body-bg);
+    font-size: var(--fc-type-micro-size);
+    font-weight: var(--fc-type-micro-weight);
+}
+
+.outline-beat-missing {
+    border-style: dashed;
+    border-color: var(--fc-color-muted);
+    background: transparent;
+    color: var(--fc-color-muted);
 }

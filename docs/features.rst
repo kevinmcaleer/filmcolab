@@ -313,6 +313,37 @@ When you change a project's writing style, FilmColab offers to move its props
 to parts (to YouTube) or its parts to props (to film). It is an offer: choose
 Cancel and they stay as they are.
 
+Story cards
+-----------
+
+**Story**, beside Outline under the script, opens a panel of helper cards for
+telling a better story. Nothing in it uses AI.
+
+* A **card** is one idea, such as Hook, Stakes, Setback, Turning point or
+  Payoff, with a question to answer and an example. The example is from a
+  maker video, or from a drama when the project's writing style is film.
+* **Add this beat** writes a line under the heading of the section the caret
+  is in, such as ``// Beat: Setback``. It is a comment: it stays out of what
+  you read, the teleprompter and the PDF. **Remove** takes it out again. You
+  can also type the line yourself, with any name.
+* A **shape** is a short list of beats in order. The strip at the top of the
+  panel shows which beats of the chosen shape the script has, says what is
+  missing, and a beat in it takes you to its line. The suggested card is the
+  earliest missing beat that belongs about where you are writing. **Not now**
+  puts it off until the page is opened again.
+* The **Shapes** tab has four: Problem, attempt, setback, fix (the start for a
+  YouTube project); Before and after; Three acts (the start for film); and
+  Question and answer. **Lay out these sections** adds a section for each
+  missing beat, with the card's question as a note to write against. Each goes
+  in front of the section that holds the next beat you already have, so the
+  story stays in order. The chosen shape is remembered in the browser, per project.
+* Beats show on their section's row in the Outline, with the suggested one in
+  a dashed outline while the panel is open.
+
+The cards and rules are in ``app/static/js/story_beats.js``, which is fetched
+when the panel is first opened. "Beat" cannot name one of your own tag
+categories.
+
 What each scene needs
 ---------------------
 
@@ -1442,11 +1473,8 @@ Pictures come only from the project:
 Any other picture (a web address, a file on your computer) is left out, and
 the download says which slide it was on, rather than failing the whole deck.
 
-.. note::
-
-   Opening the downloaded file in Keynote, with its builds and transitions,
-   still needs checking by hand on a Mac (issue #448). pykeynote's own tests
-   open its files in Keynote 14.5.
+The downloaded file has been opened in Keynote on a Mac (December 2026): the
+slides, transitions and builds all play as written.
 
 Slide styles
 ~~~~~~~~~~~~
