@@ -212,8 +212,8 @@ describe('the outline beside the script', () => {
         test('sits over the left margin and the script keeps clear of it', () => {
             assert.match(css, /\.script-outline \{[^}]*position: absolute;[^}]*inset: 0 auto 0 0/);
             assert.match(css, /\.editor-content\.outline-open \.editor-highlight-wrapper \{\s*--script-gutter-left: max\(var\(--script-gutter\), 17\.5rem\)/);
-            assert.match(css, /#markdown-editor\s*\{[^}]*padding: 1rem var\(--script-gutter\) 1rem var\(--script-gutter-left, var\(--script-gutter\)\)/);
-            assert.match(css, /\.editor-highlight\s*\{[^}]*padding: 1rem var\(--script-gutter\) 1rem var\(--script-gutter-left, var\(--script-gutter\)\)/);
+            assert.match(css, /#markdown-editor\s*\{[^}]*padding: 1rem var\(--script-gutter-right, var\(--script-gutter\)\) 1rem var\(--script-gutter-left, var\(--script-gutter\)\)/);
+            assert.match(css, /\.editor-highlight\s*\{[^}]*padding: 1rem var\(--script-gutter-right, var\(--script-gutter\)\) 1rem var\(--script-gutter-left, var\(--script-gutter\)\)/);
         });
 
         test('is not offered under 1100px', () => {
