@@ -18,6 +18,7 @@ Live work is tracked as GitHub epics with sub-issues on the [project board](http
 - [Epic #252: Client video review links](https://github.com/kevinmcaleer/filmcolab/issues/252) - Epic
 - [Epic #303: The script markdown is the source of truth](https://github.com/kevinmcaleer/filmcolab/issues/303) - Epic
 - [Epic #444: Make Edit a real stage, with the cut at its centre](https://github.com/kevinmcaleer/filmcolab/issues/444) - Epic
+- [x] Sketch a video in the outline: add, rename and drag sections and shots there (#592, epic #381)
 - [x] Installable app (PWA): manifest, icons, app-shell service worker, offline page, Install app menu item
 
 ---
