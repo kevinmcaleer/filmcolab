@@ -494,11 +494,11 @@ final class FootageTests: XCTestCase {
     }
 
     func testEveryTakeOfALineIsKept() {
-        let clip = transcript("A", "today we build a robot today we build a robot arm from a pico")
+        let clip = transcript("A", "today we build a robot arm from a pico no hang on let me try that one more time right today we build a robot arm from a pico")
         let match = FootageMatcher().match([clip], to: outline)[0]
         XCTAssertEqual(match.takes.count, 2)
         XCTAssertEqual(match.shotIDs, [11])
-        XCTAssertLessThan(match.takes[0].take.score, match.takes[1].take.score)
+        XCTAssertEqual(match.takes.last?.take.start, 20)
     }
 
     func testNothingIsGuessed() {
