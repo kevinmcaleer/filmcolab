@@ -65,15 +65,26 @@ public struct TrimPlan: Equatable, Sendable {
 
     /// Seconds of keepers in a clip, or in every clip.
     public func keeperSeconds(in path: String? = nil) -> Double {
-        let chosen = path.map { marks(of: $0) } ?? marks.values.flatMap { $0 }
-        return chosen.filter { $0.kind == .keeper }.reduce(0) { $0 + $1.span.length }
+        var chosen: [TrimMark] = []
+        if let path {
+            chosen = marks(of: path)
+        } else {
+            for clipMarks in marks.values { chosen += clipMarks }
+        }
+        var total = 0.0
+        for mark in chosen where mark.kind == .keeper { total += mark.span.length }
+        return total
     }
 
     /// Seconds of keepers of one scene's shots.
     public func keeperSeconds(ofShots shotIDs: Set<Int>) -> Double {
-        marks.values.flatMap { $0 }
-            .filter { mark in mark.kind == .keeper && mark.shotID.map { shotIDs.contains($0) } == true }
-            .reduce(0) { $0 + $1.span.length }
+        var total = 0.0
+        for clipMarks in marks.values {
+            for mark in clipMarks where mark.kind == .keeper {
+                if let shotID = mark.shotID, shotIDs.contains(shotID) { total += mark.span.length }
+            }
+        }
+        return total
     }
 }
 
