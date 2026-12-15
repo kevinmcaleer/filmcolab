@@ -18,6 +18,7 @@ function showProjectView(view, { focus = false, remember = true } = {}) {
     const workspace = document.getElementById('workspace');
     if (workspace) workspace.dataset.projectView = view;
     if (typeof setStageBarView === 'function') setStageBarView(view);
+    if (typeof sendPresenceHello === 'function') sendPresenceHello();
     if (remember) {
         try {
             localStorage.setItem(projectViewKey(), view);
