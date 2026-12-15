@@ -1932,6 +1932,11 @@ async function initializeMarkdownEditor() {
         }
         watchConnectionForScript();
         editor.addEventListener('click', handleEditorClick);
+        // The highlighted row follows the caret on keys and taps too (#582)
+        editor.addEventListener('keyup', followEditorCaret);
+        editor.addEventListener('input', followEditorCaret);
+        document.addEventListener('selectionchange', followEditorCaret);
+        editor.addEventListener('blur', () => updateEditorCueLine());
 
         // Sync scroll between editor and highlight backdrop
         editor.addEventListener('scroll', syncHighlightScroll);
@@ -3439,11 +3444,17 @@ function measureEditorLineTop(editor, charOffset) {
     mirror.style.padding = cs.padding;
     mirror.style.border = cs.border;
     mirror.style.boxSizing = cs.boxSizing;
+    mirror.style.letterSpacing = cs.letterSpacing;
+    mirror.style.tabSize = cs.tabSize;
     mirror.style.width = editor.clientWidth + 'px';
 
-    // Insert text up to the target position, plus a marker span
+    // Insert text up to the target position, plus a marker as tall as a row
+    // and pinned to the top of it: an inline marker's top is where its font
+    // starts, half the leading below the row (#582)
     const textBefore = editor.value.substring(0, charOffset);
     const marker = document.createElement('span');
+    marker.className = 'editor-measure-marker';
+    marker.style.height = cs.lineHeight;
     marker.textContent = '\u200b'; // zero-width space
 
     mirror.textContent = '';
@@ -3566,12 +3577,29 @@ function movePlayhead(cue) {
     }
 }
 
+function editorCaretLine(editor) {
+    return editor.value.slice(0, editor.selectionStart).split('\n').length - 1;
+}
+
 // Clicking a row in the editor moves the playhead there
 function handleEditorClick() {
     const editor = document.getElementById('markdown-editor');
     if (!editor) return;
-    const lineIndex = editor.value.slice(0, editor.selectionStart).split('\n').length - 1;
-    movePlayhead(cueForEditorLine(editor.value, lineIndex));
+    movePlayhead(cueForEditorLine(editor.value, editorCaretLine(editor)));
+    updateEditorCueLine();
+}
+
+// The playhead and the highlighted row follow the caret as you type or move
+// it with the keys, so a new line is highlighted where you are writing (#582).
+// Once per frame, as the caret moves on every key.
+let caretFollowFrame = null;
+function followEditorCaret() {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || document.activeElement !== editor || caretFollowFrame !== null) return;
+    caretFollowFrame = requestAnimationFrame(() => {
+        caretFollowFrame = null;
+        if (document.activeElement === editor) handleEditorClick();
+    });
 }
 
 // Editor line for a cue, or -1. Cards appear in the editor in the same order
@@ -3636,7 +3664,9 @@ function updateEditorCueLine(autoScroll = false) {
             line: editorLineForCue(cue, editor.value),
         };
     }
-    const lineIndex = cueLineCache.line;
+    // While you write, the row is the caret's own, blank or not; the playhead
+    // stays on the script line it stands for
+    const lineIndex = document.activeElement === editor ? editorCaretLine(editor) : cueLineCache.line;
     if (lineIndex === -1) {
         if (band) band.hidden = true;
         return;
