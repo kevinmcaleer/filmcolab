@@ -23,14 +23,16 @@ function initializeWebSocket() {
             caretSent = null;
             sendPresenceHello();
             sendOwnCaret();
+            openLiveScript();
         };
 
         websocket.onclose = (event) => {
             console.log('WebSocket disconnected:', event.code, event.reason);
             const refusal = wsRefusalReason(event.code);
             updateConnectionStatus(false, refusal);
-            // Offline, the circles would be out of date
+            // Offline, the circles would be out of date, and typing saves as before
             showPresence([]);
+            liveScript.stop();
             if (refusal) {
                 return;
             }
@@ -90,6 +92,26 @@ function handleWebSocketMessage(message) {
 
         case 'caret':
             moveRemoteCaret(message);
+            break;
+
+        case 'script_state':
+            startLiveScript(message.text, message.version);
+            break;
+
+        case 'edit':
+            receiveLiveEdit(message);
+            break;
+
+        case 'edit_ack':
+            liveScript.ack(message.id, message.version);
+            break;
+
+        case 'resync':
+            resyncLiveScript(message);
+            break;
+
+        case 'edit_refused':
+            liveScript.stop();
             break;
 
         case 'card_created':
@@ -316,3 +338,91 @@ window.addEventListener('beforeunload', () => {
         websocket.close();
     }
 });
+
+// ============================================
+// Live typing (issue #589): each change to the script goes to the room as it
+// is made, and everyone else's changes come in as they make them
+// ============================================
+
+const liveScript = new LiveScript({
+    send: (message) => {
+        if (websocket && websocket.readyState === WebSocket.OPEN) websocket.send(JSON.stringify(message));
+    },
+    apply: (op) => applyLiveEdit(op),
+});
+
+// Asks the room for the script as everyone has it; someone who can only
+// view still gets everyone's typing
+function openLiveScript() {
+    if (!document.getElementById('markdown-editor')) return;
+    liveScript.send({ type: 'script_open' });
+}
+
+function startLiveScript(text, version) {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || typeof text !== 'string') return;
+    const yours = editor.value;
+    liveScript.start(text, version);
+    if (yours === text) return;
+    if (scriptSavePending() && !isViewOnlyProject(storyboard)) {
+        // Typing that never reached the server goes to the room on top
+        liveScript.local(yours);
+    } else {
+        showLiveText(editor, text);
+    }
+}
+
+// Your text changed (typing, a card action, Undo): send the change
+function noteLiveScriptText(text) {
+    if (isViewOnlyProject(storyboard)) return;
+    liveScript.local(text);
+}
+
+function receiveLiveEdit(message) {
+    if (message.session_id === presenceSessionId) return;
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return;
+    // Anything you typed that has not been sent yet goes first
+    noteLiveScriptText(editor.value);
+    try {
+        liveScript.remote(message.ops, message.version);
+    } catch (error) {
+        console.error('A live edit did not fit; asking for the script again:', error);
+        liveScript.stop();
+        openLiveScript();
+    }
+}
+
+// The room couldn't place an edit, or forgot this device: start again from
+// its text. Typing it never got is kept as a draft to restore.
+function resyncLiveScript(message) {
+    const editor = document.getElementById('markdown-editor');
+    if (message.text === null || message.text === undefined) {
+        liveScript.stop();
+        openLiveScript();
+        return;
+    }
+    if (editor && liveScript.unsent && editor.value !== message.text) {
+        saveScriptDraft(storyboardId, editor.value);
+    }
+    liveScript.start(message.text, message.version);
+    if (editor && editor.value !== message.text) showLiveText(editor, message.text);
+}
+
+// Someone else's edit, in the editor with your caret and selection kept
+function applyLiveEdit(op) {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return;
+    const focused = document.activeElement === editor;
+    const start = otTransformIndex(editor.selectionStart, op, true);
+    const end = otTransformIndex(editor.selectionEnd, op, true);
+    showLiveText(editor, otApply(editor.value, op));
+    if (focused) editor.setSelectionRange(start, end);
+}
+
+function showLiveText(editor, text) {
+    replaceChangedText(editor, text);
+    savedScript = text;
+    updateHighlight();
+    scheduleScriptRender();
+}

@@ -3924,3 +3924,13 @@ The bar's people count became a stack of circles (`#presence` in `storyboard_det
 - The room closes when the last socket in the project leaves. Saving the room's text and pulling in outside changes is #590; until the editor uses it (#589) nothing sends these messages.
 - `transform_index` moves a caret through an edit, for other people's carets (#587).
 
+## Live typing in the editor (issue #589, epic #584)
+
+- `app/static/js/script_ot.js` is the browser's copy of `script_ot.py` (`otFromSplice`, `otApply`, `otTransform`, `otCompose`, `otTransformIndex`), plus `LiveScript`, the usual OT client: at most one edit in flight (`pending`), typing made meanwhile composed into `buffer` and sent after the ack, edits from others transformed past both before they are applied.
+- On connecting, the page sends `script_open`; `script_state` starts the client. If this device has typing that never reached the server it goes to the room on top; otherwise the room's text replaces the editor's.
+- Every local change reaches the room through `updateHighlight` (typing, card actions, Undo, shot markers added on save) calling `noteLiveScriptText`, which sends the splice from the last text the client knew. Incoming edits go through `applyLiveEdit`: your caret and selection move with `otTransformIndex`, `replaceChangedText` keeps Undo to your own edits, and the storyboard redraws.
+- `updateMarkdownFromCards` does nothing while live: the room's text is the script.
+- The server takes one edit per project at a time and sends its ack and broadcast before the next (`ConnectionManager.script_locks`), so every device sees edits in the room's order, which the client relies on.
+- `resync` restarts from the room's text, keeping typing it never got as a draft to restore; `edit_refused` (view only) stops the client. When the socket drops the client stops and saving works as before.
+- Until #590 each device still saves the script with `PUT .../markdown` after its own typing, so the stored script follows the room's text a second behind.
+

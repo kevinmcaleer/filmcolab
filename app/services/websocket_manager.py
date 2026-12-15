@@ -2,6 +2,7 @@
 WebSocket connection manager for real-time collaboration.
 Manages connections per storyboard room and broadcasts updates.
 """
+import asyncio
 import json
 import logging
 from datetime import datetime, timezone
@@ -34,6 +35,9 @@ class ConnectionManager:
         self.presence = PresenceRooms()
         # The script as it is being typed, while anyone has it open live (#588)
         self.scripts = ScriptRooms()
+        # One edit at a time per project, sent on before the next is taken, so
+        # every device gets edits and acks in the room's order (#589)
+        self.script_locks: Dict[int, asyncio.Lock] = {}
 
     async def join(self, websocket: WebSocket, storyboard_id: int, user_id: int,
                    name: str = "", can_edit: bool = True):
@@ -65,6 +69,7 @@ class ConnectionManager:
             if not self.active_connections[storyboard_id]:
                 del self.active_connections[storyboard_id]
                 self.scripts.close(storyboard_id)
+                self.script_locks.pop(storyboard_id, None)
 
         logger.info("User %s disconnected from storyboard %s", user_id, storyboard_id)
 
@@ -129,21 +134,22 @@ class ConnectionManager:
         if presence is None or not presence.can_edit:
             await websocket.send_json({"type": "edit_refused", "id": message.get("id")})
             return
-        room = self.scripts.get(storyboard_id)
-        try:
-            if room is None:
-                raise StaleEdit()
-            applied = room.receive(message.get("base"), normalise(message.get("ops")))
-        except (StaleEdit, EditError):
-            if room is None:
-                await websocket.send_json({"type": "resync", "text": None, "version": None})
-            else:
-                await websocket.send_json({"type": "resync", "text": room.text, "version": room.version})
-            return
-        await websocket.send_json({"type": "edit_ack", "id": message.get("id"), "version": room.version})
-        await self.broadcast(storyboard_id, {
-            "type": "edit", "ops": applied, "version": room.version, "session_id": presence.session_id,
-        }, exclude=websocket)
+        async with self.script_locks.setdefault(storyboard_id, asyncio.Lock()):
+            room = self.scripts.get(storyboard_id)
+            try:
+                if room is None:
+                    raise StaleEdit()
+                applied = room.receive(message.get("base"), normalise(message.get("ops")))
+            except (StaleEdit, EditError):
+                if room is None:
+                    await websocket.send_json({"type": "resync", "text": None, "version": None})
+                else:
+                    await websocket.send_json({"type": "resync", "text": room.text, "version": room.version})
+                return
+            await websocket.send_json({"type": "edit_ack", "id": message.get("id"), "version": room.version})
+            await self.broadcast(storyboard_id, {
+                "type": "edit", "ops": applied, "version": room.version, "session_id": presence.session_id,
+            }, exclude=websocket)
 
     async def broadcast_presence(self, storyboard_id: int):
         """Send everyone in the room the list of who is here."""

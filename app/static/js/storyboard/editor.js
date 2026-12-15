@@ -281,6 +281,7 @@ function updateHighlight() {
     highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow, ...findings]);
     if (typeof renderTagLegend === 'function') renderTagLegend();
     updateEditorCueLine();
+    if (typeof noteLiveScriptText === 'function') noteLiveScriptText(editor.value);
     if (typeof refreshRemoteCarets === 'function') refreshRemoteCarets();
 }
 
@@ -480,6 +481,7 @@ function scheduleScriptSave() {
 async function saveScriptNow(editor = document.getElementById('markdown-editor')) {
     // Give content typed under a new scene heading its shot marker
     fixMissingShotMarkers(editor);
+    if (typeof noteLiveScriptText === 'function') noteLiveScriptText(editor.value);
     // Sync locations from Locations section
     await syncLocationsFromMarkdown();
     // Then save the script, which syncs the cards
@@ -785,6 +787,9 @@ let savedScript = null;
 async function updateMarkdownFromCards({ force = false } = {}) {
     const editor = document.getElementById('markdown-editor');
     if (!editor) return;
+
+    // Typing live, the room's text is the script (#589)
+    if (typeof liveScript !== 'undefined' && liveScript.live) return;
 
     // Don't overwrite if user is actively editing or recently edited
     const typing = () => force ? scriptSavePending() : (isEditingMarkdown || Date.now() - lastMarkdownEditTime < 5000);

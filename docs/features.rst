@@ -880,6 +880,9 @@ circles in the top bar show who is here (issue #586):
   device) and a tint over what they have selected. The flag fades after two
   seconds still. The outline shows a dot where they are, and **Go to** in the
   menu brings their place into view (issue #587).
+- Typing is live: each change goes to everyone else as it is made, not when
+  you pause, and changes made at the same moment are both kept, one after
+  the other (issue #589).
 
 Teleprompter
 -------------
