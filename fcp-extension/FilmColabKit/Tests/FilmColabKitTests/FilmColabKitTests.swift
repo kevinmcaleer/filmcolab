@@ -640,8 +640,9 @@ final class TrimTests: XCTestCase {
         let clip = transcript("A", "today we build a robot today we build a robot arm from a pico")
         let marks = plan([clip]).marks(of: clip.path)
         XCTAssertEqual(kinds(marks), [.falseStart, .keeper])
-        XCTAssertEqual(marks[0].span, TimeSpan(start: 0, end: 5))
-        XCTAssertEqual(marks[1].span.start, 5, "no handle into the false start")
+        XCTAssertEqual(marks[0].span, TimeSpan(start: 0, end: 4.75))
+        XCTAssertEqual(marks[0].shotID, 11)
+        XCTAssertEqual(marks[1].span.start, 4.75, "the keeper's handle comes first")
         XCTAssertEqual(marks[1].span.end, 13.8 + 0.25, accuracy: 0.001)
     }
 
@@ -659,6 +660,13 @@ final class TrimTests: XCTestCase {
         let result = plan([first, second], choices: [lineKey(shotID: 11, lineIndex: 0): KeeperChoice(path: first.path, start: 0)])
         XCTAssertEqual(kinds(result.marks(of: first.path)), [.keeper])
         XCTAssertEqual(kinds(result.marks(of: second.path)), [.repeated])
+    }
+
+    func testAFewWordsOfTheLineBeforeATakeAreAFalseStart() {
+        let clip = transcript("A", "okay here we go today we um today we build a robot arm from a pico")
+        let marks = plan([clip]).marks(of: clip.path)
+        XCTAssertEqual(kinds(marks), [.offScript, .falseStart, .keeper])
+        XCTAssertEqual(marks[1].span.start, 4)
     }
 
     func testARestartIsFoundPastWhereTheTakeWasCutOff() {

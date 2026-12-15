@@ -94,7 +94,8 @@ public struct TrimPlan: Equatable, Sendable {
 /// - an earlier complete take is a repeat, a partial one a false start;
 /// - a line restarted inside one take keeps only the last run at it;
 /// - silences come from the clip's record;
-/// - three or more words in a row that are in no take are off script.
+/// - a few words of a line said just before a take of it are a false start;
+/// - three or more other words in a row that are in no take are off script.
 public struct Trimmer {
     /// A take with at least this share of its line's words is complete
     public var complete = 0.85
@@ -261,16 +262,42 @@ public struct Trimmer {
         return marks.sorted { $0.span.start < $1.span.start }
     }
 
-    /// Runs of words that are in no take.
+    /// Runs of words that are in no take: off-script talk, or the start of
+    /// a line abandoned just before a take of it.
     private func offScript(in record: Transcript?, around takes: [TrimMark]) -> [TrimMark] {
         guard let record else { return [] }
         var marks: [TrimMark] = []
         var run: [TranscriptWord] = []
         func close() {
-            if run.count >= minimumOffScriptWords, let first = run.first, let last = run.last {
-                marks.append(TrimMark(kind: .offScript, span: TimeSpan(start: first.start, end: last.end)))
+            defer { run = [] }
+            guard let last = run.last else { return }
+            // A few words of the line said just before a take of it, too few
+            // for the matcher to call a take, are a false start all the same.
+            // They may follow other talk: the false start is the tail of the run.
+            let said = run.map { matchTokens($0.text).joined(separator: " ") }
+            let next = takes.first { take in
+                take.line != nil && take.span.start >= last.end - 0.001 && take.span.start - last.end <= pause * 2
             }
-            run = []
+            var falseFrom: Int?
+            if let line = next?.line, said.count >= 2 {
+                let wanted = matchTokens(line)
+                for start in 0...(said.count - 2) {
+                    let tail = Array(said[start...])
+                    let (shared, _, _) = TakeMatcher.commonRun(wanted, tail)
+                    if shared >= 2 && Double(shared) >= 0.6 * Double(tail.count) {
+                        falseFrom = start
+                        break
+                    }
+                }
+            }
+            let talk = falseFrom.map { Array(run[..<$0]) } ?? run
+            if talk.count >= minimumOffScriptWords, let first = talk.first, let end = talk.last?.end {
+                marks.append(TrimMark(kind: .offScript, span: TimeSpan(start: first.start, end: end)))
+            }
+            if let falseFrom, let next {
+                marks.append(TrimMark(kind: .falseStart, span: TimeSpan(start: run[falseFrom].start, end: last.end),
+                                      shotID: next.shotID, lineIndex: next.lineIndex, line: next.line))
+            }
         }
         for word in record.words {
             let middle = (word.start + word.end) / 2
