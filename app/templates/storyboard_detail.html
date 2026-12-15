@@ -88,6 +88,18 @@
                     <span id="outline-key-remove"><kbd>Backspace</kbd> on an empty name removes it</span>
                 </p>
             </nav>
+            <!-- Story cards: closed until asked for, on the other side of the script (story_beats.js) -->
+            <aside id="story-panel" class="story-panel" aria-labelledby="story-panel-title" hidden>
+                <div class="story-panel-head">
+                    <h3 id="story-panel-title" class="story-panel-title">Story</h3>
+                    <button type="button" id="story-close" class="btn btn-light status-bar-tool" title="Close the story cards" aria-label="Close the story cards"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                </div>
+                <div class="story-tabs" role="group" aria-label="Story cards or story shapes">
+                    <button type="button" class="story-tab" data-story-tab="cards" aria-pressed="true">Cards</button>
+                    <button type="button" class="story-tab" data-story-tab="shapes" aria-pressed="false">Shapes</button>
+                </div>
+                <div id="story-body" class="story-body"></div>
+            </aside>
             <div class="editor-highlight-wrapper">
                 <div id="markdown-highlight" class="editor-highlight font-monospace" aria-hidden="true"></div>
                 <textarea id="markdown-editor" class="form-control font-monospace" placeholder="### Hook&#10;&#10;! TALKING HEAD&#10;&#10;Ever wanted a robot arm on your desk? Today we build one." spellcheck="false"></textarea>
@@ -97,6 +109,7 @@
         <div id="status-bar" class="status-bar">
             <strong class="script-fold-name">Script</strong>
             <button type="button" id="outline-toggle" class="btn btn-light status-bar-tool outline-toggle" aria-pressed="false" aria-controls="script-outline" title="Outline (Alt+O)"><i class="bi bi-layout-sidebar"></i> Outline</button>
+            <button type="button" id="story-toggle" class="btn btn-light status-bar-tool story-toggle" aria-pressed="false" aria-controls="story-panel" title="Story cards: beats, conflict and payoff"><i class="bi bi-signpost-split" aria-hidden="true"></i> Story</button>
             <!-- Read out as it changes; the buttons after it are not part of the announcement -->
             <span class="status-bar-live" role="status" aria-live="polite">
             <span id="status-bar-text" class="status-bar-text"></span>

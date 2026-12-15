@@ -121,8 +121,8 @@ describe('the work fills the window', () => {
 
     test('the script is a centred column with one gutter for the textarea and its highlight', () => {
         assert.match(css, /--script-gutter:\s*max\(1rem, calc\(\(100% - var\(--script-column\)\) \/ 2\)\)/);
-        assert.match(css, /#markdown-editor\s*\{[^}]*padding:\s*1rem var\(--script-gutter\)/);
-        assert.match(css, /\.editor-highlight\s*\{[^}]*padding:\s*1rem var\(--script-gutter\)/);
+        assert.match(css, /#markdown-editor\s*\{[^}]*padding:\s*1rem var\(--script-gutter-right, var\(--script-gutter\)\)/);
+        assert.match(css, /\.editor-highlight\s*\{[^}]*padding:\s*1rem var\(--script-gutter-right, var\(--script-gutter\)\)/);
     });
 
     test('the counts sit under the script', async () => {

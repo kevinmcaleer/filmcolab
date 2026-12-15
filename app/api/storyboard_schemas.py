@@ -73,7 +73,7 @@ RESERVED_CATEGORY_NAMES = {
     "part", "parts", "prop", "props", "tool", "tools", "software", "wardrobe", "vehicle", "vehicles",
     "animal", "animals", "set", "title", "style", "note", "notes", "link", "links", "b-roll", "b roll", "broll",
     "on screen", "on-screen", "on screen text", "duration", "location", "locations", "resources", "host",
-    "description", "http", "https", "todo",
+    "description", "http", "https", "todo", "beat", "beats",
 }
 OWN_CATEGORY_NAME = r"^[A-Za-z0-9][A-Za-z0-9 '&+-]{0,23}$"
 MAX_OWN_CATEGORIES = 12
