@@ -101,11 +101,15 @@ public func spokenLines(_ markdown: String?) -> [String] {
         }
 }
 
+/// Everything that is not part of a word. Built once: making it for every
+/// word of an event took most of the matching time.
+private let wordSeparators = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "'")).inverted
+
 /// Lowercase words without punctuation, for matching speech to the script.
 public func matchTokens(_ text: String) -> [String] {
     text.lowercased()
         .replacingOccurrences(of: "’", with: "'")
-        .components(separatedBy: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "'")).inverted)
+        .components(separatedBy: wordSeparators)
         .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "'")) }
         .filter { !$0.isEmpty }
 }
