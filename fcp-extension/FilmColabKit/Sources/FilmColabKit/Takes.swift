@@ -101,12 +101,35 @@ public func spokenLines(_ markdown: String?) -> [String] {
         }
 }
 
-/// Everything that is not part of a word. Built once: making it for every
-/// word of an event took most of the matching time.
+/// Everything that is not part of a word, built once.
 private let wordSeparators = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "'")).inverted
 
 /// Lowercase words without punctuation, for matching speech to the script.
 public func matchTokens(_ text: String) -> [String] {
+    // Plain English text, which is nearly all of it, is split byte by byte:
+    // a whole event is hundreds of thousands of words (issue #606)
+    var tokens: [String] = []
+    var current: [UInt8] = []
+    func close() {
+        while current.first == 39 { current.removeFirst() }
+        while current.last == 39 { current.removeLast() }
+        if !current.isEmpty { tokens.append(String(decoding: current, as: UTF8.self)) }
+        current.removeAll(keepingCapacity: true)
+    }
+    for byte in text.utf8 {
+        switch byte {
+        case 65...90: current.append(byte + 32)
+        case 97...122, 48...57, 39: current.append(byte)
+        case 128...: return anyTokens(text)
+        default: close()
+        }
+    }
+    close()
+    return tokens
+}
+
+/// The same for text with accents, curly apostrophes or other alphabets.
+private func anyTokens(_ text: String) -> [String] {
     text.lowercased()
         .replacingOccurrences(of: "’", with: "'")
         .components(separatedBy: wordSeparators)

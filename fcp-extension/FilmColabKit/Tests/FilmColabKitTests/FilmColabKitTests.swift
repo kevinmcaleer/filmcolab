@@ -370,6 +370,9 @@ final class TakesTests: XCTestCase {
 
     func testTokens() {
         XCTAssertEqual(matchTokens("It’s 3.3 volts, not 5!"), ["it's", "3", "3", "volts", "not", "5"])
+        XCTAssertEqual(matchTokens("It's 3.3 volts, 'not' 5!"), ["it's", "3", "3", "volts", "not", "5"])
+        XCTAssertEqual(matchTokens("Café  crème"), ["café", "crème"])
+        XCTAssertEqual(matchTokens(" ' "), [])
     }
 
     func testBestTakeFirstAndSeveralTakesInOneClip() {
