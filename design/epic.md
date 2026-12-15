@@ -3899,3 +3899,12 @@ The project page's socket (`/ws/storyboard/{id}`) now knows who is behind each c
 - The same person on two devices is two entries, each with its own colour: that is how "You, on an iPhone" shows.
 - Rooms live in memory, like the teleprompter's, so this assumes one Uvicorn worker.
 
+## Live script edits put in one order (issue #588, epic #584)
+
+`app/services/script_ot.py` lets several devices type in the same script at once. An edit is a text operation over the whole script: a list of parts where a positive number keeps that many characters, a string inserts it and a negative number deletes that many (the ot.js shape). `transform(a, b)` shifts two edits made on the same text past each other so that either order gives the same text, and nothing either person typed is dropped; where both insert at the same place the first to arrive goes first.
+
+- `ScriptRoom` holds the text everyone has, a version (one more per edit) and the last 500 edits. `receive(base, op)` shifts an edit made on `base` past everything since, applies it and returns it as applied. A base older than the log, or newer than the room, raises `StaleEdit`; an edit that doesn't fit raises `EditError`. `replace(text)` brings in a change made outside (cards, API) as one edit.
+- On the socket: `script_open` answers `script_state` (text, version), loading the stored script (`storyboard_markdown`) when nobody has it open. `edit` {base, ops, id} answers `edit_ack` (id, version) and sends `edit` (ops, version, session_id) to everyone else; `resync` (text, version) when it can't be placed; `edit_refused` for someone who can only view.
+- The room closes when the last socket in the project leaves. Saving the room's text and pulling in outside changes is #590; until the editor uses it (#589) nothing sends these messages.
+- `transform_index` moves a caret through an edit, for other people's carets (#587).
+

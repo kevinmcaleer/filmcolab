@@ -15,6 +15,7 @@ from app.api.storyboards import get_storyboard_role
 from app.api.review_links import open_link, reviewer_from_cookie
 from app.services.notes_live import notes_rooms
 from app.services.presence import display_name
+from app.services.script_sync import storyboard_markdown
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +79,16 @@ def get_user_from_payload(payload: Optional[dict], db: Session) -> Optional[User
     if not user or not user.is_active or not token_version_matches(payload, user):
         return None
     return user
+
+
+def stored_script(storyboard_id: int) -> str:
+    """The project's script as stored, for the live room to start from."""
+    db = SessionLocal()
+    try:
+        storyboard = db.query(Storyboard).filter(Storyboard.id == storyboard_id).first()
+        return storyboard_markdown(db, storyboard) if storyboard else ""
+    finally:
+        db.close()
 
 
 def can_edit_storyboard(storyboard_id: int, user: User, db: Session) -> bool:
@@ -156,6 +167,13 @@ async def websocket_endpoint(
       order they joined; sent whenever that changes
 
     Message types sent by client:
+    - script_open: {type} start editing live; answered with script_state
+      {type, text, version}
+    - edit: {type, base, ops, id} a live edit made on version `base` (ops as
+      in app/services/script_ot.py); answered with edit_ack {type, id,
+      version}, or resync {type, text, version} when it can't be placed, or
+      edit_refused {type, id} for someone who can only view. Everyone else
+      gets edit {type, ops, version, session_id}.
     - hello: {type, device, view, mode} what this device is ("Mac", "iPhone"),
       what it shows ("script", "storyboard") and "editing" or "viewing"; send
       it after connecting and again when any of them changes
@@ -206,6 +224,12 @@ async def websocket_endpoint(
 
             elif data.get("type") == "hello":
                 await manager.hello(websocket, storyboard_id, data)
+
+            elif data.get("type") == "script_open":
+                await manager.open_script(websocket, storyboard_id, lambda: stored_script(storyboard_id))
+
+            elif data.get("type") == "edit":
+                await manager.edit_script(websocket, storyboard_id, data)
 
     except WebSocketDisconnect:
         pass
