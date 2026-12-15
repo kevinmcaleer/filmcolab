@@ -170,11 +170,19 @@ public struct TakeMatcher {
             guard wantedSet.contains(heard[index]) else { index += 1; continue }
             let stop = min(heard.count, index + window)
             guard inLine[stop] - inLine[index] >= need else { index += 1; continue }
-            let (length, first, last) = Self.commonRun(wanted, Array(heard[index..<stop]))
+            var anchor = index
+            var (length, first, last) = Self.commonRun(wanted, Array(heard[anchor..<stop]))
+            // The stretch began on a word the line shares with what was said
+            // just before ("the", "a"): measure again from the take's own
+            // first word, so its end is not cut short (issue #606)
+            while let lead = first, lead > 0 {
+                anchor += lead
+                (length, first, last) = Self.commonRun(wanted, Array(heard[anchor..<min(heard.count, anchor + window)]))
+            }
             let score = Double(length) / Double(wanted.count)
             if score >= threshold, let first, let last {
-                let start = transcript.words[index + first].start
-                let end = transcript.words[index + last].end
+                let start = transcript.words[anchor + first].start
+                let end = transcript.words[anchor + last].end
                 // Keep the better of two overlapping takes
                 if let previous = matches.last, start < previous.end {
                     if score > previous.score {
@@ -185,7 +193,7 @@ public struct TakeMatcher {
                     matches.append(TakeMatch(clipName: transcript.clipName, path: transcript.path,
                                              start: start, end: end, score: score))
                 }
-                index += max(1, last)
+                index = anchor + max(1, last)
             } else {
                 index += 1
             }

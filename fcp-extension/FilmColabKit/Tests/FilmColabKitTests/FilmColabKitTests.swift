@@ -501,6 +501,18 @@ final class FootageTests: XCTestCase {
         XCTAssertEqual(match.takes.last?.take.start, 20)
     }
 
+    func testATakeIsNotCutShortByASharedWordBeforeIt() {
+        let clip = transcript("A", "today we build a robot arm from a pico and it costs less than a pizza to make")
+        let cost = StoryboardOutline(scenes: [StoryboardScene(id: 1, title: "S", shots: [
+            Shot(id: 1, title: "a", markdownContent: "It costs less than a pizza to make."),
+        ])])
+        let match = FootageMatcher().match([clip], to: cost)[0]
+        XCTAssertEqual(match.takes.count, 1)
+        XCTAssertEqual(match.takes[0].take.start, 10)
+        XCTAssertEqual(match.takes[0].take.end, 17.8, accuracy: 0.001)
+        XCTAssertEqual(match.confidence, 1, accuracy: 0.001)
+    }
+
     func testNothingIsGuessed() {
         let chat = transcript("B", "is it recording okay hang on let me move the light")
         let silent = Transcript(clipName: "C", path: "/Clips/C.mov", duration: 31, words: [])
