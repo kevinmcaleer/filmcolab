@@ -51,7 +51,7 @@ struct FootageTab: View {
     private var dropZone: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Image(systemName: "film.stack")
+                Image(systemName: "film")
                     .foregroundStyle(Color.accentColor)
                     .accessibilityHidden(true)
                 Text("Drag an event or its clips here from the Final Cut browser. Clips are read on this Mac.")
@@ -183,18 +183,43 @@ struct FootageTab: View {
                 FootageStat(value: "\(sort.unsorted.count)", label: "unsorted")
             }
             Spacer(minLength: 0)
-            Label("Marks", systemImage: "star.leadinghalf.filled")
-                .font(.callout)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.18)))
-                .contentShape(Rectangle())
-                .onDrag { model.dragProvider(forFootageOf: storyboard) }
-                .help("Drag onto your library in Final Cut: keepers become Favourites, false starts, repeats and silence become Rejected, and each clip gets its scene as a keyword. Then choose Hide Rejected in the browser.")
-                .accessibilityLabel("Drag the marks into Final Cut")
+            VStack(alignment: .trailing, spacing: 4) {
+                Label("Marks", systemImage: "star.leadinghalf.filled")
+                    .font(.callout)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.18)))
+                    .contentShape(Rectangle())
+                    .onDrag { model.dragProvider(forFootageOf: storyboard) }
+                    .help("Drag onto your library in Final Cut: keepers become Favourites, false starts, repeats and silence become Rejected, and each clip gets its scene as a keyword. Then choose Hide Rejected in the browser.")
+                    .accessibilityLabel("Drag the marks into Final Cut")
+                if let cut = footage.cut {
+                    Label("Rough cut", systemImage: "film")
+                        .font(.callout)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.18)))
+                        .contentShape(Rectangle())
+                        .onDrag { model.dragProvider(forRoughCutOf: storyboard) }
+                        .help(roughCutHelp(cut))
+                        .accessibilityLabel("Drag the rough cut into Final Cut")
+                }
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+    }
+
+    /// What dragging the rough cut gives, with this project's own numbers.
+    private func roughCutHelp(_ cut: RoughCut) -> String {
+        var text = "Drag onto an event in Final Cut for a new project, \(formatPosition(Int(cut.seconds.rounded()))) long: the keeper of every line in script order, with a chapter marker on each scene. Your own projects are not changed."
+        if cut.missingCount > 0 {
+            text += " \(countOf(cut.missingCount, "shot")) with no footage \(cut.missingCount == 1 ? "is a gap" : "are gaps") with a to-do marker."
+        }
+        if cut.checkCount > 0 {
+            text += " \(countOf(cut.checkCount, "take")) to check \(cut.checkCount == 1 ? "has" : "have") a to-do marker too."
+        }
+        return text
     }
 
     private func isOpen(_ item: SceneFootage, at index: Int) -> Bool {

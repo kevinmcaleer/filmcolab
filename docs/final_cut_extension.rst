@@ -133,6 +133,18 @@ Sorting footage (epic #618):
   timecode start, both read from the FCPXML Final Cut hands over
   (``droppedEvent``). Clips added from Finder have neither, so the event is
   named "<project> footage" and times count from zero.
+- Drag **Rough cut** from the header onto an event (#613): ``roughCut`` lays
+  the keepers out in script order and ``roughCutFCPXML`` writes them as a new
+  ``project``, so no project of the editor's is changed. Lines said one after
+  the other in one clip (half a second apart at most) stay one clip. A shot
+  with no keeper takes the clips filed under it by hand, cut to its planned
+  length, or becomes a ``gap`` named "Missing: shot 2.3 Close up" with a to-do
+  marker. A clip filed under a shot that has keepers is B-roll, connected
+  above the shot's first keeper. Each scene's first piece has a chapter
+  marker, a keeper that says less than 85% of its line a to-do marker, and
+  every piece a note "FilmColab shot <id>" for reading the project back
+  (#154). The timeline takes its size and frame rate from its first clip
+  with a picture.
 - Nothing is uploaded.
 
 Still to come: a signed, notarised download (#152).

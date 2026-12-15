@@ -4023,3 +4023,15 @@ Kev's ask: clips dropped into a Final Cut event need identifying against the sto
 - `footageFCPXML` sends ratings, a keyword per scene and the Scene field in one event. Final Cut's own Hide Rejected then leaves the keepers. The event carries the name of the event the clips were dragged from, so Final Cut puts the marks in that event.
 - Final Cut counts a rating's start in the clip's own timecode, so the record keeps `sourceStart`, read from the asset's `start` in the FCPXML Final Cut hands over when clips are dragged from its browser. The Takes tab's trimmed drag now uses it too.
 - Still to be checked in Final Cut on a Mac: that importing the event updates the clips already there rather than adding copies. If it adds copies, the fallback is a separate "sorted" event (#608).
+
+## Rough cut from the keepers (issue #613, epic #618)
+
+- **Rough cut** in the Footage tab's header is a drag, like Marks: a new Final Cut project named "<project> rough cut". The editor's own projects are never touched.
+- Kit: `RoughCut.swift`. `roughCut(outline:plan:records:assignments:)` gives `RoughCutPiece`s in script order (take, filed, missing); `roughCutFCPXML` writes the project.
+- Keepers follow the script's lines, not the order filmed. Lines said in one go in one clip stay one clip.
+- No keeper for a shot: clips filed under it by hand, cut to the planned length; none, a gap "Missing: shot 2.3 Title" of the planned length with a to-do marker.
+- A clip filed under a shot that has keepers is B-roll, connected above its first keeper.
+- Chapter marker on each scene's first piece. To-do marker on a keeper under 85% of its line (`TrimMark.score`).
+- Each piece's note is "FilmColab shot <id>", for Import from Final Cut (#154).
+- Single clips until angles are grouped (#612).
+

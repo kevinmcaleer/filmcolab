@@ -289,7 +289,7 @@ See the open epics on the [project board](https://github.com/users/kevinmcaleer/
 - [ ] #610 Favourite and Rejected ranges to Final Cut, totals against the plan (written; check in Final Cut)
 - [ ] #611 Find angles of the same moment
 - [ ] #612 Tag angles and build the multicam clip
-- [ ] #613 Rough cut project in script order
+- [ ] #613 Rough cut project in script order (written, single clips until multicam #612; check in Final Cut)
 - [ ] #614 Check a timeline already started
 - [ ] #615 Footage coverage on the Edit page
 - [ ] #616 Silent B-roll by filming time

@@ -28,13 +28,17 @@ public struct TrimMark: Equatable, Sendable, Identifiable {
     public let shotID: Int?
     public let lineIndex: Int?
     public let line: String?
+    /// How much of the line a keeper says (0 to 1), where known
+    public let score: Double?
 
-    public init(kind: TrimKind, span: TimeSpan, shotID: Int? = nil, lineIndex: Int? = nil, line: String? = nil) {
+    public init(kind: TrimKind, span: TimeSpan, shotID: Int? = nil, lineIndex: Int? = nil, line: String? = nil,
+                score: Double? = nil) {
         self.kind = kind
         self.span = span
         self.shotID = shotID
         self.lineIndex = lineIndex
         self.line = line
+        self.score = score
     }
 
     public var id: String { "\(kind.rawValue)-\(span.start)" }
@@ -155,7 +159,8 @@ public struct Trimmer {
                 }
                 marks[candidate.path, default: []].append(
                     TrimMark(kind: kind, span: candidate.span, shotID: candidate.take.shotID,
-                             lineIndex: candidate.take.lineIndex, line: candidate.take.line))
+                             lineIndex: candidate.take.lineIndex, line: candidate.take.line,
+                             score: kind == .keeper ? candidate.score : nil))
             }
         }
 
@@ -245,7 +250,7 @@ public struct Trimmer {
             let end = max(mark.span.end, min(after, mark.span.end + handle), start)
             lastKeeperEnd = end
             marks.append(TrimMark(kind: .keeper, span: TimeSpan(start: start, end: end), shotID: mark.shotID,
-                                  lineIndex: mark.lineIndex, line: mark.line))
+                                  lineIndex: mark.lineIndex, line: mark.line, score: mark.score))
         }
         // Then the rest, each cut back to the room left
         var others = sorted.filter { $0.kind != .keeper }

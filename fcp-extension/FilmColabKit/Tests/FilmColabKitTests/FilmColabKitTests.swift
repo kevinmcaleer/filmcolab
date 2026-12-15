@@ -821,3 +821,146 @@ final class FootageExportTests: XCTestCase {
         XCTAssertNil(old.eventName)
     }
 }
+
+final class RoughCutTests: XCTestCase {
+    private let outline = StoryboardOutline(scenes: [
+        StoryboardScene(id: 1, title: "Hook", shots: [
+            Shot(id: 11, title: "Hello", duration: 6, markdownContent: "Today we build a robot arm.\n\nIt costs ten pounds."),
+            Shot(id: 12, title: "A note", cardType: "note"),
+            Shot(id: 13, title: "Arm waves", duration: 4),
+        ]),
+        StoryboardScene(id: 2, title: "Wiring & pins", shots: [
+            Shot(id: 21, title: "Pins", duration: 5, markdownContent: "The servo has three wires."),
+            Shot(id: 22, title: "Close up", duration: 3),
+        ]),
+    ])
+
+    private func record(_ name: String, duration: Double = 60, sourceStart: Double? = nil, video: Bool = true) -> Transcript {
+        Transcript(clipName: name, path: "/Clips/\(name).mov", duration: duration, words: [], frameRate: 25,
+                   width: video ? 1920 : nil, height: video ? 1080 : nil, silences: [], sourceStart: sourceStart)
+    }
+
+    private func keeper(_ start: Double, _ end: Double, shot: Int, line: Int, score: Double = 1) -> TrimMark {
+        TrimMark(kind: .keeper, span: TimeSpan(start: start, end: end), shotID: shot, lineIndex: line, line: "said",
+                 score: score)
+    }
+
+    func testKeepersFollowTheScriptNotTheShoot() {
+        // The wiring line was filmed first, and the hook's second line before its first
+        let plan = TrimPlan(marks: [
+            "/Clips/A.mov": [keeper(2, 6, shot: 21, line: 0), keeper(20, 24, shot: 11, line: 1),
+                             TrimMark(kind: .repeated, span: TimeSpan(start: 30, end: 34), shotID: 11, lineIndex: 0)],
+            "/Clips/B.mov": [keeper(5, 9, shot: 11, line: 0, score: 0.7)],
+        ])
+        let cut = roughCut(outline: outline, plan: plan, records: [record("A"), record("B")])
+        XCTAssertEqual(cut.pieces.map(\.kind), [.take, .take, .missing, .take, .missing])
+        XCTAssertEqual(cut.pieces.map(\.shotID), [11, 11, 13, 21, 22])
+        XCTAssertEqual(cut.pieces.map(\.path), ["/Clips/B.mov", "/Clips/A.mov", nil, "/Clips/A.mov", nil])
+        XCTAssertEqual(cut.pieces.map(\.label), ["1.1 Hello", "1.1 Hello", "1.2 Arm waves", "2.1 Pins", "2.2 Close up"],
+                       "a note is not a shot")
+        XCTAssertEqual(cut.pieces.map(\.chapter), ["1 Hook", nil, nil, "2 Wiring & pins", nil])
+        XCTAssertEqual(cut.pieces[0].check, "Check this take: 70% of the line was heard")
+        XCTAssertNil(cut.pieces[1].check)
+        XCTAssertEqual(cut.pieces[2].span, TimeSpan(start: 0, end: 4), "a gap as long as the shot is planned")
+        XCTAssertEqual(cut.pieces[2].check, "Missing: shot 1.2 Arm waves")
+        XCTAssertEqual(cut.seconds, 4 + 4 + 4 + 4 + 3, accuracy: 0.001)
+        XCTAssertEqual(cut.missingCount, 2)
+        XCTAssertEqual(cut.checkCount, 1)
+        XCTAssertTrue(cut.hasFootage)
+    }
+
+    func testLinesSaidInOneGoStayOneClip() {
+        let plan = TrimPlan(marks: [
+            "/Clips/A.mov": [keeper(2, 6, shot: 11, line: 0), keeper(6.3, 9, shot: 11, line: 1, score: 0.5)],
+        ])
+        let cut = roughCut(outline: outline, plan: plan, records: [record("A")])
+        XCTAssertEqual(cut.pieces[0].span, TimeSpan(start: 2, end: 9))
+        XCTAssertEqual(cut.pieces[0].check, "Check this take: 50% of the line was heard")
+        XCTAssertEqual(cut.pieces.map(\.kind), [.take, .missing, .missing, .missing])
+
+        // Said the other way round, or with a pause between, they are two clips
+        let apart = TrimPlan(marks: [
+            "/Clips/A.mov": [keeper(2, 6, shot: 11, line: 1), keeper(6.3, 9, shot: 11, line: 0),
+                             keeper(20, 24, shot: 21, line: 0)],
+        ])
+        let second = roughCut(outline: outline, plan: apart, records: [record("A")])
+        XCTAssertEqual(second.pieces.prefix(2).map(\.span), [TimeSpan(start: 6.3, end: 9), TimeSpan(start: 2, end: 6)])
+    }
+
+    func testClipsFiledByHandFillAShotOrRideOverItsWords() {
+        let plan = TrimPlan(marks: ["/Clips/A.mov": [keeper(2, 6, shot: 11, line: 0)]])
+        let assignments = [
+            "/Clips/Wave.mov": ClipAssignment(sceneID: 1, shotID: 13),
+            "/Clips/Desk.mov": ClipAssignment(sceneID: 1, shotID: 11),
+            "/Clips/Scene.mov": ClipAssignment(sceneID: 2),
+            "/Clips/Gone.mov": ClipAssignment(sceneID: 2, shotID: 22),
+        ]
+        let records = [record("A"), record("Wave", duration: 10), record("Desk", duration: 3), record("Scene")]
+        let cut = roughCut(outline: outline, plan: plan, records: records, assignments: assignments)
+        XCTAssertEqual(cut.pieces.map(\.kind), [.take, .filed, .missing, .missing])
+        XCTAssertEqual(cut.pieces[0].overlay, RoughCutOverlay(path: "/Clips/Desk.mov", seconds: 3))
+        XCTAssertEqual(cut.pieces[1].path, "/Clips/Wave.mov")
+        XCTAssertEqual(cut.pieces[1].span, TimeSpan(start: 0, end: 4), "cut to the shot's planned length")
+        XCTAssertNil(cut.pieces[1].check)
+        XCTAssertEqual(cut.pieces[3].shotID, 22, "a clip that was never read fills nothing")
+    }
+
+    func testNothingFoundIsAllGaps() {
+        let cut = roughCut(outline: outline, plan: TrimPlan(marks: [:]), records: [])
+        XCTAssertEqual(cut.pieces.map(\.kind), [.missing, .missing, .missing, .missing])
+        XCTAssertFalse(cut.hasFootage)
+        XCTAssertEqual(cut.seconds, 18, accuracy: 0.001)
+    }
+
+    func testTheRoughCutIsAFinalCutProject() throws {
+        let plan = TrimPlan(marks: [
+            "/Clips/A B.mov": [keeper(4, 10, shot: 11, line: 0, score: 0.6)],
+            "/Clips/Sound.mov": [keeper(1, 3, shot: 21, line: 0)],
+        ])
+        let records = [record("A B", sourceStart: 100), record("Desk", duration: 3), record("Sound", video: false)]
+        let assignments = ["/Clips/Desk.mov": ClipAssignment(sceneID: 1, shotID: 11)]
+        let cut = roughCut(outline: outline, plan: plan, records: records, assignments: assignments)
+        let xml = roughCutFCPXML(name: "Arm \"rough\" cut", eventName: "Shoot & tell", cut: cut, records: records)
+        XCTAssertTrue(xml.contains("<event name=\"Shoot &amp; tell\">"))
+        XCTAssertTrue(xml.contains("<project name=\"Arm &quot;rough&quot; cut\">"))
+        XCTAssertTrue(xml.contains("<format id=\"f1\" frameDuration=\"100/2500s\" width=\"1920\" height=\"1080\"/>"))
+        XCTAssertFalse(xml.contains("id=\"f2\""), "clips the size of the timeline share its format")
+        // 6 + 4 + 2 + 3 seconds
+        XCTAssertTrue(xml.contains("<sequence format=\"f1\" duration=\"37500/2500s\" tcStart=\"0s\""))
+        XCTAssertTrue(xml.contains("<asset id=\"a1\" name=\"A B\" start=\"250000/2500s\" duration=\"150000/2500s\" hasVideo=\"1\""))
+        XCTAssertTrue(xml.contains("src=\"file:///Clips/A%20B.mov\""))
+        XCTAssertTrue(xml.contains("<asset-clip ref=\"a1\" name=\"1.1 Hello\" offset=\"0s\" start=\"260000/2500s\" duration=\"15000/2500s\" format=\"f1\" tcFormat=\"NDF\">"),
+                      "the take, counted from the clip's timecode")
+        XCTAssertTrue(xml.contains("<note>FilmColab shot 11</note>"))
+        XCTAssertTrue(xml.contains("<asset-clip ref=\"a2\" lane=\"1\" name=\"Desk\" offset=\"260000/2500s\" start=\"0s\" duration=\"7500/2500s\" format=\"f1\" tcFormat=\"NDF\"/>"),
+                      "B-roll rides above from the take's first frame")
+        XCTAssertTrue(xml.contains("<chapter-marker start=\"260000/2500s\" duration=\"100/2500s\" value=\"1 Hook\" posterOffset=\"0s\"/>"))
+        XCTAssertTrue(xml.contains("<marker start=\"260000/2500s\" duration=\"100/2500s\" value=\"Check this take: 60% of the line was heard\" completed=\"0\"/>"))
+        XCTAssertTrue(xml.contains("<gap name=\"Missing: shot 1.2 Arm waves\" offset=\"15000/2500s\" start=\"0s\" duration=\"10000/2500s\">"))
+        XCTAssertTrue(xml.contains("<marker start=\"0s\" duration=\"100/2500s\" value=\"Missing: shot 1.2 Arm waves\" completed=\"0\"/>"))
+        XCTAssertTrue(xml.contains("<asset id=\"a3\" name=\"Sound\" start=\"0s\" duration=\"150000/2500s\" hasVideo=\"0\" hasAudio=\"1\" audioSources"))
+        XCTAssertTrue(xml.contains("<asset-clip ref=\"a3\" name=\"2.1 Pins\" offset=\"25000/2500s\" start=\"2500/2500s\" duration=\"5000/2500s\" tcFormat=\"NDF\">"))
+        XCTAssertTrue(xml.contains("value=\"2 Wiring &amp; pins\""))
+        let document = try XMLDocument(xmlString: xml)
+        XCTAssertEqual(try document.nodes(forXPath: "//spine/*").count, 4)
+        // Final Cut wants the note first, then connected clips, then markers
+        let first = try XCTUnwrap(document.nodes(forXPath: "//spine/asset-clip[1]/*") as? [XMLElement])
+        XCTAssertEqual(first.map { $0.name ?? "" }, ["note", "asset-clip", "chapter-marker", "marker"])
+    }
+
+    func testTheTrimmerScoresItsKeepers() {
+        let outline = StoryboardOutline(scenes: [
+            StoryboardScene(id: 1, title: "Hook", shots: [Shot(id: 11, title: "Hello", markdownContent: "Today we build a robot arm from a pico.")]),
+        ])
+        let words = "right today we build a robot arm from a pico".split(separator: " ").enumerated().map { index, word in
+            TranscriptWord(text: String(word), start: Double(index), end: Double(index) + 0.8)
+        }
+        let records = [Transcript(clipName: "A", path: "/Clips/A.mov", duration: 30, words: words, silences: [])]
+        let plan = Trimmer().plan(clips: FootageMatcher().match(records, to: outline), transcripts: records)
+        let kept = plan.marks(of: "/Clips/A.mov").first { $0.kind == .keeper }
+        XCTAssertEqual(kept?.score ?? 0, 1, accuracy: 0.001)
+        let cut = roughCut(outline: outline, plan: plan, records: records)
+        XCTAssertEqual(cut.pieces.map(\.kind), [.take])
+        XCTAssertNil(cut.pieces.first?.check)
+    }
+}

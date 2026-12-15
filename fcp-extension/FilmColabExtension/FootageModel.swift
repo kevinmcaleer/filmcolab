@@ -64,6 +64,24 @@ final class FootageModel: ObservableObject {
         return footageFCPXML(eventName: library.eventName ?? "\(projectTitle) footage", clips: marked)
     }
 
+    /// The keepers in script order (issue #613). Nil until a clip is sorted.
+    var cut: RoughCut? {
+        guard let plan, let outline else { return nil }
+        let wanted = Set(library.paths)
+        let made = roughCut(outline: outline, plan: plan, records: transcripts.filter { wanted.contains($0.path) },
+                            assignments: library.assignments)
+        return made.hasFootage ? made : nil
+    }
+
+    /// The rough cut as a new Final Cut project.
+    func roughCutFCPXML(named projectTitle: String) -> String? {
+        guard let cut else { return nil }
+        let wanted = Set(library.paths)
+        return FilmColabKit.roughCutFCPXML(name: "\(projectTitle) rough cut",
+                                           eventName: library.eventName ?? "\(projectTitle) footage", cut: cut,
+                                           records: transcripts.filter { wanted.contains($0.path) })
+    }
+
     /// The clips read so far, or the script, changed.
     func update(transcripts: [Transcript], outline: StoryboardOutline?) {
         self.transcripts = transcripts

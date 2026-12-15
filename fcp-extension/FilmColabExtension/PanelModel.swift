@@ -253,6 +253,16 @@ final class PanelModel: ObservableObject {
         }
     }
 
+    /// The rough cut (issue #613): a new project, so nothing of the
+    /// editor's own is changed.
+    func dragProvider(forRoughCutOf storyboard: StoryboardSummary) -> NSItemProvider {
+        let data = footage.roughCutFCPXML(named: storyboard.title).map { Data($0.utf8) }
+        return fcpxmlItemProvider(named: "\(storyboard.title) rough cut") {
+            guard let data else { throw FilmColabError.empty }
+            return data
+        }
+    }
+
     // MARK: Pairing a phone (issue #341)
 
     func makePairing(for storyboard: StoryboardSummary) {
