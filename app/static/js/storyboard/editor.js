@@ -247,8 +247,9 @@ function highlightMarkdown(text, marks = []) {
         }
 
         // Comments (//)
+        // A story beat (story_beats.js) is a comment with a mark of its own
         if (trimmed.startsWith('//'))
-            return `<span class="hl-comment">${line}</span>`;
+            return `<span class="hl-comment${/^\/\/\s*beats?\s*:/i.test(trimmed) ? ' hl-beat' : ''}">${line}</span>`;
 
         // Content after a scene heading without a shot marker
         if (needsShotMarker && trimmed.length > 0)
@@ -280,6 +281,8 @@ function updateHighlight() {
     const findings = typeof scriptFindingMarks === 'function' ? scriptFindingMarks(editor.value) : [];
     highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow, ...findings]);
     if (typeof renderTagLegend === 'function') renderTagLegend();
+    // The story cards follow the script once they are open (story_beats.js)
+    if (typeof noteStoryCaret === 'function') noteStoryCaret();
     updateEditorCueLine();
 }
 
