@@ -3,6 +3,9 @@ import Foundation
 import Speech
 import FilmColabKit
 
+/// How long a stretch each loudness reading covers, in seconds
+private let levelWindow = 0.1
+
 /// Transcribes recorded clips on this Mac with Apple's on-device speech
 /// recognition, so nothing is uploaded (issue #391). Transcripts are kept in
 /// the extension's container, so a clip is only transcribed once.
@@ -18,8 +21,11 @@ final class TakesModel: ObservableObject {
     /// folder to ask for with "Choose clips"
     @Published private(set) var needsAccessTo: URL?
 
-    private var queue: [URL] = []
+    /// Clips waiting to be read, for the Footage tab's progress (issue #605)
+    @Published private(set) var queue: [URL] = []
     private var running = false
+    /// Where each clip's timecode starts, as Final Cut said when it was dragged in (issue #610)
+    private var sourceStarts: [String: Double] = [:]
     private let store = TranscriptStore()
 
     static let mediaExtensions: Set<String> = ["mov", "mp4", "m4v", "mxf", "avi", "m4a", "wav", "aif", "aiff", "mp3", "caf"]
@@ -28,11 +34,24 @@ final class TakesModel: ObservableObject {
         transcripts = store.loadAll()
     }
 
-    /// Queues clips not transcribed yet.
-    func add(_ urls: [URL]) {
-        let known = Set(transcripts.map(\.path))
-        let fresh = urls.filter { Self.mediaExtensions.contains($0.pathExtension.lowercased()) }
-            .filter { !known.contains($0.path) && !queue.contains($0) }
+    /// Queues clips not read yet, or changed on disk since they were read.
+    /// A folder stands for the clips inside it.
+    func add(_ urls: [URL], sourceStarts starts: [String: Double] = [:]) {
+        sourceStarts.merge(starts) { _, new in new }
+        // A clip read before Final Cut told us its timecode learns it now
+        for (index, record) in transcripts.enumerated() {
+            if let start = starts[record.path], record.sourceStart != start {
+                transcripts[index] = record.with(sourceStart: start)
+                store.save(transcripts[index])
+            }
+        }
+        let known = Dictionary(transcripts.map { ($0.path, $0) }, uniquingKeysWith: { _, last in last })
+        let fresh = urls.flatMap { Self.clips(in: $0) }.filter { url in
+            guard !queue.contains(url) else { return false }
+            guard let record = known[url.path] else { return true }
+            let stamp = Self.fileStamp(url)
+            return record.isStale(fileSize: stamp.size, fileModified: stamp.modified)
+        }
         guard !fresh.isEmpty else { return }
         if !running { batchDone = 0; batchTotal = 0 }
         queue += fresh
@@ -41,6 +60,31 @@ final class TakesModel: ObservableObject {
         guard !running else { return }
         running = true
         Task { await runQueue() }
+    }
+
+    /// The clips a dropped or chosen item stands for: itself, or for a
+    /// folder every clip inside it.
+    static func clips(in url: URL) -> [URL] {
+        var isFolder: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), isFolder.boolValue else {
+            return mediaExtensions.contains(url.pathExtension.lowercased()) ? [url] : []
+        }
+        guard let walker = FileManager.default.enumerator(at: url, includingPropertiesForKeys: nil,
+                                                          options: [.skipsHiddenFiles, .skipsPackageDescendants]) else {
+            return []
+        }
+        var found: [URL] = []
+        for case let file as URL in walker where mediaExtensions.contains(file.pathExtension.lowercased()) {
+            found.append(file)
+        }
+        return found.sorted { $0.path < $1.path }
+    }
+
+    /// A file's size and when it last changed, to notice a clip that was replaced.
+    nonisolated static func fileStamp(_ url: URL) -> (size: Int?, modified: Double?) {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else { return (nil, nil) }
+        return ((attributes[.size] as? NSNumber)?.intValue,
+                (attributes[.modificationDate] as? Date)?.timeIntervalSince1970)
     }
 
     /// Forgets a clip's transcript.
@@ -60,7 +104,7 @@ final class TakesModel: ObservableObject {
             let url = queue.removeFirst()
             working = url.deletingPathExtension().lastPathComponent
             do {
-                let transcript = try await Self.transcribe(url)
+                let transcript = try await Self.transcribe(url).with(sourceStart: sourceStarts[url.path])
                 transcripts.removeAll { $0.path == transcript.path }
                 transcripts.append(transcript)
                 store.save(transcript)
@@ -120,7 +164,19 @@ final class TakesModel: ObservableObject {
             width = Int(abs(size.width))
             height = Int(abs(size.height))
         }
-        guard try await !asset.loadTracks(withMediaType: .audio).isEmpty else { throw TakesError.noAudio }
+        let stamp = fileStamp(url)
+        let recordedAt = await recordingTime(of: asset, at: url)
+        let madeBy = await cameraOf(asset, fileName: url.lastPathComponent)
+        func record(_ words: [TranscriptWord], quiet: [TimeSpan]) -> Transcript {
+            Transcript(clipName: url.deletingPathExtension().lastPathComponent, path: url.path,
+                       duration: duration, words: words, frameRate: frameRate, width: width, height: height,
+                       recordedAt: recordedAt, camera: madeBy, silences: quiet,
+                       fileSize: stamp.size, fileModified: stamp.modified)
+        }
+        // A clip with no sound is still footage: B-roll, filed by hand (issue #605)
+        guard try await !asset.loadTracks(withMediaType: .audio).isEmpty else {
+            return record([], quiet: silences(levels: [], window: levelWindow, words: [], duration: duration))
+        }
 
         // Speech recognition reads audio files: take the sound out first
         let audio = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
@@ -141,12 +197,99 @@ final class TakesModel: ObservableObject {
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = false
         request.taskHint = .dictation
-        let result = try await recognize(request, with: recognizer)
-        let words = result.bestTranscription.segments.map {
-            TranscriptWord(text: $0.substring, start: $0.timestamp, end: $0.timestamp + $0.duration)
+        var words: [TranscriptWord] = []
+        do {
+            let result = try await recognize(request, with: recognizer)
+            words = result.bestTranscription.segments.map {
+                TranscriptWord(text: $0.substring, start: $0.timestamp, end: $0.timestamp + $0.duration)
+            }
+        } catch let error where isNoSpeech(error) {
+            // Sound but nobody talking: kept, with no words
         }
-        return Transcript(clipName: url.deletingPathExtension().lastPathComponent, path: url.path,
-                          duration: duration, words: words, frameRate: frameRate, width: width, height: height)
+        let levels = (try? await loudness(ofAudioAt: audio)) ?? []
+        return record(words, quiet: silences(levels: levels, window: levelWindow, words: words, duration: duration))
+    }
+
+    /// The recogniser found nothing said, which is an answer, not a failure.
+    private nonisolated static func isNoSpeech(_ error: Error) -> Bool {
+        let error = error as NSError
+        return error.domain == "kAFAssistantErrorDomain" && [203, 1110].contains(error.code)
+    }
+
+    /// When the clip was recorded: what the camera wrote, else the file's date.
+    private nonisolated static func recordingTime(of asset: AVURLAsset, at url: URL) async -> Double? {
+        if let item = try? await asset.load(.creationDate), let date = try? await item.load(.dateValue) {
+            return date.timeIntervalSince1970
+        }
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        return (attributes?[.creationDate] as? Date)?.timeIntervalSince1970
+    }
+
+    /// The camera named in the file, else a guess from the file's name.
+    private nonisolated static func cameraOf(_ asset: AVURLAsset, fileName: String) async -> String? {
+        let items = (try? await asset.load(.commonMetadata)) ?? []
+        var make: String?
+        var model: String?
+        if let item = AVMetadataItem.metadataItems(from: items, filteredByIdentifier: .commonIdentifierMake).first {
+            make = try? await item.load(.stringValue)
+        }
+        if let item = AVMetadataItem.metadataItems(from: items, filteredByIdentifier: .commonIdentifierModel).first {
+            model = try? await item.load(.stringValue)
+        }
+        return cameraName(make: make, model: model, fileName: fileName)
+    }
+
+    /// The loudness (RMS, 0 to 1) of each tenth of a second of a sound file,
+    /// read at a low sample rate: enough to tell quiet from talking.
+    private nonisolated static func loudness(ofAudioAt url: URL) async throws -> [Float] {
+        let asset = AVURLAsset(url: url)
+        guard let track = try await asset.loadTracks(withMediaType: .audio).first else { return [] }
+        let rate = 8000.0
+        let settings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVSampleRateKey: rate,
+            AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsFloatKey: false,
+            AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsNonInterleaved: false,
+        ]
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: settings)
+        output.alwaysCopiesSampleData = false
+        guard reader.canAdd(output) else { return [] }
+        reader.add(output)
+        guard reader.startReading() else { return [] }
+        let perWindow = Int(rate * levelWindow)
+        var levels: [Float] = []
+        var sum = 0.0
+        var count = 0
+        while let buffer = output.copyNextSampleBuffer() {
+            guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
+            let length = CMBlockBufferGetDataLength(block)
+            guard length > 0 else { continue }
+            var bytes = [UInt8](repeating: 0, count: length)
+            guard CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: &bytes) == kCMBlockBufferNoErr else {
+                continue
+            }
+            var offset = 0
+            while offset + 1 < length {
+                let sample = Int16(bitPattern: UInt16(bytes[offset]) | (UInt16(bytes[offset + 1]) << 8))
+                let value = Double(sample) / 32768
+                sum += value * value
+                count += 1
+                if count == perWindow {
+                    levels.append(Float((sum / Double(count)).squareRoot()))
+                    sum = 0
+                    count = 0
+                }
+                offset += 2
+            }
+        }
+        if count > perWindow / 2 {
+            levels.append(Float((sum / Double(count)).squareRoot()))
+        }
+        return levels
     }
 
     private nonisolated static func recognize(_ request: SFSpeechURLRecognitionRequest,
@@ -215,17 +358,20 @@ struct TranscriptStore {
     }
 }
 
-/// The clips in an FCPXML dragged from Final Cut's browser: their media files.
-func mediaURLs(inFCPXML data: Data) -> [URL] {
-    guard let text = String(data: data, encoding: .utf8) else { return [] }
-    let pattern = #"src="(file://[^"]+)""#
-    guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
-    let range = NSRange(text.startIndex..., in: text)
-    var seen = Set<URL>()
-    return regex.matches(in: text, range: range).compactMap { match -> URL? in
-        guard let found = Range(match.range(at: 1), in: text) else { return nil }
-        let raw = String(text[found]).replacingOccurrences(of: "&amp;", with: "&")
-        guard let url = URL(string: raw), seen.insert(url).inserted else { return nil }
-        return url
+/// The clips in an FCPXML dragged from Final Cut's browser: their media
+/// files, where each one's timecode starts, and the event's name when given.
+func droppedEvent(inFCPXML data: Data) -> DroppedEvent {
+    droppedEvent(fromFCPXML: String(data: data, encoding: .utf8) ?? "")
+}
+
+extension DroppedEvent {
+    var urls: [URL] { clips.map(\.url) }
+
+    var sourceStarts: [String: Double] {
+        var starts: [String: Double] = [:]
+        for clip in clips {
+            if let start = clip.sourceStart { starts[clip.url.path] = start }
+        }
+        return starts
     }
 }

@@ -3999,3 +3999,39 @@ Helper cards for telling a better story, after Kev pointed at card decks of stor
 - The outline draws beats with a few lines of its own (`outlineBeats`), so the chips show without the panel code.
 - The chosen shape is kept in localStorage (`filmcolab.storyShape.<id>`), like the outline's state. It is a way of looking at the script, not part of it. Moving it to the project is the change to make if people want it to follow them between devices.
 - Not built: beats on the time rail, checks that read the prose (for example whether the opening asks a question), and drafting an answer with your own AI key (#174).
+
+## Footage tab: sort an event against the script (issues #605, #606, #607, epic #618)
+
+Kev's ask: clips dropped into a Final Cut event need identifying against the story. Proposal: https://claude.ai/artifact/2GznCPTV6UjKVaf8YSxj8b
+
+- Everything runs in the Final Cut panel on the Mac (`fcp-extension/`). No server change, no upload, no AI key.
+- One record per clip, made once: the Takes tab's `Transcript` gained `recordedAt`, `camera`, `silences`, `fileSize` and `fileModified`, all optional so old records still load. A record with no `silences` is from before and is read again; a different size or change time means the file was replaced (`isStale`).
+- Silences come from the loudness of each tenth of a second of the clip's sound (8 kHz mono, read from the audio already exported for speech recognition) and the words' times. Quiet is judged against the clip's own loud parts, so a quiet recording is not all silence.
+- `TakeMatcher` first counts how many of a stretch's words are in the line at all, which skips most of a clip, so 100 clips against a 150 line script stays quick. Its results are unchanged.
+- `FootageMatcher` (60% of a line, lines of three words or more) and `sortFootage` are pure functions in FilmColabKit with tests. A clip is listed under each scene it has takes of. A shot counts as not found when none of its lines is in any clip and no clip is filed under it; shots with no lines to say (B-roll) are not counted until #616.
+- Clips belong to a project by being dropped on its Footage tab (`FootageLibrary`, `Footage/<storyboard id>.json`), because transcripts are shared by every project on the Mac.
+- Filing by hand is a menu on the row, not a drag: rows are also where later drags into Final Cut start (#610).
+- Not in this part: writing keywords back to Final Cut (#608), trim marks (#609, #610), angles (#611), filming time for B-roll (#616).
+
+## Trim marks and sending them to Final Cut (issues #609, #610, #608, epic #618)
+
+- `Trimmer.plan` (FilmColabKit `Trim.swift`) is a pure function of the matched clips, their records and any keepers chosen by hand. It returns each clip's marks in time order, never overlapping: keeper, false start, repeat, silence, off script.
+- "Last complete take wins" is judged across the whole event, clips in the order filmed (recording time, else name), because a retake is often a new clip.
+- The take matcher finds a line restarted mid-sentence as one long take, sometimes cut off at its window. `splitRestart` looks for the line's first two words coming round again and keeps the later run when it says as much of the line as the whole stretch; the earlier part becomes a false start. A line that repeats its own opening ("the servo and the servo horn") is not split.
+- Off-script talk is shown but never rejected: an ad-lib may be the best thing in the clip.
+- A keeper chosen by hand is stored as the clip's path and the take's start (`KeeperChoice` under `lineKey`), in the project's footage library on the Mac.
+- `footageFCPXML` sends ratings, a keyword per scene and the Scene field in one event. Final Cut's own Hide Rejected then leaves the keepers. The event carries the name of the event the clips were dragged from, so Final Cut puts the marks in that event.
+- Final Cut counts a rating's start in the clip's own timecode, so the record keeps `sourceStart`, read from the asset's `start` in the FCPXML Final Cut hands over when clips are dragged from its browser. The Takes tab's trimmed drag now uses it too.
+- Still to be checked in Final Cut on a Mac: that importing the event updates the clips already there rather than adding copies. If it adds copies, the fallback is a separate "sorted" event (#608).
+
+## Rough cut from the keepers (issue #613, epic #618)
+
+- **Rough cut** in the Footage tab's header is a drag, like Marks: a new Final Cut project named "<project> rough cut". The editor's own projects are never touched.
+- Kit: `RoughCut.swift`. `roughCut(outline:plan:records:assignments:)` gives `RoughCutPiece`s in script order (take, filed, missing); `roughCutFCPXML` writes the project.
+- Keepers follow the script's lines, not the order filmed. Lines said in one go in one clip stay one clip.
+- No keeper for a shot: clips filed under it by hand, cut to the planned length; none, a gap "Missing: shot 2.3 Title" of the planned length with a to-do marker.
+- A clip filed under a shot that has keepers is B-roll, connected above its first keeper.
+- Chapter marker on each scene's first piece. To-do marker on a keeper under 85% of its line (`TrimMark.score`).
+- Each piece's note is "FilmColab shot <id>", for Import from Final Cut (#154).
+- Single clips until angles are grouped (#612).
+

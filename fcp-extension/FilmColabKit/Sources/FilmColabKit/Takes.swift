@@ -13,7 +13,22 @@ public struct TranscriptWord: Codable, Equatable, Sendable {
     }
 }
 
-/// A recorded clip's words, transcribed on the Mac (issue #391).
+/// A stretch of a clip, in seconds from its start.
+public struct TimeSpan: Codable, Equatable, Sendable {
+    public let start: Double
+    public let end: Double
+
+    public init(start: Double, end: Double) {
+        self.start = start
+        self.end = end
+    }
+
+    public var length: Double { max(0, end - start) }
+}
+
+/// What the panel knows about a recorded clip, read once on the Mac: its
+/// words (issue #391) and, for the Footage tab (issue #605), when and on
+/// what it was recorded and where nothing is said.
 public struct Transcript: Codable, Equatable, Sendable {
     public let clipName: String
     public let path: String
@@ -23,9 +38,25 @@ public struct Transcript: Codable, Equatable, Sendable {
     public let frameRate: Double?
     public let width: Int?
     public let height: Int?
+    /// When the clip was recorded, in seconds since 1970
+    public let recordedAt: Double?
+    /// The camera that made the file, such as "iPhone 16 Pro"
+    public let camera: String?
+    /// Stretches with no speech and low sound. Nil in a record made before
+    /// the Footage tab, which is then read again.
+    public let silences: [TimeSpan]?
+    /// The file's size and change time when it was read, to notice a new file
+    public let fileSize: Int?
+    public let fileModified: Double?
+    /// Where the clip's own timecode starts, in seconds, as Final Cut gave it
+    /// when the clip was dragged from its browser. Ranges sent back to Final
+    /// Cut are counted from here (issue #610).
+    public let sourceStart: Double?
 
     public init(clipName: String, path: String, duration: Double, words: [TranscriptWord],
-                frameRate: Double? = nil, width: Int? = nil, height: Int? = nil) {
+                frameRate: Double? = nil, width: Int? = nil, height: Int? = nil,
+                recordedAt: Double? = nil, camera: String? = nil, silences: [TimeSpan]? = nil,
+                fileSize: Int? = nil, fileModified: Double? = nil, sourceStart: Double? = nil) {
         self.clipName = clipName
         self.path = path
         self.duration = duration
@@ -33,6 +64,28 @@ public struct Transcript: Codable, Equatable, Sendable {
         self.frameRate = frameRate
         self.width = width
         self.height = height
+        self.recordedAt = recordedAt
+        self.camera = camera
+        self.silences = silences
+        self.fileSize = fileSize
+        self.fileModified = fileModified
+        self.sourceStart = sourceStart
+    }
+
+    /// The same record, knowing where the clip's timecode starts.
+    public func with(sourceStart: Double?) -> Transcript {
+        Transcript(clipName: clipName, path: path, duration: duration, words: words, frameRate: frameRate,
+                   width: width, height: height, recordedAt: recordedAt, camera: camera, silences: silences,
+                   fileSize: fileSize, fileModified: fileModified, sourceStart: sourceStart)
+    }
+
+    /// The file on disk is not the one this record was read from, or the
+    /// record is from before silences were kept: read the clip again.
+    public func isStale(fileSize: Int?, fileModified: Double?) -> Bool {
+        if silences == nil { return true }
+        if let fileSize, let known = self.fileSize, fileSize != known { return true }
+        if let fileModified, let known = self.fileModified, abs(fileModified - known) > 1 { return true }
+        return false
     }
 }
 
@@ -60,11 +113,38 @@ public func spokenLines(_ markdown: String?) -> [String] {
         }
 }
 
+/// Everything that is not part of a word, built once.
+private let wordSeparators = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "'")).inverted
+
 /// Lowercase words without punctuation, for matching speech to the script.
 public func matchTokens(_ text: String) -> [String] {
+    // Plain English text, which is nearly all of it, is split byte by byte:
+    // a whole event is hundreds of thousands of words (issue #606)
+    var tokens: [String] = []
+    var current: [UInt8] = []
+    func close() {
+        while current.first == 39 { current.removeFirst() }
+        while current.last == 39 { current.removeLast() }
+        if !current.isEmpty { tokens.append(String(decoding: current, as: UTF8.self)) }
+        current.removeAll(keepingCapacity: true)
+    }
+    for byte in text.utf8 {
+        switch byte {
+        case 65...90: current.append(byte + 32)
+        case 97...122, 48...57, 39: current.append(byte)
+        case 128...: return anyTokens(text)
+        default: close()
+        }
+    }
+    close()
+    return tokens
+}
+
+/// The same for text with accents, curly apostrophes or other alphabets.
+private func anyTokens(_ text: String) -> [String] {
     text.lowercased()
         .replacingOccurrences(of: "’", with: "'")
-        .components(separatedBy: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "'")).inverted)
+        .components(separatedBy: wordSeparators)
         .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "'")) }
         .filter { !$0.isEmpty }
 }
@@ -99,21 +179,51 @@ public struct TakeMatcher {
         }
     }
 
+    /// A transcript's words as the matcher compares them.
+    static func heard(_ transcript: Transcript) -> [String] {
+        transcript.words.map { matchTokens($0.text).joined(separator: " ") }
+    }
+
     func takes(of wanted: [String], in transcript: Transcript) -> [TakeMatch] {
-        let heard = transcript.words.map { matchTokens($0.text).joined(separator: " ") }
+        takes(of: wanted, heard: Self.heard(transcript), in: transcript)
+    }
+
+    /// `heard` is `Self.heard(transcript)`, passed in so a whole script can be
+    /// matched against a clip without splitting its words again (issue #606).
+    /// Words can be anything that compares: the Footage tab numbers them
+    /// first, which is much quicker over a whole event.
+    func takes<Word: Hashable>(of wanted: [Word], heard: [Word], in transcript: Transcript) -> [TakeMatch] {
+        guard !wanted.isEmpty, heard.count == transcript.words.count else { return [] }
         let window = max(wanted.count, Int((Double(wanted.count) * slack).rounded(.up)))
         let wantedSet = Set(wanted)
+        // A stretch can only reach the threshold if enough of its words are
+        // in the line at all: counting them first skips most of the clip
+        let need = max(1, Int((threshold * Double(wanted.count)).rounded(.up)))
+        var inLine = [0]
+        inLine.reserveCapacity(heard.count + 1)
+        for word in heard {
+            inLine.append(inLine[inLine.count - 1] + (wantedSet.contains(word) ? 1 : 0))
+        }
         var matches: [TakeMatch] = []
         var index = 0
         while index < heard.count {
             // A take starts on a word of the line
             guard wantedSet.contains(heard[index]) else { index += 1; continue }
             let stop = min(heard.count, index + window)
-            let (length, first, last) = Self.commonRun(wanted, Array(heard[index..<stop]))
+            guard inLine[stop] - inLine[index] >= need else { index += 1; continue }
+            var anchor = index
+            var (length, first, last) = Self.commonRun(wanted, Array(heard[anchor..<stop]))
+            // The stretch began on a word the line shares with what was said
+            // just before ("the", "a"): measure again from the take's own
+            // first word, so its end is not cut short (issue #606)
+            while let lead = first, lead > 0 {
+                anchor += lead
+                (length, first, last) = Self.commonRun(wanted, Array(heard[anchor..<min(heard.count, anchor + window)]))
+            }
             let score = Double(length) / Double(wanted.count)
             if score >= threshold, let first, let last {
-                let start = transcript.words[index + first].start
-                let end = transcript.words[index + last].end
+                let start = transcript.words[anchor + first].start
+                let end = transcript.words[anchor + last].end
                 // Keep the better of two overlapping takes
                 if let previous = matches.last, start < previous.end {
                     if score > previous.score {
@@ -124,7 +234,7 @@ public struct TakeMatcher {
                     matches.append(TakeMatch(clipName: transcript.clipName, path: transcript.path,
                                              start: start, end: end, score: score))
                 }
-                index += max(1, last)
+                index = anchor + max(1, last)
             } else {
                 index += 1
             }
@@ -134,7 +244,7 @@ public struct TakeMatcher {
 
     /// The longest common subsequence's length, and the first and last
     /// positions in `heard` that it uses.
-    static func commonRun(_ wanted: [String], _ heard: [String]) -> (Int, Int?, Int?) {
+    static func commonRun<Word: Equatable>(_ wanted: [Word], _ heard: [Word]) -> (Int, Int?, Int?) {
         let rows = wanted.count, cols = heard.count
         guard rows > 0, cols > 0 else { return (0, nil, nil) }
         var table = Array(repeating: Array(repeating: 0, count: cols + 1), count: rows + 1)
@@ -166,7 +276,7 @@ public struct TakeMatcher {
 /// FCPXML that drops one take, a range of a clip on disk, onto the timeline
 /// as an asset clip (issue #391). Times are rounded to the clip's frames.
 public func takeFCPXML(_ take: TakeMatch, clipDuration: Double, frameRate: Double, width: Int, height: Int,
-                       padding: Double = 0.25) -> String {
+                       padding: Double = 0.25, sourceStart: Double = 0) -> String {
     let fps = frameRate > 0 ? frameRate : 25
     let (frameNumerator, timescale) = frameDuration(for: fps)
     func time(_ seconds: Double) -> String {
@@ -183,11 +293,11 @@ public func takeFCPXML(_ take: TakeMatch, clipDuration: Double, frameRate: Doubl
     <fcpxml version="1.11">
         <resources>
             <format id="r1" frameDuration="\(frameNumerator)/\(timescale)s" width="\(width)" height="\(height)"/>
-            <asset id="r2" name="\(name)" start="0s" duration="\(time(clipDuration))" hasVideo="1" hasAudio="1" format="r1" audioSources="1" audioChannels="2">
+            <asset id="r2" name="\(name)" start="\(time(sourceStart))" duration="\(time(clipDuration))" hasVideo="1" hasAudio="1" format="r1" audioSources="1" audioChannels="2">
                 <media-rep kind="original-media" src="\(xmlEscape(url))"/>
             </asset>
         </resources>
-        <asset-clip ref="r2" name="\(name)" offset="0s" start="\(time(start))" duration="\(time(end - start))" format="r1" tcFormat="NDF"/>
+        <asset-clip ref="r2" name="\(name)" offset="0s" start="\(time(sourceStart + start))" duration="\(time(end - start))" format="r1" tcFormat="NDF"/>
     </fcpxml>
     """
 }

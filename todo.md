@@ -279,3 +279,18 @@ See the open epics on the [project board](https://github.com/users/kevinmcaleer/
 - [x] #588 Server orders script edits from several devices
 - [x] #589 Editor sends and applies script edits as they are typed
 - [x] #590 Save the merged script and catch up after reconnecting
+
+## Epic #618: Sort, trim and assemble footage from the script
+- [x] #605 Read a whole Final Cut event in the background, remembered per clip
+- [x] #606 Match every clip to the whole script
+- [x] #607 Footage tab: clips by scene, Unsorted, file by hand
+- [ ] #608 Write scenes back to Final Cut as keywords (written; check in Final Cut that clips are updated, not copied)
+- [x] #609 Keepers, false starts, repeats and silence
+- [ ] #610 Favourite and Rejected ranges to Final Cut, totals against the plan (written; check in Final Cut)
+- [ ] #611 Find angles of the same moment
+- [ ] #612 Tag angles and build the multicam clip
+- [ ] #613 Rough cut project in script order (written, single clips until multicam #612; check in Final Cut)
+- [ ] #614 Check a timeline already started
+- [ ] #615 Footage coverage on the Edit page
+- [ ] #616 Silent B-roll by filming time
+- [ ] #617 Spoken slate
