@@ -235,3 +235,60 @@ describe('exporting the script', () => {
         assert.equal(text, '// unsaved comment\n### A\n');
     });
 });
+
+// Issue 592: what moves with a card when it is dragged
+describe('moving cards in the script', () => {
+    let window;
+    beforeEach(async () => {
+        ({ window } = await loadStoryboardPage());
+    });
+    const move = (text, how) => {
+        const script = window.splitScriptGroups(text);
+        how(script);
+        return window.joinScriptGroups(script);
+    };
+
+    test('a shot moves with its name, words and notes', () => {
+        const text = '### A\n\n! WIDE\n\n## One\n\nFirst.\n// Note: lens cap\n\n! CLOSE\n\nSecond.\n';
+        assert.equal(move(text, s => window.moveScriptShot(s, 0, 0, 0, 1)),
+            '### A\n\n! CLOSE\n\nSecond.\n\n! WIDE\n\n## One\n\nFirst.\n// Note: lens cap\n');
+    });
+
+    test('a shot moves to another section', () => {
+        const text = '### A\n\n! WIDE\n\nOne.\n\n! CLOSE\n\nTwo.\n\n### B\n\n! DRONE\n\nUp.\n';
+        assert.equal(move(text, s => window.moveScriptShot(s, 0, 1, 1, 0)),
+            '### A\n\n! WIDE\n\nOne.\n\n### B\n\n! CLOSE\n\nTwo.\n\n! DRONE\n\nUp.\n');
+        assert.equal(move(text, s => window.moveScriptShot(s, 1, 0, 0, 0)),
+            '### A\n\n! DRONE\n\nUp.\n\n! WIDE\n\nOne.\n\n! CLOSE\n\nTwo.\n\n### B\n\n');
+    });
+
+    test('a comment right on top of a heading goes with it; one about the next card stays', () => {
+        const text = '### A\n\n! WIDE\n\nOne.\n// about the close up\n! CLOSE\n\nTwo.\n// about B\n### B\n\n! DRONE\n\nUp.\n';
+        assert.equal(move(text, s => window.moveScriptShot(s, 0, 1, 0, 0)),
+            '### A\n\n// about the close up\n! CLOSE\n\nTwo.\n\n! WIDE\n\nOne.\n\n// about B\n### B\n\n! DRONE\n\nUp.\n');
+    });
+
+    test('a comment after a blank line stays with the card above it', () => {
+        const text = '### A\n\n! WIDE\n\nOne.\n\n// still about the wide\n\n! CLOSE\n\nTwo.\n';
+        assert.equal(move(text, s => window.moveScriptShot(s, 0, 0, 0, 1)),
+            '### A\n\n! CLOSE\n\nTwo.\n\n! WIDE\n\nOne.\n\n// still about the wide\n');
+    });
+
+    test('a --- stays where it was', () => {
+        const text = '### A\n\nIntro.\n\n---\n\n### B\n\n! DRONE\n\nUp.\n\n### C\n\n! WIDE\n\nEnd.\n';
+        const moved = move(text, s => window.moveScriptScene(s, 0, 2));
+        assert.equal(moved, '---\n\n### B\n\n! DRONE\n\nUp.\n\n### C\n\n! WIDE\n\nEnd.\n\n### A\n\nIntro.\n');
+    });
+
+    test('a section moves with all its shots', () => {
+        const text = '// Title: X\n\n### A\n\n! WIDE\n\nOne.\n\n### B\n\n! DRONE\n\nUp.\n\n! CLOSE\n\nDown.\n';
+        assert.equal(move(text, s => window.moveScriptScene(s, 1, 0)),
+            '// Title: X\n\n### B\n\n! DRONE\n\nUp.\n\n! CLOSE\n\nDown.\n\n### A\n\n! WIDE\n\nOne.\n\n');
+    });
+
+    test('shots written before any section stay first', () => {
+        const text = '! WIDE\n\nCold open.\n\n### A\n\nHi.\n\n### B\n\nBye.\n';
+        assert.equal(move(text, s => window.moveScriptScene(s, 2, 0)),
+            '! WIDE\n\nCold open.\n\n### B\n\nBye.\n\n### A\n\nHi.\n\n');
+    });
+});

@@ -100,12 +100,13 @@ describe('renderPresence', () => {
         renderPresence(el, [mac, phone, ana], 'mac');
         assert.equal(el.hidden, false);
         const circles = [...el.querySelectorAll('.presence-button .presence-circle')];
-        assert.deepEqual(circles.map(c => c.textContent.trim()), ['KM', 'KM', 'AL']);
+        assert.deepEqual(circles.map(c => c.dataset.text), ['KM', 'KM', 'AL']);
+        assert.equal(el.querySelector('.presence-button').textContent, '3 here');
         assert.match(circles[0].className, /is-colour-1/);
         assert.ok(circles[1].querySelector('.bi-phone'));
         assert.match(circles[2].className, /is-viewer/);
         assert.equal(el.querySelector('.presence-count').textContent, '3 here');
-        assert.equal(el.querySelector('.presence-others').textContent, '+2');
+        assert.equal(el.querySelector('.presence-others').dataset.text, '+2');
         assert.match(el.querySelector('.presence-button').getAttribute('aria-label'), /^3 here: you on this Mac editing/);
         const rows = [...el.querySelectorAll('.presence-person')].map(r => r.textContent);
         assert.deepEqual(rows, [
