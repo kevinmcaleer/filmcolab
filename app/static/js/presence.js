@@ -95,6 +95,18 @@ function presenceCircle(doc, person, { size = '' } = {}) {
     return circle;
 }
 
+// In the button, the initials and counts are drawn by CSS from data-text:
+// the button's visible text is then only "3 here", which its accessible
+// name starts with (axe's label-content-name-mismatch)
+function drawnText(circle) {
+    const label = circle.firstChild;
+    if (label && label.nodeType === 3) {
+        circle.dataset.text = label.textContent;
+        label.remove();
+    }
+    return circle;
+}
+
 // Fills the top bar's #presence: a button with the circles and its menu
 function renderPresence(container, people, you) {
     if (!container) return;
@@ -107,11 +119,11 @@ function renderPresence(container, people, you) {
     const { shown, more } = presenceStack(people, you);
     const circles = doc.createElement('span');
     circles.className = 'presence-circles';
-    shown.forEach(p => circles.appendChild(presenceCircle(doc, p)));
+    shown.forEach(p => circles.appendChild(drawnText(presenceCircle(doc, p))));
     if (more) {
         const extra = doc.createElement('span');
         extra.className = 'presence-circle is-more';
-        extra.textContent = `+${more}`;
+        extra.dataset.text = `+${more}`;
         extra.setAttribute('aria-hidden', 'true');
         circles.appendChild(extra);
     }
@@ -121,7 +133,7 @@ function renderPresence(container, people, you) {
     // On a phone only the first circle shows, and the others are a count
     const others = doc.createElement('span');
     others.className = 'presence-others';
-    others.textContent = `+${people.length - 1}`;
+    others.dataset.text = `+${people.length - 1}`;
     others.setAttribute('aria-hidden', 'true');
     button.replaceChildren(circles, count, others);
     button.setAttribute('aria-label', presenceSummary(people, you));

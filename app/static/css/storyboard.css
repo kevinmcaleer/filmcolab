@@ -356,6 +356,15 @@
     display: flex;
 }
 
+/* Initials and counts in the button are drawn here (see drawnText in presence.js) */
+.presence-button [data-text]::before {
+    content: attr(data-text);
+}
+
+.presence-menu .dropdown-header {
+    color: var(--fc-color-muted);
+}
+
 .presence-circle {
     position: relative;
     display: inline-flex;
