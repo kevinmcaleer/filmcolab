@@ -231,8 +231,7 @@ function tagMarks(text) {
         const read = readTagLine(line);
         if (read) {
             for (const piece of read.names) marks.push({ from: offset + piece.from, to: offset + piece.to, tag: read.kind, name: piece.name });
-        } else if (trimmed && !trimmed.startsWith('//') && !trimmed.startsWith('#') && !trimmed.startsWith('@')
-            && !(trimmed.startsWith('!') && trimmed.length > 1)) {
+        } else if (taggableLine(trimmed)) {
             for (const match of line.matchAll(finder)) {
                 const known = kinds.get(tagKey(match[0]));
                 if (known) marks.push({ from: offset + match.index, to: offset + match.index + match[0].length, tag: known.kind, name: known.name });
@@ -241,6 +240,16 @@ function tagMarks(text) {
         offset += raw.length + 1;
     }
     return marks;
+}
+
+// A line whose words can be props, parts or sets: action, dialogue and
+// parentheticals. Headings, shot lines, shot titles, character cues,
+// transitions, separators and comments name the script's own structure (#581)
+function taggableLine(line) {
+    const trimmed = String(line || '').trim();
+    if (!trimmed || trimmed === '---') return false;
+    if (trimmed.startsWith('!') && trimmed.length > 1) return false;
+    return !['//', '#', '@', '>>'].some(start => trimmed.startsWith(start));
 }
 
 // The tinted name at a place in the text, or null
@@ -351,7 +360,7 @@ function tagKindsInUse(text, style) {
 if (typeof module !== 'undefined') {
     module.exports = {
         TAG_KINDS, TAG_STYLE_KINDS, readTagLine, scriptTags, tagMarks, tagAt, wordAt, tagNameFrom,
-        addTag, removeTag, shotsTagging, tagKindsInUse,
+        addTag, removeTag, shotsTagging, tagKindsInUse, taggableLine,
         setTagCategories, tagCategoriesNow, tagOwnKind, tagKindInfo, tagClass, tagKindHidden, tagStoredKey,
         tagKey, scriptLines,
     };

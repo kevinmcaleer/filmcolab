@@ -2,7 +2,7 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const {
     TAG_KINDS, TAG_STYLE_KINDS, readTagLine, scriptTags, tagMarks, tagAt, wordAt, tagNameFrom,
-    addTag, removeTag, shotsTagging, tagKindsInUse,
+    addTag, removeTag, shotsTagging, tagKindsInUse, taggableLine,
 } = require('../../app/static/js/script_tags.js');
 const { loadStoryboardPage, STORYBOARD_ID } = require('./storyboard_page');
 
@@ -45,6 +45,17 @@ describe('tag lines (issue 361)', () => {
     test('lists a script\'s tags with their shots', () => {
         assert.deepEqual(scriptTags(SCRIPT), [{ name: 'SG90 servo', kind: 'part', shot: '1.1', line: 3 }]);
         assert.deepEqual(shotsTagging(`${SCRIPT}// part: sg90 servo\n`, 'SG90 Servo'), ['1.1', '2.1']);
+    });
+});
+
+describe('lines that can hold tags (#581)', () => {
+    test('action, dialogue and parentheticals can; structure lines cannot', () => {
+        for (const line of ['Kev picks up the drill.', 'The servo clicks.', '(holds the crowbar)']) {
+            assert.equal(taggableLine(line), true, line);
+        }
+        for (const line of ['! MCU', '### Hook', '## Cold open', '@KEV', '>> CUT TO:', '---', '// Prop: drill', '', '  ']) {
+            assert.equal(taggableLine(line), false, line);
+        }
     });
 });
 
@@ -204,6 +215,22 @@ describe('tagging on the project page (issue 361)', () => {
         assert.equal(doc.querySelector('.tag-menu-title').textContent, 'Tag “screwdriver” as');
         assert.deepEqual(menuItems(), ['Part 1', 'Tool 2', 'Software or file 3', 'Prop 4', 'New category…']);
         assert.equal(doc.getElementById('tag-chip').hidden, true);
+    });
+
+    test('a shot line, heading or character cue offers no Tag as (#581)', async () => {
+        const { window, doc, editor, select } = await page();
+        for (const words of ['CLOSE UP', 'Build', 'KEV']) {
+            select(words);
+            editor.dispatchEvent(new window.Event('select', { bubbles: true }));
+            assert.equal(doc.getElementById('tag-chip').hidden, true, words);
+            editor.dispatchEvent(altT(window));
+            assert.notEqual(doc.getElementById('tag-menu')?.hidden, false, words);
+        }
+        // The name on a tag line is still offered, to change or remove it
+        const onTagLine = editor.value.indexOf('// Part: SG90 servo') + '// Part: '.length;
+        editor.setSelectionRange(onTagLine, onTagLine + 'SG90 servo'.length);
+        editor.dispatchEvent(new window.Event('select', { bubbles: true }));
+        assert.equal(doc.getElementById('tag-chip').hidden, false);
     });
 
     test('choosing a kind writes the line, tints the words and says so', async () => {
