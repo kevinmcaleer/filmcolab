@@ -88,4 +88,31 @@ Editing with the script (epic #383):
   tab follows the shot at the playhead; a line in no take offers **Mark Needs
   pickup** (``PUT /api/storyboards/{id}/cards/{card_id}``).
 
+Sorting footage (epic #618):
+
+- The **Footage** tab files a whole event's clips under the script's scenes.
+  Drag an event, clips or a folder onto it (or use **Choose…**, which also
+  takes the folder that holds the media, giving the sandboxed panel every
+  clip inside). Clips are read once, in the background, by the same reader as
+  the Takes tab; a clip is read again only if its file changed (#605).
+- Each clip's record (``Transcript`` in FilmColabKit) holds its timed words,
+  when it was recorded, the camera that made the file (``cameraName``: the
+  file's make and model, else a guess from the file name) and its silences:
+  stretches of 1.5 seconds or more with no word and sound under a tenth of the
+  clip's loud level (``silences``). A clip with no sound, or sound but no
+  speech, is kept with no words.
+- ``FootageMatcher`` runs ``TakeMatcher`` over every spoken line of the script
+  for each clip (at least 60% of a line's words; lines under three words are
+  ignored), so one clip can cover several shots. Where two lines claim the
+  same stretch the closer one keeps it. Nothing is guessed: a clip with no
+  match has no takes (#606).
+- ``sortFootage`` lists a clip under each scene it has takes of, names the
+  shots with lines that no clip says, and leaves the rest **Unsorted**. The
+  folder button files a clip under a scene or shot by hand; the choice, and
+  which clips belong to which project, are JSON per project in the
+  extension's Application Support folder (``Footage/<id>.json``). A shot with
+  no clip offers **Mark Needs pickup**; clicking a clip opens its shot in the
+  Takes tab (#607).
+- Nothing is uploaded and nothing is written back to Final Cut yet (#608).
+
 Still to come: a signed, notarised download (#152).

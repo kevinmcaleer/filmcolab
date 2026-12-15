@@ -1,0 +1,112 @@
+import Foundation
+import FilmColabKit
+
+/// The Footage tab's state (issue #607): the clips that belong to the open
+/// project, filed under its scenes. Clips are read by `TakesModel`; matching
+/// them to the whole script happens here, off the main thread.
+@MainActor
+final class FootageModel: ObservableObject {
+    @Published private(set) var sort: FootageSort?
+    @Published private(set) var library = FootageLibrary()
+
+    private var storyboardID: Int?
+    private var transcripts: [Transcript] = []
+    private var outline: StoryboardOutline?
+    private var clips: [ClipMatch] = []
+    private var generation = 0
+    private let store = FootageStore()
+
+    /// Shows a project's own clips.
+    func open(_ id: Int) {
+        guard storyboardID != id else { return }
+        storyboardID = id
+        library = store.load(id)
+        clips = []
+        sort = nil
+    }
+
+    /// Adds clips (or folders of clips) to this project and has them read.
+    func add(_ urls: [URL], reading takes: TakesModel) {
+        let files = urls.flatMap { TakesModel.clips(in: $0) }
+        guard !files.isEmpty else { return }
+        library.add(files.map(\.path))
+        save()
+        takes.add(files)
+        rematch()
+    }
+
+    /// The clips read so far, or the script, changed.
+    func update(transcripts: [Transcript], outline: StoryboardOutline?) {
+        self.transcripts = transcripts
+        self.outline = outline
+        rematch()
+    }
+
+    /// Files a clip under a scene or shot by hand; nil lets its words decide.
+    func file(_ path: String, under assignment: ClipAssignment?) {
+        library.assign(path, to: assignment)
+        save()
+        resort()
+    }
+
+    /// Takes a clip out of this project. Its transcript is kept for the Takes tab.
+    func remove(_ path: String) {
+        library.remove(path)
+        save()
+        clips.removeAll { $0.path == path }
+        resort()
+    }
+
+    private func save() {
+        if let storyboardID { store.save(library, for: storyboardID) }
+    }
+
+    private func resort() {
+        guard let outline else { return }
+        sort = sortFootage(clips, outline: outline, assignments: library.assignments)
+    }
+
+    private func rematch() {
+        guard let outline else {
+            sort = nil
+            return
+        }
+        let wanted = Set(library.paths)
+        let mine = transcripts.filter { wanted.contains($0.path) }
+        generation += 1
+        let current = generation
+        Task.detached(priority: .userInitiated) {
+            let matched = FootageMatcher().match(mine, to: outline)
+            await MainActor.run { [weak self] in
+                guard let self, self.generation == current else { return }
+                self.clips = matched
+                self.resort()
+            }
+        }
+    }
+}
+
+/// Each project's footage library as a JSON file in Application Support.
+struct FootageStore {
+    private func file(for storyboardID: Int) -> URL? {
+        guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            return nil
+        }
+        let folder = base.appendingPathComponent("Footage", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appendingPathComponent("\(storyboardID).json")
+    }
+
+    func load(_ storyboardID: Int) -> FootageLibrary {
+        guard let file = file(for: storyboardID), let data = try? Data(contentsOf: file),
+              let library = try? JSONDecoder().decode(FootageLibrary.self, from: data) else {
+            return FootageLibrary()
+        }
+        return library
+    }
+
+    func save(_ library: FootageLibrary, for storyboardID: Int) {
+        guard let file = file(for: storyboardID), let data = try? JSONEncoder().encode(library) else { return }
+        try? data.write(to: file, options: .atomic)
+    }
+}

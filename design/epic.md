@@ -3999,3 +3999,16 @@ Helper cards for telling a better story, after Kev pointed at card decks of stor
 - The outline draws beats with a few lines of its own (`outlineBeats`), so the chips show without the panel code.
 - The chosen shape is kept in localStorage (`filmcolab.storyShape.<id>`), like the outline's state. It is a way of looking at the script, not part of it. Moving it to the project is the change to make if people want it to follow them between devices.
 - Not built: beats on the time rail, checks that read the prose (for example whether the opening asks a question), and drafting an answer with your own AI key (#174).
+
+## Footage tab: sort an event against the script (issues #605, #606, #607, epic #618)
+
+Kev's ask: clips dropped into a Final Cut event need identifying against the story. Proposal: https://claude.ai/artifact/2GznCPTV6UjKVaf8YSxj8b
+
+- Everything runs in the Final Cut panel on the Mac (`fcp-extension/`). No server change, no upload, no AI key.
+- One record per clip, made once: the Takes tab's `Transcript` gained `recordedAt`, `camera`, `silences`, `fileSize` and `fileModified`, all optional so old records still load. A record with no `silences` is from before and is read again; a different size or change time means the file was replaced (`isStale`).
+- Silences come from the loudness of each tenth of a second of the clip's sound (8 kHz mono, read from the audio already exported for speech recognition) and the words' times. Quiet is judged against the clip's own loud parts, so a quiet recording is not all silence.
+- `TakeMatcher` first counts how many of a stretch's words are in the line at all, which skips most of a clip, so 100 clips against a 150 line script stays quick. Its results are unchanged.
+- `FootageMatcher` (60% of a line, lines of three words or more) and `sortFootage` are pure functions in FilmColabKit with tests. A clip is listed under each scene it has takes of. A shot counts as not found when none of its lines is in any clip and no clip is filed under it; shots with no lines to say (B-roll) are not counted until #616.
+- Clips belong to a project by being dropped on its Footage tab (`FootageLibrary`, `Footage/<storyboard id>.json`), because transcripts are shared by every project on the Mac.
+- Filing by hand is a menu on the row, not a drag: rows are also where later drags into Final Cut start (#610).
+- Not in this part: writing keywords back to Final Cut (#608), trim marks (#609, #610), angles (#611), filming time for B-roll (#616).

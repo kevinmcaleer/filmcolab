@@ -33,6 +33,8 @@ final class PanelModel: ObservableObject {
     /// The Takes tab (issue #391): clips transcribed on this Mac, the shot the
     /// Script tab has at the playhead, and a shot picked by hand instead
     let takes = TakesModel()
+    /// The Footage tab (issue #607): this project's clips, filed under its scenes
+    let footage = FootageModel()
     @Published private(set) var scriptShotID: Int?
     @Published private(set) var takesShotID: Int?
     @Published private(set) var statusChanges: [Int: String] = [:]
@@ -138,6 +140,8 @@ final class PanelModel: ObservableObject {
         case .script, .takes:
             // The Takes tab learns the shot at the playhead from the Script page
             scriptPage.show(client.hostedPageURL("storyboards/\(storyboard.id)/companion"))
+        case .footage:
+            break
         case .teleprompter:
             teleprompterPage.show(client.hostedPageURL("storyboards/\(storyboard.id)/teleprompter"))
         }
