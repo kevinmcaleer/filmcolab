@@ -615,6 +615,17 @@ placeholder selected (for example ``INT. LOCATION - DAY``) so you can type over
 it, and elements that need a blank line above them, such as action after
 dialogue, get one. The menu also works in the card editor's script field.
 
+Tab writes what comes next, as in a screenplay app. On an empty line a faint
+hint says what Tab will offer. After a scene or section heading, Tab lists the
+shot types; after a shot, the characters (presenters in the YouTube style),
+action or a new character; after a character's name, it starts their dialogue
+on the next line; after dialogue or action, the other speaker, the same one,
+more action, a new shot or a new section. When only one thing fits, Tab writes
+it; otherwise pick from the list with the arrows and Enter or with the number
+keys, or keep typing to filter it. Tab inside a line, Shift+Tab and Tab with
+a selection behave as before. Phones and tablets without a keyboard don't show
+the hint.
+
 Typing ``@`` at the start of a line (or after a space) lists the storyboard's
 characters, plus any other dialogue cues already in the script, and filters as
 you type (``@ka``). Picking one at the start of a line writes the dialogue cue

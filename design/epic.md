@@ -1134,6 +1134,25 @@ The teleprompter extracts dialogue from markdown using these patterns:
 - The edit goes through `execCommand('insertText')` so Ctrl+Z restores the
   typed `/query`, with a `setRangeText` fallback.
 
+## Tab writes the next script element (#580)
+- `static/js/script_next.js`: `scriptLineKind` reads a line on its own,
+  `scriptElementAt` tells dialogue (a line in a block under an `@` cue) from
+  action, `scriptElementBefore` skips blanks and comments upward.
+  `nextCommands(element, { style, characters })` gives `{ hint, title,
+  commands }`: start/separator/transition -> heading; scene or `##` title ->
+  shot types (`nextShotCommands`, YouTube setups or film shots); shot ->
+  character cues, action, new character; cue or parenthetical -> the dialogue
+  line; dialogue or action -> other speaker first, then action, New shot
+  (whose `then` opens the shot types) and New section/scene.
+- `tabNextAt(text, start, end, options)` returns null (Tab left alone) for a
+  selection, a caret inside a line's words or the end of a comment line.
+- One command is written straight in with the slash menu's `insert`; several
+  open `openList` (trigger `tab` in `slash_menu.js`: no trigger character,
+  numbered items, a title and a help line; digits pick while nothing is typed).
+- The hint (`.script-tab-hint`, aria-hidden) sits in the editor wrapper on an
+  empty line, placed with `measureEditorLineTop`. Nothing is attached where
+  `(hover: none)` matches (phones, tablets without a keyboard).
+
 ## Shot type list on a shot
 - Resting the pointer on a shot for 500 ms (`SHOT_TYPE_MENU_DELAY`) opens a
   list of the shot kinds (`SHOT_KIND_LABELS`) beside it; a quicker pass shows
