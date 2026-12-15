@@ -9,7 +9,7 @@ const TAG_OWN_MAX = 12;
 const TAG_OWN_NAME = /^[A-Za-z0-9][A-Za-z0-9 '&+-]{0,23}$/;
 // Words a line of the script can already start with
 const TAG_RESERVED_NAMES = new Set(('part parts prop props tool tools software wardrobe vehicle vehicles animal animals set '
-    + 'title style note notes link links b-roll broll duration location locations resources host description http https todo')
+    + 'title style note notes link links b-roll broll duration location locations resources host description http https todo beat beats')
     .split(' ').concat(['b roll', 'on screen', 'on-screen', 'on screen text']));
 
 // The kinds the Tag as menu offers: the style's, any other the project shows, then its own
