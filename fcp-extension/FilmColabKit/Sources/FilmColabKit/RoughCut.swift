@@ -114,7 +114,7 @@ public func roughCut(outline: StoryboardOutline, plan: TrimPlan, records: [Trans
     }
     var keepers: [Int: [Keeper]] = [:]
     for (path, marks) in plan.marks where byPath[path] != nil {
-        for mark in marks where mark.kind == .keeper {
+        for mark in marks where mark.kind == .keeper && mark.fromAngle == nil {
             if let shotID = mark.shotID { keepers[shotID, default: []].append(Keeper(path: path, mark: mark)) }
         }
     }

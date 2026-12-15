@@ -4035,3 +4035,11 @@ Kev's ask: clips dropped into a Final Cut event need identifying against the sto
 - Each piece's note is "FilmColab shot <id>", for Import from Final Cut (#154).
 - Single clips until angles are grouped (#612).
 
+## Angles of the same moment (issue #611, epic #618)
+
+- Kit: `Angles.swift`. `CameraRole` (main, sound, phone, insta360) from the file's camera or name; `AngleFinder.groups` links clips of different roles by the words they share (votes on the time difference, a quarter of a second apart at most) or, for a clip with few words, by overlapping recording times.
+- A group's lead is the main camera, else the sound recorder. `shareTakes` gives the trimmer only the lead's take of a moment and files the other angles with it; `shareMarks` copies the lead's marks onto the other angles (`TrimMark.fromAngle`). Copied marks are not counted in totals or used by the rough cut.
+- Where the lead was not recording, an angle keeps its own takes and marks.
+- Footage rows in a group show a badge with the role and the number of angles.
+- Still to do: tighten the offset against the sound (records keep no sound levels yet), angle names in settings.
+

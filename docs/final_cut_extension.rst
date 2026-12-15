@@ -120,7 +120,8 @@ Sorting footage (epic #618):
   ("today we build a, today we build a robot arm") keeps only its last run.
   Three or more words in a row that are in no take are off script. Keepers get
   a quarter-second handle where nothing is in the way, and no two marks
-  overlap. Each row draws the marks as a ribbon; **Keep another take** in the
+  overlap. Each row draws the marks as a ribbon (the grey bar itself is sound
+  with no words in it, and silence is a dark gap cut out of it); **Keep another take** in the
   row's menu swaps a repeat with the keeper, remembered per project.
 - The header shows filmed time, keeper time and the script's planned length,
   and each scene its keepers against its planned length.
@@ -145,6 +146,21 @@ Sorting footage (epic #618):
   every piece a note "FilmColab shot <id>" for reading the project back
   (#154). The timeline takes its size and frame rate from its first clip
   with a picture.
+- ``AngleFinder`` groups clips that recorded the same moment on different
+  cameras (#611). Each clip has a camera role from what its file says or how
+  it is named: **Main** (anything with a picture that is not one of the
+  others), **Sound** (no picture), **iPhone** and **Insta360**. Two clips
+  with different roles are one moment when the same words are said the same
+  time apart in both (at least eight words, and half of those said while
+  both were recording); a clip with too few words is grouped by the cameras'
+  clocks when at least half of the shorter clip overlaps. One camera is never
+  two angles. The group's lead is the main camera, else the sound recorder:
+  ``shareTakes`` files every angle under the lead's scenes and has only the
+  lead's take of a moment judged, and ``shareMarks`` copies the lead's marks
+  onto the other angles at their own times, so every angle keeps and rejects
+  the same moments. A row in a group has a badge such as "Main, 3 angles".
+  The offset comes from word timings only; it is not yet tightened against
+  the sound, and angle names cannot be changed yet.
 - Nothing is uploaded.
 
 Still to come: a signed, notarised download (#152).

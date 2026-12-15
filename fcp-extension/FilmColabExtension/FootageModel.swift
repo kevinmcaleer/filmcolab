@@ -10,6 +10,8 @@ final class FootageModel: ObservableObject {
     /// What to keep of each clip (issue #609)
     @Published private(set) var plan: TrimPlan?
     @Published private(set) var library = FootageLibrary()
+    /// Clips that recorded the same moment on different cameras (issue #611)
+    @Published private(set) var angles: [AngleGroup] = []
 
     private var storyboardID: Int?
     private var transcripts: [Transcript] = []
@@ -24,6 +26,7 @@ final class FootageModel: ObservableObject {
         storyboardID = id
         library = store.load(id)
         clips = []
+        angles = []
         sort = nil
         plan = nil
     }
@@ -42,6 +45,16 @@ final class FootageModel: ObservableObject {
     /// Keeps this take of its line instead of the last complete one (issue #609).
     func keep(_ mark: TrimMark, in path: String) {
         guard let shotID = mark.shotID, let lineIndex = mark.lineIndex else { return }
+        // A mark copied from the lead camera is chosen on the lead camera's clip
+        if let lead = mark.fromAngle {
+            guard let group = group(of: path), let mine = group.member(path), let theirs = group.member(lead) else {
+                return
+            }
+            let shift = mine.start - theirs.start
+            let span = TimeSpan(start: mark.span.start + shift, end: mark.span.end + shift)
+            keep(TrimMark(kind: mark.kind, span: span, shotID: shotID, lineIndex: lineIndex, line: mark.line), in: lead)
+            return
+        }
         // A mark's start may have been cut back or widened: the take is the one that holds it
         let take = clips.first { $0.path == path }?.takes.first {
             $0.shotID == shotID && $0.lineIndex == lineIndex
@@ -51,6 +64,11 @@ final class FootageModel: ObservableObject {
         library.keep(KeeperChoice(path: path, start: take.take.start), for: lineKey(shotID: shotID, lineIndex: lineIndex))
         save()
         resort()
+    }
+
+    /// The group of angles a clip is in, if it is in one.
+    func group(of path: String) -> AngleGroup? {
+        angles.first { $0.member(path) != nil }
     }
 
     /// The marks and scene keywords as FCPXML for Final Cut's browser
@@ -117,11 +135,14 @@ final class FootageModel: ObservableObject {
         let matched = clips
         let assignments = library.assignments
         let keepers = library.keepers ?? [:]
+        let groups = angles
         generation += 1
         let current = generation
         Task.detached(priority: .userInitiated) {
-            let sorted = sortFootage(matched, outline: outline, assignments: assignments)
-            let marked = Trimmer().plan(clips: matched, transcripts: mine, choices: keepers)
+            let shared = shareTakes(matched, groups: groups)
+            let sorted = sortFootage(shared.forSort, outline: outline, assignments: assignments)
+            let marked = shareMarks(Trimmer().plan(clips: shared.forTrim, transcripts: mine, choices: keepers),
+                                    groups: groups)
             await MainActor.run { [weak self] in
                 guard let self, self.generation == current else { return }
                 self.sort = sorted
@@ -144,10 +165,14 @@ final class FootageModel: ObservableObject {
         let current = generation
         Task.detached(priority: .userInitiated) {
             let matched = FootageMatcher().match(mine, to: outline)
-            let sorted = sortFootage(matched, outline: outline, assignments: assignments)
-            let marked = Trimmer().plan(clips: matched, transcripts: mine, choices: keepers)
+            let groups = AngleFinder().groups(mine)
+            let shared = shareTakes(matched, groups: groups)
+            let sorted = sortFootage(shared.forSort, outline: outline, assignments: assignments)
+            let marked = shareMarks(Trimmer().plan(clips: shared.forTrim, transcripts: mine, choices: keepers),
+                                    groups: groups)
             await MainActor.run { [weak self] in
                 guard let self, self.generation == current else { return }
+                self.angles = groups
                 self.clips = matched
                 self.sort = sorted
                 self.plan = marked
