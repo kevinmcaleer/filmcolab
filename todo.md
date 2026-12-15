@@ -275,6 +275,6 @@ See the open epics on the [project board](https://github.com/users/kevinmcaleer/
 - [x] #585 Know who is in a project, on which device (server presence list)
 - [x] #586 Show who's here as circles in the top bar
 - [x] #587 Show other people's carets and selections in the script
-- [ ] #588 Server orders script edits from several devices
+- [x] #588 Server orders script edits from several devices
 - [ ] #589 Editor sends and applies script edits as they are typed
 - [ ] #590 Save the merged script and catch up after reconnecting

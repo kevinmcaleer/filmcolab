@@ -306,6 +306,9 @@ Services
 .. automodule:: app.services.presence
    :members:
 
+.. automodule:: app.services.script_ot
+   :members:
+
 .. automodule:: app.services.api_tokens
    :members:
 

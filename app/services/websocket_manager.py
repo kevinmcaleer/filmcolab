@@ -5,10 +5,11 @@ Manages connections per storyboard room and broadcasts updates.
 import json
 import logging
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional, Set
+from typing import Any, Callable, Dict, Optional, Set
 from fastapi import WebSocket
 
 from app.services.presence import PresenceRooms
+from app.services.script_ot import EditError, ScriptRooms, StaleEdit, normalise
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +32,8 @@ class ConnectionManager:
         self.teleprompters: Optional["TeleprompterManager"] = None
         # Who each socket is, on which device and doing what (#585)
         self.presence = PresenceRooms()
+        # The script as it is being typed, while anyone has it open live (#588)
+        self.scripts = ScriptRooms()
 
     async def join(self, websocket: WebSocket, storyboard_id: int, user_id: int,
                    name: str = "", can_edit: bool = True):
@@ -61,6 +64,7 @@ class ConnectionManager:
             # Clean up empty rooms
             if not self.active_connections[storyboard_id]:
                 del self.active_connections[storyboard_id]
+                self.scripts.close(storyboard_id)
 
         logger.info("User %s disconnected from storyboard %s", user_id, storyboard_id)
 
@@ -102,6 +106,43 @@ class ConnectionManager:
         await self.broadcast(storyboard_id, {
             "type": "caret", "session_id": presence.session_id,
             "start": caret[0] if caret else None, "end": caret[1] if caret else None,
+        }, exclude=websocket)
+
+    async def open_script(self, websocket: WebSocket, storyboard_id: int, stored_text: Callable[[], str]):
+        """
+        A device starts editing live: send it the script as the room has it,
+        with its version. The room is made from the stored script
+        (`stored_text()`) when nobody has it open yet.
+        """
+        room = self.scripts.get(storyboard_id) or self.scripts.open(storyboard_id, stored_text())
+        await websocket.send_json({"type": "script_state", "text": room.text, "version": room.version})
+
+    async def edit_script(self, websocket: WebSocket, storyboard_id: int, message: dict):
+        """
+        Take a live edit {base, ops, id}: shift it past edits made since
+        `base`, apply it, tell the sender it landed (edit_ack, with its id and
+        the new version) and send it to everyone else (edit). A device that
+        can't edit is refused; one too far behind, or whose edit doesn't fit,
+        gets the whole script again (resync).
+        """
+        presence = self.presence.get(storyboard_id, websocket)
+        if presence is None or not presence.can_edit:
+            await websocket.send_json({"type": "edit_refused", "id": message.get("id")})
+            return
+        room = self.scripts.get(storyboard_id)
+        try:
+            if room is None:
+                raise StaleEdit()
+            applied = room.receive(message.get("base"), normalise(message.get("ops")))
+        except (StaleEdit, EditError):
+            if room is None:
+                await websocket.send_json({"type": "resync", "text": None, "version": None})
+            else:
+                await websocket.send_json({"type": "resync", "text": room.text, "version": room.version})
+            return
+        await websocket.send_json({"type": "edit_ack", "id": message.get("id"), "version": room.version})
+        await self.broadcast(storyboard_id, {
+            "type": "edit", "ops": applied, "version": room.version, "session_id": presence.session_id,
         }, exclude=websocket)
 
     async def broadcast_presence(self, storyboard_id: int):

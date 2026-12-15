@@ -3915,3 +3915,12 @@ The bar's people count became a stack of circles (`#presence` in `storyboard_det
 - Carets move with text changes before the next update arrives: `refreshRemoteCarets` (called from `updateHighlight`, which runs for your typing and server text alike) finds the splice with `scriptSplice` and shifts each caret through it (`shiftOffset`).
 - The flag fades after two seconds still (`is-still`), so it never covers what you are typing. The outline gets `.outline-person-dot` on the row from `cueForEditorLine`, and the Who's here menu's **Go to** scrolls their caret into view.
 
+## Live script edits put in one order (issue #588, epic #584)
+
+`app/services/script_ot.py` lets several devices type in the same script at once. An edit is a text operation over the whole script: a list of parts where a positive number keeps that many characters, a string inserts it and a negative number deletes that many (the ot.js shape). `transform(a, b)` shifts two edits made on the same text past each other so that either order gives the same text, and nothing either person typed is dropped; where both insert at the same place the first to arrive goes first.
+
+- `ScriptRoom` holds the text everyone has, a version (one more per edit) and the last 500 edits. `receive(base, op)` shifts an edit made on `base` past everything since, applies it and returns it as applied. A base older than the log, or newer than the room, raises `StaleEdit`; an edit that doesn't fit raises `EditError`. `replace(text)` brings in a change made outside (cards, API) as one edit.
+- On the socket: `script_open` answers `script_state` (text, version), loading the stored script (`storyboard_markdown`) when nobody has it open. `edit` {base, ops, id} answers `edit_ack` (id, version) and sends `edit` (ops, version, session_id) to everyone else; `resync` (text, version) when it can't be placed; `edit_refused` for someone who can only view.
+- The room closes when the last socket in the project leaves. Saving the room's text and pulling in outside changes is #590; until the editor uses it (#589) nothing sends these messages.
+- `transform_index` moves a caret through an edit, for other people's carets (#587).
+
