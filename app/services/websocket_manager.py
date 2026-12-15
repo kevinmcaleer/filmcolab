@@ -8,6 +8,8 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Optional, Set
 from fastapi import WebSocket
 
+from app.services.presence import PresenceRooms
+
 logger = logging.getLogger(__name__)
 
 # Storyboard messages that mean the script's cards changed
@@ -27,11 +29,15 @@ class ConnectionManager:
         self.socket_users: Dict[WebSocket, int] = {}
         # Told when a storyboard's cards change, so open teleprompters reload
         self.teleprompters: Optional["TeleprompterManager"] = None
+        # Who each socket is, on which device and doing what (#585)
+        self.presence = PresenceRooms()
 
-    async def join(self, websocket: WebSocket, storyboard_id: int, user_id: int):
+    async def join(self, websocket: WebSocket, storyboard_id: int, user_id: int,
+                   name: str = "", can_edit: bool = True):
         """Add an already accepted WebSocket to the storyboard room and tell the others."""
         self.active_connections.setdefault(storyboard_id, set()).add(websocket)
         self.socket_users[websocket] = user_id
+        self.presence.add(storyboard_id, websocket, user_id, name or f"User {user_id}", can_edit)
         logger.info("User %s connected to storyboard %s", user_id, storyboard_id)
 
         # Notify others that a user joined
@@ -48,6 +54,7 @@ class ConnectionManager:
     def disconnect(self, websocket: WebSocket, storyboard_id: int, user_id: int):
         """Remove a WebSocket connection from the storyboard room."""
         self.socket_users.pop(websocket, None)
+        self.presence.remove(storyboard_id, websocket)
         if storyboard_id in self.active_connections:
             self.active_connections[storyboard_id].discard(websocket)
 
@@ -59,12 +66,35 @@ class ConnectionManager:
 
     async def leave(self, websocket: WebSocket, storyboard_id: int, user_id: int):
         """Remove a socket however it closed, and tell the others how many are left."""
+        # One message, with the list of who is still here (#585): a closing
+        # socket's handler may not get to send a second
         self.disconnect(websocket, storyboard_id, user_id)
         await self.broadcast(storyboard_id, {
             "type": "user_left",
             "user_id": user_id,
             "active_users": self.get_active_user_count(storyboard_id),
+            "people": self.presence.people(storyboard_id),
         })
+
+    async def hello(self, websocket: WebSocket, storyboard_id: int, message: dict):
+        """
+        A device says what it is ({device, view, mode}). The first time, it is
+        told its own session id so it can find itself in the list; whenever
+        what others see changes, everyone gets the new list.
+        """
+        presence = self.presence.get(storyboard_id, websocket)
+        if presence is None:
+            return
+        first = not presence.said_hello
+        changed = self.presence.hello(storyboard_id, websocket, message)
+        if first:
+            await websocket.send_json({"type": "welcome", "session_id": presence.session_id})
+        if changed:
+            await self.broadcast_presence(storyboard_id)
+
+    async def broadcast_presence(self, storyboard_id: int):
+        """Send everyone in the room the list of who is here."""
+        await self.broadcast(storyboard_id, {"type": "presence", "people": self.presence.people(storyboard_id)})
 
     async def broadcast(
         self,
@@ -101,6 +131,7 @@ class ConnectionManager:
         for conn in disconnected:
             self.active_connections[storyboard_id].discard(conn)
             self.socket_users.pop(conn, None)
+            self.presence.remove(storyboard_id, conn)
 
     async def broadcast_card_created(self, storyboard_id: int, card: dict, user_id: int):
         """Broadcast that a new card was created."""
@@ -417,7 +448,8 @@ async def close_user_sockets(room_manager, storyboard_id: int, user_id: int) -> 
 
 async def disconnect_user(storyboard_id: int, user_id: int):
     """Drop a user who lost access from the storyboard's live rooms."""
-    await close_user_sockets(manager, storyboard_id, user_id)
+    if await close_user_sockets(manager, storyboard_id, user_id):
+        await manager.broadcast_presence(storyboard_id)
     if await close_user_sockets(teleprompter_manager, storyboard_id, user_id):
         await teleprompter_manager.broadcast_connection_count(storyboard_id)
 

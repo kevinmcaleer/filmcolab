@@ -303,6 +303,9 @@ Services
 .. automodule:: app.services.websocket_manager
    :members:
 
+.. automodule:: app.services.presence
+   :members:
+
 .. automodule:: app.services.api_tokens
    :members:
 

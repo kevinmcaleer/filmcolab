@@ -3888,3 +3888,14 @@ Each finding from the review, fixed or declined:
 - The template's 41 inline `onclick` handlers are now `data-page-action` attributes with one delegated listener. The cards, filmstrip and comments that the script draws still use inline handlers; moving those is the next step before a Content-Security-Policy.
 - The bulk card-sync endpoint is no longer needed: since epic #303 the script is saved as one `PUT` of its markdown and the server parses it.
 - `innerHTML` audit: every user-written field goes through `escapeHtml`; a character's initials did not and now do. Lists come from the server already escaped.
+
+## Who is in a project (issue #585, epic #584)
+
+The project page's socket (`/ws/storyboard/{id}`) now knows who is behind each connection. `app/services/presence.py` keeps a `Presence` per socket in `ConnectionManager.presence`: the person's name (full name, else username) and initials, whether they can edit (owner or editor), a colour (the first of the eight `scene-*` colours nobody in the room has), and what the device says about itself.
+
+- A page sends `{"type": "hello", "device": "Mac", "view": "script", "mode": "editing"}` after connecting, and again when any of those change. Labels are short plain words; anything else is ignored. Someone who can only view is always "viewing".
+- The first hello is answered with `{"type": "welcome", "session_id": ...}` so the page can find itself in the list. Whenever what others see changes, the room gets `{"type": "presence", "people": [...]}`, in joining order.
+- `user_left` carries the same `people` list, in one message, because a closing socket's handler may not get to send two. Sockets that never said hello (older pages, the Final Cut extension) still count in `active_users` but are not listed.
+- The same person on two devices is two entries, each with its own colour: that is how "You, on an iPhone" shows.
+- Rooms live in memory, like the teleprompter's, so this assumes one Uvicorn worker.
+

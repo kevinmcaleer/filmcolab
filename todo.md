@@ -18,6 +18,7 @@ Live work is tracked as GitHub epics with sub-issues on the [project board](http
 - [Epic #252: Client video review links](https://github.com/kevinmcaleer/filmcolab/issues/252) - Epic
 - [Epic #303: The script markdown is the source of truth](https://github.com/kevinmcaleer/filmcolab/issues/303) - Epic
 - [Epic #444: Make Edit a real stage, with the cut at its centre](https://github.com/kevinmcaleer/filmcolab/issues/444) - Epic
+- [Epic #584: Live editing, see who is here and type together](https://github.com/kevinmcaleer/filmcolab/issues/584) - Epic
 - [x] Installable app (PWA): manifest, icons, app-shell service worker, offline page, Install app menu item
 
 ---
@@ -269,3 +270,11 @@ See the open epics on the [project board](https://github.com/users/kevinmcaleer/
 - [x] #22 Shot colours: eight pastels from the card menu or Edit shot
 - [x] #16 Shot length worked out from the words, with an optional length set by hand
 - [x] #27 Notes tab kept in the script as `// Notes` lines
+
+## Epic #584: Live editing, see who is here and type together
+- [x] #585 Know who is in a project, on which device (server presence list)
+- [ ] #586 Show who's here as circles in the top bar
+- [ ] #587 Show other people's carets and selections in the script
+- [ ] #588 Server orders script edits from several devices
+- [ ] #589 Editor sends and applies script edits as they are typed
+- [ ] #590 Save the merged script and catch up after reconnecting
