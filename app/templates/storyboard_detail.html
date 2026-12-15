@@ -78,6 +78,15 @@
                 </div>
                 <ul id="script-outline-tree" class="script-outline-tree" role="tree" aria-label="Sections and shots"></ul>
                 <p id="script-outline-empty" class="script-outline-empty" hidden>Sections appear here as you write them.</p>
+                <button type="button" id="outline-add-section" class="outline-add-section" hidden><i class="bi bi-plus" aria-hidden="true"></i> <span data-youtube-text="Add section">Add scene</span></button>
+                <!-- The keys while a name is typed in the outline (issue 592) -->
+                <p id="script-outline-keys" class="script-outline-keys" hidden>
+                    <span><kbd>Enter</kbd> next</span>
+                    <span id="outline-key-shift-tab"><kbd>Shift+Tab</kbd> make it a section</span>
+                    <span id="outline-key-tab"><kbd>Tab</kbd> make it a shot</span>
+                    <span><kbd>Esc</kbd> stop</span>
+                    <span id="outline-key-remove"><kbd>Backspace</kbd> on an empty name removes it</span>
+                </p>
             </nav>
             <div class="editor-highlight-wrapper">
                 <div id="markdown-highlight" class="editor-highlight font-monospace" aria-hidden="true"></div>

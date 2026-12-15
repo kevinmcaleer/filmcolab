@@ -1,4 +1,4 @@
 {
   "projects_page": { "requests": 26, "api_calls": 4, "script_kb": 260, "ready_ms": 2000 },
-  "project_page": { "requests": 52, "api_calls": 10, "script_kb": 672, "ready_ms": 3000 }
+  "project_page": { "requests": 53, "api_calls": 10, "script_kb": 708, "ready_ms": 3000 }
 }
