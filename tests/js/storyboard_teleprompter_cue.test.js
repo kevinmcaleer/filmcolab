@@ -185,6 +185,24 @@ describe('moving the teleprompter from the storyboard page', () => {
         assert.deepEqual({ ...window.eval('playheadCue') }, { card_id: 2, line: 1 });
         assert.equal(window.eval('cueLineCache.line'), 6);
     });
+
+    test('while you write, the highlighted row is the caret\'s own, even a blank new line (#582)', async () => {
+        // jsdom has no layout: measure a row by its character offset instead
+        window.eval('measureEditorLineTop = (editor, offset) => offset');
+        window.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+        const lineStart = (line) => SCRIPT.split('\n').slice(0, line).reduce((sum, l) => sum + l.length + 1, 0);
+        const band = () => doc.querySelector('.editor-highlight-wrapper .editor-teleprompter-line');
+        editor.focus();
+        editor.setSelectionRange(lineStart(7), lineStart(7));
+        editor.dispatchEvent(new window.Event('keyup'));
+        await new Promise(resolve => setTimeout(resolve, 5));
+        assert.equal(band().style.top, `${lineStart(7)}px`);
+        // The playhead stays on the script line above the blank one
+        assert.deepEqual({ ...window.eval('playheadCue') }, { card_id: 2, line: 1 });
+        // Leaving the editor puts the row back on the playhead's line
+        editor.blur();
+        assert.equal(band().style.top, `${lineStart(6)}px`);
+    });
 });
 
 // The storyboard is a sheet under the script that scrolls itself, so the

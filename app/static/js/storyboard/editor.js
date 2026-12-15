@@ -389,6 +389,11 @@ async function initializeMarkdownEditor() {
         }
         watchConnectionForScript();
         editor.addEventListener('click', handleEditorClick);
+        // The highlighted row follows the caret on keys and taps too (#582)
+        editor.addEventListener('keyup', followEditorCaret);
+        editor.addEventListener('input', followEditorCaret);
+        document.addEventListener('selectionchange', followEditorCaret);
+        editor.addEventListener('blur', () => updateEditorCueLine());
 
         // Sync scroll between editor and highlight backdrop
         editor.addEventListener('scroll', syncHighlightScroll);

@@ -3320,6 +3320,8 @@
 
 /* An off-screen copy of the script editor, used to measure where a line sits */
 .editor-measure-mirror {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     position: absolute;
     visibility: hidden;
     pointer-events: none;
@@ -3946,4 +3948,11 @@ body.is-resizing {
 .shot-colour-swatch:focus-visible {
     outline: 2px solid var(--fc-color-accent);
     outline-offset: 2px;
+}
+
+/* A row-tall marker pinned to the top of its row, so the mirror measures
+   where the row starts rather than where its letters start (#582) */
+.editor-measure-marker {
+    display: inline-block;
+    vertical-align: top;
 }
