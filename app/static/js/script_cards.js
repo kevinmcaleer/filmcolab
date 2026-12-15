@@ -305,3 +305,117 @@ function rewriteBlock(block, fields) {
     }
     return { ...block, text: endsInBlankLine(text) };
 }
+
+// ---- Moving cards in the script's text (issue 592) ----
+// A card moves with its heading, words and notes. Two things around it stay
+// where they are: a `---` after it, and plain `//` comments written right on
+// top of the next heading (no blank line between), which are about the card
+// below. Plain comments right on top of the moved card's own heading go with it.
+
+// A `//` line that is a comment and nothing else: not a duration, not a note
+function isPlainComment(line) {
+    const t = line.trim();
+    return t.startsWith('//') && !/Duration:\s*\d+/i.test(t) && !/^\/\/\s*(?:note|props?|b[- ]?roll|on[- ]screen(?: text)?|slide)\s*:/i.test(t);
+}
+
+// The plain comments at the end of a block's text, right on top of whatever follows
+function takeAttachedComments(text) {
+    const lines = text.split('\n');
+    if (lines[lines.length - 1] === '') lines.pop();
+    let at = lines.length;
+    while (at > 0 && isPlainComment(lines[at - 1])) at--;
+    if (at === lines.length || at === 0) return { rest: text, comments: '' };
+    return { rest: lines.slice(0, at).join('\n') + '\n', comments: lines.slice(at).join('\n') + '\n' };
+}
+
+// The blank lines and `---` lines at the end of a block's text
+function splitTrailingGap(text) {
+    const lines = text.split('\n');
+    let at = lines.length;
+    while (at > 0 && (lines[at - 1].trim() === '' || lines[at - 1].trim() === '---')) at--;
+    const body = lines.slice(0, at).join('\n') + '\n';
+    return { body, rule: lines.slice(at).some(line => line.trim() === '---') };
+}
+
+function flatScriptBlocks(groups) {
+    return groups.flatMap(group => (group.scene ? [group.scene] : []).concat(group.shots));
+}
+
+// Back to groups: shots before any scene keep a group with no scene
+function groupScriptBlocks(blocks) {
+    const groups = [];
+    for (const block of blocks) {
+        if (block.type === 'scene') groups.push({ scene: block, shots: [] });
+        else {
+            if (!groups.length) groups.push({ scene: null, shots: [] });
+            groups[groups.length - 1].shots.push(block);
+        }
+    }
+    return groups;
+}
+
+// Moves `count` blocks from flat place `from` to flat place `to`, counted in
+// the list once they are taken out. Changes `script` ({ preamble, groups }).
+function moveScriptBlocks(script, from, count, to) {
+    const blocks = flatScriptBlocks(script.groups).map(block => ({ ...block }));
+    const range = blocks.slice(from, from + count);
+    const last = range.length - 1;
+    // Comments on top of the next card stay with it
+    let staying = '';
+    if (from + count < blocks.length) {
+        const taken = takeAttachedComments(range[last].text);
+        range[last].text = taken.rest;
+        staying = taken.comments;
+    }
+    // Comments on top of the first card come with it
+    if (from > 0) {
+        const taken = takeAttachedComments(blocks[from - 1].text);
+        blocks[from - 1].text = taken.rest;
+        range[0].text = taken.comments + range[0].text;
+    }
+    // A `---` after it stays where it was
+    const gap = splitTrailingGap(range[last].text);
+    range[last].text = gap.body;
+    blocks.splice(from, count);
+    if (gap.rule) {
+        if (from > 0) blocks[from - 1].text = endsInBlankLine(blocks[from - 1].text) + '---\n\n';
+        else script.preamble = (script.preamble ? endsInBlankLine(script.preamble) : '') + '---\n\n';
+    }
+    if (blocks[from]) blocks[from] = { ...blocks[from], text: staying + blocks[from].text, fresh: true };
+    else if (staying) {
+        if (from > 0) blocks[from - 1].text = endsInBlankLine(blocks[from - 1].text) + staying;
+        else script.preamble += staying;
+    }
+    range[0].fresh = true;
+    blocks.splice(to, 0, ...range);
+    if (blocks[to + count]) blocks[to + count] = { ...blocks[to + count], fresh: true };
+    script.groups = groupScriptBlocks(blocks);
+    return script;
+}
+
+// The flat place of a group's scene (shot -1) or of one of its shots
+function flatScriptPlace(groups, group, shot) {
+    let at = 0;
+    for (let g = 0; g < group; g++) at += (groups[g].scene ? 1 : 0) + groups[g].shots.length;
+    return at + (groups[group]?.scene ? 1 : 0) + shot;
+}
+
+// Moves the shot at (group, shot) to be shot `toShot` of `toGroup`, a place
+// counted with the shot already taken out
+function moveScriptShot(script, group, shot, toGroup, toShot) {
+    const from = flatScriptPlace(script.groups, group, shot);
+    const after = script.groups.map((g, i) => (i === group ? { ...g, shots: g.shots.filter((_, s) => s !== shot) } : g));
+    return moveScriptBlocks(script, from, 1, flatScriptPlace(after, toGroup, toShot));
+}
+
+// Moves the scene at `group`, with its shots, to be scene `toGroup`
+function moveScriptScene(script, group, toGroup) {
+    const moving = script.groups[group];
+    if (!moving.scene) return script;
+    const from = flatScriptPlace(script.groups, group, -1);
+    const rest = script.groups.filter((_, i) => i !== group);
+    // Shots written before any scene stay first
+    if (rest[0] && !rest[0].scene) toGroup = Math.max(1, toGroup);
+    const to = toGroup >= rest.length ? flatScriptBlocks(rest).length : flatScriptPlace(rest, toGroup, -1);
+    return moveScriptBlocks(script, from, 1 + moving.shots.length, to);
+}
