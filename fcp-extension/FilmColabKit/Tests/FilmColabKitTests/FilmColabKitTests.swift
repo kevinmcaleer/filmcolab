@@ -632,7 +632,7 @@ final class TrimTests: XCTestCase {
         let clip = transcript("A", [take, chat, take, chat, "today we build a robot arm", chat, take].joined(separator: " "))
         let marks = plan([clip]).marks(of: clip.path)
         XCTAssertEqual(kinds(marks), [.repeated, .offScript, .repeated, .offScript, .falseStart, .offScript, .keeper])
-        XCTAssertEqual(marks.last?.span.start ?? 0, 56 - 0.25, accuracy: 0.001, "a handle before the keeper")
+        XCTAssertEqual(marks.last?.span.start ?? 0, 57 - 0.25, accuracy: 0.001, "a handle before the keeper")
         XCTAssertEqual(marks.last?.shotID, 11)
     }
 
@@ -661,10 +661,29 @@ final class TrimTests: XCTestCase {
         XCTAssertEqual(kinds(result.marks(of: second.path)), [.repeated])
     }
 
-    func testWithNoCompleteTakeTheFullestIsKept() {
+    func testARestartIsFoundPastWhereTheTakeWasCutOff() {
         let clip = transcript("A", "today we build a robot arm okay right so anyway today we build a robot arm from a")
         let marks = plan([clip]).marks(of: clip.path)
+        XCTAssertEqual(kinds(marks), [.falseStart, .keeper])
+        XCTAssertEqual(marks[1].span.start, 10)
+        XCTAssertEqual(marks[1].span.end, 17.8 + 0.25, accuracy: 0.001)
+    }
+
+    func testALineThatSaysItsOpeningTwiceIsNotSplit() {
+        let twice = StoryboardOutline(scenes: [StoryboardScene(id: 1, title: "S", shots: [
+            Shot(id: 1, title: "a", markdownContent: "The servo and the servo horn come in the box."),
+        ])])
+        let clip = transcript("A", "the servo and the servo horn come in the box")
+        let marks = Trimmer().plan(clips: FootageMatcher().match([clip], to: twice), transcripts: [clip]).marks(of: clip.path)
+        XCTAssertEqual(kinds(marks), [.keeper])
+    }
+
+    func testWithNoCompleteTakeTheFullestIsKept() {
+        let chat = "okay right so anyway um yes well now then hmm"
+        let clip = transcript("A", "today we build a robot arm \(chat) today we build a robot arm from")
+        let marks = plan([clip]).marks(of: clip.path)
         XCTAssertEqual(kinds(marks), [.falseStart, .offScript, .keeper])
+        XCTAssertEqual(marks[2].span.start, 16 - 0.25, accuracy: 0.001)
     }
 
     func testSilenceGivesWayToAKeeper() {

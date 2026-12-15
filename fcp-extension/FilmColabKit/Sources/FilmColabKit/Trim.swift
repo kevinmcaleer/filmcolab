@@ -110,13 +110,18 @@ public struct Trimmer {
             for take in clip.takes {
                 let key = lineKey(shotID: take.shotID, lineIndex: take.lineIndex)
                 if byLine[key] == nil { lineOrder.append(key) }
-                let (restart, kept) = splitRestart(take, in: records[clip.path])
-                if let restart {
+                let split = splitRestart(take, in: records[clip.path])
+                // A take the matcher also found inside the last one's kept part is the same take
+                if let previous = byLine[key]?.last, previous.path == clip.path,
+                   take.take.start < previous.span.end - 0.001 {
+                    continue
+                }
+                if let restart = split.restart {
                     byLine[key, default: []].append(Candidate(clipIndex: clipIndex, path: clip.path, take: take,
                                                               span: restart, score: 0, isRestart: true))
                 }
                 byLine[key, default: []].append(Candidate(clipIndex: clipIndex, path: clip.path, take: take,
-                                                          span: kept, score: take.take.score, isRestart: false))
+                                                          span: split.kept, score: split.score, isRestart: false))
             }
         }
 
@@ -175,31 +180,37 @@ public struct Trimmer {
     }
 
     /// A line restarted inside one take ("today we build a, today we build a
-    /// robot arm") is found as one long take. Where the line's opening words
-    /// come round again and the rest still says as much of the line, the
-    /// stretch before is a false start. Returns that stretch, if any, and
-    /// what is left of the take.
-    func splitRestart(_ take: LineTake, in record: Transcript?) -> (TimeSpan?, TimeSpan) {
+    /// robot arm") is found as one long take, sometimes cut off at the end.
+    /// Where the line's opening words come round again, and what follows says
+    /// as much of the line as the whole stretch does, the part before is a
+    /// false start. Returns that part, if any, what is kept, and how much of
+    /// the line the kept part says.
+    func splitRestart(_ take: LineTake, in record: Transcript?) -> (restart: TimeSpan?, kept: TimeSpan, score: Double) {
         let whole = TimeSpan(start: take.take.start, end: take.take.end)
-        guard let record else { return (nil, whole) }
         let wanted = matchTokens(take.line)
-        guard wanted.count >= 2 else { return (nil, whole) }
-        let indexes = record.words.indices.filter {
+        guard let record, wanted.count >= 2 else { return (nil, whole, take.take.score) }
+        let inside = record.words.indices.filter {
             record.words[$0].start >= take.take.start - 0.001 && record.words[$0].end <= take.take.end + 0.001
         }
-        guard let first = indexes.first, let last = indexes.last, last > first else { return (nil, whole) }
-        let heard = record.words[first...last].map { matchTokens($0.text).joined(separator: " ") }
-        let (full, _, _) = TakeMatcher.commonRun(wanted, heard)
-        var restartAt: Int?
-        for offset in 1..<heard.count where heard[offset] == wanted[0] {
-            // The opening must come round again, not just its first word
-            guard offset + 1 < heard.count, heard[offset + 1] == wanted[1] else { continue }
-            let (rest, _, _) = TakeMatcher.commonRun(wanted, Array(heard[offset...]))
-            if rest >= full { restartAt = offset }
+        guard let first = inside.first, let last = inside.last, last > first else {
+            return (nil, whole, take.take.score)
         }
-        guard let restartAt else { return (nil, whole) }
-        let cut = record.words[first + restartAt].start
-        return (TimeSpan(start: whole.start, end: cut), TimeSpan(start: cut, end: whole.end))
+        let heard = TakeMatcher.heard(record)
+        let window = max(wanted.count, Int((Double(wanted.count) * 1.5).rounded(.up)))
+        var found: (at: Int, said: Int, end: Int)?
+        for start in (first + 1)...last where heard[start] == wanted[0] {
+            // The opening must come round again, not just its first word
+            guard start + 1 < heard.count, heard[start + 1] == wanted[1] else { continue }
+            let stop = min(heard.count, start + window)
+            let (rest, _, restEnd) = TakeMatcher.commonRun(wanted, Array(heard[start..<stop]))
+            let (all, _, _) = TakeMatcher.commonRun(wanted, Array(heard[first..<stop]))
+            if rest >= all, let restEnd { found = (start, rest, start + restEnd) }
+        }
+        guard let found else { return (nil, whole, take.take.score) }
+        let cut = record.words[found.at].start
+        return (TimeSpan(start: whole.start, end: cut),
+                TimeSpan(start: cut, end: record.words[found.end].end),
+                Double(found.said) / Double(wanted.count))
     }
 
     // MARK: A clip's marks, tidied
