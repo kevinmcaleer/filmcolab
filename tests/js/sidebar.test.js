@@ -188,6 +188,23 @@ describe('panel tabs in the storyboard sheet', () => {
         assert.deepEqual(visibleTabs(doc), ['notes-pane']);
     });
 
+    test('Option+digit that types a symbol in a text field is left to type (# on a UK Mac)', async () => {
+        const { window, doc } = await loadSidebar();
+        const field = doc.createElement('textarea');
+        doc.body.append(field);
+        const press = (target, key) => {
+            const event = new window.KeyboardEvent('keydown', { code: 'Digit3', key, altKey: true, bubbles: true, cancelable: true });
+            target.dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+        assert.equal(press(field, '#'), false);
+        assert.equal(press(field, '£'), false);
+        assert.deepEqual(visibleTabs(doc), []);
+        // Alt+3 that types no symbol (Windows, Linux) still picks the tab from the editor
+        assert.equal(press(field, '3'), true);
+        assert.deepEqual(visibleTabs(doc), ['notes-pane']);
+    });
+
     test('arrow keys move along the tabs, through the storyboard', async () => {
         const { window, doc } = await loadSidebar();
         window.openSidebarTab('notes');
