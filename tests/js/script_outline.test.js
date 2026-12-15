@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadStoryboardPage } = require('./storyboard_page');
+const { settle } = require('./helpers');
 
 // Issue 393: an optional outline of sections and shots beside the script
 describe('the outline beside the script', () => {
@@ -95,7 +96,9 @@ describe('the outline beside the script', () => {
         assert.deepEqual(rows().map(r => r.querySelector('.outline-time').textContent), ['0:07', '4s', '3s', '0:05', '0:15', '15s']);
         // A section with shots can fold; one without has nothing to fold
         assert.deepEqual(rows().map(r => r.getAttribute('aria-expanded')), ['true', null, null, null, 'true', null]);
-        assert.equal(outline.querySelectorAll('ul[role="group"]').length, 2);
+        // An empty section still has its list, so a shot can be dragged into it (issue 592)
+        assert.equal(outline.querySelectorAll('ul[role="group"]').length, 3);
+        assert.equal(outline.querySelector('.outline-section[data-scene-id="4"] ul[role="group"]').children.length, 0);
         assert.ok(outline.querySelector('.outline-section[data-scene-id="4"]').classList.contains('scene-colour-2'));
         assert.equal(doc.getElementById('script-outline-total').textContent, '0:27');
         // Names are text, never markup, and a row is named by its own text
@@ -216,5 +219,207 @@ describe('the outline beside the script', () => {
         test('is not offered under 1100px', () => {
             assert.match(css, /@media \(max-width: 1099\.98px\) \{\s*\.script-outline,\s*\.outline-toggle \{\s*display: none/);
         });
+    });
+});
+
+// Issue 592: sketching a video in the outline, written into the script
+describe('writing in the outline', () => {
+    let window;
+    let doc;
+    let api;
+    let editor;
+    const SCRIPT = '### Hook\n\n! TALKING HEAD\n\nHello there.\n\n! CLOSE UP\n\n## Bench\n\nHi.\n\n### Outro\n\n! WIDE\n\nBye.\n';
+    beforeEach(async () => {
+        ({ window, api } = await loadStoryboardPage());
+        doc = window.document;
+        window.localStorage.clear();
+        editor = doc.getElementById('markdown-editor');
+        editor.value = SCRIPT;
+        await window.syncMarkdownToCardsRealtime();
+        await window.loadCards(true);
+        window.eval("projectView = 'script'");
+        window.initScriptOutline();
+        doc.getElementById('outline-toggle').click();
+    });
+
+    const outline = () => doc.getElementById('script-outline');
+    const rows = () => [...outline().querySelectorAll('.outline-row')];
+    const field = () => outline().querySelector('.outline-field');
+    const key = (el, k, extra = {}) => el.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra }));
+    const type = async (text, k = 'Enter', extra = {}) => {
+        field().value = text;
+        field().dispatchEvent(new window.Event('input', { bubbles: true }));
+        key(field(), k, extra);
+        for (let i = 0; i < 5; i++) await settle();
+    };
+    const shotRow = (group, shot) => outline().querySelector(`.outline-shot[data-group="${group}"][data-shot="${shot}"]`);
+    const sectionRow = (group) => outline().querySelector(`.outline-section-row[data-group="${group}"]`);
+    const keysShown = () => [...doc.querySelectorAll('#script-outline-keys > span')].filter(el => !el.hidden).map(el => el.textContent.trim());
+
+    test('F2 renames a shot in place and writes its name line', async () => {
+        key(shotRow(0, 0), 'F2');
+        assert.equal(field().value, 'Talking head');
+        assert.equal(field().getAttribute('aria-label'), 'Shot name');
+        assert.equal(doc.activeElement, field());
+        assert.deepEqual(keysShown(), ['Enter next', 'Esc stop']);
+        await type('Robot on the desk', 'Escape');
+        assert.equal(editor.value, SCRIPT, 'Esc keeps the script as it was');
+        key(shotRow(0, 0), 'F2');
+        await type('Robot on the desk');
+        assert.match(editor.value, /! TALKING HEAD\n\n## Robot on the desk\n\nHello there\./);
+        assert.equal(api.script, editor.value, 'and it is saved');
+    });
+
+    test('a double-click renames a section heading as written', async () => {
+        sectionRow(1).dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }));
+        assert.equal(field().value, 'Outro');
+        await type('Wrap up', 'Escape');
+        sectionRow(1).dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }));
+        field().value = 'Wrap up';
+        field().dispatchEvent(new window.Event('blur'));
+        for (let i = 0; i < 5; i++) await settle();
+        assert.match(editor.value, /### Wrap up\n\n! WIDE/);
+    });
+
+    test('Enter after a name starts the next shot, and names typed one after another become shots', async () => {
+        key(shotRow(0, 0), 'F2');
+        await type('Robot on the desk');
+        // The new row sits after the one renamed
+        assert.ok(field(), 'a new row is open');
+        assert.equal(field().closest('li').previousElementSibling.querySelector('.outline-shot').dataset.shot, '0');
+        assert.deepEqual(keysShown(), ['Enter next', 'Shift+Tab make it a section', 'Esc stop', 'Backspace on an empty name removes it']);
+        await type('Parts laid out');
+        await type('Printing');
+        key(field(), 'Escape');
+        await settle();
+        assert.equal(field(), null);
+        assert.match(editor.value, /Hello there\.\n\n! WIDE SHOT\n\n## Parts laid out\n\n! WIDE SHOT\n\n## Printing\n\n! CLOSE UP\n\n## Bench/);
+        assert.deepEqual(Array.from(window.eval('scenes')[0].shots, s => s.title), ['Robot on the desk', 'Parts laid out', 'Printing', 'Bench']);
+    });
+
+    test('a new row is not in the script until it is named, and Esc or Backspace leaves nothing', async () => {
+        sectionRow(1).querySelector('.outline-add').click();
+        assert.ok(field());
+        assert.equal(editor.value, SCRIPT);
+        key(field(), 'Backspace');
+        await settle();
+        assert.equal(field(), null);
+        assert.equal(editor.value, SCRIPT);
+        // Enter on an empty name does nothing
+        sectionRow(1).querySelector('.outline-add').click();
+        await type('');
+        assert.ok(field());
+        assert.equal(editor.value, SCRIPT);
+    });
+
+    test('the + on a section adds a shot at its end', async () => {
+        sectionRow(0).querySelector('.outline-add').click();
+        await type('Close on the gripper', 'Escape');
+        assert.equal(editor.value, SCRIPT, 'Esc drops what was typed');
+        sectionRow(0).querySelector('.outline-add').click();
+        await type('Close on the gripper');
+        assert.match(editor.value, /Hi\.\n\n! WIDE SHOT\n\n## Close on the gripper\n\n### Outro/);
+    });
+
+    test('Add section types a new section at the end, then its shots', async () => {
+        const add = doc.getElementById('outline-add-section');
+        assert.equal(add.hidden, false);
+        add.click();
+        assert.equal(add.hidden, true, 'hidden while a name is typed');
+        assert.equal(field().getAttribute('aria-label'), 'Scene heading');
+        await type('Wiring');
+        await type('Servo wiring');
+        await type('Pico pinout');
+        key(field(), 'Escape');
+        await settle();
+        assert.ok(editor.value.endsWith('Bye.\n\n### Wiring\n\n! WIDE SHOT\n\n## Servo wiring\n\n! WIDE SHOT\n\n## Pico pinout\n\n'));
+        assert.deepEqual(Array.from(window.eval('scenes'), s => s.title), ['Hook', 'Outro', 'Wiring']);
+    });
+
+    test('Shift+Tab makes a new shot a section, taking the shots after it', async () => {
+        key(shotRow(0, 0), 'F2');
+        await type('Talking head');
+        // Unchanged names are not written
+        assert.equal(editor.value, SCRIPT);
+        key(field(), 'Tab', { shiftKey: true });
+        await settle();
+        assert.equal(field().closest('.outline-editing').getAttribute('aria-level'), '1');
+        assert.deepEqual(keysShown(), ['Enter next', 'Tab make it a shot', 'Esc stop', 'Backspace on an empty name removes it']);
+        await type('What you need', 'Escape');
+        key(shotRow(0, 0), 'F2');
+        await type('Talking head');
+        key(field(), 'Tab', { shiftKey: true });
+        await type('What you need');
+        key(field(), 'Escape');
+        await settle();
+        assert.match(editor.value, /Hello there\.\n\n### What you need\n\n! CLOSE UP\n\n## Bench/);
+        assert.deepEqual(Array.from(window.eval('scenes'), s => [s.title, s.shots.length]), [['Hook', 1], ['What you need', 1], ['Outro', 1]]);
+    });
+
+    test('Tab makes a new section a shot again', async () => {
+        doc.getElementById('outline-add-section').click();
+        key(field(), 'Tab');
+        await settle();
+        assert.equal(field().getAttribute('aria-label'), 'Shot name');
+        await type('Goodbye wave');
+        key(field(), 'Escape');
+        await settle();
+        assert.match(editor.value, /Bye\.\n\n! WIDE SHOT\n\n## Goodbye wave\n/);
+    });
+
+    test('the field and what is typed in it survive a redraw', () => {
+        key(shotRow(0, 1), 'F2');
+        field().value = 'Bench wid';
+        field().dispatchEvent(new window.Event('input', { bubbles: true }));
+        window.renderFilmstrip();
+        assert.equal(field().value, 'Bench wid');
+        assert.equal(doc.activeElement, field());
+    });
+
+    test('a folded section opens to show a new shot', () => {
+        outline().querySelector('.outline-section-row[data-group="0"] .outline-chevron').click();
+        assert.equal(shotRow(0, 0), null);
+        sectionRow(0).querySelector('.outline-add').click();
+        assert.ok(field());
+        assert.ok(shotRow(0, 0));
+    });
+
+    test('nothing can be written in a view-only project', () => {
+        window.eval("storyboard = { ...(storyboard || {}), role: 'viewer' }");
+        window.renderFilmstrip();
+        assert.equal(outline().querySelector('.outline-add'), null);
+        assert.equal(doc.getElementById('outline-add-section').hidden, true);
+        key(shotRow(0, 0), 'F2');
+        assert.equal(field(), null);
+    });
+});
+
+describe('dragging in the outline', () => {
+    let window;
+    let editor;
+    const SCRIPT = '### Hook\n\n! TALKING HEAD\n\nHello there.\n\n! CLOSE UP\n\nHi.\n\n### Outro\n\n! WIDE\n\nBye.\n';
+    beforeEach(async () => {
+        ({ window } = await loadStoryboardPage());
+        editor = window.document.getElementById('markdown-editor');
+        editor.value = SCRIPT;
+        await window.syncMarkdownToCardsRealtime();
+        await window.loadCards(true);
+        window.initScriptOutline();
+        window.document.getElementById('outline-toggle').click();
+    });
+
+    test('a shot dropped in another section moves there in the script', async () => {
+        await window.moveOutlineShot(0, 1, 1, 1);
+        assert.equal(editor.value, '### Hook\n\n! TALKING HEAD\n\nHello there.\n\n### Outro\n\n! WIDE\n\nBye.\n\n! CLOSE UP\n\nHi.\n');
+        const shots = [...window.document.querySelectorAll('#script-outline .outline-shots[data-group="1"] .outline-shot')];
+        assert.equal(shots.length, 2);
+    });
+
+    test('a section dropped above another moves with its shots, as one edit', async () => {
+        window.noteScriptEdit(editor);
+        await window.moveOutlineSection(1, 0);
+        assert.match(editor.value, /^### Outro\n\n! WIDE\n\nBye\.\n\n### Hook/);
+        window.scriptHistory('undo');
+        assert.equal(editor.value, SCRIPT);
     });
 });

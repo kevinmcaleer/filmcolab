@@ -527,7 +527,8 @@ async function editScript(change, { shown = null } = {}) {
         }
         return null;
     };
-    if (change(script.groups, find) === false) return false;
+    // The whole script is there too, for a change that reaches past the groups
+    if (change(script.groups, find, script) === false) return false;
 
     const text = joinScriptGroups(script);
     if (text === editor.value) return true;
