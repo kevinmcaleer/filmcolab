@@ -60,6 +60,67 @@ public func cameraName(make: String?, model: String?, fileName: String) -> Strin
     return nil
 }
 
+/// A clip named in FCPXML dragged out of Final Cut: its media file and
+/// where its timecode starts.
+public struct EventClip: Equatable, Sendable {
+    public let url: URL
+    public let sourceStart: Double?
+
+    public init(url: URL, sourceStart: Double? = nil) {
+        self.url = url
+        self.sourceStart = sourceStart
+    }
+}
+
+/// What Final Cut hands over when an event or clips are dragged from its
+/// browser: the event's name, when it says, and the clips' media.
+public struct DroppedEvent: Equatable, Sendable {
+    public let name: String?
+    public let clips: [EventClip]
+}
+
+/// An FCPXML time ("86486400/24000s", "5s") in seconds.
+public func fcpxmlSeconds(_ value: String) -> Double? {
+    let trimmed = value.hasSuffix("s") ? String(value.dropLast()) : value
+    let parts = trimmed.split(separator: "/")
+    if parts.count == 2, let top = Double(parts[0]), let bottom = Double(parts[1]), bottom != 0 {
+        return top / bottom
+    }
+    return parts.count == 1 ? Double(trimmed) : nil
+}
+
+/// Reads the event name and each asset's media file and start out of FCPXML.
+public func droppedEvent(fromFCPXML text: String) -> DroppedEvent {
+    func firstGroup(_ pattern: String, in source: String) -> String? {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.dotMatchesLineSeparators]),
+              let match = regex.firstMatch(in: source, range: NSRange(source.startIndex..., in: source)),
+              let range = Range(match.range(at: 1), in: source) else { return nil }
+        return String(source[range])
+    }
+    func unescape(_ value: String) -> String {
+        value.replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&lt;", with: "<")
+            .replacingOccurrences(of: "&gt;", with: ">").replacingOccurrences(of: "&apos;", with: "'")
+            .replacingOccurrences(of: "&amp;", with: "&")
+    }
+    let name = firstGroup(#"<event\b[^>]*?\bname="([^"]*)""#, in: text).map(unescape)
+    var clips: [EventClip] = []
+    var seen = Set<URL>()
+    // An asset is one tag (older FCPXML, src on the tag) or a tag with a media-rep inside
+    if let regex = try? NSRegularExpression(pattern: #"<asset\s([^>]*?)(?:/>|>(.*?)</asset>)"#,
+                                            options: [.dotMatchesLineSeparators]) {
+        for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+            guard let tagRange = Range(match.range(at: 1), in: text) else { continue }
+            let tag = String(text[tagRange])
+            let body = Range(match.range(at: 2), in: text).map { String(text[$0]) } ?? ""
+            guard let raw = firstGroup(#"\bsrc="(file://[^"]+)""#, in: body) ?? firstGroup(#"\bsrc="(file://[^"]+)""#, in: tag),
+                  let url = URL(string: unescape(raw)), seen.insert(url).inserted else { continue }
+            let start = firstGroup(#"\bstart="([^"]*)""#, in: tag).flatMap(fcpxmlSeconds)
+            clips.append(EventClip(url: url, sourceStart: start))
+        }
+    }
+    return DroppedEvent(name: name, clips: clips)
+}
+
 // MARK: Matching clips to the whole script (issue #606)
 
 /// A spoken line of the script, and where it sits.
@@ -215,6 +276,10 @@ public struct ClipAssignment: Codable, Equatable, Sendable {
 public struct FootageLibrary: Codable, Equatable, Sendable {
     public private(set) var paths: [String]
     public private(set) var assignments: [String: ClipAssignment]
+    /// Takes chosen by hand as a line's keeper, by `lineKey` (issue #609)
+    public private(set) var keepers: [String: KeeperChoice]?
+    /// The Final Cut event the clips came from, so marks go back to it (issue #610)
+    public var eventName: String?
 
     public init(paths: [String] = [], assignments: [String: ClipAssignment] = [:]) {
         self.paths = paths
@@ -230,6 +295,14 @@ public struct FootageLibrary: Codable, Equatable, Sendable {
     public mutating func remove(_ path: String) {
         paths.removeAll { $0 == path }
         assignments[path] = nil
+    }
+
+    /// Keeps one take of a line instead of the last complete one; nil goes
+    /// back to the last.
+    public mutating func keep(_ choice: KeeperChoice?, for key: String) {
+        var chosen = keepers ?? [:]
+        chosen[key] = choice
+        keepers = chosen.isEmpty ? nil : chosen
     }
 
     /// Files a clip under a scene or shot; nil lets the words decide again.

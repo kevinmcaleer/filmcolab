@@ -94,8 +94,10 @@ struct FootageTab: View {
                 accepted = true
                 provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in
                     guard let data else { return }
-                    let urls = mediaURLs(inFCPXML: data)
-                    Task { @MainActor in footage.add(urls, reading: takes) }
+                    let event = droppedEvent(inFCPXML: data)
+                    Task { @MainActor in
+                        footage.add(event.urls, reading: takes, sourceStarts: event.sourceStarts, eventName: event.name)
+                    }
                 }
             }
         }
@@ -154,6 +156,8 @@ struct FootageTab: View {
                     }
                 }
                 .listStyle(.inset)
+                Divider()
+                TrimLegend()
             }
         } else if model.outline == nil {
             EmptyMessage(title: "Loading the script", detail: nil)
@@ -166,6 +170,12 @@ struct FootageTab: View {
         HStack(spacing: 16) {
             FootageStat(value: formatPosition(Int(sort.filmedSeconds.rounded())),
                         label: "filmed, \(countOf(sort.clipCount, "clip"))")
+            if let plan = footage.plan {
+                FootageStat(value: formatPosition(Int(plan.keeperSeconds().rounded())), label: "keepers", tint: .green)
+            }
+            if let outline = model.outline {
+                FootageStat(value: formatPosition(outline.totalSeconds), label: "script plan")
+            }
             FootageStat(value: "\(sort.missingCount)",
                         label: sort.missingCount == 1 ? "shot not found" : "shots not found",
                         tint: sort.missingCount == 0 ? .green : .orange)
@@ -173,6 +183,15 @@ struct FootageTab: View {
                 FootageStat(value: "\(sort.unsorted.count)", label: "unsorted")
             }
             Spacer(minLength: 0)
+            Label("Marks", systemImage: "star.leadinghalf.filled")
+                .font(.callout)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.18)))
+                .contentShape(Rectangle())
+                .onDrag { model.dragProvider(forFootageOf: storyboard) }
+                .help("Drag onto your library in Final Cut: keepers become Favourites, false starts, repeats and silence become Rejected, and each clip gets its scene as a keyword. Then choose Hide Rejected in the browser.")
+                .accessibilityLabel("Drag the marks into Final Cut")
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -223,6 +242,10 @@ struct FootageTab: View {
 
     private func status(of item: SceneFootage) -> String {
         var parts = [countOf(item.clips.count, "clip")]
+        if let plan = footage.plan, item.hasLines {
+            let kept = plan.keeperSeconds(ofShots: Set(item.scene.shots.map(\.id)))
+            parts.append("keepers \(formatPosition(Int(kept.rounded()))) of \(formatPosition(item.scene.seconds)) planned")
+        }
         if item.allCovered {
             parts.append("all lines covered")
         } else if item.missingShots.count == 1, let shot = item.missingShots.first {
@@ -259,6 +282,8 @@ struct FootageTab: View {
             }
         }
         return FootageClipRow(clip: clip, detail: detail, byHand: byHand, outline: outline,
+                              marks: footage.plan?.marks(of: clip.path) ?? [],
+                              onKeep: { footage.keep($0, in: clip.path) },
                               onFile: { footage.file(clip.path, under: $0) },
                               onRemove: { footage.remove(clip.path) },
                               onShow: show)
@@ -291,6 +316,8 @@ private struct FootageClipRow: View {
     let detail: String
     let byHand: Bool
     let outline: StoryboardOutline
+    let marks: [TrimMark]
+    let onKeep: (TrimMark) -> Void
     let onFile: (ClipAssignment?) -> Void
     let onRemove: () -> Void
     /// Shows the clip's first shot in the Takes tab
@@ -316,9 +343,12 @@ private struct FootageClipRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
+                if !marks.isEmpty {
+                    TrimRibbon(marks: marks, duration: clip.duration)
+                }
             }
             Spacer(minLength: 4)
-            Text(formatPosition(Int(clip.duration.rounded())))
+            Text(lengths)
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
             Menu {
@@ -338,8 +368,24 @@ private struct FootageClipRow: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// "0:22 / 1:31": keepers of the clip's length, or just its length.
+    private var lengths: String {
+        let whole = formatPosition(Int(clip.duration.rounded()))
+        let kept = marks.filter { $0.kind == .keeper }.reduce(0) { $0 + $1.span.length }
+        return kept > 0 ? "\(formatPosition(Int(kept.rounded()))) / \(whole)" : whole
+    }
+
     @ViewBuilder
     private var fileMenu: some View {
+        let repeats = marks.filter { $0.kind == .repeated }
+        if !repeats.isEmpty {
+            Menu("Keep another take") {
+                ForEach(repeats) { mark in
+                    Button("The take at \(formatPosition(Int(mark.span.start))): \(mark.line ?? "")") { onKeep(mark) }
+                }
+            }
+            Divider()
+        }
         ForEach(outline.scenes) { scene in
             Menu(numberedTitle(of: scene, in: outline)) {
                 Button("The whole scene") { onFile(ClipAssignment(sceneID: scene.id)) }
@@ -385,6 +431,80 @@ private struct MissingShotRow: View {
                 }
                 .help("Put this shot on the list to film again")
             }
+        }
+    }
+}
+
+/// A clip from start to end: green to keep, red for false starts and
+/// repeats, grey for silence, amber for talk that is not in the script.
+private struct TrimRibbon: View {
+    let marks: [TrimMark]
+    let duration: Double
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(Color.secondary.opacity(0.15))
+                ForEach(marks) { mark in
+                    Rectangle()
+                        .fill(mark.kind.color)
+                        .frame(width: max(1, geometry.size.width * mark.span.length / max(duration, 0.1)))
+                        .offset(x: geometry.size.width * mark.span.start / max(duration, 0.1))
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 3))
+        }
+        .frame(height: 8)
+        .accessibilityElement()
+        .accessibilityLabel(summary)
+    }
+
+    private var summary: String {
+        func count(_ kind: TrimKind) -> Int { marks.filter { $0.kind == kind }.count }
+        return "\(countOf(count(.keeper), "keeper")), \(countOf(count(.falseStart) + count(.repeated), "rejected take")), \(countOf(count(.silence), "silence"))"
+    }
+}
+
+/// What the ribbon's colours mean.
+private struct TrimLegend: View {
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach([TrimKind.keeper, .repeated, .silence, .offScript], id: \.self) { kind in
+                HStack(spacing: 4) {
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(kind.color)
+                        .frame(width: 9, height: 9)
+                        .accessibilityHidden(true)
+                    Text(kind.legend)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+    }
+}
+
+private extension TrimKind {
+    var color: Color {
+        switch self {
+        case .keeper: return .green
+        case .falseStart, .repeated: return .red.opacity(0.75)
+        case .silence: return .secondary.opacity(0.45)
+        case .offScript: return .orange
+        }
+    }
+
+    var legend: String {
+        switch self {
+        case .keeper: return "Keeper"
+        case .falseStart, .repeated: return "False start or repeat"
+        case .silence: return "Silence"
+        case .offScript: return "Off script"
         }
     }
 }

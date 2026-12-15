@@ -24,6 +24,8 @@ final class TakesModel: ObservableObject {
     /// Clips waiting to be read, for the Footage tab's progress (issue #605)
     @Published private(set) var queue: [URL] = []
     private var running = false
+    /// Where each clip's timecode starts, as Final Cut said when it was dragged in (issue #610)
+    private var sourceStarts: [String: Double] = [:]
     private let store = TranscriptStore()
 
     static let mediaExtensions: Set<String> = ["mov", "mp4", "m4v", "mxf", "avi", "m4a", "wav", "aif", "aiff", "mp3", "caf"]
@@ -34,7 +36,15 @@ final class TakesModel: ObservableObject {
 
     /// Queues clips not read yet, or changed on disk since they were read.
     /// A folder stands for the clips inside it.
-    func add(_ urls: [URL]) {
+    func add(_ urls: [URL], sourceStarts starts: [String: Double] = [:]) {
+        sourceStarts.merge(starts) { _, new in new }
+        // A clip read before Final Cut told us its timecode learns it now
+        for (index, record) in transcripts.enumerated() {
+            if let start = starts[record.path], record.sourceStart != start {
+                transcripts[index] = record.with(sourceStart: start)
+                store.save(transcripts[index])
+            }
+        }
         let known = Dictionary(transcripts.map { ($0.path, $0) }, uniquingKeysWith: { _, last in last })
         let fresh = urls.flatMap { Self.clips(in: $0) }.filter { url in
             guard !queue.contains(url) else { return false }
@@ -94,7 +104,7 @@ final class TakesModel: ObservableObject {
             let url = queue.removeFirst()
             working = url.deletingPathExtension().lastPathComponent
             do {
-                let transcript = try await Self.transcribe(url)
+                let transcript = try await Self.transcribe(url).with(sourceStart: sourceStarts[url.path])
                 transcripts.removeAll { $0.path == transcript.path }
                 transcripts.append(transcript)
                 store.save(transcript)
@@ -348,17 +358,20 @@ struct TranscriptStore {
     }
 }
 
-/// The clips in an FCPXML dragged from Final Cut's browser: their media files.
-func mediaURLs(inFCPXML data: Data) -> [URL] {
-    guard let text = String(data: data, encoding: .utf8) else { return [] }
-    let pattern = #"src="(file://[^"]+)""#
-    guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
-    let range = NSRange(text.startIndex..., in: text)
-    var seen = Set<URL>()
-    return regex.matches(in: text, range: range).compactMap { match -> URL? in
-        guard let found = Range(match.range(at: 1), in: text) else { return nil }
-        let raw = String(text[found]).replacingOccurrences(of: "&amp;", with: "&")
-        guard let url = URL(string: raw), seen.insert(url).inserted else { return nil }
-        return url
+/// The clips in an FCPXML dragged from Final Cut's browser: their media
+/// files, where each one's timecode starts, and the event's name when given.
+func droppedEvent(inFCPXML data: Data) -> DroppedEvent {
+    droppedEvent(fromFCPXML: String(data: data, encoding: .utf8) ?? "")
+}
+
+extension DroppedEvent {
+    var urls: [URL] { clips.map(\.url) }
+
+    var sourceStarts: [String: Double] {
+        var starts: [String: Double] = [:]
+        for clip in clips {
+            if let start = clip.sourceStart { starts[clip.url.path] = start }
+        }
+        return starts
     }
 }

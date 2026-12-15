@@ -48,11 +48,15 @@ public struct Transcript: Codable, Equatable, Sendable {
     /// The file's size and change time when it was read, to notice a new file
     public let fileSize: Int?
     public let fileModified: Double?
+    /// Where the clip's own timecode starts, in seconds, as Final Cut gave it
+    /// when the clip was dragged from its browser. Ranges sent back to Final
+    /// Cut are counted from here (issue #610).
+    public let sourceStart: Double?
 
     public init(clipName: String, path: String, duration: Double, words: [TranscriptWord],
                 frameRate: Double? = nil, width: Int? = nil, height: Int? = nil,
                 recordedAt: Double? = nil, camera: String? = nil, silences: [TimeSpan]? = nil,
-                fileSize: Int? = nil, fileModified: Double? = nil) {
+                fileSize: Int? = nil, fileModified: Double? = nil, sourceStart: Double? = nil) {
         self.clipName = clipName
         self.path = path
         self.duration = duration
@@ -65,6 +69,14 @@ public struct Transcript: Codable, Equatable, Sendable {
         self.silences = silences
         self.fileSize = fileSize
         self.fileModified = fileModified
+        self.sourceStart = sourceStart
+    }
+
+    /// The same record, knowing where the clip's timecode starts.
+    public func with(sourceStart: Double?) -> Transcript {
+        Transcript(clipName: clipName, path: path, duration: duration, words: words, frameRate: frameRate,
+                   width: width, height: height, recordedAt: recordedAt, camera: camera, silences: silences,
+                   fileSize: fileSize, fileModified: fileModified, sourceStart: sourceStart)
     }
 
     /// The file on disk is not the one this record was read from, or the
@@ -264,7 +276,7 @@ public struct TakeMatcher {
 /// FCPXML that drops one take, a range of a clip on disk, onto the timeline
 /// as an asset clip (issue #391). Times are rounded to the clip's frames.
 public func takeFCPXML(_ take: TakeMatch, clipDuration: Double, frameRate: Double, width: Int, height: Int,
-                       padding: Double = 0.25) -> String {
+                       padding: Double = 0.25, sourceStart: Double = 0) -> String {
     let fps = frameRate > 0 ? frameRate : 25
     let (frameNumerator, timescale) = frameDuration(for: fps)
     func time(_ seconds: Double) -> String {
@@ -281,11 +293,11 @@ public func takeFCPXML(_ take: TakeMatch, clipDuration: Double, frameRate: Doubl
     <fcpxml version="1.11">
         <resources>
             <format id="r1" frameDuration="\(frameNumerator)/\(timescale)s" width="\(width)" height="\(height)"/>
-            <asset id="r2" name="\(name)" start="0s" duration="\(time(clipDuration))" hasVideo="1" hasAudio="1" format="r1" audioSources="1" audioChannels="2">
+            <asset id="r2" name="\(name)" start="\(time(sourceStart))" duration="\(time(clipDuration))" hasVideo="1" hasAudio="1" format="r1" audioSources="1" audioChannels="2">
                 <media-rep kind="original-media" src="\(xmlEscape(url))"/>
             </asset>
         </resources>
-        <asset-clip ref="r2" name="\(name)" offset="0s" start="\(time(start))" duration="\(time(end - start))" format="r1" tcFormat="NDF"/>
+        <asset-clip ref="r2" name="\(name)" offset="0s" start="\(time(sourceStart + start))" duration="\(time(end - start))" format="r1" tcFormat="NDF"/>
     </fcpxml>
     """
 }

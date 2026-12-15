@@ -714,3 +714,102 @@ final class TrimTests: XCTestCase {
         XCTAssertEqual(left, [TimeSpan(start: 0, end: 2), TimeSpan(start: 3, end: 5)])
     }
 }
+
+final class FootageExportTests: XCTestCase {
+    func testFCPXMLTimes() {
+        XCTAssertEqual(fcpxmlSeconds("86486400/24000s") ?? 0, 3603.6, accuracy: 0.0001)
+        XCTAssertEqual(fcpxmlSeconds("5s"), 5)
+        XCTAssertEqual(fcpxmlSeconds("0s"), 0)
+        XCTAssertNil(fcpxmlSeconds("soon"))
+    }
+
+    func testADroppedEventNamesItsClips() {
+        let xml = """
+        <fcpxml version="1.11"><resources>
+        <format id="r1" frameDuration="100/2500s"/>
+        <asset id="r2" name="A001" start="90000/2500s" duration="10s" hasVideo="1">
+            <media-rep kind="original-media" src="file:///Volumes/Media/A001%20C003.mov"/>
+        </asset>
+        <asset id="r3" name="old" src="file:///Volumes/Media/B&amp;W.mov" start="0s"/>
+        </resources>
+        <event name="Robot arm &amp; shoot">
+            <asset-clip ref="r2" name="A001" start="90000/2500s" duration="10s"/>
+        </event></fcpxml>
+        """
+        let event = droppedEvent(fromFCPXML: xml)
+        XCTAssertEqual(event.name, "Robot arm & shoot")
+        XCTAssertEqual(event.clips.map(\.url.path), ["/Volumes/Media/A001 C003.mov", "/Volumes/Media/B&W.mov"])
+        XCTAssertEqual(event.clips.map(\.sourceStart), [36, 0])
+        XCTAssertNil(droppedEvent(fromFCPXML: "<fcpxml/>").name)
+    }
+
+    func testATakeIsCountedFromTheClipsTimecode() {
+        let take = TakeMatch(clipName: "A", path: "/Clips/A.mov", start: 4, end: 6, score: 1)
+        let xml = takeFCPXML(take, clipDuration: 60, frameRate: 25, width: 1920, height: 1080, padding: 0, sourceStart: 3600)
+        XCTAssertTrue(xml.contains("start=\"9000000/2500s\" duration=\"150000/2500s\""), "the asset starts at its timecode")
+        XCTAssertTrue(xml.contains("start=\"9010000/2500s\" duration=\"5000/2500s\""), "the take is counted from there")
+    }
+
+    func testMarksGoToFinalCutAsRatingsAndKeywords() {
+        let record = Transcript(clipName: "A & B", path: "/Clips/A B.mov", duration: 20, words: [],
+                                frameRate: 25, width: 1920, height: 1080, silences: [], sourceStart: 100)
+        let clip = MarkedClip(record: record, marks: [
+            TrimMark(kind: .falseStart, span: TimeSpan(start: 0, end: 4)),
+            TrimMark(kind: .keeper, span: TimeSpan(start: 4, end: 10)),
+            TrimMark(kind: .offScript, span: TimeSpan(start: 10, end: 14)),
+            TrimMark(kind: .silence, span: TimeSpan(start: 14, end: 30)),
+        ], keywords: [ClipKeyword(value: "2 Wiring <servo>", span: TimeSpan(start: 4, end: 10))], scene: "2 Wiring <servo>")
+        let xml = footageFCPXML(eventName: "Shoot \"one\"", clips: [clip])
+        XCTAssertTrue(xml.contains("<event name=\"Shoot &quot;one&quot;\">"))
+        XCTAssertTrue(xml.contains("<format id=\"f1\" frameDuration=\"100/2500s\" width=\"1920\" height=\"1080\"/>"))
+        XCTAssertTrue(xml.contains("<asset id=\"a1\" name=\"A &amp; B\" start=\"250000/2500s\" duration=\"50000/2500s\" hasVideo=\"1\" hasAudio=\"1\" format=\"f1\""))
+        XCTAssertTrue(xml.contains("src=\"file:///Clips/A%20B.mov\""))
+        XCTAssertTrue(xml.contains("<rating start=\"250000/2500s\" duration=\"10000/2500s\" value=\"reject\" note=\"False start\"/>"))
+        XCTAssertTrue(xml.contains("<rating start=\"260000/2500s\" duration=\"15000/2500s\" value=\"favorite\"/>"))
+        XCTAssertTrue(xml.contains("<rating start=\"285000/2500s\" duration=\"15000/2500s\" value=\"reject\" note=\"Silence\"/>"),
+                      "a mark stops at the end of the clip")
+        XCTAssertFalse(xml.contains("Off script"), "off-script talk is left for the editor")
+        XCTAssertTrue(xml.contains("<keyword start=\"260000/2500s\" duration=\"15000/2500s\" value=\"2 Wiring &lt;servo&gt;\"/>"))
+        XCTAssertTrue(xml.contains("<md key=\"com.apple.proapps.scene\" value=\"2 Wiring &lt;servo&gt;\"/>"))
+        XCTAssertNotNil(try? XMLDocument(xmlString: xml), "well formed")
+    }
+
+    func testEachSortedClipGetsItsScenesKeyword() {
+        let outline = StoryboardOutline(scenes: [
+            StoryboardScene(id: 1, title: "Hook", shots: [Shot(id: 11, title: "Hello", markdownContent: "Today we build a robot arm from a pico.")]),
+            StoryboardScene(id: 2, title: "Wiring", shots: [Shot(id: 21, title: "Pins", markdownContent: "The servo has three wires.")]),
+        ])
+        func record(_ name: String, _ text: String) -> Transcript {
+            let words = text.split(separator: " ").enumerated().map { index, word in
+                TranscriptWord(text: String(word), start: Double(index), end: Double(index) + 0.8)
+            }
+            return Transcript(clipName: name, path: "/Clips/\(name).mov", duration: 30, words: words, silences: [])
+        }
+        let records = [record("A", "right today we build a robot arm from a pico"), record("B", ""), record("C", "")]
+        let matched = FootageMatcher().match(records, to: outline)
+        let assignments = ["/Clips/B.mov": ClipAssignment(sceneID: 2)]
+        let sort = sortFootage(matched, outline: outline, assignments: assignments)
+        let plan = Trimmer().plan(clips: matched, transcripts: records)
+        let marked = markedClips(sort: sort, plan: plan, records: records, outline: outline)
+        XCTAssertEqual(marked.map(\.record.clipName), ["A", "B", "C"])
+        XCTAssertEqual(marked[0].keywords, [ClipKeyword(value: "1 Hook", span: TimeSpan(start: 1, end: 9.8))])
+        XCTAssertEqual(marked[0].scene, "1 Hook")
+        XCTAssertEqual(marked[0].marks.map(\.kind), [.keeper])
+        XCTAssertEqual(marked[1].keywords, [ClipKeyword(value: "2 Wiring", span: TimeSpan(start: 0, end: 30))], "filed by hand: all of it")
+        XCTAssertTrue(marked[2].keywords.isEmpty)
+        XCTAssertNil(marked[2].scene)
+    }
+
+    func testChoosingAKeeperIsRemembered() throws {
+        var library = FootageLibrary(paths: ["/a.mov"])
+        library.keep(KeeperChoice(path: "/a.mov", start: 4), for: lineKey(shotID: 11, lineIndex: 0))
+        library.eventName = "Shoot"
+        let copy = try JSONDecoder().decode(FootageLibrary.self, from: JSONEncoder().encode(library))
+        XCTAssertEqual(copy.keepers?["11:0"], KeeperChoice(path: "/a.mov", start: 4))
+        XCTAssertEqual(copy.eventName, "Shoot")
+        library.keep(nil, for: "11:0")
+        XCTAssertNil(library.keepers)
+        let old = try JSONDecoder().decode(FootageLibrary.self, from: Data(#"{"paths":["/a.mov"],"assignments":{}}"#.utf8))
+        XCTAssertNil(old.eventName)
+    }
+}

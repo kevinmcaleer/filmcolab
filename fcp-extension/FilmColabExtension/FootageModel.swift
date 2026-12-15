@@ -7,6 +7,8 @@ import FilmColabKit
 @MainActor
 final class FootageModel: ObservableObject {
     @Published private(set) var sort: FootageSort?
+    /// What to keep of each clip (issue #609)
+    @Published private(set) var plan: TrimPlan?
     @Published private(set) var library = FootageLibrary()
 
     private var storyboardID: Int?
@@ -23,16 +25,43 @@ final class FootageModel: ObservableObject {
         library = store.load(id)
         clips = []
         sort = nil
+        plan = nil
     }
 
     /// Adds clips (or folders of clips) to this project and has them read.
-    func add(_ urls: [URL], reading takes: TakesModel) {
+    func add(_ urls: [URL], reading takes: TakesModel, sourceStarts: [String: Double] = [:], eventName: String? = nil) {
         let files = urls.flatMap { TakesModel.clips(in: $0) }
         guard !files.isEmpty else { return }
         library.add(files.map(\.path))
+        if let eventName, !eventName.isEmpty { library.eventName = eventName }
         save()
-        takes.add(files)
+        takes.add(files, sourceStarts: sourceStarts)
         rematch()
+    }
+
+    /// Keeps this take of its line instead of the last complete one (issue #609).
+    func keep(_ mark: TrimMark, in path: String) {
+        guard let shotID = mark.shotID, let lineIndex = mark.lineIndex else { return }
+        // A mark's start may have been cut back or widened: the take is the one that holds it
+        let take = clips.first { $0.path == path }?.takes.first {
+            $0.shotID == shotID && $0.lineIndex == lineIndex
+                && $0.take.start <= mark.span.end && mark.span.start <= $0.take.end
+        }
+        guard let take else { return }
+        library.keep(KeeperChoice(path: path, start: take.take.start), for: lineKey(shotID: shotID, lineIndex: lineIndex))
+        save()
+        resort()
+    }
+
+    /// The marks and scene keywords as FCPXML for Final Cut's browser
+    /// (issues #608 and #610). Nil until there is something to send.
+    func fcpxml(named projectTitle: String) -> String? {
+        guard let sort, let outline, sort.clipCount > 0 else { return nil }
+        let wanted = Set(library.paths)
+        let marked = markedClips(sort: sort, plan: plan, records: transcripts.filter { wanted.contains($0.path) },
+                                 outline: outline)
+        guard !marked.isEmpty else { return nil }
+        return footageFCPXML(eventName: library.eventName ?? "\(projectTitle) footage", clips: marked)
     }
 
     /// The clips read so far, or the script, changed.
@@ -64,11 +93,15 @@ final class FootageModel: ObservableObject {
     private func resort() {
         guard let outline else { return }
         sort = sortFootage(clips, outline: outline, assignments: library.assignments)
+        let wanted = Set(library.paths)
+        plan = Trimmer().plan(clips: clips, transcripts: transcripts.filter { wanted.contains($0.path) },
+                              choices: library.keepers ?? [:])
     }
 
     private func rematch() {
         guard let outline else {
             sort = nil
+            plan = nil
             return
         }
         let wanted = Set(library.paths)

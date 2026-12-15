@@ -101,8 +101,8 @@ struct TakesTab: View {
                 accepted = true
                 provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in
                     guard let data else { return }
-                    let urls = mediaURLs(inFCPXML: data)
-                    Task { @MainActor in takes.add(urls) }
+                    let event = droppedEvent(inFCPXML: data)
+                    Task { @MainActor in takes.add(event.urls, sourceStarts: event.sourceStarts) }
                 }
             }
         }

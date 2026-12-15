@@ -237,9 +237,20 @@ final class PanelModel: ObservableObject {
         let transcript = transcripts.first { $0.path == take.path }
         let xml = takeFCPXML(take, clipDuration: transcript?.duration ?? take.end + 1,
                              frameRate: transcript?.frameRate ?? 25,
-                             width: transcript?.width ?? 1920, height: transcript?.height ?? 1080)
+                             width: transcript?.width ?? 1920, height: transcript?.height ?? 1080,
+                             sourceStart: transcript?.sourceStart ?? 0)
         let data = Data(xml.utf8)
         return fcpxmlItemProvider(named: take.clipName) { data }
+    }
+
+    /// The Footage tab's marks and scene keywords for Final Cut's browser
+    /// (issues #608 and #610), built here: the media is on this Mac.
+    func dragProvider(forFootageOf storyboard: StoryboardSummary) -> NSItemProvider {
+        let data = footage.fcpxml(named: storyboard.title).map { Data($0.utf8) }
+        return fcpxmlItemProvider(named: "\(storyboard.title) footage") {
+            guard let data else { throw FilmColabError.empty }
+            return data
+        }
     }
 
     // MARK: Pairing a phone (issue #341)
