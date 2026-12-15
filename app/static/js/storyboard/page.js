@@ -44,6 +44,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // A PDF tab restored on page load opened before the script arrived
     if (sidebarState.open && sidebarState.tab === 'script') renderScript({ quiet: true });
     initializeWebSocket();
+    initializeRemoteCarets();
     initShotTypeSync();
 
     // Comments pinned to the script

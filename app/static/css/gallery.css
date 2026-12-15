@@ -181,3 +181,9 @@
     font-size: var(--fc-type-micro-size);
 }
 
+
+/* A menu shown open in place, not floating over the page */
+.gallery-static-menu {
+    position: static;
+    margin-top: var(--fc-space-4);
+}

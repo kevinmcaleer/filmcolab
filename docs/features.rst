@@ -924,6 +924,32 @@ Storyboard-level discussion system:
 - Relative timestamps
 - Real-time updates across connected users
 
+Who's here
+----------
+
+When anyone else has the project open, including you on another device,
+circles in the top bar show who is here (issue #586):
+
+- One circle per device, in that person's colour, with their initials. A
+  dashed circle can only view; a phone has a small phone mark.
+- Press the circles for the list: "You, on this Mac", "You, on an iPhone",
+  and everyone else by name, with what they are doing ("Editing the script",
+  "Viewing the storyboard").
+- Alone, or offline, nothing shows.
+- In the script, each other person who can edit has a caret in their colour
+  with a small name flag ("Sam", or "Kevin · iPhone" for your own other
+  device) and a tint over what they have selected. The flag fades after two
+  seconds still. The outline shows a dot where they are, and **Go to** in the
+  menu brings their place into view (issue #587).
+- Typing is live: each change goes to everyone else as it is made, not when
+  you pause, and changes made at the same moment are both kept, one after
+  the other (issue #589).
+- The server saves the script a second after the last change, once for
+  everyone. A device that loses its connection keeps typing; when it is back
+  it gets what it missed and sends what you typed. Changes made outside the
+  editor, such as renaming a card on the storyboard, show up in every open
+  editor without losing anyone's typing (issue #590).
+
 Teleprompter
 -------------
 

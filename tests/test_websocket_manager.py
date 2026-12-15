@@ -410,4 +410,4 @@ class TestStoryboardSocketExits:
         await room.join(laptop, 1, user_id=1)
         await room.join(phone, 1, user_id=2)
         await room.leave(phone, 1, user_id=2)
-        assert laptop.sent[-1] == {"type": "user_left", "user_id": 2, "active_users": 1}
+        assert laptop.sent[-1] == {"type": "user_left", "user_id": 2, "active_users": 1, "people": []}

@@ -7,13 +7,15 @@ from typing import Optional, Tuple
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect, Query
 from sqlalchemy.orm import Session
 
-from app.models import Cut, SessionLocal, User, Storyboard
+from app.models import CollaborationRole, Cut, SessionLocal, User, Storyboard
 from app.services.auth import decode_access_token, is_scoped_token, token_can_read_teleprompter, token_version_matches
 from app.services.api_tokens import is_api_token, user_for_api_token
 from app.services.websocket_manager import manager, teleprompter_manager, valid_control
 from app.api.storyboards import get_storyboard_role
 from app.api.review_links import open_link, reviewer_from_cookie
 from app.services.notes_live import notes_rooms
+from app.services.presence import display_name
+from app.services.script_sync import storyboard_markdown
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +81,23 @@ def get_user_from_payload(payload: Optional[dict], db: Session) -> Optional[User
     return user
 
 
+def stored_script(storyboard_id: int) -> str:
+    """The project's script as stored, for the live room to start from."""
+    db = SessionLocal()
+    try:
+        storyboard = db.query(Storyboard).filter(Storyboard.id == storyboard_id).first()
+        return storyboard_markdown(db, storyboard) if storyboard else ""
+    finally:
+        db.close()
+
+
+def can_edit_storyboard(storyboard_id: int, user: User, db: Session) -> bool:
+    """Whether the user may change the storyboard: its owner or an editor."""
+    storyboard = db.query(Storyboard).filter(Storyboard.id == storyboard_id).first()
+    role = get_storyboard_role(storyboard, user, db) if storyboard else None
+    return role in (CollaborationRole.OWNER, CollaborationRole.EDITOR)
+
+
 def check_socket_access(
     token: str,
     storyboard_id: int,
@@ -142,7 +161,29 @@ async def websocket_endpoint(
       the top of the teleprompter (line -1 is the card's heading); null when the
       last teleprompter closed. Sent on connect too while a teleprompter is open.
 
+    - welcome: {type, session_id} this socket's id, sent after its first hello
+    - presence: {type, people: [{session_id, user_id, name, initials, colour,
+      device, view, mode, can_edit, caret}]} everyone who has said hello, in the
+      order they joined; sent whenever that changes
+
     Message types sent by client:
+    - script_open: {type, base?, epoch?} start editing live; answered with
+      script_state {type, text, version, epoch}, or, for a device coming
+      back to the same room with the version it had, script_catchup {type,
+      edits: [{ops, client, id}], base, version, epoch}
+    - script_saved: {type, version} (sent) the server stored the room's
+      text as it was at that version
+    - edit: {type, base, ops, id, client} a live edit made on version `base` (ops as
+      in app/services/script_ot.py); answered with edit_ack {type, id,
+      version}, or resync {type, text, version} when it can't be placed, or
+      edit_refused {type, id} for someone who can only view. Everyone else
+      gets edit {type, ops, version, session_id}.
+    - hello: {type, device, view, mode} what this device is ("Mac", "iPhone"),
+      what it shows ("script", "storyboard") and "editing" or "viewing"; send
+      it after connecting and again when any of them changes
+    - caret: {type, start, end} where this device's caret or selection is in
+      the script, or nulls when it left; passed on to the others as
+      caret {type, session_id, start, end}. Only from people who can edit.
     - teleprompter_seek: {type, card_id, line} move the open teleprompters to
       this script line (picked in the editor or by dragging the playhead)
     - ping: {type: "ping"}
@@ -163,11 +204,13 @@ async def websocket_endpoint(
             return
 
         user_id = user.id  # Store before closing db session
+        name = display_name(user.full_name, user.username)
+        can_edit = can_edit_storyboard(storyboard_id, user, db)
     finally:
         db.close()
 
     # Add to the storyboard room and tell the others
-    await manager.join(websocket, storyboard_id, user_id)
+    await manager.join(websocket, storyboard_id, user_id, name=name, can_edit=can_edit)
 
     cue = teleprompter_manager.get_cue(storyboard_id)
     if cue:
@@ -185,6 +228,18 @@ async def websocket_endpoint(
 
             elif data.get("type") == "teleprompter_seek":
                 await seek_teleprompter(storyboard_id, data, websocket)
+
+            elif data.get("type") == "hello":
+                await manager.hello(websocket, storyboard_id, data)
+
+            elif data.get("type") == "caret":
+                await manager.move_caret(websocket, storyboard_id, data)
+
+            elif data.get("type") == "script_open":
+                await manager.open_script(websocket, storyboard_id, lambda: stored_script(storyboard_id), data)
+
+            elif data.get("type") == "edit":
+                await manager.edit_script(websocket, storyboard_id, data)
 
     except WebSocketDisconnect:
         pass
