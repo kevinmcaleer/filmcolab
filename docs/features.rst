@@ -624,6 +624,25 @@ section. With the keyboard, the arrow keys walk the list, Right and Left
 unfold and fold. The outline stays closed until you ask for it, remembers your
 choice on this device, and is left out on windows narrower than 1100 px.
 
+You can sketch a video in the outline before writing a word of it. Rest the
+pointer on a section and press its **+** to add a shot, or press **Add
+section** under the list. Double-click a row, or press F2 on it, to rename it.
+While you type a name, Enter saves it and starts the next row: a shot after a
+shot, and the first shot of a section after the section's name. On a new row,
+Shift+Tab makes a shot into a section that starts there (the shots after it
+move into it) and Tab makes a new section a shot again; Esc, or Backspace on
+an empty name, stops without adding anything. Every row is written into the
+script as you go (``### Name`` for a section, ``! TALKING HEAD`` or
+``! WIDE SHOT`` with ``## Name`` for a shot), so the script stays the one place
+the video is kept.
+
+Drag any row to move it: a section moves with all its shots, and a shot can go
+to any place in any section. The move is made in the script's text, as one
+change that Undo takes back. A shot takes its ``## name``, ``!`` line, words and
+notes with it. A plain ``//`` comment written right on top of a heading, with no
+blank line between, goes with that heading; any other comment stays with the
+card it sits under. A ``---`` line stays where it was.
+
 To change a shot's type, rest the pointer on the shot for half a second: on
 its ``!`` line in the script, its row in the outline, its picture in the
 filmstrip or its card in the storyboard. A list of shot types opens beside it
@@ -1425,11 +1444,8 @@ Pictures come only from the project:
 Any other picture (a web address, a file on your computer) is left out, and
 the download says which slide it was on, rather than failing the whole deck.
 
-.. note::
-
-   Opening the downloaded file in Keynote, with its builds and transitions,
-   still needs checking by hand on a Mac (issue #448). pykeynote's own tests
-   open its files in Keynote 14.5.
+The downloaded file has been opened in Keynote on a Mac (December 2026): the
+slides, transitions and builds all play as written.
 
 Slide styles
 ~~~~~~~~~~~~

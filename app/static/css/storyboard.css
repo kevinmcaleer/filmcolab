@@ -639,6 +639,8 @@
     width: var(--outline-width);
     padding: var(--fc-space-4) var(--fc-space-3) var(--fc-space-3);
     overflow-y: auto;
+    /* A row scrolled to while typing stays clear of the keys under the tree */
+    scroll-padding-bottom: calc(var(--fc-space-8) * 4);
     background: var(--fc-color-rail);
     border-right: 1px solid var(--fc-color-line);
     font-size: var(--fc-type-small-size);
@@ -742,6 +744,112 @@
     font-size: var(--fc-type-micro-size);
     font-weight: var(--fc-type-micro-weight);
     font-variant-numeric: tabular-nums;
+}
+
+/* Writing in the outline (issue 592) */
+.outline-section-row {
+    position: relative;
+}
+
+.outline-add {
+    display: none;
+    position: absolute;
+    top: 50%;
+    right: var(--fc-space-1);
+    width: 22px;
+    height: 22px;
+    align-items: center;
+    justify-content: center;
+    transform: translateY(-50%);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-bar);
+    box-shadow: 0 0 0 1px var(--fc-color-line);
+    color: var(--fc-color-ink);
+    cursor: pointer;
+}
+
+.outline-section-row:hover .outline-add {
+    display: inline-flex;
+}
+
+.outline-section-row:hover:has(.outline-add) .outline-time {
+    visibility: hidden;
+}
+
+.outline-editing {
+    background: var(--fc-color-accent-soft);
+}
+
+.outline-editing-shot {
+    padding-left: calc(var(--fc-space-8) * 2 + var(--fc-space-2));
+}
+
+.outline-field {
+    flex: 1;
+    min-width: 0;
+    height: 24px;
+    padding: 0 var(--fc-space-2);
+    border: 1px solid var(--fc-color-accent);
+    border-radius: var(--fc-radius-sm);
+    background: var(--fc-color-bar);
+    color: var(--fc-color-ink);
+    font-size: inherit;
+}
+
+.outline-field:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--fc-color-accent-soft);
+}
+
+.outline-add-section {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+    width: 100%;
+    min-height: 28px;
+    margin-top: var(--fc-space-1);
+    padding: 0 var(--fc-space-2);
+    border: 0;
+    border-radius: var(--fc-radius-md);
+    background: transparent;
+    color: var(--fc-color-muted);
+    font-size: inherit;
+}
+
+.outline-add-section:hover {
+    background: var(--fc-color-hover);
+    color: var(--fc-color-ink);
+}
+
+.outline-add-section[hidden],
+.script-outline-keys [hidden] {
+    display: none;
+}
+
+.script-outline-keys {
+    position: sticky;
+    bottom: calc(-1 * var(--fc-space-3));
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--fc-space-3);
+    margin: var(--fc-space-3) calc(-1 * var(--fc-space-3)) calc(-1 * var(--fc-space-3));
+    padding: var(--fc-space-2) var(--fc-space-3);
+    border-top: 1px solid var(--fc-color-line);
+    background: var(--fc-color-rail);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+    line-height: var(--fc-type-micro-line);
+    row-gap: var(--fc-space-1);
+}
+
+.script-outline-keys kbd {
+    padding: 0 var(--fc-space-1);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-sm);
+    background: transparent;
+    color: var(--fc-color-ink);
+    font: inherit;
+    font-weight: var(--fc-type-micro-strong-weight);
 }
 
 .outline-toggle {
