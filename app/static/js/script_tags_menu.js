@@ -149,6 +149,9 @@ function tagTarget(editor) {
         ({ from, to } = word);
     }
     if (to - from > TAG_SELECTION_MAX) return null;
+    // Only words in action and dialogue are tagged, not a shot line or heading (#581)
+    const lines = text.split('\n');
+    if (!taggableLine(lines[lineIndexAt(text, from)])) return null;
     const name = tagNameFrom(text.slice(from, to));
     if (!name) return null;
     const covering = existing && existing.from <= from && existing.to >= to ? existing : null;
