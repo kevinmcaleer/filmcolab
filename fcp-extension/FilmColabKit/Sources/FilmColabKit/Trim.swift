@@ -107,10 +107,12 @@ public struct Trimmer {
         var byLine: [String: [Candidate]] = [:]
         var lineOrder: [String] = []
         for (clipIndex, clip) in order.enumerated() {
+            // The clip's words as the matcher compares them, worked out once
+            let heard = clip.takes.isEmpty ? [] : records[clip.path].map(TakeMatcher.heard) ?? []
             for take in clip.takes {
                 let key = lineKey(shotID: take.shotID, lineIndex: take.lineIndex)
                 if byLine[key] == nil { lineOrder.append(key) }
-                let split = splitRestart(take, in: records[clip.path])
+                let split = splitRestart(take, in: records[clip.path], heard: heard)
                 // A take the matcher also found inside the last one's kept part is the same take
                 if let previous = byLine[key]?.last, previous.path == clip.path,
                    take.take.start < previous.span.end - 0.001 {
@@ -185,17 +187,19 @@ public struct Trimmer {
     /// as much of the line as the whole stretch does, the part before is a
     /// false start. Returns that part, if any, what is kept, and how much of
     /// the line the kept part says.
-    func splitRestart(_ take: LineTake, in record: Transcript?) -> (restart: TimeSpan?, kept: TimeSpan, score: Double) {
+    func splitRestart(_ take: LineTake, in record: Transcript?,
+                      heard: [String]) -> (restart: TimeSpan?, kept: TimeSpan, score: Double) {
         let whole = TimeSpan(start: take.take.start, end: take.take.end)
         let wanted = matchTokens(take.line)
-        guard let record, wanted.count >= 2 else { return (nil, whole, take.take.score) }
+        guard let record, wanted.count >= 2, heard.count == record.words.count else {
+            return (nil, whole, take.take.score)
+        }
         let inside = record.words.indices.filter {
             record.words[$0].start >= take.take.start - 0.001 && record.words[$0].end <= take.take.end + 0.001
         }
         guard let first = inside.first, let last = inside.last, last > first else {
             return (nil, whole, take.take.score)
         }
-        let heard = TakeMatcher.heard(record)
         let window = max(wanted.count, Int((Double(wanted.count) * 1.5).rounded(.up)))
         var found: (at: Int, said: Int, end: Int)?
         for start in (first + 1)...last where heard[start] == wanted[0] {

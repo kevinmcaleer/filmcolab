@@ -90,12 +90,26 @@ final class FootageModel: ObservableObject {
         if let storyboardID { store.save(library, for: storyboardID) }
     }
 
+    /// Files the matched clips again and marks them up, off the main thread:
+    /// after matching, and after a clip is filed or a keeper chosen by hand.
     private func resort() {
         guard let outline else { return }
-        sort = sortFootage(clips, outline: outline, assignments: library.assignments)
         let wanted = Set(library.paths)
-        plan = Trimmer().plan(clips: clips, transcripts: transcripts.filter { wanted.contains($0.path) },
-                              choices: library.keepers ?? [:])
+        let mine = transcripts.filter { wanted.contains($0.path) }
+        let matched = clips
+        let assignments = library.assignments
+        let keepers = library.keepers ?? [:]
+        generation += 1
+        let current = generation
+        Task.detached(priority: .userInitiated) {
+            let sorted = sortFootage(matched, outline: outline, assignments: assignments)
+            let marked = Trimmer().plan(clips: matched, transcripts: mine, choices: keepers)
+            await MainActor.run { [weak self] in
+                guard let self, self.generation == current else { return }
+                self.sort = sorted
+                self.plan = marked
+            }
+        }
     }
 
     private func rematch() {
@@ -106,14 +120,19 @@ final class FootageModel: ObservableObject {
         }
         let wanted = Set(library.paths)
         let mine = transcripts.filter { wanted.contains($0.path) }
+        let assignments = library.assignments
+        let keepers = library.keepers ?? [:]
         generation += 1
         let current = generation
         Task.detached(priority: .userInitiated) {
             let matched = FootageMatcher().match(mine, to: outline)
+            let sorted = sortFootage(matched, outline: outline, assignments: assignments)
+            let marked = Trimmer().plan(clips: matched, transcripts: mine, choices: keepers)
             await MainActor.run { [weak self] in
                 guard let self, self.generation == current else { return }
                 self.clips = matched
-                self.resort()
+                self.sort = sorted
+                self.plan = marked
             }
         }
     }
