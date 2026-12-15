@@ -340,6 +340,8 @@ function initializeSlashMenus() {
 async function initializeMarkdownEditor() {
     updateHighlight();
     initializeSlashMenus();
+    // Tab writes what comes next (#580, script_next.js)
+    if (typeof initScriptNext === 'function') initScriptNext();
 
     const editor = document.getElementById('markdown-editor');
     if (editor) {
