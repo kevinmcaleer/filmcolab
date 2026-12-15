@@ -2,11 +2,16 @@
 WebSocket connection manager for real-time collaboration.
 Manages connections per storyboard room and broadcasts updates.
 """
+import asyncio
 import json
 import logging
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional, Set
+from typing import Any, Callable, Dict, Optional, Set
 from fastapi import WebSocket
+
+from app.services.live_script import SAVE_DELAY, LiveSaver
+from app.services.presence import PresenceRooms
+from app.services.script_ot import AlreadyHave, EditError, ScriptRooms, StaleEdit, normalise
 
 logger = logging.getLogger(__name__)
 
@@ -27,11 +32,24 @@ class ConnectionManager:
         self.socket_users: Dict[WebSocket, int] = {}
         # Told when a storyboard's cards change, so open teleprompters reload
         self.teleprompters: Optional["TeleprompterManager"] = None
+        # Who each socket is, on which device and doing what (#585)
+        self.presence = PresenceRooms()
+        # The script as it is being typed, while anyone has it open live (#588)
+        self.scripts = ScriptRooms()
+        # One edit at a time per project, sent on before the next is taken, so
+        # every device gets edits and acks in the room's order (#589)
+        self.script_locks: Dict[int, asyncio.Lock] = {}
+        # Saves the live script on the server, a second after typing stops (#590)
+        self.saver = LiveSaver(self)
+        # Where the saver opens database sessions; None is the app's own
+        self.session_factory = None
 
-    async def join(self, websocket: WebSocket, storyboard_id: int, user_id: int):
+    async def join(self, websocket: WebSocket, storyboard_id: int, user_id: int,
+                   name: str = "", can_edit: bool = True):
         """Add an already accepted WebSocket to the storyboard room and tell the others."""
         self.active_connections.setdefault(storyboard_id, set()).add(websocket)
         self.socket_users[websocket] = user_id
+        self.presence.add(storyboard_id, websocket, user_id, name or f"User {user_id}", can_edit)
         logger.info("User %s connected to storyboard %s", user_id, storyboard_id)
 
         # Notify others that a user joined
@@ -48,23 +66,151 @@ class ConnectionManager:
     def disconnect(self, websocket: WebSocket, storyboard_id: int, user_id: int):
         """Remove a WebSocket connection from the storyboard room."""
         self.socket_users.pop(websocket, None)
+        self.presence.remove(storyboard_id, websocket)
         if storyboard_id in self.active_connections:
             self.active_connections[storyboard_id].discard(websocket)
 
             # Clean up empty rooms
             if not self.active_connections[storyboard_id]:
                 del self.active_connections[storyboard_id]
+                self.close_script(storyboard_id)
 
         logger.info("User %s disconnected from storyboard %s", user_id, storyboard_id)
 
     async def leave(self, websocket: WebSocket, storyboard_id: int, user_id: int):
         """Remove a socket however it closed, and tell the others how many are left."""
+        # One message, with the list of who is still here (#585): a closing
+        # socket's handler may not get to send a second
         self.disconnect(websocket, storyboard_id, user_id)
         await self.broadcast(storyboard_id, {
             "type": "user_left",
             "user_id": user_id,
             "active_users": self.get_active_user_count(storyboard_id),
+            "people": self.presence.people(storyboard_id),
         })
+
+    async def hello(self, websocket: WebSocket, storyboard_id: int, message: dict):
+        """
+        A device says what it is ({device, view, mode}). The first time, it is
+        told its own session id so it can find itself in the list; whenever
+        what others see changes, everyone gets the new list.
+        """
+        presence = self.presence.get(storyboard_id, websocket)
+        if presence is None:
+            return
+        first = not presence.said_hello
+        changed = self.presence.hello(storyboard_id, websocket, message)
+        if first:
+            await websocket.send_json({"type": "welcome", "session_id": presence.session_id})
+        if changed:
+            await self.broadcast_presence(storyboard_id)
+
+    async def move_caret(self, websocket: WebSocket, storyboard_id: int, message: dict):
+        """Pass on where someone's caret moved to in the script (#587) to everyone else."""
+        start, end = message.get("start"), message.get("end")
+        if not self.presence.set_caret(storyboard_id, websocket, start, end):
+            return
+        presence = self.presence.get(storyboard_id, websocket)
+        caret = presence.caret
+        await self.broadcast(storyboard_id, {
+            "type": "caret", "session_id": presence.session_id,
+            "start": caret[0] if caret else None, "end": caret[1] if caret else None,
+        }, exclude=websocket)
+
+    def close_script(self, storyboard_id: int):
+        """The last device left: forget the live script, saving any typing first."""
+        room = self.scripts.get(storyboard_id)
+        self.scripts.close(storyboard_id)
+        self.script_locks.pop(storyboard_id, None)
+        if room is None or not room.unsaved:
+            return
+        try:
+            asyncio.get_running_loop().create_task(self.saver.flush(storyboard_id, room))
+        except RuntimeError:
+            logger.warning("No event loop to save the live script of storyboard %s", storyboard_id)
+
+    async def open_script(self, websocket: WebSocket, storyboard_id: int, stored_text: Callable[[], str],
+                          message: Optional[dict] = None):
+        """
+        A device starts editing live: send it the script as the room has it,
+        with its version and the room's epoch. The room is made from the
+        stored script (`stored_text()`) when nobody has it open yet.
+
+        A device coming back ({base, epoch} of the room it had) gets the
+        edits it missed instead (script_catchup), with who made each, so it
+        can tell which of its own arrived (#590).
+        """
+        message = message or {}
+        async with self.script_locks.setdefault(storyboard_id, asyncio.Lock()):
+            room = self.scripts.get(storyboard_id) or self.scripts.open(storyboard_id, stored_text())
+            edits = room.since(message.get("base")) if message.get("epoch") == room.epoch else None
+            if edits is not None:
+                await websocket.send_json({
+                    "type": "script_catchup", "edits": edits, "base": message["base"],
+                    "version": room.version, "epoch": room.epoch,
+                })
+            else:
+                await websocket.send_json({
+                    "type": "script_state", "text": room.text, "version": room.version, "epoch": room.epoch,
+                })
+
+    async def bring_in(self, storyboard_id: int, stored: str):
+        """
+        The stored script changed outside the room (#590): put the change in
+        the room as an edit everyone applies, and save the result.
+        """
+        async with self.script_locks.setdefault(storyboard_id, asyncio.Lock()):
+            room = self.scripts.get(storyboard_id)
+            if room is None:
+                return
+            applied = room.outside(stored)
+            if applied is None:
+                return
+            await self.broadcast(storyboard_id, {
+                "type": "edit", "ops": applied, "version": room.version, "session_id": None,
+            })
+        self.saver.schedule(storyboard_id, room, None, SAVE_DELAY)
+
+    async def edit_script(self, websocket: WebSocket, storyboard_id: int, message: dict):
+        """
+        Take a live edit {base, ops, id}: shift it past edits made since
+        `base`, apply it, tell the sender it landed (edit_ack, with its id and
+        the new version) and send it to everyone else (edit). A device that
+        can't edit is refused; one too far behind, or whose edit doesn't fit,
+        gets the whole script again (resync).
+        """
+        presence = self.presence.get(storyboard_id, websocket)
+        if presence is None or not presence.can_edit:
+            await websocket.send_json({"type": "edit_refused", "id": message.get("id")})
+            return
+        async with self.script_locks.setdefault(storyboard_id, asyncio.Lock()):
+            room = self.scripts.get(storyboard_id)
+            try:
+                if room is None:
+                    raise StaleEdit()
+                client = message.get("client") if isinstance(message.get("client"), str) else None
+                applied = room.receive(message.get("base"), normalise(message.get("ops")),
+                                       (client[:40] if client else None, message.get("id")))
+            except AlreadyHave:
+                # Its first copy reached everyone, the sender too, as an edit
+                return
+            except (StaleEdit, EditError):
+                if room is None:
+                    await websocket.send_json({"type": "resync", "text": None, "version": None})
+                else:
+                    await websocket.send_json({"type": "resync", "text": room.text, "version": room.version,
+                                              "epoch": room.epoch})
+                return
+            await websocket.send_json({"type": "edit_ack", "id": message.get("id"), "version": room.version})
+            await self.broadcast(storyboard_id, {
+                "type": "edit", "ops": applied, "version": room.version, "session_id": presence.session_id,
+                "client": client[:40] if client else None, "id": message.get("id"),
+            }, exclude=websocket)
+        self.saver.schedule(storyboard_id, room, presence.user_id)
+
+    async def broadcast_presence(self, storyboard_id: int):
+        """Send everyone in the room the list of who is here."""
+        await self.broadcast(storyboard_id, {"type": "presence", "people": self.presence.people(storyboard_id)})
 
     async def broadcast(
         self,
@@ -101,6 +247,7 @@ class ConnectionManager:
         for conn in disconnected:
             self.active_connections[storyboard_id].discard(conn)
             self.socket_users.pop(conn, None)
+            self.presence.remove(storyboard_id, conn)
 
     async def broadcast_card_created(self, storyboard_id: int, card: dict, user_id: int):
         """Broadcast that a new card was created."""
@@ -417,7 +564,8 @@ async def close_user_sockets(room_manager, storyboard_id: int, user_id: int) -> 
 
 async def disconnect_user(storyboard_id: int, user_id: int):
     """Drop a user who lost access from the storyboard's live rooms."""
-    await close_user_sockets(manager, storyboard_id, user_id)
+    if await close_user_sockets(manager, storyboard_id, user_id):
+        await manager.broadcast_presence(storyboard_id)
     if await close_user_sockets(teleprompter_manager, storyboard_id, user_id):
         await teleprompter_manager.broadcast_connection_count(storyboard_id)
 
