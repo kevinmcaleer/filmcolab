@@ -415,3 +415,175 @@ final class TakesTests: XCTestCase {
         XCTAssertEqual(try JSONSerialization.jsonObject(with: body) as? [String: String], ["shot_status": "pickup"])
     }
 }
+
+final class FootageTests: XCTestCase {
+    private func transcript(_ name: String, _ text: String, recordedAt: Double? = nil) -> Transcript {
+        let words = text.split(separator: " ").enumerated().map { index, word in
+            TranscriptWord(text: String(word), start: Double(index), end: Double(index) + 0.8)
+        }
+        return Transcript(clipName: name, path: "/Clips/\(name).mov", duration: Double(words.count) + 5, words: words,
+                          recordedAt: recordedAt, silences: [])
+    }
+
+    private var outline: StoryboardOutline {
+        StoryboardOutline(scenes: [
+            StoryboardScene(id: 1, title: "Hook", shots: [
+                Shot(id: 11, title: "Hello", markdownContent: "@KEV\nToday we build a robot arm from a pico.\nOkay."),
+                Shot(id: 12, title: "Arm moving", markdownContent: "! B-ROLL arm waving"),
+            ]),
+            StoryboardScene(id: 2, title: "Wiring the servo", shots: [
+                Shot(id: 21, title: "Pins", markdownContent: "The servo has three wires power ground and signal."),
+                Shot(id: 22, title: "Signal", markdownContent: "Connect the signal wire to pin fifteen."),
+                Shot(id: 23, title: "Close", markdownContent: "Check every joint before you power it up."),
+            ]),
+        ])
+    }
+
+    func testOldRecordsStillDecodeAndAreReadAgain() throws {
+        let old = #"{"clipName":"A","path":"/Clips/A.mov","duration":12,"words":[{"text":"hi","start":0,"end":1}]}"#
+        let record = try JSONDecoder().decode(Transcript.self, from: Data(old.utf8))
+        XCTAssertNil(record.silences)
+        XCTAssertTrue(record.isStale(fileSize: nil, fileModified: nil))
+    }
+
+    func testAChangedFileIsStale() {
+        let record = Transcript(clipName: "A", path: "/A.mov", duration: 1, words: [], silences: [],
+                                fileSize: 100, fileModified: 5000)
+        XCTAssertFalse(record.isStale(fileSize: 100, fileModified: 5000.4))
+        XCTAssertFalse(record.isStale(fileSize: nil, fileModified: nil))
+        XCTAssertTrue(record.isStale(fileSize: 101, fileModified: 5000))
+        XCTAssertTrue(record.isStale(fileSize: 100, fileModified: 6000))
+    }
+
+    func testSilencesNeedQuietAndNoWords() {
+        // 0.5s windows: loud for 2s, quiet for 3s, loud for 1s, quiet for 1s
+        let levels: [Float] = [0.2, 0.2, 0.2, 0.2, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.2, 0.2, 0.001, 0.001]
+        let found = silences(levels: levels, window: 0.5, words: [], duration: 7)
+        XCTAssertEqual(found, [TimeSpan(start: 2, end: 5)], "the last quiet second is too short")
+        // A quiet word in the middle of the gap splits it into two short ones
+        let word = TranscriptWord(text: "um", start: 3.4, end: 3.6)
+        XCTAssertTrue(silences(levels: levels, window: 0.5, words: [word], duration: 7).isEmpty)
+    }
+
+    func testAClipWithNoSoundIsOneSilence() {
+        XCTAssertEqual(silences(levels: [], window: 0.1, words: [], duration: 30), [TimeSpan(start: 0, end: 30)])
+        XCTAssertTrue(silences(levels: [], window: 0.1, words: [], duration: 1).isEmpty)
+    }
+
+    func testASilenceStopsAtTheEndOfTheClip() {
+        let found = silences(levels: [0.5, 0.5, 0, 0, 0, 0], window: 1, words: [], duration: 5.5)
+        XCTAssertEqual(found, [TimeSpan(start: 2, end: 5.5)])
+    }
+
+    func testCameraNames() {
+        XCTAssertEqual(cameraName(make: "Apple", model: "iPhone 16 Pro", fileName: "IMG_1.MOV"), "iPhone 16 Pro")
+        XCTAssertEqual(cameraName(make: "Sony", model: "ZV-E10", fileName: "C0001.MP4"), "Sony ZV-E10")
+        XCTAssertEqual(cameraName(make: "Insta360", model: "Insta360 X4", fileName: "x.mp4"), "Insta360 X4")
+        XCTAssertEqual(cameraName(make: nil, model: nil, fileName: "VID_20261201_101010_00_001.mp4"), "Insta360")
+        XCTAssertEqual(cameraName(make: nil, model: " ", fileName: "IMG_4412.mov"), "iPhone")
+        XCTAssertNil(cameraName(make: nil, model: nil, fileName: "A001_C003.mov"))
+    }
+
+    func testOneClipCanCoverSeveralShots() {
+        let clip = transcript("A", "right the servo has three wires power ground and signal okay connect the signal wire to pin fifteen")
+        let match = FootageMatcher().match([clip], to: outline)[0]
+        XCTAssertEqual(match.shotIDs, [21, 22])
+        XCTAssertEqual(match.takes.map(\.sceneID), [2, 2])
+        XCTAssertEqual(match.confidence, 1, accuracy: 0.001)
+        XCTAssertEqual(match.takes[0].take.start, 1)
+    }
+
+    func testEveryTakeOfALineIsKept() {
+        let clip = transcript("A", "today we build a robot today we build a robot arm from a pico")
+        let match = FootageMatcher().match([clip], to: outline)[0]
+        XCTAssertEqual(match.takes.count, 2)
+        XCTAssertEqual(match.shotIDs, [11])
+        XCTAssertLessThan(match.takes[0].take.score, match.takes[1].take.score)
+    }
+
+    func testNothingIsGuessed() {
+        let chat = transcript("B", "is it recording okay hang on let me move the light")
+        let silent = Transcript(clipName: "C", path: "/Clips/C.mov", duration: 31, words: [])
+        let matches = FootageMatcher().match([chat, silent], to: outline)
+        XCTAssertTrue(matches[0].takes.isEmpty, "short lines like Okay file nothing")
+        XCTAssertEqual(matches[0].confidence, 0)
+        XCTAssertTrue(matches[1].takes.isEmpty)
+    }
+
+    func testTheCloserLineKeepsAStretchTwoLinesClaim() {
+        let near = StoryboardOutline(scenes: [StoryboardScene(id: 1, title: "S", shots: [
+            Shot(id: 1, title: "a", markdownContent: "Connect the signal wire to pin fifteen."),
+            Shot(id: 2, title: "b", markdownContent: "Connect the signal wire to pin sixteen on the board."),
+        ])])
+        let clip = transcript("A", "connect the signal wire to pin fifteen")
+        let match = FootageMatcher().match([clip], to: near)[0]
+        XCTAssertEqual(match.shotIDs, [1])
+    }
+
+    func testClipsAreFiledUnderEachSceneTheyCover() {
+        let hook = transcript("A", "today we build a robot arm from a pico", recordedAt: 100)
+        let both = transcript("B", "today we build a robot arm from a pico and the servo has three wires power ground and signal", recordedAt: 200)
+        let broll = Transcript(clipName: "C", path: "/Clips/C.mov", duration: 31, words: [])
+        let clips = FootageMatcher().match([both, broll, hook], to: outline)
+        let sorted = sortFootage(clips, outline: outline)
+        XCTAssertEqual(sorted.scenes[0].clips.map(\.clip.clipName), ["A", "B"], "in the order filmed")
+        XCTAssertEqual(sorted.scenes[1].clips.map(\.clip.clipName), ["B"])
+        XCTAssertEqual(sorted.scenes[1].clips[0].shots.map(\.id), [21])
+        XCTAssertEqual(sorted.unsorted.map(\.clipName), ["C"])
+        XCTAssertEqual(sorted.clipCount, 3)
+        XCTAssertTrue(sorted.scenes[0].allCovered, "Okay is too short to count, and the B-roll shot has no lines")
+        XCTAssertTrue(sorted.scenes[0].missingShots.isEmpty)
+        XCTAssertFalse(sorted.scenes[1].allCovered)
+        XCTAssertEqual(sorted.scenes[1].missingShots.map(\.id), [22, 23])
+        XCTAssertEqual(sorted.missingCount, 2)
+    }
+
+    func testAClipFiledByHandSitsOnlyWhereItWasPut() {
+        let both = transcript("B", "today we build a robot arm from a pico and the servo has three wires power ground and signal")
+        let broll = Transcript(clipName: "C", path: "/Clips/C.mov", duration: 31, words: [])
+        let clips = FootageMatcher().match([both, broll], to: outline)
+        let sorted = sortFootage(clips, outline: outline, assignments: [
+            "/Clips/B.mov": ClipAssignment(sceneID: 1),
+            "/Clips/C.mov": ClipAssignment(sceneID: 2, shotID: 23),
+        ])
+        XCTAssertEqual(sorted.scenes[0].clips.map(\.clip.clipName), ["B"])
+        XCTAssertTrue(sorted.scenes[0].clips[0].byHand)
+        XCTAssertEqual(sorted.scenes[1].clips.map(\.clip.clipName), ["C"])
+        XCTAssertEqual(sorted.scenes[1].clips[0].shots.map(\.id), [23])
+        XCTAssertTrue(sorted.unsorted.isEmpty)
+        XCTAssertEqual(sorted.scenes[1].missingShots.map(\.id), [22], "a shot with a clip filed under it is found")
+    }
+
+    func testAFilingForADeletedSceneNoLongerHolds() {
+        let broll = Transcript(clipName: "C", path: "/Clips/C.mov", duration: 31, words: [])
+        let clips = FootageMatcher().match([broll], to: outline)
+        let sorted = sortFootage(clips, outline: outline, assignments: ["/Clips/C.mov": ClipAssignment(sceneID: 99)])
+        XCTAssertEqual(sorted.unsorted.map(\.clipName), ["C"])
+    }
+
+    func testTheLibraryKeepsEachClipOnce() {
+        var library = FootageLibrary()
+        library.add(["/a.mov", "/b.mov", "/a.mov"])
+        library.add(["/b.mov", "/c.mov"])
+        XCTAssertEqual(library.paths, ["/a.mov", "/b.mov", "/c.mov"])
+        library.assign("/a.mov", to: ClipAssignment(sceneID: 2))
+        library.remove("/a.mov")
+        XCTAssertEqual(library.paths, ["/b.mov", "/c.mov"])
+        XCTAssertNil(library.assignments["/a.mov"])
+    }
+
+    func testNumberedTitles() {
+        XCTAssertEqual(numberedTitle(of: outline.scenes[1], in: outline), "2 Wiring the servo")
+    }
+
+    func testAWholeEventAgainstALongScriptIsQuick() {
+        let sentence = "the quick brown fox number %d jumps over the lazy dog near the old river bank"
+        let shots = (0..<150).map { Shot(id: $0, title: "s", markdownContent: String(format: sentence, $0)) }
+        let long = StoryboardOutline(scenes: [StoryboardScene(id: 1, title: "S", shots: shots)])
+        let chatter = (0..<3000).map { ["so", "the", "thing", "is", "we", "over", "dog", "and", "then", "a"][$0 % 10] }.joined(separator: " ")
+        let clips = (0..<100).map { transcript("C\($0)", chatter) }
+        let started = Date()
+        _ = FootageMatcher().match(clips, to: long)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 20)
+    }
+}

@@ -1,0 +1,328 @@
+import Foundation
+
+// The Footage tab (epic 618): a whole Final Cut event read once on the Mac,
+// then filed under the scenes and shots of the script.
+
+// MARK: Reading a clip (issue #605)
+
+/// Stretches of a clip where nothing is said and the sound is low.
+/// `levels` is the loudness (RMS, 0 to 1) of each `window` seconds of the
+/// clip. A clip with no sound at all is one long silence.
+public func silences(levels: [Float], window: Double, words: [TranscriptWord], duration: Double,
+                     minimum: Double = 1.5) -> [TimeSpan] {
+    guard window > 0, !levels.isEmpty else {
+        return duration >= minimum && words.isEmpty ? [TimeSpan(start: 0, end: duration)] : []
+    }
+    // Quiet is judged against the clip's own loud parts, with a floor so a
+    // clip that is quiet throughout is not called loud
+    let sorted = levels.sorted()
+    let loud = sorted[Int(Double(sorted.count - 1) * 0.95)]
+    let threshold = max(0.003, loud * 0.1)
+    var spoken = [Bool](repeating: false, count: levels.count)
+    for word in words {
+        let first = max(0, Int(word.start / window))
+        let last = min(levels.count - 1, Int(word.end / window))
+        if first <= last {
+            for index in first...last { spoken[index] = true }
+        }
+    }
+    var spans: [TimeSpan] = []
+    var runStart: Int?
+    for index in 0...levels.count {
+        let quiet = index < levels.count && levels[index] < threshold && !spoken[index]
+        if quiet {
+            if runStart == nil { runStart = index }
+        } else if let start = runStart {
+            let from = Double(start) * window
+            let to = min(duration > 0 ? duration : Double(index) * window, Double(index) * window)
+            if to - from >= minimum { spans.append(TimeSpan(start: from, end: to)) }
+            runStart = nil
+        }
+    }
+    return spans
+}
+
+/// The camera that made a file: what the file says, else a guess from how
+/// cameras name their files.
+public func cameraName(make: String?, model: String?, fileName: String) -> String? {
+    let make = make?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let model = model?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    if !model.isEmpty {
+        if make.isEmpty || model.lowercased().contains(make.lowercased()) || make.lowercased() == "apple" {
+            return model
+        }
+        return "\(make) \(model)"
+    }
+    if !make.isEmpty { return make }
+    let name = fileName.uppercased()
+    if name.hasSuffix(".INSV") || name.hasPrefix("VID_") || name.hasPrefix("LRV_") { return "Insta360" }
+    if name.hasPrefix("IMG_") { return "iPhone" }
+    return nil
+}
+
+// MARK: Matching clips to the whole script (issue #606)
+
+/// A spoken line of the script, and where it sits.
+public struct ScriptLine: Equatable, Sendable {
+    public let sceneID: Int
+    public let shotID: Int
+    /// The line's place among the shot's spoken lines
+    public let index: Int
+    public let text: String
+    let tokens: [String]
+}
+
+/// Every spoken line of the script, in order.
+public func scriptLines(of outline: StoryboardOutline) -> [ScriptLine] {
+    var lines: [ScriptLine] = []
+    for scene in outline.scenes {
+        for shot in scene.shots {
+            for (index, text) in spokenLines(shot.markdownContent).enumerated() {
+                lines.append(ScriptLine(sceneID: scene.id, shotID: shot.id, index: index, text: text,
+                                        tokens: matchTokens(text)))
+            }
+        }
+    }
+    return lines
+}
+
+/// A take of one script line found in a clip.
+public struct LineTake: Equatable, Sendable {
+    public let sceneID: Int
+    public let shotID: Int
+    public let lineIndex: Int
+    public let line: String
+    public let take: TakeMatch
+}
+
+/// What a clip covers: the takes found in it, in the order they were said.
+public struct ClipMatch: Equatable, Sendable, Identifiable {
+    public let path: String
+    public let clipName: String
+    public let duration: Double
+    public let camera: String?
+    public let recordedAt: Double?
+    public let takes: [LineTake]
+    /// The best take's share of its line's words, 0 when nothing matched
+    public let confidence: Double
+
+    public var id: String { path }
+
+    public init(path: String, clipName: String, duration: Double, camera: String? = nil,
+                recordedAt: Double? = nil, takes: [LineTake] = [], confidence: Double = 0) {
+        self.path = path
+        self.clipName = clipName
+        self.duration = duration
+        self.camera = camera
+        self.recordedAt = recordedAt
+        self.takes = takes
+        self.confidence = confidence
+    }
+
+    /// The shots the clip covers, each once, in the order first said.
+    public var shotIDs: [Int] {
+        var seen = Set<Int>()
+        return takes.map(\.shotID).filter { seen.insert($0).inserted }
+    }
+}
+
+/// Matches whole clips against the whole script. A clip is never guessed:
+/// with no take above the threshold it comes back with no takes.
+public struct FootageMatcher {
+    /// Stricter than the Takes tab's half: a clip is filed on this.
+    public var matcher = TakeMatcher(threshold: 0.6)
+    /// Lines shorter than this ("Okay.", "Right then") are said everywhere,
+    /// so they neither file a clip nor count as missing.
+    public var minimumWords = 3
+
+    public init() {}
+
+    /// Whether a line is long enough to file a clip by.
+    public func counts(_ line: ScriptLine) -> Bool {
+        line.tokens.count >= minimumWords
+    }
+
+    public func match(_ transcripts: [Transcript], to outline: StoryboardOutline) -> [ClipMatch] {
+        let lines = scriptLines(of: outline).filter(counts)
+        return transcripts.map { match($0, to: lines) }
+    }
+
+    func match(_ transcript: Transcript, to lines: [ScriptLine]) -> ClipMatch {
+        let heard = TakeMatcher.heard(transcript)
+        var found: [LineTake] = []
+        if !heard.isEmpty {
+            for line in lines {
+                for take in matcher.takes(of: line.tokens, heard: heard, in: transcript) {
+                    found.append(LineTake(sceneID: line.sceneID, shotID: line.shotID, lineIndex: line.index,
+                                          line: line.text, take: take))
+                }
+            }
+        }
+        let kept = Self.withoutOverlaps(found).sorted { $0.take.start < $1.take.start }
+        return ClipMatch(path: transcript.path, clipName: transcript.clipName, duration: transcript.duration,
+                         camera: transcript.camera, recordedAt: transcript.recordedAt, takes: kept,
+                         confidence: kept.map(\.take.score).max() ?? 0)
+    }
+
+    /// Two lines that share words can both claim one stretch of a clip: the
+    /// closer match keeps it. Stretches that overlap by less than half of
+    /// the shorter one both stay.
+    static func withoutOverlaps(_ takes: [LineTake]) -> [LineTake] {
+        var kept: [LineTake] = []
+        let best = takes.sorted {
+            if abs($0.take.score - $1.take.score) > 0.0001 { return $0.take.score > $1.take.score }
+            return $0.take.start < $1.take.start
+        }
+        for candidate in best {
+            let clashes = kept.contains { other in
+                let overlap = min(candidate.take.end, other.take.end) - max(candidate.take.start, other.take.start)
+                let shorter = min(candidate.take.end - candidate.take.start, other.take.end - other.take.start)
+                return overlap > max(shorter, 0.001) * 0.5
+            }
+            if !clashes { kept.append(candidate) }
+        }
+        return kept
+    }
+}
+
+// MARK: Filing clips under scenes (issue #607)
+
+/// Where a clip was filed by hand.
+public struct ClipAssignment: Codable, Equatable, Sendable {
+    public let sceneID: Int
+    public let shotID: Int?
+
+    public init(sceneID: Int, shotID: Int? = nil) {
+        self.sceneID = sceneID
+        self.shotID = shotID
+    }
+}
+
+/// The clips that belong to one project, and the ones filed by hand. Kept
+/// on the Mac per project.
+public struct FootageLibrary: Codable, Equatable, Sendable {
+    public private(set) var paths: [String]
+    public private(set) var assignments: [String: ClipAssignment]
+
+    public init(paths: [String] = [], assignments: [String: ClipAssignment] = [:]) {
+        self.paths = paths
+        self.assignments = assignments
+    }
+
+    public mutating func add(_ newPaths: [String]) {
+        let known = Set(paths)
+        var seen = Set<String>()
+        paths += newPaths.filter { !known.contains($0) && seen.insert($0).inserted }
+    }
+
+    public mutating func remove(_ path: String) {
+        paths.removeAll { $0 == path }
+        assignments[path] = nil
+    }
+
+    /// Files a clip under a scene or shot; nil lets the words decide again.
+    public mutating func assign(_ path: String, to assignment: ClipAssignment?) {
+        assignments[path] = assignment
+    }
+}
+
+/// A clip as it is listed under one scene.
+public struct SceneClip: Equatable, Sendable, Identifiable {
+    public let clip: ClipMatch
+    /// The scene's shots the clip covers, in script order
+    public let shots: [Shot]
+    /// How many takes of this scene's lines are in the clip
+    public let takeCount: Int
+    public let byHand: Bool
+
+    public var id: String { clip.path }
+}
+
+/// A scene with the clips filed under it and what is still missing.
+public struct SceneFootage: Equatable, Sendable, Identifiable {
+    public let scene: StoryboardScene
+    public let clips: [SceneClip]
+    /// Shots with lines to say that no clip says and none is filed under
+    public let missingShots: [Shot]
+    /// Every line that counts, in every shot of the scene, has a take
+    public let allCovered: Bool
+    /// The scene has lines to say at all
+    public let hasLines: Bool
+
+    public var id: Int { scene.id }
+}
+
+/// A project's footage, filed.
+public struct FootageSort: Equatable, Sendable {
+    public let scenes: [SceneFootage]
+    public let unsorted: [ClipMatch]
+    public let clipCount: Int
+    public let filmedSeconds: Double
+
+    public var missingCount: Int { scenes.reduce(0) { $0 + $1.missingShots.count } }
+}
+
+/// Files matched clips under the scenes they cover. A clip filed by hand
+/// sits only where it was put; otherwise it is listed under each scene it
+/// has takes of, and with no takes it is left unsorted.
+public func sortFootage(_ clips: [ClipMatch], outline: StoryboardOutline,
+                        assignments: [String: ClipAssignment] = [:],
+                        matcher: FootageMatcher = FootageMatcher()) -> FootageSort {
+    let sceneIDs = Set(outline.scenes.map(\.id))
+    // A hand filing for a scene that has since been deleted no longer holds
+    let filed = assignments.filter { sceneIDs.contains($0.value.sceneID) }
+    var coveredLines: [Int: Set<Int>] = [:]
+    for take in clips.flatMap(\.takes) {
+        coveredLines[take.shotID, default: []].insert(take.lineIndex)
+    }
+    let filedShots = Set(filed.values.compactMap(\.shotID))
+    let ordered = clips.sorted { a, b in
+        if let first = a.recordedAt, let second = b.recordedAt, first != second { return first < second }
+        return a.clipName.localizedStandardCompare(b.clipName) == .orderedAscending
+    }
+
+    var scenes: [SceneFootage] = []
+    for scene in outline.scenes {
+        var listed: [SceneClip] = []
+        for clip in ordered {
+            let mine = clip.takes.filter { $0.sceneID == scene.id }
+            if let assignment = filed[clip.path] {
+                guard assignment.sceneID == scene.id else { continue }
+                let covered = Set(mine.map(\.shotID)).union(assignment.shotID.map { [$0] } ?? [])
+                listed.append(SceneClip(clip: clip, shots: scene.shots.filter { covered.contains($0.id) },
+                                        takeCount: mine.count, byHand: true))
+            } else if !mine.isEmpty {
+                let covered = Set(mine.map(\.shotID))
+                listed.append(SceneClip(clip: clip, shots: scene.shots.filter { covered.contains($0.id) },
+                                        takeCount: mine.count, byHand: false))
+            }
+        }
+        var missing: [Shot] = []
+        var allCovered = true
+        var hasLines = false
+        for shot in scene.shots {
+            let wanted = spokenLines(shot.markdownContent).enumerated()
+                .filter { matchTokens($0.element).count >= matcher.minimumWords }
+                .map { $0.offset }
+            guard !wanted.isEmpty else { continue }
+            hasLines = true
+            let have = coveredLines[shot.id] ?? []
+            if !wanted.allSatisfy({ have.contains($0) }) { allCovered = false }
+            if !wanted.contains(where: { have.contains($0) }) && !filedShots.contains(shot.id) {
+                missing.append(shot)
+            }
+        }
+        scenes.append(SceneFootage(scene: scene, clips: listed, missingShots: missing,
+                                   allCovered: hasLines && allCovered, hasLines: hasLines))
+    }
+    let unsorted = ordered.filter { $0.takes.isEmpty && filed[$0.path] == nil }
+    return FootageSort(scenes: scenes, unsorted: unsorted, clipCount: clips.count,
+                       filmedSeconds: clips.reduce(0) { $0 + $1.duration })
+}
+
+/// A scene's place and name as the Footage tab and Final Cut keywords show
+/// it: "2 Wiring the servo".
+public func numberedTitle(of scene: StoryboardScene, in outline: StoryboardOutline) -> String {
+    let number = (outline.scenes.firstIndex { $0.id == scene.id } ?? 0) + 1
+    return "\(number) \(scene.title)"
+}
