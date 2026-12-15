@@ -3242,6 +3242,53 @@
 .slash-menu-item[aria-selected="true"] { background: var(--fc-color-hover); }
 .slash-menu-divider { height: 1px; margin: 0.3rem 0.6rem; background: var(--fc-color-line); }
 .slash-menu-empty { padding: 0.45rem 0.6rem; color: var(--fc-color-muted); }
+/* The Tab key's list of what comes next (#580): a title, number keys and a line of help */
+.slash-menu-title { padding: 0.35rem 0.6rem 0.2rem; font-weight: 600; color: var(--fc-color-muted); }
+.slash-menu-key {
+    margin-left: auto;
+    padding: 0 0.35rem;
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-sm);
+    background: transparent;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+.slash-menu-help {
+    margin-top: 0.3rem;
+    padding: 0.35rem 0.6rem 0.2rem;
+    border-top: 1px solid var(--fc-color-line);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+.slash-menu-item[data-command="new-shot"] i,
+.slash-menu-item[data-command="other-shot"] i,
+.slash-menu-item[data-command="wide"] i,
+.slash-menu-item[data-command="medium"] i,
+.slash-menu-item[data-command="close"] i,
+.slash-menu-item[data-command="ots"] i { color: var(--fc-color-script-shot); }
+.slash-menu-item[data-command^="character-"] i,
+.slash-menu-item[data-command="new-character"] i,
+.slash-menu-item[data-command="dialogue-line"] i { color: var(--fc-color-script-character); }
+
+/* The faint "Tab  shot" on an empty script line (#580) */
+.script-tab-hint {
+    position: absolute;
+    z-index: 1;
+    pointer-events: none;
+    color: var(--fc-color-muted);
+    opacity: 0.75;
+    font-family: var(--fc-font-sans);
+    font-size: var(--fc-type-small-size);
+    white-space: nowrap;
+}
+.script-tab-hint kbd {
+    padding: 0 0.3rem;
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-sm);
+    background: transparent;
+    color: inherit;
+    font-size: inherit;
+}
 
 /* Shot type list: opens on a shot after a half-second rest (shot_type_menu.js) */
 .shot-type-menu {

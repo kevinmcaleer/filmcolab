@@ -299,12 +299,14 @@ function nextSlashMenuState(menu, text, selectionStart, selectionEnd, commands) 
     if (!menu || selectionStart !== selectionEnd) return null;
     const head = selectionStart;
     const trigger = menu.trigger || '/';
-    if (head <= menu.from || text[menu.from] !== trigger) return null;
-    const query = text.slice(menu.from + 1, head);
+    // The Tab list has no trigger character: what's typed from where it opened filters it
+    const typedFrom = trigger === 'tab' ? menu.from : menu.from + 1;
+    if (head < typedFrom || (trigger !== 'tab' && text[menu.from] !== trigger)) return null;
+    const query = text.slice(typedFrom, head);
     if (query.includes('\n') || query.length > SLASH_MAX_QUERY) return null;
     // A space after a query nothing matches means you've moved on.
     if (/\s$/.test(query) && !filterSlashCommands(query, commands).length) return null;
-    return { trigger, from: menu.from, query, selected: query === menu.query ? menu.selected : 0 };
+    return { ...menu, trigger, query, selected: query === menu.query ? menu.selected : 0 };
 }
 
 // Pixel position of a character in a textarea, measured with a mirror element.
@@ -340,7 +342,9 @@ function textareaCaretCoordinates(textarea, position) {
  * (defaults to SLASH_COMMANDS), so a page can add its characters.
  * `getCharacters` returns the character names "@" offers; with none, "@" is
  * left as typed. `onClose` runs each time the menu closes.
- * Returns { close, isOpen, destroy }.
+ * Returns { close, isOpen, destroy, openList, insert }: openList shows a
+ * list of commands at the caret (the Tab key's "what comes next", issue
+ * 580) and insert writes one command there without a list.
  */
 function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS, getCharacters = () => [], onClose = null } = {}) {
     let menu = null;
@@ -351,6 +355,7 @@ function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS, getChar
     const triggers = {
         '/': { label: 'Insert script element', empty: 'No matches', commands: getCommands },
         '@': { label: 'Choose a character', empty: null, commands: () => getCharacters().map(characterMentionCommand) },
+        tab: { label: 'Write next', empty: null, commands: () => commands, numbered: true },
     };
 
     const dom = document.createElement('div');
@@ -365,11 +370,18 @@ function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS, getChar
 
     function render() {
         dom.replaceChildren();
-        const { label, empty: emptyText } = triggers[menu.trigger];
-        dom.setAttribute('aria-label', label);
+        const { label, empty: emptyText, numbered } = triggers[menu.trigger];
+        const title = menu.title || label;
+        dom.setAttribute('aria-label', title);
         const matches = items();
         dom.hidden = !matches.length && !emptyText;
         if (dom.hidden) return;
+        if (numbered) {
+            const heading = document.createElement('div');
+            heading.className = 'slash-menu-title';
+            heading.textContent = title;
+            dom.append(heading);
+        }
         if (!matches.length) {
             const empty = document.createElement('div');
             empty.className = 'slash-menu-empty';
@@ -377,7 +389,7 @@ function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS, getChar
             dom.append(empty);
         }
         matches.forEach((command, i) => {
-            if (i > 0 && !menu.query.trim() && command.group !== matches[i - 1].group) {
+            if (i > 0 && !numbered && !menu.query.trim() && command.group !== matches[i - 1].group) {
                 const divider = document.createElement('div');
                 divider.className = 'slash-menu-divider';
                 divider.setAttribute('role', 'separator');
@@ -392,6 +404,12 @@ function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS, getChar
             icon.className = `bi bi-${command.icon}`;
             icon.setAttribute('aria-hidden', 'true');
             item.append(icon, command.label);
+            if (numbered && i < 9) {
+                const key = document.createElement('kbd');
+                key.className = 'slash-menu-key';
+                key.textContent = String(i + 1);
+                item.append(key);
+            }
             item.addEventListener('mousemove', () => {
                 if (menu && menu.selected !== i) {
                     menu.selected = i;
@@ -402,6 +420,12 @@ function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS, getChar
             dom.append(item);
             if (i === menu.selected && item.scrollIntoView) item.scrollIntoView({ block: 'nearest' });
         });
+        if (numbered) {
+            const help = document.createElement('div');
+            help.className = 'slash-menu-help';
+            help.textContent = 'Enter picks · Esc closes';
+            dom.append(help);
+        }
         position();
     }
 
@@ -436,13 +460,12 @@ function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS, getChar
         setMenu({ trigger, from, query: '', selected: 0 });
     }
 
-    function pick(command) {
-        if (!menu) return;
+    // Writes a command over text[from..to] as one undoable edit
+    function apply(command, from, to) {
         // "Dialogue" with characters to choose from types just "@" and lists them
         const opens = command.opens && triggers[command.opens].commands().length ? command.opens : null;
         const chosen = opens ? { ...command, insert: () => ({ before: opens }) } : command;
-        const edit = slashCommandEdit(textarea.value, chosen, menu.from, textarea.selectionStart);
-        close();
+        const edit = slashCommandEdit(textarea.value, chosen, from, to);
         applying = true;
         textarea.focus();
         textarea.setSelectionRange(edit.from, edit.to);
@@ -460,6 +483,29 @@ function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS, getChar
         textarea.setSelectionRange(edit.selectionStart, edit.selectionEnd);
         applying = false;
         if (opens) open(opens, edit.selectionStart - 1);
+        // A step that leads to a second list, such as "New shot" to the shot types
+        else if (command.then) {
+            const next = command.then();
+            if (next && next.commands.length) openList(next.commands, next.title);
+        }
+    }
+
+    function pick(command) {
+        if (!menu) return;
+        const from = menu.from;
+        close();
+        apply(command, from, textarea.selectionStart);
+    }
+
+    // A numbered list of commands at the caret, filtered by what's typed after it
+    function openList(offered, title) {
+        if (!offered.length) return;
+        commands = offered;
+        setMenu({ trigger: 'tab', from: textarea.selectionStart, query: '', selected: 0, title });
+    }
+
+    function insert(command) {
+        apply(command, textarea.selectionStart, textarea.selectionEnd);
     }
 
     function refresh() {
@@ -489,6 +535,16 @@ function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS, getChar
             menu.selected = (menu.selected + step + count) % count;
             render();
         };
+        const numbered = triggers[menu.trigger].numbered;
+        if (numbered && !menu.query && /^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            const command = items()[Number(e.key) - 1];
+            if (command) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                pick(command);
+            }
+            return;
+        }
         if (e.key === 'ArrowDown' || (e.ctrlKey && e.key === 'n')) move(1);
         else if (e.key === 'ArrowUp' || (e.ctrlKey && e.key === 'p')) move(-1);
         else if ((e.key === 'Enter' || e.key === 'Tab') && count) {
@@ -514,6 +570,8 @@ function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS, getChar
     return {
         close,
         isOpen: () => Boolean(menu),
+        openList,
+        insert,
         element: dom,
         destroy() {
             close();
