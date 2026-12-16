@@ -19,7 +19,9 @@ from app.services.creative_direction import agent_context
 
 logger = logging.getLogger(__name__)
 
-COACH = "Coach"
+COACH = "Stanley"   # the coach's name, as people see it on a note
+EARLIER_NAMES = ("Coach",)   # what it signed reviews as before it had one
+NAMES = (COACH,) + EARLIER_NAMES
 AGENT = "agent"
 TASK = "script_review"
 MAX_NOTES = 15
@@ -81,7 +83,7 @@ TONE_LINES = {
     "direct": "Be direct and brief: say what to change and why, without padding.",
 }
 
-SYSTEM = """You are a video coach inside FilmColab, a tool creators use to write, shoot and publish videos. \
+SYSTEM = """You are Stanley, a video coach inside FilmColab, a tool creators use to write, shoot and publish videos. \
 You review one script and help its creator make the best video they can.
 
 The script is in a markdown format: lines starting with // are the creator's own notes and are never spoken; \
@@ -209,13 +211,13 @@ def estimate(db: Session, storyboard: Storyboard, user: User) -> dict:
 
 def last_review(db: Session, storyboard: Storyboard) -> Optional[dict]:
     """The coach's latest review of this project, and whether the script has changed since."""
-    score = db.query(ImpactScore).filter(ImpactScore.storyboard_id == storyboard.id, ImpactScore.written_by == COACH,
+    score = db.query(ImpactScore).filter(ImpactScore.storyboard_id == storyboard.id, ImpactScore.written_by.in_(NAMES),
                                          ImpactScore.written_source == AGENT) \
         .order_by(ImpactScore.created_at.desc(), ImpactScore.id.desc()).first()
     if score is None:
         return None
     reviewed = next((finding.script_saved_at for finding in script_checks.findings_of(db, storyboard.id)
-                     if finding.written_by == COACH and finding.created_at == score.created_at), None)
+                     if finding.written_by in NAMES and finding.created_at == score.created_at), None)
     saved = storyboard.script_saved_at
     stale = bool(saved and reviewed and saved > reviewed)
     return {"at": score.created_at, "model": score.written_model, "script_changed": stale}
