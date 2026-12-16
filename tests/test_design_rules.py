@@ -328,7 +328,7 @@ FLASH_CALL = re.compile(r"showFlashMessage\(\s*(.+?),\s*'(?:success|info|warning
 BANNED_WORDS = re.compile(r"successfully|\bFailed to\b|\bPlease\b|Oops|\.\.\.|\(s\)|!(?=['\"`\s]|$)")
 TITLE_CASE = re.compile(r"\b[A-Z][a-z]+ [A-Z][a-z]+")
 # Names, and script syntax shown as an example
-PROPER = re.compile(r"Final Cut Pro|FilmColab|Raspberry Pi|OpenRouter|[!#@/]+ ?[A-Z][A-Z .\-]+")
+PROPER = re.compile(r"Final Cut Pro|FilmColab|Raspberry Pi|OpenRouter|Stanley|[!#@/]+ ?[A-Z][A-Z .\-]+")
 
 
 def script_files():

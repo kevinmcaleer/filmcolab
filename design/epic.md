@@ -4056,6 +4056,14 @@ Kev's ask: clips dropped into a Final Cut event need identifying against the sto
 - Scripts may hold no literal colours, so a banner's colours are classes (`sa-f-…`, `sa-s-…`) that `story_beats.css` mixes from the scene tokens. The art is the same in both themes, dimmed a little in the dark one.
 - The panel lists the shape in use first and then the usual four (`panelShapes`), so a shape picked in the gallery is always in view.
 
+### Editing in the outline's Story tab (Kev's ask, 16 December 2026)
+
+- Kev: make the Story hierarchy editable like the Sections tab. Enter on a row adds a shot under it; dragging rows moves them in the script. No mockup: it reuses the Sections tab's field, keys and drag.
+- The order changes with the Sections tab's own code (`moveScriptScene`, `moveScriptShot`, `newShotBlock`). `moveStoryRow` and `addStoryShot` add the beats on top: before the move each shot's beat is noted, the moved or new shot is given the beat of the list it went into, and `setShotBeats` makes the script say so. If the plain move already does, no beat line is touched. If not, the beat lines are written afresh, one where each run starts (under the heading for a section's first shot, above the shot otherwise), in the script's own spelling of that beat. A beat line that holds no shots yet is kept.
+- Decision: a row dropped in another beat takes that beat, and the row that opened a beat leaves the beat behind for the rows after it. A drop on a beat with no rows moves nothing and only sets the beat, so a missing beat can be filled by dragging a section onto it.
+- Rows changed to make this readable: a section with one shot is a row by its name and moves whole; a section with more is a row a shot.
+- A click on a row still shows it in the script, but the row keeps the keyboard, so Enter adds under it and does not type into the script.
+
 ### A shape's detail in the gallery (Kev's feedback, 16 December 2026)
 
 - Kev expected to hover over or select a shape and learn more about it, at the depth of a printed story-prompt card: a promise, the idea, steps with prompting questions, a tip, what pairs with it. Mockup agreed; he chose "click opens the detail" over hover, which flickers and does not work on touch.
@@ -4097,3 +4105,8 @@ Kev's ask: clips dropped into a Final Cut event need identifying against the sto
 - **Where it shows.** A Coach button in the script's status line opens a panel in the story cards' shell; its code and styles are fetched on first open. The panel never opens or runs by itself.
 - **Not verified.** The provider adapters were written from the providers' documentation and tested against stand-ins, not live accounts; `openrouter.ai` could not be reached from the build machine, so the OpenRouter model ids in `models.json` and its key check are unconfirmed.
 - **Left for later.** Ask (#629), another fix (#628), stage tips (#630), cut review (#631), learnings (#632), the privacy switch and collaborator consent (#633), a custom endpoint (#634), a prompt test set (#635), streaming, and prompt caching (a review is a single call today).
+
+### Story shapes gallery: playing-card shape (Kev's feedback, 16 December 2026)
+
+- Kev asked for the gallery's cards to be shaped like playing cards, with the numbered beats in a vertical list. Each card is now 14rem wide and 5:7 (`aspect-ratio` on `.story-gallery-card`; it grows only if its words need more room), the grid is centred, and the kind of video sits above the name so a long name has the whole line.
+- The banner keeps its own proportions (`aspect-ratio: 320 / 96`) so no art is cut off on the narrower card. The beats read down from the foot of the card, which lines them up across a row. The Shapes tab in the panel keeps its beats on one wrapped line: it is a narrow list, not a deck.

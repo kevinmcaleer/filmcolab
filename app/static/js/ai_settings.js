@@ -152,7 +152,7 @@ async function saveAiKey(event) {
             method: 'PUT', body: JSON.stringify({ key: key.value, password: password.value }) });
         showAiKeyForm(null);
         renderAiSettings();
-        showFlashMessage('Key saved. The coach can use it on every device you sign in on.', 'success');
+        showFlashMessage('Key saved. Stanley can use it on every device you sign in on.', 'success');
     } catch (error) {
         showFlashMessage(error.message || "Couldn't save the key. Check your connection and try again.", 'danger');
     } finally {
@@ -170,7 +170,7 @@ async function removeAiKey(provider) {
         title: openrouter ? 'Disconnect OpenRouter?' : `Remove the ${item.label} key?`,
         body: openrouter
             ? 'FilmColab forgets the key at once. To cancel it for good, also remove it under Keys on OpenRouter.'
-            : 'FilmColab forgets the key at once. The coach stops using it on every device.',
+            : 'FilmColab forgets the key at once. Stanley stops using it on every device.',
         confirmLabel: openrouter ? 'Disconnect' : 'Remove',
     });
     if (!confirmed) return;

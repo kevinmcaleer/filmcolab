@@ -493,6 +493,12 @@ function scriptCmLineAtPoint(editor, x, y) {
     return view.state.doc.lineAt(at).number - 1;
 }
 
+// The character offset under a point, or -1 (for menus that open where you press)
+function scriptCmOffsetAtPoint(editor, x, y) {
+    const at = editor.cmView.posAtCoords({ x, y });
+    return at === null ? -1 : at;
+}
+
 // The element drawing a script line, if it is on screen
 function scriptCmLineElement(editor, line) {
     const view = editor.cmView;
