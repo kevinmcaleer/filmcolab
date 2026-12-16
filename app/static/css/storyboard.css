@@ -1069,7 +1069,8 @@
     align-items: stretch;
 }
 
-/* The shots, section by section. Sections flow along the row and wrap. */
+/* The shots, section by section. Sections flow along the row and wrap
+   (under the script they stay on one line: see "one line" below). */
 .swimlanes-container {
     display: flex;
     flex-wrap: wrap;
@@ -2343,6 +2344,38 @@
         margin-top: 0.25rem;
         padding-top: 0.25rem;
         font-size: var(--fc-type-micro-size);
+    }
+}
+
+/* Under the script, the sheet's shots stay on one line and scroll sideways
+   when they don't all fit, so the sheet never needs a second row. The
+   Storyboard view has the whole window and keeps wrapping. */
+.workspace:not([data-project-view="storyboard"]) .swimlanes-container {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--fc-space-8);
+}
+
+.workspace:not([data-project-view="storyboard"]) .scene-group {
+    flex: none;
+    width: auto;
+    max-width: none;
+}
+
+.workspace:not([data-project-view="storyboard"]) .scene-shots-group {
+    flex: none;
+    flex-wrap: nowrap;
+}
+
+/* Phones: cards keep a set width on the line instead of half the screen */
+@media (max-width: 767.98px) {
+    .workspace:not([data-project-view="storyboard"]) .scene-group {
+        min-width: 0;
+    }
+
+    .workspace:not([data-project-view="storyboard"]) .shot-card {
+        width: 150px;
     }
 }
 

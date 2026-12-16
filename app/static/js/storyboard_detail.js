@@ -360,6 +360,25 @@ function updateInsertDots(event) {
 function initInsertDots() {
     const container = document.getElementById('scenes-container');
     if (container) container.addEventListener('mousemove', updateInsertDots);
+    if (container) container.addEventListener('wheel', scrollShotsSideways, { passive: false });
+}
+
+// Under the script the shots are one line that scrolls sideways. A mouse
+// wheel only turns up and down, so it moves the line along, unless the sheet
+// itself has more to show up or down. Trackpads already scroll sideways.
+function wheelMovesShotsSideways(event, line, pane) {
+    if (event.ctrlKey || event.shiftKey) return false;
+    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return false;
+    if (line.scrollWidth <= line.clientWidth) return false;
+    if (line.scrollHeight > line.clientHeight) return false;
+    return !pane || pane.scrollHeight <= pane.clientHeight;
+}
+
+function scrollShotsSideways(event) {
+    const line = event.currentTarget;
+    if (!wheelMovesShotsSideways(event, line, line.closest('.cards-pane'))) return;
+    event.preventDefault();
+    line.scrollLeft += event.deltaY;
 }
 
 // Create shot card HTML

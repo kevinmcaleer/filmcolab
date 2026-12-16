@@ -328,4 +328,33 @@ describe('the "+" buttons beside a shot card', () => {
         assert.match(css, /\.shot-card:hover \.shot-card-insert-left \{\s*opacity:\s*var\(--insert-left, 1\)/);
         assert.match(css, /\.shot-card:hover \.shot-card-insert-right \{\s*opacity:\s*var\(--insert-right, 1\)/);
     });
+
+    test('under the script the shots stay on one line that scrolls sideways', async () => {
+        const css = fs.readFileSync(path.join(__dirname, '../../app/static/css/storyboard.css'), 'utf8');
+        const scriptView = '.workspace:not([data-project-view="storyboard"])';
+        const rule = (selector) => {
+            const at = css.indexOf(`${scriptView} ${selector} {`);
+            assert.ok(at >= 0, `no one-line rule for ${selector}`);
+            return css.slice(at, css.indexOf('}', at));
+        };
+        assert.match(rule('.swimlanes-container'), /flex-wrap:\s*nowrap/);
+        assert.match(rule('.swimlanes-container'), /overflow-x:\s*auto/);
+        assert.match(rule('.scene-shots-group'), /flex-wrap:\s*nowrap/);
+        assert.match(rule('.scene-group'), /flex:\s*none/);
+
+        const { window } = await loadStoryboardPage();
+        const moves = window.wheelMovesShotsSideways;
+        const line = { scrollWidth: 2000, clientWidth: 800, scrollHeight: 300, clientHeight: 300 };
+        const pane = { scrollHeight: 400, clientHeight: 400 };
+        const wheel = (deltaY, deltaX = 0, keys = {}) => ({ deltaY, deltaX, ...keys });
+        assert.equal(moves(wheel(100), line, pane), true);
+        // A trackpad's sideways swipe, Shift and pinch zoom are left alone
+        assert.equal(moves(wheel(10, 100), line, pane), false);
+        assert.equal(moves(wheel(100, 0, { shiftKey: true }), line, pane), false);
+        assert.equal(moves(wheel(100, 0, { ctrlKey: true }), line, pane), false);
+        // Nothing to move along, or the sheet has more to show up and down
+        assert.equal(moves(wheel(100), { ...line, scrollWidth: 800 }, pane), false);
+        assert.equal(moves(wheel(100), line, { scrollHeight: 600, clientHeight: 400 }), false);
+        assert.equal(moves(wheel(100), { ...line, scrollHeight: 500 }, pane), false);
+    });
 });
