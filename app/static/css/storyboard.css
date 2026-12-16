@@ -1006,14 +1006,21 @@
     background: var(--fc-color-script-scene);
     color: var(--fc-color-on-scene);
 }
-.hl-quiet-scene {
-    border-radius: var(--fc-radius-sm);
-    background: rgba(var(--fc-rgb-script-scene), 0.09);
-    box-shadow: calc(-1 * (var(--script-icon-size) + var(--script-icon-gap) + 0.35rem)) 0 0 rgba(var(--fc-rgb-script-scene), 0.09), 0.75rem 0 0 rgba(var(--fc-rgb-script-scene), 0.09);
+/* A section in a story beat takes that beat's colour, as in the outline */
+.hl-quiet-scene.has-beat::before {
+    background: var(--beat-colour);
 }
 .hl-quiet-scene::after {
-    color: var(--fc-color-script-scene);
+    /* Drawn, so it can be bigger than the line's own characters: the line
+       keeps its height, and the words are centred in it */
+    top: 50%;
+    bottom: auto;
+    font-family: var(--fc-font-sans);
+    font-size: 1.3em;
     font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    transform: translateY(-50%);
 }
 /* The shot type in a pill, its camera inside it */
 .hl-quiet-shot::after {
@@ -1044,7 +1051,10 @@
     transform: translateY(-50%);
 }
 .hl-quiet-title::after {
-    font-weight: 700;
+    font-family: var(--fc-font-sans);
+    font-size: 1.1em;
+    font-weight: 650;
+    line-height: 1.45;
 }
 .hl-cue::after {
     color: var(--fc-color-script-character);
@@ -4543,6 +4553,7 @@ body.is-resizing {
 }
 
 .beat-chip::after {
+    font-family: var(--fc-font-sans);
     font-weight: 700;
 }
 

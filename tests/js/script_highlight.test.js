@@ -109,6 +109,15 @@ describe('script highlighting', () => {
             assert.equal(el.textContent, `${text}\n`);
         });
 
+        test('a section takes the colour of its story beat, as the outline does', () => {
+            const text = '### Open\n! A\n### Hook\n// Beat: Hook\n! B\n### More\n! C\n### Stakes\n// Beat: Stakes\n! D';
+            assert.deepEqual([...window.scriptSectionBeats(text)], [0, 1, 1, 2]);
+            const el = window.document.createElement('div');
+            el.innerHTML = window.highlightMarkdown(text, [], { quiet: true });
+            const sections = [...el.querySelectorAll('.hl-quiet-scene')].map(s => s.className.replace('hl-scene hl-quiet-scene', '').trim());
+            assert.deepEqual(sections, ['hl-drawn', 'has-beat beat-c1 hl-drawn', 'has-beat beat-c1 hl-drawn', 'has-beat beat-c2 hl-drawn']);
+        });
+
         test('section numbers count every heading', () => {
             const el = window.document.createElement('div');
             el.innerHTML = window.highlightMarkdown('### One\n! A\n### Two\n! B', [], { quiet: true, rawLines: { from: 0, to: 0 } });

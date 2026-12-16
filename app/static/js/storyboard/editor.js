@@ -229,6 +229,7 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
     let beatCount = 0;
     let lineStart = 0;
 
+    const sectionBeats = quiet ? scriptSectionBeats(text) : [];
     const html = text.split('\n').map((raw, index) => {
         const at = lineStart;
         const line = markedLineHtml(raw, at, marks);
@@ -253,7 +254,9 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
             section++;
             if (!hush) return `<span class="hl-scene">${line}</span>`;
             const k = prefix(/^\s*###\s*/);
-            const quietScene = drawn('hl-scene hl-quiet-scene', raw.slice(k).trim(), ` data-number="${section}"`);
+            const beat = sectionBeats[section - 1];
+            const quietScene = drawn(`hl-scene hl-quiet-scene${beat ? ` has-beat ${scriptBeatClass(beat)}` : ''}`,
+                raw.slice(k).trim(), ` data-number="${section}"`);
             if (quietScene) return quietScene;
             return `<span class="hl-scene"><span class="hl-marker hl-scene-number" data-number="${section}">`
                 + `${escapeScriptHtml(raw.slice(0, k))}</span>${rest(k)}</span>`;
@@ -298,7 +301,7 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
             beatCount++;
             if (hush && beat[2]) {
                 const number = scriptBeatNumber(beat[2], beatCount);
-                const chip = drawn(`hl-comment hl-beat beat-chip beat-c${number ? ((number - 1) % 8) + 1 : 0}`,
+                const chip = drawn(`hl-comment hl-beat beat-chip ${scriptBeatClass(number)}`,
                     beat[2], ` data-number="${number || ''}"`);
                 if (chip) return chip;
             }
@@ -353,6 +356,37 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
 // have), or else its place among the script's beats
 function scriptBeatNumber(name, place) {
     return typeof storyBeatNumber === 'function' ? storyBeatNumber(name) : place;
+}
+
+// The colour class the outline's Story tab gives a beat's number
+function scriptBeatClass(number) {
+    return `beat-c${number ? ((number - 1) % 8) + 1 : 0}`;
+}
+
+// Each section's beat number, as the outline's Story tab groups them: the
+// first beat written in the section, else the one before it; 0 for none
+function scriptSectionBeats(text) {
+    const numbers = [];
+    let current = 0;
+    let place = 0;
+    let own = false;
+    for (const raw of text.split('\n')) {
+        if (raw.trim().startsWith('###')) {
+            numbers.push(current);
+            own = false;
+            continue;
+        }
+        const beat = /^\s*\/\/\s*beats?\s*:\s*(.*?)\s*$/i.exec(raw);
+        if (!beat || !beat[1]) continue;
+        place += 1;
+        if (numbers.length && own) continue;
+        current = scriptBeatNumber(beat[1], place);
+        if (numbers.length) {
+            numbers[numbers.length - 1] = current;
+            own = true;
+        }
+    }
+    return numbers;
 }
 
 function escapeScriptAttribute(text) {
