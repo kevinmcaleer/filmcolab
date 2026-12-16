@@ -344,7 +344,7 @@ telling a better story. Nothing in it uses AI.
   in front of the section that holds the next beat you already have, so the
   story stays in order. The chosen shape is remembered in the browser, per project.
 * **Browse all 12 shapes** opens the gallery over the whole page: every shape
-  with a cartoon banner, its beats in order, and filters for Builds,
+  as a playing card with a cartoon banner and its beats listed down it, and filters for Builds,
   Explainers, Reviews, Challenges and Stories. Click one to read about it:
   a panel opens beside the grid with what the shape promises, the idea
   behind it, what it is good and less good for, a step for each beat with two
