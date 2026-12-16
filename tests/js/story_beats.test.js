@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-    STORY_CARDS, STORY_SHAPES, STORY_GROUPS, STORY_KINDS, STORY_PANEL_SHAPES, storyArt, storyShapesHTML, storyGalleryHTML, setGalleryKind,
+    STORY_CARDS, STORY_SHAPES, STORY_GROUPS, STORY_KINDS, STORY_PANEL_SHAPES, STORY_SHAPE_DETAIL, storyShapeDetail, storyDetailHTML, setGalleryOpen, storyArt, storyShapesHTML, storyGalleryHTML, setGalleryKind,
     panelShapes, shapesOfKind, beatOfShots, storyStructure, pacingNote, storySeconds, outlineStoryHTML, storyCard, storyShape, defaultStoryShape, readBeatLine, scriptSections,
     scriptBeats, sectionAtOffset, addBeat, addBeatAt, settleLooseBeats, removeBeat, shapeProgress, suggestBeat, sectionForBeat, layOutShape,
 } = require('../../app/static/js/story_beats.js');
@@ -273,11 +273,13 @@ test('the gallery shows every shape of the kind asked for and marks the one in u
     assert.equal((all.match(/class="story-gallery-card/g) || []).length, 12);
     assert.equal((all.match(/<svg class="story-banner"/g) || []).length, 12);
     assert.equal((all.match(/In use/g) || []).length, 1);
-    assert.match(all, /story-gallery-chosen" data-story="shape" data-shape="reveal" aria-pressed="true"/);
+    assert.match(all, /story-gallery-chosen" data-gallery-open="reveal" aria-expanded="false"/);
+    assert.ok(!all.includes('data-story="shape"'), 'a click on a card reads it; it does not choose it');
+    assert.ok(!all.includes('id="story-detail"'));
     assert.match(all, /data-gallery-kind="All" aria-pressed="true"/);
     setGalleryKind('Explainers');
     const some = storyGalleryHTML(now);
-    assert.deepEqual((some.match(/data-shape="[a-z-]+"/g) || []), ['data-shape="how-it-works"', 'data-shape="question"', 'data-shape="myth"']);
+    assert.deepEqual((some.match(/data-gallery-open="[a-z-]+"/g) || []), ['data-gallery-open="how-it-works"', 'data-gallery-open="question"', 'data-gallery-open="myth"']);
     assert.ok(!some.includes('In use'));
     setGalleryKind('All');
 });
@@ -384,4 +386,50 @@ test('the outline has Sections and Story tabs, and the story view is not on the 
     assert.match(html, /id="outline-story" class="outline-story" hidden/);
     const outline = fs.readFileSync(path.join(__dirname, '../../app/static/js/script_outline.js'), 'utf8');
     assert.ok(!outline.includes('function renderOutlineStory'), 'drawn by the lazy file');
+});
+
+// ---- A shape's detail in the gallery ----
+
+test('every shape has its detail: a promise, the idea, where it fits, a step with two questions for each beat, a tip and pairs', () => {
+    assert.deepEqual(Object.keys(STORY_SHAPE_DETAIL).sort(), STORY_SHAPES.map(s => s.id).sort());
+    STORY_SHAPES.forEach((shape) => {
+        const detail = storyShapeDetail(shape.id);
+        ['promise', 'idea', 'good', 'less', 'tip'].forEach(part => assert.ok(detail[part] && !detail[part].includes('!'), `${shape.id} ${part}`));
+        assert.equal(detail.steps.length, shape.beats.length, shape.id);
+        detail.steps.forEach(step => assert.equal(step.length, 3, `${shape.id}: what to do and two questions`));
+        assert.ok(detail.pairs.length >= 1);
+        detail.pairs.forEach((id) => {
+            assert.ok(storyShape(id), `${shape.id} pairs with ${id}`);
+            assert.notEqual(id, shape.id);
+        });
+    });
+});
+
+test('an opened shape shows its detail and the button that uses it', () => {
+    const now = { shape: storyShape('before-after'), beats: scriptBeats(SCRIPT) };
+    const html = storyDetailHTML(problem, now);
+    assert.match(html, /<h3 id="story-detail-name" class="story-detail-name" tabindex="-1">Problem, attempt, setback, fix</);
+    assert.match(html, /Let the thing that went wrong carry the video/);
+    assert.equal((html.match(/class="story-detail-step /g) || []).length, 5);
+    assert.match(html, /<strong>Setback\.<\/strong> Show the moment it went wrong\.<ul><li>What did you expect/);
+    assert.match(html, /<strong>Tip:<\/strong> Film the failure/);
+    assert.match(html, /data-gallery-open="third-time">Third time lucky</);
+    assert.match(html, /class="btn btn-primary" data-story="shape" data-shape="problem">Use this shape</);
+    assert.match(html, /2 of 5 beats are in your script/);
+    // The one in use says so and offers nothing to press
+    const used = storyDetailHTML(problem, { shape: problem, beats: [] });
+    assert.ok(!used.includes('Use this shape'));
+    assert.match(used, /story-detail-in-use">In use</);
+    assert.match(used, /None of its beats are in your script yet/);
+});
+
+test('the gallery marks the opened card and puts its detail beside the grid', () => {
+    const now = { shape: storyShape('reveal'), beats: [] };
+    setGalleryOpen('myth');
+    const html = storyGalleryHTML(now);
+    assert.match(html, /story-gallery-open" data-gallery-open="myth" aria-expanded="true" aria-controls="story-detail"/);
+    assert.equal((html.match(/aria-expanded="true"/g) || []).length, 1);
+    assert.match(html, /class="story-gallery-main story-gallery-reading"/);
+    assert.match(html, /id="story-detail"[^>]*>.*Myth or fact/s);
+    setGalleryOpen(null);
 });

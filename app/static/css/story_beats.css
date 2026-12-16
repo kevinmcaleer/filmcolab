@@ -414,6 +414,12 @@
     font-weight: var(--fc-type-ui-strong-weight);
 }
 
+.story-gallery-main {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+
 .story-gallery-grid {
     display: grid;
     flex: 1;
@@ -494,6 +500,168 @@
     color: var(--fc-color-on-accent);
     font-size: var(--fc-type-micro-size);
     font-weight: var(--fc-type-micro-strong-weight);
+}
+
+/* A shape opened in the gallery: its detail, beside the grid */
+.story-gallery-open {
+    border-color: var(--bs-primary);
+    background: var(--fc-color-accent-soft);
+}
+
+.story-detail {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: min(30rem, 100%);
+    border-left: 1px solid var(--fc-color-line);
+    background: var(--bs-body-bg);
+    overflow-y: auto;
+}
+
+.story-detail .story-banner {
+    flex: none;
+    height: 150px;
+}
+
+.story-detail-body {
+    padding: var(--fc-space-8) calc(var(--fc-space-8) + var(--fc-space-4)) var(--fc-space-4);
+}
+
+.story-detail-kind {
+    margin: 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.story-detail-name {
+    margin: 0 0 var(--fc-space-4);
+    font-size: var(--fc-type-page-title-size);
+    font-weight: var(--fc-type-page-title-weight);
+}
+
+.story-detail-promise {
+    margin: 0 0 var(--fc-space-4);
+    font-size: var(--fc-type-page-body-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.story-detail-idea {
+    margin: 0 0 var(--fc-space-6);
+}
+
+.story-detail-fit {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--fc-space-5);
+    margin-bottom: var(--fc-space-7);
+}
+
+.story-detail-fit p {
+    margin: 0;
+    padding: var(--fc-space-4) var(--fc-space-5);
+    border-radius: var(--fc-radius-md);
+    background: var(--fc-color-rail);
+    font-size: var(--fc-type-small-size);
+}
+
+.story-detail-fit strong,
+.story-detail-label {
+    display: block;
+    margin: 0 0 var(--fc-space-2);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+    font-weight: var(--fc-type-micro-strong-weight);
+}
+
+.story-detail-label {
+    margin-bottom: var(--fc-space-3);
+}
+
+.story-detail-steps {
+    margin: 0 0 var(--fc-space-4);
+    padding: 0;
+    list-style: none;
+}
+
+.story-detail-step {
+    position: relative;
+    padding: 0 0 var(--fc-space-5) calc(var(--fc-space-8) + var(--fc-space-7));
+}
+
+.story-detail-step .os-n {
+    top: 0;
+    left: 0;
+}
+
+.story-detail-step ul {
+    margin: var(--fc-space-1) 0 0;
+    padding-left: var(--fc-space-8);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.story-detail-tip {
+    margin: 0 0 var(--fc-space-5);
+    padding-top: var(--fc-space-5);
+    border-top: 1px solid var(--fc-color-line);
+    font-size: var(--fc-type-small-size);
+}
+
+.story-detail-pairs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--fc-space-3);
+    margin: 0 0 var(--fc-space-4);
+}
+
+.story-detail-pair {
+    padding: 0 var(--fc-space-5);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-pill);
+    background: var(--bs-body-bg);
+    color: var(--fc-color-accent);
+    font-size: var(--fc-type-small-size);
+}
+
+.story-detail-pair:hover {
+    border-color: var(--bs-primary);
+}
+
+.story-detail-foot {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--fc-space-4);
+    margin-top: auto;
+    padding: var(--fc-space-6) calc(var(--fc-space-8) + var(--fc-space-4));
+    border-top: 1px solid var(--fc-color-line);
+    background: var(--bs-body-bg);
+}
+
+.story-detail-in-use {
+    position: static;
+    padding: var(--fc-space-2) var(--fc-space-6);
+    font-size: var(--fc-type-ui-size);
+}
+
+.story-detail-count {
+    margin-left: auto;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+/* No room for both: the opened shape takes the grid's place */
+@media (max-width: 900px) {
+    .story-gallery-reading .story-gallery-grid {
+        display: none;
+    }
+
+    .story-detail {
+        width: 100%;
+        border-left: 0;
+    }
 }
 
 /* The banners' colours, mixed from the tokens (story_beats.js names them) */

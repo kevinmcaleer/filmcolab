@@ -4056,6 +4056,13 @@ Kev's ask: clips dropped into a Final Cut event need identifying against the sto
 - Scripts may hold no literal colours, so a banner's colours are classes (`sa-f-…`, `sa-s-…`) that `story_beats.css` mixes from the scene tokens. The art is the same in both themes, dimmed a little in the dark one.
 - The panel lists the shape in use first and then the usual four (`panelShapes`), so a shape picked in the gallery is always in view.
 
+### A shape's detail in the gallery (Kev's feedback, 16 December 2026)
+
+- Kev expected to hover over or select a shape and learn more about it, at the depth of a printed story-prompt card: a promise, the idea, steps with prompting questions, a tip, what pairs with it. Mockup agreed; he chose "click opens the detail" over hover, which flickers and does not work on touch.
+- A click on a gallery card now opens its detail beside the grid (`storyDetailHTML`, `openShapeDetail`) and no longer chooses the shape; **Use this shape** in the panel does. Under 900px the detail takes the grid's place.
+- `STORY_SHAPE_DETAIL` holds the writing for all twelve shapes: promise, idea, good for, less good for, a step with two questions for each beat, a tip and pairs. Our own words throughout.
+- Escape closes the detail first, then the gallery. Opening moves the focus to the shape's name; closing returns it to the card.
+
 ### The outline's Story tab (Kev's ask, 16 December 2026)
 
 - Kev: "another tab on the Outline view that shows the structure but through the lens of the storybeat shapes". Mockup agreed the same morning.

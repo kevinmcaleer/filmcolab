@@ -398,6 +398,195 @@ function defaultStoryShape(style) {
     return style === 'film' ? 'three-acts' : 'problem';
 }
 
+// What the gallery says about a shape when it is opened: the promise in one
+// line, the idea, where it fits, a step for each beat with two questions to
+// answer, a tip, and the shapes that go well with it. `steps` follow `beats`.
+const STORY_SHAPE_DETAIL = {
+    problem: {
+        promise: 'Let the thing that went wrong carry the video, so the fix feels earned.',
+        idea: 'A build that works first time is a manual. A build that fights back is a story. Promise the result, say why it matters, then show the moment it failed and what you learned getting past it. Viewers stay for the fix because they watched it break.',
+        good: 'Builds, repairs and tutorials where something really did go wrong.',
+        less: 'Reviews and comparisons. Try Head to head.',
+        steps: [
+            ['Promise the finished thing in one breath.', 'What will the viewer have, or know, by the end?', 'Can you show it working for two seconds before you explain?'],
+            ['Say why it is worth their time.', 'What does this cost or take if they do it the usual way?', 'Who is this for, and what are they stuck on?'],
+            ['Show the moment it went wrong.', 'What did you expect to happen, and what happened instead?', 'What did it cost you: time, parts, pride?'],
+            ['Show what you worked out.', 'What one thing did you change?', 'How would the viewer spot the same problem on their own bench?'],
+            ['Keep the promise from the hook.', 'Does the last shot answer the first one?', 'What should they build or try next?'],
+        ],
+        tip: 'Film the failure when it happens. A setback acted out afterwards never looks as honest as the real one.',
+        pairs: ['third-time', 'got-wrong'],
+    },
+    'third-time': {
+        promise: 'Fail twice in front of the viewer, so the third try is worth waiting for.',
+        idea: 'One failure is bad luck. Two is a pattern, and a pattern makes people lean in to see what breaks it. Each try should teach something the next one uses, so the win at the end is plainly the sum of the two losses.',
+        good: 'Builds and experiments where you really did need several goes.',
+        less: 'Anything that worked first time. Do not invent failures; try How it works.',
+        steps: [
+            ['Set one clear test that decides it.', 'What exactly has to happen for this to count as working?', 'Can the viewer see that test in a single shot?'],
+            ['Do the obvious thing and let it fail.', 'What would most people try first?', 'What did the failure show you that you did not know?'],
+            ['Change one thing and nearly get there.', 'What did you change, and why that?', 'How close did it come, and what was still wrong?'],
+            ['Say what the two failures had in common.', 'What did both tries get wrong for the same reason?', 'Could you say it in one sentence a beginner would follow?'],
+            ['Run the same test again and pass it.', 'Is it the very same test as at the start?', 'What would you do first if you began again?'],
+        ],
+        tip: 'Keep the test identical all three times. If the goalposts move, the win does not count.',
+        pairs: ['problem', 'clock'],
+    },
+    'before-after': {
+        promise: 'Show where you ended up first, then make them want to know how.',
+        idea: 'The finished thing is your best picture, so spend it early. Then step back to the mess it came from, name the one change that mattered, and walk through how. The viewer already knows it is worth it, so they will sit through the detail.',
+        good: 'Makeovers, upgrades, restorations and anything with a clear visual difference.',
+        less: 'Projects where the result is not much to look at. Try Problem, attempt, setback, fix.',
+        steps: [
+            ['Open on the finished result.', 'What is the single best shot of it?', 'What will the viewer want to ask the moment they see it?'],
+            ['Go back to how it was.', 'What was wrong with it, in a way the camera can show?', 'Can you frame it the same way as the after shot?'],
+            ['Name the one change that made the difference.', 'If you could keep only one thing you did, which would it be?', 'Why did that matter more than the rest?'],
+            ['Walk through how you did it.', 'Which steps does the viewer need, and which can you skip?', 'Where is someone most likely to go wrong?'],
+            ['Return to the result, now that they know what is in it.', 'What can they notice now that they could not at the start?', 'What would it take for them to do the same?'],
+        ],
+        tip: 'Shoot the before from a spot you can find again. Matching the two frames does most of the storytelling for you.',
+        pairs: ['problem', 'reveal'],
+    },
+    'how-it-works': {
+        promise: 'Take one thing apart until the viewer finds the clever idea inside it.',
+        idea: 'People enjoy the moment something stops being magic. Show it working, open it up, give each part a job, and then slow down for the one idea that makes the rest make sense. Put it back together and the viewer sees it differently.',
+        good: 'Explainers about a mechanism, a circuit, a piece of code or a tool.',
+        less: 'Subjects with no single clever idea. Try Question and answer.',
+        steps: [
+            ['Show it doing its job at full speed.', 'What does it do that looks harder than it is?', 'What would a curious person ask on seeing it?'],
+            ['Open it up and name the parts.', 'Which three or four parts matter?', 'What is each one for, in a few plain words?'],
+            ['Slow down for the idea that makes it work.', 'Which part surprised you when you first understood it?', 'What everyday thing works the same way?'],
+            ['Put it back and run it again, slowly.', 'Can the viewer now say what happens at each stage?', 'What do they notice that they missed the first time?'],
+            ['Hand them something to try.', 'What is the smallest version they could make or test today?', 'What should they change to see the idea at work?'],
+        ],
+        tip: 'Pick one clever part and let the others be ordinary. Three clever parts is a lecture.',
+        pairs: ['question', 'myth'],
+    },
+    question: {
+        promise: 'Ask the question your viewer typed, then earn the real answer in three steps.',
+        idea: 'Start with the question in their words. Give the answer everyone gives and show where it falls short, then a better one that still leaves a gap, and only then the real one. Each wrong answer makes the right one easier to believe.',
+        good: 'Explainers that answer one searchable question.',
+        less: 'Topics with a simple, one-line answer. Just give it.',
+        steps: [
+            ['Put the question the way people ask it.', 'What would someone type into a search box?', 'Why does it matter to them today?'],
+            ['Give the common answer and test it.', 'What do most people say?', 'What can you show that it does not explain?'],
+            ['Offer something closer to the truth.', 'What does this answer get right that the first did not?', 'What does it still leave out?'],
+            ['Give the real answer and a way to check it.', 'Can you say it in one sentence?', 'What could the viewer measure or try to see it for themselves?'],
+        ],
+        tip: 'Be fair to the first answer. If it sounds silly, nobody watching will feel it was ever theirs.',
+        pairs: ['myth', 'how-it-works'],
+    },
+    myth: {
+        promise: 'Take a claim everyone repeats and let a fair test decide it.',
+        idea: 'A claim people already believe comes with an audience. Say it the way they say it, give it its due, then set a test that could go either way and show what happens. The value is in a result the viewer can repeat, not in being contrary.',
+        good: 'Common advice, forum wisdom and rules of thumb you can actually test.',
+        less: 'Claims you cannot test on camera. Try Question and answer.',
+        steps: [
+            ['State the claim in the words people use.', 'Where have you heard it most?', 'Did you believe it yourself?'],
+            ['Say why sensible people believe it.', 'What real problem does it come from?', 'When is it good advice?'],
+            ['Set a test that could prove you wrong.', 'What result would mean the claim is right?', 'What will you hold the same so the test is fair?'],
+            ['Show what happened, before you explain it.', 'Can the numbers or the picture speak first?', 'Did anything surprise you?'],
+            ['Say what people should say instead.', 'What is the one-sentence version of the truth?', 'When does the old advice still hold?'],
+        ],
+        tip: 'Decide what would change your mind before you run the test, and say it on camera.',
+        pairs: ['question', 'head-to-head'],
+    },
+    'head-to-head': {
+        promise: 'Put two contenders through the same tests and give a verdict you would stand behind.',
+        idea: 'A comparison is a contest, and a contest needs rules. Introduce both sides fairly, say what you will test and why it matters, score each round, and watch for the result you did not expect. End by saying who each one is right for.',
+        good: 'Reviews and comparisons of two or three things.',
+        less: 'A single product. Try Before and after, or How it works.',
+        steps: [
+            ['Introduce the contenders and why these two.', 'What do they claim in common?', 'Why would someone be torn between them?'],
+            ['Say what you will test, and why.', 'Which three things matter most to the viewer?', 'How will you keep each test fair to both?'],
+            ['Take the tests one at a time.', 'Who wins each round, and by how much?', 'Can you show the difference and not only say it?'],
+            ['Find the result you did not expect.', 'Which round went the other way from your guess?', 'Does it change who you would recommend to?'],
+            ['Give a verdict, and say who it is for.', 'Which would you buy with your own money?', 'Who should pick the other one, and why?'],
+        ],
+        tip: 'Write down your guess for each round before you test. The rounds you got wrong are the ones worth showing.',
+        pairs: ['myth', 'clock'],
+    },
+    clock: {
+        promise: 'Set a dare with rules and a deadline, and let the clock do the storytelling.',
+        idea: 'A deadline gives every shot a reason to exist. Say the dare in one breath, set rules that can hurt you, check in halfway so the viewer knows whether to worry, and let the last stretch be a scramble. Finish on the clock, win or lose.',
+        good: 'Challenges, speed builds and anything with a real time limit.',
+        less: 'Careful, detailed work where rushing would spoil the result.',
+        steps: [
+            ['Say the dare in one sentence.', 'What has to be done, and by when?', 'Why is that hard?'],
+            ['Set the rules, and what failing costs.', 'What are you not allowed to do?', 'What happens if you miss?'],
+            ['Stop at half time and take stock.', 'Are you ahead or behind?', 'What is worrying you most?'],
+            ['Show the scramble near the end.', 'What went wrong with minutes left?', 'What did you give up to finish?'],
+            ['End on the clock.', 'Did you make it?', 'What would you do differently next time?'],
+        ],
+        tip: 'Keep a clock in the shot. The viewer should never have to wonder how long is left.',
+        pairs: ['third-time', 'head-to-head'],
+    },
+    'three-acts': {
+        promise: 'Set it up, make it hard, and resolve it: the shape most stories already have.',
+        idea: 'Meet someone who wants something. Something happens that means they cannot stay as they are. The middle raises the cost, a turn at the midpoint changes what the story is about, the worst moment forces a choice, and the ending shows what that choice made of them.',
+        good: 'Short films, sketches and any story with a character who changes.',
+        less: 'Straight tutorials. Try Problem, attempt, setback, fix.',
+        steps: [
+            ['Show the ordinary world and who lives in it.', 'Who is this, and what do they want?', 'What is missing from their life that they have not noticed?'],
+            ['Break the routine.', 'What happens that they cannot ignore?', 'What must they now do that they would rather not?'],
+            ['Turn the story at its middle.', 'What do they learn that changes the goal?', 'How does it get harder from here, not easier?'],
+            ['Bring them to the worst moment.', 'What do they lose, or nearly lose?', 'What choice does it force?'],
+            ['Show what the choice made of them.', 'How does the last scene echo the first?', 'What is different about them now?'],
+        ],
+        tip: 'Write the last scene first. It tells you what the first scene has to set up.',
+        pairs: ['there-and-back', 'reveal'],
+    },
+    'there-and-back': {
+        promise: 'Leave what you know, struggle somewhere new, and come home changed.',
+        idea: 'A journey works when the person who returns is not the one who left. Show the familiar place and the reason to leave it, put real obstacles in the way, let there be a point where giving up looks sensible, and then bring them back to where they started so we can see the difference.',
+        good: 'Learning a new skill, a trip, a long project, a personal challenge.',
+        less: 'Quick how-to videos with no change in the person making them.',
+        steps: [
+            ['Show where you start, and why you are leaving.', 'What are you comfortable with today?', 'What made staying put no longer enough?'],
+            ['Meet the first thing that is harder than you thought.', 'What did you not know you did not know?', 'How did you get past it?'],
+            ['Reach the point where you nearly stopped.', 'When did quitting look like the sensible choice?', 'What kept you going?'],
+            ['Arrive, and say whether it is what you expected.', 'What does getting there look like?', 'What is different from the picture you had in your head?'],
+            ['Come back to where you began.', 'What do you do differently now?', 'What would you tell the person in the first scene?'],
+        ],
+        tip: 'Film the same place or task at the start and the end. The contrast shows the change without a word.',
+        pairs: ['three-acts', 'got-wrong'],
+    },
+    reveal: {
+        promise: 'Hold one thing back, leave fair clues, and let the viewer enjoy the moment it lands.',
+        idea: 'A reveal is a promise kept late. Tease it at the start without giving it away, leave two or three honest clues, let the viewer guess wrong once, and then show it plainly with no talking over the top. Afterwards, say what it means.',
+        good: 'Unusual builds, surprises, mysteries and results worth waiting for.',
+        less: 'Videos people search for by the result. They want it up front.',
+        steps: [
+            ['Tease the ending without showing it.', 'What can you show that raises the question?', 'What must stay hidden for the reveal to work?'],
+            ['Leave clues along the way.', 'Which two or three details will make sense later?', 'Would a careful viewer be able to guess?'],
+            ['Let them guess wrong.', 'What is the obvious guess?', 'How can you allow it without lying to them?'],
+            ['Show it, and let it breathe.', 'What is the one shot?', 'Can you stay quiet for three seconds after it?'],
+            ['Say what it means.', 'Now that they have seen it, what should they understand?', 'How do the clues look in hindsight?'],
+        ],
+        tip: 'Never cheat. Every clue must be true, or the reveal feels like a trick played on the viewer.',
+        pairs: ['before-after', 'three-acts'],
+    },
+    'got-wrong': {
+        promise: 'Own a mistake in the open and hand the viewer the lesson it cost you.',
+        idea: 'People trust someone who can say they were wrong. Start with what you believed and make it sound reasonable, name the mistake without excuses, say what it cost and who paid, and then give the lesson and what to do instead. It is a story about changing your mind.',
+        good: 'Lessons learned, corrections, and advice you no longer stand by.',
+        less: 'Mistakes that only cost you a few minutes. Try Problem, attempt, setback, fix.',
+        steps: [
+            ['Say what you believed, and why it made sense.', 'What were you sure of?', 'Who else believes it today?'],
+            ['Name the mistake plainly.', 'What did you actually do or say?', 'Can you tell it without the word "but"?'],
+            ['Say what it cost.', 'Who paid for it, and how?', 'How did you find out?'],
+            ['Draw out the lesson.', 'What do you understand now that you did not then?', 'What should have warned you?'],
+            ['Give them what to do instead.', 'What is the first thing they should change?', 'How will they know it is working?'],
+        ],
+        tip: 'Spend longer on the cost than on the apology. The cost is what makes the lesson stick.',
+        pairs: ['there-and-back', 'problem'],
+    },
+};
+
+function storyShapeDetail(id) {
+    return STORY_SHAPE_DETAIL[id] || null;
+}
+
 // The shapes the panel lists: the chosen one first, then the usual four
 function panelShapes(chosenId) {
     const ids = [chosenId, ...STORY_PANEL_SHAPES.filter(id => id !== chosenId)].slice(0, STORY_PANEL_SHAPES.length);
@@ -707,7 +896,7 @@ function pacingNote(structure, shape) {
 
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
-        STORY_CARDS, STORY_SHAPES, STORY_GROUPS, STORY_KINDS, STORY_PANEL_SHAPES, beatOfShots, storyStructure, pacingNote, storySeconds, outlineStoryHTML: (...args) => outlineStoryHTML(...args), storyArt: id => STORY_ART[id], storyShapesHTML, storyGalleryHTML, setGalleryKind: (kind) => { storyGalleryState.kind = kind; }, panelShapes, shapesOfKind, storyCard, storyShape, defaultStoryShape, readBeatLine, scriptSections,
+        STORY_CARDS, STORY_SHAPES, STORY_GROUPS, STORY_KINDS, STORY_PANEL_SHAPES, STORY_SHAPE_DETAIL, storyShapeDetail, storyDetailHTML: (...args) => storyDetailHTML(...args), setGalleryOpen: (id) => { storyGalleryState.open = id; }, beatOfShots, storyStructure, pacingNote, storySeconds, outlineStoryHTML: (...args) => outlineStoryHTML(...args), storyArt: id => STORY_ART[id], storyShapesHTML, storyGalleryHTML, setGalleryKind: (kind) => { storyGalleryState.kind = kind; }, panelShapes, shapesOfKind, storyCard, storyShape, defaultStoryShape, readBeatLine, scriptSections,
         scriptBeats, sectionAtOffset, addBeat, addBeatAt, settleLooseBeats, removeBeat, shapeProgress, suggestBeat, sectionForBeat, layOutShape,
     };
 }
@@ -925,7 +1114,8 @@ const STORY_ART = {
     <path class="sa-s-ink" d="M196 50 h24" stroke-width="1.8" stroke-dasharray="3 5" stroke-linecap="round"/><g transform="translate(252 46)"><path class="sa-f-yellow sa-s-ink" d="M0 -20 a15 15 0 0 1 9 27 v6 h-18 v-6 a15 15 0 0 1 9 -27 z" stroke-width="1.8"/><rect class="sa-f-grey sa-s-ink" x="-7" y="15" width="14" height="6" rx="2" stroke-width="1.5"/><path class="sa-s-ink" d="M-22 -18 l-6 -5 M22 -18 l6 -5 M0 -27 v-8" stroke-width="1.8" stroke-linecap="round"/></g>`],
 };
 
-const storyGalleryState = { kind: 'All', back: null };
+// `open` is the shape whose detail is showing, or null
+const storyGalleryState = { kind: 'All', back: null, open: null };
 
 function storyBannerHTML(id) {
     const art = STORY_ART[id];
@@ -937,11 +1127,47 @@ function storyGallery() {
     return document.getElementById('story-gallery');
 }
 
+// A shape opened in the gallery: what it is for, a step for each beat with
+// questions to answer, a tip, what goes well with it, and the button that uses it.
+function storyDetailHTML(shape, now, { colour = true } = {}) {
+    const detail = storyShapeDetail(shape.id);
+    if (!detail) return '';
+    const chosen = shape.id === now.shape.id;
+    const progress = shapeProgress(shape, now.beats);
+    const have = progress.filter(beat => beat.has).length;
+    const steps = shape.beats.map((name, index) => {
+        const [what, ...questions] = detail.steps[index] || [''];
+        return `<li class="story-detail-step${colour ? ` os-c${(index % 8) + 1}` : ''}"><span class="os-n" aria-hidden="true">${index + 1}</span>`
+            + `<strong>${storyEscape(name)}.</strong> ${storyEscape(what)}`
+            + (questions.length ? `<ul>${questions.map(q => `<li>${storyEscape(q)}</li>`).join('')}</ul>` : '') + '</li>';
+    }).join('');
+    const pairs = (detail.pairs || []).map(storyShape).filter(Boolean)
+        .map(other => `<button type="button" class="story-detail-pair" data-gallery-open="${other.id}">${storyEscape(other.name)}</button>`).join('');
+    const count = have ? `${have} of ${shape.beats.length} beats are in your script` : 'None of its beats are in your script yet';
+    return `<aside id="story-detail" class="story-detail" aria-labelledby="story-detail-name">${storyBannerHTML(shape.id)}`
+        + '<div class="story-detail-body">'
+        + `<p class="story-detail-kind">${shape.kind}</p>`
+        + `<h3 id="story-detail-name" class="story-detail-name" tabindex="-1">${storyEscape(shape.name)}</h3>`
+        + `<p class="story-detail-promise">${storyEscape(detail.promise)}</p>`
+        + `<p class="story-detail-idea">${storyEscape(detail.idea)}</p>`
+        + `<div class="story-detail-fit"><p><strong>Good for</strong>${storyEscape(detail.good)}</p><p><strong>Less good for</strong>${storyEscape(detail.less)}</p></div>`
+        + `<h4 class="story-detail-label">Work through it</h4><ol class="story-detail-steps">${steps}</ol>`
+        + `<p class="story-detail-tip"><strong>Tip:</strong> ${storyEscape(detail.tip)}</p>`
+        + (pairs ? `<h4 class="story-detail-label">Goes well with</h4><p class="story-detail-pairs">${pairs}</p>` : '')
+        + '</div><div class="story-detail-foot">'
+        + (chosen ? '<span class="story-in-use story-detail-in-use">In use</span>'
+            : `<button type="button" class="btn btn-primary" data-story="shape" data-shape="${shape.id}">Use this shape</button>`)
+        + '<button type="button" class="btn btn-light" data-gallery="detail-close">Close</button>'
+        + `<span class="story-detail-count">${count}</span></div></aside>`;
+}
+
 function storyGalleryHTML(now) {
     const kinds = ['All', ...STORY_KINDS].map(kind => `<button type="button" class="story-gallery-kind" data-gallery-kind="${kind}" aria-pressed="${kind === storyGalleryState.kind}">${kind}</button>`).join('');
+    const open = storyShape(storyGalleryState.open);
     const cards = shapesOfKind(storyGalleryState.kind).map((shape) => {
         const chosen = shape.id === now.shape.id;
-        return `<li><button type="button" class="story-gallery-card${chosen ? ' story-gallery-chosen' : ''}" data-story="shape" data-shape="${shape.id}" aria-pressed="${chosen}">`
+        const shown = !!open && shape.id === open.id;
+        return `<li><button type="button" class="story-gallery-card${chosen ? ' story-gallery-chosen' : ''}${shown ? ' story-gallery-open' : ''}" data-gallery-open="${shape.id}" aria-expanded="${shown}" aria-controls="story-detail">`
             + storyBannerHTML(shape.id)
             + (chosen ? '<span class="story-in-use">In use</span>' : '')
             + '<span class="story-gallery-text">'
@@ -950,34 +1176,59 @@ function storyGalleryHTML(now) {
             + storyStepsHTML(shape) + '</span></button></li>';
     }).join('');
     return '<div class="story-gallery-head"><div><h2 id="story-gallery-title" class="story-gallery-title">Story shapes</h2>'
-        + '<p class="story-gallery-lead">Pick the shape that fits this video. Click one to use it.</p></div>'
+        + '<p class="story-gallery-lead">Pick the shape that fits this video. Click one to read more about it.</p></div>'
         + `<div class="story-gallery-kinds" role="group" aria-label="Kind of video">${kinds}</div>`
         + '<button type="button" class="btn btn-primary" data-gallery="close">Done</button></div>'
-        + `<ul class="story-gallery-grid">${cards}</ul>`;
+        + `<div class="story-gallery-main${open ? ' story-gallery-reading' : ''}"><ul class="story-gallery-grid">${cards}</ul>${open ? storyDetailHTML(open, now) : ''}</div>`;
 }
 
-function renderStoryGallery() {
+// `focus`: 'detail' puts the focus on the opened shape's name, for a reader
+// who came by keyboard; otherwise it stays on what had it.
+function renderStoryGallery({ focus = null } = {}) {
     const gallery = storyGallery();
     if (!gallery || gallery.hidden) return;
     const active = document.activeElement && gallery.contains(document.activeElement) ? document.activeElement : null;
-    const focused = active ? ['shape', 'galleryKind', 'gallery'].map(key => [key, active.dataset[key]]).find(pair => pair[1]) : null;
+    const focused = active ? ['shape', 'galleryOpen', 'galleryKind', 'gallery'].map(key => [key, active.dataset[key]]).find(pair => pair[1]) : null;
     const scroll = gallery.querySelector('.story-gallery-grid')?.scrollTop || 0;
     gallery.innerHTML = storyGalleryHTML(storyNow());
     const grid = gallery.querySelector('.story-gallery-grid');
     if (grid) grid.scrollTop = scroll;
+    const name = focus === 'detail' ? gallery.querySelector('#story-detail-name') : null;
     const again = focused && [...gallery.querySelectorAll('button')].find(el => el.dataset[focused[0]] === focused[1]);
-    (again || gallery.querySelector('[data-gallery="close"]')).focus();
+    (name || again || gallery.querySelector('#story-detail-name') || gallery.querySelector('[data-gallery="close"]')).focus();
+}
+
+function openShapeDetail(id) {
+    storyGalleryState.open = storyShape(id) ? id : null;
+    // A shape of another kind than the one filtered for is still shown in the grid
+    if (storyGalleryState.open && !shapesOfKind(storyGalleryState.kind).some(shape => shape.id === id)) storyGalleryState.kind = 'All';
+    renderStoryGallery({ focus: 'detail' });
+}
+
+function closeShapeDetail() {
+    const id = storyGalleryState.open;
+    storyGalleryState.open = null;
+    renderStoryGallery();
+    const card = id && storyGallery().querySelector(`.story-gallery-card[data-gallery-open="${id}"]`);
+    if (card) card.focus();
 }
 
 function onStoryGalleryClick(event) {
     const kind = event.target.closest('[data-gallery-kind]');
-    const card = event.target.closest('[data-story="shape"]');
+    const open = event.target.closest('[data-gallery-open]');
+    const use = event.target.closest('[data-story="shape"]');
+    const action = event.target.closest('[data-gallery]');
     if (kind) {
         storyGalleryState.kind = kind.dataset.galleryKind;
         renderStoryGallery();
-    } else if (card) {
-        chooseStoryShape(card.dataset.shape);
-    } else if (event.target.closest('[data-gallery="close"]')) {
+    } else if (open) {
+        if (open.classList.contains('story-gallery-open')) closeShapeDetail();
+        else openShapeDetail(open.dataset.galleryOpen);
+    } else if (use) {
+        chooseStoryShape(use.dataset.shape);
+    } else if (action && action.dataset.gallery === 'detail-close') {
+        closeShapeDetail();
+    } else if (action) {
         closeStoryGallery();
     }
 }
@@ -987,7 +1238,9 @@ function onStoryGalleryKey(event) {
     if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        closeStoryGallery();
+        // The opened shape first, then the gallery
+        if (storyGalleryState.open) closeShapeDetail();
+        else closeStoryGallery();
         return;
     }
     if (event.key !== 'Tab') return;
@@ -1018,6 +1271,7 @@ function openStoryGallery() {
     }
     storyGalleryState.back = document.activeElement;
     storyGalleryState.kind = 'All';
+    storyGalleryState.open = null;
     gallery.hidden = false;
     renderStoryGallery();
     const chosen = gallery.querySelector('.story-gallery-chosen');
