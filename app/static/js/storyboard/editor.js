@@ -571,6 +571,43 @@ function toggleNewScriptEditor() {
     window.location.reload();
 }
 
+// The new editor's layout, kept on this device: 'reading' (the markdown,
+// quietly drawn) or 'screenplay' (the same markdown laid out like a
+// screenplay page). Only the look changes; the script stays as typed.
+const SCRIPT_LOOK_KEY = 'filmcolab.scriptLook';
+
+function scriptLook() {
+    try {
+        return localStorage.getItem(SCRIPT_LOOK_KEY) === 'screenplay' ? 'screenplay' : 'reading';
+    } catch {
+        return 'reading';
+    }
+}
+
+function showScriptLook() {
+    const screenplay = scriptLook() === 'screenplay';
+    const item = document.getElementById('script-look-item');
+    if (item) {
+        item.hidden = !newScriptEditorOn();
+        item.setAttribute('aria-pressed', String(screenplay));
+        const tick = item.querySelector('.new-editor-tick');
+        if (tick) tick.hidden = !screenplay;
+    }
+    const host = document.querySelector('.script-cm');
+    if (host) host.classList.toggle('sx-screenplay', screenplay);
+    const content = host && host.querySelector('.cm-content');
+    if (content && content.cmView) content.cmView.requestMeasure();
+}
+
+function toggleScriptLook() {
+    try {
+        localStorage.setItem(SCRIPT_LOOK_KEY, scriptLook() === 'screenplay' ? 'reading' : 'screenplay');
+    } catch {
+        return;
+    }
+    showScriptLook();
+}
+
 // Swaps the textarea for the new editor where it is switched on; true when it did
 async function startNewScriptEditor() {
     const item = document.getElementById('new-script-editor-item');
@@ -579,10 +616,13 @@ async function startNewScriptEditor() {
         const tick = item.querySelector('.new-editor-tick');
         if (tick) tick.hidden = !newScriptEditorOn();
     }
+    showScriptLook();
     if (!newScriptEditorOn()) return false;
     try {
         if (typeof upgradeScriptEditor !== 'function') await fetchPanelFiles(['script_editor_cm.js']);
-        return await upgradeScriptEditor();
+        const upgraded = await upgradeScriptEditor();
+        showScriptLook();
+        return upgraded;
     } catch (error) {
         console.warn('The new script editor did not start:', error.message);
         return false;
