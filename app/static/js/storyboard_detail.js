@@ -1618,6 +1618,11 @@ function updateStatusBar(warnings, errors) {
     if (!bar || !text) return;
 
     bar.classList.remove('has-warnings', 'has-errors', 'has-messages');
+    // The section and shot counts sit with the other stats on the right, so
+    // the left of the line stays for the buttons and any warning
+    const counts = document.getElementById('script-counts');
+    if (counts) counts.textContent = '';
+    text.textContent = '';
     const action = document.getElementById('status-bar-action');
     const editor = document.getElementById('markdown-editor');
     const hint = editor ? sceneHint(editor.value) : null;
@@ -1634,12 +1639,14 @@ function updateStatusBar(warnings, errors) {
         bar.classList.add('has-warnings', 'has-messages');
         text.innerHTML = `<i class="bi bi-exclamation-triangle"></i> ${escapeHtml(warnings[0])}${warnings.length > 1 ? ` (+${warnings.length - 1} more)` : ''}`;
     } else {
-        // Show scene/shot counts as default info
+        // No message: the counts go beside the words and time
         const sceneCount = scenes ? scenes.length : 0;
         const shotCount = scenes ? scenes.reduce((sum, s) => sum + (s.shots || []).length, 0) : 0;
         const progress = filmedProgress((scenes || []).flatMap(s => s.shots || []));
         const sceneWord = writingStyle() === 'youtube' ? 'section' : 'scene';
-        text.innerHTML = `${sceneCount} ${sceneWord}${sceneCount !== 1 ? 's' : ''}, ${shotCount} shot${shotCount !== 1 ? 's' : ''}${progress ? `, ${progress}` : ''}`;
+        const summary = `${sceneCount} ${sceneWord}${sceneCount !== 1 ? 's' : ''}, ${shotCount} shot${shotCount !== 1 ? 's' : ''}${progress ? `, ${progress}` : ''}`;
+        if (counts) counts.textContent = summary;
+        else text.textContent = summary;
     }
     updateScriptStats();
 }
