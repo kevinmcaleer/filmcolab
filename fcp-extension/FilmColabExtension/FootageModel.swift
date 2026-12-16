@@ -97,13 +97,27 @@ final class FootageModel: ObservableObject {
         return made.hasFootage ? made : nil
     }
 
+    /// Each scene's story beats, for the rough cut's markers.
+    private var sceneBeats: [Int: [String]] {
+        var beats: [Int: [String]] = [:]
+        for scene in outline?.scenes ?? [] where !(scene.beats ?? []).isEmpty { beats[scene.id] = scene.beats }
+        return beats
+    }
+
+    /// The story's beats with the footage each has. Empty when the script has no beats.
+    var beats: [BeatStatus] {
+        guard let sort else { return [] }
+        return beatStatuses(sort: sort, plan: plan)
+    }
+
     /// The rough cut as a new Final Cut project.
     func roughCutFCPXML(named projectTitle: String) -> String? {
         guard let cut else { return nil }
         let wanted = Set(library.paths)
         return FilmColabKit.roughCutFCPXML(name: "\(projectTitle) rough cut",
                                            eventName: library.eventName ?? "\(projectTitle) footage", cut: cut,
-                                           records: transcripts.filter { wanted.contains($0.path) })
+                                           records: transcripts.filter { wanted.contains($0.path) },
+                                           beats: sceneBeats)
     }
 
     /// The clips read so far, or the script, changed.

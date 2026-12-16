@@ -360,6 +360,25 @@ function updateInsertDots(event) {
 function initInsertDots() {
     const container = document.getElementById('scenes-container');
     if (container) container.addEventListener('mousemove', updateInsertDots);
+    if (container) container.addEventListener('wheel', scrollShotsSideways, { passive: false });
+}
+
+// Under the script the shots are one line that scrolls sideways. A mouse
+// wheel only turns up and down, so it moves the line along, unless the sheet
+// itself has more to show up or down. Trackpads already scroll sideways.
+function wheelMovesShotsSideways(event, line, pane) {
+    if (event.ctrlKey || event.shiftKey) return false;
+    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return false;
+    if (line.scrollWidth <= line.clientWidth) return false;
+    if (line.scrollHeight > line.clientHeight) return false;
+    return !pane || pane.scrollHeight <= pane.clientHeight;
+}
+
+function scrollShotsSideways(event) {
+    const line = event.currentTarget;
+    if (!wheelMovesShotsSideways(event, line, line.closest('.cards-pane'))) return;
+    event.preventDefault();
+    line.scrollLeft += event.deltaY;
 }
 
 // Create shot card HTML
@@ -2032,13 +2051,20 @@ function scheduleScriptSave() {
 }
 
 async function saveScriptNow(editor = document.getElementById('markdown-editor')) {
-    // Give content typed under a new scene heading its shot marker
-    fixMissingShotMarkers(editor);
+    // Give content typed under a new scene heading its shot marker. Live, the
+    // server adds it as it saves the room's text and sends it back to every
+    // device: adding it here as well races that save, and both lines land
+    if (!liveScriptIsActive()) fixMissingShotMarkers(editor);
     if (typeof noteLiveScriptText === 'function') noteLiveScriptText(editor.value);
     // Sync locations from Locations section
     await syncLocationsFromMarkdown();
     // Then save the script, which syncs the cards
     await syncMarkdownToCardsRealtime();
+}
+
+// The script is open live (issue #589): the server stores it
+function liveScriptIsActive() {
+    return typeof liveScript !== 'undefined' && liveScript.active;
 }
 
 // Sends typing that is waiting for its save now, so a card change made next
@@ -2217,7 +2243,7 @@ async function syncMarkdownToCardsRealtime() {
     // Live (issue #590): the text is already in the room, and the server
     // stores it there; script_saved says when
     // (offline, the typing waits on this device and goes to the room on reconnecting)
-    if (typeof liveScript !== 'undefined' && liveScript.active) {
+    if (liveScriptIsActive()) {
         if (!liveScript.allSaved) saveScriptDraft(storyboardId, markdown);
         if (liveScript.live && liveScript.allSaved && scriptSaveTimer === null) {
             await liveScriptStored();

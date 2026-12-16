@@ -29,7 +29,8 @@ from app.services.scene_migration import (
     renumber_siblings,
     sibling_count,
 )
-from app.services.script_sync import merge_card_changes
+from app.services.script_sync import merge_card_changes, storyboard_markdown
+from app.services.story_beats import add_scene_beats
 from app.services.card_order import ordered_cards
 from config.settings import settings
 from app.services.access import get_card_with_access, get_user_storyboard
@@ -313,6 +314,8 @@ async def list_cards_hierarchical(
 
     result = get_hierarchical_cards(db, storyboard_id)
     result["words_per_minute"] = current_user.words_per_minute or storyboard.words_per_minute
+    # Each scene's story beats, for the Final Cut panel's Footage tab
+    add_scene_beats(storyboard_markdown(db, storyboard), result["scenes"])
     return result
 
 

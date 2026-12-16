@@ -658,11 +658,29 @@
     padding: 0 var(--fc-space-2) var(--fc-space-2);
 }
 
-.script-outline-title {
-    margin: 0;
+.outline-tabs {
+    display: flex;
+    gap: var(--fc-space-1);
+}
+
+.outline-tab {
+    padding: var(--fc-space-1) var(--fc-space-4);
+    border: 0;
+    border-radius: var(--fc-radius-md);
+    background: transparent;
     color: var(--fc-color-muted);
-    font-size: var(--fc-type-micro-size);
-    font-weight: var(--fc-type-micro-strong-weight);
+    font-size: inherit;
+}
+
+.outline-tab[aria-pressed="true"] {
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-ink);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+/* The Story tab takes the outline's place; story_beats.css styles what is in it */
+.script-outline[data-tab="story"] > :not(.script-outline-head, .outline-story) {
+    display: none;
 }
 
 .script-outline-tree,
@@ -1069,7 +1087,8 @@
     align-items: stretch;
 }
 
-/* The shots, section by section. Sections flow along the row and wrap. */
+/* The shots, section by section. Sections flow along the row and wrap
+   (under the script they stay on one line: see "one line" below). */
 .swimlanes-container {
     display: flex;
     flex-wrap: wrap;
@@ -2346,6 +2365,38 @@
     }
 }
 
+/* Under the script, the sheet's shots stay on one line and scroll sideways
+   when they don't all fit, so the sheet never needs a second row. The
+   Storyboard view has the whole window and keeps wrapping. */
+.workspace:not([data-project-view="storyboard"]) .swimlanes-container {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--fc-space-8);
+}
+
+.workspace:not([data-project-view="storyboard"]) .scene-group {
+    flex: none;
+    width: auto;
+    max-width: none;
+}
+
+.workspace:not([data-project-view="storyboard"]) .scene-shots-group {
+    flex: none;
+    flex-wrap: nowrap;
+}
+
+/* Phones: cards keep a set width on the line instead of half the screen */
+@media (max-width: 767.98px) {
+    .workspace:not([data-project-view="storyboard"]) .scene-group {
+        min-width: 0;
+    }
+
+    .workspace:not([data-project-view="storyboard"]) .shot-card {
+        width: 150px;
+    }
+}
+
 /* Time rail: the timeline at rest. 6px under the script, each section as wide
    as its share of the time, with a tick at the playhead. The track is laid
    over the rail's top edge so that growing it moves nothing else. */
@@ -2388,7 +2439,6 @@
     gap: var(--fc-space-2);
     padding: 0;
     border: 0;
-    border-left: 0 solid var(--scene);
     border-radius: var(--fc-radius-pill);
     background: var(--scene);
     color: transparent;
@@ -2452,15 +2502,15 @@
 .time-rail:focus-within .time-rail-part,
 .time-rail.is-open .time-rail-part {
     padding: 0 var(--fc-space-3);
-    border-left-width: 3px;
     border-radius: var(--fc-radius-sm);
-    background: color-mix(in srgb, var(--scene) 16%, var(--fc-color-bar));
+    background: color-mix(in srgb, var(--scene) 24%, var(--fc-color-bar));
     color: var(--fc-color-ink);
 }
 
 .time-rail:focus-within .time-rail-time,
 .time-rail.is-open .time-rail-time {
-    color: var(--fc-color-muted);
+    /* a shade darker than muted: the section's tint sits under it */
+    color: color-mix(in srgb, var(--fc-color-muted) 70%, var(--fc-color-ink));
 }
 
 .time-rail:focus-within .time-rail-total,
@@ -2485,20 +2535,19 @@
 
     .time-rail:hover .time-rail-part {
         padding: 0 var(--fc-space-3);
-        border-left-width: 3px;
         border-radius: var(--fc-radius-sm);
-        background: color-mix(in srgb, var(--scene) 16%, var(--fc-color-bar));
+        background: color-mix(in srgb, var(--scene) 24%, var(--fc-color-bar));
         color: var(--fc-color-ink);
         cursor: pointer;
         transition-delay: 0.12s;
     }
 
     .time-rail:hover .time-rail-part:hover {
-        background: color-mix(in srgb, var(--scene) 30%, var(--fc-color-bar));
+        background: color-mix(in srgb, var(--scene) 36%, var(--fc-color-bar));
     }
 
     .time-rail:hover .time-rail-time {
-        color: var(--fc-color-muted);
+        color: color-mix(in srgb, var(--fc-color-muted) 70%, var(--fc-color-ink));
     }
 
     .time-rail:hover .time-rail-total {

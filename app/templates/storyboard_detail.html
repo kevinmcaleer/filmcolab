@@ -73,9 +73,15 @@
             <!-- The outline: closed until asked for, in the margin beside the script (issue 393) -->
             <nav id="script-outline" class="script-outline" aria-label="Outline" hidden>
                 <div class="script-outline-head">
-                    <h3 class="script-outline-title">Outline</h3>
+                    <h3 class="visually-hidden">Outline</h3>
+                    <div class="outline-tabs" role="group" aria-label="Outline by sections or by story">
+                        <button type="button" class="outline-tab" data-outline-tab="sections" aria-pressed="true">Sections</button>
+                        <button type="button" class="outline-tab" data-outline-tab="story" aria-pressed="false">Story</button>
+                    </div>
                     <span id="script-outline-total" class="outline-time"></span>
                 </div>
+                <!-- The Story tab: the script through the chosen story shape (story_beats.js) -->
+                <div id="outline-story" class="outline-story" hidden></div>
                 <ul id="script-outline-tree" class="script-outline-tree" role="tree" aria-label="Sections and shots"></ul>
                 <p id="script-outline-empty" class="script-outline-empty" hidden>Sections appear here as you write them.</p>
                 <button type="button" id="outline-add-section" class="outline-add-section" hidden><i class="bi bi-plus" aria-hidden="true"></i> <span data-youtube-text="Add section">Add scene</span></button>

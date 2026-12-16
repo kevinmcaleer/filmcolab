@@ -1143,3 +1143,76 @@ final class SuggestTests: XCTestCase {
     }
 }
 
+final class BeatTests: XCTestCase {
+    private let outline = StoryboardOutline(scenes: [
+        StoryboardScene(id: 1, title: "Opening", shots: [Shot(id: 11, title: "Hello", markdownContent: "Today we build a robot arm from a pico.")],
+                        beats: ["Hook", "Open loop"]),
+        StoryboardScene(id: 2, title: "Why", shots: [Shot(id: 21, title: "Desk", markdownContent: "Most arm kits cost over a hundred pounds.")],
+                        beats: ["Stakes"]),
+        StoryboardScene(id: 3, title: "Wiring", shots: [Shot(id: 31, title: "Overhead")], beats: ["Setback"]),
+        StoryboardScene(id: 4, title: "Chat", shots: [Shot(id: 41, title: "Talk")]),
+        StoryboardScene(id: 5, title: "Outro", shots: [Shot(id: 51, title: "Wave")], beats: ["Payoff"]),
+    ])
+
+    private func record(_ name: String, _ text: String) -> Transcript {
+        let words = text.split(separator: " ").enumerated().map { index, word in
+            TranscriptWord(text: String(word), start: Double(index), end: Double(index) + 0.8)
+        }
+        return Transcript(clipName: name, path: "/Clips/\(name).mov", duration: 30, words: words, silences: [])
+    }
+
+    func testEachBeatKnowsItsFootage() {
+        let records = [record("A", "today we build a robot arm from a pico"), record("B", ""), record("C", "")]
+        let matched = FootageMatcher().match(records, to: outline)
+        let assignments = ["/Clips/B.mov": ClipAssignment(sceneID: 2), "/Clips/C.mov": ClipAssignment(sceneID: 3)]
+        let sort = sortFootage(matched, outline: outline, assignments: assignments)
+        let plan = Trimmer().plan(clips: matched, transcripts: records)
+        let beats = beatStatuses(sort: sort, plan: plan)
+        XCTAssertEqual(beats.map(\.name), ["Hook", "Open loop", "Stakes", "Setback", "Payoff"])
+        XCTAssertEqual(beats.map(\.footage), [.kept, .kept, .unkept, .kept, .none],
+                       "a clip filed under a scene with lines keeps nothing; under a silent scene it is the footage")
+        XCTAssertEqual(beats.map(\.clipCount), [1, 1, 1, 1, 0])
+        XCTAssertGreaterThan(beats[0].keeperSeconds, 5)
+        XCTAssertEqual(beats[3].keeperSeconds, 0)
+        XCTAssertEqual(beatsSummary(beats), "4 of 5 beats have footage")
+        XCTAssertEqual(missingBeatsLine(beats),
+                       "Nothing filmed for Payoff yet. Without Payoff the video has no ending: film it, or file a clip under it.")
+    }
+
+    func testTheMissingLineSaysWhatTheStoryNeeds() {
+        func beat(_ name: String, _ footage: BeatFootage) -> BeatStatus {
+            BeatStatus(name: name, sceneID: name.count, clipCount: footage == .none ? 0 : 2, keeperSeconds: 0, footage: footage)
+        }
+        XCTAssertEqual(missingBeatsLine([beat("Hook", .none), beat("Stakes", .none), beat("Setback", .none), beat("Payoff", .kept)]),
+                       "Nothing filmed for Hook, Stakes or Setback yet. Film them, or file a clip under their scenes.")
+        XCTAssertEqual(missingBeatsLine([beat("Hook", .none), beat("Payoff", .kept)]),
+                       "Nothing filmed for Hook yet. Film it, or file a clip under its scene.")
+        XCTAssertEqual(missingBeatsLine([beat("Hook", .unkept), beat("Stakes", .unkept), beat("Payoff", .kept)]),
+                       "Hook and Stakes have clips but no take of the lines to keep yet.")
+        XCTAssertNil(missingBeatsLine([beat("Hook", .kept)]))
+        XCTAssertNil(missingBeatsLine([]))
+        XCTAssertEqual(beatsSummary([beat("Hook", .kept), beat("Payoff", .unkept)]), "All 2 beats have footage")
+        XCTAssertEqual(beatsSummary([beat("Hook", .kept)]), "The beat has footage")
+        XCTAssertTrue(beatStatuses(sort: sortFootage([], outline: StoryboardOutline(scenes: [StoryboardScene(id: 1, title: "A")])), plan: nil).isEmpty)
+    }
+
+    func testScenesDecodeWithOrWithoutBeats() throws {
+        let json = #"{"scenes":[{"id":1,"title":"A","position":0,"shots":[],"beats":["Hook"]},{"id":2,"title":"B","position":1,"shots":[]}]}"#
+        let decoded = try JSONDecoder().decode(StoryboardOutline.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.scenes.map(\.beats), [["Hook"], nil])
+    }
+
+    func testTheRoughCutMarksEachBeat() {
+        let records = [record("A", "today we build a robot arm from a pico")]
+        let plan = Trimmer().plan(clips: FootageMatcher().match(records, to: outline), transcripts: records)
+        let cut = roughCut(outline: outline, plan: plan, records: records)
+        let xml = roughCutFCPXML(name: "Cut", eventName: "Shoot", cut: cut, records: records,
+                                 beats: [1: ["Hook", "Open <loop>"], 5: ["Payoff"]])
+        XCTAssertTrue(xml.contains("value=\"Beat: Hook\"/>"))
+        XCTAssertTrue(xml.contains("value=\"Beat: Open &lt;loop&gt;\"/>"))
+        XCTAssertTrue(xml.contains("<marker start=\"0s\" duration=\"100/2500s\" value=\"Beat: Payoff\"/>"), "on the gap of a scene with no footage")
+        XCTAssertEqual(xml.components(separatedBy: "value=\"Beat: ").count - 1, 3)
+        XCTAssertNotNil(try? XMLDocument(xmlString: xml))
+    }
+}
+

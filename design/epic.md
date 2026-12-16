@@ -4049,12 +4049,35 @@ Kev's ask: clips dropped into a Final Cut event need identifying against the sto
 - A beat line was drawn as a tinted comment and read as one more note. It is now upright with a bookmark in the margin and its name as a coloured label (`.hl-beat`, `.hl-beat-mark`, `.hl-beat-name`). Only colour, weight and an outline change, so every character keeps its width and the caret stays in step with the textarea.
 - **Add this beat** writes the line where the caret is (`addBeatAt`), above the caret's line and above a `@NAME` cue or direction. It used to go under the section's heading, and above every line of the script when the caret was in the notes before the first heading, which is where Kev's went. From those notes it now goes into the first section and the script scrolls to it. `settleLooseBeats` moves one already left up there, offered in the panel's strip.
 
+### Story shapes: click to choose, and a gallery (Kev's feedback, 16 December 2026)
+
+- Kev clicked the shape cards to change shape: "Use this shape" did not read as a button because the beat chips above it looked the same. The whole card is now the button (`.story-shape-pick`, `aria-pressed`, a radio mark), beats are a numbered line and not chips, and the only button on the tab is the primary **Lay out these sections**.
+- **Browse all 12 shapes** opens a full-screen gallery (`openStoryGallery`, a dialog made on first use): twelve shapes sorted by kind of video, each with a cartoon banner (`STORY_ART`, one small robot per story). Eight shapes and forty beat cards are new, in our own names and words.
+- Scripts may hold no literal colours, so a banner's colours are classes (`sa-f-…`, `sa-s-…`) that `story_beats.css` mixes from the scene tokens. The art is the same in both themes, dimmed a little in the dark one.
+- The panel lists the shape in use first and then the usual four (`panelShapes`), so a shape picked in the gallery is always in view.
+
+### The outline's Story tab (Kev's ask, 16 December 2026)
+
+- Kev: "another tab on the Outline view that shows the structure but through the lens of the storybeat shapes". Mockup agreed the same morning.
+- `Sections | Story` in the outline's head. The Story tab is drawn by the lazy `story_beats.js` (`renderOutlineStory`); the page itself carries only the two tab buttons and the switch (`setOutlineTab`, key `filmcolab.outline.tab`).
+- `beatOfShots` gives each shot its beat: a beat runs from its line to the next beat's line. Written inside a shot (words follow before the next shot) it starts with that shot; under a heading or between shots, with the next one. `storyStructure` turns that into rows (the shape's order), parts (the bar, in script order) and the lead before the first beat.
+- `pacingNote` is one or two plain sentences: the beat that takes half or more of the video, whether the beat after it is missing, and what the last beat gets. It says nothing with fewer than two beats.
+- A beat that holds the whole of a section shows the section as one row; otherwise a row a shot.
+
 ## Footage tab: saying what to do next (epic #618)
 
 - From Kev's first try (16 Dec 2026): 28 clips, 3.5 hours, against a 53 second script that was mostly `//` notes. Everything was Unsorted and the tab did not say why.
 - Empty tab: four numbered steps instead of "No footage yet".
 - `footageAdvice` (Kit `Suggest.swift`): when under half the clips are filed, a banner says whether the clips have no speech, the script is far thinner than the footage, or nothing matched, and what to do.
 - `suggestScenes`: a clip that says no script line gets a suggested scene from the words of the scene's titles, notes and directions (three or more distinct words, 1.3 times the runner-up; a word in several scenes counts for less). One click files it by hand.
+
+## Story beats in the Footage tab (epic #618)
+
+- Kev asked for the story beats view in the Footage tab (16 Dec 2026). While sorting footage the story question is "do I have the footage to tell it?", so beats are shown by footage, not as writing prompts.
+- Server: `app/services/story_beats.py` reads `// Beat:` lines per `###` section; `GET .../cards/hierarchy` adds `beats` to each scene (by order when sections and scenes line up, else by title).
+- Kit `Beats.swift`: `beatStatuses(sort:plan:)` gives each beat kept / unkept / none from its scene's keepers and filed clips; `missingBeatsLine`, `beatsSummary`.
+- Panel: Story strip (click goes to the scene), beat chip on scene headers and in the folder menu, "Beat: ..." markers in the rough cut.
+- The chosen story shape lives only in the browser, so the strip shows the beats that are in the script, not the shape's missing ones.
 
 
 ## The AI coach (epic #636): first build, 16 December 2026

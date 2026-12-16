@@ -337,12 +337,31 @@ telling a better story. Nothing in it uses AI.
   missing, and a beat in it takes you to its line. The suggested card is the
   earliest missing beat that belongs about where you are writing. **Not now**
   puts it off until the page is opened again.
-* The **Shapes** tab has four: Problem, attempt, setback, fix (the start for a
-  YouTube project); Before and after; Three acts (the start for film); and
-  Question and answer. **Lay out these sections** adds a section for each
+* The **Shapes** tab lists the shape in use and the usual four. Click a shape's
+  card to use it; the card is the button, and the one in use has a filled
+  mark. **Lay out these sections** adds a section for each
   missing beat, with the card's question as a note to write against. Each goes
   in front of the section that holds the next beat you already have, so the
   story stays in order. The chosen shape is remembered in the browser, per project.
+* **Browse all 12 shapes** opens the gallery over the whole page: every shape
+  with a cartoon banner, its beats in order, and filters for Builds,
+  Explainers, Reviews, Challenges and Stories. Click one to use it, then
+  **Done** or Escape. The twelve are Problem, attempt, setback, fix (the start
+  for a YouTube project); Third time lucky; Before and after; How it works;
+  Question and answer; Myth or fact; Head to head; Against the clock; Three
+  acts (the start for film); There and back; The big reveal; and What I got
+  wrong. Each beat of each shape has its own card. A banner's colours are
+  classes mixed from the design tokens in ``story_beats.css``.
+* The Outline has a **Story** tab beside **Sections**. It shows the same
+  script through the chosen shape: a bar of how much of the video each beat
+  takes, then the shape's beats in order, each with when it starts, how long
+  it runs and the sections and shots in it. A beat runs from its line to the
+  next beat's line; one written inside a shot starts with that shot, and one
+  under a heading or between shots starts with the next. A missing beat is
+  dashed, with its card's note, and the first one offers to add itself where
+  it would fit. **How it is paced** says in a sentence or two where the time
+  goes. **Change** opens the gallery. A row takes you to its place in the
+  script. The tab is remembered in the browser.
 * Beats show on their section's row in the Outline, with the suggested one in
   a dashed outline while the panel is open.
 
