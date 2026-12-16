@@ -21,6 +21,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from app.services.script_notes import without_notes
+
 SCENE_HEADING = "scene_heading"
 SHOT_TITLE = "shot_title"
 SHOT = "shot"
@@ -324,7 +326,8 @@ def parse_editor_cards(markdown: str, words_per_minute: int = DEFAULT_WORDS_PER_
         content.clear()
         duration = None
 
-    lines = (markdown or "").replace("\r\n", "\n").split("\n")
+    # The notes block is the writer's, not the last shot's (issue 27)
+    lines = without_notes((markdown or "").replace("\r\n", "\n").split("\n"))
     for index, line in enumerate(lines):
         stripped = line.strip()
         if current is None and not stripped:

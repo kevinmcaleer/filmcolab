@@ -109,6 +109,24 @@ describe('script blocks', () => {
         assert.equal(window.joinScriptGroups(split), SCRIPT);
     });
 
+    test('the notes at the end stay last when cards are added or moved', () => {
+        const text = '### A\n\n! WIDE\nHi\n\n! CLOSE\nBye\n\n// Notes\n// remember\n';
+        const split = window.splitScriptGroups(text);
+        assert.equal(split.tail, '\n// Notes\n// remember\n');
+        assert.equal(window.joinScriptGroups(split), text);
+        split.groups.push({ scene: window.newSceneBlock('B'), shots: [] });
+        assert.equal(window.joinScriptGroups(split), '### A\n\n! WIDE\nHi\n\n! CLOSE\nBye\n\n### B\n\n// Notes\n// remember\n');
+        const moved = window.moveScriptShot(window.splitScriptGroups(text), 0, 1, 0, 0);
+        assert.equal(window.joinScriptGroups(moved), '### A\n\n! CLOSE\nBye\n\n! WIDE\nHi\n\n// Notes\n// remember\n');
+    });
+
+    test('a script with notes and no cards yet gets its first card above them', () => {
+        const split = window.splitScriptGroups('// Title: X\n\n// Notes\n// one\n');
+        assert.equal(split.preamble, '// Title: X\n');
+        split.groups.push({ scene: window.newSceneBlock('A'), shots: [] });
+        assert.equal(window.joinScriptGroups(split), '// Title: X\n\n### A\n\n// Notes\n// one\n');
+    });
+
     test('shots before any scene make a group with no scene', () => {
         const split = window.splitScriptGroups('! WIDE\n\nHi\n### A\n');
         assert.equal(split.groups[0].scene, null);

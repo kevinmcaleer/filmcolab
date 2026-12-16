@@ -1,7 +1,7 @@
 // Notes kept in the script as `//` lines under `// Notes` (issue #27)
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { scriptNotes, withScriptNotes, notesLines } = require('../../app/static/js/script_props.js');
+const { scriptNotes, withScriptNotes, withNotesAtEnd, notesLines } = require('../../app/static/js/script_props.js');
 const { loadStoryboardPage } = require('./storyboard_page');
 
 const SCRIPT = '// Title: Robot arm\n\n### Hook\n\n! WIDE\n\nThis arm cost under 30 pounds.\n';
@@ -12,17 +12,24 @@ describe('notes in the script', () => {
         assert.equal(scriptNotes(''), '');
     });
 
-    test('notes go after the comments at the top, with a blank line each side', () => {
+    test('notes go at the end of the script, after a blank line', () => {
         const text = withScriptNotes(SCRIPT, '- Mention the kit\n\n- Sponsor read');
-        assert.equal(text, '// Title: Robot arm\n\n// Notes\n// - Mention the kit\n//\n// - Sponsor read\n\n### Hook\n\n! WIDE\n\nThis arm cost under 30 pounds.\n');
+        assert.equal(text, '// Title: Robot arm\n\n### Hook\n\n! WIDE\n\nThis arm cost under 30 pounds.\n\n// Notes\n// - Mention the kit\n//\n// - Sponsor read\n');
         assert.equal(scriptNotes(text), '- Mention the kit\n\n- Sponsor read');
     });
 
-    test('notes in an empty script, and above a script with no comments', () => {
+    test('notes in an empty script, and under a script that ends without a newline', () => {
         assert.equal(withScriptNotes('', 'One'), '// Notes\n// One\n');
-        assert.equal(withScriptNotes('### Hook\n', 'One'), '// Notes\n// One\n\n### Hook\n');
-        assert.equal(withScriptNotes('// Lines starting with // are notes to you.\n### Hook\n', 'One'),
-            '// Lines starting with // are notes to you.\n\n// Notes\n// One\n\n### Hook\n');
+        assert.equal(withScriptNotes('### Hook', 'One'), '### Hook\n\n// Notes\n// One\n');
+        assert.equal(withScriptNotes('### Hook\n\n\n', 'One'), '### Hook\n\n// Notes\n// One\n');
+    });
+
+    test('notes written at the top move to the end once', () => {
+        const top = '// Title: Robot arm\n\n// Notes\n// old\n\n### Hook\n\n! WIDE\nHi.\n';
+        const moved = withNotesAtEnd(top);
+        assert.equal(moved, '// Title: Robot arm\n\n### Hook\n\n! WIDE\nHi.\n\n// Notes\n// old\n');
+        assert.equal(withNotesAtEnd(moved), moved);
+        assert.equal(withNotesAtEnd(SCRIPT), SCRIPT);
     });
 
     test('changing the notes rewrites the block where it is', () => {
@@ -35,6 +42,7 @@ describe('notes in the script', () => {
     test('clearing the notes takes the block and its blank line out', () => {
         assert.equal(withScriptNotes(withScriptNotes(SCRIPT, 'Gone soon'), ''), '// Title: Robot arm\n\n### Hook\n\n! WIDE\n\nThis arm cost under 30 pounds.\n');
         assert.equal(withScriptNotes(SCRIPT, '   \n'), SCRIPT);
+        assert.equal(withScriptNotes('### Hook\n\n// Notes\n// x\n', ''), '### Hook\n');
     });
 
     test('blank lines at either end are not kept; the heading is any case', () => {

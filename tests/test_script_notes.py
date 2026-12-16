@@ -48,3 +48,62 @@ def test_script_notes_reads_the_block_as_the_panel_does():
     assert script_notes(None) == ""
     assert script_notes("### Hook\n") == ""
     assert script_notes("//  NOTES\n//One\n//   indented\n\n// not a note\n") == "One\n  indented"
+
+
+# --- Notes at the end of the script (Dec 2026) ------------------------------
+
+AT_END = SCRIPT + "\n" + NOTES.rstrip("\n") + "\n"
+
+
+def test_notes_at_the_end_are_not_the_last_shots():
+    # Not its content, its time, or a `// Duration:` for it
+    assert cards_of(AT_END) == cards_of(SCRIPT)
+    script = parse_script(AT_END)
+    assert not any("servo" in element.text.lower() for element in script.elements)
+
+
+def test_notes_written_at_the_top_move_to_the_end_once():
+    from app.services.script_notes import notes_at_end, script_notes
+    moved = notes_at_end(WITH_NOTES)
+    assert moved == AT_END
+    assert notes_at_end(moved) == moved
+    assert notes_at_end(SCRIPT) == SCRIPT
+    assert notes_at_end(None) == ""
+    assert script_notes(moved) == script_notes(WITH_NOTES)
+
+
+def test_the_migration_moves_stored_notes_and_leaves_the_rest(db):
+    db_session = db
+    import importlib.util
+    from pathlib import Path
+
+    import sqlalchemy as sa
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+
+    from app.models.storyboard import Storyboard
+    from app.models.user import User
+
+    path = Path(__file__).parent.parent / "alembic/versions/20261216_1300_e7b3d9f1a2c4_move_script_notes_to_end.py"
+    spec = importlib.util.spec_from_file_location("move_script_notes_to_end", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.notes_at_end(WITH_NOTES) == AT_END
+
+    user = User(email="n@example.com", username="notes", hashed_password="x")
+    db_session.add(user)
+    db_session.flush()
+    top = Storyboard(title="Top", user_id=user.id, script_markdown=WITH_NOTES.replace("// Notes", "// NOTES"))
+    plain = Storyboard(title="Plain", user_id=user.id, script_markdown=SCRIPT)
+    empty = Storyboard(title="Empty", user_id=user.id, script_markdown=None)
+    db_session.add_all([top, plain, empty])
+    db_session.commit()
+
+    connection = db_session.connection()
+    with Operations.context(MigrationContext.configure(connection)):
+        module.upgrade()
+    db_session.commit()
+    rows = dict(db_session.execute(sa.text("SELECT title, script_markdown FROM storyboards")).fetchall())
+    assert rows["Top"] == AT_END.replace("// Notes", "// NOTES")
+    assert rows["Plain"] == SCRIPT
+    assert rows["Empty"] is None
