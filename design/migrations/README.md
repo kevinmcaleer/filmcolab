@@ -310,3 +310,11 @@ alembic history
   - `ai_settings`: provider, models, monthly limit and tone, one row per person
   - `ai_usage`: one row per AI call, with tokens and an estimated cost
   - `script_findings.category` and `script_findings.written_model`; `impact_scores.written_model` and `impact_scores.advisory`
+
+### f1c5a8e3b7d2 - Coach Replies on Comments
+- **Date**: 2026-12-16
+- **Revision ID**: f1c5a8e3b7d2 (revises e7b3d9f1a2c4)
+- **Description**: The AI coach answers a comment thread (epic #636).
+- **Changes**:
+  - `comments.ai_model`: set on a reply the coach wrote, the model that wrote it; `user_id` is then who asked
+  - `comments.suggestion`: a rewrite of the pinned words offered with that reply

@@ -7,6 +7,10 @@ markdown and ``quote`` is the text that was there, so the editor can find the
 passage again after the script changes. A comment with an empty quote is on
 the whole storyboard. Replies point at their thread's first comment with
 ``parent_id`` and share its pin.
+
+A reply can be the AI coach's answer to the thread: ``ai_model`` names the
+model that wrote it and ``user_id`` is the person who asked, on whose own AI
+account it ran. ``suggestion`` is the rewrite it offers for the pinned words.
 """
 from sqlalchemy import Column, Float, Integer, String, DateTime, Text, ForeignKey
 from sqlalchemy.orm import relationship, backref
@@ -33,6 +37,9 @@ class Comment(Base):
     offset_seconds = Column(Float, nullable=True)
     sequence_seconds = Column(Float, nullable=True)
     sequence_name = Column(String(255), nullable=True)
+    # Set on a reply the AI coach wrote: the model's name, and its rewrite if it gave one
+    ai_model = Column(String(120), nullable=True)
+    suggestion = Column(Text, nullable=True)
     resolved_at = Column(DateTime(timezone=True), nullable=True)
     resolved_by = Column(String(50), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
