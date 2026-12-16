@@ -555,7 +555,7 @@ function setCoachPanelOpen(open) {
         panel.hidden = true;
         scriptEditorContent()?.classList.remove('story-open');
         toggle?.setAttribute('aria-pressed', 'false');
-        if (typeof showToast === 'function') showToast("Couldn't load the coach. Check your connection and try again.", 'error');
+        if (typeof showToast === 'function') showToast("Couldn't load Stanley. Check your connection and try again.", 'error');
     });
 }
 

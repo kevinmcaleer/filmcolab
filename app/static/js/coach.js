@@ -5,7 +5,8 @@
 // a card with its fix. script_outline.js fetches this file with the panel.
 
 const coachState = { info: null, busy: false, failed: '' };
-const COACH_NAME = 'Coach';
+// Reviews written before the coach was named Stanley are still its own
+const COACH_NAMES = ['Stanley', 'Coach'];
 const COACH_LEVEL_WORDS = { high: 'Fix first', medium: 'Worth fixing', low: 'Small' };
 
 function coachText(value) {
@@ -34,12 +35,12 @@ function coachSectionAt(text, offset) {
 }
 
 function coachFindings(findings) {
-    return (findings || []).filter(f => f.written_by === COACH_NAME && f.written_source === 'agent'
+    return (findings || []).filter(f => COACH_NAMES.includes(f.written_by) && f.written_source === 'agent'
         && f.kind === 'review' && ['open', 'accepted'].includes(f.status));
 }
 
 function coachImpact(impact) {
-    return impact && impact.written_by === COACH_NAME && impact.advisory ? impact : null;
+    return impact && COACH_NAMES.includes(impact.written_by) && impact.advisory ? impact : null;
 }
 
 function coachBarLevel(score) {
@@ -134,7 +135,7 @@ function coachIntroHtml(info) {
         <div class="coach-scroll">
             <div class="coach-intro">
                 <h4>Get a review of this script</h4>
-                <p>The coach reads your script against what holds attention, your channel profile and this
+                <p>Stanley reads your script against what holds attention, your channel profile and this
                    project's direction. Notes appear on the lines they are about.</p>
                 <p class="coach-muted">What it looks for</p>
                 <ul class="coach-chips">${chips}${rules}</ul>
@@ -142,7 +143,7 @@ function coachIntroHtml(info) {
                 ${coachBusyHtml()}${coachFailedHtml()}
             </div>
             <div class="coach-card"><p class="coach-muted"><i class="bi bi-shield-check" aria-hidden="true"></i>
-                Nothing in your script changes unless you accept a suggestion. The coach only runs when you press the button.</p></div>
+                Nothing in your script changes unless you accept a suggestion. Stanley only runs when you press the button.</p></div>
         </div>`;
 }
 
@@ -150,15 +151,15 @@ function coachConnectHtml(info) {
     if (!info.available) {
         return `
             <div class="coach-scroll"><div class="coach-intro">
-                <h4>The coach isn't set up on this server</h4>
+                <h4>Stanley isn't set up on this server</h4>
                 <p>Whoever runs this FilmColab can turn it on by adding a master key. The deployment guide says how.</p>
             </div></div>`;
     }
     return `
         <div class="coach-scroll">
             <div class="coach-intro">
-                <h4>Connect an AI to use the coach</h4>
-                <p>The coach reviews your script and gives tips, using an AI account of your own. You connect
+                <h4>Connect an AI to use Stanley</h4>
+                <p>Stanley is your AI coach. It reviews your script and gives tips, using an AI account of your own. You connect
                    once and it works on every device you sign in on.</p>
                 <a class="btn btn-primary coach-wide" href="/profile#ai-coach">Connect an AI on your profile</a>
                 <p class="coach-muted coach-centre">A review costs a few cents. You set a monthly limit.</p>
@@ -189,7 +190,7 @@ async function loadCoachInfo() {
         coachState.info = await apiRequest(`/api/storyboards/${checksProjectId()}/coach`);
         coachState.failed = '';
     } catch (error) {
-        coachState.failed = "Couldn't load the coach. Check your connection and try again.";
+        coachState.failed = "Couldn't load Stanley. Check your connection and try again.";
     }
     renderCoachPanel();
 }
