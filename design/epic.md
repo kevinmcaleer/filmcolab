@@ -4110,3 +4110,11 @@ Kev's ask: clips dropped into a Final Cut event need identifying against the sto
 
 - Kev asked for the gallery's cards to be shaped like playing cards, with the numbered beats in a vertical list. Each card is now 14rem wide and 5:7 (`aspect-ratio` on `.story-gallery-card`; it grows only if its words need more room), the grid is centred, and the kind of video sits above the name so a long name has the whole line.
 - The banner keeps its own proportions (`aspect-ratio: 320 / 96`) so no art is cut off on the narrower card. The beats read down from the foot of the card, which lines them up across a row. The Shapes tab in the panel keeps its beats on one wrapped line: it is a narrow list, not a deck.
+
+## Final Cut panel: the storyboard's own shot pictures, and drags that explain themselves
+
+- Kev (16 Dec 2026): the Shots tab's thumbnails were grey figures, not the storyboard's drawings. Cause: the drawings are made in the browser (`shot_thumbnails.js` + theme CSS); the panel used the old server-drawn PNG.
+- Fix without a second copy of the art: a hidden page `/storyboards/{id}/panel-thumbnails` (`panel_thumbnails.js`) draws every shot with the same code and posts PNGs to the panel through the `filmcolab` message handler. `PanelModel.thumbnailPage` is a `HostedPage` that is never shown.
+- Kev pressed Marks and nothing happened: it is a drag. `DragBadge` now has a grip, and a click opens a popover saying where to drag it. Same for Rough cut.
+- The filing menu on a footage row is labelled "File" (it was a bare folder icon).
+

@@ -170,7 +170,7 @@ struct FootageTab: View {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text("Unsorted")
                                     .font(.callout.weight(.semibold))
-                                Text("\(countOf(sort.unsorted.count, "clip")) with nothing from the script. File them with the folder button.")
+                                Text("\(countOf(sort.unsorted.count, "clip")) with nothing from the script. Use File on a clip, or right-click it, to put it under a scene or shot.")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -209,25 +209,16 @@ struct FootageTab: View {
             }
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 4) {
-                Label("Marks", systemImage: "star.leadinghalf.filled")
-                    .font(.callout)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.18)))
-                    .contentShape(Rectangle())
-                    .onDrag { model.dragProvider(forFootageOf: storyboard) }
-                    .help("Drag onto your library in Final Cut: keepers become Favourites, false starts, repeats and silence become Rejected, and each clip gets its scene as a keyword. Then choose Hide Rejected in the browser.")
-                    .accessibilityLabel("Drag the marks into Final Cut")
+                DragBadge(title: "Marks", systemImage: "star.leadinghalf.filled",
+                          explanation: "Drag this onto your event in the Final Cut sidebar. Keepers become Favourites, false starts, repeats and silence become Rejected, and each clip gets its scene as a keyword. Then choose Hide Rejected in the browser.",
+                          label: "Drag the marks into Final Cut") {
+                    model.dragProvider(forFootageOf: storyboard)
+                }
                 if let cut = footage.cut {
-                    Label("Rough cut", systemImage: "film")
-                        .font(.callout)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.18)))
-                        .contentShape(Rectangle())
-                        .onDrag { model.dragProvider(forRoughCutOf: storyboard) }
-                        .help(roughCutHelp(cut))
-                        .accessibilityLabel("Drag the rough cut into Final Cut")
+                    DragBadge(title: "Rough cut", systemImage: "film", explanation: roughCutHelp(cut),
+                              label: "Drag the rough cut into Final Cut") {
+                        model.dragProvider(forRoughCutOf: storyboard)
+                    }
                 }
             }
         }
@@ -335,11 +326,11 @@ struct FootageTab: View {
         case .none:
             return nil
         case .noSpeech:
-            return "Nothing is said in these clips, so there are no lines to match. File each one under a scene with its folder button, and it will fill that shot in the rough cut."
+            return "Nothing is said in these clips, so there are no lines to match. File each one under a scene with its File button, and it will fill that shot in the rough cut."
         case .thinScript(let scriptWords, let heardWords):
-            return "Your script has \(countOf(scriptWords, "spoken word")) and these clips have \(heardWords.formatted()). Clips sort themselves when you say the script's lines, so for a video filmed without a script, file each clip under a scene with its folder button. Where a clip talks about a scene's notes, a suggestion is shown: click it to file the clip there."
+            return "Your script has \(countOf(scriptWords, "spoken word")) and these clips have \(heardWords.formatted()). Clips sort themselves when you say the script's lines, so for a video filmed without a script, file each clip under a scene with its File button. Where a clip talks about a scene's notes, a suggestion is shown: click it to file the clip there."
         case .noMatch:
-            return "None of the script's lines were heard in these clips. If this is the right project, file each clip under a scene with its folder button, or click a suggestion where one is shown."
+            return "None of the script's lines were heard in these clips. If this is the right project, file each clip under a scene with its File button, or click a suggestion where one is shown."
         }
     }
 
@@ -480,6 +471,48 @@ private struct StoryStrip: View {
     }
 }
 
+/// Something to drag into Final Cut. It looks like a button, so a click
+/// says what to do with it instead of doing nothing.
+private struct DragBadge: View {
+    let title: String
+    let systemImage: String
+    let explanation: String
+    let label: String
+    let provider: () -> NSItemProvider
+    @State private var isExplaining = false
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "line.3.horizontal")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Label(title, systemImage: systemImage)
+                .font(.callout)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.18)))
+        .contentShape(Rectangle())
+        .onDrag(provider)
+        .onTapGesture { isExplaining = true }
+        .popover(isPresented: $isExplaining, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Drag, don't click", systemImage: "hand.draw")
+                    .font(.callout.weight(.semibold))
+                Text(explanation)
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(12)
+            .frame(width: 300, alignment: .leading)
+        }
+        .help(explanation)
+        .accessibilityLabel(label)
+        .accessibilityHint(explanation)
+    }
+}
+
 /// A scene suggested for an unsorted clip.
 struct FootageSuggestion {
     let title: String
@@ -491,7 +524,7 @@ struct FootageSuggestion {
 private struct FootageSteps: View {
     private let steps = [
         ("Add your clips", "Drag an event, or some of its clips, from the Final Cut browser onto the box above."),
-        ("Check the sorting", "Each clip is filed under the scene whose lines you say in it. File the rest with a clip's folder button."),
+        ("Check the sorting", "Each clip is filed under the scene whose lines you say in it. File the rest with a clip's File button."),
         ("See what to keep", "Green in a clip's bar is the best take of a line. Red is a false start or repeat, and dark gaps are silence."),
         ("Send it to Final Cut", "Drag Marks onto your event to rate and keyword the clips, or Rough cut for a new project in script order."),
     ]
@@ -634,7 +667,8 @@ private struct FootageClipRow: View {
             Menu {
                 fileMenu
             } label: {
-                Image(systemName: "folder")
+                Label("File", systemImage: "folder")
+                    .font(.caption)
             }
             .menuStyle(.borderlessButton)
             .fixedSize()

@@ -42,6 +42,11 @@ final class PanelModel: ObservableObject {
     /// The edit companion's Script tab and the teleprompter (issues #339, #340)
     let scriptPage = HostedPage()
     let teleprompterPage = HostedPage()
+    /// Never shown: draws each shot's picture as the storyboard does and hands
+    /// them over as images, so the Shots tab matches the storyboard
+    private let thumbnailPage = HostedPage()
+    /// Shots whose picture came from the storyboard's own drawing
+    private var drawnThumbnails: Set<Int> = []
     private var lastCompanionSeconds: Double?
     @Published private(set) var timelineMap: TimelineMap?
     @Published private(set) var timelineState = TimelineState()
@@ -68,6 +73,15 @@ final class PanelModel: ObservableObject {
             guard let self, self.timelineState != state else { return }
             self.timelineState = state
             self.sendPlayheadToScript()
+        }
+        thumbnailPage.webView.frame = CGRect(x: 0, y: 0, width: 320, height: 180)
+        thumbnailPage.onMessage = { [weak self] type, body in
+            guard type == "thumbnail", let id = (body["id"] as? NSNumber)?.intValue,
+                  let png = body["png"] as? String, let comma = png.firstIndex(of: ","),
+                  let data = Data(base64Encoded: String(png[png.index(after: comma)...])),
+                  let image = NSImage(data: data) else { return }
+            self?.drawnThumbnails.insert(id)
+            self?.thumbnails[id] = image
         }
         scriptPage.onMessage = { [weak self] type, body in
             if type == "seek", let seconds = (body["seconds"] as? NSNumber)?.doubleValue {
@@ -189,6 +203,8 @@ final class PanelModel: ObservableObject {
     private func clearPages() {
         scriptPage.clear()
         teleprompterPage.clear()
+        thumbnailPage.clear()
+        drawnThumbnails = []
         lastCompanionSeconds = nil
         pairing = nil
         hostDrop = nil
@@ -475,11 +491,17 @@ final class PanelModel: ObservableObject {
 
     private func loadThumbnails(for outline: StoryboardOutline, of storyboard: StoryboardSummary,
                                 using client: FilmColabClient) async {
+        // The storyboard's own drawings, made by its page out of sight. They
+        // arrive one by one and replace the plain pictures fetched below, which
+        // stand in until then and stay if the server has no such page yet.
+        let page = client.hostedPageURL("storyboards/\(storyboard.id)/panel-thumbnails")
+        if thumbnailPage.url == page { thumbnailPage.reload() } else { thumbnailPage.show(page) }
         for shot in outline.scenes.flatMap(\.shots) {
             if Task.isCancelled { return }
+            if drawnThumbnails.contains(shot.id) { continue }
             guard let data = try? await client.thumbnail(storyboardID: storyboard.id, cardID: shot.id),
                   let image = NSImage(data: data) else { continue }
-            thumbnails[shot.id] = image
+            if !drawnThumbnails.contains(shot.id) { thumbnails[shot.id] = image }
         }
     }
 

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shot pictures - FilmColab</title>
+    {% include "partials/favicon.html" %}
+    <!-- Sets the theme before first paint -->
+    <script src="{{ url_for('static', path='/js/theme.js') }}?v={{ app_version }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', path='/css/tokens.css') }}?v={{ app_version }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='/css/theme.css') }}?v={{ app_version }}">
+</head>
+<!-- Never shown: the Final Cut panel loads this page out of sight and takes
+     each shot's picture from it, so the panel shows the storyboard's own drawings -->
+<body data-storyboard-id="{{ storyboard_id }}">
+    <main id="panel-thumbnails" aria-label="Shot pictures"></main>
+    <script src="{{ url_for('static', path='/js/shot_thumbnails.js') }}?v={{ app_version }}"></script>
+    <script src="{{ url_for('static', path='/js/panel_thumbnails.js') }}?v={{ app_version }}"></script>
+</body>
+</html>

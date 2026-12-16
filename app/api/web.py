@@ -220,6 +220,16 @@ async def companion(request: Request, storyboard_id: int):
     return templates.TemplateResponse(request, "companion.html", {"user": None, "storyboard_id": storyboard_id})
 
 
+@router.get("/storyboards/{storyboard_id}/panel-thumbnails", response_class=HTMLResponse)
+async def panel_thumbnails(request: Request, storyboard_id: int):
+    """
+    Each shot's picture, drawn as the storyboard draws it, for the Final Cut
+    panel to take as images. The page is loaded out of sight and signs in with
+    the panel's API token from its address.
+    """
+    return templates.TemplateResponse(request, "panel_thumbnails.html", {"user": None, "storyboard_id": storyboard_id})
+
+
 @router.get("/workflow", response_class=HTMLResponse)
 async def workflow(request: Request):
     """The workflow board: every project in a column for its stage."""
