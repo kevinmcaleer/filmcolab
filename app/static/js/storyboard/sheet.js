@@ -212,7 +212,7 @@ function createShotCardHTML(shot, number) {
 
     return `
         <div class="shot-card${missingCameraDir ? ' shot-card-warning' : ''}${shot.pending ? ' is-pending' : ''}${shotColourClass(shot.colour)}" data-card-id="${shot.id}" data-scene-id="${sceneId || ''}" onclick="handleShotCardClick(event, ${shot.id})">
-            <div class="shot-card-insert shot-card-insert-left" onclick="event.stopPropagation(); addShotToScene(${sceneId})" title="Insert shot before">
+            <div class="shot-card-insert shot-card-insert-left" onclick="event.stopPropagation(); addShotToScene(${sceneId}, { before: ${shot.id} })" title="Insert shot before">
                 <i class="bi bi-plus"></i>
             </div>
             <div class="shot-card-image">
@@ -227,7 +227,7 @@ function createShotCardHTML(shot, number) {
             </div>
             <div class="shot-card-content">${contentPreview || '&nbsp;'}</div>
             <div class="shot-card-meta">${shotKindBadgeHTML(shot)}${shotDurationHTML(shot)}${shotStatusBadgeHTML(shot)}</div>
-            <div class="shot-card-insert shot-card-insert-right" onclick="event.stopPropagation(); addShotToScene(${sceneId})" title="Insert shot after">
+            <div class="shot-card-insert shot-card-insert-right" onclick="event.stopPropagation(); addShotToScene(${sceneId}, { after: ${shot.id} })" title="Insert shot after">
                 <i class="bi bi-plus"></i>
             </div>
         </div>
@@ -667,15 +667,25 @@ async function addSceneFromButton() {
     }
 }
 
-// Add shot to a specific scene
-async function addShotToScene(sceneId) {
+// Add shot to a specific scene: at its end, or just before or after one of
+// its shots (the + buttons either side of a card)
+async function addShotToScene(sceneId, { before = null, after = null } = {}) {
     try {
         let place = null;
         const saved = await editScript((groups, find) => {
             const at = find(sceneId);
             if (!at) return false;
-            groups[at.group].shots.push(newShotBlock(newShotTitle()));
-            place = [at.group, groups[at.group].shots.length - 1];
+            const shots = groups[at.group].shots;
+            let index = shots.length;
+            const next = before ?? after;
+            if (next !== null) {
+                const beside = find(next);
+                if (beside && beside.group === at.group && beside.shot !== -1) {
+                    index = beside.shot + (after !== null ? 1 : 0);
+                }
+            }
+            shots.splice(index, 0, newShotBlock(newShotTitle()));
+            place = [at.group, index];
         }, { shown: () => nameNewCard(...place) });
         if (!saved) throw new Error('The script and the storyboard are out of step');
     } catch (error) {
