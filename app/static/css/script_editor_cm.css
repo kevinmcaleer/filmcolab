@@ -57,15 +57,17 @@
     font-weight: 400;
 }
 
-/* Section headings: bigger, in the body font, on a band */
+/* Section headings: bigger, in the body font, with room above them */
 .sx-scene {
-    border-radius: var(--fc-radius-sm);
-    background: rgba(var(--fc-rgb-script-scene), 0.09);
-    box-shadow: calc(-1 * (var(--script-icon-size) + var(--script-icon-gap) + 0.35rem)) 0 0 rgba(var(--fc-rgb-script-scene), 0.09), 0.75rem 0 0 rgba(var(--fc-rgb-script-scene), 0.09);
-    color: var(--fc-color-script-scene);
+    padding-top: 1.1em;
+    color: var(--fc-color-ink);
     font-family: var(--fc-font-sans);
-    font-size: 1.3em;
+    font-size: 1.35em;
     font-weight: 700;
+}
+
+.sx-scene .sx-badge {
+    top: calc(50% + 0.55em);
 }
 
 /* Numbers in the margin, as the outline's Story tab draws them */

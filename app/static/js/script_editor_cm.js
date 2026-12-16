@@ -169,6 +169,7 @@ function scriptCmDecorations(view) {
     const { doc } = view.state;
     const text = doc.toString();
     const kinds = scriptLineKinds(text);
+    const sectionBeats = typeof scriptSectionBeats === 'function' ? scriptSectionBeats(text) : [];
     const raw = scriptCmRawLines(view);
     const ranges = [];
     const hide = Decoration.replace({});
@@ -181,7 +182,8 @@ function scriptCmDecorations(view) {
         ranges.push(Decoration.line({ class: `sx-line sx-${info.kind}${said}${shown ? ' sx-raw' : ''}` }).range(line.from));
         const end = line.from + info.marker;
         if (info.kind === 'scene' || info.kind === 'beat') {
-            const colour = info.kind === 'beat' ? `sx-beat-badge beat-c${info.number ? ((info.number - 1) % 8) + 1 : 0}` : 'sx-scene-badge';
+            const beat = info.kind === 'beat' ? info.number : sectionBeats[info.number - 1];
+            const colour = info.kind === 'beat' || beat ? `sx-beat-badge beat-c${beat ? ((beat - 1) % 8) + 1 : 0}` : 'sx-scene-badge';
             ranges.push(Decoration.widget({ widget: scriptBadgeWidget(info.number, colour), side: -1 }).range(line.from));
         }
         if (info.kind === 'rule') {
