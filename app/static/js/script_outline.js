@@ -157,9 +157,50 @@ function outlineRowKey(row) {
     return row ? (row.dataset.cardId ? `card:${row.dataset.cardId}` : `scene:${row.dataset.sceneId}`) : null;
 }
 
+// ---- The Story tab: the same script through the chosen story shape ----
+// story_beats.js draws it (renderOutlineStory), fetched when first asked for.
+
+const OUTLINE_TAB_KEY = 'filmcolab.outline.tab';
+let outlineTab = 'sections';
+
+function setOutlineTab(tab, { remember = true } = {}) {
+    const { outline } = outlineElements();
+    const story = document.getElementById('outline-story');
+    if (!outline || !story) return;
+    outlineTab = tab === 'story' ? 'story' : 'sections';
+    outline.dataset.tab = outlineTab;
+    outline.querySelectorAll('[data-outline-tab]').forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.outlineTab === outlineTab));
+    });
+    story.hidden = outlineTab !== 'story';
+    if (remember) {
+        try {
+            localStorage.setItem(OUTLINE_TAB_KEY, outlineTab);
+        } catch (error) {
+            // Not remembered, and that is all
+        }
+    }
+    renderScriptOutline();
+}
+
+function drawOutlineStory() {
+    loadStoryBeats().then(() => renderOutlineStory()).catch((error) => {
+        console.error(error);
+        setOutlineTab('sections', { remember: false });
+        if (typeof showToast === 'function') showToast("Couldn't load the story view. Check your connection and try again.", 'error');
+    });
+}
+
 function renderScriptOutline() {
     const { outline, tree } = outlineElements();
     if (!outline || !tree || outline.hidden) return;
+    if (outlineTab === 'story') {
+        const total = document.getElementById('script-outline-total');
+        const all = typeof scenes !== 'undefined' ? scenes : [];
+        if (total) total.textContent = all.length ? formatTimecode(getTotalDuration(all)) : '';
+        drawOutlineStory();
+        return;
+    }
     const focused = outlineRowKey(document.activeElement?.closest?.('#script-outline .outline-row'));
     const scroll = outline.scrollTop;
     const list = typeof scenes !== 'undefined' ? scenes : [];
@@ -188,6 +229,10 @@ function renderScriptOutline() {
 // The row for where the playhead is: the shot, or its section when that is folded
 function updateScriptOutlineCurrent() {
     if (!scriptOutlineOpen()) return;
+    if (outlineTab === 'story') {
+        if (typeof markOutlineStoryCurrent === 'function') markOutlineStoryCurrent();
+        return;
+    }
     const rows = outlineRows();
     const cue = typeof playheadCue !== 'undefined' ? playheadCue : null;
     const id = cue ? cue.card_id : null;
@@ -440,6 +485,15 @@ function initScriptOutline() {
             if (scriptOutlineOpen()) focusOutlineRow(outlineRows().find(row => row.tabIndex === 0) || outlineRows()[0]);
         }
     });
+    outline.querySelector('.outline-tabs')?.addEventListener('click', (event) => {
+        const tab = event.target.closest('[data-outline-tab]');
+        if (tab) setOutlineTab(tab.dataset.outlineTab);
+    });
+    try {
+        if (localStorage.getItem(OUTLINE_TAB_KEY) === 'story') setOutlineTab('story', { remember: false });
+    } catch (error) {
+        // The Sections tab it is
+    }
     setScriptOutlineOpen(readOutlinePref() && scriptOutlineOffered(), { remember: false });
 }
 

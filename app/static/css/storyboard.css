@@ -658,11 +658,29 @@
     padding: 0 var(--fc-space-2) var(--fc-space-2);
 }
 
-.script-outline-title {
-    margin: 0;
+.outline-tabs {
+    display: flex;
+    gap: var(--fc-space-1);
+}
+
+.outline-tab {
+    padding: var(--fc-space-1) var(--fc-space-4);
+    border: 0;
+    border-radius: var(--fc-radius-md);
+    background: transparent;
     color: var(--fc-color-muted);
-    font-size: var(--fc-type-micro-size);
-    font-weight: var(--fc-type-micro-strong-weight);
+    font-size: inherit;
+}
+
+.outline-tab[aria-pressed="true"] {
+    background: var(--fc-color-accent-soft);
+    color: var(--fc-color-ink);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+/* The Story tab takes the outline's place; story_beats.css styles what is in it */
+.script-outline[data-tab="story"] > :not(.script-outline-head, .outline-story) {
+    display: none;
 }
 
 .script-outline-tree,
