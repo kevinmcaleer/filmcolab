@@ -97,6 +97,8 @@ function sheetTabWanted(name) {
     if (name === 'characters') return document.body.dataset.scriptStyle === 'film';
     if (name === 'checks') return typeof findingCount === 'function' && findingCount() > 0;
     if (name === 'comments') {
+        // On a wide screen they sit beside the script instead (comments_column.js)
+        if (typeof commentsUseColumn === 'function' && commentsUseColumn()) return false;
         const project = sheetProject();
         const shared = Boolean(project && (project.shared || (project.role && project.role !== 'owner')));
         return shared || commentThreadCount() > 0;
@@ -121,13 +123,14 @@ function updateSheetTabs() {
         const words = name === 'characters' ? button.querySelector('.sheet-tab-label').textContent : label;
         button.title = place < 0 ? words : `${words} (Alt+${place + 1})`;
     });
-    const count = document.getElementById('sheet-comments-count');
-    if (count) {
+    ['sheet-comments-count', 'comments-toggle-count'].forEach((id) => {
+        const count = document.getElementById(id);
+        if (!count) return;
         const open = openCommentCount();
         count.hidden = open === 0;
         count.textContent = open ? String(open) : '';
         count.setAttribute('aria-label', open === 1 ? '1 open comment' : `${open} open comments`);
-    }
+    });
     const checks = document.getElementById('sheet-checks-count');
     if (checks && typeof openFindingCount === 'function') {
         const open = openFindingCount();
@@ -161,6 +164,10 @@ function onSidebarTabShown(name) {
 // Show a panel in the sheet, raising the sheet if only its bar is showing
 function openSidebarTab(name) {
     if (!SIDEBAR_TABS.some(t => t.name === name)) return;
+    // The comments have a column beside the script where there is room for one
+    if (name === 'comments' && typeof commentsUseColumn === 'function' && commentsUseColumn()) {
+        return setCommentsPanelOpen(true);
+    }
     sidebarState.tab = name;
     sidebarState.open = true;
     applySidebarState();

@@ -361,6 +361,22 @@
         <button type="button" class="btn btn-light"><i class="fc-icon-ai" aria-hidden="true"></i>
             AI coach</button>
         <p class="gallery-note">Anything an AI does carries the sparkle, <code>.fc-icon-ai</code>: our own drawing, not an emoji, in the colour of the words beside it. The script's right-click menu is a <code>.dropdown-menu.script-menu</code> of <code>.script-menu-item</code> buttons with a rule between groups.</p>
+        <div class="comment-thread">
+            <div class="comment-item comment-coach">
+                <div class="comment-header">
+                    <span class="comment-author"><i class="fc-icon-ai" aria-hidden="true"></i> AI coach</span>
+                    <span class="comment-time">just now</span>
+                </div>
+                <div class="comment-content">Show the wobble first, then say what it cost you.</div>
+                <div class="comment-try">
+                    <b>Try</b>
+                    The first version wobbled so much it threw the cup.
+                </div>
+                <div class="comment-coach-actions"><button type="button" class="btn btn-light">Use this</button></div>
+                <p class="comment-coach-by">The model's name · asked by kev</p>
+            </div>
+        </div>
+        <p class="gallery-note">The coach's reply in a comment thread is a <code>.comment-item.comment-coach</code> with a <code>.comment-try</code> for its rewrite and a <code>.comment-coach-by</code> line for the model and who asked. Beside the script, threads sit in <code>.comments-panel</code>, the story cards' panel shell, and a line's count is a <code>.comment-count</code>.</p>
         <p class="gallery-note">A note from Stanley is a <code>.coach-note</code> with <code>-high</code>, <code>-low</code> or neither for its edge colour, a <code>.coach-chip</code> for the rubric item and a <code>.coach-try</code> for a rewrite. Scores and spend are <code>progress</code> elements (<code>.coach-bar</code>, <code>.ai-usage</code>), never a width set in markup. A connection is an <code>.ai-row</code>: only the last four characters of a key are ever shown.</p>
     </section>
 

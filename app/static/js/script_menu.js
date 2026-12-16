@@ -222,15 +222,16 @@ async function scriptMenuDismissNote(finding) {
     if (typeof renderCoachPanel === 'function') renderCoachPanel();
 }
 
-function scriptMenuSeeComment(id) {
-    if (!(sidebarState.open && sidebarState.tab === 'comments')) openSidebarTab('comments');
+async function scriptMenuSeeComment(id) {
+    // On a wide screen this opens the column beside the script, and waits for it
+    if (!(typeof commentsOnShow === 'function' && commentsOnShow())) await openSidebarTab('comments');
     if (typeof setActiveComment === 'function') setActiveComment(id);
 }
 
-function scriptMenuComment(item) {
+async function scriptMenuComment(item) {
     if (typeof updateCommentPins === 'function') updateCommentPins();
     if (typeof pickCommentPin === 'function') pickCommentPin(item.pin);
-    openSidebarTab('comments');
+    await openSidebarTab('comments');
     document.getElementById('new-comment-content')?.focus();
 }
 

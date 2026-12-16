@@ -166,6 +166,12 @@ async function pageWithComments(threads) {
                 parent_id: null, anchor_from: 0, anchor_to: 0, quote: '', resolved: false, ...body,
             };
         }
+        if (endpoint.endsWith('/ask-coach')) {
+            const id = Number(endpoint.split('/').at(-2));
+            if (store.askFails) throw new Error(store.askFails);
+            const asked = store.threads.find(t => t.id === id);
+            return { ...asked, replies: [...asked.replies, coachReply(store.nextId++, asked.id)] };
+        }
         if (endpoint.endsWith('/resolve')) {
             const id = Number(endpoint.split('/').at(-2));
             return { ...store.threads.find(t => t.id === id), resolved: true, resolved_by: 'kev' };
@@ -188,6 +194,85 @@ function thread(id, quote, from, extra = {}) {
         resolved: false, resolved_at: null, resolved_by: null, created_at: now, updated_at: now, replies: [], ...extra,
     };
 }
+
+function coachReply(id, parent, extra = {}) {
+    const now = new Date().toISOString();
+    return {
+        id, storyboard_id: STORYBOARD_ID, user_id: 1, username: 'kev', parent_id: parent,
+        content: 'It is a greeting, and tells a viewer nothing.', suggestion: 'This arm cost thirty pounds.',
+        ai_model: 'Claude Sonnet 5.5', created_at: now, updated_at: now, replies: [], ...extra,
+    };
+}
+
+describe('the AI coach in a comment thread', () => {
+    test('asking adds its reply to the thread, with a rewrite to use', async () => {
+        const { window, store } = await pageWithComments([thread(1, 'Hello there.', SCRIPT.indexOf('Hello'))]);
+        const doc = window.document;
+        const ask = doc.querySelector('.comment-ask-coach');
+        assert.match(ask.textContent, /Ask AI coach/);
+        await window.askCoachAboutComment(1);
+        assert.deepEqual(store.requests.at(-1), { method: 'POST', endpoint: `${BASE}/1/ask-coach`, body: null });
+        const reply = doc.querySelector('.comment-thread .comment-coach');
+        assert.match(reply.querySelector('.comment-author').textContent, /AI coach/);
+        assert.match(reply.querySelector('.comment-try').textContent, /This arm cost thirty pounds\./);
+        assert.match(reply.querySelector('.comment-coach-by').textContent, /Claude Sonnet 5\.5 · asked by kev/);
+        assert.equal(reply.querySelector('[title="Edit"]'), null, "the coach's words are not the asker's to edit");
+        assert.match(doc.querySelector('.comment-ask-coach').textContent, /Ask again/);
+    });
+
+    test('Use this writes the rewrite over the pinned words and resolves the thread', async () => {
+        const at = SCRIPT.indexOf('Hello');
+        const { window, store, editor } = await pageWithComments([
+            thread(1, 'Hello there.', at, { replies: [coachReply(5, 1)] }),
+        ]);
+        window.document.querySelector('.comment-coach-actions button').click();
+        await new Promise(r => setTimeout(r, 0));
+        assert.equal(editor.value, SCRIPT.replace('Hello there.', 'This arm cost thirty pounds.'));
+        assert.equal(store.requests.at(-1).endpoint, `${BASE}/1/resolve`);
+    });
+
+    test('a rewrite is not offered once the words have changed', async () => {
+        const { window, editor } = await pageWithComments([
+            thread(1, 'Hello there.', SCRIPT.indexOf('Hello'), { replies: [coachReply(5, 1)] }),
+        ]);
+        editor.value = SCRIPT.replace('Hello there.', 'Hello where.');
+        window.updateHighlight();
+        window.renderComments();
+        const reply = window.document.querySelector('.comment-coach');
+        assert.equal(reply.querySelector('.comment-coach-actions button'), null);
+        assert.match(reply.querySelector('.comment-coach-actions').textContent, /words have changed/);
+    });
+
+    test('a problem with the AI account is said, and nothing is added', async () => {
+        const { window, store } = await pageWithComments([thread(1, 'Hello', SCRIPT.indexOf('Hello'))]);
+        store.askFails = 'Connect an AI account on your profile first.';
+        const flashes = [];
+        window.showFlashMessage = (message, kind) => flashes.push([message, kind]);
+        assert.equal(await window.askCoachAboutComment(1), false);
+        assert.deepEqual(flashes, [['Connect an AI account on your profile first.', 'danger']]);
+        assert.equal(window.document.querySelector('.comment-coach'), null);
+        assert.equal(window.document.querySelector('.comment-ask-coach').disabled, false);
+    });
+
+    test('Ask about all counts the open threads the coach has not answered last', async () => {
+        const { window } = await pageWithComments([
+            thread(1, 'Hello', SCRIPT.indexOf('Hello')),
+            thread(2, 'KITCHEN', SCRIPT.indexOf('KITCHEN')),
+            thread(3, 'there', SCRIPT.indexOf('there'), { replies: [coachReply(5, 3)] }),
+            thread(4, 'WIDE', SCRIPT.indexOf('WIDE'), { resolved: true }),
+        ]);
+        const all = window.document.getElementById('comments-ask-all');
+        assert.equal(all.hidden, false);
+        assert.match(all.textContent, /Ask about all 2/);
+        assert.deepEqual(plain(window.commentsToAskAbout().map(t => t.id)), [1, 2]);
+    });
+
+    test('a resolved thread, or a person who can only view, has no Ask button', async () => {
+        const { window } = await pageWithComments([thread(1, 'Hello', SCRIPT.indexOf('Hello'), { resolved: true })]);
+        window.toggleResolvedComments(true);
+        assert.equal(window.document.querySelector('.comment-ask-coach'), null);
+    });
+});
 
 describe('comments in the storyboard page', () => {
     test('highlights pinned text in the script and lists threads in script order', async () => {

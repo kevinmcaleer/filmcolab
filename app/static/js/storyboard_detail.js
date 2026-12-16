@@ -5020,9 +5020,11 @@ function handleCommentMarkClick() {
     if (!editor || editor.selectionStart !== editor.selectionEnd) return;
     const id = commentMarkAt(scriptCommentMarks(), editor.selectionStart);
     if (id === null) return;
-    if (!(sidebarState.open && sidebarState.tab === 'comments')) openSidebarTab('comments');
-    activeCommentId = null;
-    setActiveComment(id);
+    // The column beside the script on a wide screen, the sheet's tab otherwise
+    Promise.resolve(commentsOnShow() ? null : openSidebarTab('comments')).then(() => {
+        activeCommentId = null;
+        setActiveComment(id);
+    });
 }
 
 function currentCommentPin() {
@@ -5069,10 +5071,22 @@ function setActiveComment(id) {
         el.classList.toggle('active', Number(el.dataset.commentId) === id);
     });
     updateHighlight();
-    if (id !== null) {
+    if (commentsInColumn()) {
+        layoutCommentsColumn();
+    } else if (id !== null) {
         document.querySelector(`.comment-thread[data-comment-id="${id}"]`)
             ?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
     }
+}
+
+// Whether the person can see the threads now, in the column or in the sheet
+function commentsOnShow() {
+    return commentsInColumn() || (sidebarState.open && sidebarState.tab === 'comments');
+}
+
+// Whether the threads are in the column beside the script (comments_column.js) and not in the sheet
+function commentsInColumn() {
+    return typeof layoutCommentsColumn === 'function' && typeof commentsColumnMounted === 'function' && commentsColumnMounted();
 }
 
 // Select a thread's passage in the script
@@ -5114,6 +5128,132 @@ function renderComments() {
     emptyEl.hidden = visible.length > 0;
     listEl.hidden = visible.length === 0;
     listEl.innerHTML = visible.map(createCommentThreadHTML).join('');
+    renderCommentsAskAll();
+    noteCommentsChanged();
+}
+
+// Tell the column beside the script (comments_column.js) that the threads
+// changed. Its code is fetched when there is first something for it to draw:
+// a count beside a line of the script.
+function noteCommentsChanged() {
+    if (typeof commentsChanged === 'function') {
+        commentsChanged();
+        return;
+    }
+    if (typeof loadCommentsColumn !== 'function' || typeof commentsUseColumn !== 'function' || !commentsUseColumn()) return;
+    const pinned = comments.some(thread => !thread.resolved && (commentPlacements.get(thread.id) || {}).range);
+    if (pinned) loadCommentsColumn().then(() => commentsChanged()).catch(error => console.error(error));
+}
+
+// ---- The AI coach in a thread: it answers the comment, on the asker's own AI account ----
+
+const commentsAsking = new Set();   // threads the coach is answering now
+
+function canAskCoachAboutComments() {
+    return !(typeof storyboard !== 'undefined' && typeof isViewOnlyProject === 'function' && isViewOnlyProject(storyboard));
+}
+
+// Open threads the coach has not had the last word on
+function commentsToAskAbout() {
+    return comments.filter(thread => !thread.resolved && !((thread.replies || []).at(-1) || {}).ai_model);
+}
+
+function renderCommentsAskAll() {
+    const button = document.getElementById('comments-ask-all');
+    if (!button) return;
+    const count = canAskCoachAboutComments() ? commentsToAskAbout().length : 0;
+    button.hidden = count < 2;
+    button.disabled = commentsAsking.size > 0;
+    button.querySelector('span').textContent = `Ask about all ${count}`;
+}
+
+// Has the coach answer one thread. Returns whether it did.
+async function askCoachAboutComment(threadId, { quiet = false } = {}) {
+    if (commentsAsking.has(threadId)) return false;
+    commentsAsking.add(threadId);
+    renderComments();
+    let answered = false;
+    try {
+        // The coach reads the saved script, so typing still waiting goes first
+        if (typeof flushScriptSave === 'function') await flushScriptSave();
+        const thread = await apiRequest(`/api/storyboards/${storyboardId}/comments/${threadId}/ask-coach`, { method: 'POST' });
+        const index = comments.findIndex(t => t.id === threadId);
+        if (thread && index !== -1) comments[index] = thread;
+        answered = true;
+    } catch (error) {
+        if (!quiet) showFlashMessage(error.message || "Couldn't reach the AI coach. Check your connection and try again.", 'danger');
+        else throw error;
+    } finally {
+        commentsAsking.delete(threadId);
+        renderComments();
+    }
+    return answered;
+}
+
+// One answer after another, so a problem with the key stops the rest
+async function askCoachAboutAllComments() {
+    const threads = commentsToAskAbout();
+    if (!threads.length) return;
+    const go = await askConfirm({
+        title: `Ask the AI coach about ${threads.length} comments?`,
+        body: 'Each answer is written on your own AI account, about a cent a comment. Nothing in your script changes unless you use a rewrite.',
+        confirmLabel: 'Ask',
+        danger: false,
+    });
+    if (!go) return;
+    let done = 0;
+    try {
+        for (const thread of threads) {
+            await askCoachAboutComment(thread.id, { quiet: true });
+            done += 1;
+        }
+    } catch (error) {
+        const so = done ? `Answered ${done} of ${threads.length}. ` : '';
+        showFlashMessage(so + (error.message || "Couldn't reach the AI coach. Check your connection and try again."), 'danger');
+    }
+}
+
+// Writes the coach's rewrite over the words the thread is pinned to, then resolves the thread
+async function useCoachSuggestion(threadId, replyId) {
+    const thread = comments.find(t => t.id === threadId);
+    const reply = thread && (thread.replies || []).find(r => r.id === replyId);
+    const placed = commentPlacements.get(threadId);
+    const editor = document.getElementById('markdown-editor');
+    if (!reply || !reply.suggestion || !editor || !placed || !placed.range || placed.status !== 'ok') return;
+    editor.focus();
+    // As typed, so the editor's undo, save and pins follow it
+    if (!insertEditorText(editor, placed.range.from, placed.range.to, reply.suggestion)) {
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    await setCommentResolved(threadId, true);
+    showFlashMessage('Used the rewrite and resolved the comment. Undo puts your words back.', 'success');
+}
+
+// A reply the coach wrote: its answer, its rewrite and whose account it ran on
+function createCoachReplyHTML(reply, thread) {
+    const placed = commentPlacements.get(thread.id);
+    const usable = reply.suggestion && !thread.resolved && canAskCoachAboutComments();
+    const fits = placed && placed.range && placed.status === 'ok';
+    const use = !usable ? '' : fits
+        ? `<button type="button" class="btn btn-light" onclick="useCoachSuggestion(${thread.id}, ${reply.id})">Use this</button>`
+        : '<span class="comment-coach-by">The words have changed since, so this can\'t be dropped in.</span>';
+    return `
+        <div class="comment-item comment-coach" data-comment-item-id="${reply.id}">
+            <div class="comment-header">
+                <span class="comment-author"><i class="fc-icon-ai" aria-hidden="true"></i> AI coach</span>
+                <span class="comment-time">${formatRelativeTime(reply.created_at)}</span>
+            </div>
+            <div class="comment-content">${escapeHtml(reply.content)}</div>
+            ${reply.suggestion ? `<div class="comment-try"><b>Try</b>${escapeHtml(reply.suggestion)}</div>` : ''}
+            ${use ? `<div class="comment-coach-actions">${use}</div>` : ''}
+            <p class="comment-coach-by">${escapeHtml(reply.ai_model)} · asked by ${escapeHtml(reply.username)}</p>
+            <div class="comment-actions">
+                <button class="btn btn-link text-muted p-0" onclick="deleteComment(${reply.id})" title="Delete" aria-label="Delete the AI coach's reply">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </div>
+        </div>
+    `;
 }
 
 function createCommentThreadHTML(thread) {
@@ -5125,7 +5265,17 @@ function createCommentThreadHTML(thread) {
                ${escapeHtml(thread.quote)}${placed.status !== 'ok' ? ` <span class="badge text-bg-warning">${placed.status}</span>` : ''}
            </button>`
         : timedCommentScopeHTML(thread);
-    const replies = (thread.replies || []).map(createCommentItemHTML).join('');
+    const replies = (thread.replies || []).map(reply => (reply.ai_model
+        ? createCoachReplyHTML(reply, thread) : createCommentItemHTML(reply))).join('');
+    const asking = commentsAsking.has(thread.id);
+    const asked = (thread.replies || []).some(reply => reply.ai_model);
+    const askCoach = thread.resolved || !canAskCoachAboutComments() ? '' : `
+        <button type="button" class="btn btn-light comment-ask-coach" onclick="askCoachAboutComment(${thread.id})"${asking ? ' disabled' : ''}>
+            <i class="fc-icon-ai" aria-hidden="true"></i> ${asked ? 'Ask again' : 'Ask AI coach'}
+        </button>`;
+    const busy = !asking ? '' : `
+        <p class="comment-coach-busy" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            The AI coach is reading this part of your script…</p>`;
     const resolvedNote = thread.resolved
         ? `<p class="small text-muted mb-1">Resolved${thread.resolved_by ? ` by ${escapeHtml(thread.resolved_by)}` : ''}</p>`
         : '';
@@ -5139,9 +5289,11 @@ function createCommentThreadHTML(thread) {
             ${pin}
             ${createCommentItemHTML(thread)}
             ${replies ? `<div class="comment-replies">${replies}</div>` : ''}
+            ${busy}
             ${resolvedNote}
             <div class="comment-thread-actions">
                 ${replyForm}
+                ${askCoach}
                 <button type="button" class="btn btn-link p-0" onclick="${thread.resolved ? 'reopenComment' : 'resolveComment'}(${thread.id})">
                     ${thread.resolved ? 'Reopen' : '<i class="bi bi-check2"></i> Resolve'}
                 </button>

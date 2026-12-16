@@ -853,6 +853,8 @@ Table comments {
   offset_seconds float [note: 'Seconds into that shot']
   sequence_seconds float [note: 'Seconds into the Final Cut sequence; set means a timed comment']
   sequence_name varchar(255) [note: 'The Final Cut sequence it was made in']
+  ai_model varchar(120) [note: 'Set on a reply the AI coach wrote: the model that wrote it. user_id is then who asked']
+  suggestion text [note: 'A rewrite of the pinned words offered with that reply']
 
   Indexes {
     storyboard_id
