@@ -331,30 +331,36 @@ describe('the "+" buttons beside a shot card', () => {
 
     test('under the script the shots stay on one line that scrolls sideways', async () => {
         const css = fs.readFileSync(path.join(__dirname, '../../app/static/css/storyboard.css'), 'utf8');
-        const scriptView = '.workspace:not([data-project-view="storyboard"])';
+        const line = '.workspace:not([data-project-view="storyboard"]) .swimlanes-container:not(.shots-wrap)';
         const rule = (selector) => {
-            const at = css.indexOf(`${scriptView} ${selector} {`);
+            const at = css.indexOf(selector ? `${line} ${selector} {` : `${line} {`);
             assert.ok(at >= 0, `no one-line rule for ${selector}`);
             return css.slice(at, css.indexOf('}', at));
         };
-        assert.match(rule('.swimlanes-container'), /flex-wrap:\s*nowrap/);
-        assert.match(rule('.swimlanes-container'), /overflow-x:\s*auto/);
+        assert.match(rule(''), /flex-wrap:\s*nowrap/);
+        assert.match(rule(''), /overflow-x:\s*auto/);
         assert.match(rule('.scene-shots-group'), /flex-wrap:\s*nowrap/);
         assert.match(rule('.scene-group'), /flex:\s*none/);
 
         const { window } = await loadStoryboardPage();
+        // A sheet with room for two rows wraps the shots instead
+        const fits = window.shotsWrapFits;
+        assert.equal(fits(500, 240, 20), true);
+        assert.equal(fits(499, 240, 20), false);
+        assert.equal(fits(900, 0, 20), false);
+
         const moves = window.wheelMovesShotsSideways;
-        const line = { scrollWidth: 2000, clientWidth: 800, scrollHeight: 300, clientHeight: 300 };
+        const strip = { scrollWidth: 2000, clientWidth: 800, scrollHeight: 300, clientHeight: 300 };
         const pane = { scrollHeight: 400, clientHeight: 400 };
         const wheel = (deltaY, deltaX = 0, keys = {}) => ({ deltaY, deltaX, ...keys });
-        assert.equal(moves(wheel(100), line, pane), true);
+        assert.equal(moves(wheel(100), strip, pane), true);
         // A trackpad's sideways swipe, Shift and pinch zoom are left alone
-        assert.equal(moves(wheel(10, 100), line, pane), false);
-        assert.equal(moves(wheel(100, 0, { shiftKey: true }), line, pane), false);
-        assert.equal(moves(wheel(100, 0, { ctrlKey: true }), line, pane), false);
+        assert.equal(moves(wheel(10, 100), strip, pane), false);
+        assert.equal(moves(wheel(100, 0, { shiftKey: true }), strip, pane), false);
+        assert.equal(moves(wheel(100, 0, { ctrlKey: true }), strip, pane), false);
         // Nothing to move along, or the sheet has more to show up and down
-        assert.equal(moves(wheel(100), { ...line, scrollWidth: 800 }, pane), false);
-        assert.equal(moves(wheel(100), line, { scrollHeight: 600, clientHeight: 400 }), false);
-        assert.equal(moves(wheel(100), { ...line, scrollHeight: 500 }, pane), false);
+        assert.equal(moves(wheel(100), { ...strip, scrollWidth: 800 }, pane), false);
+        assert.equal(moves(wheel(100), strip, { scrollHeight: 600, clientHeight: 400 }), false);
+        assert.equal(moves(wheel(100), { ...strip, scrollHeight: 500 }, pane), false);
     });
 });
