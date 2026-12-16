@@ -652,6 +652,70 @@
     font-size: var(--fc-type-small-size);
 }
 
+/* On a phone (script_outline.js moves the panel there) the panel slides up
+   from the bottom in the storyboard sheet's place: under the script and its
+   status line, as tall as the sheet (--sheet-size, storyboard_sheet.js). Its
+   head is the sheet's bar, with the same grip: drag it, or tap it. */
+@media (max-width: 767.98px) {
+    .split-pane-container > .story-panel {
+        position: relative;
+        inset: auto;
+        grid-area: 2 / 1 / 4 / 1;
+        width: auto;
+        min-width: 0;
+        min-height: 0;
+        border: 1px solid var(--fc-color-line);
+        border-bottom: 0;
+        border-radius: var(--fc-radius-xl) var(--fc-radius-xl) 0 0;
+        box-shadow: var(--fc-shadow-pop);
+        z-index: calc(var(--fc-layer-panel) + 1);
+        overflow: hidden;
+        padding-bottom: env(safe-area-inset-bottom);
+        animation: storySheetUp 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .split-pane-container > .story-panel .story-panel-head {
+        position: relative;
+        flex: none;
+        min-height: var(--sheet-bar-height);
+        padding-top: 14px;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        cursor: grab;
+    }
+
+    /* The grip: the same short bar the storyboard sheet has */
+    .split-pane-container > .story-panel .story-panel-head::before {
+        content: "";
+        position: absolute;
+        top: 8px;
+        left: 50%;
+        width: 40px;
+        height: 4px;
+        border-radius: var(--fc-radius-pill);
+        background: var(--fc-color-muted);
+        opacity: 0.6;
+        transform: translateX(-50%);
+    }
+
+    /* The close button is the one thing in the head a tap should not step */
+    .split-pane-container > .story-panel .story-panel-head button {
+        touch-action: manipulation;
+    }
+}
+
+@keyframes storySheetUp {
+    from { transform: translateY(100%); }
+    to { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .split-pane-container > .story-panel {
+        animation: none;
+    }
+}
+
 /* No room for both: the opened shape takes the grid's place */
 @media (max-width: 900px) {
     .story-gallery-reading .story-gallery-grid {
