@@ -371,6 +371,67 @@ function initOutlineSortable() {
 const STORY_PREFS_KEY = 'filmcolab.story';
 let storyBeatsLoading = null;
 
+// The script's box, which holds the panels beside the script on a wide window
+function scriptEditorContent() {
+    return typeof document !== 'undefined' ? document.querySelector('.editor-pane > .editor-content') : null;
+}
+
+// ---- On a phone the Story and coach panels slide up from the bottom ----
+// Beside the script there is no room on a phone: the panel squashed the script
+// to a few letters a line. So below this width a panel takes the storyboard
+// sheet's place, under the script and its status line, and is sized, dragged
+// and folded the way the storyboard sheet is (storyboard_sheet.js). The script
+// above it keeps its full width.
+const STORY_SHEET_MEDIA = '(max-width: 767.98px)';
+const STORY_SHEET_PANELS = ['story-panel', 'coach-panel'];
+
+function storyPanelsAsSheet() {
+    return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        && window.matchMedia(STORY_SHEET_MEDIA).matches;
+}
+
+// Put the panels where they belong for the window's width: in the sheet's
+// place on a phone, beside the script otherwise. Moving keeps their listeners.
+function placeStoryPanels() {
+    const column = document.querySelector('.split-pane-container');
+    const content = scriptEditorContent();
+    if (!column || !content) return;
+    const asSheet = storyPanelsAsSheet();
+    const before = content.querySelector('.editor-highlight-wrapper');
+    STORY_SHEET_PANELS.forEach((id) => {
+        const panel = document.getElementById(id);
+        if (!panel) return;
+        if (asSheet && panel.parentElement !== column) column.append(panel);
+        else if (!asSheet && panel.parentElement !== content) content.insertBefore(panel, before);
+    });
+}
+
+// A panel opened as a sheet should not open folded behind its own head
+function raiseStorySheet() {
+    if (storyPanelsAsSheet() && typeof raiseSheetIfFolded === 'function') raiseSheetIfFolded();
+}
+
+// The panel's head is its sheet's bar: drag it to resize, tap it to step
+// between the stops, as on the storyboard sheet. Its buttons stay buttons.
+function initStorySheetHeads() {
+    STORY_SHEET_PANELS.forEach((id) => {
+        const head = document.getElementById(id)?.querySelector('.story-panel-head');
+        if (!head || head.dataset.sheetReady) return;
+        head.dataset.sheetReady = 'true';
+        head.addEventListener('pointerdown', (event) => {
+            if (!storyPanelsAsSheet() || event.target.closest('button')) return;
+            if (typeof onSheetPointerDown === 'function') onSheetPointerDown(event);
+        });
+        if (typeof onSheetClickCapture === 'function') head.addEventListener('click', onSheetClickCapture, true);
+        head.addEventListener('click', (event) => {
+            if (!storyPanelsAsSheet() || event.target.closest('button')) return;
+            if (typeof stepSheet === 'function') stepSheet();
+        });
+    });
+    placeStoryPanels();
+    window.matchMedia?.(STORY_SHEET_MEDIA).addEventListener?.('change', placeStoryPanels);
+}
+
 function storyPanelOpen() {
     const panel = typeof document !== 'undefined' ? document.getElementById('story-panel') : null;
     return !!panel && !panel.hidden;
@@ -409,7 +470,8 @@ function setStoryPanelOpen(open, { remember = true } = {}) {
     // One panel at a time on this side of the script
     if (open && coachPanelOpen()) setCoachPanelOpen(false);
     panel.hidden = !open;
-    panel.closest('.editor-content')?.classList.toggle('story-open', open);
+    if (open) raiseStorySheet();
+    scriptEditorContent()?.classList.toggle('story-open', open);
     toggle?.setAttribute('aria-pressed', String(open));
     if (remember) {
         try {
@@ -429,7 +491,7 @@ function setStoryPanelOpen(open, { remember = true } = {}) {
     }).catch((error) => {
         console.error(error);
         panel.hidden = true;
-        panel.closest('.editor-content')?.classList.remove('story-open');
+        scriptEditorContent()?.classList.remove('story-open');
         toggle?.setAttribute('aria-pressed', 'false');
         if (typeof showToast === 'function') showToast("Couldn't load the story cards. Check your connection and try again.", 'error');
     });
@@ -484,13 +546,14 @@ function setCoachPanelOpen(open) {
     if (!panel) return Promise.resolve();
     if (open && storyPanelOpen()) setStoryPanelOpen(false);
     panel.hidden = !open;
-    panel.closest('.editor-content')?.classList.toggle('story-open', open);
+    if (open) raiseStorySheet();
+    scriptEditorContent()?.classList.toggle('story-open', open);
     toggle?.setAttribute('aria-pressed', String(open));
     if (!open) return Promise.resolve();
     return loadCoach().then(() => initCoachPanel()).catch((error) => {
         console.error(error);
         panel.hidden = true;
-        panel.closest('.editor-content')?.classList.remove('story-open');
+        scriptEditorContent()?.classList.remove('story-open');
         toggle?.setAttribute('aria-pressed', 'false');
         if (typeof showToast === 'function') showToast("Couldn't load the coach. Check your connection and try again.", 'error');
     });
@@ -523,6 +586,7 @@ async function writeOutlineMove(move) {
 }
 
 function initScriptOutline() {
+    initStorySheetHeads();
     initStoryToggle();
     initCoachToggle();
     const { outline, tree, toggle } = outlineElements();
