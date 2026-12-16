@@ -131,6 +131,7 @@ function renderSwimlanes() {
 
     // Initialize Sortable for shots within each scene group
     initializeSwimlanesSortable();
+    updateShotsWrap();
     updateStoryboardShotHighlight();
     resumeRename(rename);
 }
@@ -203,6 +204,50 @@ function initInsertDots() {
     const container = document.getElementById('scenes-container');
     if (container) container.addEventListener('mousemove', updateInsertDots);
     if (container) container.addEventListener('wheel', scrollShotsSideways, { passive: false });
+    initShotsWrap(container);
+}
+
+// Under the script the shots are one line while the sheet is short. Pulled up
+// far enough for two rows, they wrap to fill it (.shots-wrap), section after
+// section. A row's height is taken on the line, because wrapped cards on a
+// phone are taller and would flip it back.
+let shotsLineRowHeight = 0;
+
+function shotsWrapFits(room, rowHeight, rowGap) {
+    return rowHeight > 0 && room >= rowHeight * 2 + rowGap;
+}
+
+function measureShotsLineRow(container) {
+    const groups = container.querySelectorAll(':scope > .scene-group');
+    let tallest = 0;
+    groups.forEach(group => { tallest = Math.max(tallest, group.offsetHeight); });
+    return tallest;
+}
+
+function updateShotsWrap() {
+    const container = document.getElementById('scenes-container');
+    const pane = container && container.closest('.cards-pane');
+    if (!container || !pane) return;
+    const wrapped = container.classList.contains('shots-wrap');
+    if (!wrapped || !shotsLineRowHeight) {
+        if (wrapped) container.classList.remove('shots-wrap');
+        const height = measureShotsLineRow(container);
+        if (height) shotsLineRowHeight = height;
+    }
+    const style = getComputedStyle(container);
+    const top = container.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
+    const room = pane.clientHeight - top - parseFloat(style.paddingTop || 0) - parseFloat(style.paddingBottom || 0);
+    container.classList.toggle('shots-wrap', shotsWrapFits(room, shotsLineRowHeight, parseFloat(style.rowGap) || 0));
+}
+
+function initShotsWrap(container) {
+    const pane = container && container.closest('.cards-pane');
+    if (!pane || typeof ResizeObserver === 'undefined') return;
+    let frame = 0;
+    new ResizeObserver(() => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(updateShotsWrap);
+    }).observe(pane);
 }
 
 // Under the script the shots are one line that scrolls sideways. A mouse
