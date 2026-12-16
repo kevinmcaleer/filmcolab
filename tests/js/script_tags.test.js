@@ -212,7 +212,7 @@ describe('tagging on the project page (issue 361)', () => {
         editor.dispatchEvent(key);
         assert.equal(key.defaultPrevented, true);
         assert.equal(doc.getElementById('tag-menu').hidden, false);
-        assert.equal(doc.querySelector('.tag-menu-title').textContent, 'Tag “screwdriver” as');
+        assert.equal(doc.querySelector('.tag-menu-name').textContent, 'screwdriver');
         assert.deepEqual(menuItems(), ['Part 1', 'Tool 2', 'Software or file 3', 'Prop 4', 'New category…']);
         assert.equal(doc.getElementById('tag-chip').hidden, true);
     });
@@ -266,7 +266,7 @@ describe('tagging on the project page (issue 361)', () => {
         editor.focus();
         editor.setSelectionRange(inFirstShot, inFirstShot);
         window.openTagMenu();
-        assert.equal(doc.querySelector('.tag-menu-title').textContent, 'Tag “SG90 servo” as');
+        assert.equal(doc.querySelector('.tag-menu-name').textContent, 'SG90 servo');
         assert.equal(doc.querySelector('#tag-menu [aria-current="true"]').dataset.kind, 'part');
         assert.equal(menuItems().at(-1), 'Remove the tag from this shot');
         doc.querySelector('#tag-menu [data-remove]').click();
@@ -282,6 +282,26 @@ describe('tagging on the project page (issue 361)', () => {
         editor.setSelectionRange(inSecondShot, inSecondShot);
         window.openTagMenu();
         assert.equal(menuItems().at(-1), 'Remove the tag (shot 1.1)');
+    });
+
+    test('Tag every mention puts a line in each shot that says the name, and is remembered', async () => {
+        const script = '### A\n! WIDE\nA crowbar here.\n! MCU\nThe crowbar again.\n### B\n! CU\nNo mention.\n';
+        const { window, doc, editor, select, settle, flashes } = await page({ style: 'film', script });
+        window.localStorage.removeItem('filmcolab.tagEvery');
+        select('crowbar');
+        window.openTagMenu();
+        const every = doc.querySelector('#tag-menu [data-every]');
+        assert.equal(every.getAttribute('aria-checked'), 'false');
+        assert.match(every.textContent, /Tag every mention\s+2 shots/);
+        every.click();
+        assert.equal(every.getAttribute('aria-checked'), 'true');
+        assert.equal(doc.getElementById('tag-menu').hidden, false);
+        doc.querySelector('#tag-menu [data-kind="prop"]').click();
+        await settle();
+        assert.equal(editor.value, '### A\n! WIDE\nA crowbar here.\n// Prop: crowbar\n! MCU\nThe crowbar again.\n// Prop: crowbar\n### B\n! CU\nNo mention.\n');
+        assert.deepEqual(flashes.at(-1), ['success', 'Tagged crowbar as a prop in 2 shots. Undo takes it out.']);
+        assert.equal(window.localStorage.getItem('filmcolab.tagEvery'), 'on');
+        window.localStorage.removeItem('filmcolab.tagEvery');
     });
 
     test('words outside a shot say where tags go', async () => {

@@ -307,6 +307,55 @@ function addTag(text, offset, name, kind) {
     return { text: lines.join('\n'), name, shot: shot.label };
 }
 
+// The shots whose action or dialogue says `name` (in any of its forms):
+// [{ label, offset }], the offset being its first mention in that shot
+function tagMentionShots(text, name) {
+    const source = String(text || '').replace(/\r\n/g, '\n');
+    const lines = source.split('\n');
+    const shots = tagShots(lines);
+    const forms = tagNameForms(tagKey(name)).sort((a, b) => b.length - a.length).map(form => escapeTagRegex(form).replace(/ /g, '\\s+'));
+    const finder = new RegExp(`(?<![\\w-])(?:${forms.join('|')})(?![\\w-])`, 'i');
+    const found = [];
+    let offset = 0;
+    lines.forEach((line, index) => {
+        const match = taggableLine(line) ? finder.exec(line) : null;
+        const shot = match && shots.find(s => index > s.start && index < s.end);
+        if (shot && !found.some(f => f.label === shot.label)) found.push({ label: shot.label, offset: offset + match.index });
+        offset += line.length + 1;
+    });
+    return found;
+}
+
+/**
+ * The script with `name` tagged as `kind` in every shot that mentions it, and
+ * in the shot at `offset`. Returns { text, name, shots } with the shots that
+ * gained a line, or { error } when there is no shot at `offset`.
+ */
+function addTagEverywhere(text, offset, name, kind) {
+    const here = addTag(text, offset, name, kind);
+    if (here && here.error) return here;
+    const places = tagMentionShots(text, name).map(f => f.offset);
+    places.push(offset);
+    // From the end back, so each new line leaves the places before it where they were
+    const byShot = new Map();
+    const shots = tagShots(scriptLines(text));
+    for (const at of places) {
+        const line = lineIndexAt(text, at);
+        const shot = shots.find(s => line >= s.start && line < s.end);
+        if (shot && !byShot.has(shot.label)) byShot.set(shot.label, at);
+    }
+    let result = String(text);
+    const tagged = [];
+    for (const [label, at] of [...byShot].sort((a, b) => b[1] - a[1])) {
+        const made = addTag(result, at, name, kind);
+        if (made && made.text) {
+            result = made.text;
+            tagged.unshift(label);
+        }
+    }
+    return { text: result, name, shots: tagged };
+}
+
 // A tag line without one of its names, the others left as written
 function withoutTagName(line, read, key) {
     const colon = line.indexOf(':');
@@ -360,7 +409,7 @@ function tagKindsInUse(text, style) {
 if (typeof module !== 'undefined') {
     module.exports = {
         TAG_KINDS, TAG_STYLE_KINDS, readTagLine, scriptTags, tagMarks, tagAt, wordAt, tagNameFrom,
-        addTag, removeTag, shotsTagging, tagKindsInUse, taggableLine,
+        addTag, addTagEverywhere, tagMentionShots, removeTag, shotsTagging, tagKindsInUse, taggableLine,
         setTagCategories, tagCategoriesNow, tagOwnKind, tagKindInfo, tagClass, tagKindHidden, tagStoredKey,
         tagKey, scriptLines,
     };

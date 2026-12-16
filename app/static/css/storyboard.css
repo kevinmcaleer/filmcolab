@@ -4431,7 +4431,77 @@ body.is-resizing {
 
 .tag-menu {
     z-index: 1050;
-    min-width: 14rem;
+    min-width: 16rem;
+    max-width: 20rem;
+    padding: 0 0 var(--fc-space-3);
+    overflow: hidden;
+    border-radius: var(--fc-radius-xl);
+}
+
+/* The menu's head: what is being tagged, then the categories */
+.tag-menu-head {
+    padding: var(--fc-space-7) var(--fc-space-8) var(--fc-space-6);
+    border-bottom: 1px solid var(--fc-color-line);
+}
+
+.tag-menu-label {
+    margin: 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+    font-weight: 600;
+}
+
+.tag-menu-name {
+    margin: 0.15rem 0 0;
+    color: var(--fc-color-ink);
+    font-size: 1.05em;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.tag-menu-section {
+    padding: var(--fc-space-6) var(--fc-space-8) var(--fc-space-3);
+}
+
+.tag-menu .tag-menu-item {
+    width: calc(100% - 2 * var(--fc-space-4));
+    margin: 0 var(--fc-space-4);
+    border-radius: var(--fc-radius-md);
+}
+
+.tag-menu-check {
+    margin-left: auto;
+    color: var(--fc-color-accent);
+}
+
+/* Tag every mention: a box that is ticked when it is on */
+.tag-menu-box {
+    display: inline-grid;
+    width: 1rem;
+    height: 1rem;
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-sm);
+    place-items: center;
+}
+
+.tag-menu-box .bi {
+    visibility: hidden;
+    font-size: 0.8em;
+}
+
+.tag-menu-every[aria-checked="true"] .tag-menu-box {
+    border-color: var(--fc-color-accent);
+    background: var(--fc-color-accent);
+    color: var(--fc-color-on-accent);
+}
+
+.tag-menu-every[aria-checked="true"] .tag-menu-box .bi {
+    visibility: visible;
+}
+
+.tag-menu-every small {
+    margin-left: auto;
+    color: var(--fc-color-muted);
 }
 
 .tag-menu-title {
