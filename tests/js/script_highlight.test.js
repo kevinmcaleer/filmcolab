@@ -71,8 +71,8 @@ describe('script highlighting', () => {
             const drawn = [...el.querySelectorAll('.hl-drawn')].map(span => [span.className, span.dataset.label, span.textContent]);
             assert.deepEqual(drawn, [
                 ['hl-scene hl-quiet-scene hl-no-number hl-drawn', 'Hook', '### Hook'],
-                ['hl-shot hl-quiet-shot hl-has-row hl-drawn', 'MCU', '! MCU'],
-                ['hl-shot-title hl-folded hl-drawn', '', '## Cold open'],
+                ['hl-shot hl-quiet-shot hl-drawn', 'MCU', '! MCU'],
+                ['hl-shot-title hl-quiet-title hl-drawn', 'Cold open', '## Cold open'],
                 ['hl-character hl-cue hl-drawn', 'KEV', '@KEV'],
                 ['hl-parenthetical hl-drawn', 'to camera', '(to camera)'],
             ]);
@@ -138,20 +138,21 @@ describe('script highlighting', () => {
             assert.equal(el.querySelectorAll('.hl-merged').length, 1);
         });
 
-        test("a shot's name sits beside its type, and both lines show their markdown on the caret", () => {
-            const text = '### Stakes\n! MCU\n## Money spent\nWords.';
-            const folds = window.scriptFolds(text);
-            assert.deepEqual(JSON.parse(JSON.stringify([...folds])), [[1, 2]]);
+        test('a beat beside its section of the same name reads as a label, never a blank line', () => {
+            const text = '### Hook\n// Beat: Hook\n! A';
             const el = window.document.createElement('div');
             el.innerHTML = window.highlightMarkdown(text, [], { quiet: true });
-            assert.deepEqual([el.querySelector('.hl-row-type').dataset.text, el.querySelector('.hl-row-name').dataset.text], ['MCU', 'Money spent']);
-            assert.ok(el.querySelector('.hl-folded'));
+            const label = el.querySelector('.hl-merged');
+            assert.equal(label.dataset.label, 'Story beat · Hook');
+            assert.ok(label.classList.contains('beat-label'));
+            assert.ok(label.classList.contains('beat-c1'));
             assert.equal(el.textContent, `${text}\n`);
-            for (const caret of [1, 2]) {
-                el.innerHTML = window.highlightMarkdown(text, [], { quiet: true, rawLines: { from: caret, to: caret } });
-                assert.equal(el.querySelector('.hl-row'), null);
-                assert.equal(el.querySelector('.hl-folded'), null);
-            }
+            // Every line away from the caret shows words
+            assert.ok([...el.querySelectorAll('.hl-drawn')].every(span => span.dataset.label));
+        });
+
+        test("a shot's name lines are paired with their type for the new editor", () => {
+            assert.deepEqual(JSON.parse(JSON.stringify([...window.scriptFolds('### S\n! MCU\n## Money spent\nWords.')])), [[1, 2]]);
         });
     });
 });

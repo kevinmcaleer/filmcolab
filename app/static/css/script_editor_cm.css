@@ -208,3 +208,12 @@
     letter-spacing: 0;
 }
 
+
+/* A beat whose section already carries its number: a small label under it */
+.sx-beat-label {
+    color: var(--beat-colour, var(--fc-color-muted));
+    font-family: var(--fc-font-sans);
+    font-size: 0.85em;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}

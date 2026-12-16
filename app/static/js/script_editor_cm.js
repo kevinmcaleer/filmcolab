@@ -182,10 +182,13 @@ function scriptCmDecorations(view) {
         const shown = raw && line.number >= raw.from && line.number <= raw.to;
         if (hidden.has(index)) return;
         const said = info.kind === 'aside' && info.dialogue ? ' sx-dialogue' : '';
-        // A beat next to a section of its name reads as that section's number
+        // A beat next to a section of its name: the section carries its
+        // number, and the beat reads as a small label under it, never blank
         if (info.kind === 'beat' && pairs.beats.has(index) && !shown) {
+            const colour = info.number ? ` beat-c${((info.number - 1) % 8) + 1}` : '';
             ranges.push(Decoration.line({ class: 'sx-line sx-merged' }).range(line.from));
-            if (line.to > line.from) ranges.push(hide.range(line.from, line.to));
+            const label = scriptCmRowWidget({ className: `sx-beat-label${colour}`, text: `Story beat · ${info.beat}` });
+            ranges.push(Decoration.replace({ widget: label }).range(line.from, line.to));
             return;
         }
         ranges.push(Decoration.line({ class: `sx-line sx-${info.kind}${said}${shown ? ' sx-raw' : ''}` }).range(line.from));
@@ -256,9 +259,10 @@ function scriptCmFolds(state) {
     for (const [shot, title] of titles) {
         if (onCaret(shot) || onCaret(title)) continue;
         hidden.add(title);
-        rows.push({ line: shot, kind: 'name', text: doc.line(title + 1).text.replace(/^\s*##\s*/, '').trim() });
+        rows.push({ line: shot, className: 'sx-row-name', text: doc.line(title + 1).text.replace(/^\s*##\s*/, '').trim() });
     }
-    // A beat that is already its section's number (scriptBeatPairs) goes too
+    // A beat that is already its section's number (scriptBeatPairs) sits
+    // right against it: the blank lines between are taken out of view
     const paired = [...pairs.sections.keys()].map((heading) => {
         const near = [...pairs.beats].filter((beat) => {
             const [a, b] = beat > heading ? [heading + 1, beat - 1] : [beat + 1, heading - 1];
@@ -269,7 +273,7 @@ function scriptCmFolds(state) {
     }).filter(([, beat]) => beat !== undefined);
     for (const [heading, beat] of paired) {
         if (onCaret(heading) || onCaret(beat)) continue;
-        const [from, to] = beat > heading ? [heading + 1, beat] : [beat, heading - 1];
+        const [from, to] = beat > heading ? [heading + 1, beat - 1] : [beat + 1, heading - 1];
         for (let line = from; line <= to; line += 1) hidden.add(line);
     }
     return { hidden, rows };
@@ -283,12 +287,12 @@ function scriptCmRowWidget(row) {
         }
 
         get key() {
-            return row.text;
+            return `${row.className}|${row.text}`;
         }
 
         toDOM() {
             const span = document.createElement('span');
-            span.className = 'sx-row-name';
+            span.className = row.className;
             span.textContent = row.text;
             return span;
         }

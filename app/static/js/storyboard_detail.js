@@ -1798,14 +1798,6 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
 
     const sectionBeats = quiet ? scriptSectionBeats(text) : [];
     const pairs = quiet ? scriptBeatPairs(text) : { sections: new Map(), beats: new Set() };
-    // A shot's ## name is drawn beside its type away from the caret; both
-    // lines show their markdown while the caret is on either of them.
-    const titles = quiet ? scriptFolds(text) : new Map();
-    const onCaret = (line) => Boolean(rawLines && line >= rawLines.from && line <= rawLines.to);
-    const rawFolds = [...titles].filter(([a, b]) => onCaret(a) || onCaret(b));
-    const foldedLines = new Set(titles.values());
-    const lines = text.split('\n');
-    const foldOf = (map, index) => (map.has(index) && !rawFolds.some(([a]) => a === index) ? map.get(index) : null);
     const html = text.split('\n').map((raw, index) => {
         const at = lineStart;
         const line = markedLineHtml(raw, at, marks);
@@ -1820,10 +1812,8 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
         // and `label` is drawn over them, with any icon in the margin, so every
         // line's words start in one column. A line with a pin or a tag in it
         // keeps its characters on show, or the mark would be lost.
-        const drawn = (classes, label, attributes = '', inside = '') => line.includes('<') ? null
-            : `<span class="${classes} hl-drawn" data-label="${escapeScriptAttribute(label)}"${attributes}>${line}${inside}</span>`;
-        // A line folded onto the one before or after it (scriptFolds) reads as a gap
-        const folded = hush && foldedLines.has(index) && rawFolds.every(([a, b]) => a !== index && b !== index);
+        const drawn = (classes, label, attributes = '') => line.includes('<') ? null
+            : `<span class="${classes} hl-drawn" data-label="${escapeScriptAttribute(label)}"${attributes}>${line}</span>`;
 
         // Scene headings (###)
         if (trimmed.startsWith('###')) {
@@ -1849,11 +1839,7 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
             inDialogue = false;
             if (!hush) return `<span class="hl-shot">${line}</span>`;
             const k = prefix(/^\s*!\s*/);
-            const titleLine = foldOf(titles, index);
-            const row = titleLine === null ? ''
-                : `<span class="hl-row" aria-hidden="true"><span class="hl-row-type" data-text="${escapeScriptAttribute(raw.slice(k).trim())}"></span>`
-                    + `<span class="hl-row-name" data-text="${escapeScriptAttribute(lines[titleLine].replace(/^\s*##\s*/, '').trim())}"></span></span>`;
-            const quietShot = drawn(`hl-shot hl-quiet-shot${row ? ' hl-has-row' : ''}`, raw.slice(k).trim(), '', row);
+            const quietShot = drawn('hl-shot hl-quiet-shot', raw.slice(k).trim());
             if (quietShot) return quietShot;
             return `<span class="hl-shot">${marker(0, k, ' hl-shot-mark')}<span class="hl-shot-name">${rest(k)}</span></span>`;
         }
@@ -1862,10 +1848,6 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
         if (trimmed.startsWith('##') && !trimmed.startsWith('###')) {
             inDialogue = false;
             if (!hush) return `<span class="hl-shot-title">${line}</span>`;
-            if (folded) {
-                const gap = drawn('hl-shot-title hl-folded', '');
-                if (gap) return gap;
-            }
             const k = prefix(/^\s*##\s*/);
             const quietTitle = drawn('hl-shot-title hl-quiet-title', raw.slice(k).trim());
             if (quietTitle) return quietTitle;
@@ -1888,10 +1870,12 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
             const beat = /^(\s*\/\/\s*beats?\s*:\s*)(.*?)(\s*)$/i.exec(raw);
             if (!beat) return `<span class="hl-comment">${line}</span>`;
             beatCount++;
-            // Its section says it already: the line reads as a gap
-            if ((hush && pairs.beats.has(index)) || folded) {
-                const merged = drawn('hl-comment hl-beat hl-merged', '');
-                if (merged) return merged;
+            // Its section carries its number already: the line reads as a
+            // small label under it, never as a blank line
+            if (hush && pairs.beats.has(index)) {
+                const number = scriptBeatNumber(beat[2], beatCount);
+                const label = drawn(`hl-comment hl-beat hl-merged beat-label ${scriptBeatClass(number)}`, `Story beat · ${beat[2]}`);
+                if (label) return label;
             }
             if (hush && beat[2]) {
                 const number = scriptBeatNumber(beat[2], beatCount);
