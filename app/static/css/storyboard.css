@@ -4481,25 +4481,12 @@ body.is-resizing {
     color: var(--fc-color-ink);
 }
 
-/* A beat's line in the script: a bookmark in the margin and its name as a
-   label, upright and in colour, where a note is grey italics. Nothing here
-   changes a character's width, so the caret stays in step. */
+/* A beat's line in the script: its name as a label, upright and in colour,
+   where a note is grey italics. Nothing here changes a character's width, so
+   the caret stays in step. */
 .hl-beat {
     position: relative;
     font-style: normal;
-}
-
-.hl-beat::before {
-    position: absolute;
-    top: 0.2em;
-    right: 100%;
-    width: 0.7em;
-    height: 0.95em;
-    margin-right: 0.6em;
-    background: var(--fc-color-script-character);
-    /* A bookmark: a tab with a notch cut from its foot */
-    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
-    content: "";
 }
 
 .hl-beat-mark {
@@ -4513,6 +4500,59 @@ body.is-resizing {
     color: var(--fc-color-script-character);
     font-weight: 600;
 }
+
+/* Away from the caret a beat line reads as its number in the story shape, in
+   the outline's colour for it, and its name, from the left edge. The line's
+   own characters stay, unseen, so the caret keeps its place. */
+.hl-beat-quiet {
+    color: transparent;
+}
+
+.beat-chip::before,
+.beat-chip::after {
+    position: absolute;
+    top: 0;
+    left: 0;
+    color: var(--fc-color-ink);
+    font-style: normal;
+    pointer-events: none;
+}
+
+.beat-chip::before {
+    top: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.6em;
+    height: 1.6em;
+    padding: 0 0.3em;
+    border-radius: var(--fc-radius-pill);
+    background: var(--beat-colour);
+    color: var(--fc-color-on-scene);
+    content: attr(data-number);
+    font-size: 0.8em;
+    font-weight: 700;
+    line-height: 1;
+    transform: translateY(-50%);
+}
+
+.beat-chip::after {
+    left: 1.75em;
+    content: attr(data-name);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.beat-c0 { --beat-colour: var(--fc-color-muted); }
+.beat-c0::before { width: 0.7em; min-width: 0; height: 0.7em; padding: 0; }
+.beat-c1 { --beat-colour: var(--fc-color-scene-1); }
+.beat-c2 { --beat-colour: var(--fc-color-scene-2); }
+.beat-c3 { --beat-colour: var(--fc-color-scene-3); }
+.beat-c4 { --beat-colour: var(--fc-color-scene-4); }
+.beat-c5 { --beat-colour: var(--fc-color-scene-6); }
+.beat-c6 { --beat-colour: var(--fc-color-scene-5); }
+.beat-c7 { --beat-colour: var(--fc-color-scene-7); }
+.beat-c8 { --beat-colour: var(--fc-color-scene-8); }
 
 /* Beats on the outline's section rows */
 .outline-beats {

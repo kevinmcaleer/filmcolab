@@ -226,6 +226,7 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
     let needsShotMarker = false; // true after a ### scene heading, until a ! shot marker
     let inDialogue = false; // true under a @ cue, until a blank line or another element
     let section = 0;
+    let beatCount = 0;
     let lineStart = 0;
 
     const html = text.split('\n').map((raw, index) => {
@@ -275,12 +276,19 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
         }
 
         // Comments (//)
-        // A story beat (story_beats.js) is not a note: its name is drawn as a
-        // label, so it cannot be mistaken for the comments around it. The
-        // characters stay where they are, or the caret would drift.
+        // A story beat (story_beats.js) is not a note. Away from the caret it
+        // reads as its number in the story shape and its name, from the left
+        // edge (issue: beat chips); the line's own characters stay, unseen,
+        // so the caret and the other layers keep their places.
         if (trimmed.startsWith('//')) {
             const beat = /^(\s*\/\/\s*beats?\s*:\s*)(.*?)(\s*)$/i.exec(raw);
             if (!beat) return `<span class="hl-comment">${line}</span>`;
+            beatCount++;
+            if (hush && beat[2]) {
+                const number = scriptBeatNumber(beat[2], beatCount);
+                return `<span class="hl-comment hl-beat hl-beat-quiet beat-chip beat-c${number ? ((number - 1) % 8) + 1 : 0}"`
+                    + ` data-number="${number || ''}" data-name="${escapeScriptAttribute(beat[2])}">${line}</span>`;
+            }
             // A comment pin or a tag inside the line keeps its own marks
             if (line.includes('<') || !beat[2]) return `<span class="hl-comment hl-beat">${line}</span>`;
             return `<span class="hl-comment hl-beat"><span class="hl-beat-mark">${escapeScriptHtml(beat[1])}</span>`
@@ -323,6 +331,17 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
     return html + '\n';
 }
 
+// A beat's number in the chosen story shape, as the outline's Story tab
+// numbers it (story_beats.js, once loaded; 0 for a beat the shape doesn't
+// have), or else its place among the script's beats
+function scriptBeatNumber(name, place) {
+    return typeof storyBeatNumber === 'function' ? storyBeatNumber(name) : place;
+}
+
+function escapeScriptAttribute(text) {
+    return escapeScriptHtml(text).replace(/"/g, '&quot;');
+}
+
 // The lines that show their markdown: the caret's, or every line the
 // selection touches, while the editor has focus; null otherwise
 function scriptRawLines(editor) {
@@ -342,6 +361,13 @@ function drawScriptHighlight(editor, highlight) {
     drawnRawLines = scriptRawLines(editor);
     highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow, ...findings],
         { quiet: true, rawLines: drawnRawLines });
+}
+
+// Draws the layer again for a change outside the text, such as the chosen story shape
+function redrawScriptHighlight() {
+    const editor = document.getElementById('markdown-editor');
+    const highlight = document.getElementById('markdown-highlight');
+    if (editor && highlight) drawScriptHighlight(editor, highlight);
 }
 
 // The caret moved to another line, or the editor gained or lost focus: the

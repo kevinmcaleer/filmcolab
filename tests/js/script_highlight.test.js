@@ -92,6 +92,17 @@ describe('script highlighting', () => {
             assert.equal(el.querySelector('.hl-quiet-scene mark.comment-mark').textContent, 'Hook');
         });
 
+        test('a beat away from the caret is its number and name, its characters kept', () => {
+            const text = '### Hook\n// Beat: Hook\n! WIDE\n### Stakes\n// Beat: Stakes "big"\n! MCU';
+            const el = window.document.createElement('div');
+            el.innerHTML = window.highlightMarkdown(text, [], { quiet: true, rawLines: { from: 4, to: 4 } });
+            const chips = [...el.querySelectorAll('.beat-chip')];
+            assert.deepEqual(chips.map(c => [c.dataset.number, c.dataset.name, c.textContent]), [['1', 'Hook', '// Beat: Hook']]);
+            assert.ok(chips[0].classList.contains('beat-c1'));
+            assert.equal(el.querySelector('.hl-beat-name:not(.beat-chip)').textContent, 'Stakes "big"');
+            assert.equal(el.textContent, `${text}\n`);
+        });
+
         test('section numbers count every heading', () => {
             const el = window.document.createElement('div');
             el.innerHTML = window.highlightMarkdown('### One\n! A\n### Two\n! B', [], { quiet: true, rawLines: { from: 0, to: 0 } });

@@ -914,6 +914,13 @@ function storyShapeKey() {
     return `filmcolab.storyShape.${typeof storyboardId !== 'undefined' ? storyboardId : ''}`;
 }
 
+// A beat's number in the chosen shape, 1 for its first beat; 0 when the
+// shape doesn't have it. The script editor draws beat lines with it.
+function storyBeatNumber(name) {
+    const index = chosenStoryShape().beats.findIndex(beat => beatKey(beat) === beatKey(name));
+    return index + 1;
+}
+
 function chosenStoryShape() {
     let id = null;
     try {
@@ -934,6 +941,8 @@ function chooseStoryShape(id) {
     storyState.skipped.clear();
     renderStoryPanel();
     renderStoryGallery();
+    // The beat lines in the script show their numbers in this shape
+    if (typeof redrawScriptHighlight === 'function') redrawScriptHighlight();
     renderOutlineStory();
 }
 
@@ -1582,4 +1591,8 @@ function initStoryPanel() {
     renderStoryPanel();
 }
 
-if (typeof document !== 'undefined') initStoryPanel();
+if (typeof document !== 'undefined') {
+    initStoryPanel();
+    // The beat lines in the script take their numbers from the chosen shape now
+    if (typeof redrawScriptHighlight === 'function') redrawScriptHighlight();
+}
