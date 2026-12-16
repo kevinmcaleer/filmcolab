@@ -207,6 +207,36 @@ describe('card actions edit the script', () => {
         assert.equal(window.eval('scenes')[0].shots.length, 2);
     });
 
+    // The + either side of a card puts the shot between the two cards it sits between
+    test('the + after a shot puts the new shot straight after it', async () => {
+        editor.value = '### A\n\n! WIDE\n\nOne\n\n! CLOSE\n\nTwo\n\n! DRONE\n\nThree\n';
+        await window.syncMarkdownToCardsRealtime();
+        await window.loadCards(true);
+        const [first, second] = window.eval('scenes')[0].shots;
+        window.document.querySelector(`.shot-card[data-card-id="${first.id}"] .shot-card-insert-right`).click();
+        await window.eval('cardEditSaving');
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.equal(editor.value, '### A\n\n! WIDE\n\nOne\n\n! WIDE SHOT\n\n! CLOSE\n\nTwo\n\n! DRONE\n\nThree\n');
+        const shots = window.eval('scenes')[0].shots;
+        assert.equal(shots.length, 4);
+        assert.equal(shots[2].id, second.id);
+    });
+
+    test('the + before a shot puts the new shot straight before it', async () => {
+        editor.value = '### A\n\n! WIDE\n\nOne\n\n! CLOSE\n\nTwo\n';
+        await window.syncMarkdownToCardsRealtime();
+        await window.loadCards(true);
+        const second = window.eval('scenes')[0].shots[1];
+        await window.addShotToScene(window.eval('scenes')[0].id, { before: second.id });
+        assert.equal(editor.value, '### A\n\n! WIDE\n\nOne\n\n! WIDE SHOT\n\n! CLOSE\n\nTwo\n');
+    });
+
+    test('the + after the last shot of a scene adds at its end', async () => {
+        const [sceneA] = window.eval('scenes');
+        await window.addShotToScene(sceneA.id, { after: sceneA.shots[0].id });
+        assert.match(editor.value, /\/\/ mine\nHi\n\n! WIDE SHOT\n\n### B/);
+    });
+
     test('renaming keeps every comment and the ids', async () => {
         const ids = Array.from(window.eval('cards').map(c => c.id));
         await window.updateCardTitle(window.eval('scenes')[0].id, 'A LATER');
