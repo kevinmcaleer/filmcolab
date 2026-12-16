@@ -238,6 +238,10 @@ read::
     python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())" > /etc/filmcolab/ai_master.key
     chmod 600 /etc/filmcolab/ai_master.key
 
+With the Docker Compose file in this repository, put the key in ``.env``
+beside it as ``AI_KEYS_MASTER_KEY=...`` and run ``docker compose up -d``; the
+compose file passes it to the app.
+
 .. list-table::
    :header-rows: 1
 
