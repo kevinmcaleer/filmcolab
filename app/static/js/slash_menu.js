@@ -311,6 +311,8 @@ function nextSlashMenuState(menu, text, selectionStart, selectionEnd, commands) 
 
 // Pixel position of a character in a textarea, measured with a mirror element.
 function textareaCaretCoordinates(textarea, position) {
+    // The new script editor knows where its characters are (script_editor_cm.js)
+    if (textarea.cmView) return scriptCmCaretCoordinates(textarea, position);
     const style = window.getComputedStyle(textarea);
     const mirror = document.createElement('div');
     for (const prop of ['boxSizing', 'width', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',

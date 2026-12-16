@@ -309,6 +309,7 @@ function scrollEditorToLine(editor, lineIndex) {
 // Measure the pixel Y offset of a character position in the textarea,
 // accounting for word wrap at the current width.
 function measureEditorLineTop(editor, charOffset) {
+    if (editor.cmView) return scriptCmLineTop(editor, charOffset);
     // Create or reuse a mirror div that matches the textarea layout
     let mirror = document.getElementById('editor-measure-mirror');
     if (!mirror) {

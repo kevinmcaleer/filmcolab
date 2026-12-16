@@ -54,6 +54,7 @@ function drawRemoteCarets(layer, highlight, editor, people, you, now = Date.now(
     // The highlight must hold exactly the editor's text, or offsets would be off
     if (highlight.textContent.length < editor.value.length) return 0;
     const box = layer.getBoundingClientRect();
+    if (editor.cmView) return drawRemoteCaretsCm(layer, editor, people, you, now, box);
     let drawn = 0;
     for (const person of caretsToDraw(people, you, editor.value.length)) {
         const [start, end] = person.caret;
@@ -82,6 +83,38 @@ function drawRemoteCarets(layer, highlight, editor, people, you, now = Date.now(
         const still = person.movedAt && now - person.movedAt > CARET_FLAG_FADE_MS;
         caret.className = `remote-caret ${colour}${still ? ' is-still' : ''}`;
         place(caret, rect.left - box.left, rect.top - box.top, null, rect.height || null);
+        const flag = doc.createElement('span');
+        flag.className = 'remote-caret-flag';
+        flag.textContent = caretFlagText(person, people, you);
+        caret.appendChild(flag);
+        layer.appendChild(caret);
+        drawn++;
+    }
+    return drawn;
+}
+
+// The same, in the new script editor (script_editor_cm.js), which can say
+// where its characters are
+function drawRemoteCaretsCm(layer, editor, people, you, now, box) {
+    const doc = layer.ownerDocument;
+    let drawn = 0;
+    for (const person of caretsToDraw(people, you, editor.value.length)) {
+        const [start, end] = person.caret;
+        const colour = `is-colour-${(person.colour % 8) + 1}`;
+        if (end > start) {
+            for (const rect of scriptCmRects(editor, start, end)) {
+                const tint = doc.createElement('div');
+                tint.className = `remote-selection ${colour}`;
+                place(tint, rect.left - box.left, rect.top - box.top, rect.width, rect.height);
+                layer.appendChild(tint);
+            }
+        }
+        const rect = editor.cmView.coordsAtPos(end);
+        if (!rect) continue;
+        const caret = doc.createElement('div');
+        const still = person.movedAt && now - person.movedAt > CARET_FLAG_FADE_MS;
+        caret.className = `remote-caret ${colour}${still ? ' is-still' : ''}`;
+        place(caret, rect.left - box.left, rect.top - box.top, null, rect.bottom - rect.top || null);
         const flag = doc.createElement('span');
         flag.className = 'remote-caret-flag';
         flag.textContent = caretFlagText(person, people, you);
