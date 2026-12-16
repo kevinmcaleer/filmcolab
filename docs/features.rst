@@ -541,8 +541,8 @@ computer, a tablet and a phone:
   shows the script as it stands; **Render** refreshes it while the tab is open
 
 **Notes** is for talking points and things to remember, typed from wherever
-you are in the script. They are kept in the script itself, at the top, as
-``//`` lines under a ``// Notes`` line::
+you are in the script. They are kept in the script itself, at the end, out of
+the way of the writing, as ``//`` lines under a ``// Notes`` line::
 
     // Notes
     // - Mention the servo kit
@@ -551,7 +551,10 @@ you are in the script. They are kept in the script itself, at the top, as
 Typing in the tab changes those lines without moving your place in the
 script, and typing them in the script shows in the tab. Like every ``//``
 line they take no time, make no shot and stay off the teleprompter and the
-script PDF. Move the block anywhere in the script and the tab still finds it.
+script PDF, and they are never part of the last shot. Sections added or moved
+from the outline or the storyboard go above them. Move the block anywhere in
+the script and the tab still finds it; scripts that had their notes at the
+top had them moved to the end once.
 Notes kept on a project before this move into the script the first time an
 editor opens the tab. The edit companion in Final Cut Pro lists them as
 project notes.
