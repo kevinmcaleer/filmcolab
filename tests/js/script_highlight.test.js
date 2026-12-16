@@ -157,6 +157,28 @@ describe('script highlighting', () => {
     });
 });
 
+describe('screenplay layout', () => {
+    test('the switch is kept on this device and only changes the look', async () => {
+        const { window } = await loadStoryboardPage();
+        const doc = window.document;
+        const host = doc.createElement('div');
+        host.className = 'script-cm';
+        doc.body.append(host);
+        window.localStorage.removeItem('filmcolab.scriptLook');
+        assert.equal(window.scriptLook(), 'reading');
+        window.toggleScriptLook();
+        assert.equal(window.localStorage.getItem('filmcolab.scriptLook'), 'screenplay');
+        assert.ok(host.classList.contains('sx-screenplay'));
+        window.toggleScriptLook();
+        assert.equal(window.scriptLook(), 'reading');
+        assert.ok(!host.classList.contains('sx-screenplay'));
+        // The menu item shows only with the new editor on
+        window.localStorage.setItem('filmcolab.newScriptEditor', 'off');
+        window.showScriptLook();
+        assert.ok(doc.getElementById('script-look-item').hidden);
+    });
+});
+
 describe('slash menu', () => {
     test('each item names its command, so its icon can wear the script colour', async () => {
         const window = await loadPage({
