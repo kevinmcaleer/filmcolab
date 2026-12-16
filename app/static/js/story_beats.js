@@ -1297,7 +1297,7 @@ function storyGalleryHTML(now) {
             + storyBannerHTML(shape.id)
             + (chosen ? '<span class="story-in-use">In use</span>' : '')
             + '<span class="story-gallery-text">'
-            + `<span class="story-gallery-name">${storyEscape(shape.name)}<span class="story-gallery-kind-name">${shape.kind}</span></span>`
+            + `<span class="story-gallery-kind-name">${shape.kind}</span><span class="story-gallery-name">${storyEscape(shape.name)}</span>`
             + `<span class="story-shape-about">${storyEscape(shape.about)}</span>`
             + storyStepsHTML(shape) + '</span></button></li>';
     }).join('');

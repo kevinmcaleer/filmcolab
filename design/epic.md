@@ -4105,3 +4105,8 @@ Kev's ask: clips dropped into a Final Cut event need identifying against the sto
 - **Where it shows.** A Coach button in the script's status line opens a panel in the story cards' shell; its code and styles are fetched on first open. The panel never opens or runs by itself.
 - **Not verified.** The provider adapters were written from the providers' documentation and tested against stand-ins, not live accounts; `openrouter.ai` could not be reached from the build machine, so the OpenRouter model ids in `models.json` and its key check are unconfirmed.
 - **Left for later.** Ask (#629), another fix (#628), stage tips (#630), cut review (#631), learnings (#632), the privacy switch and collaborator consent (#633), a custom endpoint (#634), a prompt test set (#635), streaming, and prompt caching (a review is a single call today).
+
+### Story shapes gallery: playing-card shape (Kev's feedback, 16 December 2026)
+
+- Kev asked for the gallery's cards to be shaped like playing cards, with the numbered beats in a vertical list. Each card is now 14rem wide and 5:7 (`aspect-ratio` on `.story-gallery-card`; it grows only if its words need more room), the grid is centred, and the kind of video sits above the name so a long name has the whole line.
+- The banner keeps its own proportions (`aspect-ratio: 320 / 96`) so no art is cut off on the narrower card. The beats read down from the foot of the card, which lines them up across a row. The Shapes tab in the panel keeps its beats on one wrapped line: it is a narrow list, not a deck.
