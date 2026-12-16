@@ -607,9 +607,107 @@ function layOutShape(text, shape) {
     return { text: `${lines.join('\n')}\n`, added };
 }
 
+// ---- The outline's Story tab: the script through the chosen shape ----
+
+// The beat each shot belongs to. A beat runs from its line to the next beat's
+// line. It starts with the shot it is written inside (words follow it before
+// the next shot), or else with the next shot: a beat under a section's
+// heading, or between two shots, is about what comes after it.
+// `shots` are in script order, each with the `line` its shot starts on.
+// Returns one entry per shot: an index into `beats`, or -1 before the first.
+function beatOfShots(text, beats, shots) {
+    const lines = String(text || '').split('\n');
+    const starts = beats.map((beat) => {
+        const next = shots.findIndex(shot => shot.line > beat.line);
+        const inside = (next < 0 ? shots.length : next) - 1;
+        const until = next < 0 ? lines.length : shots[next].line;
+        let own = inside >= 0;
+        // A heading between the shot and the beat ends that shot
+        for (let i = own ? shots[inside].line + 1 : 0; own && i < beat.line; i++) if (SECTION_LINE.test(lines[i])) own = false;
+        let words = false;
+        for (let i = beat.line + 1; i < until && !words; i++) {
+            const line = lines[i].trim();
+            if (SECTION_LINE.test(line)) break;
+            words = !!line && !line.startsWith('//') && !line.startsWith('#');
+        }
+        if (own && (words || next < 0)) return inside;
+        return next < 0 ? shots.length : next;
+    });
+    return shots.map((shot, index) => {
+        let owner = -1;
+        starts.forEach((start, beat) => { if (start <= index) owner = beat; });
+        return owner;
+    });
+}
+
+// What the Story tab draws. `shots`: { id, line, seconds, section, sectionId, title, sectionShots }.
+// rows: the shape's beats in the shape's order, then any other beats the
+// script names; each { name, number, has, start, seconds, shots }.
+// parts: the same time as runs in script order, for the bar. lead: shots
+// before the first beat.
+function storyStructure(text, shape, shots) {
+    const beats = scriptBeats(text);
+    const owners = beatOfShots(text, beats, shots);
+    const rows = shape.beats.map((name, index) => ({ name, number: index + 1, has: false, start: null, seconds: 0, shots: [] }));
+    const lead = { name: null, number: 0, has: true, start: 0, seconds: 0, shots: [] };
+    const rowFor = (name) => {
+        let row = rows.find(item => beatKey(item.name) === beatKey(name));
+        if (!row) {
+            row = { name, number: 0, has: false, start: null, seconds: 0, shots: [] };
+            rows.push(row);
+        }
+        return row;
+    };
+    beats.forEach((beat) => { rowFor(beat.name).has = true; });
+    const parts = [];
+    let clock = 0;
+    shots.forEach((shot, index) => {
+        const row = owners[index] < 0 ? lead : rowFor(beats[owners[index]].name);
+        if (row.start === null) row.start = clock;
+        row.seconds += shot.seconds;
+        row.shots.push(shot);
+        const last = parts[parts.length - 1];
+        if (last && last.row === row) last.seconds += shot.seconds;
+        else parts.push({ row, seconds: shot.seconds });
+        clock += shot.seconds;
+    });
+    return { rows, lead, parts, total: clock, beats: beats.length };
+}
+
+function storySeconds(seconds) {
+    const minutes = Math.floor(seconds / 60);
+    const rest = seconds % 60;
+    const part = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    if (!minutes) return part(rest, 'second');
+    return rest ? `${part(minutes, 'minute')} ${part(rest, 'second')}` : part(minutes, 'minute');
+}
+
+// One or two plain sentences on where the time goes, or '' when there is too little to say
+function pacingNote(structure, shape) {
+    const present = structure.rows.filter(row => row.seconds > 0);
+    if (present.length < 2 || !structure.total) return '';
+    const longest = present.reduce((a, b) => (b.seconds > a.seconds ? b : a));
+    const share = longest.seconds / structure.total;
+    const sentences = [];
+    if (share >= 0.5) {
+        const much = share >= 0.9 ? 'almost all' : share >= 0.7 ? 'about three quarters' : share >= 0.6 ? 'nearly two thirds' : 'over half';
+        const at = shape.beats.findIndex(name => beatKey(name) === beatKey(longest.name));
+        const next = at >= 0 ? structure.rows[at + 1] : null;
+        const waiting = next && next.number && !next.has ? `, and there is no ${next.name.toLowerCase()} after it yet` : '';
+        sentences.push(`${longest.name} runs for ${storySeconds(longest.seconds)}, ${much} of the video${waiting}.`);
+    } else {
+        sentences.push('No beat takes more than half of the video.');
+    }
+    const last = structure.rows[shape.beats.length - 1];
+    if (last && last !== longest) {
+        sentences.push(last.seconds > 0 ? `${last.name} gets ${storySeconds(last.seconds)}.` : `There is no ${last.name.toLowerCase()} yet.`);
+    }
+    return sentences.join(' ');
+}
+
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
-        STORY_CARDS, STORY_SHAPES, STORY_GROUPS, STORY_KINDS, STORY_PANEL_SHAPES, storyArt: id => STORY_ART[id], storyShapesHTML, storyGalleryHTML, setGalleryKind: (kind) => { storyGalleryState.kind = kind; }, panelShapes, shapesOfKind, storyCard, storyShape, defaultStoryShape, readBeatLine, scriptSections,
+        STORY_CARDS, STORY_SHAPES, STORY_GROUPS, STORY_KINDS, STORY_PANEL_SHAPES, beatOfShots, storyStructure, pacingNote, storySeconds, outlineStoryHTML: (...args) => outlineStoryHTML(...args), storyArt: id => STORY_ART[id], storyShapesHTML, storyGalleryHTML, setGalleryKind: (kind) => { storyGalleryState.kind = kind; }, panelShapes, shapesOfKind, storyCard, storyShape, defaultStoryShape, readBeatLine, scriptSections,
         scriptBeats, sectionAtOffset, addBeat, addBeatAt, settleLooseBeats, removeBeat, shapeProgress, suggestBeat, sectionForBeat, layOutShape,
     };
 }
@@ -647,6 +745,7 @@ function chooseStoryShape(id) {
     storyState.skipped.clear();
     renderStoryPanel();
     renderStoryGallery();
+    renderOutlineStory();
 }
 
 function storyCanWrite() {
@@ -1062,6 +1161,143 @@ function onStoryClick(event) {
     } else if (story === 'layout') {
         layOutChosenShape();
     }
+}
+
+// ---- The outline's Story tab (script_outline.js shows it) ----
+
+// The page's shots in script order, with the line each starts on
+function outlineStoryShots() {
+    const text = storyScriptText();
+    const list = typeof scenes !== 'undefined' ? scenes : [];
+    const parsed = typeof parseMarkdownToScenes === 'function' ? parseMarkdownToScenes(text).cards.filter(card => card.type === 'shot') : [];
+    const shots = [];
+    list.forEach((scene) => {
+        (scene.shots || []).forEach((shot) => {
+            const from = parsed[shots.length];
+            if (!from) return;
+            shots.push({
+                id: shot.id,
+                line: from.headerLine ?? from.sourceLines?.[0] ?? 0,
+                seconds: shot.duration || (typeof DEFAULT_SHOT_SECONDS !== 'undefined' ? DEFAULT_SHOT_SECONDS : 3),
+                section: typeof outlineSectionName === 'function' ? outlineSectionName(scene) : (scene.title || 'Untitled'),
+                sectionId: scene.id,
+                sectionShots: (scene.shots || []).length,
+                title: typeof shotDisplayTitle === 'function' ? shotDisplayTitle(shot) : (shot.title || ''),
+            });
+        });
+    });
+    return shots;
+}
+
+function storyClock(seconds) {
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+function storyShort(seconds) {
+    return seconds < 60 ? `${seconds}s` : storyClock(seconds);
+}
+
+// A beat's shots: a section it holds the whole of is one row, the rest a row a shot
+function outlineStoryRowsHTML(row) {
+    const out = [];
+    row.shots.forEach((shot, index) => {
+        const same = row.shots.filter(item => item.sectionId === shot.sectionId);
+        if (same.length === shot.sectionShots) {
+            if (row.shots.findIndex(item => item.sectionId === shot.sectionId) !== index) return;
+            const seconds = same.reduce((sum, item) => sum + item.seconds, 0);
+            out.push(`<li><button type="button" class="os-shot" data-scene-id="${shot.sectionId}" data-cards="${same.map(item => item.id).join(',')}">`
+                + `<span class="os-section">${storyEscape(shot.section)}</span><span class="os-when">${storyShort(seconds)}</span></button></li>`);
+            return;
+        }
+        out.push(`<li><button type="button" class="os-shot" data-card-id="${shot.id}" data-cards="${shot.id}">`
+            + `<span class="os-section">${storyEscape(shot.section)}</span>${shot.title ? ` <span class="os-title">${storyEscape(shot.title)}</span>` : ''}<span class="os-when">${storyShort(shot.seconds)}</span></button></li>`);
+    });
+    return out.length ? `<ul class="os-shots">${out.join('')}</ul>` : '';
+}
+
+function outlineStoryHTML(text, shape, shots, { write = true, sections = [] } = {}) {
+    const structure = storyStructure(text, shape, shots);
+    const colour = row => (row.number ? `os-c${((row.number - 1) % 8) + 1}` : 'os-c0');
+    const head = `<p class="os-shape"><span>${storyEscape(shape.name)}</span><button type="button" class="os-change" data-os="change">Change</button></p>`;
+    const bar = structure.total
+        ? `<div class="os-bar" aria-hidden="true">${structure.parts.map(part => `<span class="os-part ${colour(part.row)}" data-grow="${part.seconds}"></span>`).join('')}</div>`
+            + `<p class="os-bar-names" aria-hidden="true">${[...new Set(structure.parts.map(part => part.row.name).filter(Boolean))].map(name => `<span>${storyEscape(name)}</span>`).join('')}</p>`
+        : '';
+    let offered = false;
+    const rowHTML = (row) => {
+        const number = `<span class="os-n" aria-hidden="true">${row.number || ''}</span>`;
+        if (!row.has) {
+            const card = storyCard(row.name);
+            const fits = sectionForBeat(shape, row.name, sections.length);
+            const first = !offered;
+            offered = true;
+            const missing = card?.missing || '';
+            const where = first && fits >= 0 ? ` It would fit in “${storyEscape(sections[fits].title || 'Untitled')}”.` : '';
+            const note = first && where ? `${storyEscape(missing.split('. ')[0].replace(/\.$/, ''))}.${where}` : storyEscape(missing);
+            const add = first && write
+                ? `<button type="button" class="os-add" data-os="add" data-beat="${storyEscape(row.name)}" data-section="${fits}">${fits >= 0 ? `Add to ${storyEscape(sections[fits].title || 'Untitled')}` : 'Add this beat'}</button>` : '';
+            return `<li class="os-beat os-missing">${number}<div class="os-head"><span class="os-name">${storyEscape(row.name)}</span><span class="os-when">missing</span></div>`
+                + (note ? `<p class="os-note">${note}</p>` : '') + add + '</li>';
+        }
+        const when = row.seconds ? `${storyClock(row.start)} · ${storyShort(row.seconds)}` : 'no shots yet';
+        return `<li class="os-beat ${colour(row)}">${number}<div class="os-head"><span class="os-name">${storyEscape(row.name)}</span><span class="os-when">${when}</span></div>`
+            + outlineStoryRowsHTML(row) + '</li>';
+    };
+    const lead = structure.lead.shots.length
+        ? `<li class="os-beat os-c0 os-lead"><span class="os-n" aria-hidden="true"></span><div class="os-head"><span class="os-name">Before the first beat</span><span class="os-when">${storyShort(structure.lead.seconds)}</span></div>${outlineStoryRowsHTML(structure.lead)}</li>` : '';
+    const named = structure.rows.filter(row => row.number);
+    const others = structure.rows.filter(row => !row.number);
+    const pace = pacingNote(structure, shape);
+    return head + bar
+        + (shots.length ? '' : '<p class="os-note">Write a shot or two and the story shows here.</p>')
+        + `<ol class="os-beats">${lead}${named.map(rowHTML).join('')}</ol>`
+        + (others.length ? `<p class="os-label">Other beats in the script</p><ul class="os-beats">${others.map(rowHTML).join('')}</ul>` : '')
+        + (pace ? `<div class="os-pace"><strong>How it is paced</strong>${storyEscape(pace)}</div>` : '');
+}
+
+function markOutlineStoryCurrent() {
+    const view = document.getElementById('outline-story');
+    if (!view) return;
+    const id = typeof playheadCue !== 'undefined' && playheadCue ? String(playheadCue.card_id) : null;
+    view.querySelectorAll('.os-shot').forEach((row) => {
+        const current = id !== null && (row.dataset.cards.split(',').includes(id) || row.dataset.sceneId === id);
+        row.classList.toggle('is-current', current);
+        if (current) row.setAttribute('aria-current', 'true');
+        else row.removeAttribute('aria-current');
+    });
+}
+
+function onOutlineStoryClick(event) {
+    const row = event.target.closest('.os-shot');
+    const action = event.target.closest('[data-os]');
+    if (row && row.dataset.cardId && typeof showFilmstripShot === 'function') {
+        showFilmstripShot(Number(row.dataset.cardId));
+    } else if (row && typeof showFilmstripScene === 'function') {
+        showFilmstripScene(Number(row.dataset.sceneId));
+    } else if (action && action.dataset.os === 'change') {
+        openStoryGallery();
+    } else if (action && action.dataset.os === 'add') {
+        const { beat, section } = action.dataset;
+        storyRewrite(text => addBeat(text, Number(section), beat)).then(() => renderOutlineStory());
+    }
+}
+
+// Draws the Story tab of the outline. script_outline.js calls it with every redraw.
+function renderOutlineStory() {
+    const view = document.getElementById('outline-story');
+    if (!view || view.hidden) return;
+    if (!view.dataset.ready) {
+        view.dataset.ready = 'true';
+        view.addEventListener('click', onOutlineStoryClick);
+    }
+    const text = storyScriptText();
+    const focused = view.contains(document.activeElement) ? document.activeElement : null;
+    const key = focused ? ['cards', 'os'].map(name => [name, focused.dataset[name]]).find(pair => pair[1]) : null;
+    view.innerHTML = outlineStoryHTML(text, chosenStoryShape(), outlineStoryShots(), { write: storyCanWrite(), sections: scriptSections(text) });
+    view.querySelectorAll('.os-part').forEach((part) => { part.style.flexGrow = part.dataset.grow; });
+    const again = key && [...view.querySelectorAll('button')].find(el => el.dataset[key[0]] === key[1]);
+    if (again) again.focus();
+    markOutlineStoryCurrent();
 }
 
 let storyCaretTimer = null;

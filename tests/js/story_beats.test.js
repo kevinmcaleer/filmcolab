@@ -7,7 +7,7 @@ const path = require('node:path');
 
 const {
     STORY_CARDS, STORY_SHAPES, STORY_GROUPS, STORY_KINDS, STORY_PANEL_SHAPES, storyArt, storyShapesHTML, storyGalleryHTML, setGalleryKind,
-    panelShapes, shapesOfKind, storyCard, storyShape, defaultStoryShape, readBeatLine, scriptSections,
+    panelShapes, shapesOfKind, beatOfShots, storyStructure, pacingNote, storySeconds, outlineStoryHTML, storyCard, storyShape, defaultStoryShape, readBeatLine, scriptSections,
     scriptBeats, sectionAtOffset, addBeat, addBeatAt, settleLooseBeats, removeBeat, shapeProgress, suggestBeat, sectionForBeat, layOutShape,
 } = require('../../app/static/js/story_beats.js');
 const { outlineBeats } = require('../../app/static/js/script_outline.js');
@@ -280,4 +280,108 @@ test('the gallery shows every shape of the kind asked for and marks the one in u
     assert.deepEqual((some.match(/data-shape="[a-z-]+"/g) || []), ['data-shape="how-it-works"', 'data-shape="question"', 'data-shape="myth"']);
     assert.ok(!some.includes('In use'));
     setGalleryKind('All');
+});
+
+// ---- The outline's Story tab ----
+
+const ARM = [
+    '### Cold open', '// Beat: Hook', '! TALKING HEAD', '## The promise', '@KEV', 'A biscuit arm.', '',
+    '// Beat: Stakes', '! B-ROLL', '## Why bother', '@KEV', 'Kits cost a lot.', '',
+    '### What you need', '! TOP-DOWN', '@KEV', 'A Pico.', '',
+    '### First test', '! SCREEN', '@KEV', 'Run it.', '',
+    '### The finished arm', '// Beat: Payoff', '! TALKING HEAD', '## Biscuit time', '@KEV', 'It works.',
+].join('\n');
+
+// The page reads shots from its cards; here each `!` line is one
+function shotsOf(text, seconds = []) {
+    const shots = [];
+    let section = '';
+    let sectionId = 0;
+    text.split('\n').forEach((line, index) => {
+        if (line.startsWith('###')) { section = line.slice(4); sectionId++; }
+        if (line.startsWith('!')) shots.push({ id: shots.length + 1, line: index, seconds: seconds[shots.length] ?? 10, section, sectionId, title: '' });
+    });
+    shots.forEach((shot) => { shot.sectionShots = shots.filter(other => other.sectionId === shot.sectionId).length; });
+    return shots;
+}
+
+test('a beat runs from its line to the next beat, across sections', () => {
+    const shots = shotsOf(ARM);
+    assert.deepEqual(beatOfShots(ARM, scriptBeats(ARM), shots), [0, 1, 1, 1, 2]);
+    // Shots before the first beat belong to none
+    const late = '### One\n! A\nHello\n\n### Two\n// Beat: Hook\n! B\nThere';
+    assert.deepEqual(beatOfShots(late, scriptBeats(late), shotsOf(late)), [-1, 0]);
+});
+
+test('a beat written inside a shot starts with that shot', () => {
+    // Above the cue line, where Add this beat puts it: words follow before the next shot
+    const inside = '### One\n! A\n## Title\n// Beat: Hook\n@KEV\nHello\n\n! B\nMore';
+    assert.deepEqual(beatOfShots(inside, scriptBeats(inside), shotsOf(inside)), [0, 0]);
+    // After the last words of a shot it is about the next one
+    const between = '### One\n! A\n@KEV\nHello\n\n// Beat: Stakes\n// a note\n! B\nMore';
+    assert.deepEqual(beatOfShots(between, scriptBeats(between), shotsOf(between)), [-1, 0]);
+    // At the very end there is no next shot, so it is the last one's
+    const end = '### One\n! A\nHello\n// Beat: Payoff';
+    assert.deepEqual(beatOfShots(end, scriptBeats(end), shotsOf(end)), [0]);
+    // Under a new heading it is not the shot above's, even with nothing after it
+    const empty = '### One\n! A\nHello\n\n### Two\n// Beat: Payoff\nSome words';
+    assert.deepEqual(beatOfShots(empty, scriptBeats(empty), shotsOf(empty)), [-1]);
+});
+
+test('the structure gives each beat of the shape its start, length and shots', () => {
+    const structure = storyStructure(ARM, problem, shotsOf(ARM, [12, 11, 8, 15, 8]));
+    assert.equal(structure.total, 54);
+    assert.deepEqual(structure.rows.map(row => [row.name, row.has, row.start, row.seconds, row.shots.length]), [
+        ['Hook', true, 0, 12, 1], ['Stakes', true, 12, 34, 3], ['Setback', false, null, 0, 0],
+        ['Turning point', false, null, 0, 0], ['Payoff', true, 46, 8, 1],
+    ]);
+    assert.deepEqual(structure.parts.map(part => [part.row.name, part.seconds]), [['Hook', 12], ['Stakes', 34], ['Payoff', 8]]);
+    assert.equal(structure.lead.shots.length, 0);
+    // A beat the shape does not have is kept, after the shape's own
+    const other = storyStructure(ARM.replace('// Beat: Stakes', '// Beat: Detour'), problem, shotsOf(ARM));
+    assert.deepEqual(other.rows.map(row => [row.name, row.number]).slice(-1), [['Detour', 0]]);
+    assert.equal(other.rows[1].has, false);
+});
+
+test('the pacing note says where the time goes, in plain words', () => {
+    const structure = storyStructure(ARM, problem, shotsOf(ARM, [12, 11, 8, 15, 8]));
+    assert.equal(pacingNote(structure, problem),
+        'Stakes runs for 34 seconds, nearly two thirds of the video, and there is no setback after it yet. Payoff gets 8 seconds.');
+    assert.equal(pacingNote(storyStructure(ARM, problem, shotsOf(ARM, [20, 5, 5, 5, 20])), problem), 'No beat takes more than half of the video. Payoff gets 20 seconds.');
+    // One beat alone is not a pace
+    assert.equal(pacingNote(storyStructure('### One\n// Beat: Hook\n! A\nHi', problem, shotsOf('### One\n// Beat: Hook\n! A\nHi')), problem), '');
+    assert.equal(storySeconds(1), '1 second');
+    assert.equal(storySeconds(80), '1 minute 20 seconds');
+    assert.equal(storySeconds(120), '2 minutes');
+});
+
+test('the Story tab draws the bar, the beats, what is missing and the pace', () => {
+    const html = outlineStoryHTML(ARM, problem, shotsOf(ARM, [12, 11, 8, 15, 8]), { sections: scriptSections(ARM) });
+    assert.equal((html.match(/class="os-part /g) || []).length, 3);
+    assert.match(html, /class="os-part os-c2" data-grow="34"/);
+    assert.match(html, /<span class="os-name">Hook<\/span><span class="os-when">0:00 · 12s<\/span>/);
+    // Half of Cold open is a shot row; the whole of What you need is a section row
+    assert.match(html, /data-card-id="2" data-cards="2"><span class="os-section">Cold open<\/span>/);
+    assert.match(html, /data-scene-id="2" data-cards="3"><span class="os-section">What you need<\/span><span class="os-when">8s/);
+    assert.equal((html.match(/os-missing/g) || []).length, 2);
+    // Only the first missing beat offers to add itself
+    assert.equal((html.match(/data-os="add"/g) || []).length, 1);
+    assert.match(html, /Nothing goes wrong yet\. It would fit in “First test”\./);
+    assert.match(html, /data-os="add" data-beat="Setback" data-section="2">Add to First test</);
+    assert.match(html, /How it is paced<\/strong>Stakes runs for 34 seconds/);
+    assert.ok(!outlineStoryHTML(ARM, problem, shotsOf(ARM), { write: false, sections: scriptSections(ARM) }).includes('data-os="add"'));
+    // Nothing written yet: every beat is missing and there is no bar
+    const blank = outlineStoryHTML('', problem, [], { sections: [] });
+    assert.ok(!blank.includes('os-bar'));
+    assert.equal((blank.match(/os-missing/g) || []).length, 5);
+    assert.match(blank, /Write a shot or two/);
+});
+
+test('the outline has Sections and Story tabs, and the story view is not on the page until asked for', () => {
+    const html = fs.readFileSync(path.join(__dirname, '../../app/templates/storyboard_detail.html'), 'utf8');
+    assert.match(html, /data-outline-tab="sections" aria-pressed="true">Sections</);
+    assert.match(html, /data-outline-tab="story" aria-pressed="false">Story</);
+    assert.match(html, /id="outline-story" class="outline-story" hidden/);
+    const outline = fs.readFileSync(path.join(__dirname, '../../app/static/js/script_outline.js'), 'utf8');
+    assert.ok(!outline.includes('function renderOutlineStory'), 'drawn by the lazy file');
 });

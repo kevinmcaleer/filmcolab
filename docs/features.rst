@@ -352,6 +352,16 @@ telling a better story. Nothing in it uses AI.
   acts (the start for film); There and back; The big reveal; and What I got
   wrong. Each beat of each shape has its own card. A banner's colours are
   classes mixed from the design tokens in ``story_beats.css``.
+* The Outline has a **Story** tab beside **Sections**. It shows the same
+  script through the chosen shape: a bar of how much of the video each beat
+  takes, then the shape's beats in order, each with when it starts, how long
+  it runs and the sections and shots in it. A beat runs from its line to the
+  next beat's line; one written inside a shot starts with that shot, and one
+  under a heading or between shots starts with the next. A missing beat is
+  dashed, with its card's note, and the first one offers to add itself where
+  it would fit. **How it is paced** says in a sentence or two where the time
+  goes. **Change** opens the gallery. A row takes you to its place in the
+  script. The tab is remembered in the browser.
 * Beats show on their section's row in the Outline, with the suggested one in
   a dashed outline while the panel is open.
 

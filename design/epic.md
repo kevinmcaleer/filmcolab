@@ -4056,6 +4056,14 @@ Kev's ask: clips dropped into a Final Cut event need identifying against the sto
 - Scripts may hold no literal colours, so a banner's colours are classes (`sa-f-…`, `sa-s-…`) that `story_beats.css` mixes from the scene tokens. The art is the same in both themes, dimmed a little in the dark one.
 - The panel lists the shape in use first and then the usual four (`panelShapes`), so a shape picked in the gallery is always in view.
 
+### The outline's Story tab (Kev's ask, 16 December 2026)
+
+- Kev: "another tab on the Outline view that shows the structure but through the lens of the storybeat shapes". Mockup agreed the same morning.
+- `Sections | Story` in the outline's head. The Story tab is drawn by the lazy `story_beats.js` (`renderOutlineStory`); the page itself carries only the two tab buttons and the switch (`setOutlineTab`, key `filmcolab.outline.tab`).
+- `beatOfShots` gives each shot its beat: a beat runs from its line to the next beat's line. Written inside a shot (words follow before the next shot) it starts with that shot; under a heading or between shots, with the next one. `storyStructure` turns that into rows (the shape's order), parts (the bar, in script order) and the lead before the first beat.
+- `pacingNote` is one or two plain sentences: the beat that takes half or more of the video, whether the beat after it is missing, and what the last beat gets. It says nothing with fewer than two beats.
+- A beat that holds the whole of a section shows the section as one row; otherwise a row a shot.
+
 ## Footage tab: saying what to do next (epic #618)
 
 - From Kev's first try (16 Dec 2026): 28 clips, 3.5 hours, against a 53 second script that was mostly `//` notes. Everything was Unsorted and the tab did not say why.
