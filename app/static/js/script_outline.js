@@ -469,6 +469,7 @@ function setStoryPanelOpen(open, { remember = true } = {}) {
     if (!panel) return Promise.resolve();
     // One panel at a time on this side of the script
     if (open && coachPanelOpen()) setCoachPanelOpen(false);
+    if (open && commentsPanelOpen()) setCommentsPanelOpen(false);
     panel.hidden = !open;
     if (open) raiseStorySheet();
     scriptEditorContent()?.classList.toggle('story-open', open);
@@ -545,6 +546,7 @@ function setCoachPanelOpen(open) {
     const toggle = document.getElementById('coach-toggle');
     if (!panel) return Promise.resolve();
     if (open && storyPanelOpen()) setStoryPanelOpen(false);
+    if (open && commentsPanelOpen()) setCommentsPanelOpen(false);
     panel.hidden = !open;
     if (open) raiseStorySheet();
     scriptEditorContent()?.classList.toggle('story-open', open);
@@ -568,6 +570,119 @@ function initCoachToggle() {
         setCoachPanelOpen(false);
         toggle.focus();
     });
+}
+
+// ---- Comments beside the script (comments_column.js) ----
+// On a wide screen the comments sit in a column on this side of the script,
+// each thread level with its line, in place of the Comments tab in the sheet.
+// While the column is closed, lines with comments carry a small count. The
+// code is fetched when the column first opens or the first count is drawn.
+
+const COMMENTS_COLUMN_MEDIA = '(min-width: 1100px)';
+const COMMENTS_COLUMN_KEY = 'filmcolab.comments.column';
+let commentsColumnLoading = null;
+
+// Is there room for the column, and a script on show to put it beside?
+function commentsUseColumn() {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    if (!window.matchMedia(COMMENTS_COLUMN_MEDIA).matches) return false;
+    const panel = document.getElementById('comments-panel');
+    const content = scriptEditorContent();
+    return !!panel && !!content && content.offsetHeight > 0;
+}
+
+function commentsPanelOpen() {
+    const panel = typeof document !== 'undefined' ? document.getElementById('comments-panel') : null;
+    return !!panel && !panel.hidden;
+}
+
+function loadCommentsColumn() {
+    if (typeof mountCommentsColumn === 'function') return Promise.resolve();
+    if (!commentsColumnLoading) {
+        const files = ['comments_column.css', 'comments_column.js'];
+        if (!document.querySelector('link[href*="/css/story_beats.css"]')) files.unshift('story_beats.css');
+        commentsColumnLoading = fetchPanelFiles(files).catch((error) => {
+            commentsColumnLoading = null;
+            throw error;
+        });
+    }
+    return commentsColumnLoading;
+}
+
+function rememberCommentsColumn(open) {
+    try {
+        localStorage.setItem(COMMENTS_COLUMN_KEY, open ? 'open' : 'closed');
+    } catch (error) {
+        // Private browsing: the column still opens, it is just not remembered
+    }
+}
+
+function setCommentsPanelOpen(open, { remember = true } = {}) {
+    const panel = document.getElementById('comments-panel');
+    const toggle = document.getElementById('comments-toggle');
+    if (!panel) return Promise.resolve();
+    if (open && !commentsUseColumn()) return Promise.resolve();
+    if (open === commentsPanelOpen()) return commentsColumnLoading || Promise.resolve();
+    if (open && storyPanelOpen()) setStoryPanelOpen(false);
+    if (open && coachPanelOpen()) setCoachPanelOpen(false);
+    panel.hidden = !open;
+    scriptEditorContent()?.classList.toggle('story-open', open);
+    toggle?.setAttribute('aria-pressed', String(open));
+    if (remember) rememberCommentsColumn(open);
+    if (!open) {
+        if (typeof unmountCommentsColumn === 'function') unmountCommentsColumn();
+        return Promise.resolve();
+    }
+    return loadCommentsColumn().then(() => {
+        if (commentsPanelOpen()) mountCommentsColumn();
+    }).catch((error) => {
+        console.error(error);
+        panel.hidden = true;
+        scriptEditorContent()?.classList.remove('story-open');
+        toggle?.setAttribute('aria-pressed', 'false');
+        if (typeof showToast === 'function') showToast("Couldn't load the comments column. Check your connection and try again.", 'error');
+    });
+}
+
+// The window grew or shrank past the width the column needs: the comments
+// move between the column and the sheet's tab with it
+function onCommentsColumnMedia() {
+    const sheetShowsComments = typeof sidebarState !== 'undefined' && sidebarState.open && sidebarState.tab === 'comments';
+    if (commentsUseColumn()) {
+        if (sheetShowsComments) {
+            if (typeof closeSidebar === 'function') closeSidebar();
+            setCommentsPanelOpen(true);
+        }
+    } else if (commentsPanelOpen()) {
+        setCommentsPanelOpen(false, { remember: false });
+        if (typeof openSidebarTab === 'function') openSidebarTab('comments');
+    }
+    if (typeof updateSheetTabs === 'function') updateSheetTabs();
+    if (typeof commentsChanged === 'function') commentsChanged();
+}
+
+function initCommentsToggle() {
+    const toggle = document.getElementById('comments-toggle');
+    if (!toggle || toggle.dataset.ready) return;
+    toggle.dataset.ready = 'true';
+    toggle.addEventListener('click', () => setCommentsPanelOpen(!commentsPanelOpen()));
+    document.getElementById('comments-close')?.addEventListener('click', () => {
+        setCommentsPanelOpen(false);
+        toggle.focus();
+    });
+    window.matchMedia?.(COMMENTS_COLUMN_MEDIA).addEventListener?.('change', onCommentsColumnMedia);
+    let wanted = false;
+    try {
+        wanted = localStorage.getItem(COMMENTS_COLUMN_KEY) === 'open';
+    } catch (error) {
+        wanted = false;
+    }
+    const sheetShowsComments = typeof sidebarState !== 'undefined' && sidebarState.open && sidebarState.tab === 'comments';
+    if (commentsUseColumn() && sheetShowsComments) {
+        if (typeof closeSidebar === 'function') closeSidebar();
+        wanted = true;
+    }
+    if (wanted) setCommentsPanelOpen(true, { remember: false });
 }
 
 // ---- The script's right-click menu (script_menu.js), fetched on the first right-click ----
@@ -620,6 +735,7 @@ function initScriptOutline() {
     initStorySheetHeads();
     initStoryToggle();
     initCoachToggle();
+    initCommentsToggle();
     initScriptMenu();
     const { outline, tree, toggle } = outlineElements();
     if (!outline || !tree) return;

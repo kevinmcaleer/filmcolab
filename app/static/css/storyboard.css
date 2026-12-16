@@ -2340,6 +2340,75 @@
     text-decoration: none;
 }
 
+/* The AI coach's reply in a thread (issue #636): its answer, a rewrite to
+   try, and whose AI account it ran on */
+.comment-coach .comment-author {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+    color: var(--fc-color-accent);
+}
+
+.comment-try {
+    margin: var(--fc-space-3) 0;
+    padding: var(--fc-space-3) var(--fc-space-4);
+    border-radius: var(--fc-radius-sm);
+    background: var(--fc-color-hover);
+    font-size: var(--fc-type-small-size);
+    white-space: pre-wrap;
+}
+
+.comment-try b {
+    display: block;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+    font-weight: var(--fc-type-micro-strong-weight);
+}
+
+.comment-coach-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--fc-space-2);
+    margin-bottom: var(--fc-space-2);
+}
+
+.comment-coach-by,
+.comment-coach-busy {
+    margin: 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+}
+
+.comment-coach-busy {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-3);
+    margin-top: var(--fc-space-4);
+    font-size: var(--fc-type-small-size);
+}
+
+.comment-ask-coach,
+.comments-ask-all {
+    white-space: nowrap;
+    font-size: var(--fc-type-small-size);
+}
+
+/* The column's own controls: its toggle shows where there is room for the
+   column, its close button only inside it (comments_column.css) */
+.comments-close,
+.comments-toggle {
+    display: none;
+}
+
+@media (min-width: 1100px) {
+    .comments-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--fc-space-2);
+    }
+}
+
 /* What a new comment will be pinned to, above the comment box */
 .comment-pin-head {
     display: flex;

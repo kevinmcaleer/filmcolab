@@ -253,3 +253,104 @@ class TestApi:
         token = client.post("/api/auth/tokens", json={"name": "Agent"}, headers=auth_headers).json()["token"]
         answer = client.post(self.url(project, "/review"), headers={"Authorization": f"Bearer {token}"})
         assert answer.status_code == 403 and model.calls == []
+
+
+QUESTION = "This rover has no camera, yet it drew my whole room."
+REPLY = {"answer": "Lead with the map. A viewer wants the result before the reason.",
+         "suggestion": "My whole room, drawn by a rover with no camera."}
+
+
+class TestCommentAnswers:
+    """The coach answers a comment thread (ask-coach): its reply joins the thread, on the asker's key."""
+
+    def url(self, project, thread_id=None, tail=""):
+        base = f"/api/storyboards/{project.id}/comments"
+        return base if thread_id is None else f"{base}/{thread_id}{tail}"
+
+    def thread(self, client, project, headers, quote=QUESTION, content="Is this the hook, or should it go first?"):
+        at = SCRIPT.index(quote) if quote else 0
+        body = {"content": content, "anchor_from": at, "anchor_to": at + len(quote), "quote": quote}
+        return client.post(self.url(project), json=body, headers=headers).json()
+
+    def test_the_answer_is_a_reply_with_a_rewrite(self, client, db, auth_headers, project, connected, model):
+        model.answer = REPLY
+        thread = self.thread(client, project, auth_headers)
+        answer = client.post(self.url(project, thread["id"], "/ask-coach"), headers=auth_headers)
+        assert answer.status_code == 200
+        reply = answer.json()["replies"][0]
+        assert (reply["content"], reply["suggestion"], reply["ai_model"]) == (
+            REPLY["answer"], REPLY["suggestion"], "Claude Sonnet 5.5")
+        assert reply["username"] == "testuser" and answer.json()["ai_model"] is None
+        sent = model.calls[0]
+        assert sent.schema is coach.ANSWER_SCHEMA and SCRIPT in sent.prompt and SECRET not in sent.prompt
+        assert f"<pinned>\n{QUESTION}\n</pinned>" in sent.prompt
+        assert "testuser: Is this the hook, or should it go first?" in sent.prompt
+        usage = db.query(AiUsage).one()
+        assert (usage.task, usage.storyboard_id) == (coach.ANSWER_TASK, project.id)
+
+    def test_a_follow_up_carries_the_thread_so_far(self, client, auth_headers, project, connected, model):
+        model.answer = REPLY
+        thread = self.thread(client, project, auth_headers)
+        client.post(self.url(project, thread["id"], "/ask-coach"), headers=auth_headers)
+        client.post(self.url(project), json={"content": "Shorter?", "parent_id": thread["id"]}, headers=auth_headers)
+        again = client.post(self.url(project, thread["id"], "/ask-coach"), headers=auth_headers).json()
+        assert [bool(reply["ai_model"]) for reply in again["replies"]] == [True, False, True]
+        prompt = model.calls[1].prompt
+        assert f"You, earlier: {REPLY['answer']} (You offered this rewrite: {REPLY['suggestion']})" in prompt
+        assert prompt.rstrip().endswith("testuser: Shorter?\n</thread>")
+
+    def test_no_rewrite_without_pinned_words_still_in_the_script(self, client, db, auth_headers, project, connected,
+                                                                  model):
+        model.answer = REPLY
+        whole = self.thread(client, project, auth_headers, quote="", content="Is ten minutes too long?")
+        reply = client.post(self.url(project, whole["id"], "/ask-coach"), headers=auth_headers).json()["replies"][0]
+        assert reply["suggestion"] is None and "on the whole project" in model.calls[0].prompt
+        pinned = self.thread(client, project, auth_headers)
+        project.script_markdown = SCRIPT.replace(QUESTION, "A new line.")
+        db.commit()
+        reply = client.post(self.url(project, pinned["id"], "/ask-coach"), headers=auth_headers).json()["replies"][0]
+        assert reply["suggestion"] is None
+        model.answer = {"answer": "Keep it.", "suggestion": "  "}
+        other = self.thread(client, project, auth_headers, quote="Hi everyone, welcome back to the channel.")
+        reply = client.post(self.url(project, other["id"], "/ask-coach"), headers=auth_headers).json()["replies"][0]
+        assert (reply["content"], reply["suggestion"]) == ("Keep it.", None)
+
+    def test_its_reply_cannot_be_edited_but_the_asker_can_delete_it(self, client, auth_headers, project, connected,
+                                                                    model):
+        model.answer = REPLY
+        thread = self.thread(client, project, auth_headers)
+        reply = client.post(self.url(project, thread["id"], "/ask-coach"), headers=auth_headers).json()["replies"][0]
+        edit = client.put(self.url(project, reply["id"]), json={"content": "I said so"}, headers=auth_headers)
+        assert edit.status_code == 403 and "can't be edited" in edit.json()["detail"]
+        assert client.delete(self.url(project, reply["id"]), headers=auth_headers).status_code == 204
+
+    def test_who_may_ask_and_when(self, client, db, auth_headers, premium_auth_headers, premium_user, project,
+                                  connected, model):
+        model.answer = REPLY
+        thread = self.thread(client, project, auth_headers)
+        ask = self.url(project, thread["id"], "/ask-coach")
+        db.add(StoryboardCollaborator(storyboard_id=project.id, user_id=premium_user.id,
+                                      role=CollaborationRole.VIEWER))
+        db.commit()
+        assert client.post(ask, headers=premium_auth_headers).status_code == 403
+        token = client.post("/api/auth/tokens", json={"name": "Agent"}, headers=auth_headers).json()["token"]
+        assert client.post(ask, headers={"Authorization": f"Bearer {token}"}).status_code == 403
+        reply = client.post(ask, headers=auth_headers).json()["replies"][0]
+        assert client.post(self.url(project, reply["id"], "/ask-coach"), headers=auth_headers).status_code == 404
+        client.post(self.url(project, thread["id"], "/resolve"), headers=auth_headers)
+        closed = client.post(ask, headers=auth_headers)
+        assert closed.status_code == 400 and "Reopen" in closed.json()["detail"]
+        assert len(model.calls) == 1
+
+    def test_what_goes_wrong_is_said_plainly_and_adds_no_reply(self, client, db, auth_headers, project, model,
+                                                                ai_master_key, test_user):
+        thread = self.thread(client, project, auth_headers)
+        ask = self.url(project, thread["id"], "/ask-coach")
+        none = client.post(ask, headers=auth_headers)
+        assert none.status_code == 409 and "Connect an AI" in none.json()["detail"]
+        ai_keys.store_key(db, test_user, "anthropic", SECRET)
+        model.error = ProviderError("anthropic", "busy")
+        assert client.post(ask, headers=auth_headers).status_code == 502
+        model.error, model.answer = None, {"answer": " ", "suggestion": "x"}
+        assert client.post(ask, headers=auth_headers).status_code == 502
+        assert client.get(self.url(project, thread["id"]), headers=auth_headers).json()["replies"] == []
