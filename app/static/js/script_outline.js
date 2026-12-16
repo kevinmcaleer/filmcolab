@@ -555,7 +555,7 @@ function setCoachPanelOpen(open) {
         panel.hidden = true;
         scriptEditorContent()?.classList.remove('story-open');
         toggle?.setAttribute('aria-pressed', 'false');
-        if (typeof showToast === 'function') showToast("Couldn't load Stanley. Check your connection and try again.", 'error');
+        if (typeof showToast === 'function') showToast("Couldn't load the AI coach. Check your connection and try again.", 'error');
     });
 }
 
@@ -568,6 +568,37 @@ function initCoachToggle() {
         setCoachPanelOpen(false);
         toggle.focus();
     });
+}
+
+// ---- The script's right-click menu (script_menu.js), fetched on the first right-click ----
+
+let scriptMenuLoading = null;
+
+function onScriptContextMenu(event) {
+    // Shift, or a finger, keeps the browser's own menu
+    if (event.shiftKey || event.pointerType === 'touch' || event.pointerType === 'pen') return;
+    if (typeof openScriptMenu === 'function') {
+        openScriptMenu(event);
+        return;
+    }
+    event.preventDefault();
+    if (!scriptMenuLoading) {
+        scriptMenuLoading = fetchPanelFiles(['script_menu.css', 'script_menu.js']).catch((error) => {
+            scriptMenuLoading = null;
+            throw error;
+        });
+    }
+    scriptMenuLoading.then(() => openScriptMenu(event)).catch((error) => {
+        console.error(error);
+        if (typeof showToast === 'function') showToast("Couldn't open the menu. Check your connection and try again.", 'error');
+    });
+}
+
+function initScriptMenu() {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || editor.dataset.menu) return;
+    editor.dataset.menu = 'ready';
+    editor.addEventListener('contextmenu', onScriptContextMenu);
 }
 
 async function moveOutlineSection(group, toGroup) {
@@ -589,6 +620,7 @@ function initScriptOutline() {
     initStorySheetHeads();
     initStoryToggle();
     initCoachToggle();
+    initScriptMenu();
     const { outline, tree, toggle } = outlineElements();
     if (!outline || !tree) return;
     toggle?.addEventListener('click', toggleScriptOutline);
