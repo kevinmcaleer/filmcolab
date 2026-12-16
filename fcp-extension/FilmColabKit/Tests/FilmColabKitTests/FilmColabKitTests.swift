@@ -1082,3 +1082,64 @@ final class AngleTests: XCTestCase {
     }
 }
 
+final class SuggestTests: XCTestCase {
+    private let outline = StoryboardOutline(scenes: [
+        StoryboardScene(id: 1, title: "Problems", shots: [
+            Shot(id: 11, title: "Talking head", markdownContent: "// Loop timing: the control loop ran slow\nThe duck kept falling over."),
+        ]),
+        StoryboardScene(id: 2, title: "Getting the wiring right", shots: [
+            Shot(id: 21, title: "Desk", cameraDirection: "Overhead", markdownContent: "// A loose knee cable: two servos were timing out\n! reseating the cable"),
+        ]),
+        StoryboardScene(id: 3, title: "Outro", shots: [Shot(id: 31, title: "Screen recording")]),
+    ])
+
+    private func record(_ name: String, _ text: String) -> Transcript {
+        let words = text.split(separator: " ").enumerated().map { index, word in
+            TranscriptWord(text: String(word), start: Double(index), end: Double(index) + 0.8)
+        }
+        return Transcript(clipName: name, path: "/Clips/\(name).mov", duration: 60, words: words, silences: [])
+    }
+
+    func testAClipIsSuggestedForTheSceneItTalksAbout() {
+        let records = [
+            record("A", "so the cable on the left knee was loose and both servos dropped out, the cable again"),
+            record("B", "hello and welcome to the workshop"),
+            record("C", ""),
+            record("D", "the timing of the knee"),
+        ]
+        let found = suggestScenes(for: records, outline: outline)
+        XCTAssertEqual(found["/Clips/A.mov"]?.sceneID, 2)
+        XCTAssertEqual(found["/Clips/A.mov"]?.words.first, "cable", "the word said most comes first")
+        XCTAssertEqual(Set(found["/Clips/A.mov"]?.words ?? []), ["cable", "knee", "loose", "servos"])
+        XCTAssertNil(found["/Clips/B.mov"], "nothing of any scene")
+        XCTAssertNil(found["/Clips/C.mov"])
+        XCTAssertNil(found["/Clips/D.mov"], "one word of a scene, and one shared by two, is not enough")
+    }
+
+    func testTheScriptsSpokenWordsAreCounted() {
+        XCTAssertEqual(spokenWordCount(of: outline), 5, "notes and directions are not said")
+    }
+
+    func testAdviceSaysWhyNothingWasFiled() {
+        let talk = Array(repeating: "we tried lots of different things today", count: 20).joined(separator: " ")
+        let chatty = [record("A", talk), record("B", talk)]
+        let unsorted = sortFootage(FootageMatcher().match(chatty, to: outline), outline: outline)
+        XCTAssertEqual(footageAdvice(sort: unsorted, records: chatty, outline: outline),
+                       .thinScript(scriptWords: 5, heardWords: 280))
+
+        let silent = [record("A", ""), record("B", "")]
+        let quiet = sortFootage(FootageMatcher().match(silent, to: outline), outline: outline)
+        XCTAssertEqual(footageAdvice(sort: quiet, records: silent, outline: outline), .noSpeech)
+
+        let short = [record("A", "something else entirely was said here")]
+        let other = sortFootage(FootageMatcher().match(short, to: outline), outline: outline)
+        XCTAssertEqual(footageAdvice(sort: other, records: short, outline: outline),
+                       .noMatch(scriptWords: 5, heardWords: 6))
+
+        let said = [record("A", "the duck kept falling over")]
+        let filed = sortFootage(FootageMatcher().match(said, to: outline), outline: outline)
+        XCTAssertEqual(footageAdvice(sort: filed, records: said, outline: outline), FootageAdvice.none)
+        XCTAssertEqual(footageAdvice(sort: sortFootage([], outline: outline), records: [], outline: outline), FootageAdvice.none)
+    }
+}
+

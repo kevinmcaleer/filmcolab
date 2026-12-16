@@ -4043,3 +4043,10 @@ Kev's ask: clips dropped into a Final Cut event need identifying against the sto
 - Footage rows in a group show a badge with the role and the number of angles.
 - Still to do: tighten the offset against the sound (records keep no sound levels yet), angle names in settings.
 
+## Footage tab: saying what to do next (epic #618)
+
+- From Kev's first try (16 Dec 2026): 28 clips, 3.5 hours, against a 53 second script that was mostly `//` notes. Everything was Unsorted and the tab did not say why.
+- Empty tab: four numbered steps instead of "No footage yet".
+- `footageAdvice` (Kit `Suggest.swift`): when under half the clips are filed, a banner says whether the clips have no speech, the script is far thinner than the footage, or nothing matched, and what to do.
+- `suggestScenes`: a clip that says no script line gets a suggested scene from the words of the scene's titles, notes and directions (three or more distinct words, 1.3 times the runner-up; a word in several scenes counts for less). One click files it by hand.
+
