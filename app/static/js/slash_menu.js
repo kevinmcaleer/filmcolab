@@ -289,6 +289,17 @@ function slashCommandEdit(text, command, from, to) {
     };
 }
 
+// Makes the editor's text `expected`, replacing only the part that differs
+function repairTypedText(textarea, expected) {
+    const actual = textarea.value;
+    let a = 0;
+    while (actual[a] === expected[a] && a < actual.length) a++;
+    let z = 0;
+    while (z < actual.length - a && z < expected.length - a && actual.at(-1 - z) === expected.at(-1 - z)) z++;
+    textarea.setRangeText(expected.slice(a, expected.length - z), a, actual.length - z);
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 // Where "/" or "@" may open a menu: at the start of a line or after a space, so not in a URL or an email address.
 function slashAllowed(text, pos) {
     return pos === 0 || /\s/.test(text[pos - 1]);
@@ -467,7 +478,9 @@ function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS, getChar
         // "Dialogue" with characters to choose from types just "@" and lists them
         const opens = command.opens && triggers[command.opens].commands().length ? command.opens : null;
         const chosen = opens ? { ...command, insert: () => ({ before: opens }) } : command;
-        const edit = slashCommandEdit(textarea.value, chosen, from, to);
+        const before = textarea.value;
+        const edit = slashCommandEdit(before, chosen, from, to);
+        const expected = before.slice(0, edit.from) + edit.insert + before.slice(edit.to);
         applying = true;
         textarea.focus();
         textarea.setSelectionRange(edit.from, edit.to);
@@ -481,6 +494,9 @@ function attachSlashMenu(textarea, { getCommands = () => SLASH_COMMANDS, getChar
         if (!inserted) {
             textarea.setRangeText(edit.insert, edit.from, edit.to, 'end');
             textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        } else if (textarea.value !== expected) {
+            // Safari can type a line break at a line's end as two
+            repairTypedText(textarea, expected);
         }
         textarea.setSelectionRange(edit.selectionStart, edit.selectionEnd);
         applying = false;
