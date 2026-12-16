@@ -949,6 +949,95 @@
 .hl-content { color: var(--fc-color-ink); }
 .hl-error { color: var(--fc-color-script-error); text-decoration: wavy underline var(--fc-color-script-error); text-underline-offset: 3px; }
 
+/* Quiet markers: the script reads like a page away from the caret's line
+   (highlightMarkdown in storyboard/editor.js). A marker is see-through and
+   its room draws something in its place; nothing changes a character's
+   width or a line's height, so the caret stays on its letter. */
+.hl-marker { color: transparent; }
+.hl-quiet-scene {
+    display: inline-block;
+    width: 100%;
+    border-radius: var(--fc-radius-sm);
+    background: rgba(var(--fc-rgb-script-scene), 0.09);
+    box-shadow: -0.75rem 0 0 rgba(var(--fc-rgb-script-scene), 0.09), 0.75rem 0 0 rgba(var(--fc-rgb-script-scene), 0.09);
+    font-weight: 700;
+}
+/* The section's number, in the room the ### took */
+.hl-scene-number { position: relative; }
+.hl-scene-number::after {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.6em;
+    height: 1.6em;
+    padding: 0 0.35em;
+    border: 1.5px solid var(--fc-color-script-scene);
+    border-radius: var(--fc-radius-pill);
+    background: rgba(var(--fc-rgb-script-scene), 0.12);
+    color: var(--fc-color-script-scene);
+    content: attr(data-number);
+    font-size: 0.7em;
+    font-weight: 700;
+    line-height: 1;
+    transform: translateY(-50%);
+}
+/* A small camera where the ! was, and the shot type as a chip */
+.hl-shot-mark { position: relative; }
+.hl-shot-mark::after {
+    position: absolute;
+    top: 50%;
+    left: 0.05em;
+    width: 0.9em;
+    height: 0.62em;
+    background: var(--fc-color-script-shot);
+    content: "";
+    -webkit-mask: radial-gradient(circle at 50% 55%, transparent 0.17em, var(--fc-color-script-shot) 0.18em);
+    mask: radial-gradient(circle at 50% 55%, transparent 0.17em, var(--fc-color-script-shot) 0.18em);
+    transform: translateY(-50%);
+}
+.hl-shot-name {
+    border-radius: var(--fc-radius-sm);
+    background: rgba(var(--fc-rgb-script-shot), 0.1);
+    box-shadow: 0 0 0 3px rgba(var(--fc-rgb-script-shot), 0.1);
+}
+/* The shot's name hangs off its shot with a corner line where the ## was */
+.hl-shot-title.hl-quiet-title {
+    color: inherit;
+    font-weight: 700;
+}
+.hl-title-mark { position: relative; }
+.hl-title-mark::after {
+    position: absolute;
+    top: -0.15em;
+    left: 0.45em;
+    width: 1.1em;
+    height: 0.85em;
+    border-bottom: 1.5px solid rgba(var(--fc-rgb-script-shot), 0.45);
+    border-left: 1.5px solid rgba(var(--fc-rgb-script-shot), 0.45);
+    border-bottom-left-radius: 0.3em;
+    content: "";
+}
+.hl-cue { font-weight: 700; }
+/* What a character says has a bar in the margin; the margin and padding
+   cancel out, line by line, so the words stay where they are */
+.hl-dialogue {
+    margin-left: -0.9rem;
+    padding-left: calc(0.9rem - 3px);
+    border-left: 3px solid rgba(var(--fc-rgb-script-character), 0.5);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+/* --- drawn as a rule across the column */
+.hl-rule {
+    display: inline-block;
+    width: 100%;
+    background: linear-gradient(var(--fc-color-script-separator), var(--fc-color-script-separator)) center / 100% 1px no-repeat;
+    color: transparent;
+}
+
 /* The textarea's own text is transparent (the highlight layer shows through),
    so selected text needs both its fill and its colour set. */
 #markdown-editor::selection {

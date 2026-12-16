@@ -53,6 +53,51 @@ describe('script highlighting', () => {
     test('a line the script cannot place stays an error, brackets or not', () => {
         assert.deepEqual(classes('### INT. LAB\n(to camera)').at(-1), ['hl-error', '(to camera)']);
     });
+    describe('quiet markers', () => {
+        const script = '### Hook\n! MCU\n## Cold open\n@KEV\n(to camera)\nHello @ANA, today.\n\n---\nAfter.';
+        const draw = (options, marks = []) => {
+            const el = window.document.createElement('div');
+            el.innerHTML = window.highlightMarkdown(script, marks, { quiet: true, ...options });
+            return el;
+        };
+
+        test('every character stays, in order, so the caret lines up', () => {
+            assert.equal(draw({}).textContent, `${script}\n`);
+            assert.equal(draw({ rawLines: { from: 0, to: 8 } }).textContent, `${script}\n`);
+        });
+
+        test('the markers go see-through and each element gets its look', () => {
+            const el = draw({});
+            const markers = [...el.querySelectorAll('.hl-marker')].map(span => span.textContent);
+            assert.deepEqual(markers, ['### ', '! ', '## ', '@', '(', ')']);
+            assert.equal(el.querySelector('.hl-scene-number').dataset.number, '1');
+            assert.equal(el.querySelector('.hl-shot-name').textContent, 'MCU');
+            assert.ok(el.querySelector('.hl-shot-title.hl-quiet-title'));
+            assert.equal(el.querySelector('.hl-cue').textContent, '@KEV');
+            assert.equal(el.querySelector('.hl-dialogue').textContent, 'Hello @ANA, today.');
+            assert.equal(el.querySelector('.hl-rule').textContent, '---');
+            // The blank line ends the dialogue
+            assert.equal(el.querySelectorAll('.hl-dialogue').length, 1);
+        });
+
+        test("the caret's lines show their markdown", () => {
+            const el = draw({ rawLines: { from: 0, to: 1 } });
+            assert.equal(el.querySelector('.hl-scene').className, 'hl-scene');
+            assert.equal(el.querySelector('.hl-shot .hl-marker'), null);
+            assert.ok(el.querySelector('.hl-title-mark'));
+        });
+
+        test('a comment pin inside a quiet heading keeps its mark', () => {
+            const el = draw({}, [{ id: 7, from: 4, to: 8, active: false }]);
+            assert.equal(el.querySelector('.hl-quiet-scene mark.comment-mark').textContent, 'Hook');
+        });
+
+        test('section numbers count every heading', () => {
+            const el = window.document.createElement('div');
+            el.innerHTML = window.highlightMarkdown('### One\n! A\n### Two\n! B', [], { quiet: true, rawLines: { from: 0, to: 0 } });
+            assert.deepEqual([...el.querySelectorAll('.hl-scene-number')].map(s => s.dataset.number), ['2']);
+        });
+    });
 });
 
 describe('slash menu', () => {
