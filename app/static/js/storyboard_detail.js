@@ -1777,37 +1777,65 @@ function handleEditorPaste(e) {
 }
 
 // Syntax highlight the markdown content, with marks over commented passages
-// ({ id, from, to, active } in script offsets; see comment_pins.js)
-function highlightMarkdown(text, marks = []) {
+// ({ id, from, to, active } in script offsets; see comment_pins.js).
+//
+// With `quiet`, the script reads like a page while it is still edited as
+// text: the ###, !, ##, @ and brackets that mark each line go see-through and
+// their room draws a section number, a camera, a corner or nothing, and ---
+// becomes a rule. The lines in `rawLines` ({ from, to }, the caret's or the
+// selection's) show their markdown, to be edited. Every character stays in
+// the layer at its own width, or the caret would drift from the text.
+function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } = {}) {
     // Process line by line with state tracking
     let needsShotMarker = false; // true after a ### scene heading, until a ! shot marker
+    let inDialogue = false; // true under a @ cue, until a blank line or another element
+    let section = 0;
     let lineStart = 0;
 
-    const html = text.split('\n').map(raw => {
-        const line = markedLineHtml(raw, lineStart, marks);
+    const html = text.split('\n').map((raw, index) => {
+        const at = lineStart;
+        const line = markedLineHtml(raw, at, marks);
         lineStart += raw.length + 1;
         const trimmed = raw.trim();
+        const hush = quiet && !(rawLines && index >= rawLines.from && index <= rawLines.to);
+        // The line from character `from` on, with its marks
+        const rest = (from) => markedLineHtml(raw.slice(from), at + from, marks);
+        const marker = (from, to, extra = '') => `<span class="hl-marker${extra}">${escapeScriptHtml(raw.slice(from, to))}</span>`;
+        const prefix = (pattern) => (pattern.exec(raw) || [''])[0].length;
 
         // Scene headings (###)
         if (trimmed.startsWith('###')) {
             needsShotMarker = true;
-            return `<span class="hl-scene">${line}</span>`;
+            inDialogue = false;
+            section++;
+            if (!hush) return `<span class="hl-scene">${line}</span>`;
+            const k = prefix(/^\s*###\s*/);
+            return `<span class="hl-scene hl-quiet-scene"><span class="hl-marker hl-scene-number" data-number="${section}">`
+                + `${escapeScriptHtml(raw.slice(0, k))}</span>${rest(k)}</span>`;
         }
 
         // Shot markers (!)
         if (trimmed.startsWith('!') && trimmed.length > 1) {
             needsShotMarker = false;
-            return `<span class="hl-shot">${line}</span>`;
+            inDialogue = false;
+            if (!hush) return `<span class="hl-shot">${line}</span>`;
+            const k = prefix(/^\s*!\s*/);
+            return `<span class="hl-shot">${marker(0, k, ' hl-shot-mark')}<span class="hl-shot-name">${rest(k)}</span></span>`;
         }
 
         // Shot titles (##)
-        if (trimmed.startsWith('##') && !trimmed.startsWith('###'))
-            return `<span class="hl-shot-title">${line}</span>`;
+        if (trimmed.startsWith('##') && !trimmed.startsWith('###')) {
+            inDialogue = false;
+            if (!hush) return `<span class="hl-shot-title">${line}</span>`;
+            const k = prefix(/^\s*##\s*/);
+            return `<span class="hl-shot-title hl-quiet-title">${marker(0, k, ' hl-title-mark')}${rest(k)}</span>`;
+        }
 
         // Separators (---)
         if (trimmed === '---') {
             needsShotMarker = false;
-            return `<span class="hl-separator">${line}</span>`;
+            inDialogue = false;
+            return `<span class="hl-separator${hush ? ' hl-rule' : ''}">${line}</span>`;
         }
 
         // Comments (//)
@@ -1823,23 +1851,74 @@ function highlightMarkdown(text, marks = []) {
                 + `<span class="hl-beat-name">${escapeScriptHtml(beat[2])}</span>${beat[3]}</span>`;
         }
 
+        if (!trimmed) inDialogue = false;
+
         // Content after a scene heading without a shot marker
         if (needsShotMarker && trimmed.length > 0)
             return `<span class="hl-error">${line}</span>`;
 
         // Parentheticals: a whole line in brackets, such as (to camera)
-        if (trimmed.startsWith('(') && trimmed.endsWith(')'))
-            return `<span class="hl-parenthetical">${line}</span>`;
+        if (trimmed.startsWith('(') && trimmed.endsWith(')')) {
+            if (!hush) return `<span class="hl-parenthetical">${line}</span>`;
+            const open = raw.indexOf('(');
+            const close = raw.lastIndexOf(')');
+            return `<span class="hl-parenthetical">${escapeScriptHtml(raw.slice(0, open))}${marker(open, open + 1)}`
+                + `${markedLineHtml(raw.slice(open + 1, close), at + open + 1, marks)}${marker(close, close + 1)}`
+                + `${escapeScriptHtml(raw.slice(close + 1))}</span>`;
+        }
+
+        // A character cue (@KEV) starts their dialogue
+        if (quiet && trimmed.startsWith('@')) {
+            inDialogue = true;
+            if (!hush) return `<span class="hl-character">${line}</span>`;
+            const k = raw.indexOf('@') + 1;
+            return `<span class="hl-character hl-cue">${escapeScriptHtml(raw.slice(0, k - 1))}${marker(k - 1, k)}${rest(k)}</span>`;
+        }
 
         // Highlight @mentions inline
-        if (line.includes('@'))
-            return line.replace(/@(\w+)/g, '<span class="hl-character">@$1</span>');
-
-        return line;
+        const mentioned = line.includes('@')
+            ? line.replace(/@(\w+)/g, '<span class="hl-character">@$1</span>')
+            : line;
+        // The lines a character says carry a bar in the margin, in their colour
+        return inDialogue && trimmed ? `<span class="hl-dialogue">${mentioned}</span>` : mentioned;
     }).join('\n');
 
     // Trailing newline to keep highlight div height matched
     return html + '\n';
+}
+
+// The lines that show their markdown: the caret's, or every line the
+// selection touches, while the editor has focus; null otherwise
+function scriptRawLines(editor) {
+    if (document.activeElement !== editor) return null;
+    const lineOf = (offset) => editor.value.slice(0, offset).split('\n').length - 1;
+    return { from: lineOf(editor.selectionStart), to: lineOf(editor.selectionEnd) };
+}
+
+let drawnRawLines = null;
+
+// Draws the highlight layer under the editor
+function drawScriptHighlight(editor, highlight) {
+    // Comment pins, the tints on tagged words (issue #361, script_tags.js) and
+    // review notes and fact checks (issue #457)
+    const tagMarksNow = typeof scriptTagMarks === 'function' ? scriptTagMarks(editor.value) : [];
+    const findings = typeof scriptFindingMarks === 'function' ? scriptFindingMarks(editor.value) : [];
+    drawnRawLines = scriptRawLines(editor);
+    highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow, ...findings],
+        { quiet: true, rawLines: drawnRawLines });
+}
+
+// The caret moved to another line, or the editor gained or lost focus: the
+// line it left goes quiet and the one it reached shows its markdown
+function followRawLines() {
+    const editor = document.getElementById('markdown-editor');
+    const highlight = document.getElementById('markdown-highlight');
+    if (!editor || !highlight) return;
+    const now = scriptRawLines(editor);
+    const same = (a, b) => (a === null || b === null ? a === b : a.from === b.from && a.to === b.to);
+    if (same(now, drawnRawLines)) return;
+    drawScriptHighlight(editor, highlight);
+    if (typeof refreshRemoteCarets === 'function') refreshRemoteCarets();
 }
 
 function updateHighlight() {
@@ -1847,11 +1926,7 @@ function updateHighlight() {
     const highlight = document.getElementById('markdown-highlight');
     if (!editor || !highlight) return;
     trackCommentAnchors(editor.value);
-    // Comment pins, the tints on tagged words (issue #361, script_tags.js) and
-    // review notes and fact checks (issue #457)
-    const tagMarksNow = typeof scriptTagMarks === 'function' ? scriptTagMarks(editor.value) : [];
-    const findings = typeof scriptFindingMarks === 'function' ? scriptFindingMarks(editor.value) : [];
-    highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow, ...findings]);
+    drawScriptHighlight(editor, highlight);
     if (typeof renderTagLegend === 'function') renderTagLegend();
     // The story cards follow the script once they are open (story_beats.js)
     if (typeof noteStoryCaret === 'function') noteStoryCaret();
@@ -1974,6 +2049,10 @@ async function initializeMarkdownEditor() {
         editor.addEventListener('input', followEditorCaret);
         document.addEventListener('selectionchange', followEditorCaret);
         editor.addEventListener('blur', () => updateEditorCueLine());
+        // The caret's line shows its markdown; the rest read quietly
+        document.addEventListener('selectionchange', followRawLines);
+        editor.addEventListener('focus', followRawLines);
+        editor.addEventListener('blur', followRawLines);
 
         // Sync scroll between editor and highlight backdrop
         editor.addEventListener('scroll', syncHighlightScroll);
