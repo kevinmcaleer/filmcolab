@@ -106,6 +106,11 @@ function scriptMenuEditor() {
 function scriptOffsetAtPoint(x, y) {
     const editor = scriptMenuEditor();
     const drawn = document.getElementById('markdown-highlight');
+    // The CodeMirror editor (behind its switch) knows its own characters
+    if (editor && editor.cmView && typeof scriptCmOffsetAtPoint === 'function') {
+        const found = scriptCmOffsetAtPoint(editor, x, y);
+        return found >= 0 ? found : null;
+    }
     if (!editor || !drawn) return null;
     const before = [editor.style.pointerEvents, drawn.style.pointerEvents];
     editor.style.pointerEvents = 'none';
