@@ -344,7 +344,7 @@ telling a better story. Nothing in it uses AI.
   in front of the section that holds the next beat you already have, so the
   story stays in order. The chosen shape is remembered in the browser, per project.
 * **Browse all 12 shapes** opens the gallery over the whole page: every shape
-  with a cartoon banner, its beats in order, and filters for Builds,
+  as a playing card with a cartoon banner and its beats listed down it, and filters for Builds,
   Explainers, Reviews, Challenges and Stories. Click one to read about it:
   a panel opens beside the grid with what the shape promises, the idea
   behind it, what it is good and less good for, a step for each beat with two
@@ -366,6 +366,15 @@ telling a better story. Nothing in it uses AI.
   it would fit. **How it is paced** says in a sentence or two where the time
   goes. **Change** opens the gallery. A row takes you to its place in the
   script. The tab is remembered in the browser.
+* The Story tab can be edited like the Sections tab. Click a row and press
+  **Enter** to add a shot under it: type its name, Enter for the next, Esc to
+  stop. Drag a row to move it in the script. A section with one shot moves as
+  a whole, heading and all; a shot of a longer section moves alone and joins
+  the section it is dropped in. Dropped in another beat's list it takes that
+  beat, and dropped on a beat with no rows (a missing one too) it stays where
+  it is in the script and only takes the beat. Every other shot keeps its
+  beat: when a move would change that, the beat lines are written afresh,
+  one where each run of a beat starts.
 * Beats show on their section's row in the Outline, with the suggested one in
   a dashed outline while the panel is open.
 
@@ -956,11 +965,11 @@ Storyboard-level discussion system:
 - Relative timestamps
 - Real-time updates across connected users
 
-The coach
----------
+Stanley, the coach
+------------------
 
-**Coach**, next to Outline and Story under the script, opens a panel that
-reviews the script and says how to make the video better (epic #636). It uses
+**Stanley**, next to Outline and Story under the script, is FilmColab's AI
+coach. It opens a panel that reviews the script and says how to make the video better (epic #636). It uses
 an AI account of your own; FilmColab never pays for or shares a key.
 
 - **Review my script** sends the script, the project's creative direction and
@@ -974,10 +983,10 @@ an AI account of your own; FilmColab never pays for or shares a key.
   it has a **Try** block: **Use this** writes it over the line, as typed, so
   undo works. **Rewrite it myself** selects the line. **Dismiss** closes the
   note.
-- The coach also looks at Promise and Pacing, and at your own rules: each
+- Stanley also looks at Promise and Pacing, and at your own rules: each
   line of **Notes** in your channel profile is a rule ("Never open with a
   greeting").
-- A review is advice. Unlike an agent's impact score, a Revise from the coach
+- A review is advice. Unlike an agent's impact score, a Revise from Stanley
   does not hold the Publish steps.
 - After the script changes the panel says so and offers **Review again**,
   which replaces the earlier notes: one whose line has gone is marked fixed.
@@ -988,7 +997,7 @@ an AI account of your own; FilmColab never pays for or shares a key.
 Connecting an AI
 ~~~~~~~~~~~~~~~~
 
-**Profile > AI coach** holds your connection (issues #158, #160, #624, #625):
+**Profile > Stanley, your AI coach** holds your connection (issues #158, #160, #624, #625):
 
 - **Connect OpenRouter** sends you to OpenRouter to approve FilmColab and set
   a spending limit there; you come back connected, with no key to copy.
@@ -1000,13 +1009,13 @@ Connecting an AI
   works on every device you sign in on. **Remove** forgets it at once.
 - **Full reviews use** and **Quick questions use** choose the models,
   **Tone** is Gentle or Direct, and **Stop at, each month** is a limit in
-  dollars: at the limit the coach stops until you raise it or the month ends.
-- **This month** shows what the coach has spent. Costs are estimates from
+  dollars: at the limit Stanley stops until you raise it or the month ends.
+- **This month** shows what Stanley has spent. Costs are estimates from
   list prices; your provider's bill is the real figure.
 - An API token cannot read or change any of this, so a token handed to an
   agent cannot reach your keys.
 
-Not built yet: asking the coach questions (#629), another fix for a note
+Not built yet: asking Stanley questions (#629), another fix for a note
 (#628), tips at other stages (#630), reviewing a cut (#631), learning from
 published videos (#632), a per-project switch that keeps a script away from AI
 (#633) and a custom endpoint for self-hosted models (#634).

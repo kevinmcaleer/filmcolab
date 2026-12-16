@@ -423,8 +423,9 @@
 .story-gallery-grid {
     display: grid;
     flex: 1;
-    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 14rem));
     align-content: start;
+    justify-content: center;
     gap: var(--fc-space-8);
     min-height: 0;
     margin: 0;
@@ -443,8 +444,10 @@
     flex: 1;
     flex-direction: column;
     padding: 0;
+    /* The shape of a playing card: it grows only when its words need it */
+    aspect-ratio: 5 / 7;
     border: 1px solid var(--fc-color-line);
-    border-radius: var(--fc-radius-md);
+    border-radius: var(--fc-radius-xl);
     background: var(--bs-body-bg);
     color: var(--fc-color-ink);
     font: inherit;
@@ -463,8 +466,10 @@
 
 .story-banner {
     display: block;
+    flex: none;
     width: 100%;
-    height: 96px;
+    height: auto;
+    aspect-ratio: 320 / 96;
 }
 
 [data-bs-theme="dark"] .story-banner {
@@ -472,22 +477,35 @@
 }
 
 .story-gallery-text {
-    display: block;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
     padding: var(--fc-space-4) var(--fc-space-6) var(--fc-space-6);
 }
 
 .story-gallery-name {
-    display: flex;
-    align-items: baseline;
-    gap: var(--fc-space-4);
     margin-right: 0;
 }
 
 .story-gallery-kind-name {
-    margin-left: auto;
     color: var(--fc-color-muted);
     font-size: var(--fc-type-micro-size);
     font-weight: var(--fc-type-micro-weight);
+}
+
+/* On a card the beats read down, one to a line, from the foot of the card */
+.story-gallery-card .story-steps {
+    flex-direction: column;
+    margin-top: auto;
+    padding-top: var(--fc-space-4);
+}
+
+.story-gallery-card .story-step {
+    white-space: normal;
+}
+
+.story-gallery-card .story-step::after {
+    content: none;
 }
 
 .story-in-use {
@@ -650,6 +668,70 @@
     margin-left: auto;
     color: var(--fc-color-muted);
     font-size: var(--fc-type-small-size);
+}
+
+/* On a phone (script_outline.js moves the panel there) the panel slides up
+   from the bottom in the storyboard sheet's place: under the script and its
+   status line, as tall as the sheet (--sheet-size, storyboard_sheet.js). Its
+   head is the sheet's bar, with the same grip: drag it, or tap it. */
+@media (max-width: 767.98px) {
+    .split-pane-container > .story-panel {
+        position: relative;
+        inset: auto;
+        grid-area: 2 / 1 / 4 / 1;
+        width: auto;
+        min-width: 0;
+        min-height: 0;
+        border: 1px solid var(--fc-color-line);
+        border-bottom: 0;
+        border-radius: var(--fc-radius-xl) var(--fc-radius-xl) 0 0;
+        box-shadow: var(--fc-shadow-pop);
+        z-index: calc(var(--fc-layer-panel) + 1);
+        overflow: hidden;
+        padding-bottom: env(safe-area-inset-bottom);
+        animation: storySheetUp 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .split-pane-container > .story-panel .story-panel-head {
+        position: relative;
+        flex: none;
+        min-height: var(--sheet-bar-height);
+        padding-top: 14px;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        cursor: grab;
+    }
+
+    /* The grip: the same short bar the storyboard sheet has */
+    .split-pane-container > .story-panel .story-panel-head::before {
+        content: "";
+        position: absolute;
+        top: 8px;
+        left: 50%;
+        width: 40px;
+        height: 4px;
+        border-radius: var(--fc-radius-pill);
+        background: var(--fc-color-muted);
+        opacity: 0.6;
+        transform: translateX(-50%);
+    }
+
+    /* The close button is the one thing in the head a tap should not step */
+    .split-pane-container > .story-panel .story-panel-head button {
+        touch-action: manipulation;
+    }
+}
+
+@keyframes storySheetUp {
+    from { transform: translateY(100%); }
+    to { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .split-pane-container > .story-panel {
+        animation: none;
+    }
 }
 
 /* No room for both: the opened shape takes the grid's place */
@@ -870,6 +952,37 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* Editing: a list is there to drop on even when its beat has no rows yet */
+.os-shots {
+    min-height: var(--fc-space-3);
+}
+
+.os-shots > li {
+    display: flex;
+}
+
+.os-adding {
+    padding: var(--fc-space-1) var(--fc-space-3);
+}
+
+.os-keys {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fc-space-1);
+    margin: var(--fc-space-4) var(--fc-space-2) 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+}
+
+.os-keys kbd {
+    padding: 0 var(--fc-space-2);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-sm);
+    background: var(--fc-color-bar);
+    color: var(--fc-color-ink);
+    font-size: inherit;
 }
 
 .os-note,

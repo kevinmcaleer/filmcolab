@@ -118,7 +118,7 @@ class TestReview:
         assert [finding.category for finding in review.findings] == ["hook", "clarity"]
         first = review.findings[0]
         assert (first.kind, first.written_by, first.written_source, first.written_model) == (
-            "review", "Coach", "agent", "Claude Sonnet 5.5")
+            "review", "Stanley", "agent", "Claude Sonnet 5.5")
         assert first.suggestion == "This rover drew my whole room without a camera." and first.status == "open"
         assert (review.score.verdict, review.score.overall, review.score.written_model) == (
             "revise", 59, "Claude Sonnet 5.5")
@@ -151,6 +151,11 @@ class TestReview:
         project.script_saved_at = project.script_saved_at + timedelta(minutes=5)
         db.commit()
         assert coach.last_review(db, project)["script_changed"] is True
+
+    def test_a_review_signed_before_the_name_is_still_the_last_review(self, db, project):
+        checks.set_score(db, project, "revise", 50, [], None, "Coach", "agent", model="Claude Sonnet 5.5",
+                         advisory=True)
+        assert coach.last_review(db, project)["model"] == "Claude Sonnet 5.5"
 
     def test_estimate_names_the_model_and_a_cost(self, db, test_user, project, connected):
         told = coach.estimate(db, project, test_user)

@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["coach"])
 
-NOT_CONNECTED = "Connect an AI on your profile to use the coach."
+NOT_CONNECTED = "Connect an AI on your profile to use Stanley."
 OVER_LIMIT = "You've reached your monthly AI limit. Raise it on your profile to carry on."
 TOO_MANY = "Too many requests. Wait a minute and try again."
 UNREADABLE = "Your saved key can't be read any more. Add it again on your profile."

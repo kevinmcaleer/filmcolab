@@ -9,12 +9,12 @@ const { coachCost, coachSectionAt, coachFindings, coachImpact, coachBarLevel } =
 
 const SCRIPT = '// Title: Arm\n\n### Intro\n! TALKING HEAD\nHey everyone, welcome back.\n\n### Parts\n! TOP DOWN\nThe servos use PWM.\n';
 const RUBRIC = [{ key: 'hook', name: 'Hook', checks: 'The first 30 seconds' }, { key: 'clarity', name: 'Clarity', checks: 'Plain words' }];
-const note = (id, extra) => ({ id, kind: 'review', status: 'open', written_by: 'Coach', written_source: 'agent', pass_number: 1, ...extra });
+const note = (id, extra) => ({ id, kind: 'review', status: 'open', written_by: 'Stanley', written_source: 'agent', pass_number: 1, ...extra });
 const NOTES = [
     note(2, { quote: 'The servos use PWM.', category: 'clarity', severity: 'medium', finding: 'PWM is not explained.', suggestion: 'Each servo listens for a pulse.' }),
     note(1, { quote: 'Hey everyone, welcome back.', category: 'hook', severity: 'high', finding: 'A greeting tells a new viewer nothing.', suggestion: null }),
 ];
-const IMPACT = { verdict: 'revise', overall: 54, advisory: true, written_by: 'Coach', written_model: 'Claude Sonnet 5.5', summary: 'Open on the arm.',
+const IMPACT = { verdict: 'revise', overall: 54, advisory: true, written_by: 'Stanley', written_model: 'Claude Sonnet 5.5', summary: 'Open on the arm.',
     created_at: new Date().toISOString(), dimensions: [{ name: 'Hook', score: 4, weight: 3 }, { name: 'Clarity', score: 8, weight: 2 }] };
 const info = (extra) => ({ available: true, can_review: true, connected: true, rubric: RUBRIC, rules: 2, last_review: null,
     model_label: 'Claude Sonnet 5.5', estimate_microdollars: 36000, ...extra });
@@ -61,8 +61,10 @@ describe('the rules', () => {
 
     test('only the coach\'s open notes and its own score', () => {
         const all = [...NOTES, note(3, { status: 'fixed' }), note(4, { written_by: 'Pipeline' }), note(5, { kind: 'fact_check' }),
-            note(6, { written_source: 'assistant' })];
-        assert.deepEqual(coachFindings(all).map(f => f.id), [2, 1]);
+            note(6, { written_source: 'assistant' }),
+            note(7, { written_by: 'Coach' })];
+        // A review signed Coach, from before the name, still counts
+        assert.deepEqual(coachFindings(all).map(f => f.id), [2, 1, 7]);
         assert.equal(coachImpact(IMPACT), IMPACT);
         assert.equal(coachImpact({ ...IMPACT, written_by: 'Pipeline', advisory: false }), null);
         assert.equal(coachImpact(null), null);
@@ -75,7 +77,7 @@ describe('the panel', () => {
         const { window, body } = loadPanel({ 'GET /coach': info({ connected: false }) });
         window.initCoachPanel();
         await tick();
-        assert.match(body.textContent, /Connect an AI to use the coach/);
+        assert.match(body.textContent, /Connect an AI to use Stanley/);
         assert.equal(body.querySelector('a.btn-primary').getAttribute('href'), '/profile#ai-coach');
         assert.equal(body.querySelector('[data-coach-action="review"]'), null);
     });
