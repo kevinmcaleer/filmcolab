@@ -4048,3 +4048,11 @@ Kev's ask: clips dropped into a Final Cut event need identifying against the sto
 
 - A beat line was drawn as a tinted comment and read as one more note. It is now upright with a bookmark in the margin and its name as a coloured label (`.hl-beat`, `.hl-beat-mark`, `.hl-beat-name`). Only colour, weight and an outline change, so every character keeps its width and the caret stays in step with the textarea.
 - **Add this beat** writes the line where the caret is (`addBeatAt`), above the caret's line and above a `@NAME` cue or direction. It used to go under the section's heading, and above every line of the script when the caret was in the notes before the first heading, which is where Kev's went. From those notes it now goes into the first section and the script scrolls to it. `settleLooseBeats` moves one already left up there, offered in the panel's strip.
+
+## Footage tab: saying what to do next (epic #618)
+
+- From Kev's first try (16 Dec 2026): 28 clips, 3.5 hours, against a 53 second script that was mostly `//` notes. Everything was Unsorted and the tab did not say why.
+- Empty tab: four numbered steps instead of "No footage yet".
+- `footageAdvice` (Kit `Suggest.swift`): when under half the clips are filed, a banner says whether the clips have no speech, the script is far thinner than the footage, or nothing matched, and what to do.
+- `suggestScenes`: a clip that says no script line gets a suggested scene from the words of the scene's titles, notes and directions (three or more distinct words, 1.3 times the runner-up; a word in several scenes counts for less). One click files it by hand.
+

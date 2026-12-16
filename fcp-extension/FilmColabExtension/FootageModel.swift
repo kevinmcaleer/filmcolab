@@ -12,6 +12,10 @@ final class FootageModel: ObservableObject {
     @Published private(set) var library = FootageLibrary()
     /// Clips that recorded the same moment on different cameras (issue #611)
     @Published private(set) var angles: [AngleGroup] = []
+    /// The scene each clip seems to be about, for clips that say no script line
+    @Published private(set) var suggestions: [String: SceneSuggestion] = [:]
+    /// Why little or nothing was filed, to say what to do next
+    @Published private(set) var advice: FootageAdvice = .none
 
     private var storyboardID: Int?
     private var transcripts: [Transcript] = []
@@ -27,6 +31,8 @@ final class FootageModel: ObservableObject {
         library = store.load(id)
         clips = []
         angles = []
+        suggestions = [:]
+        advice = .none
         sort = nil
         plan = nil
     }
@@ -143,8 +149,10 @@ final class FootageModel: ObservableObject {
             let sorted = sortFootage(shared.forSort, outline: outline, assignments: assignments)
             let marked = shareMarks(Trimmer().plan(clips: shared.forTrim, transcripts: mine, choices: keepers),
                                     groups: groups)
+            let advised = footageAdvice(sort: sorted, records: mine, outline: outline)
             await MainActor.run { [weak self] in
                 guard let self, self.generation == current else { return }
+                self.advice = advised
                 self.sort = sorted
                 self.plan = marked
             }
@@ -170,8 +178,12 @@ final class FootageModel: ObservableObject {
             let sorted = sortFootage(shared.forSort, outline: outline, assignments: assignments)
             let marked = shareMarks(Trimmer().plan(clips: shared.forTrim, transcripts: mine, choices: keepers),
                                     groups: groups)
+            let suggested = suggestScenes(for: mine, outline: outline)
+            let advised = footageAdvice(sort: sorted, records: mine, outline: outline)
             await MainActor.run { [weak self] in
                 guard let self, self.generation == current else { return }
+                self.suggestions = suggested
+                self.advice = advised
                 self.angles = groups
                 self.clips = matched
                 self.sort = sorted
