@@ -345,8 +345,12 @@ telling a better story. Nothing in it uses AI.
   story stays in order. The chosen shape is remembered in the browser, per project.
 * **Browse all 12 shapes** opens the gallery over the whole page: every shape
   with a cartoon banner, its beats in order, and filters for Builds,
-  Explainers, Reviews, Challenges and Stories. Click one to use it, then
-  **Done** or Escape. The twelve are Problem, attempt, setback, fix (the start
+  Explainers, Reviews, Challenges and Stories. Click one to read about it:
+  a panel opens beside the grid with what the shape promises, the idea
+  behind it, what it is good and less good for, a step for each beat with two
+  questions to answer, a tip, and the shapes that go well with it. **Use this
+  shape** in the panel chooses it. Escape closes the panel, then the gallery;
+  **Done** closes the gallery. The twelve are Problem, attempt, setback, fix (the start
   for a YouTube project); Third time lucky; Before and after; How it works;
   Question and answer; Myth or fact; Head to head; Against the clock; Three
   acts (the start for film); There and back; The big reveal; and What I got
