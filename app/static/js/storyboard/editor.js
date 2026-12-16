@@ -239,6 +239,12 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
         const rest = (from) => markedLineHtml(raw.slice(from), at + from, marks);
         const marker = (from, to, extra = '') => `<span class="hl-marker${extra}">${escapeScriptHtml(raw.slice(from, to))}</span>`;
         const prefix = (pattern) => (pattern.exec(raw) || [''])[0].length;
+        // A quiet line drawn from the left edge: its own characters stay, unseen,
+        // and `label` is drawn over them, with any icon in the margin, so every
+        // line's words start in one column. A line with a pin or a tag in it
+        // keeps its characters on show, or the mark would be lost.
+        const drawn = (classes, label, attributes = '') => line.includes('<') ? null
+            : `<span class="${classes} hl-drawn" data-label="${escapeScriptAttribute(label)}"${attributes}>${line}</span>`;
 
         // Scene headings (###)
         if (trimmed.startsWith('###')) {
@@ -247,7 +253,9 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
             section++;
             if (!hush) return `<span class="hl-scene">${line}</span>`;
             const k = prefix(/^\s*###\s*/);
-            return `<span class="hl-scene hl-quiet-scene"><span class="hl-marker hl-scene-number" data-number="${section}">`
+            const quietScene = drawn('hl-scene hl-quiet-scene', raw.slice(k).trim(), ` data-number="${section}"`);
+            if (quietScene) return quietScene;
+            return `<span class="hl-scene"><span class="hl-marker hl-scene-number" data-number="${section}">`
                 + `${escapeScriptHtml(raw.slice(0, k))}</span>${rest(k)}</span>`;
         }
 
@@ -257,6 +265,8 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
             inDialogue = false;
             if (!hush) return `<span class="hl-shot">${line}</span>`;
             const k = prefix(/^\s*!\s*/);
+            const quietShot = drawn('hl-shot hl-quiet-shot', raw.slice(k).trim());
+            if (quietShot) return quietShot;
             return `<span class="hl-shot">${marker(0, k, ' hl-shot-mark')}<span class="hl-shot-name">${rest(k)}</span></span>`;
         }
 
@@ -265,6 +275,8 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
             inDialogue = false;
             if (!hush) return `<span class="hl-shot-title">${line}</span>`;
             const k = prefix(/^\s*##\s*/);
+            const quietTitle = drawn('hl-shot-title hl-quiet-title', raw.slice(k).trim());
+            if (quietTitle) return quietTitle;
             return `<span class="hl-shot-title hl-quiet-title">${marker(0, k, ' hl-title-mark')}${rest(k)}</span>`;
         }
 
@@ -286,8 +298,9 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
             beatCount++;
             if (hush && beat[2]) {
                 const number = scriptBeatNumber(beat[2], beatCount);
-                return `<span class="hl-comment hl-beat hl-beat-quiet beat-chip beat-c${number ? ((number - 1) % 8) + 1 : 0}"`
-                    + ` data-number="${number || ''}" data-name="${escapeScriptAttribute(beat[2])}">${line}</span>`;
+                const chip = drawn(`hl-comment hl-beat beat-chip beat-c${number ? ((number - 1) % 8) + 1 : 0}`,
+                    beat[2], ` data-number="${number || ''}"`);
+                if (chip) return chip;
             }
             // A comment pin or a tag inside the line keeps its own marks
             if (line.includes('<') || !beat[2]) return `<span class="hl-comment hl-beat">${line}</span>`;
@@ -304,6 +317,8 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
         // Parentheticals: a whole line in brackets, such as (to camera)
         if (trimmed.startsWith('(') && trimmed.endsWith(')')) {
             if (!hush) return `<span class="hl-parenthetical">${line}</span>`;
+            const quietAside = drawn('hl-parenthetical', trimmed.slice(1, -1).trim());
+            if (quietAside) return quietAside;
             const open = raw.indexOf('(');
             const close = raw.lastIndexOf(')');
             return `<span class="hl-parenthetical">${escapeScriptHtml(raw.slice(0, open))}${marker(open, open + 1)}`
@@ -316,6 +331,8 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
             inDialogue = true;
             if (!hush) return `<span class="hl-character">${line}</span>`;
             const k = raw.indexOf('@') + 1;
+            const quietCue = drawn('hl-character hl-cue', raw.slice(k).trim());
+            if (quietCue) return quietCue;
             return `<span class="hl-character hl-cue">${escapeScriptHtml(raw.slice(0, k - 1))}${marker(k - 1, k)}${rest(k)}</span>`;
         }
 
