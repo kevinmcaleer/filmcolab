@@ -930,6 +930,61 @@ Storyboard-level discussion system:
 - Relative timestamps
 - Real-time updates across connected users
 
+The coach
+---------
+
+**Coach**, next to Outline and Story under the script, opens a panel that
+reviews the script and says how to make the video better (epic #636). It uses
+an AI account of your own; FilmColab never pays for or shares a key.
+
+- **Review my script** sends the script, the project's creative direction and
+  your channel profile to your model, once, when you press it. Before you
+  press, the panel names the model and the likely cost.
+- The review comes back as a verdict (Ready or Revise, with a score out of
+  100), bars for Hook, Structure, Clarity, Payoff and Ending, and notes. Each
+  note is pinned to the line it quotes, which is underlined in the script, and
+  is listed on the Checks tab too (issue #457).
+- A note says what a viewer will feel and what to do. Where a rewrite helps
+  it has a **Try** block: **Use this** writes it over the line, as typed, so
+  undo works. **Rewrite it myself** selects the line. **Dismiss** closes the
+  note.
+- The coach also looks at Promise and Pacing, and at your own rules: each
+  line of **Notes** in your channel profile is a rule ("Never open with a
+  greeting").
+- A review is advice. Unlike an agent's impact score, a Revise from the coach
+  does not hold the Publish steps.
+- After the script changes the panel says so and offers **Review again**,
+  which replaces the earlier notes: one whose line has gone is marked fixed.
+- People who can only view a project can read a review but not ask for one.
+  Everyone spends their own key: an editor on your project cannot spend
+  yours.
+
+Connecting an AI
+~~~~~~~~~~~~~~~~
+
+**Profile > AI coach** holds your connection (issues #158, #160, #624, #625):
+
+- **Connect OpenRouter** sends you to OpenRouter to approve FilmColab and set
+  a spending limit there; you come back connected, with no key to copy.
+- Or paste a key from Anthropic, OpenAI or Google Gemini. FilmColab checks it
+  with the provider before keeping it.
+- Adding or replacing a key asks for your FilmColab password again.
+- A key is encrypted on the server and never shown again: the page shows its
+  last four characters, when it was added and when it was last used. It
+  works on every device you sign in on. **Remove** forgets it at once.
+- **Full reviews use** and **Quick questions use** choose the models,
+  **Tone** is Gentle or Direct, and **Stop at, each month** is a limit in
+  dollars: at the limit the coach stops until you raise it or the month ends.
+- **This month** shows what the coach has spent. Costs are estimates from
+  list prices; your provider's bill is the real figure.
+- An API token cannot read or change any of this, so a token handed to an
+  agent cannot reach your keys.
+
+Not built yet: asking the coach questions (#629), another fix for a note
+(#628), tips at other stages (#630), reviewing a cut (#631), learning from
+published videos (#632), a per-project switch that keeps a script away from AI
+(#633) and a custom endpoint for self-hosted models (#634).
+
 Who's here
 ----------
 

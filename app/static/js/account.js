@@ -160,6 +160,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('logout-everywhere')?.addEventListener('click', logoutEverywhere);
         loadProfile();
         initApiTokens();
+        if (typeof initAiSettings === 'function') initAiSettings();
     }
     if (document.getElementById('billing-content')) {
         for (const button of document.querySelectorAll('.plan-card [data-plan]')) {

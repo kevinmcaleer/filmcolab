@@ -129,6 +129,15 @@ async def profile(request: Request):
     return templates.TemplateResponse(request, "profile.html", {"user": None})
 
 
+@router.get("/profile/openrouter", response_class=HTMLResponse)
+async def openrouter_return(request: Request):
+    """Where OpenRouter sends a person back with a one-time code; the page trades it for their key (issue #624)."""
+    response = templates.TemplateResponse(request, "openrouter_return.html", {"user": None})
+    # The address carries the code: keep it out of the Referer of anything this page loads or links to
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
 @router.get("/billing", response_class=HTMLResponse)
 async def billing(request: Request):
     """Billing and subscription page."""

@@ -1,0 +1,98 @@
+/* AI coach on the Profile page (issues #158, #160, #624, #625): connections,
+   your own keys, the coach's choices and this month's spend. */
+.ai-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--fc-space-6);
+    padding: var(--fc-space-4) 0;
+    border-bottom: 1px solid var(--fc-color-line);
+}
+
+.ai-row-about small {
+    display: block;
+    color: var(--fc-color-muted);
+}
+
+.ai-row-actions {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--fc-space-2);
+}
+
+.ai-ok {
+    margin-left: var(--fc-space-2);
+    color: var(--fc-color-ok);
+    font-size: var(--fc-type-small-size);
+}
+
+.ai-sub {
+    margin: var(--fc-space-8) 0 var(--fc-space-3);
+    font-size: var(--fc-type-ui-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.ai-key-form {
+    padding: 0 0 var(--fc-space-6);
+    border-bottom: 1px solid var(--fc-color-line);
+}
+
+.ai-key-form .ai-sub {
+    margin-top: var(--fc-space-6);
+}
+
+.ai-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--fc-space-6);
+}
+
+.ai-grid .form-label {
+    display: block;
+}
+
+.ai-usage {
+    display: block;
+    width: 100%;
+    height: var(--fc-space-4);
+    margin: var(--fc-space-2) 0;
+    border: 0;
+    border-radius: var(--fc-radius-pill);
+    background: var(--fc-color-hover);
+    overflow: hidden;
+    appearance: none;
+}
+
+.ai-usage::-webkit-progress-bar {
+    background: var(--fc-color-hover);
+}
+
+.ai-usage::-webkit-progress-value {
+    background: var(--fc-color-accent);
+}
+
+.ai-usage::-moz-progress-bar {
+    background: var(--fc-color-accent);
+}
+
+.ai-return {
+    max-width: 32rem;
+}
+
+@media (max-width: 600px) {
+    .ai-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .ai-row {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: var(--fc-space-3);
+    }
+
+    .ai-row-actions {
+        justify-content: flex-start;
+    }
+}

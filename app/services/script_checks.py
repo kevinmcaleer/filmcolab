@@ -67,9 +67,11 @@ def finding_dict(finding: ScriptFinding, script: str) -> dict:
     return {
         "id": finding.id, "kind": finding.kind, "kind_label": KIND_LABELS.get(finding.kind, finding.kind),
         "pass_number": finding.pass_number, "quote": finding.quote, "finding": finding.finding,
-        "severity": finding.severity, "verdict": finding.verdict, "source": finding.source,
+        "severity": finding.severity, "category": finding.category, "verdict": finding.verdict,
+        "source": finding.source,
         "suggestion": finding.suggestion, "status": finding.status, "reason": finding.reason,
         "written_by": finding.written_by, "written_source": finding.written_source,
+        "written_model": finding.written_model,
         "placed": where is not None, "from": where[0] if where else None, "to": where[1] if where else None,
         "created_at": finding.created_at, "closed_by": finding.closed_by, "closed_at": finding.closed_at,
         "script_saved_at": finding.script_saved_at, "closed_script_saved_at": finding.closed_script_saved_at,
@@ -84,7 +86,7 @@ def _close(finding: ScriptFinding, status: str, who: str, storyboard: Storyboard
 
 
 def add_findings(db: Session, storyboard: Storyboard, kind: str, items: List[dict], writer: str, source: str,
-                 replace_earlier: bool = True) -> List[ScriptFinding]:
+                 replace_earlier: bool = True, model: Optional[str] = None) -> List[ScriptFinding]:
     """
     A new pass of findings of one kind. With `replace_earlier`, the open
     findings of earlier passes close: fixed if their quote has gone from the
@@ -105,7 +107,8 @@ def add_findings(db: Session, storyboard: Storyboard, kind: str, items: List[dic
     for item in items:
         finding = ScriptFinding(
             storyboard_id=storyboard.id, kind=kind, pass_number=number, quote=(item.get("quote") or "").strip(),
-            finding=item["finding"].strip(), severity=item.get("severity"), verdict=item.get("verdict"),
+            finding=item["finding"].strip(), severity=item.get("severity"), category=item.get("category"),
+            verdict=item.get("verdict"), written_model=model,
             source=item.get("source"), suggestion=item.get("suggestion"), status="open", written_by=writer,
             written_source=source, script_saved_at=storyboard.script_saved_at, created_at=now)
         db.add(finding)
@@ -160,16 +163,24 @@ def score_dict(score: Optional[ImpactScore]) -> Optional[dict]:
     return {
         "id": score.id, "overall": score.overall, "verdict": score.verdict, "dimensions": score.dimensions or [],
         "summary": score.summary, "written_by": score.written_by, "written_source": score.written_source,
+        "written_model": score.written_model,
         "cleared_by": score.cleared_by, "cleared_at": score.cleared_at, "created_at": score.created_at,
-        "holds_publish": score.verdict == "revise" and score.cleared_at is None,
+        "advisory": bool(score.advisory),
+        "holds_publish": _holds(score),
     }
 
 
+def _holds(score: ImpactScore) -> bool:
+    """A Revise holds the Publish steps until a person lets it through, unless it was only advice."""
+    return score.verdict == "revise" and score.cleared_at is None and not score.advisory
+
+
 def set_score(db: Session, storyboard: Storyboard, verdict: str, overall: Optional[int], dimensions: List[dict],
-              summary: Optional[str], writer: str, source: str) -> ImpactScore:
+              summary: Optional[str], writer: str, source: str, model: Optional[str] = None,
+              advisory: bool = False) -> ImpactScore:
     score = ImpactScore(storyboard_id=storyboard.id, verdict=verdict, overall=overall, dimensions=dimensions or None,
                         summary=(summary or "").strip() or None, written_by=writer, written_source=source,
-                        created_at=_now())
+                        written_model=model, advisory=advisory, created_at=_now())
     db.add(score)
     db.commit()
     db.refresh(score)
@@ -188,7 +199,7 @@ def clear_hold(db: Session, score: ImpactScore, who: str, source: str) -> Impact
 
 def publish_held(db: Session, storyboard_id: int) -> bool:
     score = latest_score(db, storyboard_id)
-    return bool(score and score.verdict == "revise" and score.cleared_at is None)
+    return bool(score and _holds(score))
 
 
 HOLD_MESSAGE = ("The impact score says revise, so the Publish steps wait. Revise the script and score it again, "

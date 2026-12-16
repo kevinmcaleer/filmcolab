@@ -1,0 +1,42 @@
+{
+  "note": "Models offered on the AI settings page, with list prices in US dollars per million tokens. Check prices against each provider's page when changing this file. `fallbacks` marks Claude models that take Anthropic's server-side refusal fallback.",
+  "providers": {
+    "anthropic": {
+      "deep": "claude-sonnet-5-5",
+      "quick": "claude-haiku-5-5",
+      "models": [
+        {"id": "claude-opus-5-5", "label": "Claude Opus 5.5", "input": 4.0, "output": 20.0, "fallbacks": true},
+        {"id": "claude-sonnet-5-5", "label": "Claude Sonnet 5.5", "input": 2.0, "output": 10.0, "fallbacks": true},
+        {"id": "claude-haiku-5-5", "label": "Claude Haiku 5.5", "input": 0.1, "output": 0.5}
+      ]
+    },
+    "openai": {
+      "deep": "gpt-6.1-terra",
+      "quick": "gpt-6-luna",
+      "models": [
+        {"id": "gpt-6.2-sol", "label": "GPT-6.2 Sol", "input": 2.0, "output": 10.0},
+        {"id": "gpt-6.1-terra", "label": "GPT-6.1 Terra", "input": 1.0, "output": 5.0},
+        {"id": "gpt-6-luna", "label": "GPT-6 Luna", "input": 0.1, "output": 0.5}
+      ]
+    },
+    "gemini": {
+      "deep": "gemini-3.5-flash",
+      "quick": "gemini-3.1-flash-lite",
+      "models": [
+        {"id": "gemini-3.1-pro-preview", "label": "Gemini 3.1 Pro", "input": 2.0, "output": 12.0},
+        {"id": "gemini-3.5-flash", "label": "Gemini 3.5 Flash", "input": 1.5, "output": 9.0},
+        {"id": "gemini-3.1-flash-lite", "label": "Gemini 3.1 Flash-Lite", "input": 0.25, "output": 1.5}
+      ]
+    },
+    "openrouter": {
+      "deep": "anthropic/claude-sonnet-5.5",
+      "quick": "anthropic/claude-haiku-5.5",
+      "models": [
+        {"id": "anthropic/claude-sonnet-5.5", "label": "Claude Sonnet 5.5", "input": 2.0, "output": 10.0},
+        {"id": "anthropic/claude-haiku-5.5", "label": "Claude Haiku 5.5", "input": 0.1, "output": 0.5},
+        {"id": "openai/gpt-6.1-terra", "label": "GPT-6.1 Terra", "input": 1.0, "output": 5.0},
+        {"id": "google/gemini-3.5-flash", "label": "Gemini 3.5 Flash", "input": 1.5, "output": 9.0}
+      ]
+    }
+  }
+}

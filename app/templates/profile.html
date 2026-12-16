@@ -4,6 +4,10 @@
 
 {% block body_attrs %} class="app-page"{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='/css/ai_settings.css') }}?v={{ app_version }}">
+{% endblock %}
+
 {% block content %}
 <div class="page">
     <h1 class="page-title">Profile</h1>
@@ -94,6 +98,86 @@
             </form>
         </section>
 
+        <!-- AI coach (issues #158, #160, #624, #625): your own AI account, kept on your FilmColab account -->
+        <section class="page-section" id="ai-coach" aria-labelledby="profile-ai-title">
+            <h2 class="page-section-title" id="profile-ai-title">AI coach</h2>
+            <p class="page-body">
+                The coach reviews your scripts with an AI account of your own. Connect once and it
+                works on every device you sign in on. Keys are stored encrypted and never shown again.
+            </p>
+            <p class="page-body" id="ai-off" hidden>
+                AI isn't set up on this server yet. Whoever runs it can add a master key; the
+                deployment guide says how.
+            </p>
+            <div id="ai-on" hidden>
+                <div id="ai-connections"></div>
+                <form id="ai-key-form" class="ai-key-form" hidden>
+                    <h3 class="ai-sub" id="ai-key-title">Add a key</h3>
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <label for="ai-key-value" class="form-label" id="ai-key-label">Key</label>
+                            <input type="password" class="form-control font-monospace" id="ai-key-value"
+                                   autocomplete="off" spellcheck="false" required>
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="ai-key-password" class="form-label">Your FilmColab password</label>
+                            <input type="password" class="form-control" id="ai-key-password"
+                                   autocomplete="current-password" required>
+                        </div>
+                        <div class="col-12 d-flex gap-2">
+                            <button type="submit" class="btn btn-light" id="ai-key-save">Check and save</button>
+                            <button type="button" class="btn btn-light" id="ai-key-cancel">Cancel</button>
+                        </div>
+                    </div>
+                </form>
+                <p class="form-text">
+                    A Claude, ChatGPT or Gemini chat subscription is not a key. A key comes from the
+                    provider's developer page and is billed to you by them.
+                </p>
+
+                <form id="ai-settings-form" hidden>
+                    <h3 class="ai-sub">How the coach works for you</h3>
+                    <div class="ai-grid">
+                        <div>
+                            <label for="ai-deep-model" class="form-label">Full reviews use</label>
+                            <select class="form-select" id="ai-deep-model"></select>
+                        </div>
+                        <div>
+                            <label for="ai-quick-model" class="form-label">Quick questions use</label>
+                            <select class="form-select" id="ai-quick-model"></select>
+                        </div>
+                        <div>
+                            <span class="form-label" id="ai-tone-label">Tone</span>
+                            <div class="btn-group d-flex" role="group" aria-labelledby="ai-tone-label">
+                                <input type="radio" class="btn-check" name="ai-tone" id="ai-tone-gentle" value="gentle">
+                                <label class="btn btn-light" for="ai-tone-gentle">Gentle</label>
+                                <input type="radio" class="btn-check" name="ai-tone" id="ai-tone-direct" value="direct">
+                                <label class="btn btn-light" for="ai-tone-direct">Direct</label>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="ai-cap" class="form-label">Stop at, each month</label>
+                            <div class="input-group">
+                                <span class="input-group-text">$</span>
+                                <input type="number" class="form-control" id="ai-cap" min="0" max="1000" step="0.5"
+                                       inputmode="decimal">
+                            </div>
+                        </div>
+                    </div>
+                    <p class="form-text" id="ai-settings-status" role="status"></p>
+
+                    <h3 class="ai-sub">This month</h3>
+                    <progress class="ai-usage" id="ai-usage-bar" max="100" value="0" aria-labelledby="ai-usage-text"></progress>
+                    <p class="form-text" id="ai-usage-text"></p>
+                </form>
+                <p class="form-text">
+                    <i class="bi bi-shield-check" aria-hidden="true"></i>
+                    Your script is sent to your provider only when you press a coach button. Costs are
+                    estimates from list prices; your provider's bill is the real figure.
+                </p>
+            </div>
+        </section>
+
         <section class="page-section" aria-labelledby="profile-sessions-title">
             <h2 class="page-section-title" id="profile-sessions-title">Where you're logged in</h2>
             <p class="page-body">
@@ -158,6 +242,7 @@
 
 {% block extra_js %}
 <script src="{{ url_for('static', path='/js/api_tokens.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/ai_settings.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/account.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/channel_profile.js') }}?v={{ app_version }}"></script>
 {% endblock %}

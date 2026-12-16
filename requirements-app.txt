@@ -52,6 +52,11 @@ pykeynote==0.5.0
 # HTTP client (YouTube, video stats, script fetches)
 httpx==0.28.1
 
+# AI on a user's own key (epic #636): Claude through Anthropic's SDK; the other
+# providers are called with httpx
+anthropic==1.17.0
+cryptography>=42
+
 # WebSockets for Real-time Collaboration
 websockets==17.3
 

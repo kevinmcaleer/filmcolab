@@ -303,3 +303,16 @@ def make_ready_cut(db, storyboard_id, title="Rough cut", fps=(25, 1), frames=250
     db.commit()
     db.refresh(cut)
     return cut
+
+
+@pytest.fixture
+def ai_master_key(monkeypatch) -> str:
+    """Turn on AI key storage with a fresh master key, as a server with one set up (issue #158)."""
+    import base64
+    from config.settings import settings as app_settings
+    key = base64.b64encode(os.urandom(32)).decode("ascii")
+    monkeypatch.setattr(app_settings, "AI_KEYS_MASTER_KEY", key)
+    monkeypatch.setattr(app_settings, "AI_KEYS_MASTER_KEY_FILE", "")
+    monkeypatch.setattr(app_settings, "AI_KEYS_MASTER_KEY_VERSION", 1)
+    monkeypatch.setattr(app_settings, "AI_KEYS_PREVIOUS_MASTER_KEY", "")
+    return key
