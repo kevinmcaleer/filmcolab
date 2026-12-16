@@ -322,8 +322,14 @@ telling a better story. Nothing in it uses AI.
 * A **card** is one idea, such as Hook, Stakes, Setback, Turning point or
   Payoff, with a question to answer and an example. The example is from a
   maker video, or from a drama when the project's writing style is film.
-* **Add this beat** writes a line under the heading of the section the caret
-  is in, such as ``// Beat: Setback``. It is a comment: it stays out of what
+* **Add this beat** writes a line where the caret is, such as
+  ``// Beat: Setback``, on a line of its own above the line you are on. It
+  steps above a ``@NAME`` cue so it never parts the cue from its words. With
+  the caret in the notes above the first heading it goes into the first
+  section and the script scrolls to it, and a beat that was left up there can
+  be moved with **Move to** in the strip. In the script a beat has a
+  bookmark in the margin and its name as a coloured label, so it does not
+  read as one more note. It is a comment: it stays out of what
   you read, the teleprompter and the PDF. **Remove** takes it out again. You
   can also type the line yourself, with any name.
 * A **shape** is a short list of beats in order. The strip at the top of the

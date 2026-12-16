@@ -4043,3 +4043,8 @@ Kev's ask: clips dropped into a Final Cut event need identifying against the sto
 - Footage rows in a group show a badge with the role and the number of angles.
 - Still to do: tighten the offset against the sound (records keep no sound levels yet), angle names in settings.
 
+
+### Story beats: look and placement (Kev's feedback, 16 December 2026)
+
+- A beat line was drawn as a tinted comment and read as one more note. It is now upright with a bookmark in the margin and its name as a coloured label (`.hl-beat`, `.hl-beat-mark`, `.hl-beat-name`). Only colour, weight and an outline change, so every character keeps its width and the caret stays in step with the textarea.
+- **Add this beat** writes the line where the caret is (`addBeatAt`), above the caret's line and above a `@NAME` cue or direction. It used to go under the section's heading, and above every line of the script when the caret was in the notes before the first heading, which is where Kev's went. From those notes it now goes into the first section and the script scrolls to it. `settleLooseBeats` moves one already left up there, offered in the panel's strip.

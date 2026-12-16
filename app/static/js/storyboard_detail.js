@@ -1782,9 +1782,17 @@ function highlightMarkdown(text, marks = []) {
         }
 
         // Comments (//)
-        // A story beat (story_beats.js) is a comment with a mark of its own
-        if (trimmed.startsWith('//'))
-            return `<span class="hl-comment${/^\/\/\s*beats?\s*:/i.test(trimmed) ? ' hl-beat' : ''}">${line}</span>`;
+        // A story beat (story_beats.js) is not a note: its name is drawn as a
+        // label, so it cannot be mistaken for the comments around it. The
+        // characters stay where they are, or the caret would drift.
+        if (trimmed.startsWith('//')) {
+            const beat = /^(\s*\/\/\s*beats?\s*:\s*)(.*?)(\s*)$/i.exec(raw);
+            if (!beat) return `<span class="hl-comment">${line}</span>`;
+            // A comment pin or a tag inside the line keeps its own marks
+            if (line.includes('<') || !beat[2]) return `<span class="hl-comment hl-beat">${line}</span>`;
+            return `<span class="hl-comment hl-beat"><span class="hl-beat-mark">${escapeScriptHtml(beat[1])}</span>`
+                + `<span class="hl-beat-name">${escapeScriptHtml(beat[2])}</span>${beat[3]}</span>`;
+        }
 
         // Content after a scene heading without a shot marker
         if (needsShotMarker && trimmed.length > 0)

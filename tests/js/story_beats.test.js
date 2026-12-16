@@ -7,7 +7,7 @@ const path = require('node:path');
 
 const {
     STORY_CARDS, STORY_SHAPES, STORY_GROUPS, storyCard, storyShape, defaultStoryShape, readBeatLine, scriptSections,
-    scriptBeats, sectionAtOffset, addBeat, removeBeat, shapeProgress, suggestBeat, sectionForBeat, layOutShape,
+    scriptBeats, sectionAtOffset, addBeat, addBeatAt, settleLooseBeats, removeBeat, shapeProgress, suggestBeat, sectionForBeat, layOutShape,
 } = require('../../app/static/js/story_beats.js');
 const { outlineBeats } = require('../../app/static/js/script_outline.js');
 
@@ -90,6 +90,62 @@ test('adding a beat writes its line under the heading, once', () => {
     assert.ok(second.includes('### Cold open\n// Beat: Hook\n// Beat: Stakes\n! TALKING HEAD'));
     assert.equal(addBeat('', -1, 'Hook'), '// Beat: Hook\n');
     assert.ok(addBeat('Loose text', -1, 'Hook').startsWith('// Beat: Hook\nLoose text'));
+});
+
+const NOTES_FIRST = [
+    '// Title: Open Duck Episode 5',
+    '// Description: Getting it to walk',
+    '',
+    '// Notes',
+    '// What fixed things',
+    '',
+    '### Problems',
+    '! TALKING HEAD',
+    'Writing down the problems.',
+].join('\n');
+
+test('a beat added from the notes above the first heading goes into the first section', () => {
+    const added = addBeat(NOTES_FIRST, -1, 'Hook');
+    assert.ok(added.startsWith('// Title: Open Duck Episode 5\n// Description: Getting it to walk\n\n// Notes'));
+    assert.ok(added.includes('### Problems\n// Beat: Hook\n! TALKING HEAD'));
+    assert.deepEqual(scriptBeats(added).map(beat => beat.section), [0]);
+    assert.equal(addBeat(added, -1, 'Hook'), added);
+});
+
+test('with no sections a beat goes under the title and description, not above them', () => {
+    const added = addBeat('// Title: Duck\n// Description: Walks\n\nJust some text', -1, 'Hook');
+    assert.ok(added.startsWith('// Title: Duck\n// Description: Walks\n// Beat: Hook\n'));
+});
+
+test('a beat added at the caret goes on its own line where the caret is', () => {
+    const at = SCRIPT.indexOf('Run the sweep script.') + 4;
+    const added = addBeatAt(SCRIPT, at, 'Setback');
+    assert.ok(added.includes('! SCREEN RECORDING\n// Beat: Setback\nRun the sweep script.'));
+    assert.deepEqual(scriptBeats(added).find(beat => beat.name === 'Setback').section, 2);
+    assert.equal(addBeatAt(added, at, 'Setback'), added);
+});
+
+test('a beat at the caret never parts a cue from its words, and a heading keeps its place', () => {
+    const script = '### One\n! SHOT\n@KEV\n(quietly)\nHello there.\n\n### Two\n! SHOT\nBye.';
+    assert.ok(addBeatAt(script, script.indexOf('Hello'), 'Hook').includes('! SHOT\n// Beat: Hook\n@KEV\n(quietly)\nHello there.'));
+    assert.ok(addBeatAt(script, script.indexOf('### Two') + 2, 'Payoff').includes('### Two\n// Beat: Payoff\n! SHOT\nBye.'));
+    assert.ok(addBeatAt(script, script.indexOf('Bye.'), 'Payoff').includes('### Two\n! SHOT\n// Beat: Payoff\nBye.'));
+});
+
+test('at a caret in the notes above the first heading, the beat still goes to the first section', () => {
+    const added = addBeatAt(NOTES_FIRST, NOTES_FIRST.indexOf('What fixed'), 'Hook');
+    assert.ok(added.includes('### Problems\n// Beat: Hook\n! TALKING HEAD'));
+    assert.ok(added.startsWith('// Title: Open Duck Episode 5'));
+    assert.equal(addBeatAt('', 0, 'Hook'), '// Beat: Hook\n');
+});
+
+test('beats left above the first heading can be moved into the first section', () => {
+    const loose = `// Beat: Hook\n${NOTES_FIRST}`;
+    const settled = settleLooseBeats(loose);
+    assert.ok(settled.startsWith('// Title: Open Duck Episode 5'));
+    assert.ok(settled.includes('### Problems\n// Beat: Hook\n! TALKING HEAD'));
+    assert.equal(settleLooseBeats(settled), settled);
+    assert.equal(settleLooseBeats('// Beat: Hook\nno sections'), '// Beat: Hook\nno sections');
 });
 
 test('removing a beat takes only its line out', () => {
