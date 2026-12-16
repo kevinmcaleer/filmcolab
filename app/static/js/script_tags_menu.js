@@ -9,7 +9,7 @@ const TAG_OWN_MAX = 12;
 const TAG_OWN_NAME = /^[A-Za-z0-9][A-Za-z0-9 '&+-]{0,23}$/;
 // Words a line of the script can already start with
 const TAG_RESERVED_NAMES = new Set(('part parts prop props tool tools software wardrobe vehicle vehicles animal animals set '
-    + 'title style note notes link links b-roll broll duration location locations resources host description http https todo')
+    + 'title style note notes link links b-roll broll duration location locations resources host description http https todo beat beats')
     .split(' ').concat(['b roll', 'on screen', 'on-screen', 'on screen text']));
 
 // The kinds the Tag as menu offers: the style's, any other the project shows, then its own
@@ -149,9 +149,12 @@ function tagTarget(editor) {
         ({ from, to } = word);
     }
     if (to - from > TAG_SELECTION_MAX) return null;
+    const covering = existing && existing.from <= from && existing.to >= to ? existing : null;
+    // Only words in action and dialogue are tagged, not a shot line or heading;
+    // a name on a tag line can still be changed (#581)
+    if (!covering && !taggableLine(text.split('\n')[lineIndexAt(text, from)])) return null;
     const name = tagNameFrom(text.slice(from, to));
     if (!name) return null;
-    const covering = existing && existing.from <= from && existing.to >= to ? existing : null;
     return { from, to, name: covering ? covering.name : name, existing: covering };
 }
 

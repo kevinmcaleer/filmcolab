@@ -54,14 +54,30 @@ describe('the top bar carries the project', () => {
         assert.doesNotMatch(status.className, /badge/);
     });
 
-    test('the people count shows only when someone else is here', async () => {
+    test('the circles show only when someone else is here (issue 586)', async () => {
         const { window, doc } = await loadWorkspace();
-        const people = doc.getElementById('active-users');
-        window.updateActiveUsers(1);
-        assert.equal(people.hidden, true);
-        window.updateActiveUsers(3);
-        assert.equal(people.hidden, false);
-        assert.equal(people.title, '3 people are here');
+        const presence = doc.getElementById('presence');
+        const mac = { session_id: 'a', user_id: 1, name: 'Kev', initials: 'KE', colour: 0, device: 'Mac', view: 'script', mode: 'editing', can_edit: true };
+        const phone = { ...mac, session_id: 'b', colour: 1, device: 'iPhone' };
+        window.handleWebSocketMessage({ type: 'welcome', session_id: 'a' });
+        window.handleWebSocketMessage({ type: 'presence', people: [mac] });
+        assert.equal(presence.hidden, true);
+        window.handleWebSocketMessage({ type: 'presence', people: [mac, phone] });
+        assert.equal(presence.hidden, false);
+        assert.equal(presence.querySelector('.presence-count').textContent, '2 here');
+        assert.deepEqual([...presence.querySelectorAll('.presence-person-name')].map(n => n.textContent),
+            ['You, on this Mac', 'You, on an iPhone']);
+        // The phone left: alone again
+        window.handleWebSocketMessage({ type: 'user_left', active_users: 1, people: [mac] });
+        assert.equal(presence.hidden, true);
+    });
+
+    test('nobody joining is announced in a toast: the circles say it', async () => {
+        const { window } = await loadWorkspace();
+        const toasts = [];
+        window.showFlashMessage = (text) => toasts.push(text);
+        window.handleWebSocketMessage({ type: 'user_joined', active_users: 2 });
+        assert.deepEqual(toasts, []);
     });
 });
 
@@ -105,8 +121,8 @@ describe('the work fills the window', () => {
 
     test('the script is a centred column with one gutter for the textarea and its highlight', () => {
         assert.match(css, /--script-gutter:\s*max\(1rem, calc\(\(100% - var\(--script-column\)\) \/ 2\)\)/);
-        assert.match(css, /#markdown-editor\s*\{[^}]*padding:\s*1rem var\(--script-gutter\)/);
-        assert.match(css, /\.editor-highlight\s*\{[^}]*padding:\s*1rem var\(--script-gutter\)/);
+        assert.match(css, /#markdown-editor\s*\{[^}]*padding:\s*1rem var\(--script-gutter-right, var\(--script-gutter\)\)/);
+        assert.match(css, /\.editor-highlight\s*\{[^}]*padding:\s*1rem var\(--script-gutter-right, var\(--script-gutter\)\)/);
     });
 
     test('the counts sit under the script', async () => {

@@ -77,6 +77,8 @@ struct OutlineView: View {
             FollowBar(model: model, followsRealCut: true)
             Divider()
             TakesTab(model: model, takes: model.takes, storyboard: storyboard)
+        case .footage:
+            FootageTab(model: model, takes: model.takes, footage: model.footage, storyboard: storyboard)
         }
     }
 

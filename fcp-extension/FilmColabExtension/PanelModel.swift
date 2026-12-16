@@ -33,6 +33,8 @@ final class PanelModel: ObservableObject {
     /// The Takes tab (issue #391): clips transcribed on this Mac, the shot the
     /// Script tab has at the playhead, and a shot picked by hand instead
     let takes = TakesModel()
+    /// The Footage tab (issue #607): this project's clips, filed under its scenes
+    let footage = FootageModel()
     @Published private(set) var scriptShotID: Int?
     @Published private(set) var takesShotID: Int?
     @Published private(set) var statusChanges: [Int: String] = [:]
@@ -138,6 +140,8 @@ final class PanelModel: ObservableObject {
         case .script, .takes:
             // The Takes tab learns the shot at the playhead from the Script page
             scriptPage.show(client.hostedPageURL("storyboards/\(storyboard.id)/companion"))
+        case .footage:
+            break
         case .teleprompter:
             teleprompterPage.show(client.hostedPageURL("storyboards/\(storyboard.id)/teleprompter"))
         }
@@ -233,9 +237,30 @@ final class PanelModel: ObservableObject {
         let transcript = transcripts.first { $0.path == take.path }
         let xml = takeFCPXML(take, clipDuration: transcript?.duration ?? take.end + 1,
                              frameRate: transcript?.frameRate ?? 25,
-                             width: transcript?.width ?? 1920, height: transcript?.height ?? 1080)
+                             width: transcript?.width ?? 1920, height: transcript?.height ?? 1080,
+                             sourceStart: transcript?.sourceStart ?? 0)
         let data = Data(xml.utf8)
         return fcpxmlItemProvider(named: take.clipName) { data }
+    }
+
+    /// The Footage tab's marks and scene keywords for Final Cut's browser
+    /// (issues #608 and #610), built here: the media is on this Mac.
+    func dragProvider(forFootageOf storyboard: StoryboardSummary) -> NSItemProvider {
+        let data = footage.fcpxml(named: storyboard.title).map { Data($0.utf8) }
+        return fcpxmlItemProvider(named: "\(storyboard.title) footage") {
+            guard let data else { throw FilmColabError.empty }
+            return data
+        }
+    }
+
+    /// The rough cut (issue #613): a new project, so nothing of the
+    /// editor's own is changed.
+    func dragProvider(forRoughCutOf storyboard: StoryboardSummary) -> NSItemProvider {
+        let data = footage.roughCutFCPXML(named: storyboard.title).map { Data($0.utf8) }
+        return fcpxmlItemProvider(named: "\(storyboard.title) rough cut") {
+            guard let data else { throw FilmColabError.empty }
+            return data
+        }
     }
 
     // MARK: Pairing a phone (issue #341)

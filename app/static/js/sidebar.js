@@ -189,10 +189,19 @@ function showSheetTab(name) {
     }
 }
 
+// True when a key would type a character other than its digit into a text
+// field: on a Mac, Option+3 types # (UK) or £ (US), so it is writing, not a
+// shortcut
+function altDigitTypes(event) {
+    const field = event.target && event.target.closest && event.target.closest('textarea, input, [contenteditable="true"]');
+    return Boolean(field) && event.key !== event.code.slice(5);
+}
+
 // Alt+1, Alt+2... pick a panel, counting the tabs on show. e.code, since
-// Alt+digit types a symbol on a Mac keyboard.
+// Alt+digit types a symbol on a Mac keyboard; in a text field that symbol is typed.
 function onSidebarKeydown(event) {
     if (event.altKey && !event.ctrlKey && !event.metaKey && /^Digit[1-9]$/.test(event.code)) {
+        if (altDigitTypes(event)) return;
         const tab = visibleSheetTabs()[Number(event.code.slice(5)) - 1];
         if (!tab || document.querySelector('.modal.show')) return;
         event.preventDefault();

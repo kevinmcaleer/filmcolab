@@ -19,7 +19,11 @@
         <img alt="" hidden><i class="bi bi-youtube" aria-hidden="true"></i>
     </a>
     <span class="live-status" id="ws-status" role="status" hidden></span>
-    <span class="live-people" id="active-users" hidden></span>
+    {# Who's here, one circle per open device (issue #586) #}
+    <div class="dropdown presence" id="presence" hidden>
+        <button class="presence-button" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Who's here" aria-label="Who's here"></button>
+        <ul class="dropdown-menu presence-menu"></ul>
+    </div>
 </div>
 {% endblock %}
 
@@ -69,9 +73,15 @@
             <!-- The outline: closed until asked for, in the margin beside the script (issue 393) -->
             <nav id="script-outline" class="script-outline" aria-label="Outline" hidden>
                 <div class="script-outline-head">
-                    <h3 class="script-outline-title">Outline</h3>
+                    <h3 class="visually-hidden">Outline</h3>
+                    <div class="outline-tabs" role="group" aria-label="Outline by sections or by story">
+                        <button type="button" class="outline-tab" data-outline-tab="sections" aria-pressed="true">Sections</button>
+                        <button type="button" class="outline-tab" data-outline-tab="story" aria-pressed="false">Story</button>
+                    </div>
                     <span id="script-outline-total" class="outline-time"></span>
                 </div>
+                <!-- The Story tab: the script through the chosen story shape (story_beats.js) -->
+                <div id="outline-story" class="outline-story" hidden></div>
                 <ul id="script-outline-tree" class="script-outline-tree" role="tree" aria-label="Sections and shots"></ul>
                 <p id="script-outline-empty" class="script-outline-empty" hidden>Sections appear here as you write them.</p>
                 <button type="button" id="outline-add-section" class="outline-add-section" hidden><i class="bi bi-plus" aria-hidden="true"></i> <span data-youtube-text="Add section">Add scene</span></button>
@@ -84,6 +94,18 @@
                     <span id="outline-key-remove"><kbd>Backspace</kbd> on an empty name removes it</span>
                 </p>
             </nav>
+            <!-- Story cards: closed until asked for, on the other side of the script (story_beats.js) -->
+            <aside id="story-panel" class="story-panel" aria-labelledby="story-panel-title" hidden>
+                <div class="story-panel-head">
+                    <h3 id="story-panel-title" class="story-panel-title">Story</h3>
+                    <button type="button" id="story-close" class="btn btn-light status-bar-tool" title="Close the story cards" aria-label="Close the story cards"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                </div>
+                <div class="story-tabs" role="group" aria-label="Story cards or story shapes">
+                    <button type="button" class="story-tab" data-story-tab="cards" aria-pressed="true">Cards</button>
+                    <button type="button" class="story-tab" data-story-tab="shapes" aria-pressed="false">Shapes</button>
+                </div>
+                <div id="story-body" class="story-body"></div>
+            </aside>
             <div class="editor-highlight-wrapper">
                 <div id="markdown-highlight" class="editor-highlight font-monospace" aria-hidden="true"></div>
                 <textarea id="markdown-editor" class="form-control font-monospace" placeholder="### Hook&#10;&#10;! TALKING HEAD&#10;&#10;Ever wanted a robot arm on your desk? Today we build one." spellcheck="false"></textarea>
@@ -93,6 +115,7 @@
         <div id="status-bar" class="status-bar">
             <strong class="script-fold-name">Script</strong>
             <button type="button" id="outline-toggle" class="btn btn-light status-bar-tool outline-toggle" aria-pressed="false" aria-controls="script-outline" title="Outline (Alt+O)"><i class="bi bi-layout-sidebar"></i> Outline</button>
+            <button type="button" id="story-toggle" class="btn btn-light status-bar-tool story-toggle" aria-pressed="false" aria-controls="story-panel" title="Story cards: beats, conflict and payoff"><i class="bi bi-signpost-split" aria-hidden="true"></i> Story</button>
             <!-- Read out as it changes; the buttons after it are not part of the announcement -->
             <span class="status-bar-live" role="status" aria-live="polite">
             <span id="status-bar-text" class="status-bar-text"></span>
@@ -126,6 +149,7 @@
                     <p>Select words and choose <strong>Tag as</strong> (Alt+T) to list a part, tool or prop the shot needs.</p>
                     </div>
                     <p>Type <code>/</code> on an empty line to pick from a menu.</p>
+                    <p>Press <kbd>Tab</kbd> on an empty line to write what usually comes next.</p>
                     <p>A missing <code>! SHOT</code> after a heading is added for you.</p>
                     <p class="mb-0">Lines starting <code>//</code> are comments: they stay in the script and are left out of the PDF and teleprompter.</p>
                 </div>
@@ -608,11 +632,15 @@
 <script src="{{ url_for('static', path='/js/script_characters.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_props.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/slash_menu.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/script_next.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_tags.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/comment_pins.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_checks.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_drafts.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_history.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/presence.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/remote_carets.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/script_ot.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_cards.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_headings.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_stats.js') }}?v={{ app_version }}"></script>

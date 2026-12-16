@@ -43,6 +43,9 @@ def save_script(db: Session, storyboard: Storyboard, markdown: str, user_id: Opt
     storyboard.script_saved_by = user_id
     storyboard.script_saved_at = now
     db.commit()
+    # Open editors see a change made outside the live script (#590)
+    from app.services.live_script import stored_script_changed
+    stored_script_changed(storyboard.id, markdown)
 
 
 def _drop_old_versions(db: Session, storyboard_id: int) -> None:

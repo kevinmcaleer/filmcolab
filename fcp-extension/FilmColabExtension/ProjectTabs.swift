@@ -3,7 +3,7 @@ import FilmColabKit
 
 /// What the panel shows for an open project.
 enum ProjectTab: String, CaseIterable, Identifiable {
-    case shots, script, teleprompter, takes
+    case shots, script, teleprompter, takes, footage
 
     var id: String { rawValue }
 
@@ -13,6 +13,7 @@ enum ProjectTab: String, CaseIterable, Identifiable {
         case .script: return "Script"
         case .teleprompter: return "Teleprompter"
         case .takes: return "Takes"
+        case .footage: return "Footage"
         }
     }
 }

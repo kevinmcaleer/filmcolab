@@ -1134,6 +1134,25 @@ The teleprompter extracts dialogue from markdown using these patterns:
 - The edit goes through `execCommand('insertText')` so Ctrl+Z restores the
   typed `/query`, with a `setRangeText` fallback.
 
+## Tab writes the next script element (#580)
+- `static/js/script_next.js`: `scriptLineKind` reads a line on its own,
+  `scriptElementAt` tells dialogue (a line in a block under an `@` cue) from
+  action, `scriptElementBefore` skips blanks and comments upward.
+  `nextCommands(element, { style, characters })` gives `{ hint, title,
+  commands }`: start/separator/transition -> heading; scene or `##` title ->
+  shot types (`nextShotCommands`, YouTube setups or film shots); shot ->
+  character cues, action, new character; cue or parenthetical -> the dialogue
+  line; dialogue or action -> other speaker first, then action, New shot
+  (whose `then` opens the shot types) and New section/scene.
+- `tabNextAt(text, start, end, options)` returns null (Tab left alone) for a
+  selection, a caret inside a line's words or the end of a comment line.
+- One command is written straight in with the slash menu's `insert`; several
+  open `openList` (trigger `tab` in `slash_menu.js`: no trigger character,
+  numbered items, a title and a help line; digits pick while nothing is typed).
+- The hint (`.script-tab-hint`, aria-hidden) sits in the editor wrapper on an
+  empty line, placed with `measureEditorLineTop`. Nothing is attached where
+  `(hover: none)` matches (phones, tablets without a keyboard).
+
 ## Shot type list on a shot
 - Resting the pointer on a shot for 500 ms (`SHOT_TYPE_MENU_DELAY`) opens a
   list of the shot kinds (`SHOT_KIND_LABELS`) beside it; a quicker pass shows
@@ -3917,3 +3936,146 @@ Each finding from the review, fixed or declined:
 - The template's 41 inline `onclick` handlers are now `data-page-action` attributes with one delegated listener. The cards, filmstrip and comments that the script draws still use inline handlers; moving those is the next step before a Content-Security-Policy.
 - The bulk card-sync endpoint is no longer needed: since epic #303 the script is saved as one `PUT` of its markdown and the server parses it.
 - `innerHTML` audit: every user-written field goes through `escapeHtml`; a character's initials did not and now do. Lists come from the server already escaped.
+
+## Who is in a project (issue #585, epic #584)
+
+The project page's socket (`/ws/storyboard/{id}`) now knows who is behind each connection. `app/services/presence.py` keeps a `Presence` per socket in `ConnectionManager.presence`: the person's name (full name, else username) and initials, whether they can edit (owner or editor), a colour (the first of the eight `scene-*` colours nobody in the room has), and what the device says about itself.
+
+- A page sends `{"type": "hello", "device": "Mac", "view": "script", "mode": "editing"}` after connecting, and again when any of those change. Labels are short plain words; anything else is ignored. Someone who can only view is always "viewing".
+- The first hello is answered with `{"type": "welcome", "session_id": ...}` so the page can find itself in the list. Whenever what others see changes, the room gets `{"type": "presence", "people": [...]}`, in joining order.
+- `user_left` carries the same `people` list, in one message, because a closing socket's handler may not get to send two. Sockets that never said hello (older pages, the Final Cut extension) still count in `active_users` but are not listed.
+- The same person on two devices is two entries, each with its own colour: that is how "You, on an iPhone" shows.
+- Rooms live in memory, like the teleprompter's, so this assumes one Uvicorn worker.
+
+## Who's here in the top bar (issue #586, epic #584)
+
+The bar's people count became a stack of circles (`#presence` in `storyboard_detail.html`, drawn by `renderPresence` in `app/static/js/presence.js`).
+
+- On connecting, and whenever the Script or Storyboard view changes, the page sends `hello` with a device label worked out from the user agent (`deviceLabel`: Mac, iPhone, iPad, Android phone, Windows PC…), the view, and "viewing" for a view-only project. `welcome` gives its own session id; `presence` and `user_left` give the list.
+- You come first, then everyone in the order they arrived. Four circles at most, the last as "+N". Each is the person's initials on their colour (`.is-colour-1`..`8`, the scene tokens); a dashed circle can only view; a phone has a small phone mark. On a phone only your circle and "+N" show.
+- The menu names your own devices "You, on this Mac" and "You, on an iPhone", everyone else by name, with "Editing the script" or "Viewing the storyboard".
+- Alone, or offline, nothing shows. The "Someone joined" toast is gone: the circles say it.
+
+## Other people's carets in the script (issue #587, epic #584)
+
+- The page sends `caret` {start, end} (nulls on blur) at most every 100 ms; the server keeps it on the presence entry (`PresenceRooms.set_caret`: people who can edit, after hello) and passes it on as `caret` {session_id, start, end}. The `presence` list carries each entry's last `caret`, so someone who joins sees everyone at once.
+- `app/static/js/remote_carets.js` draws them in `.remote-carets`, a layer over the editor: positions come from a DOM Range on the highlight layer (`#markdown-highlight`), which holds the same text laid out the same way, so wrapped lines and tabs measure right. A bar and a flag per person, a tint per selected line; colours are the presence colours.
+- Carets move with text changes before the next update arrives: `refreshRemoteCarets` (called from `updateHighlight`, which runs for your typing and server text alike) finds the splice with `scriptSplice` and shifts each caret through it (`shiftOffset`).
+- The flag fades after two seconds still (`is-still`), so it never covers what you are typing. The outline gets `.outline-person-dot` on the row from `cueForEditorLine`, and the Who's here menu's **Go to** scrolls their caret into view.
+
+## Live script edits put in one order (issue #588, epic #584)
+
+`app/services/script_ot.py` lets several devices type in the same script at once. An edit is a text operation over the whole script: a list of parts where a positive number keeps that many characters, a string inserts it and a negative number deletes that many (the ot.js shape). `transform(a, b)` shifts two edits made on the same text past each other so that either order gives the same text, and nothing either person typed is dropped; where both insert at the same place the first to arrive goes first.
+
+- `ScriptRoom` holds the text everyone has, a version (one more per edit) and the last 500 edits. `receive(base, op)` shifts an edit made on `base` past everything since, applies it and returns it as applied. A base older than the log, or newer than the room, raises `StaleEdit`; an edit that doesn't fit raises `EditError`. `replace(text)` brings in a change made outside (cards, API) as one edit.
+- On the socket: `script_open` answers `script_state` (text, version), loading the stored script (`storyboard_markdown`) when nobody has it open. `edit` {base, ops, id} answers `edit_ack` (id, version) and sends `edit` (ops, version, session_id) to everyone else; `resync` (text, version) when it can't be placed; `edit_refused` for someone who can only view.
+- The room closes when the last socket in the project leaves. Saving the room's text and pulling in outside changes is #590; until the editor uses it (#589) nothing sends these messages.
+- `transform_index` moves a caret through an edit, for other people's carets (#587).
+
+## Live typing in the editor (issue #589, epic #584)
+
+- `app/static/js/script_ot.js` is the browser's copy of `script_ot.py` (`otFromSplice`, `otApply`, `otTransform`, `otCompose`, `otTransformIndex`), plus `LiveScript`, the usual OT client: at most one edit in flight (`pending`), typing made meanwhile composed into `buffer` and sent after the ack, edits from others transformed past both before they are applied.
+- On connecting, the page sends `script_open`; `script_state` starts the client. If this device has typing that never reached the server it goes to the room on top; otherwise the room's text replaces the editor's.
+- Every local change reaches the room through `updateHighlight` (typing, card actions, Undo, shot markers added on save) calling `noteLiveScriptText`, which sends the splice from the last text the client knew. Incoming edits go through `applyLiveEdit`: your caret and selection move with `otTransformIndex`, `replaceChangedText` keeps Undo to your own edits, and the storyboard redraws.
+- `updateMarkdownFromCards` does nothing while live: the room's text is the script.
+- The server takes one edit per project at a time and sends its ack and broadcast before the next (`ConnectionManager.script_locks`), so every device sees edits in the room's order, which the client relies on.
+- `resync` restarts from the room's text, keeping typing it never got as a draft to restore; `edit_refused` (view only) stops the client. When the socket drops the client stops and saving works as before.
+- Until #590 each device still saves the script with `PUT .../markdown` after its own typing, so the stored script follows the room's text a second behind.
+
+## Server saves the live script, and reconnecting catches up (issue #590, epic #584)
+
+- `app/services/live_script.py` `LiveSaver`: one debounced save per project, `SAVE_DELAY` (1 s) after the last edit, through `write_script`, so cards, versions and characters follow as before. A failed save tries again after `RETRY_DELAY`; the last device to leave saves at once (`ConnectionManager.close_script`). Each save sends `script_saved {version}`; `! SHOT` lines added on save come back to everyone as an edit (`bring_in`). A script with no scenes or shots is not stored over cards (`wipes_every_card`), as the editor already refused.
+- `ScriptRoom` keeps `stored` (the text last stored) and `since_stored` (the edits since, composed). `stored_script_changed`, called from `save_script`, brings any other write (a card renamed on the storyboard, the API, MCP, a restored version) into the open room: `outside()` transforms the stored change past `since_stored`, so typing not yet saved is kept. The room's own save runs inside `saving_live()` and is skipped.
+- Each logged edit keeps its origin `(client, id)`; edits from devices carry `client`. `script_open {base, epoch}` gets `script_catchup {edits, base, version, epoch}` when the same room (epoch) still has the edits since `base`, otherwise `script_state` (with `epoch`). An edit already in the log is not applied twice (`AlreadyHave`), and broadcast edits carry their origin, so a device whose edit went out on the old connection takes it as the ack.
+- Client: `LiveScript.offline()` keeps the state and gathers typing while the socket is down; `catchup()` applies the missed edits, acks its own, sends an edit that never arrived again and then the offline typing. `saveScriptNow` no longer sends `PUT .../markdown` while live; the draft stays on the device until `script_saved` covers this device's last edit (`liveScriptStored`, which also reloads cards and characters). If the room was closed meanwhile and nobody changed the script, offline typing goes on top; otherwise it is kept as a draft to restore. When the socket gives up, the device saves the old way again (`leaveLiveScript`).
+
+## Story cards: beats beside the script (Kev's ask, December 2026)
+
+Helper cards for telling a better story, after Kev pointed at card decks of storytelling tactics. The cards and their wording are our own, written from general story craft; nothing is copied from a published deck.
+
+- A beat is a line in the script, `// Beat: Setback`, under its section's heading, the same way a tag is a line (#361). No table and no migration: the script stays the one record, Undo and history cover it, and it is a comment to everything that reads the script aloud.
+- `app/static/js/story_beats.js` holds the cards (`STORY_CARDS`: name, group, question, a maker example, a film example, what to say when it is missing), the shapes (`STORY_SHAPES`: beats in order) and the rules (`scriptBeats`, `addBeat`, `removeBeat`, `shapeProgress`, `suggestBeat`, `layOutShape`), then the panel. It is fetched on first open by `loadStoryBeats` in `script_outline.js`, so the page's request count and budget do not move until someone opens it.
+- The suggested card is the earliest missing beat of the shape whose place in the shape is within one beat of where the caret's section is in the script, else the nearest. A story is told in order, so a missing setback is offered before the turning point.
+- The outline draws beats with a few lines of its own (`outlineBeats`), so the chips show without the panel code.
+- The chosen shape is kept in localStorage (`filmcolab.storyShape.<id>`), like the outline's state. It is a way of looking at the script, not part of it. Moving it to the project is the change to make if people want it to follow them between devices.
+- Not built: beats on the time rail, checks that read the prose (for example whether the opening asks a question), and drafting an answer with your own AI key (#174).
+
+## Footage tab: sort an event against the script (issues #605, #606, #607, epic #618)
+
+Kev's ask: clips dropped into a Final Cut event need identifying against the story. Proposal: https://claude.ai/artifact/2GznCPTV6UjKVaf8YSxj8b
+
+- Everything runs in the Final Cut panel on the Mac (`fcp-extension/`). No server change, no upload, no AI key.
+- One record per clip, made once: the Takes tab's `Transcript` gained `recordedAt`, `camera`, `silences`, `fileSize` and `fileModified`, all optional so old records still load. A record with no `silences` is from before and is read again; a different size or change time means the file was replaced (`isStale`).
+- Silences come from the loudness of each tenth of a second of the clip's sound (8 kHz mono, read from the audio already exported for speech recognition) and the words' times. Quiet is judged against the clip's own loud parts, so a quiet recording is not all silence.
+- `TakeMatcher` first counts how many of a stretch's words are in the line at all, which skips most of a clip, so 100 clips against a 150 line script stays quick. Its results are unchanged.
+- `FootageMatcher` (60% of a line, lines of three words or more) and `sortFootage` are pure functions in FilmColabKit with tests. A clip is listed under each scene it has takes of. A shot counts as not found when none of its lines is in any clip and no clip is filed under it; shots with no lines to say (B-roll) are not counted until #616.
+- Clips belong to a project by being dropped on its Footage tab (`FootageLibrary`, `Footage/<storyboard id>.json`), because transcripts are shared by every project on the Mac.
+- Filing by hand is a menu on the row, not a drag: rows are also where later drags into Final Cut start (#610).
+- Not in this part: writing keywords back to Final Cut (#608), trim marks (#609, #610), angles (#611), filming time for B-roll (#616).
+
+## Trim marks and sending them to Final Cut (issues #609, #610, #608, epic #618)
+
+- `Trimmer.plan` (FilmColabKit `Trim.swift`) is a pure function of the matched clips, their records and any keepers chosen by hand. It returns each clip's marks in time order, never overlapping: keeper, false start, repeat, silence, off script.
+- "Last complete take wins" is judged across the whole event, clips in the order filmed (recording time, else name), because a retake is often a new clip.
+- The take matcher finds a line restarted mid-sentence as one long take, sometimes cut off at its window. `splitRestart` looks for the line's first two words coming round again and keeps the later run when it says as much of the line as the whole stretch; the earlier part becomes a false start. A line that repeats its own opening ("the servo and the servo horn") is not split.
+- Off-script talk is shown but never rejected: an ad-lib may be the best thing in the clip.
+- A keeper chosen by hand is stored as the clip's path and the take's start (`KeeperChoice` under `lineKey`), in the project's footage library on the Mac.
+- `footageFCPXML` sends ratings, a keyword per scene and the Scene field in one event. Final Cut's own Hide Rejected then leaves the keepers. The event carries the name of the event the clips were dragged from, so Final Cut puts the marks in that event.
+- Final Cut counts a rating's start in the clip's own timecode, so the record keeps `sourceStart`, read from the asset's `start` in the FCPXML Final Cut hands over when clips are dragged from its browser. The Takes tab's trimmed drag now uses it too.
+- Still to be checked in Final Cut on a Mac: that importing the event updates the clips already there rather than adding copies. If it adds copies, the fallback is a separate "sorted" event (#608).
+
+## Rough cut from the keepers (issue #613, epic #618)
+
+- **Rough cut** in the Footage tab's header is a drag, like Marks: a new Final Cut project named "<project> rough cut". The editor's own projects are never touched.
+- Kit: `RoughCut.swift`. `roughCut(outline:plan:records:assignments:)` gives `RoughCutPiece`s in script order (take, filed, missing); `roughCutFCPXML` writes the project.
+- Keepers follow the script's lines, not the order filmed. Lines said in one go in one clip stay one clip.
+- No keeper for a shot: clips filed under it by hand, cut to the planned length; none, a gap "Missing: shot 2.3 Title" of the planned length with a to-do marker.
+- A clip filed under a shot that has keepers is B-roll, connected above its first keeper.
+- Chapter marker on each scene's first piece. To-do marker on a keeper under 85% of its line (`TrimMark.score`).
+- Each piece's note is "FilmColab shot <id>", for Import from Final Cut (#154).
+- Single clips until angles are grouped (#612).
+
+## Angles of the same moment (issue #611, epic #618)
+
+- Kit: `Angles.swift`. `CameraRole` (main, sound, phone, insta360) from the file's camera or name; `AngleFinder.groups` links clips of different roles by the words they share (votes on the time difference, a quarter of a second apart at most) or, for a clip with few words, by overlapping recording times.
+- A group's lead is the main camera, else the sound recorder. `shareTakes` gives the trimmer only the lead's take of a moment and files the other angles with it; `shareMarks` copies the lead's marks onto the other angles (`TrimMark.fromAngle`). Copied marks are not counted in totals or used by the rough cut.
+- Where the lead was not recording, an angle keeps its own takes and marks.
+- Footage rows in a group show a badge with the role and the number of angles.
+- Still to do: tighten the offset against the sound (records keep no sound levels yet), angle names in settings.
+
+
+### Story beats: look and placement (Kev's feedback, 16 December 2026)
+
+- A beat line was drawn as a tinted comment and read as one more note. It is now upright with a bookmark in the margin and its name as a coloured label (`.hl-beat`, `.hl-beat-mark`, `.hl-beat-name`). Only colour, weight and an outline change, so every character keeps its width and the caret stays in step with the textarea.
+- **Add this beat** writes the line where the caret is (`addBeatAt`), above the caret's line and above a `@NAME` cue or direction. It used to go under the section's heading, and above every line of the script when the caret was in the notes before the first heading, which is where Kev's went. From those notes it now goes into the first section and the script scrolls to it. `settleLooseBeats` moves one already left up there, offered in the panel's strip.
+
+### Story shapes: click to choose, and a gallery (Kev's feedback, 16 December 2026)
+
+- Kev clicked the shape cards to change shape: "Use this shape" did not read as a button because the beat chips above it looked the same. The whole card is now the button (`.story-shape-pick`, `aria-pressed`, a radio mark), beats are a numbered line and not chips, and the only button on the tab is the primary **Lay out these sections**.
+- **Browse all 12 shapes** opens a full-screen gallery (`openStoryGallery`, a dialog made on first use): twelve shapes sorted by kind of video, each with a cartoon banner (`STORY_ART`, one small robot per story). Eight shapes and forty beat cards are new, in our own names and words.
+- Scripts may hold no literal colours, so a banner's colours are classes (`sa-f-…`, `sa-s-…`) that `story_beats.css` mixes from the scene tokens. The art is the same in both themes, dimmed a little in the dark one.
+- The panel lists the shape in use first and then the usual four (`panelShapes`), so a shape picked in the gallery is always in view.
+
+### The outline's Story tab (Kev's ask, 16 December 2026)
+
+- Kev: "another tab on the Outline view that shows the structure but through the lens of the storybeat shapes". Mockup agreed the same morning.
+- `Sections | Story` in the outline's head. The Story tab is drawn by the lazy `story_beats.js` (`renderOutlineStory`); the page itself carries only the two tab buttons and the switch (`setOutlineTab`, key `filmcolab.outline.tab`).
+- `beatOfShots` gives each shot its beat: a beat runs from its line to the next beat's line. Written inside a shot (words follow before the next shot) it starts with that shot; under a heading or between shots, with the next one. `storyStructure` turns that into rows (the shape's order), parts (the bar, in script order) and the lead before the first beat.
+- `pacingNote` is one or two plain sentences: the beat that takes half or more of the video, whether the beat after it is missing, and what the last beat gets. It says nothing with fewer than two beats.
+- A beat that holds the whole of a section shows the section as one row; otherwise a row a shot.
+
+## Footage tab: saying what to do next (epic #618)
+
+- From Kev's first try (16 Dec 2026): 28 clips, 3.5 hours, against a 53 second script that was mostly `//` notes. Everything was Unsorted and the tab did not say why.
+- Empty tab: four numbered steps instead of "No footage yet".
+- `footageAdvice` (Kit `Suggest.swift`): when under half the clips are filed, a banner says whether the clips have no speech, the script is far thinner than the footage, or nothing matched, and what to do.
+- `suggestScenes`: a clip that says no script line gets a suggested scene from the words of the scene's titles, notes and directions (three or more distinct words, 1.3 times the runner-up; a word in several scenes counts for less). One click files it by hand.
+
+## Story beats in the Footage tab (epic #618)
+
+- Kev asked for the story beats view in the Footage tab (16 Dec 2026). While sorting footage the story question is "do I have the footage to tell it?", so beats are shown by footage, not as writing prompts.
+- Server: `app/services/story_beats.py` reads `// Beat:` lines per `###` section; `GET .../cards/hierarchy` adds `beats` to each scene (by order when sections and scenes line up, else by title).
+- Kit `Beats.swift`: `beatStatuses(sort:plan:)` gives each beat kept / unkept / none from its scene's keepers and filed clips; `missingBeatsLine`, `beatsSummary`.
+- Panel: Story strip (click goes to the scene), beat chip on scene headers and in the folder menu, "Beat: ..." markers in the rough cut.
+- The chosen story shape lives only in the browser, so the strip shows the beats that are in the script, not the shape's missing ones.
+

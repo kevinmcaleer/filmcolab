@@ -29,7 +29,7 @@ struct StoryboardList: Decodable {
 }
 
 /// A shot card as the hierarchy endpoint returns it.
-public struct Shot: Decodable, Identifiable, Hashable {
+public struct Shot: Decodable, Identifiable, Hashable, Sendable {
     public let id: Int
     public let title: String
     public let position: Int
@@ -77,17 +77,21 @@ public struct Shot: Decodable, Identifiable, Hashable {
 }
 
 /// A scene and its shots, in storyboard order.
-public struct StoryboardScene: Decodable, Identifiable, Hashable {
+public struct StoryboardScene: Decodable, Identifiable, Hashable, Sendable {
     public let id: Int
     public let title: String
     public let position: Int
     public let shots: [Shot]
+    /// Story beats written in the scene's section of the script
+    /// (`// Beat: Hook`). Nil from a server that does not send them yet.
+    public let beats: [String]?
 
-    public init(id: Int, title: String, position: Int = 0, shots: [Shot] = []) {
+    public init(id: Int, title: String, position: Int = 0, shots: [Shot] = [], beats: [String]? = nil) {
         self.id = id
         self.title = title
         self.position = position
         self.shots = shots
+        self.beats = beats
     }
 
     /// The scene runs as long as its shots.
@@ -95,7 +99,7 @@ public struct StoryboardScene: Decodable, Identifiable, Hashable {
 }
 
 /// `GET /api/storyboards/{id}/cards/hierarchy`.
-public struct StoryboardOutline: Decodable, Hashable {
+public struct StoryboardOutline: Decodable, Hashable, Sendable {
     public let scenes: [StoryboardScene]
 
     public init(scenes: [StoryboardScene]) {

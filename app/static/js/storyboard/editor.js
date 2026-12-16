@@ -247,8 +247,17 @@ function highlightMarkdown(text, marks = []) {
         }
 
         // Comments (//)
-        if (trimmed.startsWith('//'))
-            return `<span class="hl-comment">${line}</span>`;
+        // A story beat (story_beats.js) is not a note: its name is drawn as a
+        // label, so it cannot be mistaken for the comments around it. The
+        // characters stay where they are, or the caret would drift.
+        if (trimmed.startsWith('//')) {
+            const beat = /^(\s*\/\/\s*beats?\s*:\s*)(.*?)(\s*)$/i.exec(raw);
+            if (!beat) return `<span class="hl-comment">${line}</span>`;
+            // A comment pin or a tag inside the line keeps its own marks
+            if (line.includes('<') || !beat[2]) return `<span class="hl-comment hl-beat">${line}</span>`;
+            return `<span class="hl-comment hl-beat"><span class="hl-beat-mark">${escapeScriptHtml(beat[1])}</span>`
+                + `<span class="hl-beat-name">${escapeScriptHtml(beat[2])}</span>${beat[3]}</span>`;
+        }
 
         // Content after a scene heading without a shot marker
         if (needsShotMarker && trimmed.length > 0)
@@ -280,7 +289,11 @@ function updateHighlight() {
     const findings = typeof scriptFindingMarks === 'function' ? scriptFindingMarks(editor.value) : [];
     highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow, ...findings]);
     if (typeof renderTagLegend === 'function') renderTagLegend();
+    // The story cards follow the script once they are open (story_beats.js)
+    if (typeof noteStoryCaret === 'function') noteStoryCaret();
     updateEditorCueLine();
+    if (typeof noteLiveScriptText === 'function') noteLiveScriptText(editor.value);
+    if (typeof refreshRemoteCarets === 'function') refreshRemoteCarets();
 }
 
 function syncHighlightScroll() {
@@ -290,6 +303,7 @@ function syncHighlightScroll() {
     highlight.scrollTop = editor.scrollTop;
     highlight.scrollLeft = editor.scrollLeft;
     updateEditorCueLine();
+    if (typeof refreshRemoteCarets === 'function') refreshRemoteCarets();
 }
 
 // Character names: the storyboard's characters, then any other dialogue cues in the script
@@ -340,6 +354,8 @@ function initializeSlashMenus() {
 async function initializeMarkdownEditor() {
     updateHighlight();
     initializeSlashMenus();
+    // Tab writes what comes next (#580, script_next.js)
+    if (typeof initScriptNext === 'function') initScriptNext();
 
     const editor = document.getElementById('markdown-editor');
     if (editor) {
@@ -389,6 +405,11 @@ async function initializeMarkdownEditor() {
         }
         watchConnectionForScript();
         editor.addEventListener('click', handleEditorClick);
+        // The highlighted row follows the caret on keys and taps too (#582)
+        editor.addEventListener('keyup', followEditorCaret);
+        editor.addEventListener('input', followEditorCaret);
+        document.addEventListener('selectionchange', followEditorCaret);
+        editor.addEventListener('blur', () => updateEditorCueLine());
 
         // Sync scroll between editor and highlight backdrop
         editor.addEventListener('scroll', syncHighlightScroll);
@@ -476,12 +497,20 @@ function scheduleScriptSave() {
 }
 
 async function saveScriptNow(editor = document.getElementById('markdown-editor')) {
-    // Give content typed under a new scene heading its shot marker
-    fixMissingShotMarkers(editor);
+    // Give content typed under a new scene heading its shot marker. Live, the
+    // server adds it as it saves the room's text and sends it back to every
+    // device: adding it here as well races that save, and both lines land
+    if (!liveScriptIsActive()) fixMissingShotMarkers(editor);
+    if (typeof noteLiveScriptText === 'function') noteLiveScriptText(editor.value);
     // Sync locations from Locations section
     await syncLocationsFromMarkdown();
     // Then save the script, which syncs the cards
     await syncMarkdownToCardsRealtime();
+}
+
+// The script is open live (issue #589): the server stores it
+function liveScriptIsActive() {
+    return typeof liveScript !== 'undefined' && liveScript.active;
 }
 
 // Sends typing that is waiting for its save now, so a card change made next
@@ -657,6 +686,19 @@ async function syncMarkdownToCardsRealtime() {
 
     const previousCardCount = cards.length;
     const previousSceneCount = scenes.length;
+    // Live (issue #590): the text is already in the room, and the server
+    // stores it there; script_saved says when
+    // (offline, the typing waits on this device and goes to the room on reconnecting)
+    if (liveScriptIsActive()) {
+        if (!liveScript.allSaved) saveScriptDraft(storyboardId, markdown);
+        if (liveScript.live && liveScript.allSaved && scriptSaveTimer === null) {
+            await liveScriptStored();
+            return;
+        }
+        if (!liveScript.live) setScriptSaveState('offline');
+        await reloadCardsAfterSave(previousCardCount);
+        return;
+    }
     try {
         const saved = await apiRequest(`/api/script/storyboards/${storyboardId}/markdown`, {
             method: 'PUT',
@@ -686,6 +728,26 @@ async function syncMarkdownToCardsRealtime() {
         retryScriptSave();
     }
 
+    await reloadCardsAfterSave(previousCardCount);
+}
+
+// The server stored the live script with your typing in it (issue #590):
+// the draft on this device can go, and cards and characters catch up
+async function liveScriptStored() {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return;
+    clearScriptDraft(storyboardId);
+    savedScript = editor.value;
+    if (scriptSaveTimer === null) setScriptSaveState('saved');
+    if (scriptSaveError) {
+        scriptSaveError = false;
+        updateStatusBar(parseMarkdownToScenes(editor.value).warnings);
+    }
+    loadCharacters();
+    await reloadCardsAfterSave(cards.length);
+}
+
+async function reloadCardsAfterSave(previousCardCount) {
     try {
         // Reload cards in hierarchical format but don't update markdown (to avoid cursor jump)
         const response = await apiRequest(`/api/storyboards/${storyboardId}/cards/hierarchy`);
@@ -784,6 +846,9 @@ let savedScript = null;
 async function updateMarkdownFromCards({ force = false } = {}) {
     const editor = document.getElementById('markdown-editor');
     if (!editor) return;
+
+    // Typing live, the room's text is the script (#589)
+    if (typeof liveScript !== 'undefined' && liveScript.live) return;
 
     // Don't overwrite if user is actively editing or recently edited
     const typing = () => force ? scriptSavePending() : (isEditingMarkdown || Date.now() - lastMarkdownEditTime < 5000);

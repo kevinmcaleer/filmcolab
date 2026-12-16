@@ -88,4 +88,97 @@ Editing with the script (epic #383):
   tab follows the shot at the playhead; a line in no take offers **Mark Needs
   pickup** (``PUT /api/storyboards/{id}/cards/{card_id}``).
 
+Sorting footage (epic #618):
+
+- The **Footage** tab files a whole event's clips under the script's scenes.
+  Drag an event, clips or a folder onto it (or use **Choose…**, which also
+  takes the folder that holds the media, giving the sandboxed panel every
+  clip inside). Clips are read once, in the background, by the same reader as
+  the Takes tab; a clip is read again only if its file changed (#605).
+- Each clip's record (``Transcript`` in FilmColabKit) holds its timed words,
+  when it was recorded, the camera that made the file (``cameraName``: the
+  file's make and model, else a guess from the file name) and its silences:
+  stretches of 1.5 seconds or more with no word and sound under a tenth of the
+  clip's loud level (``silences``). A clip with no sound, or sound but no
+  speech, is kept with no words.
+- ``FootageMatcher`` runs ``TakeMatcher`` over every spoken line of the script
+  for each clip (at least 60% of a line's words; lines under three words are
+  ignored), so one clip can cover several shots. Where two lines claim the
+  same stretch the closer one keeps it. Nothing is guessed: a clip with no
+  match has no takes (#606).
+- ``sortFootage`` lists a clip under each scene it has takes of, names the
+  shots with lines that no clip says, and leaves the rest **Unsorted**. The
+  folder button files a clip under a scene or shot by hand; the choice, and
+  which clips belong to which project, are JSON per project in the
+  extension's Application Support folder (``Footage/<id>.json``). A shot with
+  no clip offers **Mark Needs pickup**; clicking a clip opens its shot in the
+  Takes tab (#607).
+- ``Trimmer`` marks each clip up from its words and silences (#609). The
+  keeper of a line is its last complete take (85% of the line's words) in the
+  whole event, clips taken in the order filmed; earlier complete takes are
+  repeats and partial ones false starts. A line restarted inside one take
+  ("today we build a, today we build a robot arm") keeps only its last run.
+  Three or more words in a row that are in no take are off script. Keepers get
+  a quarter-second handle where nothing is in the way, and no two marks
+  overlap. Each row draws the marks as a ribbon (the grey bar itself is sound
+  with no words in it, and silence is a dark gap cut out of it); **Keep another take** in the
+  row's menu swaps a repeat with the keeper, remembered per project.
+- The header shows filmed time, keeper time and the script's planned length,
+  and each scene its keepers against its planned length.
+- Drag **Marks** from the header onto a library in Final Cut (#610, #608):
+  ``footageFCPXML`` writes an ``event`` whose ``asset-clip`` elements carry
+  ``rating`` ranges (keepers ``favorite``; false starts, repeats and silence
+  ``reject``; off-script talk is left unrated), a ``keyword`` per scene
+  ("2 Wiring the servo") and the Scene field. The event is named after the
+  one the clips were dragged from, and times are counted from each clip's
+  timecode start, both read from the FCPXML Final Cut hands over
+  (``droppedEvent``). Clips added from Finder have neither, so the event is
+  named "<project> footage" and times count from zero.
+- Drag **Rough cut** from the header onto an event (#613): ``roughCut`` lays
+  the keepers out in script order and ``roughCutFCPXML`` writes them as a new
+  ``project``, so no project of the editor's is changed. Lines said one after
+  the other in one clip (half a second apart at most) stay one clip. A shot
+  with no keeper takes the clips filed under it by hand, cut to its planned
+  length, or becomes a ``gap`` named "Missing: shot 2.3 Close up" with a to-do
+  marker. A clip filed under a shot that has keepers is B-roll, connected
+  above the shot's first keeper. Each scene's first piece has a chapter
+  marker, a keeper that says less than 85% of its line a to-do marker, and
+  every piece a note "FilmColab shot <id>" for reading the project back
+  (#154). The timeline takes its size and frame rate from its first clip
+  with a picture.
+- ``AngleFinder`` groups clips that recorded the same moment on different
+  cameras (#611). Each clip has a camera role from what its file says or how
+  it is named: **Main** (anything with a picture that is not one of the
+  others), **Sound** (no picture), **iPhone** and **Insta360**. Two clips
+  with different roles are one moment when the same words are said the same
+  time apart in both (at least eight words, and half of those said while
+  both were recording); a clip with too few words is grouped by the cameras'
+  clocks when at least half of the shorter clip overlaps. One camera is never
+  two angles. The group's lead is the main camera, else the sound recorder:
+  ``shareTakes`` files every angle under the lead's scenes and has only the
+  lead's take of a moment judged, and ``shareMarks`` copies the lead's marks
+  onto the other angles at their own times, so every angle keeps and rejects
+  the same moments. A row in a group has a badge such as "Main, 3 angles".
+  The offset comes from word timings only; it is not yet tightened against
+  the sound, and angle names cannot be changed yet.
+- The tab says what to do next. Before any clip is added it lists the four
+  steps (add clips, check the sorting, see what to keep, send it to Final
+  Cut). When fewer than half the clips were filed, ``footageAdvice`` says why
+  in a banner: nothing is said in the clips, the script has far fewer spoken
+  words than the clips (notes, or a video filmed without a script), or none
+  of its lines were heard. ``suggestScenes`` offers a scene for a clip that
+  says no line of the script but uses at least three words of one scene's
+  titles, notes and directions, clearly more than of any other scene; the
+  row shows **File under 3 Getting the wiring right**, which files it by hand.
+- Story beats (``// Beat: Hook`` lines, written by the story helper cards)
+  show in the tab as the footage to tell the story with. The cards hierarchy
+  carries each scene's ``beats`` (``app/services/story_beats.py``). A **Story**
+  strip above the scenes lists the beats in order: green when a take is kept
+  (or clips are filed under a scene nothing is said in), amber when clips are
+  filed but no line has a keeper, dashed when there is no footage. Clicking a
+  beat goes to its scene. One line says which beats still need filming. Each
+  scene's header and the folder menu show its beats, and the rough cut puts a
+  "Beat: Hook" marker on the scene's first piece.
+- Nothing is uploaded.
+
 Still to come: a signed, notarised download (#152).
