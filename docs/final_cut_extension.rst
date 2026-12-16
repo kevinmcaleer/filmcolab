@@ -179,6 +179,24 @@ Sorting footage (epic #618):
   beat goes to its scene. One line says which beats still need filming. Each
   scene's header and the folder menu show its beats, and the rough cut puts a
   "Beat: Hook" marker on the scene's first piece.
+- **Marks** and **Rough cut** are things to drag, and look like buttons, so a
+  click on either opens a short note saying where to drag it. A clip's filing
+  menu is labelled **File**, and is also the row's right-click menu.
 - Nothing is uploaded.
 
 Still to come: a signed, notarised download (#152).
+
+Shot pictures
+-------------
+
+The storyboard draws its shot thumbnails in the browser
+(``app/static/js/shot_thumbnails.js``) and colours them with the theme's CSS,
+so the server cannot hand them out as images. The panel loads
+``/storyboards/{id}/panel-thumbnails`` in a web view that is never shown. That
+page (``panel_thumbnails.js``) reads the cards hierarchy with the panel's
+token, draws each shot exactly as the storyboard does, in its section's
+colour, and posts every picture to the panel as a PNG
+(``{type: "thumbnail", id, png}``). A picture of your own on a card is used in
+place of the drawing. Until the pictures arrive, and on a server without the
+page, the panel shows the plain placeholder from
+``/api/storyboards/{id}/cards/{card_id}/thumbnail``.

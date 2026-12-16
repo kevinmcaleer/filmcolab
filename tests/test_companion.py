@@ -20,6 +20,13 @@ def test_page_names_the_project_and_loads_its_script(client):
         assert f">{tab}</button>" in html
 
 
+def test_panel_thumbnails_page_draws_with_the_storyboards_own_code(client):
+    html = client.get("/storyboards/12/panel-thumbnails").text
+    assert 'data-storyboard-id="12"' in html
+    assert "/js/shot_thumbnails.js" in html and "/js/panel_thumbnails.js" in html
+    assert "/css/theme.css" in html and "/css/tokens.css" in html
+
+
 @pytest.mark.usefixtures("socket_db")
 class TestSocketWithApiToken:
     def test_owner_api_token_joins(self, client, auth_headers):
