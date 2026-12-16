@@ -33,6 +33,23 @@ describe('script highlighting', () => {
         ]);
     });
 
+    test('a story beat is drawn as a label, not as one more comment', () => {
+        const script = '### Hook\n// Beat: Turning point \n// a note\n//beats:\n! SHOT';
+        assert.deepEqual(classes(script), [
+            ['hl-scene', '### Hook'],
+            ['hl-comment hl-beat', '// Beat: Turning point '],
+            ['hl-beat-mark', '// Beat: '],
+            ['hl-beat-name', 'Turning point'],
+            ['hl-comment', '// a note'],
+            ['hl-comment hl-beat', '//beats:'],
+            ['hl-shot', '! SHOT'],
+        ]);
+        // Every character is still there, in order, so the caret lines up
+        const el = window.document.createElement('div');
+        el.innerHTML = window.highlightMarkdown(script);
+        assert.equal(el.textContent, `${script}\n`);
+    });
+
     test('a line the script cannot place stays an error, brackets or not', () => {
         assert.deepEqual(classes('### INT. LAB\n(to camera)').at(-1), ['hl-error', '(to camera)']);
     });

@@ -4343,10 +4343,37 @@ body.is-resizing {
     color: var(--fc-color-ink);
 }
 
-/* A beat's line in the script */
+/* A beat's line in the script: a bookmark in the margin and its name as a
+   label, upright and in colour, where a note is grey italics. Nothing here
+   changes a character's width, so the caret stays in step. */
 .hl-beat {
-    background: rgba(var(--fc-rgb-scene-3), 0.14);
-    box-shadow: -3px 0 0 var(--fc-color-script-character);
+    position: relative;
+    font-style: normal;
+}
+
+.hl-beat::before {
+    position: absolute;
+    top: 0.2em;
+    right: 100%;
+    width: 0.7em;
+    height: 0.95em;
+    margin-right: 0.6em;
+    background: var(--fc-color-script-character);
+    /* A bookmark: a tab with a notch cut from its foot */
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+    content: "";
+}
+
+.hl-beat-mark {
+    opacity: 0.6;
+}
+
+.hl-beat-name {
+    border-radius: var(--fc-radius-sm);
+    outline: 3px solid rgba(var(--fc-rgb-scene-3), 0.2);
+    background: rgba(var(--fc-rgb-scene-3), 0.2);
+    color: var(--fc-color-script-character);
+    font-weight: 600;
 }
 
 /* Beats on the outline's section rows */

@@ -216,23 +216,68 @@ function sectionAtOffset(text, offset) {
     return found;
 }
 
+// Lines at the top of a script that describe the video. A beat never goes above them.
+const SCRIPT_META_LINE = /^\s*\/\/\s*(title|description|style|duration|host|notes?)\s*:/i;
+
 // Writes the beat's line under the section's heading, after any beats already
-// there. Above the first heading when the script has no sections. The same
-// text comes back when the section already has the beat.
+// there. A caret above the first heading (`section` -1) is in the notes people
+// keep at the top, and a beat there would be lost among them, so it goes to the
+// first section. A script with no sections takes it at the top, under any
+// title and description lines. The same text comes back when the section
+// already has the beat.
 function addBeat(text, section, name) {
     const source = String(text || '');
     const lines = source.split('\n');
     const key = beatKey(name);
-    if (scriptBeats(source).some(beat => beat.section === section && beatKey(beat.name) === key)) return source;
     const sections = scriptSections(source);
-    const target = sections[section];
-    let at = target ? target.line + 1 : 0;
+    const index = sections.length ? Math.min(Math.max(section, 0), sections.length - 1) : -1;
+    if (scriptBeats(source).some(beat => beat.section === index && beatKey(beat.name) === key)) return source;
+    let at = 0;
+    if (index >= 0) {
+        at = sections[index].line + 1;
+    } else {
+        while (at < lines.length && SCRIPT_META_LINE.test(lines[at])) at++;
+    }
     while (at < lines.length && readBeatLine(lines[at])) at++;
     const card = storyCard(name);
     const line = `// Beat: ${card ? card.name : String(name).trim()}`;
     if (!source.trim()) return `${line}\n`;
     lines.splice(at, 0, line);
     return lines.join('\n');
+}
+
+// Writes the beat's line where the caret is: on a line of its own above the
+// caret's line, so it lands where you are looking. It steps above a `@NAME`
+// cue or a (direction) so it never parts them from their words, and on a
+// heading's own line it goes under the heading. Above the first heading it
+// goes into the first section, as addBeat does. The same text comes back when
+// the section already has the beat.
+function addBeatAt(text, offset, name) {
+    const source = String(text || '');
+    const section = sectionAtOffset(source, offset);
+    const sections = scriptSections(source);
+    if (section < 0 || !source.trim()) return addBeat(source, section, name);
+    const key = beatKey(name);
+    if (scriptBeats(source).some(beat => beat.section === section && beatKey(beat.name) === key)) return source;
+    const lines = source.split('\n');
+    let at = source.slice(0, Math.max(0, offset)).split('\n').length - 1;
+    if (at <= sections[section].line) return addBeat(source, section, name);
+    while (at - 1 > sections[section].line && /^\s*[@(]/.test(lines[at - 1])) at--;
+    const card = storyCard(name);
+    lines.splice(at, 0, `// Beat: ${card ? card.name : String(name).trim()}`);
+    return lines.join('\n');
+}
+
+// A beat left above the first heading belongs to the first section: moves
+// each one under that heading. The same text when there is none, or no section.
+function settleLooseBeats(text) {
+    const source = String(text || '');
+    const loose = scriptBeats(source).filter(beat => beat.section === -1);
+    if (!loose.length || !scriptSections(source).length) return source;
+    const drop = new Set(loose.map(beat => beat.line));
+    let settled = source.split('\n').filter((line, at) => !drop.has(at)).join('\n');
+    loose.forEach((beat) => { settled = addBeat(settled, 0, beat.name); });
+    return settled;
 }
 
 // Takes the beat's line out of the section (every section when `section` is null)
@@ -324,13 +369,14 @@ function layOutShape(text, shape) {
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
         STORY_CARDS, STORY_SHAPES, STORY_GROUPS, storyCard, storyShape, defaultStoryShape, readBeatLine, scriptSections,
-        scriptBeats, sectionAtOffset, addBeat, removeBeat, shapeProgress, suggestBeat, sectionForBeat, layOutShape,
+        scriptBeats, sectionAtOffset, addBeat, addBeatAt, settleLooseBeats, removeBeat, shapeProgress, suggestBeat, sectionForBeat, layOutShape,
     };
 }
 
 // ---- The panel ----
 
-const storyState = { tab: 'cards', open: null, skipped: new Set(), section: -1 };
+// `caret` is where the caret last was in the script, or null before it has been there
+const storyState = { tab: 'cards', open: null, skipped: new Set(), section: -1, caret: null };
 
 function storyEscape(text) {
     return String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -380,7 +426,8 @@ function storyNow() {
     const sections = scriptSections(text);
     const beats = scriptBeats(text);
     const shape = chosenStoryShape();
-    const section = Math.min(storyState.section, sections.length - 1);
+    // Above the first heading counts as the first section: that is where a beat added there goes
+    const section = sections.length ? Math.min(Math.max(storyState.section, 0), sections.length - 1) : -1;
     const suggestion = suggestBeat(shape, beats, section, sections.length, storyState.skipped);
     return { text, sections, beats, shape, section, suggestion };
 }
@@ -424,6 +471,17 @@ function storyCardHTML(card, now, { suggested = false } = {}) {
         + '</section>';
 }
 
+// A beat above the first heading sits among the notes at the top of the
+// script, where it is easy to lose: offer to put it in the first section
+function storyLooseHTML(now) {
+    const loose = now.beats.filter(beat => beat.section === -1);
+    if (!loose.length || !now.sections.length || !storyCanWrite()) return '';
+    const names = loose.map(beat => beat.name).join(', ');
+    const first = now.sections[0].title || 'Untitled';
+    return `<p class="story-strip-note">${storyEscape(names)} ${loose.length === 1 ? 'is' : 'are'} above the first section, among the notes.</p>`
+        + `<div class="story-card-actions"><button type="button" class="btn btn-light" data-story="settle">Move to “${storyEscape(first)}”</button></div>`;
+}
+
 function storyStripHTML(now) {
     const chips = shapeProgress(now.shape, now.beats).map((beat) => {
         if (!beat.has) return `<li class="story-beat story-beat-missing">${storyEscape(beat.name)}<span class="visually-hidden"> (missing)</span></li>`;
@@ -434,7 +492,7 @@ function storyStripHTML(now) {
     const note = noteFor ? (storyCard(noteFor)?.missing || '') : 'Every beat of this shape is in the script.';
     return `<div class="story-strip"><p class="story-strip-shape">Shape: ${storyEscape(now.shape.name)}</p>`
         + `<ul class="story-beats" aria-label="Beats of this shape">${chips}</ul>`
-        + (note ? `<p class="story-strip-note">${storyEscape(note)}</p>` : '') + '</div>';
+        + (note ? `<p class="story-strip-note">${storyEscape(note)}</p>` : '') + storyLooseHTML(now) + '</div>';
 }
 
 function storyCardsHTML(now) {
@@ -520,6 +578,33 @@ function showBeatInScript(name) {
     if (typeof scrollEditorToLine === 'function') scrollEditorToLine(editor, beat.line);
 }
 
+// Adds the beat at the caret, or under the section's heading when the caret
+// has not been in the script yet. The caret stays on the words it was on, and
+// the script scrolls only when the beat went somewhere out of sight.
+async function addBeatFromPanel(name) {
+    const editor = document.getElementById('markdown-editor');
+    const { section } = storyNow();
+    const caret = storyState.caret === null ? null : Math.min(storyState.caret, storyScriptText().length);
+    const before = storyScriptText();
+    const changed = await storyRewrite(text => (caret === null ? addBeat(text, section, name) : addBeatAt(text, caret, name)));
+    if (!changed || !editor) return;
+    const beat = scriptBeats(editor.value).find(item => beatKey(item.name) === beatKey(name) && item.section === Math.max(section, 0))
+        || scriptBeats(editor.value).find(item => beatKey(item.name) === beatKey(name));
+    if (!beat) return;
+    const lineStart = editor.value.split('\n').slice(0, beat.line).join('\n').length + (beat.line ? 1 : 0);
+    if (caret !== null) {
+        const moved = lineStart <= caret ? caret + (editor.value.length - before.length) : caret;
+        editor.focus({ preventScroll: true });
+        editor.setSelectionRange(moved, moved);
+        storyState.caret = moved;
+    }
+    const lineHeight = parseFloat(getComputedStyle(editor).lineHeight) || 20;
+    const top = beat.line * lineHeight;
+    if ((top < editor.scrollTop || top > editor.scrollTop + editor.clientHeight - lineHeight * 2) && typeof scrollEditorToLine === 'function') {
+        scrollEditorToLine(editor, beat.line);
+    }
+}
+
 async function layOutChosenShape() {
     const now = storyNow();
     const missing = shapeProgress(now.shape, now.beats).filter(beat => !beat.has);
@@ -554,10 +639,11 @@ function onStoryClick(event) {
         storyState.skipped.add(beat);
         renderStoryPanel();
     } else if (story === 'add') {
-        const section = storyNow().section;
-        storyRewrite(text => addBeat(text, section, beat));
+        addBeatFromPanel(beat);
     } else if (story === 'remove') {
         storyRewrite(text => removeBeat(text, null, beat));
+    } else if (story === 'settle') {
+        storyRewrite(settleLooseBeats);
     } else if (story === 'show') {
         showBeatInScript(beat);
     } else if (story === 'shape') {
@@ -574,7 +660,10 @@ function noteStoryCaret() {
     clearTimeout(storyCaretTimer);
     storyCaretTimer = setTimeout(() => {
         // While a button in the panel has the focus the caret has not moved
-        if (document.activeElement === editor) storyState.section = sectionAtOffset(editor.value, editor.selectionStart);
+        if (document.activeElement === editor) {
+            storyState.caret = editor.selectionStart;
+            storyState.section = sectionAtOffset(editor.value, editor.selectionStart);
+        }
         renderStoryPanel();
     }, 150);
 }
