@@ -127,11 +127,19 @@ struct FootageTab: View {
     private var content: some View {
         if let sort = footage.sort, let outline = model.outline {
             if sort.clipCount == 0 {
-                EmptyMessage(title: takes.working == nil ? "No footage yet" : "Reading your clips",
-                             detail: "Each clip is filed under the scene whose lines are said in it.")
+                if takes.working == nil {
+                    FootageSteps()
+                } else {
+                    EmptyMessage(title: "Reading your clips",
+                                 detail: "Each clip is filed under the scene whose lines are said in it.")
+                }
             } else {
                 summary(sort)
                 Divider()
+                if takes.working == nil, let text = adviceText(footage.advice) {
+                    FootageAdviceBanner(text: text)
+                    Divider()
+                }
                 List {
                     ForEach(Array(sort.scenes.enumerated()), id: \.element.id) { index, item in
                         if item.hasLines || !item.clips.isEmpty {
@@ -141,7 +149,8 @@ struct FootageTab: View {
                     if !sort.unsorted.isEmpty {
                         Section {
                             ForEach(sort.unsorted) { clip in
-                                clipRow(clip, detail: unsortedDetail(clip), byHand: false, shot: nil, in: outline)
+                                clipRow(clip, detail: unsortedDetail(clip), byHand: false, shot: nil, in: outline,
+                                        suggestion: suggestion(for: clip, in: outline))
                             }
                         } header: {
                             VStack(alignment: .leading, spacing: 1) {
@@ -291,6 +300,27 @@ struct FootageTab: View {
         return parts.joined(separator: " · ")
     }
 
+    /// The scene an unsorted clip seems to be about, ready to file it there.
+    private func suggestion(for clip: ClipMatch, in outline: StoryboardOutline) -> FootageSuggestion? {
+        guard let found = footage.suggestions[clip.path],
+              let scene = outline.scenes.first(where: { $0.id == found.sceneID }) else { return nil }
+        return FootageSuggestion(title: numberedTitle(of: scene, in: outline), sceneID: scene.id, words: found.words)
+    }
+
+    /// What to do when the clips did not sort themselves, in plain words.
+    private func adviceText(_ advice: FootageAdvice) -> String? {
+        switch advice {
+        case .none:
+            return nil
+        case .noSpeech:
+            return "Nothing is said in these clips, so there are no lines to match. File each one under a scene with its folder button, and it will fill that shot in the rough cut."
+        case .thinScript(let scriptWords, let heardWords):
+            return "Your script has \(countOf(scriptWords, "spoken word")) and these clips have \(heardWords.formatted()). Clips sort themselves when you say the script's lines, so for a video filmed without a script, file each clip under a scene with its folder button. Where a clip talks about a scene's notes, a suggestion is shown: click it to file the clip there."
+        case .noMatch:
+            return "None of the script's lines were heard in these clips. If this is the right project, file each clip under a scene with its folder button, or click a suggestion where one is shown."
+        }
+    }
+
     private func unsortedDetail(_ clip: ClipMatch) -> String {
         guard let recordedAt = clip.recordedAt else { return "Nothing from the script" }
         let filmed = Date(timeIntervalSince1970: recordedAt).formatted(date: .abbreviated, time: .shortened)
@@ -298,7 +328,7 @@ struct FootageTab: View {
     }
 
     private func clipRow(_ clip: ClipMatch, detail: String, byHand: Bool, shot: Shot?,
-                         in outline: StoryboardOutline) -> some View {
+                         in outline: StoryboardOutline, suggestion: FootageSuggestion? = nil) -> some View {
         var show: (() -> Void)?
         if let shot {
             show = {
@@ -320,11 +350,78 @@ struct FootageTab: View {
         }
         return FootageClipRow(clip: clip, detail: detail, byHand: byHand, outline: outline,
                               angle: angle, angleHelp: angleHelp,
+                              suggestion: suggestion,
                               marks: footage.plan?.marks(of: clip.path) ?? [],
                               onKeep: { footage.keep($0, in: clip.path) },
                               onFile: { footage.file(clip.path, under: $0) },
                               onRemove: { footage.remove(clip.path) },
                               onShow: show)
+    }
+}
+
+/// A scene suggested for an unsorted clip.
+struct FootageSuggestion {
+    let title: String
+    let sceneID: Int
+    let words: [String]
+}
+
+/// What the tab is for, shown until the first clip is added.
+private struct FootageSteps: View {
+    private let steps = [
+        ("Add your clips", "Drag an event, or some of its clips, from the Final Cut browser onto the box above."),
+        ("Check the sorting", "Each clip is filed under the scene whose lines you say in it. File the rest with a clip's folder button."),
+        ("See what to keep", "Green in a clip's bar is the best take of a line. Red is a false start or repeat, and dark gaps are silence."),
+        ("Send it to Final Cut", "Drag Marks onto your event to rate and keyword the clips, or Rough cut for a new project in script order."),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Sort and trim your footage from the script")
+                .font(.callout.weight(.semibold))
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(index + 1)")
+                        .font(.caption.weight(.bold).monospacedDigit())
+                        .frame(width: 18, height: 18)
+                        .background(Circle().fill(Color.accentColor.opacity(0.25)))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(step.0)
+                            .font(.callout)
+                        Text(step.1)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            Text("It works best once the script has the lines you say. For a video filmed without a script, you file clips by hand.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// Why the clips did not sort themselves, and what to do about it.
+private struct FootageAdviceBanner: View {
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "lightbulb")
+                .foregroundStyle(.yellow)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color.yellow.opacity(0.08))
     }
 }
 
@@ -357,6 +454,7 @@ private struct FootageClipRow: View {
     /// "Main, 3 angles" when other cameras recorded the same moment
     let angle: String?
     let angleHelp: String
+    var suggestion: FootageSuggestion?
     let marks: [TrimMark]
     let onKeep: (TrimMark) -> Void
     let onFile: (ClipAssignment?) -> Void
@@ -393,6 +491,17 @@ private struct FootageClipRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
+                if let suggestion {
+                    Button {
+                        onFile(ClipAssignment(sceneID: suggestion.sceneID))
+                    } label: {
+                        Label("File under \(suggestion.title)", systemImage: "sparkles")
+                            .font(.caption)
+                            .lineLimit(1)
+                    }
+                    .buttonStyle(.link)
+                    .help("You say \(suggestion.words.joined(separator: ", ")) in this clip, which are in that scene's titles and notes.")
+                }
                 if !marks.isEmpty {
                     TrimRibbon(marks: marks, duration: clip.duration)
                 }

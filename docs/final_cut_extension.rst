@@ -161,6 +161,15 @@ Sorting footage (epic #618):
   the same moments. A row in a group has a badge such as "Main, 3 angles".
   The offset comes from word timings only; it is not yet tightened against
   the sound, and angle names cannot be changed yet.
+- The tab says what to do next. Before any clip is added it lists the four
+  steps (add clips, check the sorting, see what to keep, send it to Final
+  Cut). When fewer than half the clips were filed, ``footageAdvice`` says why
+  in a banner: nothing is said in the clips, the script has far fewer spoken
+  words than the clips (notes, or a video filmed without a script), or none
+  of its lines were heard. ``suggestScenes`` offers a scene for a clip that
+  says no line of the script but uses at least three words of one scene's
+  titles, notes and directions, clearly more than of any other scene; the
+  row shows **File under 3 Getting the wiring right**, which files it by hand.
 - Nothing is uploaded.
 
 Still to come: a signed, notarised download (#152).
