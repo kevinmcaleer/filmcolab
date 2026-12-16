@@ -3296,12 +3296,28 @@
     background: rgba(var(--fc-rgb-danger), 0.1);
 }
 
-/* The part that is read out as it changes: the message and the counts */
+/* The part that is read out as it changes: the message and the counts.
+   The counts sit in its middle: the message on their left and an empty
+   space on their right take equal shares of what is left. */
 .status-bar-live {
     display: flex;
     align-items: center;
     flex: 1;
     min-width: 0;
+}
+
+.status-bar-live::after {
+    content: "";
+    flex: 1 1 0;
+}
+
+/* Buttons for the panels that open on the right of the script */
+.status-bar-panels {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--fc-space-2);
+    margin-left: var(--fc-space-6);
 }
 
 /* Script history and help: two quiet icons at the end of the line (issue 373) */
@@ -3343,7 +3359,8 @@
 }
 
 .status-bar-text {
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3361,14 +3378,27 @@
     font-size: inherit;
 }
 
-/* Words, time against the target, the shot you're on and saved state (#326) */
+/* Sections and shots, words, time against the target, the shot you're on
+   and saved state (#326). Only the counts give way when the line is short. */
 .status-bar-stats {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
     display: flex;
     gap: var(--fc-space-6);
-    margin-left: var(--fc-space-8);
+    margin: 0 var(--fc-space-6);
     color: var(--fc-color-muted);
     white-space: nowrap;
+}
+
+.status-bar-stats > span {
+    flex: none;
+}
+
+.status-bar-stats > .script-counts {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .status-bar-stats:empty,
@@ -3907,6 +3937,7 @@ body.is-resizing {
 }
 
 @media (max-width: 767.98px) {
+    #script-counts,
     #script-words,
     #script-focus {
         display: none;

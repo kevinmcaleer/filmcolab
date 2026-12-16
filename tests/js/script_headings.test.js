@@ -104,6 +104,6 @@ describe('the editor with a plainly written script', () => {
         assert.deepEqual(scenes.map(s => s.title), ['Hook', 'Intro']);
         assert.deepEqual(scenes.map(s => s.shots.length), [1, 2]);
         assert.equal(action.hidden, true);
-        assert.match(window.document.getElementById('status-bar-text').textContent, /2 scenes, 3 shots/);
+        assert.match(window.document.getElementById('script-counts').textContent, /2 scenes, 3 shots/);
     });
 });
