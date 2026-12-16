@@ -204,12 +204,29 @@ function splitScriptGroups(markdown) {
         }
         previous = block;
     }
-    return { preamble, groups };
+    // With no cards yet, the notes may end the text before them
+    const last = previous || { text: preamble };
+    const tail = takeTrailingNotes(last);
+    return { preamble: previous ? preamble : last.text, groups, tail };
+}
+
+// The notes block at the end of the script (script_props.js) is kept apart,
+// with the blank lines above it, so cards added or moved to the end go above it
+function takeTrailingNotes(last) {
+    if (!last || typeof notesBlock !== 'function') return '';
+    const lines = last.text.split('\n');
+    const block = notesBlock(lines);
+    if (!block || lines.slice(block.end).some(line => line.trim())) return '';
+    let start = block.start;
+    while (start > 0 && !lines[start - 1].trim()) start--;
+    const tail = lines.slice(start).join('\n');
+    last.text = start ? `${lines.slice(0, start).join('\n')}\n` : '';
+    return tail;
 }
 
 // Back to text. A block made or moved by an action (`fresh`) starts after a
 // blank line; the others are joined exactly as they were written.
-function joinScriptGroups({ preamble, groups }) {
+function joinScriptGroups({ preamble, groups, tail = '' }) {
     let out = preamble;
     for (const group of groups) {
         for (const block of [group.scene, ...group.shots]) {
@@ -219,6 +236,7 @@ function joinScriptGroups({ preamble, groups }) {
             out += block.text;
         }
     }
+    if (tail) out = `${out.replace(/\n*$/, '\n')}${tail}`;
     return out;
 }
 

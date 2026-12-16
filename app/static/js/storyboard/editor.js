@@ -922,7 +922,11 @@ function isLeadingShotTitle(lines, index) {
 function parseMarkdownToScenes(markdown) {
     const cards = [];
     const warnings = [];
+    // The notes block (script_props.js) is the writer's, not the last shot's:
+    // its lines are read as blank, so line numbers stay as they are
     const lines = markdown.split('\n');
+    const notes = typeof notesBlock === 'function' ? notesBlock(lines) : null;
+    if (notes) lines.fill('', notes.start, notes.end);
 
     let currentCard = null;
     let contentLines = [];

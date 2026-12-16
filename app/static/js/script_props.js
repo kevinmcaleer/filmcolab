@@ -67,9 +67,10 @@ function projectPropNames(cardList) {
 
 // Notes to yourself, kept in the script (issue #27): talking points and
 // things to remember, typed in the Notes panel from anywhere in the script.
-// Like props they are `//` lines a panel edits: a block of `//` lines under a `// Notes` line, at the top of the
-// script unless you move it. Like every `//` line they take no time, make no
-// shot and stay off the teleprompter:
+// Like props they are `//` lines a panel edits: a block of `//` lines under a `// Notes` line, at the end of the
+// script, out of the way of the writing (they were at the top until Dec 2026).
+// Like every `//` line they take no time, make no shot and stay off the
+// teleprompter:
 //
 //     // Notes
 //     // - Mention the servo kit
@@ -110,14 +111,8 @@ function notesLines(notes) {
     return ['// Notes', ...text.split('\n').map(line => (line.trimEnd() ? `// ${line.trimEnd()}` : '//'))];
 }
 
-// The first line after the comments and blank lines at the top of the script
-function topOfScriptEnd(lines) {
-    const first = lines.findIndex(line => line.trim() && !isScriptCommentLine(line));
-    return first === -1 ? lines.length : first;
-}
-
 // The script with its notes set to `notes`: the block is rewritten where it
-// is, or added at the end of the comments at the top; empty notes remove it
+// is, or added at the end of the script; empty notes remove it
 function withScriptNotes(markdown, notes) {
     const text = String(markdown || '');
     const lines = text.split('\n');
@@ -125,6 +120,11 @@ function withScriptNotes(markdown, notes) {
     const block = notesBlock(lines);
 
     if (block) {
+        const last = !lines.slice(block.end).some(line => line.trim());
+        // Taking the last thing in the script out leaves it ending as before them
+        if (!wanted.length && last && block.start > 0) {
+            return `${lines.slice(0, block.start).join('\n').replace(/\s+$/, '')}\n`;
+        }
         let end = block.end;
         // Taking the notes out takes the blank line under them too
         if (!wanted.length && end < lines.length && !lines[end].trim()) end++;
@@ -133,16 +133,24 @@ function withScriptNotes(markdown, notes) {
     }
     if (!wanted.length) return text;
     if (!text.trim()) return `${wanted.join('\n')}\n`;
+    // A blank line above, so the notes never join the last shot's lines
+    return `${text.replace(/\s+$/, '')}\n\n${wanted.join('\n')}\n`;
+}
 
-    const at = topOfScriptEnd(lines);
-    const added = [...wanted];
-    // A blank line on each side, so the notes never join another block of comments
-    if (at > 0 && lines[at - 1].trim()) added.unshift('');
-    added.push('');
-    lines.splice(at, 0, ...added);
-    return lines.join('\n');
+// The script with its notes block moved to the end, for scripts written
+// while notes went at the top; unchanged when they are already last
+function withNotesAtEnd(markdown) {
+    const text = String(markdown || '');
+    const lines = text.split('\n');
+    const block = notesBlock(lines);
+    if (!block || !lines.slice(block.end).some(line => line.trim())) return text;
+    const notes = lines.slice(block.start, block.end);
+    let end = block.end;
+    if (end < lines.length && !lines[end].trim()) end++;
+    lines.splice(block.start, end - block.start);
+    return `${lines.join('\n').replace(/\s+$/, '')}\n\n${notes.join('\n')}\n`;
 }
 
 if (typeof module !== 'undefined') {
-    module.exports = { parseProp, propsIn, propLine, withProps, projectPropNames, scriptNotes, withScriptNotes, notesLines };
+    module.exports = { parseProp, propsIn, propLine, withProps, projectPropNames, scriptNotes, withScriptNotes, withNotesAtEnd, notesLines };
 }
