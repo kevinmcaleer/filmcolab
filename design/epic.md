@@ -4056,3 +4056,11 @@ Kev's ask: clips dropped into a Final Cut event need identifying against the sto
 - `footageAdvice` (Kit `Suggest.swift`): when under half the clips are filed, a banner says whether the clips have no speech, the script is far thinner than the footage, or nothing matched, and what to do.
 - `suggestScenes`: a clip that says no script line gets a suggested scene from the words of the scene's titles, notes and directions (three or more distinct words, 1.3 times the runner-up; a word in several scenes counts for less). One click files it by hand.
 
+## Story beats in the Footage tab (epic #618)
+
+- Kev asked for the story beats view in the Footage tab (16 Dec 2026). While sorting footage the story question is "do I have the footage to tell it?", so beats are shown by footage, not as writing prompts.
+- Server: `app/services/story_beats.py` reads `// Beat:` lines per `###` section; `GET .../cards/hierarchy` adds `beats` to each scene (by order when sections and scenes line up, else by title).
+- Kit `Beats.swift`: `beatStatuses(sort:plan:)` gives each beat kept / unkept / none from its scene's keepers and filed clips; `missingBeatsLine`, `beatsSummary`.
+- Panel: Story strip (click goes to the scene), beat chip on scene headers and in the folder menu, "Beat: ..." markers in the rough cut.
+- The chosen story shape lives only in the browser, so the strip shows the beats that are in the script, not the shape's missing ones.
+

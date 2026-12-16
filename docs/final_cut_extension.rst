@@ -170,6 +170,15 @@ Sorting footage (epic #618):
   says no line of the script but uses at least three words of one scene's
   titles, notes and directions, clearly more than of any other scene; the
   row shows **File under 3 Getting the wiring right**, which files it by hand.
+- Story beats (``// Beat: Hook`` lines, written by the story helper cards)
+  show in the tab as the footage to tell the story with. The cards hierarchy
+  carries each scene's ``beats`` (``app/services/story_beats.py``). A **Story**
+  strip above the scenes lists the beats in order: green when a take is kept
+  (or clips are filed under a scene nothing is said in), amber when clips are
+  filed but no line has a keeper, dashed when there is no footage. Clicking a
+  beat goes to its scene. One line says which beats still need filming. Each
+  scene's header and the folder menu show its beats, and the rough cut puts a
+  "Beat: Hook" marker on the scene's first piece.
 - Nothing is uploaded.
 
 Still to come: a signed, notarised download (#152).

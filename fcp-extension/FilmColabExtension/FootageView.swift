@@ -140,9 +140,23 @@ struct FootageTab: View {
                     FootageAdviceBanner(text: text)
                     Divider()
                 }
+                let beats = footage.beats
+                ScrollViewReader { proxy in
+                VStack(spacing: 0) {
+                if !beats.isEmpty {
+                    StoryStrip(beats: beats) { beat in
+                        // Open the beat's scene if it is folded, then go to it
+                        if let index = sort.scenes.firstIndex(where: { $0.id == beat.sceneID }),
+                           !isOpen(sort.scenes[index], at: index) {
+                            if toggled.contains(beat.sceneID) { toggled.remove(beat.sceneID) } else { toggled.insert(beat.sceneID) }
+                        }
+                        withAnimation { proxy.scrollTo(beat.sceneID, anchor: .top) }
+                    }
+                    Divider()
+                }
                 List {
                     ForEach(Array(sort.scenes.enumerated()), id: \.element.id) { index, item in
-                        if item.hasLines || !item.clips.isEmpty {
+                        if item.hasLines || !item.clips.isEmpty || !(item.scene.beats ?? []).isEmpty {
                             sceneSection(item, at: index, in: outline)
                         }
                     }
@@ -165,6 +179,8 @@ struct FootageTab: View {
                     }
                 }
                 .listStyle(.inset)
+                }
+                }
                 Divider()
                 TrimLegend()
             }
@@ -257,9 +273,14 @@ struct FootageTab: View {
                         .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(numberedTitle(of: item.scene, in: outline))
-                            .font(.callout.weight(.semibold))
-                            .foregroundStyle(.primary)
+                        HStack(spacing: 6) {
+                            Text(numberedTitle(of: item.scene, in: outline))
+                                .font(.callout.weight(.semibold))
+                                .foregroundStyle(.primary)
+                            ForEach(item.scene.beats ?? [], id: \.self) { beat in
+                                BeatChip(name: beat, footage: beatFootage(of: item, plan: footage.plan).0)
+                            }
+                        }
                         Text(status(of: item))
                             .font(.caption)
                             .foregroundStyle(item.missingShots.isEmpty ? Color.secondary : Color.orange)
@@ -271,6 +292,7 @@ struct FootageTab: View {
             .buttonStyle(.plain)
             .textCase(nil)
             .accessibilityHint(open ? "Folds the scene" : "Opens the scene")
+            .id(item.id)
         }
     }
 
@@ -356,6 +378,105 @@ struct FootageTab: View {
                               onFile: { footage.file(clip.path, under: $0) },
                               onRemove: { footage.remove(clip.path) },
                               onShow: show)
+    }
+}
+
+private extension BeatFootage {
+    var color: Color {
+        switch self {
+        case .kept: return .green
+        case .unkept: return .orange
+        case .none: return .secondary
+        }
+    }
+}
+
+/// A beat's name on its scene, coloured by the footage it has.
+private struct BeatChip: View {
+    let name: String
+    let footage: BeatFootage
+
+    var body: some View {
+        Text(name)
+            .font(.caption2)
+            .lineLimit(1)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .foregroundStyle(footage == .none ? Color.secondary : Color.primary)
+            .background(Capsule().fill(footage == .none ? Color.clear : footage.color.opacity(0.35)))
+            .overlay(Capsule().strokeBorder(footage.color.opacity(0.8),
+                                            style: StrokeStyle(lineWidth: 1, dash: footage == .none ? [3, 2] : [])))
+            .accessibilityLabel("Story beat \(name)")
+    }
+}
+
+/// The story's beats in order, each coloured by the footage it has, with a
+/// line on what is still missing. Clicking a beat goes to its scene.
+private struct StoryStrip: View {
+    let beats: [BeatStatus]
+    let onChoose: (BeatStatus) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text("Story")
+                    .font(.caption.weight(.semibold))
+                Text(beatsSummary(beats))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(beats) { beat in
+                        Button {
+                            onChoose(beat)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(beat.name)
+                                    .font(.caption)
+                                    .lineLimit(1)
+                                Text(detail(of: beat))
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .frame(minWidth: 96, alignment: .leading)
+                            .background(RoundedRectangle(cornerRadius: 6)
+                                .fill(beat.footage == .none ? Color.clear : beat.footage.color.opacity(0.25)))
+                            .overlay(RoundedRectangle(cornerRadius: 6)
+                                .strokeBorder(beat.footage.color.opacity(0.8),
+                                              style: StrokeStyle(lineWidth: 1, dash: beat.footage == .none ? [4, 3] : [])))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("Go to this beat's scene")
+                        .accessibilityLabel("\(beat.name), \(detail(of: beat))")
+                    }
+                }
+            }
+            if let line = missingBeatsLine(beats) {
+                Text(line)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    private func detail(of beat: BeatStatus) -> String {
+        switch beat.footage {
+        case .none:
+            return "no footage"
+        case .unkept:
+            return "\(countOf(beat.clipCount, "clip")), none kept"
+        case .kept:
+            let clips = countOf(beat.clipCount, "clip")
+            return beat.keeperSeconds > 0 ? "\(clips) · \(formatPosition(Int(beat.keeperSeconds.rounded())))" : clips
+        }
     }
 }
 
@@ -546,7 +667,8 @@ private struct FootageClipRow: View {
             Divider()
         }
         ForEach(outline.scenes) { scene in
-            Menu(numberedTitle(of: scene, in: outline)) {
+            Menu(numberedTitle(of: scene, in: outline)
+                 + ((scene.beats ?? []).isEmpty ? "" : " (\((scene.beats ?? []).joined(separator: ", ")))")) {
                 Button("The whole scene") { onFile(ClipAssignment(sceneID: scene.id)) }
                 Divider()
                 ForEach(scene.shots.filter(\.takesTime)) { shot in

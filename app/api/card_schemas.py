@@ -157,6 +157,8 @@ class SceneWithShots(BaseModel):
     created_at: datetime
     updated_at: datetime
     shots: List[CardResponse] = []
+    # Story beats written in the scene's section of the script (`// Beat: Hook`)
+    beats: List[str] = []
     is_collapsed: bool = False
     picture_key: Optional[str] = Field(None, exclude=True)
     picture_width: Optional[int] = None
