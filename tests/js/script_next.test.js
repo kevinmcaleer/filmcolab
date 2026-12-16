@@ -154,6 +154,22 @@ describe('Tab in the script editor (#580)', () => {
         assert.equal(phone.window.document.getElementById('markdown-editor').dataset.tabNext, undefined);
     });
 
+    test('a name from the list has its dialogue straight under it, even where the browser types a line break twice', () => {
+        // Safari types a line break at the end of a line as two
+        doc.execCommand = (command, showUi, text) => {
+            const at = editor.selectionStart;
+            editor.setRangeText(text.replace(/\n$/, '\n\n'), at, editor.selectionEnd, 'end');
+            return true;
+        };
+        editor.value = '### Hook\n\n! MCU\n\n@KEVIN\nHi.\n\n';
+        editor.setSelectionRange(editor.value.length, editor.value.length);
+        press('Tab');
+        assert.equal(menuLabels()[0], 'KEVIN');
+        press('1');
+        assert.equal(editor.value, '### Hook\n\n! MCU\n\n@KEVIN\nHi.\n\n@KEVIN\n');
+        assert.equal(editor.selectionStart, editor.value.length);
+    });
+
     test('an empty line shows a faint hint of what Tab offers', () => {
         window.eval('measureEditorLineTop = () => 0');
         editor.value = '### Hook\n\n';
