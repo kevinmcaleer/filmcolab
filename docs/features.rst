@@ -968,8 +968,9 @@ Storyboard-level discussion system:
 Stanley, the coach
 ------------------
 
-**Stanley**, next to Outline and Story under the script, is FilmColab's AI
-coach. It opens a panel that reviews the script and says how to make the video better (epic #636). It uses
+**AI coach**, next to Outline and Story under the script, opens Stanley,
+FilmColab's AI coach. The button carries a sparkle, the mark for anything an
+AI does. It opens a panel that reviews the script and says how to make the video better (epic #636). It uses
 an AI account of your own; FilmColab never pays for or shares a key.
 
 - **Review my script** sends the script, the project's creative direction and
@@ -994,10 +995,29 @@ an AI account of your own; FilmColab never pays for or shares a key.
   Everyone spends their own key: an editor on your project cannot spend
   yours.
 
+The script's right-click menu
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Right-click the script for the things that fit the words under the pointer:
+
+- On a line with a note: **See the AI coach's note** opens the panel on that
+  note's card, **Use the AI coach's rewrite** writes its Try block over the
+  line, and **Dismiss this note** closes it. A note from another check opens
+  on the Checks tab.
+- **See the comment** on commented words, and **Comment on this line** (or on
+  the selection), which opens the Comments tab pinned there.
+- **Tag … as** on a word, **Change the shot type** on a ``!`` line, **Add a
+  story beat here** inside a section and **Remove this beat** on a beat line.
+- **Cut**, **Copy** and **Paste**.
+
+The Menu key or Shift+F10 opens it at the caret; arrow keys, Enter and Escape
+work in it. Shift with the right-click, or a touch, gives the browser's own
+menu. People who can only view a project get the items that change nothing.
+
 Connecting an AI
 ~~~~~~~~~~~~~~~~
 
-**Profile > Stanley, your AI coach** holds your connection (issues #158, #160, #624, #625):
+**Profile > AI coach** holds your connection (issues #158, #160, #624, #625):
 
 - **Connect OpenRouter** sends you to OpenRouter to approve FilmColab and set
   a spending limit there; you come back connected, with no key to copy.

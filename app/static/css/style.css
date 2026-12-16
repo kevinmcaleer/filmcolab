@@ -350,3 +350,18 @@ main {
         display: none;
     }
 }
+
+/* The sparkle that marks anything an AI does (the AI coach). Our own
+   drawing, kept in this rule so it costs no request, in the colour of the
+   words beside it, and sized like a
+   Bootstrap icon: <i class="fc-icon-ai" aria-hidden="true"></i> */
+.fc-icon-ai {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.125em;
+    background-color: currentColor;
+    --fc-icon-ai-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6.5 3.5Q7.8 8.2 12.5 9.5Q7.8 10.8 6.5 15.5Q5.2 10.8.5 9.5Q5.2 8.2 6.5 3.5ZM12.5.5Q13.2 2.8 15.5 3.5Q13.2 4.2 12.5 6.5Q11.8 4.2 9.5 3.5Q11.8 2.8 12.5.5Z'/%3E%3C/svg%3E");
+    -webkit-mask: var(--fc-icon-ai-shape) center / contain no-repeat;
+    mask: var(--fc-icon-ai-shape) center / contain no-repeat;
+}

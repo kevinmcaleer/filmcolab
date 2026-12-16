@@ -1,0 +1,24 @@
+/* The script's right-click menu (script_menu.js) */
+.script-menu {
+    z-index: 1050;
+    min-width: 15rem;
+    max-width: 22rem;
+    box-shadow: var(--fc-shadow-float);
+}
+
+.script-menu-item {
+    display: flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+}
+
+.script-menu-item span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.script-menu-item .bi,
+.script-menu-item .fc-icon-ai {
+    color: var(--fc-color-muted);
+}
