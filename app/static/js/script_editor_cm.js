@@ -170,6 +170,7 @@ function scriptCmDecorations(view) {
     const text = doc.toString();
     const kinds = scriptLineKinds(text);
     const sectionBeats = typeof scriptSectionBeats === 'function' ? scriptSectionBeats(text) : [];
+    const pairs = typeof scriptBeatPairs === 'function' ? scriptBeatPairs(text) : { sections: new Map(), beats: new Set() };
     const raw = scriptCmRawLines(view);
     const ranges = [];
     const hide = Decoration.replace({});
@@ -179,12 +180,22 @@ function scriptCmDecorations(view) {
         const line = doc.line(index + 1);
         const shown = raw && line.number >= raw.from && line.number <= raw.to;
         const said = info.kind === 'aside' && info.dialogue ? ' sx-dialogue' : '';
+        // A beat next to a section of its name reads as that section's number
+        if (info.kind === 'beat' && pairs.beats.has(index) && !shown) {
+            ranges.push(Decoration.line({ class: 'sx-line sx-merged' }).range(line.from));
+            if (line.to > line.from) ranges.push(hide.range(line.from, line.to));
+            return;
+        }
         ranges.push(Decoration.line({ class: `sx-line sx-${info.kind}${said}${shown ? ' sx-raw' : ''}` }).range(line.from));
         const end = line.from + info.marker;
+        // Only beats are numbered; a section without its own beat has a dot
         if (info.kind === 'scene' || info.kind === 'beat') {
-            const beat = info.kind === 'beat' ? info.number : sectionBeats[info.number - 1];
-            const colour = info.kind === 'beat' || beat ? `sx-beat-badge beat-c${beat ? ((beat - 1) % 8) + 1 : 0}` : 'sx-scene-badge';
-            ranges.push(Decoration.widget({ widget: scriptBadgeWidget(info.number, colour), side: -1 }).range(line.from));
+            const paired = info.kind === 'scene' ? pairs.sections.get(index) : undefined;
+            const number = info.kind === 'beat' ? info.number : paired || 0;
+            const beat = info.kind === 'beat' ? info.number : paired || sectionBeats[info.number - 1];
+            const dot = info.kind === 'scene' && !paired ? ' sx-dot' : '';
+            const colour = info.kind === 'beat' || beat ? `sx-beat-badge beat-c${beat ? ((beat - 1) % 8) + 1 : 0}${dot}` : `sx-scene-badge${dot}`;
+            ranges.push(Decoration.widget({ widget: scriptBadgeWidget(number, colour), side: -1 }).range(line.from));
         }
         if (info.kind === 'rule') {
             if (!shown) ranges.push(Decoration.replace({ widget: scriptRuleWidget() }).range(line.from, line.to));

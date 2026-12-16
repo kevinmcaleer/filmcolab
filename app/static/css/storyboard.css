@@ -1006,9 +1006,17 @@
     background: var(--fc-color-script-scene);
     color: var(--fc-color-on-scene);
 }
-/* A section in a story beat takes that beat's colour, as in the outline */
+/* A section in a story beat takes that beat's colour, as in the outline.
+   Only beats are numbered: a section without its own beat has a dot. */
 .hl-quiet-scene.has-beat::before {
     background: var(--beat-colour);
+}
+.hl-quiet-scene.hl-no-number::before {
+    width: 8px;
+    min-width: 0;
+    height: 8px;
+    margin-right: 6px;
+    padding: 0;
 }
 .hl-quiet-scene::after {
     /* Drawn, so it can be bigger than the line's own characters: the line

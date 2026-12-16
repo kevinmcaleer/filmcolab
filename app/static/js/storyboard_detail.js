@@ -1797,6 +1797,7 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
     let lineStart = 0;
 
     const sectionBeats = quiet ? scriptSectionBeats(text) : [];
+    const pairs = quiet ? scriptBeatPairs(text) : { sections: new Map(), beats: new Set() };
     const html = text.split('\n').map((raw, index) => {
         const at = lineStart;
         const line = markedLineHtml(raw, at, marks);
@@ -1821,9 +1822,12 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
             section++;
             if (!hush) return `<span class="hl-scene">${line}</span>`;
             const k = prefix(/^\s*###\s*/);
-            const beat = sectionBeats[section - 1];
-            const quietScene = drawn(`hl-scene hl-quiet-scene${beat ? ` has-beat ${scriptBeatClass(beat)}` : ''}`,
-                raw.slice(k).trim(), ` data-number="${section}"`);
+            // Only beats are numbered: a section named after the beat next to
+            // it carries that beat's number, and any other a dot in its colour
+            const paired = pairs.sections.get(index);
+            const beat = paired === undefined ? sectionBeats[section - 1] : paired;
+            const quietScene = drawn(`hl-scene hl-quiet-scene${paired ? '' : ' hl-no-number'}${beat ? ` has-beat ${scriptBeatClass(beat)}` : ''}`,
+                raw.slice(k).trim(), ` data-number="${paired || ''}"`);
             if (quietScene) return quietScene;
             return `<span class="hl-scene"><span class="hl-marker hl-scene-number" data-number="${section}">`
                 + `${escapeScriptHtml(raw.slice(0, k))}</span>${rest(k)}</span>`;
@@ -1866,6 +1870,11 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
             const beat = /^(\s*\/\/\s*beats?\s*:\s*)(.*?)(\s*)$/i.exec(raw);
             if (!beat) return `<span class="hl-comment">${line}</span>`;
             beatCount++;
+            // Its section says it already: the line reads as a gap
+            if (hush && pairs.beats.has(index)) {
+                const merged = drawn('hl-comment hl-beat hl-merged', '');
+                if (merged) return merged;
+            }
             if (hush && beat[2]) {
                 const number = scriptBeatNumber(beat[2], beatCount);
                 const chip = drawn(`hl-comment hl-beat beat-chip ${scriptBeatClass(number)}`,
@@ -1930,28 +1939,67 @@ function scriptBeatClass(number) {
     return `beat-c${number ? ((number - 1) % 8) + 1 : 0}`;
 }
 
-// Each section's beat number, as the outline's Story tab groups them: the
-// first beat written in the section, else the one before it; 0 for none
-function scriptSectionBeats(text) {
-    const numbers = [];
-    let current = 0;
+// Beats written next to a section of the same name ("### Stakes" with
+// "// Beat: Stakes" just under or over it, blank lines aside), so the two
+// can read as one line: { sections: line -> beat number, beats: lines }
+function scriptBeatPairs(text) {
+    const lines = text.split('\n');
+    const sections = new Map();
+    const beats = new Set();
+    const name = (value) => value.trim().toLowerCase().replace(/\s+/g, ' ');
+    const heading = (index) => {
+        const match = index >= 0 && index < lines.length ? /^\s*###\s*(.*)$/.exec(lines[index]) : null;
+        return match ? name(match[1]) : null;
+    };
+    const near = (from, step) => {
+        let at = from + step;
+        while (at >= 0 && at < lines.length && !lines[at].trim()) at += step;
+        return at;
+    };
     let place = 0;
-    let own = false;
-    for (const raw of text.split('\n')) {
-        if (raw.trim().startsWith('###')) {
-            numbers.push(current);
-            own = false;
-            continue;
+    lines.forEach((raw, index) => {
+        const beat = /^\s*\/\/\s*beats?\s*:\s*(.*?)\s*$/i.exec(raw);
+        if (!beat || !beat[1]) return;
+        place += 1;
+        const want = name(beat[1]);
+        const at = [near(index, -1), near(index, 1)].find((line) => heading(line) === want && !sections.has(line));
+        if (at === undefined) return;
+        sections.set(at, scriptBeatNumber(beat[1], place));
+        beats.add(index);
+    });
+    return { sections, beats };
+}
+
+// Each section's beat number, as the outline's Story tab groups them: the
+// first beat written for the section (in it, or just over its heading),
+// else the one before it; 0 for none
+function scriptSectionBeats(text) {
+    const lines = text.split('\n');
+    const isHeading = (raw) => raw.trim().startsWith('###');
+    const own = [];
+    let before = 0; // a beat written before any section
+    let section = -1;
+    let place = 0;
+    lines.forEach((raw, index) => {
+        if (isHeading(raw)) {
+            section += 1;
+            return;
         }
         const beat = /^\s*\/\/\s*beats?\s*:\s*(.*?)\s*$/i.exec(raw);
-        if (!beat || !beat[1]) continue;
+        if (!beat || !beat[1]) return;
         place += 1;
-        if (numbers.length && own) continue;
-        current = scriptBeatNumber(beat[1], place);
-        if (numbers.length) {
-            numbers[numbers.length - 1] = current;
-            own = true;
-        }
+        let next = index + 1;
+        while (next < lines.length && !lines[next].trim()) next += 1;
+        // A beat just over a heading is that section's
+        const target = next < lines.length && isHeading(lines[next]) ? section + 1 : section;
+        if (target < 0) before = scriptBeatNumber(beat[1], place);
+        else if (own[target] === undefined) own[target] = scriptBeatNumber(beat[1], place);
+    });
+    const numbers = [];
+    let current = before;
+    for (let k = 0; k <= section; k += 1) {
+        if (own[k] !== undefined) current = own[k];
+        numbers.push(current);
     }
     return numbers;
 }

@@ -70,13 +70,13 @@ describe('script highlighting', () => {
             const el = draw({});
             const drawn = [...el.querySelectorAll('.hl-drawn')].map(span => [span.className, span.dataset.label, span.textContent]);
             assert.deepEqual(drawn, [
-                ['hl-scene hl-quiet-scene hl-drawn', 'Hook', '### Hook'],
+                ['hl-scene hl-quiet-scene hl-no-number hl-drawn', 'Hook', '### Hook'],
                 ['hl-shot hl-quiet-shot hl-drawn', 'MCU', '! MCU'],
                 ['hl-shot-title hl-quiet-title hl-drawn', 'Cold open', '## Cold open'],
                 ['hl-character hl-cue hl-drawn', 'KEV', '@KEV'],
                 ['hl-parenthetical hl-drawn', 'to camera', '(to camera)'],
             ]);
-            assert.equal(el.querySelector('.hl-quiet-scene').dataset.number, '1');
+            assert.equal(el.querySelector('.hl-quiet-scene').dataset.number, '');
             assert.equal(el.querySelector('.hl-dialogue').textContent, 'Hello @ANA, today.');
             assert.equal(el.querySelector('.hl-rule').textContent, '---');
             // The blank line ends the dialogue
@@ -99,11 +99,13 @@ describe('script highlighting', () => {
         });
 
         test('a beat away from the caret is its number and name, its characters kept', () => {
-            const text = '### Hook\n// Beat: Hook\n! WIDE\n### Stakes\n// Beat: Stakes "big"\n! MCU';
+            const text = '### Open\n// Beat: Hook\n! WIDE\n### Stakes\n// Beat: Stakes "big"\n! MCU';
             const el = window.document.createElement('div');
             el.innerHTML = window.highlightMarkdown(text, [], { quiet: true, rawLines: { from: 4, to: 4 } });
             const chips = [...el.querySelectorAll('.beat-chip')];
             assert.deepEqual(chips.map(c => [c.dataset.number, c.dataset.label, c.textContent]), [['1', 'Hook', '// Beat: Hook']]);
+            // A section only takes a number from a beat of its own name
+            assert.equal(el.querySelector('.hl-quiet-scene').dataset.number, '');
             assert.ok(chips[0].classList.contains('beat-c1'));
             assert.equal(el.querySelector('.hl-beat-name').textContent, 'Stakes "big"');
             assert.equal(el.textContent, `${text}\n`);
@@ -112,16 +114,28 @@ describe('script highlighting', () => {
         test('a section takes the colour of its story beat, as the outline does', () => {
             const text = '### Open\n! A\n### Hook\n// Beat: Hook\n! B\n### More\n! C\n### Stakes\n// Beat: Stakes\n! D';
             assert.deepEqual([...window.scriptSectionBeats(text)], [0, 1, 1, 2]);
+            // A beat just over a heading belongs to that section
+            assert.deepEqual([...window.scriptSectionBeats('### Stakes\n// Beat: Stakes\n! A\n// Beat: Setback\n\n### Problems\n! B')], [1, 2]);
             const el = window.document.createElement('div');
             el.innerHTML = window.highlightMarkdown(text, [], { quiet: true });
             const sections = [...el.querySelectorAll('.hl-quiet-scene')].map(s => s.className.replace('hl-scene hl-quiet-scene', '').trim());
-            assert.deepEqual(sections, ['hl-drawn', 'has-beat beat-c1 hl-drawn', 'has-beat beat-c1 hl-drawn', 'has-beat beat-c2 hl-drawn']);
+            assert.deepEqual(sections, ['hl-no-number hl-drawn', 'has-beat beat-c1 hl-drawn', 'hl-no-number has-beat beat-c1 hl-drawn', 'has-beat beat-c2 hl-drawn']);
         });
 
-        test('section numbers count every heading', () => {
+        test('only beats are numbered: a beat next to its section of the same name reads as one line', () => {
+            const text = '### Hook\n\n// Beat: Hook\n\n! A\n// Beat: Setback\n### Problems\n! B\n// Beat: Stakes\n### stakes\n! C';
+            const pairs = window.scriptBeatPairs(text);
+            assert.deepEqual(JSON.parse(JSON.stringify([...pairs.sections.entries()])), [[0, 1], [9, 3]]);
+            assert.deepEqual(JSON.parse(JSON.stringify([...pairs.beats])), [2, 8]);
             const el = window.document.createElement('div');
-            el.innerHTML = window.highlightMarkdown('### One\n! A\n### Two\n! B', [], { quiet: true, rawLines: { from: 0, to: 0 } });
-            assert.deepEqual([...el.querySelectorAll('.hl-quiet-scene')].map(s => s.dataset.number), ['2']);
+            el.innerHTML = window.highlightMarkdown(text, [], { quiet: true });
+            assert.deepEqual([...el.querySelectorAll('.hl-quiet-scene')].map(s => s.dataset.number), ['1', '', '3']);
+            assert.deepEqual([...el.querySelectorAll('.beat-chip')].map(c => c.dataset.label), ['Setback']);
+            assert.equal(el.querySelectorAll('.hl-merged').length, 2);
+            assert.equal(el.textContent, `${text}\n`);
+            // On the caret's line the beat shows its markdown again
+            el.innerHTML = window.highlightMarkdown(text, [], { quiet: true, rawLines: { from: 2, to: 2 } });
+            assert.equal(el.querySelectorAll('.hl-merged').length, 1);
         });
     });
 });
