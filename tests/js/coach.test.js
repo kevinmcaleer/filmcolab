@@ -77,7 +77,7 @@ describe('the panel', () => {
         const { window, body } = loadPanel({ 'GET /coach': info({ connected: false }) });
         window.initCoachPanel();
         await tick();
-        assert.match(body.textContent, /Connect an AI to use Stanley/);
+        assert.match(body.textContent, /Connect an AI to use the AI coach/);
         assert.equal(body.querySelector('a.btn-primary').getAttribute('href'), '/profile#ai-coach');
         assert.equal(body.querySelector('[data-coach-action="review"]'), null);
     });
@@ -174,15 +174,30 @@ describe('the panel', () => {
         assert.deepEqual(requests[2], ['PUT', '/api/storyboards/7/findings/1', { status: 'dismissed' }]);
         assert.match(body.textContent, /Every note is dealt with/);
     });
+
+    test('showCoachNote opens on one note for the script menu, and says when it has no card', async () => {
+        const { window, document, body } = loadPanel({ 'GET /coach': info() }, { findings: NOTES, impact: IMPACT });
+        window.Element.prototype.scrollIntoView = () => {};
+        await window.initCoachPanel();
+        assert.equal(window.showCoachNote(1), true);
+        const card = body.querySelector('[data-coach-finding="1"]');
+        assert.ok(card.classList.contains('active'));
+        assert.equal(document.activeElement, card);
+        assert.equal(window.showCoachNote(99), false);
+    });
 });
 
 describe('the project page', () => {
     test('has the button and the panel shell, and fetches the code only when asked', () => {
         const html = renderTemplate('storyboard_detail.html', {});
-        assert.match(html, /id="coach-toggle"[^>]*aria-controls="coach-panel"/);
+        assert.match(html, /id="coach-toggle"[^>]*aria-controls="coach-panel"[^>]*><i class="fc-icon-ai" aria-hidden="true"><\/i> AI coach</);
+        assert.match(html, /id="coach-panel-title"[^>]*>AI coach</);
         assert.match(html, /<aside id="coach-panel"[^>]*hidden>/);
         assert.ok(!/<script[^>]*coach\.js/.test(html), 'the coach is not a script tag on the page');
         const outline = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'static', 'js', 'script_outline.js'), 'utf8');
         assert.match(outline, /fetchPanelFiles\(files\)/);
+        // The right-click menu is fetched on the first right-click, the same way
+        assert.ok(!/<script[^>]*script_menu\.js/.test(html));
+        assert.match(outline, /fetchPanelFiles\(\['script_menu\.css', 'script_menu\.js'\]\)/);
     });
 });

@@ -68,7 +68,7 @@ function coachNoteHtml(finding, text, canEdit) {
             <button type="button" class="btn btn-light" data-coach-action="dismiss">Dismiss</button>
         </div>`;
     return `
-        <li class="coach-note coach-note-${level}${finding.id === checksState.active ? ' active' : ''}" data-coach-finding="${finding.id}">
+        <li class="coach-note coach-note-${level}${finding.id === checksState.active ? ' active' : ''}" data-coach-finding="${finding.id}" tabindex="-1">
             <p class="coach-note-head">
                 <span class="coach-chip">${coachText(coachRubricName(finding.category))}</span>
                 <span>${COACH_LEVEL_WORDS[level] || COACH_LEVEL_WORDS.medium}</span>
@@ -129,7 +129,7 @@ function coachIntroHtml(info) {
     const start = !info.can_review
         ? '<p class="coach-muted">Only people who can edit this project can ask for a review.</p>'
         : `<button type="button" class="btn btn-primary coach-wide" data-coach-action="review"${coachState.busy ? ' disabled' : ''}>
-               <i class="bi bi-chat-left-text" aria-hidden="true"></i> Review my script</button>
+               <i class="fc-icon-ai" aria-hidden="true"></i> Review my script</button>
            <p class="coach-muted coach-centre">${coachText(coachCost(info.estimate_microdollars))} with ${coachText(info.model_label)}, on your own account</p>`;
     return `
         <div class="coach-scroll">
@@ -151,14 +151,14 @@ function coachConnectHtml(info) {
     if (!info.available) {
         return `
             <div class="coach-scroll"><div class="coach-intro">
-                <h4>Stanley isn't set up on this server</h4>
+                <h4>The AI coach isn't set up on this server</h4>
                 <p>Whoever runs this FilmColab can turn it on by adding a master key. The deployment guide says how.</p>
             </div></div>`;
     }
     return `
         <div class="coach-scroll">
             <div class="coach-intro">
-                <h4>Connect an AI to use Stanley</h4>
+                <h4>Connect an AI to use the AI coach</h4>
                 <p>Stanley is your AI coach. It reviews your script and gives tips, using an AI account of your own. You connect
                    once and it works on every device you sign in on.</p>
                 <a class="btn btn-primary coach-wide" href="/profile#ai-coach">Connect an AI on your profile</a>
@@ -190,7 +190,7 @@ async function loadCoachInfo() {
         coachState.info = await apiRequest(`/api/storyboards/${checksProjectId()}/coach`);
         coachState.failed = '';
     } catch (error) {
-        coachState.failed = "Couldn't load Stanley. Check your connection and try again.";
+        coachState.failed = "Couldn't load the AI coach. Check your connection and try again.";
     }
     renderCoachPanel();
 }
@@ -266,16 +266,30 @@ function onCoachClick(event) {
     renderCoachPanel();
 }
 
+// Shows one note's card, as "See the AI coach's note" in the script's right-click
+// menu asks. False when the panel has no card for it.
+function showCoachNote(id) {
+    checksState.active = id;
+    if (typeof updateHighlight === 'function') updateHighlight();
+    if (typeof renderFindings === 'function') renderFindings();
+    renderCoachPanel();
+    const card = document.querySelector(`#coach-body [data-coach-finding="${id}"]`);
+    if (!card) return false;
+    card.scrollIntoView({ block: 'nearest' });
+    card.focus({ preventScroll: true });
+    return true;
+}
+
 function initCoachPanel() {
     const panel = document.getElementById('coach-panel');
-    if (!panel) return;
+    if (!panel) return null;
     if (!panel.dataset.ready) {
         panel.dataset.ready = 'true';
         panel.addEventListener('click', onCoachClick);
     }
     renderCoachPanel();
     // Fresh each time it opens: a key may have been added on another tab
-    loadCoachInfo();
+    return loadCoachInfo();
 }
 
 if (typeof module !== 'undefined' && module.exports) {
