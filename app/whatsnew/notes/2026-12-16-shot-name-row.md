@@ -1,3 +1,3 @@
-# A shot's name sits beside its type
+# Story beats read as labels
 
-In the script, a shot's name (the ## line) now shows on the same row as its shot type pill, so each shot takes one row instead of two. Click either line and both show their markdown again for editing.
+A story beat under a section of the same name now shows as a small "Story beat · Hook" label in its colour, instead of a blank line. In the new script editor, a shot's name also sits on the same row as its shot type. Click a line to see its markdown.
