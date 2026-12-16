@@ -42,7 +42,7 @@ function findingHtml(finding) {
             ${finding.suggestion ? `<p class="checks-suggestion">Suggested: ${checksText(finding.suggestion)}</p>` : ''}
             ${finding.source ? `<p class="checks-source">Source: ${checksText(finding.source)}</p>` : ''}
             ${finding.reason ? `<p class="checks-source">Why: ${checksText(finding.reason)}</p>` : ''}
-            <p class="checks-byline">${checksText(finding.written_by || '')}${finding.written_source === 'assistant' ? ' (your assistant)' : ''} · pass ${finding.pass_number}</p>
+            <p class="checks-byline">${checksText(finding.written_by || '')}${finding.written_source === 'assistant' ? ' (your assistant)' : ''}${finding.written_model ? ` · ${checksText(finding.written_model)}` : ''} · pass ${finding.pass_number}</p>
             ${actions}
         </li>`;
 }
@@ -55,7 +55,7 @@ function impactHtml(impact) {
         <p class="checks-impact-verdict checks-verdict-${impact.verdict}">
             ${impact.verdict === 'ship' ? 'Ship' : 'Revise'}${impact.overall != null ? ` · ${impact.overall}/100` : ''}</p>
         ${held ? '<p class="checks-impact-held">Publish waits for a better score.</p>' : ''}
-        ${impact.verdict === 'revise' && !held ? `<p class="checks-source">Let through by ${checksText(impact.cleared_by)}</p>` : ''}
+        ${impact.verdict === 'revise' && !held && impact.cleared_by ? `<p class="checks-source">Let through by ${checksText(impact.cleared_by)}</p>` : ''}
         ${impact.summary ? `<p class="checks-finding">${checksText(impact.summary)}</p>` : ''}
         ${dimensions ? `<ul class="list-unstyled checks-dimensions">${dimensions}</ul>` : ''}
         ${held && checksState.canEdit ? '<button type="button" class="btn btn-light" id="checks-clear-hold">Let it through</button>' : ''}`;

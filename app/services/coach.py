@@ -1,0 +1,247 @@
+"""
+The coach (epic #636, issues #626 and #627): a review of a project's script
+by the model on the calling person's own key. Notes are pinned to the lines
+they quote, as review findings (issue #457), with an overall score.
+
+The rubric below is FilmColab's own wording of general video craft. A
+channel's own rules are the notes on its channel profile.
+"""
+import json
+import logging
+from dataclasses import dataclass
+from typing import List, Optional
+
+from sqlalchemy.orm import Session
+
+from app.models import ImpactScore, Storyboard, User
+from app.services import ai_gateway, script_checks
+from app.services.creative_direction import agent_context
+
+logger = logging.getLogger(__name__)
+
+COACH = "Coach"
+AGENT = "agent"
+TASK = "script_review"
+MAX_NOTES = 15
+EXPECTED_OUTPUT_TOKENS = 3000
+PASS_MARK = 70
+
+# (key, name, what the coach checks, weight in the overall score; 0 means notes only)
+RUBRIC = (
+    ("hook", "Hook", "The first 30 seconds show or say what this video is, before any greeting or housekeeping.", 3),
+    ("promise", "Promise", "One clear thing the viewer will get by the end, said early and kept.", 0),
+    ("structure", "Structure", "Sections in an order a newcomer can follow, each with a reason to keep watching.", 2),
+    ("pacing", "Pacing", "No stretch where nothing new happens; tangents and repeats are cut or moved.", 0),
+    ("clarity", "Clarity", "Plain words for this audience; every term a newcomer would not know is explained.", 2),
+    ("payoff", "Payoff", "The moment the video promised is shown, given room, and has some tension before it.", 2),
+    ("ending", "Ending", "The video ends on one next step, not a fade-out or a list of asks.", 1),
+)
+CATEGORIES = tuple(item[0] for item in RUBRIC)
+SCORED = tuple(item for item in RUBRIC if item[3])
+SEVERITIES = ("high", "medium", "low")
+
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "summary": {"type": "string"},
+        "scores": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "category": {"type": "string", "enum": [item[0] for item in SCORED]},
+                    "score": {"type": "integer"},
+                },
+                "required": ["category", "score"],
+                "additionalProperties": False,
+            },
+        },
+        "notes": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "quote": {"type": "string"},
+                    "category": {"type": "string", "enum": list(CATEGORIES)},
+                    "severity": {"type": "string", "enum": list(SEVERITIES)},
+                    "note": {"type": "string"},
+                    "suggestion": {"type": "string"},
+                },
+                "required": ["quote", "category", "severity", "note", "suggestion"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["summary", "scores", "notes"],
+    "additionalProperties": False,
+}
+
+TONE_LINES = {
+    "gentle": "Be kind and encouraging: say what works before what to change.",
+    "direct": "Be direct and brief: say what to change and why, without padding.",
+}
+
+SYSTEM = """You are a video coach inside FilmColab, a tool creators use to write, shoot and publish videos. \
+You review one script and help its creator make the best video they can.
+
+The script is in a markdown format: lines starting with // are the creator's own notes and are never spoken; \
+### starts a section; a line starting with ! starts a shot and names its type; other lines are what is said or done.
+
+Judge the script against this rubric:
+{rubric}
+
+How to write notes:
+- Write between 3 and {max_notes} notes, the most useful first. A script that is already good gets few.
+- Each note is about one place. Copy the exact words of one spoken line it is about into "quote", unchanged, so the note \
+can be pinned to that line. Never quote a // line, a ### heading or a ! shot line.
+- "note" is one or two plain sentences to the creator: what a viewer will feel here and what to do about it.
+- "suggestion" is a rewrite of the quoted line the creator could use as it stands, in their voice, or an empty string \
+when the fix is to cut or move the line.
+- "severity" is high for something that will lose viewers, medium for something worth fixing, low for polish.
+- Honour the creative direction and the channel's rules below. Never suggest changing a locked field.
+- Do not invent facts about the build, the product or the channel. Do not praise for its own sake.
+- No exclamation marks and no emoji.
+- Give each scored rubric item a score from 0 to 10, and a "summary" of one or two sentences that says the single most \
+important change.
+{tone}"""
+
+
+@dataclass
+class Review:
+    findings: list
+    score: ImpactScore
+    model: str
+    model_label: str
+    cost_microdollars: int
+
+
+def rubric_list() -> List[dict]:
+    return [{"key": key, "name": name, "checks": checks} for key, name, checks, _ in RUBRIC]
+
+
+def _rubric_text() -> str:
+    return "\n".join(f"- {key} ({name}): {checks}" for key, name, checks, _ in RUBRIC)
+
+
+def system_prompt(tone: str) -> str:
+    return SYSTEM.format(rubric=_rubric_text(), max_notes=MAX_NOTES, tone=TONE_LINES.get(tone, TONE_LINES["direct"]))
+
+
+def channel_rules(context: dict) -> List[str]:
+    """The channel's own rules: one per line of the channel profile's notes."""
+    notes = (context.get("channel_profile") or {}).get("notes") or ""
+    return [line.strip(" -•\t") for line in notes.splitlines() if line.strip(" -•\t")]
+
+
+def review_prompt(storyboard: Storyboard, context: dict) -> str:
+    """What the model is given: the project, its direction, the channel's rules, then the script."""
+    direction = {name: value for name, value in (context.get("creative_direction") or {}).items() if value}
+    profile = {name: value for name, value in (context.get("channel_profile") or {}).items()
+               if value and name != "notes"}
+    parts = [f"Project title: {storyboard.title}"]
+    if direction:
+        parts.append("Creative direction for this video:\n" + json.dumps(direction, indent=2, default=str))
+    if context.get("locked"):
+        parts.append("Locked fields (do not suggest changing these): " + ", ".join(context["locked"]))
+    if profile:
+        parts.append("Channel profile:\n" + json.dumps(profile, indent=2, default=str))
+    rules = channel_rules(context)
+    if rules:
+        parts.append("The channel's own rules:\n" + "\n".join(f"- {rule}" for rule in rules))
+    parts.append("The script:\n<script>\n" + (storyboard.script_markdown or "") + "\n</script>")
+    return "\n\n".join(parts)
+
+
+def _score_of(scores: List[dict], key: str) -> Optional[int]:
+    for item in scores:
+        if item.get("category") == key and isinstance(item.get("score"), int):
+            return max(0, min(10, item["score"]))
+    return None
+
+
+def dimensions_from(scores: List[dict]) -> List[dict]:
+    """The scored rubric items the model answered, in rubric order, with their weights."""
+    rows = []
+    for key, name, _, weight in SCORED:
+        score = _score_of(scores, key)
+        if score is not None:
+            rows.append({"name": name, "score": score, "weight": weight, "note": None})
+    return rows
+
+
+def overall_of(dimensions: List[dict]) -> Optional[int]:
+    weight = sum(row["weight"] for row in dimensions)
+    if not weight:
+        return None
+    return round(10 * sum(row["score"] * row["weight"] for row in dimensions) / weight)
+
+
+def verdict_of(overall: Optional[int], notes: List[dict]) -> str:
+    """Revise while the score is under the pass mark or a note would lose viewers."""
+    if overall is not None and overall < PASS_MARK:
+        return "revise"
+    return "revise" if any(note["severity"] == "high" for note in notes) else "ship"
+
+
+def notes_from(items: List[dict]) -> List[dict]:
+    """The model's notes as findings, dropping any that are empty or malformed."""
+    notes = []
+    for item in items[:MAX_NOTES]:
+        text = (item.get("note") or "").strip()
+        if not text or item.get("category") not in CATEGORIES:
+            continue
+        severity = item.get("severity") if item.get("severity") in SEVERITIES else "medium"
+        notes.append({"quote": (item.get("quote") or "").strip(), "finding": text, "severity": severity,
+                      "category": item["category"], "suggestion": (item.get("suggestion") or "").strip() or None})
+    return notes
+
+
+def estimate(db: Session, storyboard: Storyboard, user: User) -> dict:
+    """Which model a review would use and about what it would cost. Raises AiNotConnected."""
+    choice = ai_gateway.choice_for(db, user, "deep")
+    tone = ai_gateway.settings_of(db, user.id).tone
+    prompt = review_prompt(storyboard, agent_context(db, storyboard))
+    return {"provider": choice.provider, "model": choice.model,
+            "model_label": ai_gateway.catalog.label_of(choice.provider, choice.model),
+            "estimate_microdollars": ai_gateway.estimate_microdollars(choice, system_prompt(tone), prompt,
+                                                                      EXPECTED_OUTPUT_TOKENS)}
+
+
+def last_review(db: Session, storyboard: Storyboard) -> Optional[dict]:
+    """The coach's latest review of this project, and whether the script has changed since."""
+    score = db.query(ImpactScore).filter(ImpactScore.storyboard_id == storyboard.id, ImpactScore.written_by == COACH,
+                                         ImpactScore.written_source == AGENT) \
+        .order_by(ImpactScore.created_at.desc(), ImpactScore.id.desc()).first()
+    if score is None:
+        return None
+    reviewed = next((finding.script_saved_at for finding in script_checks.findings_of(db, storyboard.id)
+                     if finding.written_by == COACH and finding.created_at == score.created_at), None)
+    saved = storyboard.script_saved_at
+    stale = bool(saved and reviewed and saved > reviewed)
+    return {"at": score.created_at, "model": score.written_model, "script_changed": stale}
+
+
+async def review_script(db: Session, storyboard: Storyboard, user: User) -> Review:
+    """
+    Run a review with the calling person's key and store it: notes as a new
+    pass of review findings, and the score. The score is advice: unlike an
+    agent's, its Revise does not hold the Publish steps. Raises what the
+    gateway raises.
+    """
+    tone = ai_gateway.settings_of(db, user.id).tone
+    prompt = review_prompt(storyboard, agent_context(db, storyboard))
+    result = await ai_gateway.complete(db, user, TASK, system_prompt(tone), prompt, SCHEMA, tier="deep",
+                                       storyboard_id=storyboard.id)
+    notes = notes_from(result.data.get("notes") or [])
+    dimensions = dimensions_from(result.data.get("scores") or [])
+    overall = overall_of(dimensions)
+    findings = script_checks.add_findings(db, storyboard, "review", notes, COACH, AGENT, model=result.model_label)
+    score = script_checks.set_score(db, storyboard, verdict_of(overall, notes), overall, dimensions,
+                                    result.data.get("summary"), COACH, AGENT, model=result.model_label,
+                                    advisory=True)
+    if findings:
+        # One moment for the pass, so the review and its notes can be matched later
+        score.created_at = findings[0].created_at
+        db.commit()
+    logger.info("Coach reviewed storyboard %s for user %s: %s notes", storyboard.id, user.id, len(findings))
+    return Review(findings, score, result.model, result.model_label, result.cost_microdollars)

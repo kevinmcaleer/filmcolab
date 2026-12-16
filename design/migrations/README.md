@@ -300,3 +300,13 @@ alembic history
 - **Changes**:
   - Each empty table is dropped. A table holding rows is kept as `archived_<name>` with its foreign keys removed, and the migration logs it
   - Scenes are cards with `card_type` SCENE; script versions are `script_versions`; comments are `comments`
+
+### d4a8c6e2f1b7 - AI Keys, Settings and Usage
+- **Date**: 2026-12-16
+- **Revision ID**: d4a8c6e2f1b7 (revises c2f7a4e9d1b3)
+- **Description**: Tables for the AI coach (epic #636; issues #158, #159, #160, #625, #626, #627).
+- **Changes**:
+  - `ai_provider_keys`: each person's provider key, encrypted, one per provider
+  - `ai_settings`: provider, models, monthly limit and tone, one row per person
+  - `ai_usage`: one row per AI call, with tokens and an estimated cost
+  - `script_findings.category` and `script_findings.written_model`; `impact_scores.written_model` and `impact_scores.advisory`

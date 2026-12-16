@@ -204,6 +204,18 @@ Placeholders
 .. automodule:: app.api.placeholders
    :members:
 
+AI on your account
+~~~~~~~~~~~~~~~~~~
+
+.. automodule:: app.api.ai
+   :members:
+
+The coach
+~~~~~~~~~
+
+.. automodule:: app.api.coach
+   :members:
+
 WebSocket
 ~~~~~~~~~
 
@@ -255,6 +267,9 @@ Models
 .. automodule:: app.models.user
    :members:
 
+.. automodule:: app.models.ai
+   :members:
+
 .. automodule:: app.models.storyboard
    :members:
 
@@ -283,6 +298,18 @@ Services
 --------
 
 .. automodule:: app.services.auth
+   :members:
+
+.. automodule:: app.services.ai_keys
+   :members:
+
+.. automodule:: app.services.ai_gateway
+   :members:
+
+.. automodule:: app.services.ai_gateway.providers
+   :members:
+
+.. automodule:: app.services.coach
    :members:
 
 .. automodule:: app.services.email

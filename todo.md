@@ -294,3 +294,21 @@ See the open epics on the [project board](https://github.com/users/kevinmcaleer/
 - [ ] #615 Footage coverage on the Edit page
 - [ ] #616 Silent B-roll by filming time
 - [ ] #617 Spoken slate
+
+## AI coach (epic #636)
+
+- [x] #158 Keys encrypted on the account (envelope encryption, master key outside the database)
+- [x] #159 AI gateway (Anthropic, OpenAI, Gemini, OpenRouter; monthly limit; usage record)
+- [x] #160 AI settings on the Profile page (keys, models, limit, usage)
+- [x] #624 Connect OpenRouter (written; not yet tried against OpenRouter itself)
+- [x] #625 AI choices saved on the account
+- [x] #626 Review my script
+- [ ] #627 Rubric and channel rules (built: rubric, rules from the channel profile's notes; not built: editing the rubric)
+- [ ] #628 Suggest a fix, another fix
+- [ ] #629 Ask the coach
+- [ ] #630 Tips at each stage
+- [ ] #631 Review the cut
+- [ ] #632 Learn from published videos
+- [ ] #633 Privacy: a project that never uses AI, consent before a collaborator's review
+- [ ] #634 Custom endpoint for self-hosted models
+- [ ] #635 Prompt test set

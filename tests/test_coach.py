@@ -1,0 +1,250 @@
+"""The coach (epic #636, issues #626 and #627): a script review on the caller's own key, kept as findings."""
+import asyncio
+import json
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import pytest
+
+from app.models import (AiUsage, ChannelProfile, CollaborationRole, ScriptFinding, Storyboard,
+                        StoryboardCollaborator)
+from app.services import ai_keys, coach
+from app.services import script_checks as checks
+from app.services.ai_gateway import providers
+from app.services.ai_gateway.providers import ProviderError, Reply
+
+SECRET = "sk-test-0123456789abcdefWXYZ"
+SCRIPT = ("// Title: Grover maps my room\n\n### Hook\n! TALKING HEAD\nHi everyone, welcome back to the channel.\n"
+          "This rover has no camera, yet it drew my whole room.\n\n"
+          "### The build\n! TOP DOWN\nIt runs at 150 megahertz with 520 kilobytes of memory.\n")
+ANSWER = {
+    "summary": "Open on the map, not the greeting.",
+    "scores": [{"category": "hook", "score": 4}, {"category": "structure", "score": 7},
+               {"category": "clarity", "score": 6}, {"category": "payoff", "score": 8},
+               {"category": "ending", "score": 5}],
+    "notes": [
+        {"quote": "Hi everyone, welcome back to the channel.", "category": "hook", "severity": "high",
+         "note": "The first line is a greeting, so a new viewer learns nothing.",
+         "suggestion": "This rover drew my whole room without a camera."},
+        {"quote": "It runs at 150 megahertz with 520 kilobytes of memory.", "category": "clarity",
+         "severity": "low", "note": "Two numbers in one breath are hard to hold.", "suggestion": ""},
+        {"quote": "anything", "category": "mystery", "severity": "low", "note": "Not a rubric item", "suggestion": ""},
+        {"quote": "anything", "category": "hook", "severity": "low", "note": "  ", "suggestion": ""},
+    ],
+}
+
+
+@pytest.fixture
+def project(db, test_user):
+    storyboard = Storyboard(title="Grover", user_id=test_user.id, script_markdown=SCRIPT,
+                            script_saved_at=datetime(2026, 12, 16, 9, 0, tzinfo=timezone.utc))
+    db.add(storyboard)
+    db.commit()
+    return storyboard
+
+
+@pytest.fixture
+def model(monkeypatch):
+    """Stands in for the provider: records what the coach sent and answers with ANSWER."""
+    box = SimpleNamespace(calls=[], answer=ANSWER, error=None)
+
+    async def call(provider, key, model, system, prompt, schema):
+        box.calls.append(SimpleNamespace(provider=provider, key=key, model=model, system=system, prompt=prompt,
+                                         schema=schema))
+        if box.error:
+            raise box.error
+        return Reply(json.dumps(box.answer), 2000, 600, model)
+
+    monkeypatch.setattr(providers, "call", call)
+    return box
+
+
+@pytest.fixture
+def connected(db, test_user, ai_master_key):
+    return ai_keys.store_key(db, test_user, "anthropic", SECRET)
+
+
+class TestRubric:
+    def test_weights_and_overall(self):
+        assert [item["key"] for item in coach.rubric_list()] == list(coach.CATEGORIES)
+        rows = coach.dimensions_from(ANSWER["scores"] + [{"category": "pacing", "score": 9},
+                                                         {"category": "hook", "score": 1}])
+        assert [(row["name"], row["score"], row["weight"]) for row in rows] == [
+            ("Hook", 4, 3), ("Structure", 7, 2), ("Clarity", 6, 2), ("Payoff", 8, 2), ("Ending", 5, 1)]
+        assert coach.overall_of(rows) == 59
+        assert coach.overall_of([]) is None
+        assert coach.dimensions_from([{"category": "hook", "score": 14}, {"category": "ending", "score": "7"}]) == [
+            {"name": "Hook", "score": 10, "weight": 3, "note": None}]
+
+    def test_verdict(self):
+        high, low = [{"severity": "high"}], [{"severity": "low"}]
+        assert coach.verdict_of(59, low) == "revise"
+        assert coach.verdict_of(85, high) == "revise"
+        assert coach.verdict_of(85, low) == "ship" and coach.verdict_of(None, []) == "ship"
+
+    def test_notes_drop_what_is_malformed(self):
+        notes = coach.notes_from(ANSWER["notes"])
+        assert [(note["category"], note["severity"], note["suggestion"]) for note in notes] == [
+            ("hook", "high", "This rover drew my whole room without a camera."), ("clarity", "low", None)]
+        many = [{"quote": "q", "category": "hook", "severity": "odd", "note": f"Note {n}", "suggestion": ""}
+                for n in range(40)]
+        kept = coach.notes_from(many)
+        assert len(kept) == coach.MAX_NOTES and kept[0]["severity"] == "medium"
+
+    def test_the_system_prompt_carries_the_rubric_and_the_tone(self):
+        prompt = coach.system_prompt("gentle")
+        assert all(f"- {key} (" in prompt for key in coach.CATEGORIES)
+        assert coach.TONE_LINES["gentle"] in prompt and "{" not in prompt
+        assert coach.TONE_LINES["direct"] in coach.system_prompt("unknown")
+
+    def test_channel_rules_are_the_profile_notes(self, db, test_user, project):
+        assert coach.channel_rules({}) == []
+        db.add(ChannelProfile(user_id=test_user.id, voice="Warm and curious", pillars=["Robots"],
+                              notes="- Never open with a greeting\n\n• Say MicroPython, not Python\n"))
+        db.commit()
+        context = coach.agent_context(db, project)
+        assert coach.channel_rules(context) == ["Never open with a greeting", "Say MicroPython, not Python"]
+        prompt = coach.review_prompt(project, context)
+        assert "Project title: Grover" in prompt and "- Never open with a greeting" in prompt
+        assert "Warm and curious" in prompt and prompt.endswith("<script>\n" + SCRIPT + "\n</script>")
+
+
+class TestReview:
+    def test_a_review_becomes_findings_and_a_score(self, db, test_user, project, connected, model):
+        review = asyncio.run(coach.review_script(db, project, test_user))
+        sent = model.calls[0]
+        assert (sent.provider, sent.key, sent.model) == ("anthropic", SECRET, "claude-sonnet-5-5")
+        assert sent.schema is coach.SCHEMA and SCRIPT in sent.prompt and SECRET not in sent.prompt
+        assert [finding.category for finding in review.findings] == ["hook", "clarity"]
+        first = review.findings[0]
+        assert (first.kind, first.written_by, first.written_source, first.written_model) == (
+            "review", "Coach", "agent", "Claude Sonnet 5.5")
+        assert first.suggestion == "This rover drew my whole room without a camera." and first.status == "open"
+        assert (review.score.verdict, review.score.overall, review.score.written_model) == (
+            "revise", 59, "Claude Sonnet 5.5")
+        assert review.score.summary == "Open on the map, not the greeting."
+        # Advice only: a Revise from the coach does not hold the Publish steps, as an agent's does
+        assert review.score.advisory is True and checks.publish_held(db, project.id) is False
+        assert checks.score_dict(review.score)["holds_publish"] is False
+        held = checks.set_score(db, project, "revise", 40, [], None, "Pipeline", "agent")
+        assert checks.publish_held(db, project.id) is True and checks.score_dict(held)["advisory"] is False
+        assert review.cost_microdollars == 2000 * 2 + 600 * 10
+        usage = db.query(AiUsage).one()
+        assert (usage.task, usage.storyboard_id, usage.user_id) == ("script_review", project.id, test_user.id)
+        last = coach.last_review(db, project)
+        assert last["model"] == "Claude Sonnet 5.5" and last["script_changed"] is False
+
+    def test_a_second_review_replaces_the_first(self, db, test_user, project, connected, model):
+        asyncio.run(coach.review_script(db, project, test_user))
+        project.script_markdown = SCRIPT.replace("Hi everyone, welcome back to the channel.\n", "")
+        db.commit()
+        model.answer = {**ANSWER, "notes": ANSWER["notes"][1:2]}
+        asyncio.run(coach.review_script(db, project, test_user))
+        by_status = {finding.quote[:11]: finding.status for finding in db.query(ScriptFinding).all()
+                     if finding.pass_number == 1}
+        assert by_status == {"Hi everyone": "fixed", "It runs at ": "replaced"}
+        assert db.query(ScriptFinding).filter(ScriptFinding.status == "open").count() == 1
+
+    def test_last_review_knows_when_the_script_has_changed(self, db, test_user, project, connected, model):
+        assert coach.last_review(db, project) is None
+        asyncio.run(coach.review_script(db, project, test_user))
+        project.script_saved_at = project.script_saved_at + timedelta(minutes=5)
+        db.commit()
+        assert coach.last_review(db, project)["script_changed"] is True
+
+    def test_estimate_names_the_model_and_a_cost(self, db, test_user, project, connected):
+        told = coach.estimate(db, project, test_user)
+        assert (told["provider"], told["model"], told["model_label"]) == (
+            "anthropic", "claude-sonnet-5-5", "Claude Sonnet 5.5")
+        assert 30_000 < told["estimate_microdollars"] < 40_000
+
+
+class TestApi:
+    def url(self, project, tail=""):
+        return f"/api/storyboards/{project.id}/coach{tail}"
+
+    def test_before_a_key(self, client, auth_headers, project, ai_master_key):
+        body = client.get(self.url(project), headers=auth_headers).json()
+        assert body["available"] is True and body["connected"] is False and body["can_review"] is True
+        assert len(body["rubric"]) == 7 and body["rules"] == 0 and body["last_review"] is None
+        answer = client.post(self.url(project, "/review"), headers=auth_headers)
+        assert answer.status_code == 409 and "Connect an AI" in answer.json()["detail"]
+
+    def test_review(self, client, auth_headers, project, connected, model):
+        before = client.get(self.url(project), headers=auth_headers).json()
+        assert before["connected"] is True and before["model_label"] == "Claude Sonnet 5.5"
+        assert before["estimate_microdollars"] > 0
+        answer = client.post(self.url(project, "/review"), headers=auth_headers)
+        assert answer.status_code == 200 and SECRET not in answer.text
+        body = answer.json()
+        assert [finding["category"] for finding in body["findings"]] == ["hook", "clarity"]
+        assert body["findings"][0]["written_model"] == "Claude Sonnet 5.5"
+        assert body["impact"]["overall"] == 59 and body["impact"]["verdict"] == "revise"
+        assert body["cost_microdollars"] == 10_000 and body["model_label"] == "Claude Sonnet 5.5"
+        assert body["last_review"]["script_changed"] is False
+        after = client.get(self.url(project), headers=auth_headers).json()
+        assert after["last_review"]["model"] == "Claude Sonnet 5.5"
+        # The Checks tab reads the same findings
+        checks = client.get(f"/api/storyboards/{project.id}/checks", headers=auth_headers).json()
+        assert len(checks["findings"]) == 2
+
+    def test_an_empty_script_is_not_sent(self, client, db, auth_headers, project, connected, model):
+        project.script_markdown = "### Hook\n"
+        db.commit()
+        answer = client.post(self.url(project, "/review"), headers=auth_headers)
+        assert answer.status_code == 400 and "Write some of the script" in answer.json()["detail"]
+        assert model.calls == []
+
+    def test_what_the_gateway_raises_is_said_plainly(self, client, db, auth_headers, test_user, project, connected,
+                                                     model, monkeypatch):
+        model.error = ProviderError("anthropic", "no_credit")
+        answer = client.post(self.url(project, "/review"), headers=auth_headers)
+        assert answer.status_code == 502 and "out of credit" in answer.json()["detail"]
+        model.error = None
+        db.add(AiUsage(user_id=test_user.id, provider="anthropic", model="m", task="t", input_tokens=1,
+                       output_tokens=1, cost_microdollars=6_000_000))
+        db.commit()
+        answer = client.post(self.url(project, "/review"), headers=auth_headers)
+        assert answer.status_code == 402 and "monthly AI limit" in answer.json()["detail"]
+        db.query(AiUsage).delete()
+        db.commit()
+        monkeypatch.setattr(coach.ai_gateway.settings, "AI_CALLS_PER_MINUTE", 0)
+        assert client.post(self.url(project, "/review"), headers=auth_headers).status_code == 429
+
+    def test_a_key_sealed_with_a_lost_master_key(self, client, auth_headers, project, connected, model,
+                                                 monkeypatch):
+        import base64
+        import os
+        monkeypatch.setattr(coach.ai_gateway.settings, "AI_KEYS_MASTER_KEY",
+                            base64.b64encode(os.urandom(32)).decode("ascii"))
+        answer = client.post(self.url(project, "/review"), headers=auth_headers)
+        assert answer.status_code == 409 and "Add it again" in answer.json()["detail"]
+
+    def test_each_person_spends_their_own_key(self, client, db, auth_headers, premium_auth_headers, premium_user,
+                                              project, connected, model):
+        db.add(StoryboardCollaborator(storyboard_id=project.id, user_id=premium_user.id,
+                                      role=CollaborationRole.EDITOR))
+        db.commit()
+        # An editor with no key of their own cannot spend the owner's
+        answer = client.post(self.url(project, "/review"), headers=premium_auth_headers)
+        assert answer.status_code == 409 and model.calls == []
+        ai_keys.store_key(db, premium_user, "openai", "sk-other-0123456789abcdef")
+        assert client.post(self.url(project, "/review"), headers=premium_auth_headers).status_code == 200
+        assert (model.calls[0].provider, model.calls[0].key) == ("openai", "sk-other-0123456789abcdef")
+        assert db.query(AiUsage).one().user_id == premium_user.id
+
+    def test_viewers_and_strangers(self, client, db, auth_headers, premium_auth_headers, premium_user, pro_auth_headers,
+                                   project, connected, model):
+        db.add(StoryboardCollaborator(storyboard_id=project.id, user_id=premium_user.id,
+                                      role=CollaborationRole.VIEWER))
+        db.commit()
+        assert client.get(self.url(project), headers=premium_auth_headers).json()["can_review"] is False
+        assert client.post(self.url(project, "/review"), headers=premium_auth_headers).status_code == 403
+        assert client.get(self.url(project), headers=pro_auth_headers).status_code in (403, 404)
+        assert client.post(self.url(project, "/review"), headers=pro_auth_headers).status_code in (403, 404)
+        assert model.calls == []
+
+    def test_needs_a_session_not_an_api_token(self, client, auth_headers, project, connected, model):
+        token = client.post("/api/auth/tokens", json={"name": "Agent"}, headers=auth_headers).json()["token"]
+        answer = client.post(self.url(project, "/review"), headers={"Authorization": f"Bearer {token}"})
+        assert answer.status_code == 403 and model.calls == []
