@@ -936,6 +936,37 @@
     white-space: nowrap;
 }
 
+/* Editing: a list is there to drop on even when its beat has no rows yet */
+.os-shots {
+    min-height: var(--fc-space-3);
+}
+
+.os-shots > li {
+    display: flex;
+}
+
+.os-adding {
+    padding: var(--fc-space-1) var(--fc-space-3);
+}
+
+.os-keys {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fc-space-1);
+    margin: var(--fc-space-4) var(--fc-space-2) 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+}
+
+.os-keys kbd {
+    padding: 0 var(--fc-space-2);
+    border: 1px solid var(--fc-color-line);
+    border-radius: var(--fc-radius-sm);
+    background: var(--fc-color-bar);
+    color: var(--fc-color-ink);
+    font-size: inherit;
+}
+
 .os-note,
 .os-label {
     margin: 0;

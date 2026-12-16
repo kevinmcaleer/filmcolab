@@ -366,6 +366,15 @@ telling a better story. Nothing in it uses AI.
   it would fit. **How it is paced** says in a sentence or two where the time
   goes. **Change** opens the gallery. A row takes you to its place in the
   script. The tab is remembered in the browser.
+* The Story tab can be edited like the Sections tab. Click a row and press
+  **Enter** to add a shot under it: type its name, Enter for the next, Esc to
+  stop. Drag a row to move it in the script. A section with one shot moves as
+  a whole, heading and all; a shot of a longer section moves alone and joins
+  the section it is dropped in. Dropped in another beat's list it takes that
+  beat, and dropped on a beat with no rows (a missing one too) it stays where
+  it is in the script and only takes the beat. Every other shot keeps its
+  beat: when a move would change that, the beat lines are written afresh,
+  one where each run of a beat starts.
 * Beats show on their section's row in the Outline, with the suggested one in
   a dashed outline while the panel is open.
 
