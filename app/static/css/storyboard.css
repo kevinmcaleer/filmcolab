@@ -2439,7 +2439,6 @@
     gap: var(--fc-space-2);
     padding: 0;
     border: 0;
-    border-left: 0 solid var(--scene);
     border-radius: var(--fc-radius-pill);
     background: var(--scene);
     color: transparent;
@@ -2503,15 +2502,15 @@
 .time-rail:focus-within .time-rail-part,
 .time-rail.is-open .time-rail-part {
     padding: 0 var(--fc-space-3);
-    border-left-width: 3px;
     border-radius: var(--fc-radius-sm);
-    background: color-mix(in srgb, var(--scene) 16%, var(--fc-color-bar));
+    background: color-mix(in srgb, var(--scene) 24%, var(--fc-color-bar));
     color: var(--fc-color-ink);
 }
 
 .time-rail:focus-within .time-rail-time,
 .time-rail.is-open .time-rail-time {
-    color: var(--fc-color-muted);
+    /* a shade darker than muted: the section's tint sits under it */
+    color: color-mix(in srgb, var(--fc-color-muted) 70%, var(--fc-color-ink));
 }
 
 .time-rail:focus-within .time-rail-total,
@@ -2536,20 +2535,19 @@
 
     .time-rail:hover .time-rail-part {
         padding: 0 var(--fc-space-3);
-        border-left-width: 3px;
         border-radius: var(--fc-radius-sm);
-        background: color-mix(in srgb, var(--scene) 16%, var(--fc-color-bar));
+        background: color-mix(in srgb, var(--scene) 24%, var(--fc-color-bar));
         color: var(--fc-color-ink);
         cursor: pointer;
         transition-delay: 0.12s;
     }
 
     .time-rail:hover .time-rail-part:hover {
-        background: color-mix(in srgb, var(--scene) 30%, var(--fc-color-bar));
+        background: color-mix(in srgb, var(--scene) 36%, var(--fc-color-bar));
     }
 
     .time-rail:hover .time-rail-time {
-        color: var(--fc-color-muted);
+        color: color-mix(in srgb, var(--fc-color-muted) 70%, var(--fc-color-ink));
     }
 
     .time-rail:hover .time-rail-total {
