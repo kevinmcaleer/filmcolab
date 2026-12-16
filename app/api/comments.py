@@ -4,7 +4,8 @@ Comment API endpoints.
 Comments are threads pinned to a passage of the script (see ``Comment``).
 Anyone who can open the storyboard can start a thread, reply, resolve or
 reopen one, and move pins as the script changes; only a comment's author can
-edit or delete it.
+edit or delete it. An editor can ask the AI coach to answer a thread: its
+reply is written on the asker's own AI account and cannot be edited.
 """
 import logging
 from datetime import datetime, timezone
@@ -20,9 +21,10 @@ from app.services.fcpxml_generator import CommentMarker, comment_markers_fcpxml
 from app.api.comment_schemas import (
     CommentCreate, CommentUpdate, CommentResponse, CommentListResponse, AnchorsUpdate
 )
-from app.api.dependencies import get_current_user
+from app.api.dependencies import get_current_user, get_session_user
 from app.api.export import export_starts
 from app.services.access import get_user_storyboard
+from app.services import ai_gateway, ai_keys, coach
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +69,8 @@ def comment_to_response(comment: Comment) -> dict:
         "resolved": comment.resolved_at is not None,
         "resolved_at": comment.resolved_at,
         "resolved_by": comment.resolved_by,
+        "ai_model": comment.ai_model,
+        "suggestion": comment.suggestion,
         "created_at": comment.created_at,
         "updated_at": comment.updated_at,
         "replies": [comment_to_response(r) for r in comment.replies],
@@ -328,6 +332,10 @@ async def update_comment(
 
     comment = find_comment(db, storyboard_id, comment_id)
     require_author(comment, current_user, "edit")
+    if comment.ai_model:
+        # Its words are the model's: changing them would put words in its mouth
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="The AI coach's replies can't be edited. Delete it, or ask again.")
 
     if comment_update.content is not None:
         comment.content = comment_update.content
@@ -338,6 +346,36 @@ async def update_comment(
     logger.info(f"Comment updated: {comment_id}")
     await comments_changed(storyboard_id, current_user)
     return comment_to_response(comment)
+
+
+@router.post("/{comment_id}/ask-coach", response_model=CommentResponse)
+async def ask_coach(
+    storyboard_id: int,
+    comment_id: int,
+    current_user: User = Depends(get_session_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Have the AI coach answer a thread, on the caller's own AI account. Its
+    answer is added as a reply, with a rewrite of the pinned words when one
+    helps. Returns the thread.
+    """
+    # Imported here: app.api.coach imports this package's storyboards module
+    from app.api.coach import ai_http_error
+
+    storyboard = await get_storyboard_with_access_for_editing(storyboard_id, current_user, db)
+    thread = find_thread(db, storyboard_id, comment_id)
+    if thread.resolved_at is not None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="This comment is resolved. Reopen it to ask the AI coach.")
+    try:
+        await coach.answer_comment(db, storyboard, thread, current_user)
+    except (ai_gateway.AiNotConnected, ai_gateway.OverMonthlyLimit, ai_gateway.TooManyCalls,
+            ai_gateway.ProviderError, ai_keys.KeyUnreadable) as error:
+        raise ai_http_error(error) from error
+    db.refresh(thread)
+    await comments_changed(storyboard_id, current_user)
+    return comment_to_response(thread)
 
 
 def update_keeping_edit_time(db: Session, comment_id: int, **values) -> None:

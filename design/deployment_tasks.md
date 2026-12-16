@@ -137,3 +137,6 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
   and says so. `APP_BASE_URL` must be the public address (OpenRouter returns
   to `/profile/openrouter`). Outbound HTTPS to api.anthropic.com,
   api.openai.com, generativelanguage.googleapis.com and openrouter.ai.
+- AI coach replies in comment threads (epic #636): migration `f1c5a8e3b7d2`
+  adds `ai_model` and `suggestion` to `comments`. No new settings or
+  dependencies.

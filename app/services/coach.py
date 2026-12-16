@@ -13,7 +13,7 @@ from typing import List, Optional
 
 from sqlalchemy.orm import Session
 
-from app.models import ImpactScore, Storyboard, User
+from app.models import Comment, ImpactScore, Storyboard, User
 from app.services import ai_gateway, script_checks
 from app.services.creative_direction import agent_context
 
@@ -105,6 +105,36 @@ when the fix is to cut or move the line.
 - No exclamation marks and no emoji.
 - Give each scored rubric item a score from 0 to 10, and a "summary" of one or two sentences that says the single most \
 important change.
+{tone}"""
+
+
+ANSWER_TASK = "comment_answer"
+ANSWER_SCHEMA = {
+    "type": "object",
+    "properties": {"answer": {"type": "string"}, "suggestion": {"type": "string"}},
+    "required": ["answer", "suggestion"],
+    "additionalProperties": False,
+}
+MAX_ANSWER_CHARACTERS = 2000
+
+ANSWER_SYSTEM = """You are Stanley, a video coach inside FilmColab, a tool creators use to write, shoot and publish videos. \
+A creator has left a comment on their script, often a question to themselves or a note of something to sort out, \
+and has asked you to help settle it.
+
+The script is in a markdown format: lines starting with // are the creator's own notes and are never spoken; \
+### starts a section; a line starting with ! starts a shot and names its type; other lines are what is said or done.
+
+How to answer:
+- "answer" is your reply in the thread: two to four plain sentences that settle the comment. Take a position and say \
+why, from what a viewer of this video will feel. If the comment cannot be settled from the script, say what the \
+creator needs to decide or check.
+- "suggestion" is a rewrite of the pinned words that the creator could use as it stands, in their voice, when changing \
+those words is the way to settle the comment. Otherwise it is an empty string. It replaces the pinned words exactly, \
+so it must read well in their place. Never put a // note, a ### heading or a ! shot line in it.
+- Answer the latest comment in the thread. Earlier replies, yours included, are context: do not repeat them.
+- Honour the creative direction and the channel's rules. Never suggest changing a locked field.
+- Do not invent facts about the build, the product or the channel. Do not praise for its own sake.
+- No exclamation marks and no emoji.
 {tone}"""
 
 
@@ -247,3 +277,53 @@ async def review_script(db: Session, storyboard: Storyboard, user: User) -> Revi
         db.commit()
     logger.info("Coach reviewed storyboard %s for user %s: %s notes", storyboard.id, user.id, len(findings))
     return Review(findings, score, result.model, result.model_label, result.cost_microdollars)
+
+
+def answer_system_prompt(tone: str) -> str:
+    return ANSWER_SYSTEM.format(tone=TONE_LINES.get(tone, TONE_LINES["direct"]))
+
+
+def pinned_words(storyboard: Storyboard, thread: Comment) -> str:
+    """The words a thread is pinned to, when they are still in the script as quoted."""
+    quote = (thread.quote or "").strip()
+    return quote if quote and quote in (storyboard.script_markdown or "") else ""
+
+
+def answer_prompt(storyboard: Storyboard, context: dict, thread: Comment) -> str:
+    """The review's picture of the project, then where the thread is pinned and what was said in it."""
+    pinned = pinned_words(storyboard, thread)
+    said = []
+    for comment in [thread, *thread.replies]:
+        if comment.ai_model:
+            rewrite = f" (You offered this rewrite: {comment.suggestion})" if comment.suggestion else ""
+            said.append(f"You, earlier: {comment.content}{rewrite}")
+        else:
+            said.append(f"{comment.user.username if comment.user else 'Someone'}: {comment.content}")
+    where = (f"The comment is pinned to these words of the script:\n<pinned>\n{pinned}\n</pinned>" if pinned
+             else "The comment is on the whole project, not on one place in the script, so give no rewrite.")
+    return "\n\n".join([review_prompt(storyboard, context), where,
+                        "The thread, oldest first:\n<thread>\n" + "\n".join(said) + "\n</thread>"])
+
+
+async def answer_comment(db: Session, storyboard: Storyboard, thread: Comment, user: User) -> Comment:
+    """
+    Answer a comment thread with the calling person's key and add the answer
+    to the thread as a reply. The reply belongs to the person who asked and
+    carries the model's name. Raises what the gateway raises.
+    """
+    tone = ai_gateway.settings_of(db, user.id).tone
+    prompt = answer_prompt(storyboard, agent_context(db, storyboard), thread)
+    result = await ai_gateway.complete(db, user, ANSWER_TASK, answer_system_prompt(tone), prompt, ANSWER_SCHEMA,
+                                       tier="deep", storyboard_id=storyboard.id)
+    answer = str(result.data.get("answer") or "").strip()[:MAX_ANSWER_CHARACTERS]
+    suggestion = str(result.data.get("suggestion") or "").strip()[:MAX_ANSWER_CHARACTERS]
+    if not answer:
+        raise ai_gateway.ProviderError(result.provider, "failed")
+    reply = Comment(storyboard_id=storyboard.id, user_id=user.id, parent_id=thread.id, content=answer,
+                    ai_model=result.model_label,
+                    suggestion=suggestion if suggestion and pinned_words(storyboard, thread) else None)
+    db.add(reply)
+    db.commit()
+    db.refresh(reply)
+    logger.info("Coach answered comment %s on storyboard %s for user %s", thread.id, storyboard.id, user.id)
+    return reply

@@ -691,6 +691,34 @@ shows what a new comment will be pinned to (with a cursor, choose **Word** or
 - Threads are listed in script order, take replies, and can be resolved
   (which hides the highlight) and reopened
 
+On a wide screen (1100 pixels and up) the comments sit in a column to the
+right of the script, opened with **Comments** in the script's status line,
+and the sheet has no Comments tab:
+
+- Each thread sits level with the line it is pinned to and scrolls with the
+  script. The thread in use keeps exactly to its line; the others make room
+- The column shares that side with Story and the AI coach, one at a time.
+  While it is closed, a line with open comments carries a small count; click
+  it to open the column on that thread
+- A narrower window or a phone keeps the Comments tab in the sheet
+
+**Ask AI coach** on an open thread has the coach answer the comment (epic
+#636). It reads the script, the words the thread is pinned to and the replies
+so far, on the AI account of the person who asks, and its answer is added to
+the thread as a reply marked **AI coach**, with the model's name and who
+asked:
+
+- When a rewrite would settle the comment and the pinned words are still in
+  the script, the reply carries a **Try** block. **Use this** writes it over
+  the pinned words and resolves the thread; undo puts the words back
+- **Ask again** after another reply and the coach sees the whole thread
+- **Ask about all** in the Comments head asks about every open thread the
+  coach has not answered last, one after another
+- Only editors can ask. The coach's reply cannot be edited, only deleted. A
+  resolved thread is reopened before asking
+- The script and the thread, other people's comments included, are sent to
+  the asker's own AI provider
+
 Folded under the script, the storyboard is a filmstrip: one row of small
 pictures, a group for each section with its name, colour and time. Press a
 picture to move the script to that shot; the shot you are on is outlined. Pull

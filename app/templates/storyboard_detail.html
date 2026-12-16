@@ -115,6 +115,9 @@
                 </div>
                 <div id="coach-body" class="coach-body" aria-live="polite"></div>
             </aside>
+            <!-- Comments beside the script on a wide screen: the Comments tab's own
+                 content is moved in here while it is open (comments_column.js) -->
+            <aside id="comments-panel" class="story-panel comments-panel" aria-label="Comments" hidden></aside>
             <div class="editor-highlight-wrapper">
                 <div id="markdown-highlight" class="editor-highlight font-monospace" aria-hidden="true"></div>
                 <textarea id="markdown-editor" class="form-control font-monospace" placeholder="### Hook&#10;&#10;! TALKING HEAD&#10;&#10;Ever wanted a robot arm on your desk? Today we build one." spellcheck="false"></textarea>
@@ -139,10 +142,11 @@
             <span class="tag-legend" id="tag-legend" hidden></span>
             <button type="button" id="tag-categories-button" class="btn btn-light status-bar-tool" aria-haspopup="dialog" aria-expanded="false" title="Show, hide and add categories for tagged things" hidden><i class="bi bi-sliders" aria-hidden="true"></i> Categories</button>
             <button type="button" id="tags-toggle" class="btn btn-light status-bar-tool tags-toggle" aria-pressed="true" title="Show or hide the tints on tagged words" hidden><i class="bi bi-tag" aria-hidden="true"></i> Tags</button>
-            <!-- Story and the AI coach open on the right, so their buttons sit on the right -->
+            <!-- Story, the AI coach and comments open on the right, so their buttons sit on the right -->
             <span class="status-bar-panels">
                 <button type="button" id="story-toggle" class="btn btn-light status-bar-tool story-toggle" aria-pressed="false" aria-controls="story-panel" title="Story cards: beats, conflict and payoff"><i class="bi bi-signpost-split" aria-hidden="true"></i> Story</button>
                 <button type="button" id="coach-toggle" class="btn btn-light status-bar-tool story-toggle" aria-pressed="false" aria-controls="coach-panel" title="AI coach: Stanley reviews this script"><i class="fc-icon-ai" aria-hidden="true"></i> AI coach</button>
+                <button type="button" id="comments-toggle" class="btn btn-light status-bar-tool story-toggle comments-toggle" aria-pressed="false" aria-controls="comments-panel" title="Comments beside the script"><i class="bi bi-chat-dots" aria-hidden="true"></i> Comments<span class="sheet-tab-count" id="comments-toggle-count" hidden></span></button>
             </span>
             <!-- History and help sit at the end of the line: the script has no header (issue 373) -->
             <span class="status-bar-tools">
@@ -398,10 +402,12 @@
             <section class="sidebar-tab-panel" id="comments-pane" role="tabpanel" aria-labelledby="sidebar-tab-comments" hidden>
                 <div class="editor-header">
                     <h2 class="panel-title">Comments</h2>
+                    <button type="button" class="btn btn-light comments-ask-all" id="comments-ask-all" data-page-action="askCoachAboutAllComments" hidden><i class="fc-icon-ai" aria-hidden="true"></i> <span>Ask about all</span></button>
                     <div class="form-check form-switch small mb-0" id="comments-show-resolved" hidden>
                         <input class="form-check-input" type="checkbox" id="comments-show-resolved-input" onchange="toggleResolvedComments(this.checked)">
                         <label class="form-check-label" for="comments-show-resolved-input" id="comments-show-resolved-label">Show resolved</label>
                     </div>
+                    <button type="button" id="comments-close" class="btn btn-light status-bar-tool comments-close" title="Close the comments" aria-label="Close the comments"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                 </div>
 
                 <!-- Comments List (scrollable) -->
