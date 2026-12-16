@@ -98,6 +98,22 @@ describe('editor integration', () => {
         assert.equal(editor.selectionStart, 5);
     });
 
+    test('saving adds the marker under a typed scene heading', async () => {
+        editor.value = '### Stakes\n\nSo far.';
+        await window.saveScriptNow(editor);
+        assert.equal(editor.value, '### Stakes\n\n! SHOT\n\nSo far.');
+    });
+
+    test('live, saving leaves the marker to the server, so a typed heading gets one shot, not two', async () => {
+        const typed = '### Stakes\n\nSo far.';
+        window.eval(`liveScript.start(${JSON.stringify(typed)}, 1)`);
+        editor.value = typed;
+        await window.saveScriptNow(editor);
+        // The server adds `! SHOT` as it saves the room's text and sends it
+        // back; this device adding its own as well landed both (two shots)
+        assert.equal(editor.value, typed);
+    });
+
     test('does nothing when every scene has a shot', () => {
         editor.value = '### A\n\n! WIDE\nHi';
         assert.equal(window.fixMissingShotMarkers(editor), false);
