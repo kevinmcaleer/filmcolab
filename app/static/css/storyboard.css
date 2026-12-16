@@ -2575,34 +2575,39 @@
     }
 }
 
-/* Under the script, the sheet's shots stay on one line and scroll sideways
-   when they don't all fit, so the sheet never needs a second row. The
-   Storyboard view has the whole window and keeps wrapping. */
-.workspace:not([data-project-view="storyboard"]) .swimlanes-container {
+/* Under the script, a short sheet keeps its shots on one line that scrolls
+   sideways when they don't all fit. Once the sheet is pulled up far enough
+   for two rows, the page adds .shots-wrap (updateShotsWrap) and the shots
+   wrap to fill it, section after section. The Storyboard view has the whole
+   window and always wraps. */
+.workspace:not([data-project-view="storyboard"]) .swimlanes-container:not(.shots-wrap) {
     flex-wrap: nowrap;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-padding-inline: var(--fc-space-8);
 }
 
-.workspace:not([data-project-view="storyboard"]) .scene-group {
+.workspace:not([data-project-view="storyboard"]) .swimlanes-container:not(.shots-wrap) .scene-group {
     flex: none;
     width: auto;
     max-width: none;
 }
 
-.workspace:not([data-project-view="storyboard"]) .scene-shots-group {
+.workspace:not([data-project-view="storyboard"]) .swimlanes-container:not(.shots-wrap) .scene-shots-group {
     flex: none;
     flex-wrap: nowrap;
 }
 
-/* Phones: cards keep a set width on the line instead of half the screen */
+/* Phones: under the script, cards keep a set width rather than half the
+   screen, so on the line you see two and a bit, and wrapped, two one-shot
+   sections share a row */
 @media (max-width: 767.98px) {
-    .workspace:not([data-project-view="storyboard"]) .scene-group {
+    .workspace:not([data-project-view="storyboard"]) .swimlanes-container .scene-group {
+        width: auto;
         min-width: 0;
     }
 
-    .workspace:not([data-project-view="storyboard"]) .shot-card {
+    .workspace:not([data-project-view="storyboard"]) .swimlanes-container .shot-card {
         width: 150px;
     }
 }
