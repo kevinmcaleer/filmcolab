@@ -137,6 +137,23 @@ describe('script highlighting', () => {
             el.innerHTML = window.highlightMarkdown(text, [], { quiet: true, rawLines: { from: 2, to: 2 } });
             assert.equal(el.querySelectorAll('.hl-merged').length, 1);
         });
+
+        test('a beat beside its section of the same name reads as a label, never a blank line', () => {
+            const text = '### Hook\n// Beat: Hook\n! A';
+            const el = window.document.createElement('div');
+            el.innerHTML = window.highlightMarkdown(text, [], { quiet: true });
+            const label = el.querySelector('.hl-merged');
+            assert.equal(label.dataset.label, 'Story beat · Hook');
+            assert.ok(label.classList.contains('beat-label'));
+            assert.ok(label.classList.contains('beat-c1'));
+            assert.equal(el.textContent, `${text}\n`);
+            // Every line away from the caret shows words
+            assert.ok([...el.querySelectorAll('.hl-drawn')].every(span => span.dataset.label));
+        });
+
+        test("a shot's name lines are paired with their type for the new editor", () => {
+            assert.deepEqual(JSON.parse(JSON.stringify([...window.scriptFolds('### S\n! MCU\n## Money spent\nWords.')])), [[1, 2]]);
+        });
     });
 });
 

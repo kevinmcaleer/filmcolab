@@ -4639,6 +4639,17 @@ body.is-resizing {
     font-weight: 700;
 }
 
+/* A beat whose section already carries its number reads as a small label
+   under that section, never as a blank line */
+.beat-label::after {
+    color: var(--beat-colour);
+    font-family: var(--fc-font-sans);
+    font-size: 0.85em;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1.6;
+}
+
 .beat-c0 { --beat-colour: var(--fc-color-muted); }
 .beat-c0::before { width: 8px; min-width: 0; height: 8px; margin-right: 6px; padding: 0; }
 .beat-c1 { --beat-colour: var(--fc-color-scene-1); }

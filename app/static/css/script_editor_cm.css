@@ -196,3 +196,24 @@
     background: var(--fc-color-script-separator);
     vertical-align: middle;
 }
+
+/* A shot's name beside its type, drawn on one row away from the caret
+   (scriptCmFolds) */
+.sx-row-name {
+    margin-left: 0.6em;
+    color: var(--fc-color-ink);
+    font-family: var(--fc-font-sans);
+    font-size: 1.3em;
+    font-weight: 650;
+    letter-spacing: 0;
+}
+
+
+/* A beat whose section already carries its number: a small label under it */
+.sx-beat-label {
+    color: var(--beat-colour, var(--fc-color-muted));
+    font-family: var(--fc-font-sans);
+    font-size: 0.85em;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}

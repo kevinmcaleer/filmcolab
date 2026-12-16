@@ -1915,10 +1915,12 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
             const beat = /^(\s*\/\/\s*beats?\s*:\s*)(.*?)(\s*)$/i.exec(raw);
             if (!beat) return `<span class="hl-comment">${line}</span>`;
             beatCount++;
-            // Its section says it already: the line reads as a gap
+            // Its section carries its number already: the line reads as a
+            // small label under it, never as a blank line
             if (hush && pairs.beats.has(index)) {
-                const merged = drawn('hl-comment hl-beat hl-merged', '');
-                if (merged) return merged;
+                const number = scriptBeatNumber(beat[2], beatCount);
+                const label = drawn(`hl-comment hl-beat hl-merged beat-label ${scriptBeatClass(number)}`, `Story beat · ${beat[2]}`);
+                if (label) return label;
             }
             if (hush && beat[2]) {
                 const number = scriptBeatNumber(beat[2], beatCount);
@@ -1982,6 +1984,18 @@ function scriptBeatNumber(name, place) {
 // The colour class the outline's Story tab gives a beat's number
 function scriptBeatClass(number) {
     return `beat-c${number ? ((number - 1) % 8) + 1 : 0}`;
+}
+
+// A shot's ## name just under its type, drawn on the type's row away from
+// the caret: shot line -> name line
+function scriptFolds(text) {
+    const lines = text.split('\n');
+    const titles = new Map();
+    lines.forEach((raw, index) => {
+        const trimmed = raw.trim();
+        if (trimmed.startsWith('!') && trimmed.length > 1 && /^\s*##(?!#)/.test(lines[index + 1] || '')) titles.set(index, index + 1);
+    });
+    return titles;
 }
 
 // Beats written next to a section of the same name ("### Stakes" with
