@@ -375,6 +375,11 @@ function drawScriptHighlight(editor, highlight) {
     // review notes and fact checks (issue #457)
     const tagMarksNow = typeof scriptTagMarks === 'function' ? scriptTagMarks(editor.value) : [];
     const findings = typeof scriptFindingMarks === 'function' ? scriptFindingMarks(editor.value) : [];
+    // The new script editor draws itself (script_editor_cm.js)
+    if (editor.cmView) {
+        scriptCmSetMarks(editor, [...scriptCommentMarks(), ...tagMarksNow, ...findings]);
+        return;
+    }
     drawnRawLines = scriptRawLines(editor);
     highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow, ...findings],
         { quiet: true, rawLines: drawnRawLines });
@@ -440,6 +445,45 @@ function scriptCharacterNames(script = '') {
 function scriptSlashCommands() {
     const names = characters.map(c => (c.name || '').trim()).filter(Boolean);
     return [...slashCommandsForStyle(writingStyle()), ...names.map(characterSlashCommand)];
+}
+
+// The new script editor (script_editor_cm.js): a switch kept on this device,
+// in the project's menu. The editor's files load only where it is on.
+const NEW_SCRIPT_EDITOR_KEY = 'filmcolab.newScriptEditor';
+
+function newScriptEditorOn() {
+    try {
+        return localStorage.getItem(NEW_SCRIPT_EDITOR_KEY) === 'on';
+    } catch {
+        return false;
+    }
+}
+
+function toggleNewScriptEditor() {
+    try {
+        localStorage.setItem(NEW_SCRIPT_EDITOR_KEY, newScriptEditorOn() ? 'off' : 'on');
+    } catch {
+        return;
+    }
+    window.location.reload();
+}
+
+// Swaps the textarea for the new editor where it is switched on; true when it did
+async function startNewScriptEditor() {
+    const item = document.getElementById('new-script-editor-item');
+    if (item) {
+        item.setAttribute('aria-pressed', String(newScriptEditorOn()));
+        const tick = item.querySelector('.new-editor-tick');
+        if (tick) tick.hidden = !newScriptEditorOn();
+    }
+    if (!newScriptEditorOn()) return false;
+    try {
+        if (typeof upgradeScriptEditor !== 'function') await fetchPanelFiles(['script_editor_cm.js']);
+        return await upgradeScriptEditor();
+    } catch (error) {
+        console.warn('The new script editor did not start:', error.message);
+        return false;
+    }
 }
 
 // The "/" and "@" menus, by the id of the textarea they belong to

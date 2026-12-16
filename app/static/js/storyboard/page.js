@@ -29,6 +29,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (slidesLink) slidesLink.href = `/storyboards/${storyboardId}/slides`;
     // On this page the brand leads back to the list of projects
     document.querySelector('.navbar-brand')?.setAttribute('href', '/storyboards');
+    // The new script editor, where it is switched on, takes the textarea's
+    // place before anything listens to it (script_editor_cm.js)
+    await startNewScriptEditor();
     restoreProjectView();
     initStoryboardSheet();
     initTimeRail();
