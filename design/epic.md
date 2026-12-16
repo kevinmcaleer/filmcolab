@@ -4056,6 +4056,14 @@ Kev's ask: clips dropped into a Final Cut event need identifying against the sto
 - Scripts may hold no literal colours, so a banner's colours are classes (`sa-f-…`, `sa-s-…`) that `story_beats.css` mixes from the scene tokens. The art is the same in both themes, dimmed a little in the dark one.
 - The panel lists the shape in use first and then the usual four (`panelShapes`), so a shape picked in the gallery is always in view.
 
+### Editing in the outline's Story tab (Kev's ask, 16 December 2026)
+
+- Kev: make the Story hierarchy editable like the Sections tab. Enter on a row adds a shot under it; dragging rows moves them in the script. No mockup: it reuses the Sections tab's field, keys and drag.
+- The order changes with the Sections tab's own code (`moveScriptScene`, `moveScriptShot`, `newShotBlock`). `moveStoryRow` and `addStoryShot` add the beats on top: before the move each shot's beat is noted, the moved or new shot is given the beat of the list it went into, and `setShotBeats` makes the script say so. If the plain move already does, no beat line is touched. If not, the beat lines are written afresh, one where each run starts (under the heading for a section's first shot, above the shot otherwise), in the script's own spelling of that beat. A beat line that holds no shots yet is kept.
+- Decision: a row dropped in another beat takes that beat, and the row that opened a beat leaves the beat behind for the rows after it. A drop on a beat with no rows moves nothing and only sets the beat, so a missing beat can be filled by dragging a section onto it.
+- Rows changed to make this readable: a section with one shot is a row by its name and moves whole; a section with more is a row a shot.
+- A click on a row still shows it in the script, but the row keeps the keyboard, so Enter adds under it and does not type into the script.
+
 ### A shape's detail in the gallery (Kev's feedback, 16 December 2026)
 
 - Kev expected to hover over or select a shape and learn more about it, at the depth of a printed story-prompt card: a promise, the idea, steps with prompting questions, a tip, what pairs with it. Mockup agreed; he chose "click opens the detail" over hover, which flickers and does not work on touch.

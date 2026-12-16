@@ -863,6 +863,132 @@ function storyStructure(text, shape, shots) {
     return { rows, lead, parts, total: clock, beats: beats.length };
 }
 
+// ---- Editing in the Story tab ----
+// A row moved or added there changes the script's order with the same code as
+// the Sections tab (script_cards.js). What is added here is the beats: every
+// shot keeps the beat it had, and the moved or new one takes the beat of the
+// list it was put in, wherever the beat lines happened to sit.
+
+// Each shot of the script in order: its group (section), its place in it and its line
+function scriptShotPlaces(text) {
+    const script = splitScriptGroups(text);
+    const count = part => (part.match(/\n/g) || []).length;
+    const places = [];
+    let line = count(script.preamble);
+    script.groups.forEach((group, g) => {
+        if (group.scene) line += count(group.scene.text);
+        group.shots.forEach((block, s) => {
+            places.push({ group: g, shot: s, line, headed: !!group.scene });
+            line += count(block.text);
+        });
+    });
+    return places;
+}
+
+// The beat each shot is in, by name, or null before the first beat
+function beatNamesOfShots(text) {
+    const beats = scriptBeats(text);
+    return beatOfShots(text, beats, scriptShotPlaces(text)).map(owner => (owner < 0 ? null : beats[owner].name));
+}
+
+function sameBeatNames(a, b) {
+    return a.length === b.length && a.every((name, index) => beatKey(name) === beatKey(b[index]));
+}
+
+// The script with its beat lines written so that shot i is in beat names[i].
+// Left alone when it already is. Otherwise the lines are written afresh: one
+// where each run of a beat starts, under the section's heading for its first
+// shot and above the shot otherwise, in the words the script used for that
+// beat. A beat line that held no shots (a section laid out and not yet
+// filmed) is kept where it is, unless it would take a shot from another.
+function setShotBeats(text, names) {
+    if (sameBeatNames(beatNamesOfShots(text), names)) return text;
+    const lines = text.split('\n');
+    const beats = scriptBeats(text);
+    const places = scriptShotPlaces(text);
+    const owners = beatOfShots(text, beats, places);
+    const spelled = new Map();
+    beats.forEach((beat) => { if (!spelled.has(beatKey(beat.name))) spelled.set(beatKey(beat.name), lines[beat.line].trim()); });
+    const written = (keepEmpty) => {
+        const drop = new Set(beats.filter((beat, index) => !(keepEmpty && !owners.includes(index))).map(beat => beat.line));
+        const add = new Map();
+        names.forEach((name, index) => {
+            if (!name || beatKey(name) === beatKey(names[index - 1])) return;
+            let at = places[index].line;
+            if (places[index].shot === 0 && places[index].headed) {
+                // Under the heading of the section this shot opens
+                let heading = at - 1;
+                while (heading >= 0 && !SECTION_LINE.test(lines[heading])) heading--;
+                if (heading >= 0) at = heading + 1;
+            }
+            add.set(at, (add.get(at) || []).concat(spelled.get(beatKey(name)) || `// Beat: ${name}`));
+        });
+        const out = [];
+        lines.forEach((line, index) => {
+            if (add.has(index)) out.push(...add.get(index));
+            if (!drop.has(index)) out.push(line);
+        });
+        return out.join('\n');
+    };
+    const kept = written(true);
+    return sameBeatNames(beatNamesOfShots(kept), names) ? kept : written(false);
+}
+
+// Numbers the shots' blocks, so they can be followed through a move
+function numberedScript(text) {
+    const script = splitScriptGroups(text);
+    let ordinal = 0;
+    script.groups.forEach((group) => { group.shots.forEach((block) => { block.ordinal = ordinal++; }); });
+    return script;
+}
+
+function scriptOrdinals(script) {
+    return script.groups.flatMap(group => group.shots.map(block => block.ordinal));
+}
+
+// Moves a row of the Story tab. `row`: { group, shot, section } where a
+// section row is the whole section with its heading. `place`: the shot it
+// was dropped `after` or `before` ({ group, shot }, either may be null) and
+// the `beat` of the list it was dropped in (null: before the first beat).
+// With neither `after` nor `before` (a beat with no rows) nothing moves in
+// the script and the row only takes the beat.
+function moveStoryRow(text, row, place) {
+    const names = beatNamesOfShots(text);
+    const script = numberedScript(text);
+    const group = script.groups[row.group];
+    if (!group || !group.shots[row.shot]) return null;
+    const whole = !!row.section && !!group.scene;
+    const moved = new Set(whole ? group.shots.map(block => block.ordinal) : [group.shots[row.shot].ordinal]);
+    if (whole) {
+        const rest = script.groups.map((_, index) => index).filter(index => index !== row.group);
+        let to = null;
+        if (place.after && place.after.group !== row.group) to = rest.indexOf(place.after.group) + 1;
+        else if (place.before && place.before.group !== row.group) to = rest.indexOf(place.before.group);
+        if (to !== null && to !== row.group) moveScriptScene(script, row.group, to);
+    } else {
+        const near = place.after || place.before;
+        if (near) {
+            const sooner = near.group === row.group && row.shot < near.shot ? 1 : 0;
+            const to = { group: near.group, shot: near.shot + (place.after ? 1 : 0) - sooner };
+            if (to.group !== row.group || to.shot !== row.shot) moveScriptShot(script, row.group, row.shot, to.group, to.shot);
+        }
+    }
+    const wanted = scriptOrdinals(script).map(ordinal => (moved.has(ordinal) ? (place.beat || null) : names[ordinal]));
+    return setShotBeats(joinScriptGroups(script), wanted);
+}
+
+// Adds a shot called `name` as shot `shot` of `group`, in `beat`
+function addStoryShot(text, group, shot, name, beat, camera = 'SHOT') {
+    const names = beatNamesOfShots(text);
+    const script = numberedScript(text);
+    if (!script.groups[group]) return null;
+    const block = renameShotBlock(newShotBlock(camera), name);
+    block.ordinal = -1;
+    script.groups[group].shots.splice(shot, 0, block);
+    const wanted = scriptOrdinals(script).map(ordinal => (ordinal === -1 ? (beat || null) : names[ordinal]));
+    return setShotBeats(joinScriptGroups(script), wanted);
+}
+
 function storySeconds(seconds) {
     const minutes = Math.floor(seconds / 60);
     const rest = seconds % 60;
@@ -896,7 +1022,7 @@ function pacingNote(structure, shape) {
 
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
-        STORY_CARDS, STORY_SHAPES, STORY_GROUPS, STORY_KINDS, STORY_PANEL_SHAPES, STORY_SHAPE_DETAIL, storyShapeDetail, storyDetailHTML: (...args) => storyDetailHTML(...args), setGalleryOpen: (id) => { storyGalleryState.open = id; }, beatOfShots, storyStructure, pacingNote, storySeconds, outlineStoryHTML: (...args) => outlineStoryHTML(...args), storyArt: id => STORY_ART[id], storyShapesHTML, storyGalleryHTML, setGalleryKind: (kind) => { storyGalleryState.kind = kind; }, panelShapes, shapesOfKind, storyCard, storyShape, defaultStoryShape, readBeatLine, scriptSections,
+        STORY_CARDS, STORY_SHAPES, STORY_GROUPS, STORY_KINDS, STORY_PANEL_SHAPES, STORY_SHAPE_DETAIL, storyShapeDetail, storyDetailHTML: (...args) => storyDetailHTML(...args), setGalleryOpen: (id) => { storyGalleryState.open = id; }, beatOfShots, scriptShotPlaces, beatNamesOfShots, setShotBeats, moveStoryRow, addStoryShot, storyStructure, pacingNote, storySeconds, outlineStoryHTML: (...args) => outlineStoryHTML(...args), storyArt: id => STORY_ART[id], storyShapesHTML, storyGalleryHTML, setGalleryKind: (kind) => { storyGalleryState.kind = kind; }, panelShapes, shapesOfKind, storyCard, storyShape, defaultStoryShape, readBeatLine, scriptSections,
         scriptBeats, sectionAtOffset, addBeat, addBeatAt, settleLooseBeats, removeBeat, shapeProgress, suggestBeat, sectionForBeat, layOutShape,
     };
 }
@@ -1431,6 +1557,8 @@ function outlineStoryShots() {
             if (!from) return;
             shots.push({
                 id: shot.id,
+                group: list.indexOf(scene),
+                shot: scene.shots.indexOf(shot),
                 line: from.headerLine ?? from.sourceLines?.[0] ?? 0,
                 seconds: shot.duration || (typeof DEFAULT_SHOT_SECONDS !== 'undefined' ? DEFAULT_SHOT_SECONDS : 3),
                 section: typeof outlineSectionName === 'function' ? outlineSectionName(scene) : (scene.title || 'Untitled'),
@@ -1451,22 +1579,33 @@ function storyShort(seconds) {
     return seconds < 60 ? `${seconds}s` : storyClock(seconds);
 }
 
-// A beat's shots: a section it holds the whole of is one row, the rest a row a shot
-function outlineStoryRowsHTML(row) {
+// The name field of a shot being added in the Story tab: { group, shot, beat, value }
+// where the new shot will be shot `shot` of `group`. Not in the script until entered.
+let storyAdding = null;
+// While the tab is redrawn or the script written, the field's blur means nothing
+let storyBusy = false;
+
+// A beat's shots, a row each. A section with one shot is shown by its name and
+// moves as a whole; a shot of a longer section shows the section and its own name.
+// `beat` is the beat's name ('' before the first). With `write` the list is
+// there even when empty, so a row can be dropped on a beat that has none.
+function outlineStoryRowsHTML(row, { write = false } = {}) {
+    const beat = row.name || '';
     const out = [];
-    row.shots.forEach((shot, index) => {
-        const same = row.shots.filter(item => item.sectionId === shot.sectionId);
-        if (same.length === shot.sectionShots) {
-            if (row.shots.findIndex(item => item.sectionId === shot.sectionId) !== index) return;
-            const seconds = same.reduce((sum, item) => sum + item.seconds, 0);
-            out.push(`<li><button type="button" class="os-shot" data-scene-id="${shot.sectionId}" data-cards="${same.map(item => item.id).join(',')}">`
-                + `<span class="os-section">${storyEscape(shot.section)}</span><span class="os-when">${storyShort(seconds)}</span></button></li>`);
-            return;
+    const field = '<li class="os-adding"><input type="text" class="outline-field" aria-label="Shot name" placeholder="Shot name" maxlength="255"></li>';
+    const adding = storyAdding && beatKey(storyAdding.beat || '') === beatKey(beat) ? storyAdding : null;
+    row.shots.forEach((shot) => {
+        const place = `data-group="${shot.group}" data-shot="${shot.shot}"`;
+        if (shot.sectionShots === 1) {
+            out.push(`<li ${place} data-kind="section"><button type="button" class="os-shot" data-scene-id="${shot.sectionId}" data-cards="${shot.id}">`
+                + `<span class="os-section">${storyEscape(shot.section)}</span><span class="os-when">${storyShort(shot.seconds)}</span></button></li>`);
+        } else {
+            out.push(`<li ${place} data-kind="shot"><button type="button" class="os-shot" data-card-id="${shot.id}" data-cards="${shot.id}">`
+                + `<span class="os-section">${storyEscape(shot.section)}</span>${shot.title ? ` <span class="os-title">${storyEscape(shot.title)}</span>` : ''}<span class="os-when">${storyShort(shot.seconds)}</span></button></li>`);
         }
-        out.push(`<li><button type="button" class="os-shot" data-card-id="${shot.id}" data-cards="${shot.id}">`
-            + `<span class="os-section">${storyEscape(shot.section)}</span>${shot.title ? ` <span class="os-title">${storyEscape(shot.title)}</span>` : ''}<span class="os-when">${storyShort(shot.seconds)}</span></button></li>`);
+        if (adding && adding.group === shot.group && adding.shot === shot.shot + 1) out.push(field);
     });
-    return out.length ? `<ul class="os-shots">${out.join('')}</ul>` : '';
+    return out.length || write ? `<ul class="os-shots" data-beat="${storyEscape(beat)}">${out.join('')}</ul>` : '';
 }
 
 function outlineStoryHTML(text, shape, shots, { write = true, sections = [] } = {}) {
@@ -1491,14 +1630,14 @@ function outlineStoryHTML(text, shape, shots, { write = true, sections = [] } = 
             const add = first && write
                 ? `<button type="button" class="os-add" data-os="add" data-beat="${storyEscape(row.name)}" data-section="${fits}">${fits >= 0 ? `Add to ${storyEscape(sections[fits].title || 'Untitled')}` : 'Add this beat'}</button>` : '';
             return `<li class="os-beat os-missing">${number}<div class="os-head"><span class="os-name">${storyEscape(row.name)}</span><span class="os-when">missing</span></div>`
-                + (note ? `<p class="os-note">${note}</p>` : '') + add + '</li>';
+                + (note ? `<p class="os-note">${note}</p>` : '') + add + outlineStoryRowsHTML(row, { write }) + '</li>';
         }
         const when = row.seconds ? `${storyClock(row.start)} · ${storyShort(row.seconds)}` : 'no shots yet';
         return `<li class="os-beat ${colour(row)}">${number}<div class="os-head"><span class="os-name">${storyEscape(row.name)}</span><span class="os-when">${when}</span></div>`
-            + outlineStoryRowsHTML(row) + '</li>';
+            + outlineStoryRowsHTML(row, { write }) + '</li>';
     };
     const lead = structure.lead.shots.length
-        ? `<li class="os-beat os-c0 os-lead"><span class="os-n" aria-hidden="true"></span><div class="os-head"><span class="os-name">Before the first beat</span><span class="os-when">${storyShort(structure.lead.seconds)}</span></div>${outlineStoryRowsHTML(structure.lead)}</li>` : '';
+        ? `<li class="os-beat os-c0 os-lead"><span class="os-n" aria-hidden="true"></span><div class="os-head"><span class="os-name">Before the first beat</span><span class="os-when">${storyShort(structure.lead.seconds)}</span></div>${outlineStoryRowsHTML(structure.lead, { write })}</li>` : '';
     const named = structure.rows.filter(row => row.number);
     const others = structure.rows.filter(row => !row.number);
     const pace = pacingNote(structure, shape);
@@ -1506,7 +1645,8 @@ function outlineStoryHTML(text, shape, shots, { write = true, sections = [] } = 
         + (shots.length ? '' : '<p class="os-note">Write a shot or two and the story shows here.</p>')
         + `<ol class="os-beats">${lead}${named.map(rowHTML).join('')}</ol>`
         + (others.length ? `<p class="os-label">Other beats in the script</p><ul class="os-beats">${others.map(rowHTML).join('')}</ul>` : '')
-        + (pace ? `<div class="os-pace"><strong>How it is paced</strong>${storyEscape(pace)}</div>` : '');
+        + (pace ? `<div class="os-pace"><strong>How it is paced</strong>${storyEscape(pace)}</div>` : '')
+        + (write && shots.length ? '<p class="os-keys"><span><kbd>Enter</kbd> on a row adds a shot under it</span><span>Drag a row to move it, or onto another beat</span></p>' : '');
 }
 
 function markOutlineStoryCurrent() {
@@ -1524,16 +1664,129 @@ function markOutlineStoryCurrent() {
 function onOutlineStoryClick(event) {
     const row = event.target.closest('.os-shot');
     const action = event.target.closest('[data-os]');
-    if (row && row.dataset.cardId && typeof showFilmstripShot === 'function') {
-        showFilmstripShot(Number(row.dataset.cardId));
-    } else if (row && typeof showFilmstripScene === 'function') {
-        showFilmstripScene(Number(row.dataset.sceneId));
+    if (row) {
+        if (row.dataset.cardId && typeof showFilmstripShot === 'function') showFilmstripShot(Number(row.dataset.cardId));
+        else if (typeof showFilmstripScene === 'function') showFilmstripScene(Number(row.dataset.sceneId));
+        // Showing it in the script takes the keyboard there; the row keeps it, so Enter adds under it
+        const again = document.querySelector(`#outline-story .os-shot[data-cards="${row.dataset.cards}"]`);
+        if (again) again.focus({ preventScroll: true });
     } else if (action && action.dataset.os === 'change') {
         openStoryGallery();
     } else if (action && action.dataset.os === 'add') {
         const { beat, section } = action.dataset;
         storyRewrite(text => addBeat(text, Number(section), beat)).then(() => renderOutlineStory());
     }
+}
+
+// One edit of the script from the Story tab, on its text
+async function storyTabEdit(transform) {
+    if (typeof editScript !== 'function') return false;
+    storyBusy = true;
+    try {
+        return await editScript((groups, find, script) => {
+            const text = transform(joinScriptGroups(script));
+            if (text === null || text === undefined) return false;
+            Object.assign(script, splitScriptGroups(text));
+            return true;
+        });
+    } catch (error) {
+        console.error(error);
+        return false;
+    } finally {
+        storyBusy = false;
+    }
+}
+
+function storyTabFailed() {
+    if (typeof showToast === 'function') showToast("Couldn't change the script from the outline. Check your connection and try again.", 'error');
+}
+
+// Enter on a row: a new shot under it, named in place
+function startStoryAdding(row) {
+    const item = row.closest('li');
+    const list = row.closest('.os-shots');
+    if (!item || !list || !storyCanWrite()) return;
+    storyAdding = { group: Number(item.dataset.group), shot: Number(item.dataset.shot) + 1, beat: list.dataset.beat || null, value: '' };
+    renderOutlineStory();
+}
+
+function stopStoryAdding() {
+    const adding = storyAdding;
+    storyAdding = null;
+    renderOutlineStory();
+    const back = adding && document.querySelector(`#outline-story li[data-group="${adding.group}"][data-shot="${adding.shot - 1}"] .os-shot`);
+    if (back) back.focus();
+}
+
+// Saves the new shot into the script. With `next`, another field follows it.
+async function finishStoryAdding({ next }) {
+    const adding = storyAdding;
+    const field = document.querySelector('#outline-story .outline-field');
+    if (!adding) return;
+    const name = (field ? field.value : adding.value).trim();
+    if (!name) {
+        if (!next) stopStoryAdding();
+        return;
+    }
+    storyAdding = next ? { ...adding, shot: adding.shot + 1, value: '' } : null;
+    const camera = typeof newShotTitle === 'function' ? newShotTitle() : 'SHOT';
+    const saved = await storyTabEdit(text => addStoryShot(text, adding.group, adding.shot, name, adding.beat, camera));
+    if (!saved) {
+        storyAdding = null;
+        storyTabFailed();
+    }
+    renderOutlineStory();
+}
+
+function onOutlineStoryKeydown(event) {
+    const field = event.target.closest('.outline-field');
+    if (field) {
+        event.stopPropagation();
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            finishStoryAdding({ next: true });
+        } else if (event.key === 'Escape' || (event.key === 'Backspace' && !field.value)) {
+            event.preventDefault();
+            stopStoryAdding();
+        }
+        return;
+    }
+    const row = event.target.closest('.os-shot');
+    if (row && event.key === 'Enter' && storyCanWrite()) {
+        event.preventDefault();
+        startStoryAdding(row);
+    }
+}
+
+// A row dropped somewhere else: moved in the script, and given the beat of the list it is now in
+async function onStoryRowDropped(event) {
+    const { item, from, to } = event;
+    if (from === to && event.oldIndex === event.newIndex) return;
+    const place = (li) => (li && li.dataset.group !== undefined ? { group: Number(li.dataset.group), shot: Number(li.dataset.shot) } : null);
+    const row = { ...place(item), section: item.dataset.kind === 'section' };
+    const where = { after: place(item.previousElementSibling), before: place(item.nextElementSibling), beat: to.dataset.beat || null };
+    const saved = await storyTabEdit(text => moveStoryRow(text, row, where));
+    if (!saved) storyTabFailed();
+    // Back to what the script says, moved or not
+    renderOutlineStory();
+}
+
+let storySortables = [];
+
+function initStorySortables(view) {
+    storySortables.forEach(sortable => sortable.destroy());
+    storySortables = [];
+    if (typeof Sortable === 'undefined' || !storyCanWrite() || storyAdding) return;
+    view.querySelectorAll('.os-shots').forEach((list) => {
+        storySortables.push(new Sortable(list, {
+            group: 'os-shots',
+            animation: 150,
+            draggable: 'li',
+            ghostClass: 'sortable-ghost',
+            emptyInsertThreshold: 12,
+            onEnd: onStoryRowDropped,
+        }));
+    });
 }
 
 // Draws the Story tab of the outline. script_outline.js calls it with every redraw.
@@ -1543,14 +1796,32 @@ function renderOutlineStory() {
     if (!view.dataset.ready) {
         view.dataset.ready = 'true';
         view.addEventListener('click', onOutlineStoryClick);
+        view.addEventListener('keydown', onOutlineStoryKeydown);
+        view.addEventListener('focusout', (event) => {
+            if (event.target.closest('.outline-field') && !storyBusy && storyAdding) finishStoryAdding({ next: false });
+        });
+        view.addEventListener('input', (event) => {
+            if (event.target.closest('.outline-field') && storyAdding) storyAdding.value = event.target.value;
+        });
     }
     const text = storyScriptText();
     const focused = view.contains(document.activeElement) ? document.activeElement : null;
     const key = focused ? ['cards', 'os'].map(name => [name, focused.dataset[name]]).find(pair => pair[1]) : null;
+    const wasBusy = storyBusy;
+    storyBusy = true;
     view.innerHTML = outlineStoryHTML(text, chosenStoryShape(), outlineStoryShots(), { write: storyCanWrite(), sections: scriptSections(text) });
     view.querySelectorAll('.os-part').forEach((part) => { part.style.flexGrow = part.dataset.grow; });
-    const again = key && [...view.querySelectorAll('button')].find(el => el.dataset[key[0]] === key[1]);
-    if (again) again.focus();
+    const field = view.querySelector('.outline-field');
+    if (storyAdding && !field) storyAdding = null; // its row is gone
+    if (field) {
+        field.value = storyAdding.value;
+        if (!wasBusy) field.focus();
+    } else {
+        const again = key && [...view.querySelectorAll('button')].find(el => el.dataset[key[0]] === key[1]);
+        if (again) again.focus();
+    }
+    storyBusy = wasBusy;
+    initStorySortables(view);
     markOutlineStoryCurrent();
 }
 
