@@ -66,14 +66,17 @@ describe('script highlighting', () => {
             assert.equal(draw({ rawLines: { from: 0, to: 8 } }).textContent, `${script}\n`);
         });
 
-        test('the markers go see-through and each element gets its look', () => {
+        test('away from the caret each line is drawn from the left edge, its characters kept', () => {
             const el = draw({});
-            const markers = [...el.querySelectorAll('.hl-marker')].map(span => span.textContent);
-            assert.deepEqual(markers, ['### ', '! ', '## ', '@', '(', ')']);
-            assert.equal(el.querySelector('.hl-scene-number').dataset.number, '1');
-            assert.equal(el.querySelector('.hl-shot-name').textContent, 'MCU');
-            assert.ok(el.querySelector('.hl-shot-title.hl-quiet-title'));
-            assert.equal(el.querySelector('.hl-cue').textContent, '@KEV');
+            const drawn = [...el.querySelectorAll('.hl-drawn')].map(span => [span.className, span.dataset.label, span.textContent]);
+            assert.deepEqual(drawn, [
+                ['hl-scene hl-quiet-scene hl-drawn', 'Hook', '### Hook'],
+                ['hl-shot hl-quiet-shot hl-drawn', 'MCU', '! MCU'],
+                ['hl-shot-title hl-quiet-title hl-drawn', 'Cold open', '## Cold open'],
+                ['hl-character hl-cue hl-drawn', 'KEV', '@KEV'],
+                ['hl-parenthetical hl-drawn', 'to camera', '(to camera)'],
+            ]);
+            assert.equal(el.querySelector('.hl-quiet-scene').dataset.number, '1');
             assert.equal(el.querySelector('.hl-dialogue').textContent, 'Hello @ANA, today.');
             assert.equal(el.querySelector('.hl-rule').textContent, '---');
             // The blank line ends the dialogue
@@ -81,21 +84,44 @@ describe('script highlighting', () => {
         });
 
         test("the caret's lines show their markdown", () => {
-            const el = draw({ rawLines: { from: 0, to: 1 } });
+            const el = draw({ rawLines: { from: 0, to: 2 } });
             assert.equal(el.querySelector('.hl-scene').className, 'hl-scene');
-            assert.equal(el.querySelector('.hl-shot .hl-marker'), null);
-            assert.ok(el.querySelector('.hl-title-mark'));
+            assert.equal(el.querySelector('.hl-shot').className, 'hl-shot');
+            assert.equal(el.querySelector('.hl-shot-title').className, 'hl-shot-title');
+            assert.ok(el.querySelector('.hl-cue.hl-drawn'));
         });
 
         test('a comment pin inside a quiet heading keeps its mark', () => {
             const el = draw({}, [{ id: 7, from: 4, to: 8, active: false }]);
-            assert.equal(el.querySelector('.hl-quiet-scene mark.comment-mark').textContent, 'Hook');
+            assert.equal(el.querySelector('.hl-scene mark.comment-mark').textContent, 'Hook');
+            assert.equal(el.querySelector('.hl-scene.hl-drawn'), null);
+            assert.equal(el.textContent, `${script}\n`);
+        });
+
+        test('a beat away from the caret is its number and name, its characters kept', () => {
+            const text = '### Hook\n// Beat: Hook\n! WIDE\n### Stakes\n// Beat: Stakes "big"\n! MCU';
+            const el = window.document.createElement('div');
+            el.innerHTML = window.highlightMarkdown(text, [], { quiet: true, rawLines: { from: 4, to: 4 } });
+            const chips = [...el.querySelectorAll('.beat-chip')];
+            assert.deepEqual(chips.map(c => [c.dataset.number, c.dataset.label, c.textContent]), [['1', 'Hook', '// Beat: Hook']]);
+            assert.ok(chips[0].classList.contains('beat-c1'));
+            assert.equal(el.querySelector('.hl-beat-name').textContent, 'Stakes "big"');
+            assert.equal(el.textContent, `${text}\n`);
+        });
+
+        test('a section takes the colour of its story beat, as the outline does', () => {
+            const text = '### Open\n! A\n### Hook\n// Beat: Hook\n! B\n### More\n! C\n### Stakes\n// Beat: Stakes\n! D';
+            assert.deepEqual([...window.scriptSectionBeats(text)], [0, 1, 1, 2]);
+            const el = window.document.createElement('div');
+            el.innerHTML = window.highlightMarkdown(text, [], { quiet: true });
+            const sections = [...el.querySelectorAll('.hl-quiet-scene')].map(s => s.className.replace('hl-scene hl-quiet-scene', '').trim());
+            assert.deepEqual(sections, ['hl-drawn', 'has-beat beat-c1 hl-drawn', 'has-beat beat-c1 hl-drawn', 'has-beat beat-c2 hl-drawn']);
         });
 
         test('section numbers count every heading', () => {
             const el = window.document.createElement('div');
             el.innerHTML = window.highlightMarkdown('### One\n! A\n### Two\n! B', [], { quiet: true, rawLines: { from: 0, to: 0 } });
-            assert.deepEqual([...el.querySelectorAll('.hl-scene-number')].map(s => s.dataset.number), ['2']);
+            assert.deepEqual([...el.querySelectorAll('.hl-quiet-scene')].map(s => s.dataset.number), ['2']);
         });
     });
 });

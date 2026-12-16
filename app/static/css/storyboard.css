@@ -889,7 +889,7 @@
     }
 
     .editor-content.outline-open .editor-highlight-wrapper {
-        --script-gutter-left: var(--script-gutter);
+        --script-gutter-left: max(var(--script-gutter), 2.5rem);
     }
 }
 
@@ -899,6 +899,8 @@
 .editor-highlight-wrapper {
     --script-column: 46rem;
     --script-gutter: max(1rem, calc((100% - var(--script-column)) / 2));
+    /* Room on the left for the section and beat numbers, on a phone too */
+    --script-gutter-left: max(var(--script-gutter), 2.5rem);
     flex: 1;
     position: relative;
     overflow: hidden;
@@ -954,78 +956,120 @@
    its room draws something in its place; nothing changes a character's
    width or a line's height, so the caret stays on its letter. */
 .hl-marker { color: transparent; }
-.hl-quiet-scene {
+/* A quiet line drawn over its own unseen characters (`drawn` in
+   highlightMarkdown): every label starts at the column's left edge, and the
+   section and beat numbers sit in one column in the margin, so the left side
+   reads as one clean edge. The block keeps the line's own wrapping and
+   height, so nothing below it moves. */
+.editor-highlight {
+    --script-icon-size: 20px;
+    --script-icon-gap: 0.6rem;
+}
+.hl-drawn {
+    position: relative;
     display: inline-block;
     width: 100%;
-    border-radius: var(--fc-radius-sm);
-    background: rgba(var(--fc-rgb-script-scene), 0.09);
-    box-shadow: -0.75rem 0 0 rgba(var(--fc-rgb-script-scene), 0.09), 0.75rem 0 0 rgba(var(--fc-rgb-script-scene), 0.09);
-    font-weight: 700;
+    color: transparent;
 }
-/* The section's number, in the room the ### took */
-.hl-scene-number { position: relative; }
-.hl-scene-number::after {
+.hl-drawn::after {
+    position: absolute;
+    inset: 0;
+    color: var(--fc-color-ink);
+    content: attr(data-label);
+    font-style: normal;
+    pointer-events: none;
+    white-space: pre-wrap;
+}
+/* The section and beat numbers, as round as the outline's Story tab draws them */
+.hl-quiet-scene::before,
+.beat-chip::before {
     position: absolute;
     top: 50%;
-    left: 0;
+    right: calc(100% + var(--script-icon-gap));
     display: flex;
     align-items: center;
     justify-content: center;
-    min-width: 1.6em;
-    height: 1.6em;
-    padding: 0 0.35em;
-    border: 1.5px solid var(--fc-color-script-scene);
+    min-width: var(--script-icon-size);
+    height: var(--script-icon-size);
+    padding: 0 0.25em;
     border-radius: var(--fc-radius-pill);
-    background: rgba(var(--fc-rgb-script-scene), 0.12);
-    color: var(--fc-color-script-scene);
-    content: attr(data-number);
-    font-size: 0.7em;
-    font-weight: 700;
+    font-family: var(--fc-font-sans);
+    font-size: var(--fc-type-micro-size);
+    font-style: normal;
+    font-weight: var(--fc-type-micro-strong-weight);
     line-height: 1;
+    content: attr(data-number);
+    pointer-events: none;
     transform: translateY(-50%);
 }
-/* A small camera where the ! was, and the shot type as a chip */
-.hl-shot-mark { position: relative; }
-.hl-shot-mark::after {
-    position: absolute;
+.hl-quiet-scene::before {
+    background: var(--fc-color-script-scene);
+    color: var(--fc-color-on-scene);
+}
+/* A section in a story beat takes that beat's colour, as in the outline */
+.hl-quiet-scene.has-beat::before {
+    background: var(--beat-colour);
+}
+.hl-quiet-scene::after {
+    /* Drawn, so it can be bigger than the line's own characters: the line
+       keeps its height, and the words are centred in it */
     top: 50%;
-    left: 0.05em;
+    bottom: auto;
+    font-family: var(--fc-font-sans);
+    font-size: 1.3em;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    transform: translateY(-50%);
+}
+/* The shot type in a pill, its camera inside it */
+.hl-quiet-shot::after {
+    top: 50%;
+    right: auto;
+    bottom: auto;
+    padding: 0.1em 0.6em 0.1em 1.75em;
+    border-radius: var(--fc-radius-pill);
+    background: rgba(var(--fc-rgb-script-shot), 0.12);
+    color: var(--fc-color-script-shot);
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+    transform: translateY(-50%);
+}
+.hl-quiet-shot::before {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    left: 0.6em;
     width: 0.9em;
     height: 0.62em;
     background: var(--fc-color-script-shot);
     content: "";
     -webkit-mask: radial-gradient(circle at 50% 55%, transparent 0.17em, var(--fc-color-script-shot) 0.18em);
     mask: radial-gradient(circle at 50% 55%, transparent 0.17em, var(--fc-color-script-shot) 0.18em);
+    pointer-events: none;
     transform: translateY(-50%);
 }
-.hl-shot-name {
-    border-radius: var(--fc-radius-sm);
-    background: rgba(var(--fc-rgb-script-shot), 0.1);
-    box-shadow: 0 0 0 3px rgba(var(--fc-rgb-script-shot), 0.1);
+.hl-quiet-title::after {
+    font-family: var(--fc-font-sans);
+    font-size: 1.1em;
+    font-weight: 650;
+    line-height: 1.45;
 }
-/* The shot's name hangs off its shot with a corner line where the ## was */
-.hl-shot-title.hl-quiet-title {
-    color: inherit;
+.hl-cue::after {
+    color: var(--fc-color-script-character);
     font-weight: 700;
 }
-.hl-title-mark { position: relative; }
-.hl-title-mark::after {
-    position: absolute;
-    top: -0.15em;
-    left: 0.45em;
-    width: 1.1em;
-    height: 0.85em;
-    border-bottom: 1.5px solid rgba(var(--fc-rgb-script-shot), 0.45);
-    border-left: 1.5px solid rgba(var(--fc-rgb-script-shot), 0.45);
-    border-bottom-left-radius: 0.3em;
-    content: "";
+.hl-parenthetical.hl-drawn::after {
+    color: var(--fc-color-script-parenthetical);
+    font-style: italic;
 }
-.hl-cue { font-weight: 700; }
-/* What a character says has a bar in the margin; the margin and padding
-   cancel out, line by line, so the words stay where they are */
+/* What a character says has a bar in the margin, under the numbers' column;
+   the margin and padding cancel out, line by line, so the words stay put */
 .hl-dialogue {
-    margin-left: -0.9rem;
-    padding-left: calc(0.9rem - 3px);
+    --script-bar-at: calc(var(--script-icon-gap) + 10px + 1.5px);
+    margin-left: calc(-1 * var(--script-bar-at));
+    padding-left: calc(var(--script-bar-at) - 3px);
     border-left: 3px solid rgba(var(--fc-rgb-script-character), 0.5);
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
@@ -4481,25 +4525,12 @@ body.is-resizing {
     color: var(--fc-color-ink);
 }
 
-/* A beat's line in the script: a bookmark in the margin and its name as a
-   label, upright and in colour, where a note is grey italics. Nothing here
-   changes a character's width, so the caret stays in step. */
+/* A beat's line in the script: its name as a label, upright and in colour,
+   where a note is grey italics. Nothing here changes a character's width, so
+   the caret stays in step. */
 .hl-beat {
     position: relative;
     font-style: normal;
-}
-
-.hl-beat::before {
-    position: absolute;
-    top: 0.2em;
-    right: 100%;
-    width: 0.7em;
-    height: 0.95em;
-    margin-right: 0.6em;
-    background: var(--fc-color-script-character);
-    /* A bookmark: a tab with a notch cut from its foot */
-    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
-    content: "";
 }
 
 .hl-beat-mark {
@@ -4513,6 +4544,29 @@ body.is-resizing {
     color: var(--fc-color-script-character);
     font-weight: 600;
 }
+
+/* Away from the caret a beat line reads as its number in the story shape,
+   in the outline's colour for it, and its name (.hl-drawn above) */
+.beat-chip::before {
+    background: var(--beat-colour);
+    color: var(--fc-color-on-scene);
+}
+
+.beat-chip::after {
+    font-family: var(--fc-font-sans);
+    font-weight: 700;
+}
+
+.beat-c0 { --beat-colour: var(--fc-color-muted); }
+.beat-c0::before { width: 8px; min-width: 0; height: 8px; margin-right: 6px; padding: 0; }
+.beat-c1 { --beat-colour: var(--fc-color-scene-1); }
+.beat-c2 { --beat-colour: var(--fc-color-scene-2); }
+.beat-c3 { --beat-colour: var(--fc-color-scene-3); }
+.beat-c4 { --beat-colour: var(--fc-color-scene-4); }
+.beat-c5 { --beat-colour: var(--fc-color-scene-6); }
+.beat-c6 { --beat-colour: var(--fc-color-scene-5); }
+.beat-c7 { --beat-colour: var(--fc-color-scene-7); }
+.beat-c8 { --beat-colour: var(--fc-color-scene-8); }
 
 /* Beats on the outline's section rows */
 .outline-beats {

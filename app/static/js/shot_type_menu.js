@@ -342,7 +342,13 @@ function onShotKeydown(event) {
 function shotLineAtPoint(x, y) {
     const highlight = document.getElementById('markdown-highlight');
     const editor = document.getElementById('markdown-editor');
-    if (!highlight || !editor) return null;
+    if (!editor) return null;
+    if (editor.cmView) {
+        const line = scriptCmLineAtPoint(editor, x, y);
+        const element = line === -1 ? null : scriptCmLineElement(editor, line);
+        return element && shotMarkerLines(editor.value).includes(line) ? { line, element } : null;
+    }
+    if (!highlight) return null;
     const drawn = [...highlight.querySelectorAll('.hl-shot')];
     const index = drawn.findIndex(span => [...span.getClientRects()].some(r => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom));
     if (index === -1) return null;
@@ -355,6 +361,7 @@ function shotLineAtPoint(x, y) {
 function shotLineElement(line) {
     const editor = document.getElementById('markdown-editor');
     const highlight = document.getElementById('markdown-highlight');
+    if (editor.cmView) return scriptCmLineElement(editor, line) || editor;
     const index = shotMarkerLines(editor.value).indexOf(line);
     return (highlight && index !== -1 && highlight.querySelectorAll('.hl-shot')[index]) || editor;
 }

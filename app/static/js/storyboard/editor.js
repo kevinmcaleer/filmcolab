@@ -226,8 +226,10 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
     let needsShotMarker = false; // true after a ### scene heading, until a ! shot marker
     let inDialogue = false; // true under a @ cue, until a blank line or another element
     let section = 0;
+    let beatCount = 0;
     let lineStart = 0;
 
+    const sectionBeats = quiet ? scriptSectionBeats(text) : [];
     const html = text.split('\n').map((raw, index) => {
         const at = lineStart;
         const line = markedLineHtml(raw, at, marks);
@@ -238,6 +240,12 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
         const rest = (from) => markedLineHtml(raw.slice(from), at + from, marks);
         const marker = (from, to, extra = '') => `<span class="hl-marker${extra}">${escapeScriptHtml(raw.slice(from, to))}</span>`;
         const prefix = (pattern) => (pattern.exec(raw) || [''])[0].length;
+        // A quiet line drawn from the left edge: its own characters stay, unseen,
+        // and `label` is drawn over them, with any icon in the margin, so every
+        // line's words start in one column. A line with a pin or a tag in it
+        // keeps its characters on show, or the mark would be lost.
+        const drawn = (classes, label, attributes = '') => line.includes('<') ? null
+            : `<span class="${classes} hl-drawn" data-label="${escapeScriptAttribute(label)}"${attributes}>${line}</span>`;
 
         // Scene headings (###)
         if (trimmed.startsWith('###')) {
@@ -246,7 +254,11 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
             section++;
             if (!hush) return `<span class="hl-scene">${line}</span>`;
             const k = prefix(/^\s*###\s*/);
-            return `<span class="hl-scene hl-quiet-scene"><span class="hl-marker hl-scene-number" data-number="${section}">`
+            const beat = sectionBeats[section - 1];
+            const quietScene = drawn(`hl-scene hl-quiet-scene${beat ? ` has-beat ${scriptBeatClass(beat)}` : ''}`,
+                raw.slice(k).trim(), ` data-number="${section}"`);
+            if (quietScene) return quietScene;
+            return `<span class="hl-scene"><span class="hl-marker hl-scene-number" data-number="${section}">`
                 + `${escapeScriptHtml(raw.slice(0, k))}</span>${rest(k)}</span>`;
         }
 
@@ -256,6 +268,8 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
             inDialogue = false;
             if (!hush) return `<span class="hl-shot">${line}</span>`;
             const k = prefix(/^\s*!\s*/);
+            const quietShot = drawn('hl-shot hl-quiet-shot', raw.slice(k).trim());
+            if (quietShot) return quietShot;
             return `<span class="hl-shot">${marker(0, k, ' hl-shot-mark')}<span class="hl-shot-name">${rest(k)}</span></span>`;
         }
 
@@ -264,6 +278,8 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
             inDialogue = false;
             if (!hush) return `<span class="hl-shot-title">${line}</span>`;
             const k = prefix(/^\s*##\s*/);
+            const quietTitle = drawn('hl-shot-title hl-quiet-title', raw.slice(k).trim());
+            if (quietTitle) return quietTitle;
             return `<span class="hl-shot-title hl-quiet-title">${marker(0, k, ' hl-title-mark')}${rest(k)}</span>`;
         }
 
@@ -275,12 +291,20 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
         }
 
         // Comments (//)
-        // A story beat (story_beats.js) is not a note: its name is drawn as a
-        // label, so it cannot be mistaken for the comments around it. The
-        // characters stay where they are, or the caret would drift.
+        // A story beat (story_beats.js) is not a note. Away from the caret it
+        // reads as its number in the story shape and its name, from the left
+        // edge (issue: beat chips); the line's own characters stay, unseen,
+        // so the caret and the other layers keep their places.
         if (trimmed.startsWith('//')) {
             const beat = /^(\s*\/\/\s*beats?\s*:\s*)(.*?)(\s*)$/i.exec(raw);
             if (!beat) return `<span class="hl-comment">${line}</span>`;
+            beatCount++;
+            if (hush && beat[2]) {
+                const number = scriptBeatNumber(beat[2], beatCount);
+                const chip = drawn(`hl-comment hl-beat beat-chip ${scriptBeatClass(number)}`,
+                    beat[2], ` data-number="${number || ''}"`);
+                if (chip) return chip;
+            }
             // A comment pin or a tag inside the line keeps its own marks
             if (line.includes('<') || !beat[2]) return `<span class="hl-comment hl-beat">${line}</span>`;
             return `<span class="hl-comment hl-beat"><span class="hl-beat-mark">${escapeScriptHtml(beat[1])}</span>`
@@ -296,6 +320,8 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
         // Parentheticals: a whole line in brackets, such as (to camera)
         if (trimmed.startsWith('(') && trimmed.endsWith(')')) {
             if (!hush) return `<span class="hl-parenthetical">${line}</span>`;
+            const quietAside = drawn('hl-parenthetical', trimmed.slice(1, -1).trim());
+            if (quietAside) return quietAside;
             const open = raw.indexOf('(');
             const close = raw.lastIndexOf(')');
             return `<span class="hl-parenthetical">${escapeScriptHtml(raw.slice(0, open))}${marker(open, open + 1)}`
@@ -308,6 +334,8 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
             inDialogue = true;
             if (!hush) return `<span class="hl-character">${line}</span>`;
             const k = raw.indexOf('@') + 1;
+            const quietCue = drawn('hl-character hl-cue', raw.slice(k).trim());
+            if (quietCue) return quietCue;
             return `<span class="hl-character hl-cue">${escapeScriptHtml(raw.slice(0, k - 1))}${marker(k - 1, k)}${rest(k)}</span>`;
         }
 
@@ -321,6 +349,48 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
 
     // Trailing newline to keep highlight div height matched
     return html + '\n';
+}
+
+// A beat's number in the chosen story shape, as the outline's Story tab
+// numbers it (story_beats.js, once loaded; 0 for a beat the shape doesn't
+// have), or else its place among the script's beats
+function scriptBeatNumber(name, place) {
+    return typeof storyBeatNumber === 'function' ? storyBeatNumber(name) : place;
+}
+
+// The colour class the outline's Story tab gives a beat's number
+function scriptBeatClass(number) {
+    return `beat-c${number ? ((number - 1) % 8) + 1 : 0}`;
+}
+
+// Each section's beat number, as the outline's Story tab groups them: the
+// first beat written in the section, else the one before it; 0 for none
+function scriptSectionBeats(text) {
+    const numbers = [];
+    let current = 0;
+    let place = 0;
+    let own = false;
+    for (const raw of text.split('\n')) {
+        if (raw.trim().startsWith('###')) {
+            numbers.push(current);
+            own = false;
+            continue;
+        }
+        const beat = /^\s*\/\/\s*beats?\s*:\s*(.*?)\s*$/i.exec(raw);
+        if (!beat || !beat[1]) continue;
+        place += 1;
+        if (numbers.length && own) continue;
+        current = scriptBeatNumber(beat[1], place);
+        if (numbers.length) {
+            numbers[numbers.length - 1] = current;
+            own = true;
+        }
+    }
+    return numbers;
+}
+
+function escapeScriptAttribute(text) {
+    return escapeScriptHtml(text).replace(/"/g, '&quot;');
 }
 
 // The lines that show their markdown: the caret's, or every line the
@@ -339,9 +409,21 @@ function drawScriptHighlight(editor, highlight) {
     // review notes and fact checks (issue #457)
     const tagMarksNow = typeof scriptTagMarks === 'function' ? scriptTagMarks(editor.value) : [];
     const findings = typeof scriptFindingMarks === 'function' ? scriptFindingMarks(editor.value) : [];
+    // The new script editor draws itself (script_editor_cm.js)
+    if (editor.cmView) {
+        scriptCmSetMarks(editor, [...scriptCommentMarks(), ...tagMarksNow, ...findings]);
+        return;
+    }
     drawnRawLines = scriptRawLines(editor);
     highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow, ...findings],
         { quiet: true, rawLines: drawnRawLines });
+}
+
+// Draws the layer again for a change outside the text, such as the chosen story shape
+function redrawScriptHighlight() {
+    const editor = document.getElementById('markdown-editor');
+    const highlight = document.getElementById('markdown-highlight');
+    if (editor && highlight) drawScriptHighlight(editor, highlight);
 }
 
 // The caret moved to another line, or the editor gained or lost focus: the
@@ -397,6 +479,45 @@ function scriptCharacterNames(script = '') {
 function scriptSlashCommands() {
     const names = characters.map(c => (c.name || '').trim()).filter(Boolean);
     return [...slashCommandsForStyle(writingStyle()), ...names.map(characterSlashCommand)];
+}
+
+// The new script editor (script_editor_cm.js): a switch kept on this device,
+// in the project's menu. The editor's files load only where it is on.
+const NEW_SCRIPT_EDITOR_KEY = 'filmcolab.newScriptEditor';
+
+function newScriptEditorOn() {
+    try {
+        return localStorage.getItem(NEW_SCRIPT_EDITOR_KEY) === 'on';
+    } catch {
+        return false;
+    }
+}
+
+function toggleNewScriptEditor() {
+    try {
+        localStorage.setItem(NEW_SCRIPT_EDITOR_KEY, newScriptEditorOn() ? 'off' : 'on');
+    } catch {
+        return;
+    }
+    window.location.reload();
+}
+
+// Swaps the textarea for the new editor where it is switched on; true when it did
+async function startNewScriptEditor() {
+    const item = document.getElementById('new-script-editor-item');
+    if (item) {
+        item.setAttribute('aria-pressed', String(newScriptEditorOn()));
+        const tick = item.querySelector('.new-editor-tick');
+        if (tick) tick.hidden = !newScriptEditorOn();
+    }
+    if (!newScriptEditorOn()) return false;
+    try {
+        if (typeof upgradeScriptEditor !== 'function') await fetchPanelFiles(['script_editor_cm.js']);
+        return await upgradeScriptEditor();
+    } catch (error) {
+        console.warn('The new script editor did not start:', error.message);
+        return false;
+    }
 }
 
 // The "/" and "@" menus, by the id of the textarea they belong to
