@@ -4049,6 +4049,13 @@ Kev's ask: clips dropped into a Final Cut event need identifying against the sto
 - A beat line was drawn as a tinted comment and read as one more note. It is now upright with a bookmark in the margin and its name as a coloured label (`.hl-beat`, `.hl-beat-mark`, `.hl-beat-name`). Only colour, weight and an outline change, so every character keeps its width and the caret stays in step with the textarea.
 - **Add this beat** writes the line where the caret is (`addBeatAt`), above the caret's line and above a `@NAME` cue or direction. It used to go under the section's heading, and above every line of the script when the caret was in the notes before the first heading, which is where Kev's went. From those notes it now goes into the first section and the script scrolls to it. `settleLooseBeats` moves one already left up there, offered in the panel's strip.
 
+### Story shapes: click to choose, and a gallery (Kev's feedback, 16 December 2026)
+
+- Kev clicked the shape cards to change shape: "Use this shape" did not read as a button because the beat chips above it looked the same. The whole card is now the button (`.story-shape-pick`, `aria-pressed`, a radio mark), beats are a numbered line and not chips, and the only button on the tab is the primary **Lay out these sections**.
+- **Browse all 12 shapes** opens a full-screen gallery (`openStoryGallery`, a dialog made on first use): twelve shapes sorted by kind of video, each with a cartoon banner (`STORY_ART`, one small robot per story). Eight shapes and forty beat cards are new, in our own names and words.
+- Scripts may hold no literal colours, so a banner's colours are classes (`sa-f-…`, `sa-s-…`) that `story_beats.css` mixes from the scene tokens. The art is the same in both themes, dimmed a little in the dark one.
+- The panel lists the shape in use first and then the usual four (`panelShapes`), so a shape picked in the gallery is always in view.
+
 ## Footage tab: saying what to do next (epic #618)
 
 - From Kev's first try (16 Dec 2026): 28 clips, 3.5 hours, against a 53 second script that was mostly `//` notes. Everything was Unsorted and the tab did not say why.

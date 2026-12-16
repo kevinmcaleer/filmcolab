@@ -6,7 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const {
-    STORY_CARDS, STORY_SHAPES, STORY_GROUPS, storyCard, storyShape, defaultStoryShape, readBeatLine, scriptSections,
+    STORY_CARDS, STORY_SHAPES, STORY_GROUPS, STORY_KINDS, STORY_PANEL_SHAPES, storyArt, storyShapesHTML, storyGalleryHTML, setGalleryKind,
+    panelShapes, shapesOfKind, storyCard, storyShape, defaultStoryShape, readBeatLine, scriptSections,
     scriptBeats, sectionAtOffset, addBeat, addBeatAt, settleLooseBeats, removeBeat, shapeProgress, suggestBeat, sectionForBeat, layOutShape,
 } = require('../../app/static/js/story_beats.js');
 const { outlineBeats } = require('../../app/static/js/script_outline.js');
@@ -211,4 +212,72 @@ test('the page offers the Story button and panel, and fetches the cards only whe
     assert.ok(html.includes('id="story-toggle"'));
     assert.ok(html.includes('id="story-panel"'));
     assert.ok(!/<script[^>]*story_beats/.test(html), 'the cards are not a script tag on the page');
+});
+
+// ---- Shapes: twelve of them, chosen by a click on the card ----
+
+test('every shape has a kind, a banner and a card for each of its beats', () => {
+    assert.equal(STORY_SHAPES.length, 12);
+    assert.equal(new Set(STORY_SHAPES.map(s => s.id)).size, 12);
+    assert.equal(new Set(STORY_CARDS.map(c => c.name.toLowerCase())).size, STORY_CARDS.length, 'no card is there twice');
+    STORY_SHAPES.forEach((shape) => {
+        assert.ok(STORY_KINDS.includes(shape.kind), shape.id);
+        assert.ok(storyArt(shape.id), `${shape.id} has a banner`);
+        shape.beats.forEach((name) => {
+            const card = storyCard(name);
+            assert.ok(card, `${shape.name}: ${name}`);
+            ['question', 'example', 'film', 'missing'].forEach(part => assert.ok(card[part], `${name} has its ${part}`));
+            assert.ok(STORY_GROUPS[card.group], name);
+        });
+    });
+    STORY_KINDS.forEach(kind => assert.ok(shapesOfKind(kind).length, kind));
+    assert.equal(shapesOfKind('All').length, 12);
+    assert.deepEqual(shapesOfKind('Reviews').map(s => s.id), ['head-to-head']);
+});
+
+test('a banner holds no colour of its own: colours are classes', () => {
+    STORY_SHAPES.forEach((shape) => {
+        const [ground, drawing] = storyArt(shape.id);
+        assert.match(ground, /^[0-9a-z]+$/);
+        assert.doesNotMatch(drawing, /#[0-9a-f]{3,8}\b|rgb\(/i);
+        assert.doesNotMatch(drawing, /undefined/);
+    });
+    const css = fs.readFileSync(path.join(__dirname, '../../app/static/css/story_beats.css'), 'utf8');
+    const used = new Set(STORY_SHAPES.flatMap(shape => [`sa-f-${storyArt(shape.id)[0]}`, ...(storyArt(shape.id)[1].match(/sa-[fs]-[0-9a-z]+/g) || [])]));
+    used.forEach(name => assert.ok(css.includes(`.${name} {`), `${name} is styled`));
+});
+
+test('the panel lists the chosen shape first, then the usual four', () => {
+    assert.deepEqual(panelShapes('problem').map(s => s.id), STORY_PANEL_SHAPES);
+    assert.deepEqual(panelShapes('question').map(s => s.id), ['question', 'problem', 'before-after', 'three-acts']);
+    assert.deepEqual(panelShapes('myth').map(s => s.id), ['myth', 'problem', 'before-after', 'three-acts']);
+});
+
+test('a shape is chosen by its whole card, and only laying out is a button', () => {
+    const now = { shape: storyShape('problem'), beats: scriptBeats(SCRIPT) };
+    const html = storyShapesHTML(now);
+    assert.ok(!html.includes('Use this shape'));
+    assert.equal((html.match(/class="story-shape-pick"/g) || []).length, 4);
+    assert.match(html, /data-story="shape" data-shape="problem" aria-pressed="true"/);
+    assert.match(html, /data-story="shape" data-shape="question" aria-pressed="false"/);
+    assert.equal((html.match(/class="btn /g) || []).length, 1);
+    assert.match(html, /class="btn btn-primary" data-story="layout">Lay out these sections/);
+    assert.match(html, /data-story="gallery">.*Browse all 12 shapes/);
+    assert.ok(!/<button[^>]*>(?:(?!<\/button>).)*<button/s.test(html), 'no button inside a button');
+});
+
+test('the gallery shows every shape of the kind asked for and marks the one in use', () => {
+    const now = { shape: storyShape('reveal'), beats: [] };
+    setGalleryKind('All');
+    const all = storyGalleryHTML(now);
+    assert.equal((all.match(/class="story-gallery-card/g) || []).length, 12);
+    assert.equal((all.match(/<svg class="story-banner"/g) || []).length, 12);
+    assert.equal((all.match(/In use/g) || []).length, 1);
+    assert.match(all, /story-gallery-chosen" data-story="shape" data-shape="reveal" aria-pressed="true"/);
+    assert.match(all, /data-gallery-kind="All" aria-pressed="true"/);
+    setGalleryKind('Explainers');
+    const some = storyGalleryHTML(now);
+    assert.deepEqual((some.match(/data-shape="[a-z-]+"/g) || []), ['data-shape="how-it-works"', 'data-shape="question"', 'data-shape="myth"']);
+    assert.ok(!some.includes('In use'));
+    setGalleryKind('All');
 });
