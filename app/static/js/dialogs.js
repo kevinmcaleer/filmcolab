@@ -61,6 +61,9 @@ function openAppDialog({ title, body = '', confirmLabel, danger = false, field =
         dialog.querySelector('#app-dialog-label').textContent = field.label;
         input.hidden = !!field.multiline;
         textarea.hidden = !field.multiline;
+        // A password is asked for with its characters hidden and the browser's own fill
+        input.type = field.password ? 'password' : 'text';
+        input.autocomplete = field.password ? 'current-password' : 'off';
         control.value = field.value || '';
     }
 
@@ -121,6 +124,12 @@ function askConfirm({ title, body = '', confirmLabel = 'Delete', danger = true }
 }
 
 // One line of text, or several with `multiline`. Resolves null when cancelled.
+// Asks for the person's password again, before something that should not
+// happen on an unattended device. Resolves to the password, or null.
+function askPassword({ title, body = '', confirmLabel = 'Continue' }) {
+    return openAppDialog({ title, body, confirmLabel, field: { label: 'Your FilmColab password', password: true } });
+}
+
 function askText({ title, label, value = '', confirmLabel = 'Save', multiline = false }) {
     return openAppDialog({ title, confirmLabel, field: { label, value, multiline } });
 }

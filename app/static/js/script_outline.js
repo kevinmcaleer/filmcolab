@@ -376,23 +376,25 @@ function storyPanelOpen() {
     return !!panel && !panel.hidden;
 }
 
+// Fetches a panel's stylesheets and script from beside this file, once
+function fetchPanelFiles(files) {
+    const own = document.querySelector('script[src*="/js/script_outline.js"]');
+    const from = own ? own.src : '/static/js/script_outline.js';
+    return Promise.all(files.map((file) => new Promise((resolve, reject) => {
+        const css = file.endsWith('.css');
+        const el = document.createElement(css ? 'link' : 'script');
+        if (css) el.rel = 'stylesheet';
+        el[css ? 'href' : 'src'] = from.replace('/js/script_outline.js', css ? `/css/${file}` : `/js/${file}`);
+        el.onload = resolve;
+        el.onerror = () => reject(new Error(`${file} did not load`));
+        document.head.append(el);
+    })));
+}
+
 function loadStoryBeats() {
     if (typeof initStoryPanel === 'function') return Promise.resolve();
     if (!storyBeatsLoading) {
-        const own = document.querySelector('script[src*="/js/script_outline.js"]');
-        const from = own ? own.src : '/static/js/script_outline.js';
-        const fetched = (tag, attr, url, what) => new Promise((resolve, reject) => {
-            const el = document.createElement(tag);
-            if (tag === 'link') el.rel = 'stylesheet';
-            el[attr] = url;
-            el.onload = resolve;
-            el.onerror = () => reject(new Error(`${what} did not load`));
-            document.head.append(el);
-        });
-        storyBeatsLoading = Promise.all([
-            fetched('link', 'href', from.replace('/js/script_outline.js', '/css/story_beats.css'), 'The story cards’ styles'),
-            fetched('script', 'src', from.replace('/js/script_outline.js', '/js/story_beats.js'), 'The story cards'),
-        ]).catch((error) => {
+        storyBeatsLoading = fetchPanelFiles(['story_beats.css', 'story_beats.js']).catch((error) => {
             storyBeatsLoading = null; // let the next ask try again
             throw error;
         });
@@ -404,6 +406,8 @@ function setStoryPanelOpen(open, { remember = true } = {}) {
     const panel = document.getElementById('story-panel');
     const toggle = document.getElementById('story-toggle');
     if (!panel) return Promise.resolve();
+    // One panel at a time on this side of the script
+    if (open && coachPanelOpen()) setCoachPanelOpen(false);
     panel.hidden = !open;
     panel.closest('.editor-content')?.classList.toggle('story-open', open);
     toggle?.setAttribute('aria-pressed', String(open));
@@ -449,6 +453,60 @@ function initStoryToggle() {
     if (wanted) setStoryPanelOpen(true, { remember: false });
 }
 
+// ---- The coach panel (epic #636): a review of the script by the person's own AI ----
+// Like the story cards, its code is fetched the first time it is opened. It is
+// never opened for the person: a review costs money, so it waits for a click.
+
+let coachLoading = null;
+
+function coachPanelOpen() {
+    const panel = typeof document !== 'undefined' ? document.getElementById('coach-panel') : null;
+    return !!panel && !panel.hidden;
+}
+
+function loadCoach() {
+    if (typeof initCoachPanel === 'function') return Promise.resolve();
+    if (!coachLoading) {
+        // The panel's shell is the story cards' shell, so their stylesheet comes too
+        const files = ['coach.css', 'coach.js'];
+        if (!document.querySelector('link[href*="/css/story_beats.css"]')) files.unshift('story_beats.css');
+        coachLoading = fetchPanelFiles(files).catch((error) => {
+            coachLoading = null;
+            throw error;
+        });
+    }
+    return coachLoading;
+}
+
+function setCoachPanelOpen(open) {
+    const panel = document.getElementById('coach-panel');
+    const toggle = document.getElementById('coach-toggle');
+    if (!panel) return Promise.resolve();
+    if (open && storyPanelOpen()) setStoryPanelOpen(false);
+    panel.hidden = !open;
+    panel.closest('.editor-content')?.classList.toggle('story-open', open);
+    toggle?.setAttribute('aria-pressed', String(open));
+    if (!open) return Promise.resolve();
+    return loadCoach().then(() => initCoachPanel()).catch((error) => {
+        console.error(error);
+        panel.hidden = true;
+        panel.closest('.editor-content')?.classList.remove('story-open');
+        toggle?.setAttribute('aria-pressed', 'false');
+        if (typeof showToast === 'function') showToast("Couldn't load the coach. Check your connection and try again.", 'error');
+    });
+}
+
+function initCoachToggle() {
+    const toggle = document.getElementById('coach-toggle');
+    if (!toggle || toggle.dataset.ready) return;
+    toggle.dataset.ready = 'true';
+    toggle.addEventListener('click', () => setCoachPanelOpen(!coachPanelOpen()));
+    document.getElementById('coach-close')?.addEventListener('click', () => {
+        setCoachPanelOpen(false);
+        toggle.focus();
+    });
+}
+
 async function moveOutlineSection(group, toGroup) {
     await writeOutlineMove((script) => moveScriptScene(script, group, toGroup));
 }
@@ -466,6 +524,7 @@ async function writeOutlineMove(move) {
 
 function initScriptOutline() {
     initStoryToggle();
+    initCoachToggle();
     const { outline, tree, toggle } = outlineElements();
     if (!outline || !tree) return;
     toggle?.addEventListener('click', toggleScriptOutline);

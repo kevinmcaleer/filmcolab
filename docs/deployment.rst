@@ -223,3 +223,48 @@ Production Checklist
 - Read the app's logs with ``docker compose logs app``: it logs to stderr only
 
 See ``design/deployment_tasks.md`` for the latest deployment steps and requirements.
+
+The AI coach's master key
+-------------------------
+
+The coach (epic #636) keeps each person's AI provider key encrypted in the
+database. The key that locks them, the master key, lives outside the database,
+so a copy of the database alone gives no one a working key. Without a master
+key the coach is off and the Profile page says so; nothing else changes.
+
+Make one, 32 random bytes in base64, and keep it in a file only the app can
+read::
+
+    python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())" > /etc/filmcolab/ai_master.key
+    chmod 600 /etc/filmcolab/ai_master.key
+
+.. list-table::
+   :header-rows: 1
+
+   * - Variable
+     - What it does
+   * - ``AI_KEYS_MASTER_KEY_FILE``
+     - Path of the file holding the master key (preferred; mount it as a secret)
+   * - ``AI_KEYS_MASTER_KEY``
+     - The master key itself, when a file is not possible. The file wins if both are set
+   * - ``AI_KEYS_MASTER_KEY_VERSION``
+     - Which master key this is, from 1. Raise it when you change the key
+   * - ``AI_KEYS_PREVIOUS_MASTER_KEY``
+     - The key before the current one, while stored keys move over
+   * - ``AI_DEFAULT_MONTHLY_CAP_CENTS``
+     - The monthly limit a person starts with, in cents (default 500)
+   * - ``AI_CALLS_PER_MINUTE``
+     - How many AI calls one person may start in a minute (default 10)
+
+- Back the master key up separately from the database. If it is lost, every
+  stored key is unreadable and each person adds theirs again; nothing else is
+  lost.
+- To change it: set the new key, raise ``AI_KEYS_MASTER_KEY_VERSION`` and put
+  the old key in ``AI_KEYS_PREVIOUS_MASTER_KEY``. Each stored key moves to the
+  new one the next time it is used. Remove the old key once they have.
+- ``APP_BASE_URL`` must be the site's public address: OpenRouter sends people
+  back to ``/profile/openrouter`` on it.
+- The server needs outbound HTTPS to ``api.anthropic.com``,
+  ``api.openai.com``, ``generativelanguage.googleapis.com`` and
+  ``openrouter.ai``. No server-wide AI key is read: ``ANTHROPIC_API_KEY`` and
+  the like in the environment are ignored.

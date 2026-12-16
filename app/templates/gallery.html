@@ -5,6 +5,8 @@
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', path='/css/storyboard.css') }}?v={{ app_version }}">
 <link rel="stylesheet" href="{{ url_for('static', path='/css/storyboards.css') }}?v={{ app_version }}">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/coach.css') }}?v={{ app_version }}">
+<link rel="stylesheet" href="{{ url_for('static', path='/css/ai_settings.css') }}?v={{ app_version }}">
 <link rel="stylesheet" href="{{ url_for('static', path='/css/gallery.css') }}?v={{ app_version }}">
 {% endblock %}
 
@@ -311,6 +313,52 @@
                     <span class="presence-person-doing">Viewing the storyboard</span></span></li>
             </ul>
         </div>
+    </section>
+
+    <section class="page-panel gallery-section" id="gallery-coach" aria-labelledby="gallery-coach-title">
+        <h2 class="page-section-title" id="gallery-coach-title">Coach notes and AI connections</h2>
+        <div class="coach-verdict">
+            <p class="coach-verdict-line"><span class="coach-score coach-score-revise">Revise · 62</span><span class="coach-muted">2 notes left</span></p>
+            <p class="coach-summary">A strong build with the best line buried.</p>
+            <div class="coach-dims">
+                <span>Hook</span><progress class="coach-bar coach-bar-low" max="10" value="4" aria-label="Hook: 4 out of 10"></progress><span>4/10</span>
+                <span>Clarity</span><progress class="coach-bar coach-bar-mid" max="10" value="6" aria-label="Clarity: 6 out of 10"></progress><span>6/10</span>
+                <span>Structure</span><progress class="coach-bar coach-bar-good" max="10" value="8" aria-label="Structure: 8 out of 10"></progress><span>8/10</span>
+            </div>
+        </div>
+        <ul class="coach-notes list-unstyled">
+            <li class="coach-note coach-note-high">
+                <p class="coach-note-head">
+                    <span class="coach-chip">Hook</span>
+                    <span>Fix first</span>
+                    <span class="coach-note-where">Intro</span>
+                </p>
+                <blockquote class="coach-quote">Hey everyone, welcome back to the channel.</blockquote>
+                <p class="coach-note-text">The first 10 seconds tell the viewer nothing about this video.</p>
+                <div class="coach-try">
+                    <b>Try</b>
+                    This robot arm cost under 30 pounds, and it can pick up a coffee cup.
+                </div>
+                <div class="coach-actions">
+                    <button type="button" class="btn btn-light">Use this</button>
+                    <button type="button" class="btn btn-light">Rewrite it myself</button>
+                    <button type="button" class="btn btn-light">Dismiss</button>
+                </div>
+            </li>
+        </ul>
+        <div class="ai-row">
+            <div class="ai-row-about">
+                <strong>Anthropic</strong>
+                <span class="ai-ok"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> In use</span>
+                <small>Key ending 9QAA · added 2 December · never used</small>
+            </div>
+            <div class="ai-row-actions">
+                <button type="button" class="btn btn-light">Replace</button>
+                <button type="button" class="btn btn-light">Remove</button>
+            </div>
+        </div>
+        <progress class="ai-usage" max="100" value="8" aria-label="This month's spend"></progress>
+        <p class="gallery-note">A coach note is a <code>.coach-note</code> with <code>-high</code>, <code>-low</code> or neither for its edge colour, a <code>.coach-chip</code> for the rubric item and a <code>.coach-try</code> for a rewrite. Scores and spend are <code>progress</code> elements (<code>.coach-bar</code>, <code>.ai-usage</code>), never a width set in markup. A connection is an <code>.ai-row</code>: only the last four characters of a key are ever shown.</p>
     </section>
 
     <section class="page-panel gallery-section" id="gallery-switcher" aria-labelledby="gallery-switcher-title">

@@ -32,6 +32,7 @@ from app.models.project_user_state import ProjectUserState
 from app.models.project_document import ProjectDocument, ProjectDocumentVersion
 from app.models.creative_direction import ChannelProfile, CreativeDecision, CreativeDirection
 from app.models.script_finding import ImpactScore, ScriptFinding
+from app.models.ai import AiProviderKey, AiSettings, AiUsage
 from app.models.publish_requirement import PublishRequirement
 from app.models.quick_note import QuickNote
 from app.models.build_item import BuildItem
@@ -58,6 +59,10 @@ __all__ = [
     "CreativeDirection",
     "CreativeDecision",
     "ScriptFinding",
+    # AI on a user's own account
+    "AiProviderKey",
+    "AiSettings",
+    "AiUsage",
     "ImpactScore",
     "PublishRequirement",
     "QuickNote",

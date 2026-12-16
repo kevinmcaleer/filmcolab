@@ -126,3 +126,14 @@ Steps and requirements for running MarkdownFilm with `docker-compose.yml`
   dependency `pykeynote==0.5.0` (with `keynote-parser`, `protobuf`,
   `python-snappy`); the image picks it up from `requirements.txt`. No new
   settings, no outbound network.
+- AI coach (epic #636): migration `d4a8c6e2f1b7` adds `ai_provider_keys`,
+  `ai_settings` and `ai_usage`, `category` and `written_model` on
+  `script_findings`, and `written_model` and `advisory` on `impact_scores`.
+  New Python dependencies `anthropic==1.17.0` and `cryptography>=42` (already
+  present through python-jose). **Set a master key before the coach can be
+  used**: `AI_KEYS_MASTER_KEY_FILE` (or `AI_KEYS_MASTER_KEY`), 32 random bytes
+  in base64, kept outside the database and backed up apart from it; see "The
+  AI coach's master key" in docs/deployment.rst. Without it the coach is off
+  and says so. `APP_BASE_URL` must be the public address (OpenRouter returns
+  to `/profile/openrouter`). Outbound HTTPS to api.anthropic.com,
+  api.openai.com, generativelanguage.googleapis.com and openrouter.ai.

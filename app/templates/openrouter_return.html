@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Connecting OpenRouter - FilmColab{% endblock %}
+
+{% block body_attrs %} class="app-page"{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', path='/css/ai_settings.css') }}?v={{ app_version }}">
+{% endblock %}
+
+{% block content %}
+<div class="page ai-return" id="openrouter-return">
+    <h1 class="page-title">Connecting OpenRouter</h1>
+    <div class="page-panel">
+        <p class="page-body" id="openrouter-working" role="status">
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            Saving the key to your account…
+        </p>
+        <div id="openrouter-failed" hidden>
+            <p class="page-body" id="openrouter-failed-text" role="alert"></p>
+            <a href="/profile#ai-coach" class="btn btn-primary">Back to your profile</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', path='/js/ai_settings.js') }}?v={{ app_version }}"></script>
+{% endblock %}

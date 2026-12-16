@@ -393,6 +393,7 @@ Table script_findings {
   quote text [not null, default: '', note: 'The script text it is about; placed by finding it, unplaced when gone']
   finding text [not null]
   severity varchar(10) [note: 'high, medium or low (reviews)']
+  category varchar(20) [note: 'The coach rubric item a note is about: hook, promise, structure, pacing, clarity, payoff or ending (#627)']
   verdict varchar(40) [note: 'A fact check verdict as written']
   source text
   suggestion text [note: 'A rewrite to consider']
@@ -400,6 +401,7 @@ Table script_findings {
   reason text [note: 'Why it was dismissed']
   written_by varchar(120)
   written_source varchar(12) [note: 'person, assistant or agent']
+  written_model varchar(80) [note: 'The model, when the coach wrote it (#626)']
   script_saved_at timestamptz [note: 'The script it was written against']
   closed_by varchar(120)
   closed_at timestamptz
@@ -478,12 +480,61 @@ Table impact_scores {
   summary text
   written_by varchar(120)
   written_source varchar(12)
+  written_model varchar(80) [note: 'The model, when the coach scored it (#626)']
+  advisory boolean [not null, default: false, note: 'Advice only: a revise from the in-app coach does not hold Publish (#626)']
   cleared_by varchar(120) [note: 'The person who let a revise through']
   cleared_at timestamptz
   created_at timestamptz [not null, default: `now()`]
 
   Indexes {
     storyboard_id
+  }
+}
+
+Table ai_provider_keys {
+  id integer [primary key, increment]
+  user_id integer [ref: > users.id, not null, note: 'ON DELETE CASCADE; one key per provider (#158)']
+  provider varchar(20) [not null, note: 'openrouter, anthropic, openai or gemini']
+  ciphertext blob [not null, note: 'The key, AES-256-GCM under a data key of its own']
+  nonce blob [not null]
+  wrapped_key blob [not null, note: 'The data key, AES-256-GCM under the master key; user id and provider are bound in']
+  wrap_nonce blob [not null]
+  key_version integer [not null, default: 1, note: 'Which master key wrapped it']
+  last4 varchar(4) [not null, note: 'All of the key that is ever shown']
+  created_at timestamptz [not null, default: `now()`]
+  last_used_at timestamptz
+  last_used_for varchar(40)
+
+  Indexes {
+    (user_id, provider) [unique]
+  }
+}
+
+Table ai_settings {
+  id integer [primary key, increment]
+  user_id integer [ref: - users.id, not null, unique, note: 'ON DELETE CASCADE (#160, #625)']
+  provider varchar(20) [note: 'Which connection the coach uses']
+  deep_model varchar(80) [note: 'For full reviews; null means the provider default']
+  quick_model varchar(80) [note: 'For quick questions']
+  monthly_cap_cents integer [not null, default: 500, note: 'The coach stops at this estimated spend each month']
+  tone varchar(10) [not null, default: 'direct', note: 'gentle or direct']
+  updated_at timestamptz
+}
+
+Table ai_usage {
+  id integer [primary key, increment]
+  user_id integer [ref: > users.id, not null, note: 'ON DELETE CASCADE; whose key was spent (#159)']
+  storyboard_id integer [ref: > storyboards.id, note: 'ON DELETE SET NULL']
+  provider varchar(20) [not null]
+  model varchar(80) [not null]
+  task varchar(40) [not null, note: 'script_review, ...']
+  input_tokens integer [not null, default: 0]
+  output_tokens integer [not null, default: 0]
+  cost_microdollars integer [not null, default: 0, note: 'Estimate at list prices, in millionths of a dollar']
+  created_at timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (user_id, created_at)
   }
 }
 

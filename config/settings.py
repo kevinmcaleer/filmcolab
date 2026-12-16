@@ -49,6 +49,20 @@ class Settings:
     # YouTube: with a Data API key, linked videos also get their publish date and length
     YOUTUBE_API_KEY: str = os.getenv("YOUTUBE_API_KEY", "")
 
+    # AI on a user's own key (issues #158, #159). The master key wraps each stored key's
+    # data key: 32 random bytes, base64. Read from a file first (a Docker secret), so it
+    # never sits in the database or its backups. Without it, AI features stay off.
+    AI_KEYS_MASTER_KEY_FILE: str = os.getenv("AI_KEYS_MASTER_KEY_FILE", "")
+    AI_KEYS_MASTER_KEY: str = os.getenv("AI_KEYS_MASTER_KEY", "")
+    # Raised when the master key is replaced; older rows are re-wrapped on their next use
+    AI_KEYS_MASTER_KEY_VERSION: int = int(os.getenv("AI_KEYS_MASTER_KEY_VERSION", "1"))
+    # An earlier master key, kept only while rows wrapped with it remain
+    AI_KEYS_PREVIOUS_MASTER_KEY: str = os.getenv("AI_KEYS_PREVIOUS_MASTER_KEY", "")
+    # A person's monthly spending stop when they have not set one, in US cents
+    AI_DEFAULT_MONTHLY_CAP_CENTS: int = int(os.getenv("AI_DEFAULT_MONTHLY_CAP_CENTS", "500"))
+    # AI calls one person may start in a minute
+    AI_CALLS_PER_MINUTE: int = int(os.getenv("AI_CALLS_PER_MINUTE", "10"))
+
     # Stripe
     STRIPE_SECRET_KEY: str = os.getenv("STRIPE_SECRET_KEY", "")
     STRIPE_PUBLISHABLE_KEY: str = os.getenv("STRIPE_PUBLISHABLE_KEY", "")
