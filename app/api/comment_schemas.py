@@ -77,6 +77,9 @@ class CommentResponse(CommentBase):
     resolved: bool = False
     resolved_at: Optional[datetime] = None
     resolved_by: Optional[str] = None
+    # A reply by the AI coach: the model that wrote it and the rewrite it offers
+    ai_model: Optional[str] = None
+    suggestion: Optional[str] = None
     created_at: datetime
     updated_at: datetime
     replies: List["CommentResponse"] = []
