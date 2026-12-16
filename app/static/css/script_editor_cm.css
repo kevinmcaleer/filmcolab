@@ -196,3 +196,15 @@
     background: var(--fc-color-script-separator);
     vertical-align: middle;
 }
+
+/* A shot's name beside its type, drawn on one row away from the caret
+   (scriptCmFolds) */
+.sx-row-name {
+    margin-left: 0.6em;
+    color: var(--fc-color-ink);
+    font-family: var(--fc-font-sans);
+    font-size: 1.3em;
+    font-weight: 650;
+    letter-spacing: 0;
+}
+

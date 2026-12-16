@@ -171,6 +171,7 @@ function scriptCmDecorations(view) {
     const kinds = scriptLineKinds(text);
     const sectionBeats = typeof scriptSectionBeats === 'function' ? scriptSectionBeats(text) : [];
     const pairs = typeof scriptBeatPairs === 'function' ? scriptBeatPairs(text) : { sections: new Map(), beats: new Set() };
+    const { hidden } = scriptCmFolds(view.state);
     const raw = scriptCmRawLines(view);
     const ranges = [];
     const hide = Decoration.replace({});
@@ -179,6 +180,7 @@ function scriptCmDecorations(view) {
     kinds.forEach((info, index) => {
         const line = doc.line(index + 1);
         const shown = raw && line.number >= raw.from && line.number <= raw.to;
+        if (hidden.has(index)) return;
         const said = info.kind === 'aside' && info.dialogue ? ' sx-dialogue' : '';
         // A beat next to a section of its name reads as that section's number
         if (info.kind === 'beat' && pairs.beats.has(index) && !shown) {
@@ -235,6 +237,97 @@ function scriptCmLook() {
 }
 
 let scriptCmRedraw = null;
+
+// A shot's ## name drawn beside its type away from the caret (scriptFolds in
+// storyboard/editor.js); the name's own line is taken out of view. With the
+// caret on either line, both show as written.
+function scriptCmFolds(state) {
+    const { doc, selection } = state;
+    const text = doc.toString();
+    const empty = { hidden: new Set(), rows: [] };
+    if (typeof scriptFolds !== 'function') return empty;
+    const pairs = scriptBeatPairs(text);
+    const titles = scriptFolds(text);
+    const caretFrom = doc.lineAt(selection.main.from).number - 1;
+    const caretTo = doc.lineAt(selection.main.to).number - 1;
+    const onCaret = (line) => line >= caretFrom && line <= caretTo;
+    const hidden = new Set();
+    const rows = [];
+    for (const [shot, title] of titles) {
+        if (onCaret(shot) || onCaret(title)) continue;
+        hidden.add(title);
+        rows.push({ line: shot, kind: 'name', text: doc.line(title + 1).text.replace(/^\s*##\s*/, '').trim() });
+    }
+    // A beat that is already its section's number (scriptBeatPairs) goes too
+    const paired = [...pairs.sections.keys()].map((heading) => {
+        const near = [...pairs.beats].filter((beat) => {
+            const [a, b] = beat > heading ? [heading + 1, beat - 1] : [beat + 1, heading - 1];
+            for (let line = a; line <= b; line += 1) if (doc.line(line + 1).text.trim()) return false;
+            return true;
+        });
+        return [heading, near[0]];
+    }).filter(([, beat]) => beat !== undefined);
+    for (const [heading, beat] of paired) {
+        if (onCaret(heading) || onCaret(beat)) continue;
+        const [from, to] = beat > heading ? [heading + 1, beat] : [beat, heading - 1];
+        for (let line = from; line <= to; line += 1) hidden.add(line);
+    }
+    return { hidden, rows };
+}
+
+function scriptCmRowWidget(row) {
+    const { WidgetType } = window.CM;
+    class Row extends WidgetType {
+        eq(other) {
+            return other.key === this.key;
+        }
+
+        get key() {
+            return row.text;
+        }
+
+        toDOM() {
+            const span = document.createElement('span');
+            span.className = 'sx-row-name';
+            span.textContent = row.text;
+            return span;
+        }
+
+        ignoreEvent() {
+            return false;
+        }
+    }
+    return new Row();
+}
+
+function scriptCmFoldDecorations(state) {
+    const { Decoration } = window.CM;
+    const { doc } = state;
+    const { hidden, rows } = scriptCmFolds(state);
+    const ranges = [];
+    // Runs of hidden lines, each taken out as one block
+    const lines = [...hidden].sort((a, b) => a - b);
+    for (let i = 0; i < lines.length; i += 1) {
+        let end = i;
+        while (end + 1 < lines.length && lines[end + 1] === lines[end] + 1) end += 1;
+        ranges.push(Decoration.replace({ block: true }).range(doc.line(lines[i] + 1).from, doc.line(lines[end] + 1).to));
+        i = end;
+    }
+    for (const row of rows) {
+        ranges.push(Decoration.widget({ widget: scriptCmRowWidget(row), side: 1 }).range(doc.line(row.line + 1).to));
+    }
+    return Decoration.set(ranges, true);
+}
+
+function scriptCmFoldField() {
+    const { StateField, EditorView } = window.CM;
+    return StateField.define({
+        create: (state) => scriptCmFoldDecorations(state),
+        update: (value, tr) => (tr.docChanged || tr.selection || tr.effects.some((effect) => effect.is(scriptCmRedraw))
+            ? scriptCmFoldDecorations(tr.state) : value),
+        provide: (field) => EditorView.decorations.from(field),
+    });
+}
 
 // ---- The textarea stand-in ----
 
@@ -588,6 +681,7 @@ async function upgradeScriptEditor() {
                 scriptCmEditable.of(scriptCmEditableExtension(Boolean(textarea.readOnly))),
                 scriptCmTheme(),
                 scriptCmLook(),
+                scriptCmFoldField(),
                 scriptCmInputEvents(),
             ],
         }),

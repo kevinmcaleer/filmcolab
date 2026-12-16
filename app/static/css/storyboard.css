@@ -1030,6 +1030,40 @@
     white-space: nowrap;
     transform: translateY(-50%);
 }
+/* Two lines drawn on one row (scriptFolds): the shot type and its name, or
+   a section's title and its beat. Drawn from empty elements, so the layer's
+   text stays the script's. */
+.hl-has-row::after {
+    content: none;
+}
+.hl-row {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    pointer-events: none;
+    transform: translateY(-50%);
+    white-space: nowrap;
+}
+.hl-row-type::after {
+    display: inline-block;
+    padding: 0.1em 0.6em 0.1em 1.75em;
+    border-radius: var(--fc-radius-pill);
+    background: rgba(var(--fc-rgb-script-shot), 0.12);
+    color: var(--fc-color-script-shot);
+    content: attr(data-text);
+    font-weight: 700;
+    line-height: 1.3;
+}
+.hl-row-name::after {
+    color: var(--fc-color-ink);
+    content: attr(data-text);
+    font-family: var(--fc-font-sans);
+    font-size: 1.1em;
+    font-weight: 650;
+}
 /* The shot type in a pill, its camera inside it */
 .hl-quiet-shot::after {
     top: 50%;
