@@ -82,12 +82,16 @@ public struct StoryboardScene: Decodable, Identifiable, Hashable, Sendable {
     public let title: String
     public let position: Int
     public let shots: [Shot]
+    /// Story beats written in the scene's section of the script
+    /// (`// Beat: Hook`). Nil from a server that does not send them yet.
+    public let beats: [String]?
 
-    public init(id: Int, title: String, position: Int = 0, shots: [Shot] = []) {
+    public init(id: Int, title: String, position: Int = 0, shots: [Shot] = [], beats: [String]? = nil) {
         self.id = id
         self.title = title
         self.position = position
         self.shots = shots
+        self.beats = beats
     }
 
     /// The scene runs as long as its shots.

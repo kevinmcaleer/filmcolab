@@ -195,8 +195,10 @@ public func roughCut(outline: StoryboardOutline, plan: TrimPlan, records: [Trans
 
 /// The rough cut as an FCPXML project. The timeline takes its size and
 /// frame rate from the first clip with a picture; every piece starts on a
-/// timeline frame. Each piece's note carries its FilmColab shot id.
-public func roughCutFCPXML(name: String, eventName: String, cut: RoughCut, records: [Transcript]) -> String {
+/// timeline frame. Each piece's note carries its FilmColab shot id, and a
+/// scene's first piece a marker for each of its story beats (`beats`, by scene).
+public func roughCutFCPXML(name: String, eventName: String, cut: RoughCut, records: [Transcript],
+                           beats: [Int: [String]] = [:]) -> String {
     var byPath: [String: Transcript] = [:]
     for record in records { byPath[record.path] = record }
 
@@ -279,6 +281,10 @@ public func roughCutFCPXML(name: String, eventName: String, cut: RoughCut, recor
         func mark(at start: String) {
             if let chapter = piece.chapter {
                 markers.append("\(pad)    <chapter-marker start=\"\(start)\" duration=\"\(oneFrame)\" value=\"\(xmlEscape(chapter))\" posterOffset=\"0s\"/>")
+                // The scene's story beats, so the story's shape shows on the timeline
+                for beat in beats[piece.sceneID] ?? [] {
+                    markers.append("\(pad)    <marker start=\"\(start)\" duration=\"\(oneFrame)\" value=\"\(xmlEscape("Beat: \(beat)"))\"/>")
+                }
             }
             if let check = piece.check {
                 markers.append("\(pad)    <marker start=\"\(start)\" duration=\"\(oneFrame)\" value=\"\(xmlEscape(check))\" completed=\"0\"/>")
