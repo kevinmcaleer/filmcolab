@@ -184,12 +184,23 @@ function openTagMenu() {
     const shots = target.existing ? shotsTagging(editor.value, target.name) : [];
     const here = target.existing ? removeTag(editor.value, target.name, target.from).removed > 0 : false;
     const item = (attrs, body) => `<button type="button" class="dropdown-item tag-menu-item" role="menuitem" ${attrs}>${body}</button>`;
+    // Shots that say the name: with more than one, the menu offers to tag it in each
+    const mentions = target.existing ? [] : tagMentionShots(editor.value, target.name);
+    target.mentions = mentions.length;
+    const every = tagEveryOn();
     menu.innerHTML = `
-        <p class="tag-menu-title">Tag “${escapeHtml(target.name)}” as</p>
+        <div class="tag-menu-head">
+            <p class="tag-menu-label">Tag</p>
+            <p class="tag-menu-name">${escapeHtml(target.name)}</p>
+        </div>
+        <p class="tag-menu-label tag-menu-section">Category</p>
         ${kinds.map((kind, index) => item(`data-kind="${kind}"${target.existing && target.existing.tag === kind ? ' aria-current="true"' : ''}`,
-            `<span class="tag-dot tag-dot-${tagClass(kind)}" aria-hidden="true"></span> ${escapeHtml(tagKindInfo(kind).label)}${index < 9 ? ` <kbd>${index + 1}</kbd>` : ''}`)).join('')}
-        <hr class="dropdown-divider">
+            `<span class="tag-dot tag-dot-${tagClass(kind)}" aria-hidden="true"></span> ${escapeHtml(tagKindInfo(kind).label)}${target.existing && target.existing.tag === kind
+                ? ' <i class="bi bi-check2 tag-menu-check" aria-hidden="true"></i>' : index < 9 ? ` <kbd>${index + 1}</kbd>` : ''}`)).join('')}
         ${item('data-new-category', '<i class="bi bi-plus-lg" aria-hidden="true"></i> New category…')}
+        ${mentions.length > 1 ? `<hr class="dropdown-divider">
+        <button type="button" class="dropdown-item tag-menu-item tag-menu-every" role="menuitemcheckbox" aria-checked="${every}" data-every>
+            <span class="tag-menu-box" aria-hidden="true"><i class="bi bi-check2"></i></span> Tag every mention <small>${mentions.length} shots</small></button>` : ''}
         ${!target.existing ? '' : `<hr class="dropdown-divider">${here
             ? item('data-remove="here"', '<i class="bi bi-x-lg" aria-hidden="true"></i> Remove the tag from this shot')
             : item('data-remove="all"', `<i class="bi bi-x-lg" aria-hidden="true"></i> Remove the tag (${shots.length === 1 ? `shot ${shots[0]}` : `${shots.length} shots`})`)}`}`;
@@ -200,6 +211,25 @@ function openTagMenu() {
     placeBySelection(menu, editor, target.from);
     (menu.querySelector('[aria-current="true"]') || menu.querySelector('.tag-menu-item')).focus();
     return true;
+}
+
+// "Tag every mention", kept on this device
+const TAG_EVERY_KEY = 'filmcolab.tagEvery';
+
+function tagEveryOn() {
+    try {
+        return localStorage.getItem(TAG_EVERY_KEY) === 'on';
+    } catch {
+        return false;
+    }
+}
+
+function setTagEvery(on) {
+    try {
+        localStorage.setItem(TAG_EVERY_KEY, on ? 'on' : 'off');
+    } catch {
+        // Kept for this menu only
+    }
 }
 
 function closeTagMenu({ refocus = true } = {}) {
@@ -226,9 +256,10 @@ async function applyTagChoice(button) {
         return;
     }
     const kind = button.dataset.kind;
+    const everywhere = target.mentions > 1 && tagEveryOn();
     let made = null;
     const saved = await rewriteScriptText((text) => {
-        made = addTag(text, target.from, target.name, kind);
+        made = everywhere ? addTagEverywhere(text, target.from, target.name, kind) : addTag(text, target.from, target.name, kind);
         return made && made.text ? made.text : null;
     });
     if (made && made.error) {
@@ -236,7 +267,8 @@ async function applyTagChoice(button) {
     } else if (saved) {
         const info = tagKindInfo(kind);
         const label = info.own ? info.label : info.label.toLowerCase();
-        showFlashMessage(`Tagged ${made.name} as ${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label} in shot ${made.shot}. Undo takes it out.`, 'success');
+        const where = made.shots ? (made.shots.length === 1 ? `shot ${made.shots[0]}` : `${made.shots.length} shots`) : `shot ${made.shot}`;
+        showFlashMessage(`Tagged ${made.name} as ${/^[aeiou]/.test(label) ? 'an' : 'a'} ${label} in ${where}. Undo takes it out.`, 'success');
     }
 }
 
@@ -247,7 +279,10 @@ function onTagMenuClick(event) {
     }
     const button = event.target.closest('.tag-menu-item');
     if (!button) return;
-    if ('newCategory' in button.dataset) showNewCategoryInMenu();
+    if ('every' in button.dataset) {
+        setTagEvery(!tagEveryOn());
+        button.setAttribute('aria-checked', String(tagEveryOn()));
+    } else if ('newCategory' in button.dataset) showNewCategoryInMenu();
     else applyTagChoice(button);
 }
 
