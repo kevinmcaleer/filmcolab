@@ -236,6 +236,9 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
     let beatCount = 0;
     let lineStart = 0;
 
+    // A line drawn as a label keeps no wavy line under a misspelt word: the
+    // label is drawn over the line's own characters, which stay unseen
+    const steadyMarks = marks.filter(m => !m.spelling);
     const sectionBeats = quiet ? scriptSectionBeats(text) : [];
     const pairs = quiet ? scriptBeatPairs(text) : { sections: new Map(), beats: new Set() };
     const html = text.split('\n').map((raw, index) => {
@@ -252,8 +255,9 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
         // and `label` is drawn over them, with any icon in the margin, so every
         // line's words start in one column. A line with a pin or a tag in it
         // keeps its characters on show, or the mark would be lost.
-        const drawn = (classes, label, attributes = '') => line.includes('<') ? null
-            : `<span class="${classes} hl-drawn" data-label="${escapeScriptAttribute(label)}"${attributes}>${line}</span>`;
+        const steady = steadyMarks.length === marks.length ? line : markedLineHtml(raw, at, steadyMarks);
+        const drawn = (classes, label, attributes = '') => steady.includes('<') ? null
+            : `<span class="${classes} hl-drawn" data-label="${escapeScriptAttribute(label)}"${attributes}>${steady}</span>`;
 
         // Scene headings (###)
         if (trimmed.startsWith('###')) {
@@ -478,13 +482,15 @@ function drawScriptHighlight(editor, highlight) {
     // review notes and fact checks (issue #457)
     const tagMarksNow = typeof scriptTagMarks === 'function' ? scriptTagMarks(editor.value) : [];
     const findings = typeof scriptFindingMarks === 'function' ? scriptFindingMarks(editor.value) : [];
+    // Misspelt words (script_spelling.js)
+    const misspelt = typeof scriptSpellingMarks === 'function' ? scriptSpellingMarks(editor.value) : [];
     // The new script editor draws itself (script_editor_cm.js)
     if (editor.cmView) {
-        scriptCmSetMarks(editor, [...scriptCommentMarks(), ...tagMarksNow, ...findings]);
+        scriptCmSetMarks(editor, [...scriptCommentMarks(), ...tagMarksNow, ...findings, ...misspelt]);
         return;
     }
     drawnRawLines = scriptRawLines(editor);
-    highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow, ...findings],
+    highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow, ...findings, ...misspelt],
         { quiet: true, rawLines: drawnRawLines });
 }
 

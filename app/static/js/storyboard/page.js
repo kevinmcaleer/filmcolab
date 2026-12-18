@@ -32,6 +32,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // The new script editor, where it is switched on, takes the textarea's
     // place before anything listens to it (script_editor_cm.js)
     await startNewScriptEditor();
+    if (typeof initScriptSpelling === 'function') initScriptSpelling();
     restoreProjectView();
     initStoryboardSheet();
     initTimeRail();

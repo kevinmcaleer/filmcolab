@@ -1,5 +1,5 @@
 // The script's right-click menu: what can be done with the words under the
-// pointer. A line the AI coach or a check has a note on offers the note; a comment,
+// pointer. A misspelt word offers its closest spellings first. A line the AI coach or a check has a note on offers the note; a comment,
 // a tagged word, a beat line and a shot line each offer their own things, and
 // Cut, Copy and Paste are always at the bottom. Every item is a shortcut to
 // something the page already does elsewhere. script_outline.js fetches this
@@ -49,13 +49,16 @@ function scriptMenuNoteAt(marks, findings, offset) {
  * The menu for one place in the script, as groups of items; a rule is drawn
  * between groups. `at` is { text, offset, from, to } with from/to the
  * selection (equal when there is none); `has` says what is there and what the
- * person may do: { note, commentId, tag, word, taggable, inSection,
- * canEdit, canComment, canPaste }.
+ * person may do: { spelling, suggestions, note, commentId, tag, word,
+ * taggable, inSection, canEdit, canComment, canPaste }. `spelling` is the
+ * misspelt word there ({ word, from, to }) and `suggestions` its closest
+ * spellings, or null while they are still being worked out.
  */
 function scriptMenuGroups(at, has = {}) {
     const line = scriptMenuLine(at.text, at.offset);
     const selected = at.to > at.from ? at.text.slice(at.from, at.to) : '';
     const groups = [];
+    if (has.spelling && has.canEdit) groups.push(scriptMenuSpellingGroup(has.spelling.word, has.suggestions));
     const note = has.note;
     if (note) {
         const coach = scriptMenuIsCoachNote(note);
@@ -92,6 +95,22 @@ function scriptMenuGroups(at, has = {}) {
     if (has.canEdit && has.canPaste) clip.push({ id: 'paste', icon: 'clipboard', label: 'Paste' });
     groups.push(clip);
     return groups;
+}
+
+// A misspelt word's closest spellings, then Add to dictionary and Ignore
+function scriptMenuSpellingGroup(word, suggestions) {
+    const group = [];
+    if (suggestions === null || suggestions === undefined) {
+        group.push({ id: 'spell-wait', icon: 'hourglass-split', label: 'Finding spellings…', disabled: true });
+    } else if (!suggestions.length) {
+        group.push({ id: 'spell-none', icon: 'spellcheck', label: 'No spellings found', disabled: true });
+    }
+    for (const suggestion of (suggestions || []).slice(0, 5)) {
+        group.push({ id: 'spell-fix', icon: '', strong: true, label: suggestion, insert: suggestion });
+    }
+    group.push({ id: 'spell-add', icon: 'journal-plus', label: `Add ${scriptMenuQuote(word)} to your dictionary` });
+    group.push({ id: 'spell-ignore', icon: 'eye-slash', label: `Ignore ${scriptMenuQuote(word)}` });
+    return group;
 }
 
 // ---- The editor, as the menu sees it ----
@@ -159,7 +178,10 @@ function scriptMenuHas(at) {
         if (range && range.to - range.from <= 120) word = tagNameFrom(at.text.slice(range.from, range.to));
     }
     const sections = at.text.slice(0, line.to).split('\n').some(each => /^\s*###(?!#)/.test(each));
+    const spelling = canEdit && typeof scriptSpellingAt === 'function' ? scriptSpellingAt(at.text, at.offset) : null;
     return {
+        spelling,
+        suggestions: spelling ? spellingSuggestionsNow(spelling.word) : null,
         note, commentId, canEdit,
         tag: tagged ? tagged.name : '',
         word,
@@ -313,6 +335,9 @@ async function scriptMenuPaste(at) {
 
 function scriptMenuRun(item, at, has) {
     switch (item.id) {
+    case 'spell-fix': return useSpelling(has.spelling, matchCase(has.spelling.word, item.insert));
+    case 'spell-add': return addToDictionary(has.spelling.word);
+    case 'spell-ignore': return ignoreSpelling(has.spelling.word);
     case 'see-note': return scriptMenuSeeNote(has.note);
     case 'use-note': return scriptMenuUseNote(has.note);
     case 'dismiss-note': return scriptMenuDismissNote(has.note);
@@ -366,8 +391,9 @@ function scriptMenuElement() {
 function scriptMenuHtml(groups) {
     let index = 0;
     return groups.map(group => group.map((item) => {
-        const html = `<button type="button" class="dropdown-item script-menu-item" role="menuitem" data-item="${index}"${item.disabled ? ' disabled' : ''}>
-            <i class="${item.icon === 'ai' ? 'fc-icon-ai' : `bi bi-${item.icon}`}" aria-hidden="true"></i>
+        const icon = !item.icon ? 'script-menu-no-icon' : item.icon === 'ai' ? 'fc-icon-ai' : `bi bi-${item.icon}`;
+        const html = `<button type="button" class="dropdown-item script-menu-item${item.strong ? ' script-menu-strong' : ''}" role="menuitem" data-item="${index}"${item.disabled ? ' disabled' : ''}>
+            <i class="${icon}" aria-hidden="true"></i>
             <span>${scriptMenuEscape(item.label)}</span></button>`;
         index += 1;
         return html;
@@ -449,17 +475,28 @@ function openScriptMenu(event) {
     if (typeof closeShotTypeMenu === 'function') closeShotTypeMenu();
     const at = { text, offset, from, to };
     const has = scriptMenuHas(at);
+    fillScriptMenu(at, has, x, y);
+    // The word's spellings, when they weren't ready: the menu fills in as they come
+    if (has.spelling && has.suggestions === null) {
+        spellingSuggestionsFor(has.spelling.word).then((list) => {
+            if (!scriptMenuOpenNow || scriptMenuOpenNow.at !== at) return;
+            fillScriptMenu(at, { ...has, suggestions: list }, x, y);
+        });
+    }
+    return true;
+}
+
+function fillScriptMenu(at, has, x, y) {
     const groups = scriptMenuGroups(at, has);
     const menu = scriptMenuElement();
     menu.innerHTML = scriptMenuHtml(groups);
-    scriptMenuOpenNow = { at, has, items: groups.flat(), since: Date.now() };
+    scriptMenuOpenNow = { at, has, items: groups.flat(), since: scriptMenuOpenNow && scriptMenuOpenNow.at === at ? scriptMenuOpenNow.since : Date.now() };
     menu.hidden = false;
     menu.classList.add('show');
     placeScriptMenu(menu, x, y);
     menu.querySelector('.script-menu-item:not([disabled])')?.focus({ preventScroll: true });
-    return true;
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { scriptMenuGroups, scriptMenuNoteAt, scriptMenuIsCoachNote, scriptMenuQuote, scriptMenuLine };
+    module.exports = { scriptMenuGroups, scriptMenuSpellingGroup, scriptMenuNoteAt, scriptMenuIsCoachNote, scriptMenuQuote, scriptMenuLine };
 }

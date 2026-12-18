@@ -148,6 +148,7 @@ function scriptCmRawLines(view) {
 }
 
 function scriptMarkClass(mark) {
+    if (mark.spelling) return { class: 'spell-mark' };
     if (mark.tag) {
         const kind = typeof tagClass === 'function' ? tagClass(mark.tag) : mark.tag;
         return { class: `script-tag script-tag-${kind}` };

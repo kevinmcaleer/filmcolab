@@ -1053,6 +1053,8 @@ The script's right-click menu
 
 Right-click the script for the things that fit the words under the pointer:
 
+- On a misspelt word: its closest spellings (pick one to put it in), **Add
+  "word" to your dictionary** and **Ignore "word"**. See *Spelling* below.
 - On a line with a note: **See the AI coach's note** opens the panel on that
   note's card, **Use the AI coach's rewrite** writes its Try block over the
   line, and **Dismiss this note** closes it. A note from another check opens
@@ -1066,6 +1068,33 @@ Right-click the script for the things that fit the words under the pointer:
 The Menu key or Shift+F10 opens it at the caret; arrow keys, Enter and Escape
 work in it. Shift with the right-click, or a touch, gives the browser's own
 menu. People who can only view a project get the items that change nothing.
+
+Spelling
+~~~~~~~~
+
+The script is spell checked as you write, with the same checker as Markdown
+Studio: Hunspell word lists (British English, or American English when the
+browser's language is ``en-US``) run through nspell in a worker, so typing
+never waits and it works offline once the lists have loaded.
+
+- A word the list doesn't know gets a red wavy line; a word is left alone
+  while you are still typing it.
+- Acronyms (GPIO), words with digits (SG90), mixed-case names (iPhone),
+  ``@`` cues, ``code``, web addresses and file names are not checked.
+  Makers' and video words (MicroPython, neopixel, voiceover, outro) are
+  known, and so are the words of your characters' names.
+- Right-click a marked word for its closest spellings, **Add to your
+  dictionary** (kept on this device, for every project) or **Ignore** (until
+  you reload).
+- A section heading or shot line drawn as a label away from the caret shows
+  no wavy line; put the caret on it, or use the new script editor, to see it.
+- **Check spelling** in the project menu turns it off and on, on this device.
+  People who can only view a project see no wavy lines.
+
+The files: ``spelling_core.js`` (the rules, shared with the worker),
+``spelling_worker.js``, ``script_spelling.js`` (marks, dictionary, the menu's
+actions), and ``app/static/vendor/nspell.js`` with
+``app/static/vendor/dictionaries/``.
 
 Connecting an AI
 ~~~~~~~~~~~~~~~~

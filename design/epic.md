@@ -4128,3 +4128,9 @@ Kev's ask: clips dropped into a Final Cut event need identifying against the sto
 - Kev pressed Marks and nothing happened: it is a drag. `DragBadge` now has a grip, and a click opens a popover saying where to drag it. Same for Rough cut.
 - The filing menu on a footage row is labelled "File" (it was a bare folder icon).
 
+
+## Spelling in the script (from Markdown Studio)
+
+Kev asked for Markdown Studio's spell checker in FilmColab (2026-12-18). The rules are ported from `packages/markdown-editor/src/proofing/spellCore.ts` into `app/static/js/spelling_core.js`, shared by the page and the worker: which words are checked (no acronyms, digits, mixed case, `@` cues, code, addresses or file names), the softening for possessives, curly apostrophes and sentence capitals, and the suggestion ranking (distance, then a slip of the finger, then Hunspell's order). `spelling_worker.js` loads `vendor/nspell.js` and the word lists in `vendor/dictionaries/` (en-GB, or en-US when the browser's language is en-US). `script_spelling.js` keeps what each word turned out to be, gives `drawScriptHighlight` its marks (`{ from, to, spelling: true }`, drawn as `.spell-mark` by `markedLineHtml` and by `scriptMarkClass` in the CodeMirror editor), keeps your own dictionary in `localStorage` (`filmcolab.dictionary`) and the switch in `filmcolab.spelling`. A word is not marked while the caret sits at its end after typing. A quiet line drawn as a label (`drawn()` in `highlightMarkdown`) ignores spelling marks, so it keeps its look. The right-click menu's first group (`scriptMenuSpellingGroup`) offers the spellings, Add to dictionary and Ignore, and fills in when the spellings arrive.
+
+Not ported yet: Markdown Studio's F7 "Check spelling" dialog, the misspelt-word count, grammar, Look Up and Translate.
