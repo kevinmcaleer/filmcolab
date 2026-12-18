@@ -4,7 +4,7 @@
 // underlined in the script and listed on the Checks tab too; here each one is
 // a card with its fix. script_outline.js fetches this file with the panel.
 
-const coachState = { info: null, busy: false, failed: '' };
+const coachState = { info: null, busy: false, failed: '', chat: [], chatBusy: false, chatFailed: '', view: 'review' };
 // Reviews written before the coach was named Stanley are still its own
 const COACH_NAMES = ['Stanley', 'Coach'];
 const COACH_LEVEL_WORDS = { high: 'Fix first', medium: 'Worth fixing', low: 'Small' };
@@ -169,6 +169,229 @@ function coachConnectHtml(info) {
         </div>`;
 }
 
+// ---- Talking to the coach: a chat at the foot of the panel ----
+// The chat is kept in this browser tab only (sessionStorage), and the whole
+// of it is sent with each message, so nothing about it is stored on the server
+// but what it cost.
+
+const COACH_CHAT_KEPT = 40;
+
+function coachChatKey() {
+    return `filmcolab:coach-chat:${checksProjectId()}`;
+}
+
+function loadCoachChat() {
+    try {
+        const saved = JSON.parse(window.sessionStorage.getItem(coachChatKey()) || '[]');
+        coachState.chat = Array.isArray(saved) ? saved : [];
+    } catch (error) {
+        coachState.chat = [];
+    }
+    coachState.view = coachState.chat.length ? 'chat' : 'review';
+}
+
+function saveCoachChat() {
+    try {
+        window.sessionStorage.setItem(coachChatKey(), JSON.stringify(coachState.chat.slice(-COACH_CHAT_KEPT)));
+    } catch (error) {
+        // A full or blocked store only means the chat is not kept for a reload
+    }
+}
+
+// What is sent: who said what, oldest first, as the server reads it
+function coachChatMessages(chat) {
+    return (chat || []).map(message => ({
+        role: message.role,
+        text: message.role === 'coach' && message.script
+            ? `${message.text}\n(Script text you offered:\n${message.script})` : message.text,
+    }));
+}
+
+// Where new lines go: after the line the caret is on, set off by a blank line
+// on each side, so a line is never split and the script's blocks stay apart
+function coachInsertion(value, caret, script) {
+    const text = String(value || '');
+    const end = text.indexOf('\n', Math.max(0, Math.min(caret, text.length)));
+    const at = end === -1 ? text.length : end;
+    const before = text.slice(0, at);
+    const after = text.slice(at);
+    const prefix = before === '' || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+    const suffix = after === '' ? '\n' : after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
+    return { at, text: prefix + String(script).replace(/^\n+|\n+$/g, '') + suffix };
+}
+
+function coachMessageHtml(message, index, canEdit) {
+    if (message.role === 'you') {
+        return `
+            <li class="coach-msg coach-msg-you">
+                ${message.selection ? `<blockquote class="coach-quote">${coachText(message.selection)}</blockquote>` : ''}
+                <p class="coach-msg-text">${coachText(message.text)}</p>
+            </li>`;
+    }
+    const script = !message.script ? '' : `
+        <div class="coach-script">
+            <pre>${coachText(message.script)}</pre>
+            <div class="coach-actions">
+                ${canEdit ? `<button type="button" class="btn btn-light" data-coach-action="insert" data-coach-message="${index}">${message.added ? 'Add it again' : 'Add to the script'}</button>` : ''}
+                <button type="button" class="btn btn-light" data-coach-action="copy" data-coach-message="${index}">Copy</button>
+            </div>
+        </div>`;
+    return `
+        <li class="coach-msg coach-msg-coach">
+            <p class="coach-msg-by"><i class="fc-icon-ai" aria-hidden="true"></i> Stanley</p>
+            ${message.text ? `<p class="coach-msg-text">${coachText(message.text)}</p>` : ''}
+            ${script}
+            ${message.model ? `<p class="coach-muted">${coachText(message.model)}</p>` : ''}
+        </li>`;
+}
+
+function coachChatHtml() {
+    const busy = !coachState.chatBusy ? '' : `
+        <li class="coach-busy" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            Stanley is writing…</li>`;
+    const failed = coachState.chatFailed ? `<li class="coach-failed" role="alert">${coachText(coachState.chatFailed)}</li>` : '';
+    return `
+        <div class="coach-chat-head">
+            <button type="button" class="btn btn-light coach-small" data-coach-action="show-review">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to the review</button>
+            <button type="button" class="btn btn-light coach-small" data-coach-action="clear-chat"${coachState.chatBusy ? ' disabled' : ''}>Clear chat</button>
+        </div>
+        <ol class="coach-scroll coach-chat-log list-unstyled">
+            ${coachState.chat.map((message, index) => coachMessageHtml(message, index, Boolean(coachState.info?.can_review))).join('')}
+            ${busy}${failed}
+        </ol>`;
+}
+
+function coachBackToChatHtml() {
+    const count = coachState.chat.length;
+    return `
+        <div class="coach-chat-head">
+            <button type="button" class="btn btn-light coach-small" data-coach-action="show-chat">
+                <i class="bi bi-chat-left-text" aria-hidden="true"></i> Back to your chat (${count === 1 ? '1 message' : `${count} messages`})</button>
+        </div>`;
+}
+
+// The box shows only to someone who can run the coach on this project
+function updateCoachChatForm() {
+    const form = document.getElementById('coach-chat-form');
+    if (!form) return;
+    const info = coachState.info;
+    form.hidden = !(info && info.available && info.connected && info.can_review);
+    const send = document.getElementById('coach-chat-send');
+    if (send) send.disabled = coachState.chatBusy;
+}
+
+function scrollCoachChatToEnd() {
+    const log = document.querySelector('#coach-body .coach-chat-log');
+    if (log) log.scrollTop = log.scrollHeight;
+}
+
+// The words selected in the script and the section the caret is in
+function coachEditorPlace() {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return { section: '', selection: '' };
+    const from = editor.selectionStart || 0;
+    const to = editor.selectionEnd || from;
+    return { section: coachSectionAt(editor.value, from), selection: editor.value.slice(from, to).trim().slice(0, 4000) };
+}
+
+async function sendCoachChat(text) {
+    const words = String(text || '').trim();
+    if (!words || coachState.chatBusy || !coachState.info) return false;
+    const place = coachEditorPlace();
+    coachState.chat.push({ role: 'you', text: words, selection: place.selection });
+    coachState.view = 'chat';
+    coachState.chatBusy = true;
+    coachState.chatFailed = '';
+    saveCoachChat();
+    renderCoachPanel();
+    try {
+        // Stanley reads the saved script, so typing still waiting goes first
+        if (typeof flushScriptSave === 'function') await flushScriptSave();
+        const answer = await apiRequest(`/api/storyboards/${checksProjectId()}/coach/chat`, {
+            method: 'POST',
+            body: JSON.stringify({ messages: coachChatMessages(coachState.chat), ...place }),
+        });
+        coachState.chat.push({ role: 'coach', text: answer.answer, script: answer.script || '', model: answer.model_label });
+        saveCoachChat();
+    } catch (error) {
+        coachState.chatFailed = error.message || "Couldn't reach Stanley. Check your connection and try again.";
+    }
+    coachState.chatBusy = false;
+    renderCoachPanel();
+    return true;
+}
+
+function addCoachScript(message) {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || !message.script || editor.readOnly) return false;
+    const place = coachInsertion(editor.value, editor.selectionEnd || 0, message.script);
+    editor.focus({ preventScroll: true });
+    // As typed, so the editor's undo, save and pins follow it
+    if (typeof insertEditorText !== 'function' || !insertEditorText(editor, place.at, place.at, place.text)) {
+        if (typeof insertEditorText !== 'function') editor.setRangeText(place.text, place.at, place.at, 'end');
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const line = editor.value.slice(0, place.at).split('\n').length;
+    if (typeof scrollEditorToLine === 'function') scrollEditorToLine(editor, line);
+    message.added = true;
+    saveCoachChat();
+    renderCoachPanel();
+    if (typeof showFlashMessage === 'function') showFlashMessage('Added to the script. Undo takes it out.', 'success');
+    return true;
+}
+
+async function copyCoachScript(message) {
+    try {
+        await navigator.clipboard.writeText(message.script);
+        if (typeof showFlashMessage === 'function') showFlashMessage('Copied.', 'success');
+    } catch (error) {
+        if (typeof showFlashMessage === 'function') showFlashMessage("Couldn't copy. Select the text and copy it instead.", 'danger');
+    }
+}
+
+// Returns true when the click was one of the chat's own buttons
+function onCoachChatClick(button) {
+    const action = button.dataset.coachAction;
+    const message = coachState.chat[Number(button.dataset.coachMessage)];
+    if (action === 'show-review' || action === 'show-chat') {
+        coachState.view = action === 'show-chat' ? 'chat' : 'review';
+        renderCoachPanel();
+    } else if (action === 'clear-chat') {
+        coachState.chat = [];
+        coachState.chatFailed = '';
+        coachState.view = 'review';
+        saveCoachChat();
+        renderCoachPanel();
+    } else if (action === 'insert' && message) addCoachScript(message);
+    else if (action === 'copy' && message) copyCoachScript(message);
+    else return false;
+    return true;
+}
+
+function initCoachChatForm() {
+    const form = document.getElementById('coach-chat-form');
+    const input = document.getElementById('coach-chat-input');
+    if (!form || !input || form.dataset.ready) return;
+    form.dataset.ready = 'true';
+    const send = () => {
+        const words = input.value;
+        if (!words.trim() || coachState.chatBusy) return;
+        input.value = '';
+        sendCoachChat(words);
+    };
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        send();
+    });
+    input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+            event.preventDefault();
+            send();
+        }
+    });
+}
+
 function renderCoachPanel() {
     const body = document.getElementById('coach-body');
     if (!body) return;
@@ -179,9 +402,16 @@ function renderCoachPanel() {
             : '<div class="coach-scroll"><p class="coach-muted" role="status">Loading…</p></div>';
         return;
     }
+    updateCoachChatForm();
+    if (coachState.view === 'chat' && coachState.chat.length) {
+        body.innerHTML = coachChatHtml();
+        scrollCoachChatToEnd();
+        return;
+    }
+    const back = coachState.chat.length ? coachBackToChatHtml() : '';
     const impact = coachImpact(checksState.impact);
-    if (impact) body.innerHTML = coachReviewHtml(info, impact, coachFindings(checksState.findings), coachEditorText());
-    else if (info.connected || !info.can_review) body.innerHTML = coachIntroHtml(info);
+    if (impact) body.innerHTML = back + coachReviewHtml(info, impact, coachFindings(checksState.findings), coachEditorText());
+    else if (info.connected || !info.can_review) body.innerHTML = back + coachIntroHtml(info);
     else body.innerHTML = coachConnectHtml(info);
 }
 
@@ -217,6 +447,7 @@ async function runCoachReview() {
     if (coachState.busy || !coachState.info) return;
     coachState.busy = true;
     coachState.failed = '';
+    coachState.view = 'review';
     renderCoachPanel();
     try {
         // The review reads the saved script, so typing still waiting goes first
@@ -252,6 +483,7 @@ function onCoachClick(event) {
         runCoachReview();
         return;
     }
+    if (button && onCoachChatClick(button)) return;
     const card = event.target.closest('[data-coach-finding]');
     if (!card) return;
     const finding = checksState.findings.find(f => f.id === Number(card.dataset.coachFinding));
@@ -288,6 +520,7 @@ function showCoachNoteInScript(finding) {
 // menu asks. False when the panel has no card for it.
 function showCoachNote(id) {
     checksState.active = id;
+    coachState.view = 'review';
     if (typeof updateHighlight === 'function') updateHighlight();
     if (typeof renderFindings === 'function') renderFindings();
     renderCoachPanel();
@@ -304,6 +537,8 @@ function initCoachPanel() {
     if (!panel.dataset.ready) {
         panel.dataset.ready = 'true';
         panel.addEventListener('click', onCoachClick);
+        initCoachChatForm();
+        loadCoachChat();
     }
     renderCoachPanel();
     // Fresh each time it opens: a key may have been added on another tab
@@ -311,5 +546,5 @@ function initCoachPanel() {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { coachCost, coachSectionAt, coachFindings, coachImpact, coachBarLevel };
+    module.exports = { coachCost, coachSectionAt, coachFindings, coachImpact, coachBarLevel, coachInsertion, coachChatMessages };
 }

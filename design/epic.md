@@ -4106,6 +4106,15 @@ Kev's ask: clips dropped into a Final Cut event need identifying against the sto
 - **Not verified.** The provider adapters were written from the providers' documentation and tested against stand-ins, not live accounts; `openrouter.ai` could not be reached from the build machine, so the OpenRouter model ids in `models.json` and its key check are unconfirmed.
 - **Left for later.** Ask (#629), another fix (#628), stage tips (#630), cut review (#631), learnings (#632), the privacy switch and collaborator consent (#633), a custom endpoint (#634), a prompt test set (#635), streaming, and prompt caching (a review is a single call today).
 
+## Talking to the AI coach in its panel (Kev, 18 December 2026)
+
+- Kev asked for a chat box at the foot of the AI coach panel, to talk to Stanley directly, for example to have it help add to the script. Part of #629.
+- **Server.** `POST /api/storyboards/{id}/coach/chat` (editors, session only) takes `{messages: [{role: you|coach, text}], section, selection}` and returns `{answer, script, model_label, cost_microdollars}`. `coach.chat` sends the review's context (`review_prompt`), where the caret is and the selection, then the chat; the schema has `answer` and `script` (lines to add, or empty). Usage is recorded as task `coach_chat`, even when the answer is empty. The last 20 turns are sent, each cut to 4,000 characters.
+- **Nothing stored.** The chat lives in `sessionStorage` (`filmcolab:coach-chat:<id>`, last 40 messages), so there is no table and no migration. #629 asked for the conversation on the server; this is the smaller first step.
+- **Panel.** The form is in the template (`#coach-chat-form`) so typing survives the panel's re-renders; `coach.js` shows it only with an AI connected and edit rights. A chat replaces the review in the panel's body, with Back to the review / Back to your chat and Clear chat.
+- **Adding lines.** `coachInsertion(value, caret, script)` puts them after the caret's line with a blank line either side, never splitting a line; it goes through `insertEditorText`, so undo, saving, pins and both editors work.
+- **Not done from #629.** Streaming, the quick model, cost so far, "Make this a note" and "Try this rewrite".
+
 ### Story shapes gallery: playing-card shape (Kev's feedback, 16 December 2026)
 
 - Kev asked for the gallery's cards to be shaped like playing cards, with the numbered beats in a vertical list. Each card is now 14rem wide and 5:7 (`aspect-ratio` on `.story-gallery-card`; it grows only if its words need more room), the grid is centred, and the kind of video sits above the name so a long name has the whole line.
