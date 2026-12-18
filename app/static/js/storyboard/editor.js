@@ -351,9 +351,10 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
                 + `${escapeScriptHtml(raw.slice(close + 1))}</span>`;
         }
 
-        // A character cue (@KEV) starts their dialogue
+        // A character cue (@KEV) starts their dialogue, which runs to a blank
+        // line, as script_parser.py reads it
+        if (trimmed.startsWith('@') && trimmed.length > 1) inDialogue = true;
         if (quiet && trimmed.startsWith('@')) {
-            inDialogue = true;
             if (!hush) return `<span class="hl-character">${line}</span>`;
             const k = raw.indexOf('@') + 1;
             const quietCue = drawn('hl-character hl-cue', raw.slice(k).trim());
@@ -365,8 +366,10 @@ function highlightMarkdown(text, marks = [], { quiet = false, rawLines = null } 
         const mentioned = line.includes('@')
             ? line.replace(/@(\w+)/g, '<span class="hl-character">@$1</span>')
             : line;
-        // The lines a character says carry a bar in the margin, in their colour
-        return inDialogue && trimmed ? `<span class="hl-dialogue">${mentioned}</span>` : mentioned;
+        if (!trimmed || trimmed.startsWith('@')) return mentioned;
+        // What a character says reads in full ink; any other line is action,
+        // what is seen, a little greyer, as the screenplay sets the two apart
+        return `<span class="${inDialogue ? 'hl-dialogue' : 'hl-action'}">${mentioned}</span>`;
     }).join('\n');
 
     // Trailing newline to keep highlight div height matched

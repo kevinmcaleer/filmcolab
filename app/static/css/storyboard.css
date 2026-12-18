@@ -949,6 +949,8 @@
 .hl-comment { color: var(--fc-color-script-comment); font-style: italic; }
 .hl-character { color: var(--fc-color-script-character); font-weight: 500; }
 .hl-content { color: var(--fc-color-ink); }
+/* Action (any line not under a character cue) a little greyer than dialogue */
+.hl-action { color: var(--fc-color-script-action); }
 .hl-error { color: var(--fc-color-script-error); text-decoration: wavy underline var(--fc-color-script-error); text-underline-offset: 3px; }
 
 /* Quiet markers: the script reads like a page away from the caret's line

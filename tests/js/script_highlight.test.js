@@ -22,7 +22,33 @@ describe('script highlighting', () => {
             ['hl-shot-title', '## Kettle boils'],
             ['hl-character', '@KEV'],
             ['hl-parenthetical', '(to camera)'],
+            ['hl-dialogue', 'Hello.'],
             ['hl-separator', '---'],
+        ]);
+    });
+
+    test('a line under a cue is dialogue, to a blank line; any other line is action', () => {
+        const script = '### INT. LAB\n! WIDE\nKev walks in.\n@KEV\nHello.\nStill talking.\n\nHe sits.\n! MCU\nA smile.';
+        assert.deepEqual(classes(script), [
+            ['hl-scene', '### INT. LAB'],
+            ['hl-shot', '! WIDE'],
+            ['hl-action', 'Kev walks in.'],
+            ['hl-character', '@KEV'],
+            ['hl-dialogue', 'Hello.'],
+            ['hl-dialogue', 'Still talking.'],
+            ['hl-action', 'He sits.'],
+            ['hl-shot', '! MCU'],
+            ['hl-action', 'A smile.'],
+        ]);
+        // The same in the quiet look
+        const el = window.document.createElement('div');
+        el.innerHTML = window.highlightMarkdown(script, [], { quiet: true });
+        assert.deepEqual([...el.querySelectorAll('.hl-action, .hl-dialogue')].map(s => [s.className, s.textContent]), [
+            ['hl-action', 'Kev walks in.'],
+            ['hl-dialogue', 'Hello.'],
+            ['hl-dialogue', 'Still talking.'],
+            ['hl-action', 'He sits.'],
+            ['hl-action', 'A smile.'],
         ]);
     });
 
@@ -30,6 +56,7 @@ describe('script highlighting', () => {
         assert.deepEqual(classes('### INT. LAB\n! WIDE\nHe waves (twice) and leaves.'), [
             ['hl-scene', '### INT. LAB'],
             ['hl-shot', '! WIDE'],
+            ['hl-action', 'He waves (twice) and leaves.'],
         ]);
     });
 

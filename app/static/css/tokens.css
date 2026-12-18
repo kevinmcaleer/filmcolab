@@ -218,6 +218,9 @@
   /* Script editor: a character cue (@KEV), on `bar`. */
   --fc-color-script-character: #8f4a00;
   --fc-rgb-script-character: 143, 74, 0;
+  /* Script editor: an action line (what is seen, not said: any line that is not under a character cue), a little greyer and bluer (slate) than the dialogue in `ink`, on `bar`. */
+  --fc-color-script-action: #465670;
+  --fc-rgb-script-action: 70, 86, 112;
   /* Script editor: comments and front matter (// Title: ...), on `bar`. */
   --fc-color-script-comment: #5f6670;
   --fc-rgb-script-comment: 95, 102, 112;
@@ -353,6 +356,8 @@
   --fc-rgb-script-shot-title: 185, 163, 255;
   --fc-color-script-character: #ffb561;
   --fc-rgb-script-character: 255, 181, 97;
+  --fc-color-script-action: #aebcd2;
+  --fc-rgb-script-action: 174, 188, 210;
   --fc-color-script-comment: #a0a6b0;
   --fc-rgb-script-comment: 160, 166, 176;
   --fc-color-script-parenthetical: #6fd3cf;
