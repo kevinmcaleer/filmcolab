@@ -190,7 +190,9 @@
 }
 
 /* --- as a rule across the column */
-.sx-rule {
+/* --- drawn as a rule away from the caret. Its own class: `sx-rule` is the
+   line's, and a rule on the line as well drew two. */
+.sx-rule-mark {
     display: inline-block;
     width: 100%;
     height: 1px;

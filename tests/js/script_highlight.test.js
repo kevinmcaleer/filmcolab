@@ -180,6 +180,11 @@ describe('script highlighting', () => {
 
         test("a shot's name lines are paired with their type for the new editor", () => {
             assert.deepEqual(JSON.parse(JSON.stringify([...window.scriptFolds('### S\n! MCU\n## Money spent\nWords.')])), [[1, 2]]);
+            // A blank line or two between the type and its name still pairs them
+            assert.deepEqual(JSON.parse(JSON.stringify([...window.scriptFolds('### S\n! MCU\n\n\n## Money spent\nWords.')])), [[1, 4]]);
+            // Anything else between them does not
+            assert.deepEqual([...window.scriptFolds('! MCU\nWords.\n## Later')], []);
+            assert.deepEqual([...window.scriptFolds('! MCU\n\n### Next section')], []);
         });
     });
 });

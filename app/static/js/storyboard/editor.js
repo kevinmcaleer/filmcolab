@@ -388,14 +388,17 @@ function scriptBeatClass(number) {
     return `beat-c${number ? ((number - 1) % 8) + 1 : 0}`;
 }
 
-// A shot's ## name just under its type, drawn on the type's row away from
-// the caret: shot line -> name line
+// A shot's ## name under its type (blank lines between or not), drawn on
+// the type's row away from the caret: shot line -> name line
 function scriptFolds(text) {
     const lines = text.split('\n');
     const titles = new Map();
     lines.forEach((raw, index) => {
         const trimmed = raw.trim();
-        if (trimmed.startsWith('!') && trimmed.length > 1 && /^\s*##(?!#)/.test(lines[index + 1] || '')) titles.set(index, index + 1);
+        if (!trimmed.startsWith('!') || trimmed.length < 2) return;
+        let next = index + 1;
+        while (next < lines.length && !lines[next].trim()) next += 1;
+        if (/^\s*##(?!#)/.test(lines[next] || '')) titles.set(index, next);
     });
     return titles;
 }
