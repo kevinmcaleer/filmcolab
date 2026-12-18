@@ -39,18 +39,25 @@ public struct Shot: Decodable, Identifiable, Hashable, Sendable {
     public let markdownContent: String?
     public let shotStatus: String?
     public let cardType: String?
+    /// The kind the `!` line names, as people read it ("Talking head").
+    /// Nil when it names none, or from a server that does not send it yet.
+    public let shotKindLabel: String?
+    /// Who speaks in the shot, from its `@NAME` cues. Nil from an older server.
+    public let speakers: [String]?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, position, duration, dialogue
+        case id, title, position, duration, dialogue, speakers
         case cameraDirection = "camera_direction"
         case markdownContent = "markdown_content"
         case shotStatus = "shot_status"
         case cardType = "card_type"
+        case shotKindLabel = "shot_kind_label"
     }
 
     public init(id: Int, title: String, position: Int = 0, duration: Int? = nil,
                 cameraDirection: String? = nil, dialogue: String? = nil,
-                markdownContent: String? = nil, shotStatus: String? = nil, cardType: String? = nil) {
+                markdownContent: String? = nil, shotStatus: String? = nil, cardType: String? = nil,
+                shotKindLabel: String? = nil, speakers: [String]? = nil) {
         self.id = id
         self.title = title
         self.position = position
@@ -60,6 +67,8 @@ public struct Shot: Decodable, Identifiable, Hashable, Sendable {
         self.markdownContent = markdownContent
         self.shotStatus = shotStatus
         self.cardType = cardType
+        self.shotKindLabel = shotKindLabel
+        self.speakers = speakers
     }
 
     /// Note cards sit among the shots but take no time, as on the companion page.
@@ -67,6 +76,36 @@ public struct Shot: Decodable, Identifiable, Hashable, Sendable {
 
     /// How long the shot runs, in seconds.
     public var seconds: Int { takesTime ? (duration ?? defaultShotSeconds) : 0 }
+
+    /// The shot's type for the shot list: "Talking head", "Screen recording",
+    /// "Close-up"…, "Note" for a note card, else plain "Shot".
+    public var typeLabel: String {
+        if cardType == "note" { return "Note" }
+        if let label = shotKindLabel?.trimmingCharacters(in: .whitespaces), !label.isEmpty { return label }
+        return "Shot"
+    }
+
+    /// A title someone typed, else the first words of what the shot says or
+    /// shows, so an untitled shot doesn't read "TALKING HEAD" twice (as the
+    /// Shoot page does it).
+    public var listTitle: String {
+        let typed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let direction = (cameraDirection ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !typed.isEmpty && typed.uppercased() != direction.uppercased() { return typed }
+        let skip = ["@", "!", "#", ">", "//", "("]
+        let line = (markdownContent ?? "").components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { line in !line.isEmpty && !skip.contains { line.hasPrefix($0) } }
+        guard let line else { return typed.isEmpty ? "Untitled shot" : typed }
+        let words = line.split(whereSeparator: \.isWhitespace)
+        return words.count > 8 ? words.prefix(8).joined(separator: " ") + "\u{2026}" : line
+    }
+
+    /// Who speaks in the shot, joined for the shot list: "Kev, Mara", or nil.
+    public var cast: String? {
+        let names = (speakers ?? []).filter { !$0.isEmpty }
+        return names.isEmpty ? nil : names.joined(separator: ", ")
+    }
 
     /// The words to show under the shot: its dialogue, else its markdown.
     public var script: String? {
@@ -110,6 +149,18 @@ public struct StoryboardOutline: Decodable, Hashable, Sendable {
 
     /// The shots that take time, in order.
     public var timedShots: [Shot] { scenes.flatMap(\.shots).filter(\.takesTime) }
+
+    /// Each shot's number as the Shoot page shows it, scene.shot: "3.2"
+    /// is the second shot of the third scene.
+    public var shotCodes: [Int: String] {
+        var codes: [Int: String] = [:]
+        for (sceneIndex, scene) in scenes.enumerated() {
+            for (shotIndex, shot) in scene.shots.enumerated() {
+                codes[shot.id] = "\(sceneIndex + 1).\(shotIndex + 1)"
+            }
+        }
+        return codes
+    }
 
     /// Where each shot starts, in seconds from the start of the storyboard.
     /// The playhead mapping (issue #151) reads this.

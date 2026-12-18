@@ -6,7 +6,8 @@ from typing import Literal, Optional, List
 from pydantic import field_validator, BaseModel, Field, computed_field, model_serializer
 
 from app.services.placeholder_layers import PlaceholderConfig
-from app.services.shot_kinds import shot_kind
+from app.services.shot_kinds import shot_kind, shot_kind_label
+from app.services.script_characters import speakers as shot_speakers
 # Where a shot is: planned, filmed, pickup, edited or cut (issues #199, #385)
 from app.services.shot_status import ShotStatus
 from app.services.card_pictures import picture_url as signed_picture_url
@@ -120,6 +121,18 @@ class CardResponse(CardBase):
     def shot_kind(self) -> Optional[str]:
         """What the `!` line asks for, such as talking_head or wide (issue #325)."""
         return shot_kind(self.camera_direction)
+
+    @computed_field
+    @property
+    def shot_kind_label(self) -> Optional[str]:
+        """The kind as people read it, such as "Talking head" (Final Cut panel's shot list)."""
+        return shot_kind_label(self.camera_direction)
+
+    @computed_field
+    @property
+    def speakers(self) -> List[str]:
+        """Who speaks in the shot, from its `@NAME` cues (Final Cut panel's shot list)."""
+        return shot_speakers(self.markdown_content)
 
     @computed_field
     @property

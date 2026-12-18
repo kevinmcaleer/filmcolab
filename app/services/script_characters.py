@@ -62,6 +62,23 @@ class FoundCharacter:
         return math.ceil(self.words * 60 / words_per_minute) if self.words else 0
 
 
+def speakers(markdown: Optional[str]) -> List[str]:
+    """
+    Who speaks in a shot: the names of its `@NAME` cues, once each, in the
+    order they first speak ("@KEV (V.O.)" -> "Kev"). The Final Cut panel's
+    shot list shows them as the shot's cast.
+    """
+    names: List[str] = []
+    seen: Set[str] = set()
+    for raw in (markdown or "").replace("\r\n", "\n").split("\n"):
+        cue = CUE.match(raw.strip())
+        key = character_key(cue.group(1)) if cue else ""
+        if key and key not in seen:
+            seen.add(key)
+            names.append(display_name(key))
+    return names
+
+
 def _is_action(line: str) -> bool:
     return not (line.startswith(("@", "!", "#", "//", ">>", "(")) or line == "---")
 

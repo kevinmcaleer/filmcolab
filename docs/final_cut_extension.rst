@@ -8,8 +8,17 @@ In Final Cut, Window > Extensions > FilmColab opens a panel that:
 - logs in with a server address and a personal API token (``fc_…``) from the
   profile page, and keeps the token in the macOS keychain
 - lists your projects, with a filter
-- shows the chosen project's scenes and shots: frame thumbnail, timeline
-  position, length, camera direction and script
+- shows the chosen project's scenes and shots in the **Shots** tab, as a
+  plain shot list by default: each shot's code (``3.2`` is scene 3, shot 2,
+  as on the Shoot page), its type (the kind its ``!`` line names, such as
+  Talking head or Screen recording; a note card reads Note, anything else
+  Shot), its title (an untitled shot shows its first words), its cast (who
+  speaks in it, from its ``@NAME`` cues) and its length (the ``// Duration:``
+  written in the script, else estimated from the words). A wide panel shows
+  these as columns; a narrow one puts type and cast under the title. The
+  switch above the list goes back to frames: thumbnail, timeline position,
+  length, camera direction and script. The hierarchy response gives each
+  shot ``shot_kind_label`` and ``speakers`` for this.
 - refreshes on demand (Command-R) and each time Final Cut shows the panel,
   reopening the last project
 
