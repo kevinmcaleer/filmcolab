@@ -1595,7 +1595,8 @@ let storyAdding = null;
 let storyBusy = false;
 
 // A beat's shots, a row each. A section with one shot is shown by its name and
-// moves as a whole; a shot of a longer section shows the section and its own name.
+// moves as a whole. A longer section's name heads its run of shots once, and each
+// shot under it shows only its own name (or its type, when that is all it has).
 // `beat` is the beat's name ('' before the first). With `write` the list is
 // there even when empty, so a row can be dropped on a beat that has none.
 function outlineStoryRowsHTML(row, { write = false } = {}) {
@@ -1603,14 +1604,20 @@ function outlineStoryRowsHTML(row, { write = false } = {}) {
     const out = [];
     const field = '<li class="os-adding"><input type="text" class="outline-field" aria-label="Shot name" placeholder="Shot name" maxlength="255"></li>';
     const adding = storyAdding && beatKey(storyAdding.beat || '') === beatKey(beat) ? storyAdding : null;
+    let heading = null; // the section whose name heads the rows above
     row.shots.forEach((shot) => {
         const place = `data-group="${shot.group}" data-shot="${shot.shot}"`;
+        if (shot.sectionShots > 1 && heading !== shot.sectionId) {
+            out.push(`<li class="os-group"><button type="button" class="os-group-name" data-scene-id="${shot.sectionId}">`
+                + `<span class="os-section">${storyEscape(shot.section)}</span></button></li>`);
+        }
+        heading = shot.sectionShots > 1 ? shot.sectionId : null;
         if (shot.sectionShots === 1) {
             out.push(`<li ${place} data-kind="section"><button type="button" class="os-shot" data-scene-id="${shot.sectionId}" data-cards="${shot.id}">`
                 + `<span class="os-section">${storyEscape(shot.section)}</span><span class="os-when">${storyShort(shot.seconds)}</span></button></li>`);
         } else {
-            out.push(`<li ${place} data-kind="shot"><button type="button" class="os-shot" data-card-id="${shot.id}" data-cards="${shot.id}">`
-                + `<span class="os-section">${storyEscape(shot.section)}</span>${shot.title ? ` <span class="os-title">${storyEscape(shot.title)}</span>` : ''}<span class="os-when">${storyShort(shot.seconds)}</span></button></li>`);
+            out.push(`<li ${place} data-kind="shot"><button type="button" class="os-shot os-in-group" data-card-id="${shot.id}" data-cards="${shot.id}">`
+                + `<span class="os-title">${storyEscape(shot.title || 'Shot')}</span><span class="os-when">${storyShort(shot.seconds)}</span></button></li>`);
         }
         if (adding && adding.group === shot.group && adding.shot === shot.shot + 1) out.push(field);
     });
@@ -1673,7 +1680,10 @@ function markOutlineStoryCurrent() {
 function onOutlineStoryClick(event) {
     const row = event.target.closest('.os-shot');
     const action = event.target.closest('[data-os]');
-    if (row) {
+    const group = event.target.closest('.os-group-name');
+    if (group) {
+        if (typeof showFilmstripScene === 'function') showFilmstripScene(Number(group.dataset.sceneId));
+    } else if (row) {
         if (row.dataset.cardId && typeof showFilmstripShot === 'function') showFilmstripShot(Number(row.dataset.cardId));
         else if (typeof showFilmstripScene === 'function') showFilmstripScene(Number(row.dataset.sceneId));
         // Showing it in the script takes the keyboard there; the row keeps it, so Enter adds under it
@@ -1790,7 +1800,7 @@ function initStorySortables(view) {
         storySortables.push(new Sortable(list, {
             group: 'os-shots',
             animation: 150,
-            draggable: 'li',
+            draggable: 'li:not(.os-group)', // a section's name heading its shots stays put
             ghostClass: 'sortable-ghost',
             emptyInsertThreshold: 12,
             onEnd: onStoryRowDropped,

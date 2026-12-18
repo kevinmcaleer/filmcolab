@@ -947,6 +947,26 @@
     color: var(--fc-color-ink);
 }
 
+/* A longer section's name, once, above its shots */
+.os-group-name {
+    display: flex;
+    width: 100%;
+    padding: var(--fc-space-1) var(--fc-space-3);
+    border: 0;
+    border-radius: var(--fc-radius-md);
+    background: transparent;
+    font: inherit;
+    text-align: left;
+}
+
+.os-group-name:hover {
+    background: var(--fc-color-hover);
+}
+
+.os-shot.os-in-group {
+    padding-left: calc(var(--fc-space-3) * 3);
+}
+
 .os-title {
     min-width: 0;
     overflow: hidden;

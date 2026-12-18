@@ -363,7 +363,8 @@ test('the Story tab draws the bar, the beats, what is missing and the pace', () 
     assert.match(html, /class="os-part os-c2" data-grow="34"/);
     assert.match(html, /<span class="os-name">Hook<\/span><span class="os-when">0:00 · 12s<\/span>/);
     // Half of Cold open is a shot row; the whole of What you need is a section row
-    assert.match(html, /data-card-id="2" data-cards="2"><span class="os-section">Cold open<\/span>/);
+    // Cold open spans two beats, so its name heads its shot in each beat
+    assert.match(html, /data-scene-id="1"><span class="os-section">Cold open<\/span><\/button><\/li><li [^>]*data-kind="shot"><button type="button" class="os-shot os-in-group" data-card-id="2" data-cards="2"><span class="os-title">Shot<\/span>/);
     assert.match(html, /data-scene-id="2" data-cards="3"><span class="os-section">What you need<\/span><span class="os-when">8s/);
     assert.equal((html.match(/os-missing/g) || []).length, 2);
     // Only the first missing beat offers to add itself
@@ -432,4 +433,13 @@ test('the gallery marks the opened card and puts its detail beside the grid', ()
     assert.match(html, /class="story-gallery-main story-gallery-reading"/);
     assert.match(html, /id="story-detail"[^>]*>.*Myth or fact/s);
     setGalleryOpen(null);
+});
+
+test('a longer section names itself once above its shots, which show only their own names', () => {
+    const text = ['### Setup', '// Beat: Hook', '! SHOT', 'One.', '', '! B-ROLL', 'Two.', '', '! SHOT', 'Three.'].join('\n');
+    const shots = shotsOf(text).map((shot, index) => ({ ...shot, group: 0, shot: index, title: ['Shot', 'B-roll', 'Wiring'][index] }));
+    const html = outlineStoryHTML(text, problem, shots, { sections: scriptSections(text) });
+    assert.equal((html.match(/>Setup</g) || []).length, 1);
+    assert.equal((html.match(/class="os-group"/g) || []).length, 1);
+    assert.deepEqual([...html.matchAll(/class="os-title">([^<]*)</g)].map(match => match[1]), ['Shot', 'B-roll', 'Wiring']);
 });
