@@ -327,3 +327,97 @@ async def answer_comment(db: Session, storyboard: Storyboard, thread: Comment, u
     db.refresh(reply)
     logger.info("Coach answered comment %s on storyboard %s for user %s", thread.id, storyboard.id, user.id)
     return reply
+
+
+CHAT_TASK = "coach_chat"
+CHAT_SCHEMA = {
+    "type": "object",
+    "properties": {"answer": {"type": "string"}, "script": {"type": "string"}},
+    "required": ["answer", "script"],
+    "additionalProperties": False,
+}
+MAX_CHAT_TURNS = 20
+MAX_CHAT_CHARACTERS = 4000
+CHAT_SPEAKERS = {"you": "The creator", "coach": "You"}
+
+CHAT_SYSTEM = """You are Stanley, a video coach inside FilmColab, a tool creators use to write, shoot and publish videos. \
+The creator is talking to you in a chat beside their script. They may ask for advice, ideas, or for new lines to add.
+
+The script is in a markdown format: lines starting with // are the creator's own notes and are never spoken; \
+### starts a section; a line starting with ! starts a shot and names its type, such as ! TALKING HEAD or ! CLOSE UP; \
+other lines are what is said or done.
+
+How to answer:
+- "answer" is your reply in the chat: plain sentences, short enough to read beside the script. Answer the creator's \
+latest message. Earlier messages are context: do not repeat them.
+- "script" is text the creator could drop into their script as it stands, in their voice and in the script's format, \
+when they ask for lines, a new section, an opening, an ending or a rewrite. It is added where their cursor is, so \
+write only the new lines, never the whole script. Otherwise it is an empty string. When there is script text, \
+"answer" says in a sentence what it is and where it fits.
+- When the creator has selected words, they are usually asking about those words.
+- Honour the creative direction and the channel's rules. Never suggest changing a locked field.
+- Do not invent facts about the build, the product or the channel. If you need a fact only the creator knows, \
+ask for it, or leave a // note in the script text saying what to fill in.
+- No exclamation marks and no emoji.
+{tone}"""
+
+
+@dataclass
+class ChatAnswer:
+    answer: str
+    script: str
+    model_label: str
+    cost_microdollars: int
+
+
+def chat_system_prompt(tone: str) -> str:
+    return CHAT_SYSTEM.format(tone=TONE_LINES.get(tone, TONE_LINES["direct"]))
+
+
+def chat_turns(messages: List[dict]) -> List[dict]:
+    """The chat so far, newest kept: each turn's speaker and its words, trimmed to size."""
+    turns = []
+    for message in messages[-MAX_CHAT_TURNS:]:
+        text = str(message.get("text") or "").strip()[:MAX_CHAT_CHARACTERS]
+        if text and message.get("role") in CHAT_SPEAKERS:
+            turns.append({"role": message["role"], "text": text})
+    return turns
+
+
+def chat_prompt(storyboard: Storyboard, context: dict, turns: List[dict], section: str = "",
+                selection: str = "") -> str:
+    """The review's picture of the project, where the creator is in the script, then the chat."""
+    parts = [review_prompt(storyboard, context)]
+    section = (section or "").strip()[:200]
+    selection = (selection or "").strip()[:MAX_CHAT_CHARACTERS]
+    parts.append(f"The creator's cursor is in the section: {section}" if section
+                 else "The creator's cursor is before the first section.")
+    if selection:
+        parts.append(f"The creator has selected these words:\n<selected>\n{selection}\n</selected>")
+    said = "\n".join(f"{CHAT_SPEAKERS[turn['role']]}: {turn['text']}" for turn in turns)
+    parts.append("The chat, oldest first:\n<chat>\n" + said + "\n</chat>")
+    return "\n\n".join(parts)
+
+
+async def chat(db: Session, storyboard: Storyboard, user: User, messages: List[dict], section: str = "",
+               selection: str = "") -> ChatAnswer:
+    """
+    Answer the creator's latest chat message with the calling person's key.
+    Nothing is stored but the usage: the chat lives in the browser. Raises
+    ValueError when the latest message is not the creator's, and what the
+    gateway raises.
+    """
+    turns = chat_turns(messages)
+    if not turns or turns[-1]["role"] != "you":
+        raise ValueError("The last message must be the creator's.")
+    tone = ai_gateway.settings_of(db, user.id).tone
+    prompt = chat_prompt(storyboard, agent_context(db, storyboard), turns, section, selection)
+    result = await ai_gateway.complete(db, user, CHAT_TASK, chat_system_prompt(tone), prompt, CHAT_SCHEMA,
+                                       tier="deep", storyboard_id=storyboard.id)
+    db.commit()   # the usage is kept whatever came back
+    answer = str(result.data.get("answer") or "").strip()[:MAX_CHAT_CHARACTERS]
+    script = str(result.data.get("script") or "").strip("\n")[:MAX_CHAT_CHARACTERS]
+    if not answer and not script:
+        raise ai_gateway.ProviderError(result.provider, "failed")
+    logger.info("Coach chatted on storyboard %s for user %s", storyboard.id, user.id)
+    return ChatAnswer(answer, script, result.model_label, result.cost_microdollars)

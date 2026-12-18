@@ -4,8 +4,10 @@ calling person's own key. Nothing runs without this call, and it always
 spends the caller's key, never the project owner's.
 """
 import logging
+from typing import List, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_session_user
@@ -24,6 +26,19 @@ TOO_MANY = "Too many requests. Wait a minute and try again."
 UNREADABLE = "Your saved key can't be read any more. Add it again on your profile."
 EMPTY_SCRIPT = "Write some of the script first, then ask for a review."
 MIN_SCRIPT_CHARACTERS = 40
+EMPTY_MESSAGE = "Write a message to Stanley first."
+
+
+class ChatMessage(BaseModel):
+    role: Literal["you", "coach"]
+    text: str = Field(max_length=20000)
+
+
+class ChatRequest(BaseModel):
+    """The chat so far, as the browser keeps it, with where the cursor is in the script."""
+    messages: List[ChatMessage] = Field(max_length=200)
+    section: str = Field("", max_length=1000)
+    selection: str = Field("", max_length=20000)
 
 
 def ai_http_error(error: Exception) -> HTTPException:
@@ -43,7 +58,9 @@ def ai_http_error(error: Exception) -> HTTPException:
 
 def _plan(db: Session, storyboard, user: User) -> dict:
     try:
-        return {"connected": True, **coach.estimate(db, storyboard, user)}
+        plan = coach.estimate(db, storyboard, user)
+        models = [{"id": item["id"], "label": item["label"]} for item in ai_gateway.catalog.models_of(plan["provider"])]
+        return {"connected": True, **plan, "models": models}
     except ai_gateway.AiNotConnected:
         return {"connected": False}
 
@@ -78,3 +95,21 @@ async def review(storyboard_id: int, current_user: User = Depends(get_session_us
         raise ai_http_error(error) from error
     return {**checks_response(db, storyboard, True), "last_review": coach.last_review(db, storyboard),
             "cost_microdollars": done.cost_microdollars, "model_label": done.model_label}
+
+
+@router.post("/storyboards/{storyboard_id}/coach/chat")
+async def chat(storyboard_id: int, body: ChatRequest, current_user: User = Depends(get_session_user),
+               db: Session = Depends(get_db)):
+    """Answer the latest chat message on the caller's key, with lines to add to the script when asked for."""
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    messages = [message.model_dump() for message in body.messages]
+    turns = coach.chat_turns(messages)
+    if not turns or turns[-1]["role"] != "you":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=EMPTY_MESSAGE)
+    try:
+        done = await coach.chat(db, storyboard, current_user, messages, body.section, body.selection)
+    except (ai_gateway.AiNotConnected, ai_gateway.OverMonthlyLimit, ai_gateway.TooManyCalls,
+            ai_gateway.ProviderError, ai_keys.KeyUnreadable) as error:
+        raise ai_http_error(error) from error
+    return {"answer": done.answer, "script": done.script, "model_label": done.model_label,
+            "cost_microdollars": done.cost_microdollars}

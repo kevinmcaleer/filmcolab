@@ -178,6 +178,7 @@ class TestApi:
     def test_review(self, client, auth_headers, project, connected, model):
         before = client.get(self.url(project), headers=auth_headers).json()
         assert before["connected"] is True and before["model_label"] == "Claude Sonnet 5.5"
+        assert {"id": "claude-opus-5-5", "label": "Claude Opus 5.5"} in before["models"]
         assert before["estimate_microdollars"] > 0
         answer = client.post(self.url(project, "/review"), headers=auth_headers)
         assert answer.status_code == 200 and SECRET not in answer.text
@@ -354,3 +355,76 @@ class TestCommentAnswers:
         model.error, model.answer = None, {"answer": " ", "suggestion": "x"}
         assert client.post(ask, headers=auth_headers).status_code == 502
         assert client.get(self.url(project, thread["id"]), headers=auth_headers).json()["replies"] == []
+
+
+class TestChat:
+    """Talking to the coach in its panel: the chat lives in the browser, the answer can carry lines to add."""
+    CHAT_ANSWER = {"answer": "Here is a cold open.", "script": "### Cold open\n! CLOSE UP\nThe rover draws the room.\n"}
+
+    def url(self, project):
+        return f"/api/storyboards/{project.id}/coach/chat"
+
+    def test_the_turns_sent_are_trimmed_and_kept_in_order(self):
+        many = [{"role": "you", "text": f"Message {n}"} for n in range(30)]
+        turns = coach.chat_turns(many + [{"role": "robot", "text": "x"}, {"role": "you", "text": "  "}])
+        assert len(turns) == 18 and turns[-1]["text"] == "Message 29"
+        assert coach.chat_turns([{"role": "you", "text": "x" * 9000}])[0]["text"] == "x" * coach.MAX_CHAT_CHARACTERS
+
+    def test_the_prompt_carries_the_script_the_place_and_the_chat(self, db, project):
+        turns = [{"role": "you", "text": "Is this clear?"}, {"role": "coach", "text": "Mostly."},
+                 {"role": "you", "text": "Add a line about memory"}]
+        prompt = coach.chat_prompt(project, {}, turns, "The build", "520 kilobytes")
+        assert SCRIPT in prompt and "cursor is in the section: The build" in prompt
+        assert "<selected>\n520 kilobytes\n</selected>" in prompt
+        assert prompt.endswith("The creator: Is this clear?\nYou: Mostly.\nThe creator: Add a line about memory\n</chat>")
+        assert "before the first section" in coach.chat_prompt(project, {}, turns)
+        assert "<selected>" not in coach.chat_prompt(project, {}, turns)
+
+    def test_a_message_is_answered_on_the_callers_key(self, client, db, auth_headers, test_user, project, connected,
+                                                      model):
+        model.answer = self.CHAT_ANSWER
+        body = {"messages": [{"role": "you", "text": "Write me a cold open"}], "section": "Hook", "selection": ""}
+        answer = client.post(self.url(project), json=body, headers=auth_headers)
+        assert answer.status_code == 200
+        assert answer.json() == {"answer": "Here is a cold open.", "script": self.CHAT_ANSWER["script"].strip("\n"),
+                                 "model_label": "Claude Sonnet 5.5", "cost_microdollars": answer.json()["cost_microdollars"]}
+        call = model.calls[0]
+        assert call.key == SECRET and call.schema == coach.CHAT_SCHEMA and "You are Stanley" in call.system
+        assert "The creator: Write me a cold open" in call.prompt
+        usage = db.query(AiUsage).one()
+        assert usage.task == "coach_chat" and usage.storyboard_id == project.id and usage.user_id == test_user.id
+
+    def test_nothing_is_sent_without_a_message_of_the_creators(self, client, auth_headers, project, connected, model):
+        for messages in ([], [{"role": "you", "text": "  "}], [{"role": "you", "text": "Hi"}, {"role": "coach", "text": "Hello"}]):
+            answer = client.post(self.url(project), json={"messages": messages}, headers=auth_headers)
+            assert answer.status_code == 400 and "Write a message" in answer.json()["detail"]
+        assert client.post(self.url(project), json={"messages": [{"role": "robot", "text": "Hi"}]},
+                           headers=auth_headers).status_code == 422
+        assert model.calls == []
+
+    def test_what_goes_wrong_is_said_plainly(self, client, db, auth_headers, test_user, project, model,
+                                             ai_master_key):
+        body = {"messages": [{"role": "you", "text": "Hi"}]}
+        none = client.post(self.url(project), json=body, headers=auth_headers)
+        assert none.status_code == 409 and "Connect an AI" in none.json()["detail"]
+        ai_keys.store_key(db, test_user, "anthropic", SECRET)
+        model.error = ProviderError("anthropic", "busy")
+        assert client.post(self.url(project), json=body, headers=auth_headers).status_code == 502
+        model.error, model.answer = None, {"answer": " ", "script": ""}
+        assert client.post(self.url(project), json=body, headers=auth_headers).status_code == 502
+        # The empty answer was still paid for, so it is still counted
+        assert db.query(AiUsage).count() == 1
+
+    def test_only_editors_with_a_session(self, client, db, auth_headers, premium_auth_headers, premium_user,
+                                         pro_auth_headers, project, connected, model):
+        model.answer = self.CHAT_ANSWER
+        body = {"messages": [{"role": "you", "text": "Hi"}]}
+        db.add(StoryboardCollaborator(storyboard_id=project.id, user_id=premium_user.id,
+                                      role=CollaborationRole.VIEWER))
+        db.commit()
+        assert client.post(self.url(project), json=body, headers=premium_auth_headers).status_code == 403
+        assert client.post(self.url(project), json=body, headers=pro_auth_headers).status_code in (403, 404)
+        token = client.post("/api/auth/tokens", json={"name": "Agent"}, headers=auth_headers).json()["token"]
+        assert client.post(self.url(project), json=body,
+                           headers={"Authorization": f"Bearer {token}"}).status_code in (401, 403)
+        assert model.calls == []

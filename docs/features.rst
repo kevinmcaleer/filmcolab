@@ -1023,6 +1023,31 @@ an AI account of your own; FilmColab never pays for or shares a key.
   Everyone spends their own key: an editor on your project cannot spend
   yours.
 
+Talking to Stanley
+~~~~~~~~~~~~~~~~~~
+
+The box at the foot of the AI coach panel is a chat with Stanley (part of
+issue #629). Ask anything about the script ("Is the intro too long?") or ask
+for lines ("Write me a cold open").
+
+- Stanley sees the same things as a review (the script, the creative
+  direction and your channel profile), plus the section the caret is in and
+  any words you have selected. Selected words show above your message.
+- Enter sends; Shift+Enter starts a new line.
+- When you ask for lines, the answer carries them in the script's own format
+  with **Add to the script** and **Copy**. **Add to the script** puts them
+  after the line the caret is on, set off by blank lines, as typed, so undo
+  takes them out.
+- While a chat is open, **Back to the review** shows the review and **Back to
+  your chat** returns.
+- The **⋯** button above Send picks the model Stanley uses (the same choice
+  as on your profile, so reviews use it too), clears the chat to start again,
+  and opens the AI coach settings.
+- The chat is kept in this browser tab only, not on the server; each message
+  sends the chat so far. Every message is one call on your own AI account and
+  counts towards your monthly limit.
+- Only people who can edit a project, with an AI connected, see the box.
+
 The script's right-click menu
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
