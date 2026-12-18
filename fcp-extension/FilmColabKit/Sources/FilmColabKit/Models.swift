@@ -152,15 +152,7 @@ public struct StoryboardOutline: Decodable, Hashable, Sendable {
 
     /// Each shot's number as the Shoot page shows it, scene.shot: "3.2"
     /// is the second shot of the third scene.
-    public var shotCodes: [Int: String] {
-        var codes: [Int: String] = [:]
-        for (sceneIndex, scene) in scenes.enumerated() {
-            for (shotIndex, shot) in scene.shots.enumerated() {
-                codes[shot.id] = "\(sceneIndex + 1).\(shotIndex + 1)"
-            }
-        }
-        return codes
-    }
+    public var shotCodes: [Int: String] { FilmColabKit.shotCodes(of: self) }
 
     /// Where each shot starts, in seconds from the start of the storyboard.
     /// The playhead mapping (issue #151) reads this.
