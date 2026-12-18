@@ -4025,14 +4025,17 @@ function editorLineForCue(cue, markdown) {
 }
 
 // Highlight the playhead's shot (or scene marker, for a scene heading) in the
-// storyboard and in the filmstrip. With autoScroll, bring it into view when
-// the playhead reaches a new card: along the filmstrip while the sheet is
-// folded, in the storyboard otherwise.
+// storyboard and in the filmstrip. A scene heading also fills its whole
+// section with the playhead colour, so the section stands out, not just its
+// name. With autoScroll, bring it to the middle when the playhead reaches a
+// new card: along the filmstrip while the sheet is folded, in the storyboard
+// otherwise.
 function updateStoryboardShotHighlight(autoScroll = false) {
     document.querySelectorAll('.playhead-current').forEach(el => {
         el.classList.remove('playhead-current');
         el.removeAttribute('aria-current');
     });
+    document.querySelectorAll('.playhead-section').forEach(el => el.classList.remove('playhead-section'));
     const cue = ensurePlayheadCue();
     if (!cue) return;
     const frame = document.querySelector(`.filmstrip-shot[data-card-id="${cue.card_id}"]`)
@@ -4044,12 +4047,45 @@ function updateStoryboardShotHighlight(autoScroll = false) {
     const el = document.querySelector(`.shot-card[data-card-id="${cue.card_id}"]`)
         || document.querySelector(`.scene-marker[data-scene-id="${cue.card_id}"]`);
     if (el) el.classList.add('playhead-current');
+    // A section heading: the whole section is what is chosen
+    const frameSection = frame?.classList.contains('filmstrip-name') ? frame.closest('.filmstrip-group') : null;
+    const cardSection = el?.classList.contains('scene-marker') ? el.closest('.scene-group') : null;
+    frameSection?.classList.add('playhead-section');
+    cardSection?.classList.add('playhead-section');
     const folded = document.getElementById('workspace')?.dataset.sheet === 'min';
-    const target = folded ? frame : el;
-    if (autoScroll && target && highlightedShotCardId !== cue.card_id && target.scrollIntoView) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-    }
+    const target = folded ? (frameSection || frame) : (cardSection || el);
+    if (autoScroll && target && highlightedShotCardId !== cue.card_id) scrollToMiddle(target);
     highlightedShotCardId = cue.card_id;
+}
+
+// Where a sideways line should scroll to put an item in its middle. An item
+// wider than the line (a long section) starts near its left edge instead, so
+// its name and first shots show rather than its middle.
+const MIDDLE_SCROLL_EDGE = 24;
+
+function middleScrollLeft(scrollLeft, lineLeft, lineWidth, itemLeft, itemWidth) {
+    if (itemWidth > lineWidth - MIDDLE_SCROLL_EDGE * 2) {
+        return Math.max(0, scrollLeft + itemLeft - lineLeft - MIDDLE_SCROLL_EDGE);
+    }
+    return Math.max(0, scrollLeft + (itemLeft + itemWidth / 2) - (lineLeft + lineWidth / 2));
+}
+
+// The filmstrip and the shots under the script scroll sideways: the item goes
+// to the middle of the line. Wrapped (or in the Storyboard view) the shots
+// scroll up and down, and the item only comes into view.
+function scrollToMiddle(target) {
+    const line = target.closest('.filmstrip, .swimlanes-container');
+    const sideways = line && line.scrollWidth > line.clientWidth
+        && getComputedStyle(line).overflowX !== 'visible';
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const behavior = reduce ? 'auto' : 'smooth';
+    if (!sideways) {
+        target.scrollIntoView?.({ behavior, block: 'nearest', inline: 'nearest' });
+        return;
+    }
+    const box = line.getBoundingClientRect();
+    const item = target.getBoundingClientRect();
+    line.scrollTo({ left: middleScrollLeft(line.scrollLeft, box.left, box.width, item.left, item.width), behavior });
 }
 
 // Highlight the cued row in the editor. With autoScroll, bring it into view

@@ -2940,6 +2940,24 @@
     font-weight: 600;
 }
 
+/* A section heading chosen in the script, outline or time rail fills its whole
+   section with the playhead colour, in the filmstrip and in the shots. The
+   fill reaches past the section with a shadow, so nothing moves. */
+.filmstrip-group.playhead-section,
+.scene-group.playhead-section {
+    --playhead-fill: color-mix(in srgb, var(--fc-color-playhead) 16%, transparent);
+    background: var(--playhead-fill);
+    border-radius: var(--fc-radius-sm);
+}
+
+.filmstrip-group.playhead-section {
+    box-shadow: 0 0 0 4px var(--playhead-fill);
+}
+
+.scene-group.playhead-section {
+    box-shadow: 0 0 0 8px var(--playhead-fill);
+}
+
 /* Highlight animation for scrolling to cards */
 .scene-marker.highlight,
 .shot-card.highlight {
