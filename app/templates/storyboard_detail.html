@@ -53,6 +53,7 @@
             <li><button class="dropdown-item editor-only script-history-button" type="button" id="script-redo" disabled data-page-action="scriptHistory" data-page-arg="redo"><i class="bi bi-arrow-clockwise"></i> Redo in the script</button></li>
             <li><button class="dropdown-item" type="button" id="new-script-editor-item" aria-pressed="false" data-page-action="toggleNewScriptEditor" title="Try the script editor that hides markdown away from the cursor"><i class="bi bi-stars" aria-hidden="true"></i> New script editor <i class="bi bi-check2 new-editor-tick" aria-hidden="true" hidden></i></button></li>
             <li><button class="dropdown-item" type="button" id="script-look-item" aria-pressed="false" data-page-action="toggleScriptLook" title="Lay the script out like a screenplay page; the markdown stays as typed" hidden><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Screenplay layout <i class="bi bi-check2 new-editor-tick" aria-hidden="true" hidden></i></button></li>
+            <li><button class="dropdown-item editor-only" type="button" id="spelling-item" aria-pressed="true" data-page-action="toggleSpelling" title="Draw a wavy line under words the dictionary doesn't know"><i class="bi bi-spellcheck" aria-hidden="true"></i> Check spelling <i class="bi bi-check2 new-editor-tick" aria-hidden="true"></i></button></li>
             <li><hr class="dropdown-divider owner-only"></li>
             <li><a class="dropdown-item owner-only" href="#" id="edit-project-item" data-page-action="editStoryboard"><i class="bi bi-pencil"></i> Edit details</a></li>
             <li><a class="dropdown-item owner-only" href="#" id="archive-project-item" data-page-action="toggleArchiveStoryboard"><i class="bi bi-archive"></i> <span>Archive</span></a></li>
@@ -656,6 +657,8 @@
 <script src="{{ url_for('static', path='/js/script_next.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_tags.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/comment_pins.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/spelling_core.js') }}?v={{ app_version }}"></script>
+<script src="{{ url_for('static', path='/js/script_spelling.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_checks.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_drafts.js') }}?v={{ app_version }}"></script>
 <script src="{{ url_for('static', path='/js/script_history.js') }}?v={{ app_version }}"></script>

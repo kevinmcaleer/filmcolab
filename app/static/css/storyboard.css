@@ -4214,6 +4214,17 @@ body.is-resizing {
     overflow-wrap: anywhere;
 }
 
+/* A misspelt word in the script (script_spelling.js): a wavy line under it,
+   as in Markdown Studio, drawn in the highlight layer so the text keeps its place */
+.spell-mark {
+    text-decoration-line: underline;
+    text-decoration-style: wavy;
+    text-decoration-color: var(--fc-color-danger);
+    text-decoration-thickness: 1px;
+    text-decoration-skip-ink: none;
+    text-underline-offset: 0.2em;
+}
+
 /* Tagged words in the script (issue #361): a tint and an underline in the
    kind's colour, drawn in the highlight layer so the text keeps its place */
 .script-tag {

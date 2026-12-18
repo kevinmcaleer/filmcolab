@@ -237,8 +237,10 @@ function markedLineHtml(line, lineStart, marks) {
         const covering = here.filter(m => m.from <= lineStart + a && m.to >= lineStart + b);
         // A tagged word (issue 361) is tinted inside any comment mark over it
         const tag = covering.find(m => m.tag);
-        const tinted = tag ? `<span class="script-tag script-tag-${typeof tagClass === 'function' ? tagClass(tag.tag) : tag.tag}">${text}</span>` : text;
-        const mark = covering.filter(m => !m.tag).sort((x, y) => (x.to - x.from) - (y.to - y.from))[0];
+        const tagged = tag ? `<span class="script-tag script-tag-${typeof tagClass === 'function' ? tagClass(tag.tag) : tag.tag}">${text}</span>` : text;
+        // A misspelt word (script_spelling.js) gets its wavy line inside any other mark
+        const tinted = covering.some(m => m.spelling) ? `<span class="spell-mark">${tagged}</span>` : tagged;
+        const mark = covering.filter(m => !m.tag && !m.spelling).sort((x, y) => (x.to - x.from) - (y.to - y.from))[0];
         if (mark && mark.finding) {
             // A review note or fact check (issue #457), in its own colour
             html += `<mark class="finding-mark finding-${mark.level}${mark.active ? ' active' : ''}" data-finding-id="${mark.id}">${tinted}</mark>`;

@@ -18,6 +18,16 @@
     white-space: nowrap;
 }
 
+/* A spelling suggestion: bold, with no icon, as in Markdown Studio */
+.script-menu-strong {
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.script-menu-no-icon {
+    display: inline-block;
+    width: 1em;
+}
+
 .script-menu-item .bi,
 .script-menu-item .fc-icon-ai {
     color: var(--fc-color-muted);

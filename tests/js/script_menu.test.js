@@ -1,7 +1,7 @@
 // The script's right-click menu (script_menu.js): which items a place in the script offers.
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { scriptMenuGroups, scriptMenuNoteAt, scriptMenuIsCoachNote, scriptMenuQuote, scriptMenuLine } = require('../../app/static/js/script_menu.js');
+const { scriptMenuGroups, scriptMenuSpellingGroup, scriptMenuNoteAt, scriptMenuIsCoachNote, scriptMenuQuote, scriptMenuLine } = require('../../app/static/js/script_menu.js');
 
 const SCRIPT = '// Title: Arm\n\n### Intro\n// Beat: Hook\n! TALKING HEAD\nHey everyone, welcome back.\n\n### Parts\n! TOP DOWN\nThe servos use PWM.\n';
 const at = (words, select = 0) => {
@@ -86,5 +86,30 @@ describe('the helpers', () => {
         assert.equal(scriptMenuQuote('a'.repeat(40)), `“${'a'.repeat(23)}…”`);
         const line = scriptMenuLine(SCRIPT, SCRIPT.indexOf('TOP DOWN'));
         assert.deepEqual([line.text, line.index], ['! TOP DOWN', 8]);
+    });
+});
+
+describe('spelling in the script menu', () => {
+    const at = { text: 'Teh end', offset: 1, from: 1, to: 1 };
+    const spelling = { word: 'Teh', from: 0, to: 3 };
+
+    test('a misspelt word offers its spellings first, then Add and Ignore', () => {
+        const groups = scriptMenuGroups(at, { canEdit: true, spelling, suggestions: ['The', 'Tea'] });
+        assert.deepEqual(groups[0].map(item => item.label), ['The', 'Tea', 'Add “Teh” to your dictionary', 'Ignore “Teh”']);
+    });
+
+    test('while spellings are being worked out, a quiet line says so', () => {
+        const groups = scriptMenuGroups(at, { canEdit: true, spelling, suggestions: null });
+        assert.equal(groups[0][0].id, 'spell-wait');
+        assert.equal(groups[0][0].disabled, true);
+    });
+
+    test('no spellings found', () => {
+        assert.equal(scriptMenuSpellingGroup('Zzq', [])[0].id, 'spell-none');
+    });
+
+    test('someone who only reads the script sees no spelling', () => {
+        const groups = scriptMenuGroups(at, { canEdit: false, spelling, suggestions: ['The'] });
+        assert.ok(groups.flat().every(item => !item.id.startsWith('spell')));
     });
 });
