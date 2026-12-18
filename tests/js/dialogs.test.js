@@ -123,8 +123,8 @@ describe('naming and deleting on the project page', () => {
         doc = window.document;
         api.cards = [
             { id: 1, title: 'INT. LAB', card_type: 'scene', position: 1, parent_card_id: null },
-            { id: 2, title: 'WIDE', card_type: 'shot', position: 1, parent_card_id: 1, markdown_content: '@KEV\nHello.' },
-            { id: 3, title: 'CLOSE', card_type: 'shot', position: 2, parent_card_id: 1 },
+            { id: 2, title: 'WIDE', card_type: 'shot', position: 1, parent_card_id: 1, markdown_content: '@KEV\nHello.', camera_direction: 'SHOT', duration: 3 },
+            { id: 3, title: 'CLOSE', card_type: 'shot', position: 2, parent_card_id: 1, camera_direction: 'SHOT', duration: 3 },
             { id: 4, title: 'EXT. ROOF', card_type: 'scene', position: 2, parent_card_id: null },
         ];
         api.nextId = 5;
@@ -227,22 +227,45 @@ describe('naming and deleting on the project page', () => {
         assert.equal(api.cards.find(c => c.id === 1).title, 'INT. LAB - NIGHT');
     });
 
-    test('a shot is hidden at once and deleted only when the Undo time is up', async () => {
+    const puts = () => api.requests.filter(r => r.method === 'PUT');
+    const script = () => doc.getElementById('markdown-editor').value;
+
+    test('a shot leaves the script and the storyboard at once and is deleted when the Undo time is up', async () => {
         await window.deleteCardDirect(2);
         assert.deepEqual(shotIds(), [3]);
-        assert.deepEqual(deletes(), []);
+        assert.doesNotMatch(script(), /Hello/, 'its text is out of the script on screen too');
+        assert.deepEqual(puts(), [], 'nothing is saved while Undo is offered');
         assert.equal(doc.querySelector('.undo-toast span').textContent, 'Shot deleted');
         await window.finishPendingUndoToasts();
-        assert.deepEqual(deletes(), [2]);
+        assert.equal(puts().length, 1, 'the script is saved without it');
+        assert.deepEqual(api.cards.map(c => c.id), [1, 3, 4], 'which deletes the card');
         assert.deepEqual(shotIds(), [3]);
     });
 
-    test('Undo brings the shot back and nothing is deleted', async () => {
+    test('Undo puts the shot back where it was and nothing is saved', async () => {
+        const before = script();
         await window.deleteCardDirect(2);
         doc.querySelector('.undo-toast button').click();
         await settle();
-        assert.deepEqual(shotIds(), [2, 3]);
+        assert.equal(script(), before);
+        assert.deepEqual(shotIds(), [2, 3], 'the same card, with its picture');
         assert.deepEqual(deletes(), []);
+        assert.deepEqual(api.cards.map(c => c.id), [1, 2, 3, 4]);
+    });
+
+    test('typing while Undo is offered waits, then saves with the shot gone', async () => {
+        await window.deleteCardDirect(2);
+        const editor = doc.getElementById('markdown-editor');
+        editor.value += '\nMore words.\n';
+        editor.dispatchEvent(new window.Event('input', { bubbles: true }));
+        await new Promise((resolve) => setTimeout(resolve, 1100));
+        assert.deepEqual(puts(), [], 'the save waits for the toast');
+        await window.finishPendingUndoToasts();
+        await settle();
+        assert.match(api.script, /More words/);
+        assert.doesNotMatch(api.script, /Hello/);
+        assert.ok(!api.cards.some(c => c.id === 2), 'the shot is deleted');
+        assert.ok(api.cards.some(c => c.id === 3), 'and its neighbour kept');
     });
 
     test('a hidden shot stays hidden when the cards reload, and leaves the script once deleted', async () => {
@@ -250,7 +273,49 @@ describe('naming and deleting on the project page', () => {
         await window.loadCards(true);
         assert.deepEqual(shotIds(), [3]);
         await window.finishPendingUndoToasts();
-        assert.doesNotMatch(doc.getElementById('markdown-editor').value, /Hello/);
+        assert.doesNotMatch(script(), /Hello/);
+    });
+
+    test('Enter on a shot added between two starts the next one straight after it', async () => {
+        await window.addShotToScene(1, { after: 2 });
+        const input = doc.querySelector('.inline-rename');
+        input.value = 'test';
+        input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await settle();
+        const titles = () => [...doc.querySelectorAll('.scene-group')[0].querySelectorAll('.shot-card-title')].map(el => el.firstChild?.textContent?.trim() || el.querySelector('input')?.value);
+        assert.deepEqual(titles(), ['WIDE', 'test', 'Wide shot', 'CLOSE']);
+        assert.equal(doc.querySelector('.inline-rename').closest('.shot-card'), doc.querySelectorAll('.scene-group')[0].querySelectorAll('.shot-card')[2]);
+    });
+
+    test('clicking away from the shot Enter started, unnamed, takes it away', async () => {
+        await window.addShotToScene(1, { after: 2 });
+        const input = doc.querySelector('.inline-rename');
+        input.value = 'test';
+        input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await settle();
+        doc.querySelector('.inline-rename').dispatchEvent(new window.Event('blur'));
+        await settle();
+        assert.equal(doc.querySelector('.inline-rename'), null);
+        assert.deepEqual(api.cards.filter(c => c.parent_card_id === 1).map(c => c.title), ['WIDE', 'test', 'CLOSE']);
+    });
+
+    test('Enter again on the shot Enter started, unnamed, stops there', async () => {
+        await window.addShotToScene(4);
+        const input = doc.querySelector('.inline-rename');
+        input.value = 'DRONE';
+        input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await settle();
+        doc.querySelector('.inline-rename').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await settle();
+        assert.equal(doc.querySelector('.inline-rename'), null);
+        assert.deepEqual(api.cards.filter(c => c.parent_card_id === 4).map(c => c.title), ['DRONE']);
+    });
+
+    test('a shot just named keeps its name when you click away', async () => {
+        await window.addShotToScene(4);
+        doc.querySelector('.inline-rename').dispatchEvent(new window.Event('blur'));
+        await settle();
+        assert.deepEqual(api.cards.filter(c => c.parent_card_id === 4).map(c => c.title), ['WIDE SHOT'], 'the shot you asked for stays');
     });
 
     test('a scene with shots asks first, naming the scene and how many shots go', async () => {

@@ -782,6 +782,9 @@ const SCRIPT_SAVE_DELAY = 1000;
 let scriptSaveTimer = null;
 // A save held back while the "/" menu was open, sent once it closes
 let scriptSaveWaitsForMenu = false;
+// A save held back while a deleted card can still be undone (its text is out
+// of the script on screen only), sent once the Undo toast goes
+let scriptSaveWaitsForUndo = false;
 function scheduleScriptSave() {
     const editor = document.getElementById('markdown-editor');
     scriptSaveWaitsForMenu = false;
@@ -799,6 +802,11 @@ function scheduleScriptSave() {
             scriptSaveWaitsForMenu = true;
             return;
         }
+        if (scriptDeletesWaiting) {
+            scriptSaveTimer = null;
+            scriptSaveWaitsForUndo = true;
+            return;
+        }
         scriptSaveTimer = null;
         await saveScriptNow(editor);
         // Keep editing flag true for a while to prevent regeneration from server updates
@@ -812,6 +820,12 @@ function scheduleScriptSave() {
 }
 
 async function saveScriptNow(editor = document.getElementById('markdown-editor')) {
+    // A deleted card's text is out of the script on screen until its Undo
+    // toast goes: saving now would delete it for good (sendHeldScriptSave)
+    if (scriptDeletesWaiting) {
+        scriptSaveWaitsForUndo = true;
+        return;
+    }
     // Give content typed under a new scene heading its shot marker. Live, the
     // server adds it as it saves the room's text and sends it back to every
     // device: adding it here as well races that save, and both lines land
@@ -831,10 +845,16 @@ function liveScriptIsActive() {
 // Sends typing that is waiting for its save now, so a card change made next
 // starts from the script as it is on screen
 async function flushScriptSave() {
-    if (scriptSaveTimer === null && !scriptSaveWaitsForMenu) return;
-    scriptSaveWaitsForMenu = false;
+    if (scriptSaveTimer === null && !scriptSaveWaitsForMenu && !scriptSaveWaitsForUndo) return;
     clearTimeout(scriptSaveTimer);
     scriptSaveTimer = null;
+    // Not while a delete can be undone: the script on screen is without it
+    if (scriptDeletesWaiting) {
+        scriptSaveWaitsForUndo = true;
+        return;
+    }
+    scriptSaveWaitsForMenu = false;
+    scriptSaveWaitsForUndo = false;
     await saveScriptNow();
 }
 
@@ -979,7 +999,7 @@ function scriptHistory(command) {
 
 // True while typing has not reached the server yet
 function scriptSavePending() {
-    return scriptSaveTimer !== null || readScriptDraft(storyboardId) !== null;
+    return scriptSaveTimer !== null || scriptSaveWaitsForUndo || readScriptDraft(storyboardId) !== null;
 }
 
 // The script is the source of truth (epic #303): save it as typed in one

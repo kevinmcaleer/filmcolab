@@ -647,7 +647,9 @@ function shotDurationHTML(shot) {
 // leaving the field, saves; Esc keeps the old name.
 // With onEnter, Enter hands the name to it instead, changed or not (issue #475).
 // With onCancel, Esc calls it.
-function renameInPlace(anchor, currentTitle, label, onSave, { onEnter = null, onCancel = null } = {}) {
+// `onUnchanged` runs instead of onSave and onEnter when the field is left
+// (Enter or a click away) with its name as it was, or empty
+function renameInPlace(anchor, currentTitle, label, onSave, { onEnter = null, onCancel = null, onUnchanged = null } = {}) {
     if (!anchor || anchor.querySelector('.inline-rename')) return null;
     const input = document.createElement('input');
     input.type = 'text';
@@ -663,7 +665,8 @@ function renameInPlace(anchor, currentTitle, label, onSave, { onEnter = null, on
         const title = input.value.trim();
         input.remove();
         anchor.classList.remove('renaming');
-        if (entered && onEnter) onEnter(title || currentTitle);
+        if (save && onUnchanged && (!title || title === currentTitle)) onUnchanged();
+        else if (entered && onEnter) onEnter(title || currentTitle);
         else if (save && title && title !== currentTitle) onSave(title);
         else if (!save && onCancel) onCancel();
     };
@@ -815,8 +818,9 @@ function newCardAnchor(group, shot) {
     return groupEl.querySelectorAll('.shot-card')[shot]?.querySelector('.shot-card-title') || null;
 }
 
-// `chained` is a card that Enter started: Esc there takes it away again, so
-// stopping does not leave an unnamed card behind
+// `chained` is a card that Enter started: Esc there, Enter again without a
+// name, or clicking away without one takes it away again, so stopping does
+// not leave an unnamed card behind
 function nameNewCard(group, shot, chained = false) {
     const card = shot === -1 ? scenes[group] : scenes[group]?.shots?.[shot];
     if (!card) return null;
@@ -826,22 +830,23 @@ function nameNewCard(group, shot, chained = false) {
         {
             onEnter: (title) => renameCardAt(group, shot, title, { thenAdd: true }),
             onCancel: chained ? () => removeNewCardAt(group, shot) : null,
+            onUnchanged: chained ? () => removeNewCardAt(group, shot) : null,
         });
     if (input) Object.assign(input.dataset, { renameKind: 'new', renameGroup: group, renameShot: shot, renameChained: chained ? '1' : '' });
     return input;
 }
 
-// Take back the card Enter started, if it is still last and as it was made
+// Take back the card Enter started, if it is still as it was made
 async function removeNewCardAt(group, shot) {
     try {
         await editScript((groups) => {
             const at = groups[group];
             if (shot === -1) {
-                if (group !== groups.length - 1 || !at || at.shots.length || at.scene?.text.trim() !== newSceneBlock(newSceneTitle()).text.trim()) return false;
-                groups.pop();
+                if (!at || at.shots.length || at.scene?.text.trim() !== newSceneBlock(newSceneTitle()).text.trim()) return false;
+                groups.splice(group, 1);
             } else {
-                if (!at || shot !== at.shots.length - 1 || at.shots[shot].text.trim() !== newShotBlock(newShotTitle()).text.trim()) return false;
-                at.shots.pop();
+                if (!at || !at.shots[shot] || at.shots[shot].text.trim() !== newShotBlock(newShotTitle()).text.trim()) return false;
+                at.shots.splice(shot, 1);
             }
             return true;
         });
@@ -864,14 +869,15 @@ async function renameCardAt(group, shot, title, { thenAdd = false } = {}) {
             if (shot === -1) {
                 at.scene = renameSceneBlock(at.scene, title);
                 if (thenAdd) {
-                    groups.push({ scene: newSceneBlock(newSceneTitle()), shots: [] });
-                    next = [groups.length - 1, -1];
+                    groups.splice(group + 1, 0, { scene: newSceneBlock(newSceneTitle()), shots: [] });
+                    next = [group + 1, -1];
                 }
             } else {
                 at.shots[shot] = renameShotBlock(at.shots[shot], title);
+                // The next shot goes straight after this one, where you are
                 if (thenAdd) {
-                    at.shots.push(newShotBlock(newShotTitle()));
-                    next = [group, at.shots.length - 1];
+                    at.shots.splice(shot + 1, 0, newShotBlock(newShotTitle()));
+                    next = [group, shot + 1];
                 }
             }
             return true;
@@ -926,14 +932,112 @@ async function addShotToScene(sceneId, { before = null, after = null } = {}) {
     }
 }
 
-// Cards being deleted behind an Undo toast: hidden here, still on the server
+// Cards being deleted behind an Undo toast. Their text comes out of the
+// script at once, so the script, the outline, the storyboard and the
+// filmstrip all lose them together; the script's save waits until the toast
+// goes (scriptDeletesWaiting), and Undo puts the text back where it was, so
+// nothing reached the server and the cards keep their pictures.
+// When the text can't be matched to the cards, they are only hidden here
+// (pendingCardDeletes) and deleted on the server when the toast goes.
 const pendingCardDeletes = new Set();
+let scriptDeletesWaiting = 0;
 
 function withoutPendingCardDeletes(sceneList) {
     if (!pendingCardDeletes.size) return sceneList;
     return sceneList
         .filter(scene => !pendingCardDeletes.has(scene.id))
         .map(scene => ({ ...scene, shots: (scene.shots || []).filter(shot => !pendingCardDeletes.has(shot.id)) }));
+}
+
+// The cards in the order the script has them, as ids
+function scriptCardOrder() {
+    return scenes.map(scene => ({ id: scene.id, shots: (scene.shots || []).map(shot => shot.id) }));
+}
+
+// Takes the cards' blocks out of the script on screen, without saving.
+// Returns what was taken, to put back on Undo, or null when the text can't
+// be matched to the cards (the delete then waits for the server, as before).
+function takeCardsOutOfScript(cardIds) {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor || isViewOnlyProject(storyboard) || cardIds.some(id => id === null || id === undefined)) return null;
+    clearTimeout(scriptRenderTimer);
+    renderFromScript();
+    const script = splitScriptGroups(editor.value);
+    const order = scriptCardOrder();
+    if (script.groups.length !== order.length) return null;
+
+    const places = [];
+    for (const id of cardIds) {
+        const group = order.findIndex(scene => scene.id === id);
+        if (group !== -1) {
+            // Only an empty scene goes behind Undo (deleteScene asks for the rest)
+            if (order[group].shots.length || !script.groups[group].scene) return null;
+            places.push({ group, shot: -1 });
+            continue;
+        }
+        const owner = order.findIndex(scene => scene.shots.includes(id));
+        if (owner === -1) return null;
+        places.push({ group: owner, shot: order[owner].shots.indexOf(id) });
+    }
+    // In the script's order, each with the card after it, to find its place again
+    places.sort((a, b) => a.group - b.group || a.shot - b.shot);
+    const removed = places.map(({ group, shot }) => shot === -1
+        ? { kind: 'scene', id: order[group].id, text: script.groups[group].scene.text, nextId: order[group + 1]?.id ?? null }
+        : { kind: 'shot', id: order[group].shots[shot], sceneId: order[group].id, text: script.groups[group].shots[shot].text, nextId: order[group].shots[shot + 1] ?? null });
+    for (const { group, shot } of [...places].reverse()) {
+        if (shot === -1) script.groups.splice(group, 1);
+        else script.groups[group].shots.splice(shot, 1);
+    }
+    const before = editor.value;
+    replaceWholeScript(editor, joinScriptGroups(script));
+    saveScriptDraft(storyboardId, editor.value);
+    scriptSaveWaitsForUndo = true;
+    // Untouched since, Undo gives the text back exactly
+    removed.before = before;
+    removed.after = editor.value;
+    return removed;
+}
+
+// Undo: the blocks go back before the card that followed them, or at the
+// end of their scene. Returns false when their scene has gone meanwhile.
+function putCardsBackInScript(removed) {
+    const editor = document.getElementById('markdown-editor');
+    if (!editor) return false;
+    if (editor.value === removed.after) {
+        replaceWholeScript(editor, removed.before);
+        saveScriptDraft(storyboardId, editor.value);
+        return true;
+    }
+    clearTimeout(scriptRenderTimer);
+    renderFromScript();
+    const script = splitScriptGroups(editor.value);
+    const order = scriptCardOrder();
+    if (script.groups.length !== order.length) return false;
+    // Last first, so a card's neighbour after it is back before it is looked for
+    for (const card of [...removed].reverse()) {
+        if (card.kind === 'scene') {
+            let group = card.nextId === null ? -1 : order.findIndex(scene => scene.id === card.nextId);
+            if (group === -1) group = order.length;
+            script.groups.splice(group, 0, { scene: { type: 'scene', text: card.text }, shots: [] });
+            order.splice(group, 0, { id: card.id, shots: [] });
+            continue;
+        }
+        const group = order.findIndex(scene => scene.id === card.sceneId);
+        if (group === -1) return false;
+        let shot = card.nextId === null ? -1 : order[group].shots.indexOf(card.nextId);
+        if (shot === -1) shot = order[group].shots.length;
+        script.groups[group].shots.splice(shot, 0, { type: 'shot', text: card.text });
+        order[group].shots.splice(shot, 0, card.id);
+    }
+    replaceWholeScript(editor, joinScriptGroups(script));
+    saveScriptDraft(storyboardId, editor.value);
+    return true;
+}
+
+// The save held back while a delete could be undone goes once none can
+async function sendHeldScriptSave() {
+    if (scriptDeletesWaiting || !scriptSaveWaitsForUndo) return;
+    await flushScriptSave();
 }
 
 async function deleteCardsNow(cardIds) {
@@ -946,28 +1050,45 @@ async function deleteCardsNow(cardIds) {
     }
 }
 
-// The cards go at once, with Undo for a few seconds. They are deleted on the
-// server when the toast times out; Undo only has to show them again.
+// The cards go at once, with Undo for a few seconds. Their text leaves the
+// script now and the script is saved without it when the toast times out,
+// which deletes the cards on the server; Undo puts the text back.
 async function deleteCardsWithUndo(cardIds, message) {
-    cardIds.forEach(id => pendingCardDeletes.add(id));
-    const forget = () => cardIds.forEach(id => pendingCardDeletes.delete(id));
+    const removed = takeCardsOutOfScript(cardIds);
+    if (removed) scriptDeletesWaiting++;
+    else cardIds.forEach(id => pendingCardDeletes.add(id));
+    const forget = () => {
+        if (removed) scriptDeletesWaiting--;
+        else cardIds.forEach(id => pendingCardDeletes.delete(id));
+    };
     showUndoToast(message, {
         undo: async () => {
             forget();
-            await loadCards(true);
+            if (removed && !putCardsBackInScript(removed)) {
+                showFlashMessage("Couldn't put the shot back: its place in the script has gone. Undo in the script can still bring it back.", 'warning');
+            }
+            if (removed) renderFromScript();
+            await sendHeldScriptSave();
+            if (!removed) await loadCards(true);
         },
         commit: async () => {
+            forget();
             try {
-                await deleteCardsNow(cardIds);
+                if (removed) {
+                    scriptSaveWaitsForUndo = true;
+                    await sendHeldScriptSave();
+                } else {
+                    await deleteCardsNow(cardIds);
+                }
             } catch (error) {
                 console.error('Failed to delete card:', error);
                 showFlashMessage("Couldn't delete the shot. Check your connection and try again.", 'danger');
             }
-            forget();
             await loadCards(true);
         },
     });
-    await loadCards(true);
+    if (removed) renderFromScript();
+    else await loadCards(true);
 }
 
 // Delete a scene. One with shots asks first, and says how many go with it.
@@ -2401,6 +2522,9 @@ const SCRIPT_SAVE_DELAY = 1000;
 let scriptSaveTimer = null;
 // A save held back while the "/" menu was open, sent once it closes
 let scriptSaveWaitsForMenu = false;
+// A save held back while a deleted card can still be undone (its text is out
+// of the script on screen only), sent once the Undo toast goes
+let scriptSaveWaitsForUndo = false;
 function scheduleScriptSave() {
     const editor = document.getElementById('markdown-editor');
     scriptSaveWaitsForMenu = false;
@@ -2418,6 +2542,11 @@ function scheduleScriptSave() {
             scriptSaveWaitsForMenu = true;
             return;
         }
+        if (scriptDeletesWaiting) {
+            scriptSaveTimer = null;
+            scriptSaveWaitsForUndo = true;
+            return;
+        }
         scriptSaveTimer = null;
         await saveScriptNow(editor);
         // Keep editing flag true for a while to prevent regeneration from server updates
@@ -2431,6 +2560,12 @@ function scheduleScriptSave() {
 }
 
 async function saveScriptNow(editor = document.getElementById('markdown-editor')) {
+    // A deleted card's text is out of the script on screen until its Undo
+    // toast goes: saving now would delete it for good (sendHeldScriptSave)
+    if (scriptDeletesWaiting) {
+        scriptSaveWaitsForUndo = true;
+        return;
+    }
     // Give content typed under a new scene heading its shot marker. Live, the
     // server adds it as it saves the room's text and sends it back to every
     // device: adding it here as well races that save, and both lines land
@@ -2450,10 +2585,16 @@ function liveScriptIsActive() {
 // Sends typing that is waiting for its save now, so a card change made next
 // starts from the script as it is on screen
 async function flushScriptSave() {
-    if (scriptSaveTimer === null && !scriptSaveWaitsForMenu) return;
-    scriptSaveWaitsForMenu = false;
+    if (scriptSaveTimer === null && !scriptSaveWaitsForMenu && !scriptSaveWaitsForUndo) return;
     clearTimeout(scriptSaveTimer);
     scriptSaveTimer = null;
+    // Not while a delete can be undone: the script on screen is without it
+    if (scriptDeletesWaiting) {
+        scriptSaveWaitsForUndo = true;
+        return;
+    }
+    scriptSaveWaitsForMenu = false;
+    scriptSaveWaitsForUndo = false;
     await saveScriptNow();
 }
 
@@ -2598,7 +2739,7 @@ function scriptHistory(command) {
 
 // True while typing has not reached the server yet
 function scriptSavePending() {
-    return scriptSaveTimer !== null || readScriptDraft(storyboardId) !== null;
+    return scriptSaveTimer !== null || scriptSaveWaitsForUndo || readScriptDraft(storyboardId) !== null;
 }
 
 // The script is the source of truth (epic #303): save it as typed in one
