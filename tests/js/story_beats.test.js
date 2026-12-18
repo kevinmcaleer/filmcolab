@@ -301,7 +301,7 @@ function shotsOf(text, seconds = []) {
     let sectionId = 0;
     text.split('\n').forEach((line, index) => {
         if (line.startsWith('###')) { section = line.slice(4); sectionId++; }
-        if (line.startsWith('!')) shots.push({ id: shots.length + 1, line: index, seconds: seconds[shots.length] ?? 10, section, sectionId, title: '' });
+        if (line.startsWith('!')) shots.push({ id: shots.length + 1, line: index, seconds: seconds[shots.length] ?? 10, section, sectionId, group: sectionId - 1, title: '', untitled: true });
     });
     shots.forEach((shot) => { shot.sectionShots = shots.filter(other => other.sectionId === shot.sectionId).length; });
     return shots;
@@ -363,9 +363,9 @@ test('the Story tab draws the bar, the beats, what is missing and the pace', () 
     assert.match(html, /class="os-part os-c2" data-grow="34"/);
     assert.match(html, /<span class="os-name">Hook<\/span><span class="os-when">0:00 · 12s<\/span>/);
     // Half of Cold open is a shot row; the whole of What you need is a section row
-    // Cold open spans two beats, so its name heads its shot in each beat
-    assert.match(html, /data-scene-id="1"><span class="os-section">Cold open<\/span><\/button><\/li><li [^>]*data-kind="shot"><button type="button" class="os-shot os-in-group" data-card-id="2" data-cards="2"><span class="os-title">Shot<\/span>/);
-    assert.match(html, /data-scene-id="2" data-cards="3"><span class="os-section">What you need<\/span><span class="os-when">8s/);
+    // A shot with no name of its own shows its section's name and its type, on one line
+    assert.match(html, /data-card-id="2" data-cards="2" title="Cold open"><span class="os-dot scene-colour-1" aria-hidden="true"><\/span><span class="os-section">Cold open<\/span><span class="os-kind">Shot<\/span>/);
+    assert.match(html, /data-scene-id="2" data-cards="3"><span class="os-dot scene-colour-2" aria-hidden="true"><\/span><span class="os-section">What you need<\/span><span class="os-when">8s/);
     assert.equal((html.match(/os-missing/g) || []).length, 2);
     // Only the first missing beat offers to add itself
     assert.equal((html.match(/data-os="add"/g) || []).length, 1);
@@ -435,11 +435,12 @@ test('the gallery marks the opened card and puts its detail beside the grid', ()
     setGalleryOpen(null);
 });
 
-test('a longer section names itself once above its shots, which show only their own names', () => {
-    const text = ['### Setup', '// Beat: Hook', '! SHOT', 'One.', '', '! B-ROLL', 'Two.', '', '! SHOT', 'Three.'].join('\n');
-    const shots = shotsOf(text).map((shot, index) => ({ ...shot, group: 0, shot: index, title: ['Shot', 'B-roll', 'Wiring'][index] }));
+test('a named shot shows only its own name, in its section colour, naming the section on hover', () => {
+    const text = ['### Software setup', '// Beat: Hook', '! SCREEN', '## Dependencies', 'One.', '', '! SHOT', 'Two.'].join('\n');
+    const shots = shotsOf(text).map((shot, index) => ({ ...shot, shot: index, title: ['Dependencies', 'Shot'][index], untitled: index === 1 }));
     const html = outlineStoryHTML(text, problem, shots, { sections: scriptSections(text) });
-    assert.equal((html.match(/>Setup</g) || []).length, 1);
-    assert.equal((html.match(/class="os-group"/g) || []).length, 1);
-    assert.deepEqual([...html.matchAll(/class="os-title">([^<]*)</g)].map(match => match[1]), ['Shot', 'B-roll', 'Wiring']);
+    assert.match(html, /title="Software setup"><span class="os-dot scene-colour-1" aria-hidden="true"><\/span><span class="os-section">Dependencies<\/span><span class="os-when">/);
+    assert.match(html, /<span class="os-section">Software setup<\/span><span class="os-kind">Shot<\/span>/);
+    // Section names never come before a shot's own name
+    assert.ok(!html.includes('Software setup</span><span class="os-section">'));
 });
