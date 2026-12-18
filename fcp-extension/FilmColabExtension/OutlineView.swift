@@ -10,6 +10,9 @@ struct OutlineView: View {
     @ObservedObject var model: PanelModel
     let storyboard: StoryboardSummary
     @Environment(\.openURL) private var openURL
+    /// The Shots tab as the plain shot list (code, type, title, cast, length)
+    /// or as frames with their script
+    @AppStorage("shotsAsList") private var shotsAsList = true
 
     private var subtitle: String? {
         guard let outline = model.outline else { return nil }
@@ -60,6 +63,22 @@ struct OutlineView: View {
         switch model.tab {
         case .shots:
             FollowBar(model: model)
+            HStack {
+                Spacer()
+                Picker("Show shots as", selection: $shotsAsList) {
+                    Image(systemName: "list.bullet").tag(true)
+                        .help("Shot list")
+                        .accessibilityLabel("Shot list")
+                    Image(systemName: "photo.on.rectangle").tag(false)
+                        .help("Frames and script")
+                        .accessibilityLabel("Frames and script")
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 6)
             Divider()
             shots
         case .script:
@@ -88,6 +107,8 @@ struct OutlineView: View {
             if outline.scenes.isEmpty {
                 EmptyMessage(title: "No scenes yet",
                              detail: "Add scenes and shots on the storyboard, then refresh.")
+            } else if shotsAsList {
+                SimpleShotList(model: model, storyboard: storyboard, outline: outline)
             } else {
                 shotList(outline)
             }
@@ -261,5 +282,132 @@ struct ShotRow: View {
                 .stroke(isCurrent ? Color.accentColor : Color.clear, lineWidth: 2)
         )
         .accessibilityHidden(true)
+    }
+}
+
+/// The plain shot list, as on the storyboard's Lists panel: each shot's code
+/// (scene.shot), type, title, who speaks in it and how long it runs. Wide
+/// panels get columns; narrow ones put type and cast under the title.
+struct SimpleShotList: View {
+    @ObservedObject var model: PanelModel
+    let storyboard: StoryboardSummary
+    let outline: StoryboardOutline
+
+    var body: some View {
+        let codes = outline.shotCodes
+        let current = model.currentCardID
+        GeometryReader { geometry in
+            let wide = geometry.size.width >= 480
+            VStack(spacing: 0) {
+                if wide {
+                    ShotListColumns(code: Text("Shot"), title: Text("Title"), type: Text("Type"),
+                                    cast: Text("Cast"), length: Text("Length"))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 4)
+                    Divider()
+                }
+                ScrollViewReader { reader in
+                    List {
+                        ForEach(outline.scenes) { scene in
+                            Section {
+                                ForEach(scene.shots) { shot in
+                                    SimpleShotRow(shot: shot, code: codes[shot.id] ?? "", wide: wide,
+                                                  isCurrent: shot.id == current)
+                                        .id(shot.id)
+                                        .contentShape(Rectangle())
+                                        .onTapGesture { model.jump(to: shot.id) }
+                                        .onDrag { model.dragProvider(forCard: shot.id, named: shot.title, in: storyboard) }
+                                        .help(model.isFollowing ? "Click to move the playhead here. Drag onto the timeline to add this shot."
+                                                                : "Drag onto the timeline to add this shot.")
+                                        .listRowBackground(shot.id == current ? Color.accentColor.opacity(0.18) : Color.clear)
+                                }
+                            } header: {
+                                SceneHeader(scene: scene, isCurrent: scene.id == current)
+                                    .id(scene.id)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture { model.jump(to: scene.id) }
+                                    .onDrag { model.dragProvider(forCard: scene.id, named: scene.title, in: storyboard) }
+                                    .help("Drag onto the timeline to add this scene's shots as one clip.")
+                            }
+                        }
+                    }
+                    .listStyle(.inset)
+                    .onChange(of: current) { id in
+                        guard let id else { return }
+                        withAnimation(.easeInOut(duration: 0.2)) { reader.scrollTo(id, anchor: .center) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The shot list's columns, shared by the header and the rows so they line up.
+struct ShotListColumns<Code: View, Title: View, Kind: View, Cast: View, Length: View>: View {
+    let code: Code
+    let title: Title
+    let type: Kind
+    let cast: Cast
+    let length: Length
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            code.frame(width: 36, alignment: .leading)
+            title.frame(maxWidth: .infinity, alignment: .leading)
+            type.frame(width: 112, alignment: .leading)
+            cast.frame(width: 96, alignment: .leading)
+            length.frame(width: 48, alignment: .trailing)
+        }
+        .lineLimit(1)
+    }
+}
+
+/// One row of the plain shot list.
+struct SimpleShotRow: View {
+    let shot: Shot
+    let code: String
+    let wide: Bool
+    var isCurrent = false
+
+    private var length: String { shot.takesTime ? formatLength(shot.seconds) : "\u{2013}" }
+    private var cast: String { shot.cast ?? "\u{2013}" }
+
+    var body: some View {
+        Group {
+            if wide {
+                ShotListColumns(
+                    code: Text(code).font(.callout.monospacedDigit()).foregroundStyle(.secondary),
+                    title: Text(shot.listTitle).font(.callout.weight(isCurrent ? .semibold : .regular)),
+                    type: Text(shot.typeLabel).font(.callout).foregroundStyle(.secondary),
+                    cast: Text(cast).font(.callout).foregroundStyle(.secondary),
+                    length: Text(length).font(.callout.monospacedDigit()).foregroundStyle(.secondary))
+                    .help(shot.cast.map { "\(shot.listTitle). Cast: \($0)" } ?? shot.listTitle)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(code)
+                        .font(.callout.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .frame(width: 36, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(shot.listTitle)
+                            .font(.callout.weight(isCurrent ? .semibold : .regular))
+                            .lineLimit(1)
+                        Text([shot.typeLabel, shot.cast].compactMap { $0 }.joined(separator: " \u{00B7} "))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    Text(length)
+                        .font(.callout.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 }

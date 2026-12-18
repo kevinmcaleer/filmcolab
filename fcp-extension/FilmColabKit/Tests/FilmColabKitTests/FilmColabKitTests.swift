@@ -1214,6 +1214,35 @@ final class BeatTests: XCTestCase {
         XCTAssertEqual(xml.components(separatedBy: "value=\"Beat: ").count - 1, 3)
         XCTAssertNotNil(try? XMLDocument(xmlString: xml))
     }
+
+    // The simple shot list in the Shots tab
+
+    func testShotListCodesTypesCastAndTitles() throws {
+        let json = #"""
+        {"scenes":[
+          {"id":1,"title":"Intro","position":0,"shots":[
+            {"id":10,"title":"TALKING HEAD","position":0,"duration":9,"camera_direction":"TALKING HEAD",
+             "markdown_content":"@KEV\nHello, today we build a robot arm from a pico and some servos.",
+             "card_type":"shot","shot_kind_label":"Talking head","speakers":["Kev","Mara"]},
+            {"id":11,"title":"Check the wiring","position":1,"card_type":"note"}]},
+          {"id":2,"title":"Build","position":1,"shots":[
+            {"id":20,"title":"Servo","position":0,"camera_direction":"ROBOT DEMO","card_type":"shot"}]}]}
+        """#
+        let outline = try JSONDecoder().decode(StoryboardOutline.self, from: Data(json.utf8))
+        XCTAssertEqual(outline.shotCodes, [10: "1.1", 11: "1.2", 20: "2.1"])
+        let shots = outline.scenes.flatMap(\.shots)
+        XCTAssertEqual(shots.map(\.typeLabel), ["Talking head", "Note", "Shot"])
+        XCTAssertEqual(shots.map(\.cast), ["Kev, Mara", nil, nil])
+        XCTAssertEqual(shots.map(\.listTitle), ["Hello, today we build a robot arm from\u{2026}", "Check the wiring", "Servo"])
+        XCTAssertEqual(shots.map(\.seconds), [9, 0, defaultShotSeconds])
+    }
+
+    func testAnUntitledShotWithNoWordsKeepsItsTitle() {
+        XCTAssertEqual(Shot(id: 1, title: "WIDE", cameraDirection: "WIDE", markdownContent: "@KEV\n").listTitle, "WIDE")
+        XCTAssertEqual(Shot(id: 2, title: "", markdownContent: "").listTitle, "Untitled shot")
+        XCTAssertEqual(Shot(id: 3, title: "Hi", shotKindLabel: " ", speakers: []).typeLabel, "Shot")
+        XCTAssertNil(Shot(id: 3, title: "Hi", speakers: [""]).cast)
+    }
 }
 
 
