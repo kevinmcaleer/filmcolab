@@ -178,6 +178,7 @@ class TestApi:
     def test_review(self, client, auth_headers, project, connected, model):
         before = client.get(self.url(project), headers=auth_headers).json()
         assert before["connected"] is True and before["model_label"] == "Claude Sonnet 5.5"
+        assert {"id": "claude-opus-5-5", "label": "Claude Opus 5.5"} in before["models"]
         assert before["estimate_microdollars"] > 0
         answer = client.post(self.url(project, "/review"), headers=auth_headers)
         assert answer.status_code == 200 and SECRET not in answer.text

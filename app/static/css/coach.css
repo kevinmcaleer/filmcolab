@@ -337,3 +337,13 @@
     font-size: var(--fc-type-small-size);
     resize: vertical;
 }
+
+.coach-chat-tools {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fc-space-1);
+}
+
+.coach-chat-menu {
+    font-size: var(--fc-type-small-size);
+}

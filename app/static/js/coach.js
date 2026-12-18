@@ -241,7 +241,6 @@ function coachMessageHtml(message, index, canEdit) {
             <p class="coach-msg-by"><i class="fc-icon-ai" aria-hidden="true"></i> Stanley</p>
             ${message.text ? `<p class="coach-msg-text">${coachText(message.text)}</p>` : ''}
             ${script}
-            ${message.model ? `<p class="coach-muted">${coachText(message.model)}</p>` : ''}
         </li>`;
 }
 
@@ -254,7 +253,6 @@ function coachChatHtml() {
         <div class="coach-chat-head">
             <button type="button" class="btn btn-light coach-small" data-coach-action="show-review">
                 <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to the review</button>
-            <button type="button" class="btn btn-light coach-small" data-coach-action="clear-chat"${coachState.chatBusy ? ' disabled' : ''}>Clear chat</button>
         </div>
         <ol class="coach-scroll coach-chat-log list-unstyled">
             ${coachState.chat.map((message, index) => coachMessageHtml(message, index, Boolean(coachState.info?.can_review))).join('')}
@@ -279,6 +277,39 @@ function updateCoachChatForm() {
     form.hidden = !(info && info.available && info.connected && info.can_review);
     const send = document.getElementById('coach-chat-send');
     if (send) send.disabled = coachState.chatBusy;
+    renderCoachChatMenu();
+}
+
+// The ⋯ menu above Send: which model Stanley uses, a fresh start and the settings
+function coachChatMenuHtml(info, chatLength) {
+    const current = info.model;
+    const models = (info.models || []).map(model => `
+        <li><button type="button" class="dropdown-item" role="menuitemradio" aria-checked="${model.id === current}"
+                    data-coach-action="model" data-coach-model="${coachText(model.id)}">
+            <i class="bi bi-check2${model.id === current ? '' : ' invisible'}" aria-hidden="true"></i> ${coachText(model.label)}</button></li>`).join('');
+    return `
+        ${models ? `<li><h6 class="dropdown-header">Model for Stanley</h6></li>${models}<li><hr class="dropdown-divider"></li>` : ''}
+        <li><button type="button" class="dropdown-item" data-coach-action="clear-chat"${chatLength && !coachState.chatBusy ? '' : ' disabled'}>
+            <i class="bi bi-eraser" aria-hidden="true"></i> Clear chat</button></li>
+        <li><a class="dropdown-item" href="/profile#ai-coach"><i class="bi bi-gear" aria-hidden="true"></i> AI coach settings</a></li>`;
+}
+
+function renderCoachChatMenu() {
+    const menu = document.getElementById('coach-chat-menu');
+    if (menu && coachState.info) menu.innerHTML = coachChatMenuHtml(coachState.info, coachState.chat.length);
+}
+
+// The model is the account's own choice, so reviews use it too
+async function chooseCoachModel(model) {
+    if (!coachState.info || !model || model === coachState.info.model) return;
+    try {
+        await apiRequest('/api/me/ai/settings', { method: 'PUT', body: JSON.stringify({ deep_model: model }) });
+        await loadCoachInfo();
+    } catch (error) {
+        if (typeof showFlashMessage === 'function') {
+            showFlashMessage(error.message || "Couldn't change the model. Check your connection and try again.", 'danger');
+        }
+    }
 }
 
 function scrollCoachChatToEnd() {
@@ -312,7 +343,7 @@ async function sendCoachChat(text) {
             method: 'POST',
             body: JSON.stringify({ messages: coachChatMessages(coachState.chat), ...place }),
         });
-        coachState.chat.push({ role: 'coach', text: answer.answer, script: answer.script || '', model: answer.model_label });
+        coachState.chat.push({ role: 'coach', text: answer.answer, script: answer.script || '' });
         saveCoachChat();
     } catch (error) {
         coachState.chatFailed = error.message || "Couldn't reach Stanley. Check your connection and try again.";
@@ -363,7 +394,8 @@ function onCoachChatClick(button) {
         coachState.view = 'review';
         saveCoachChat();
         renderCoachPanel();
-    } else if (action === 'insert' && message) addCoachScript(message);
+    } else if (action === 'model') chooseCoachModel(button.dataset.coachModel);
+    else if (action === 'insert' && message) addCoachScript(message);
     else if (action === 'copy' && message) copyCoachScript(message);
     else return false;
     return true;
@@ -546,5 +578,5 @@ function initCoachPanel() {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { coachCost, coachSectionAt, coachFindings, coachImpact, coachBarLevel, coachInsertion, coachChatMessages };
+    module.exports = { coachCost, coachSectionAt, coachFindings, coachImpact, coachBarLevel, coachInsertion, coachChatMessages, coachChatMenuHtml };
 }

@@ -120,7 +120,13 @@
                     <label for="coach-chat-input" class="visually-hidden">Message to the AI coach</label>
                     <div class="coach-chat-box">
                         <textarea id="coach-chat-input" class="form-control" rows="2" maxlength="4000" placeholder="Ask Stanley, or ask for lines to add"></textarea>
-                        <button type="submit" id="coach-chat-send" class="btn btn-light status-bar-tool" title="Send" aria-label="Send"><i class="bi bi-send" aria-hidden="true"></i></button>
+                        <div class="coach-chat-tools">
+                            <div class="dropdown dropup">
+                                <button type="button" id="coach-chat-more" class="btn btn-light status-bar-tool" data-bs-toggle="dropdown" aria-expanded="false" title="Model and chat options" aria-label="Model and chat options"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                                <ul id="coach-chat-menu" class="dropdown-menu dropdown-menu-end coach-chat-menu"></ul>
+                            </div>
+                            <button type="submit" id="coach-chat-send" class="btn btn-light status-bar-tool" title="Send" aria-label="Send"><i class="bi bi-send" aria-hidden="true"></i></button>
+                        </div>
                     </div>
                     <p class="coach-muted">Stanley sees your script and any words you select. Enter sends, Shift+Enter starts a new line.</p>
                 </form>

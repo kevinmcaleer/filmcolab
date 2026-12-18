@@ -1039,7 +1039,10 @@ for lines ("Write me a cold open").
   after the line the caret is on, set off by blank lines, as typed, so undo
   takes them out.
 - While a chat is open, **Back to the review** shows the review and **Back to
-  your chat** returns. **Clear chat** starts again.
+  your chat** returns.
+- The **⋯** button above Send picks the model Stanley uses (the same choice
+  as on your profile, so reviews use it too), clears the chat to start again,
+  and opens the AI coach settings.
 - The chat is kept in this browser tab only, not on the server; each message
   sends the chat so far. Every message is one call on your own AI account and
   counts towards your monthly limit.

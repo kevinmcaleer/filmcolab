@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
 const { readStaticScript, renderTemplate } = require('./helpers');
-const { coachCost, coachSectionAt, coachFindings, coachImpact, coachBarLevel, coachInsertion, coachChatMessages } = require('../../app/static/js/coach.js');
+const { coachCost, coachSectionAt, coachFindings, coachImpact, coachBarLevel, coachInsertion, coachChatMessages, coachChatMenuHtml } = require('../../app/static/js/coach.js');
 
 const SCRIPT = '// Title: Arm\n\n### Intro\n! TALKING HEAD\nHey everyone, welcome back.\n\n### Parts\n! TOP DOWN\nThe servos use PWM.\n';
 const RUBRIC = [{ key: 'hook', name: 'Hook', checks: 'The first 30 seconds' }, { key: 'clarity', name: 'Clarity', checks: 'Plain words' }];
@@ -17,13 +17,14 @@ const NOTES = [
 const IMPACT = { verdict: 'revise', overall: 54, advisory: true, written_by: 'Stanley', written_model: 'Claude Sonnet 5.5', summary: 'Open on the arm.',
     created_at: new Date().toISOString(), dimensions: [{ name: 'Hook', score: 4, weight: 3 }, { name: 'Clarity', score: 8, weight: 2 }] };
 const info = (extra) => ({ available: true, can_review: true, connected: true, rubric: RUBRIC, rules: 2, last_review: null,
-    model_label: 'Claude Sonnet 5.5', estimate_microdollars: 36000, ...extra });
+    model: 'sonnet', model_label: 'Claude Sonnet 5.5', estimate_microdollars: 36000,
+    models: [{ id: 'opus', label: 'Claude Opus 5.5' }, { id: 'sonnet', label: 'Claude Sonnet 5.5' }], ...extra });
 const tick = () => new Promise(r => setTimeout(r, 0));
 
 // The panel with the script checks it builds on; `answers` maps "METHOD path-ending" to a reply
 function loadPanel(answers, { findings = [], impact = null } = {}) {
     const dom = new JSDOM(`<div class="editor-content"><aside id="coach-panel"><div id="coach-body"></div>
-        <form id="coach-chat-form" hidden><textarea id="coach-chat-input"></textarea><button type="submit" id="coach-chat-send">Send</button></form></aside>
+        <form id="coach-chat-form" hidden><textarea id="coach-chat-input"></textarea><ul id="coach-chat-menu"></ul><button type="submit" id="coach-chat-send">Send</button></form></aside>
         <textarea id="markdown-editor"></textarea></div>`, { url: 'http://localhost/storyboards/7', runScripts: 'dangerously' });
     const { window } = dom;
     const requests = [];
@@ -276,7 +277,7 @@ describe('talking to the coach', () => {
         assert.match(body.querySelector('[data-coach-action="show-chat"]').textContent, /Back to your chat \(2 messages\)/);
         body.querySelector('[data-coach-action="show-chat"]').click();
         assert.equal(body.querySelectorAll('.coach-msg').length, 2);
-        body.querySelector('[data-coach-action="clear-chat"]').click();
+        document.querySelector('#coach-chat-menu [data-coach-action="clear-chat"]').click();
         assert.match(body.textContent, /Get a review of this script/);
         assert.equal(window.sessionStorage.getItem('filmcolab:coach-chat:7'), '[]');
     });
@@ -291,5 +292,30 @@ describe('talking to the coach', () => {
         await tick();
         assert.match(body.querySelector('.coach-failed').textContent, /Too many requests/);
         assert.equal(document.getElementById('coach-chat-send').disabled, false);
+    });
+});
+
+describe('the menu above Send', () => {
+    test('picks the model, clears the chat and links to the settings', async () => {
+        let model = 'sonnet';
+        const { window, document, requests } = loadPanel({ 'GET /coach': () => info({ model }),
+            'PUT /settings': () => { model = 'opus'; return {}; } });
+        window.initCoachPanel();
+        await tick();
+        const menu = document.getElementById('coach-chat-menu');
+        const ticked = () => [...menu.querySelectorAll('[role="menuitemradio"]')].map(item => `${item.textContent.trim()} ${item.getAttribute('aria-checked')}`);
+        assert.deepEqual(ticked(), ['Claude Opus 5.5 false', 'Claude Sonnet 5.5 true']);
+        assert.equal(menu.querySelector('[data-coach-action="clear-chat"]').disabled, true);
+        assert.equal(menu.querySelector('a').getAttribute('href'), '/profile#ai-coach');
+        menu.querySelector('[data-coach-model="opus"]').click();
+        await tick();
+        await tick();
+        assert.deepEqual(requests[1], ['PUT', '/api/me/ai/settings', { deep_model: 'opus' }]);
+        assert.deepEqual(ticked(), ['Claude Opus 5.5 true', 'Claude Sonnet 5.5 false']);
+    });
+
+    test('with no models offered there is no model list', () => {
+        const html = coachChatMenuHtml({ model: 'a', models: [] }, 0);
+        assert.doesNotMatch(html, /Model for Stanley/);
     });
 });

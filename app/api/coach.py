@@ -58,7 +58,9 @@ def ai_http_error(error: Exception) -> HTTPException:
 
 def _plan(db: Session, storyboard, user: User) -> dict:
     try:
-        return {"connected": True, **coach.estimate(db, storyboard, user)}
+        plan = coach.estimate(db, storyboard, user)
+        models = [{"id": item["id"], "label": item["label"]} for item in ai_gateway.catalog.models_of(plan["provider"])]
+        return {"connected": True, **plan, "models": models}
     except ai_gateway.AiNotConnected:
         return {"connected": False}
 
