@@ -124,9 +124,9 @@ async def welcome(request: Request):
 
 
 @router.get("/profile", response_class=HTMLResponse)
-async def profile(request: Request):
-    """User profile page."""
-    return templates.TemplateResponse(request, "profile.html", {"user": None})
+async def profile(request: Request, embed: bool = False):
+    """User profile page. With ?embed=1 it is drawn without its bar, for the settings dialog."""
+    return templates.TemplateResponse(request, "profile.html", {"user": None, "embedded": embed})
 
 
 @router.get("/profile/openrouter", response_class=HTMLResponse)
@@ -139,9 +139,9 @@ async def openrouter_return(request: Request):
 
 
 @router.get("/billing", response_class=HTMLResponse)
-async def billing(request: Request):
-    """Billing and subscription page."""
-    return templates.TemplateResponse(request, "billing.html", {"user": None})
+async def billing(request: Request, embed: bool = False):
+    """Billing and subscription page. With ?embed=1 it is drawn without its bar, for the settings dialog."""
+    return templates.TemplateResponse(request, "billing.html", {"user": None, "embedded": embed})
 
 
 @router.get("/verify-email", response_class=HTMLResponse)

@@ -425,3 +425,60 @@ function updateNavbar() {
 
 // Run navbar update on page load
 document.addEventListener('DOMContentLoaded', updateNavbar);
+
+// Profile and Billing open in a dialog over the page you are on, so closing it
+// puts you back where you were working. The dialog's code (settings_dialog.js)
+// is fetched on first use, so it costs a page nothing until then.
+const SETTINGS_PATHS = ['/profile', '/billing'];
+const APP_SCRIPT_VERSION = new URLSearchParams((document.currentScript?.src || '').split('?')[1] || '').get('v') || '';
+let settingsDialogLoading = null;
+
+function loadSettingsDialog() {
+    if (typeof openSettingsDialog === 'function') return Promise.resolve(true);
+    settingsDialogLoading = settingsDialogLoading || new Promise((resolve) => {
+        const script = document.createElement('script');
+        script.src = `/static/js/settings_dialog.js${APP_SCRIPT_VERSION ? `?v=${APP_SCRIPT_VERSION}` : ''}`;
+        script.onload = () => resolve(true);
+        script.onerror = () => resolve(false);
+        document.body.appendChild(script);
+    });
+    return settingsDialogLoading;
+}
+
+// The settings page a click opens in the dialog ({ path, hash }), or null to let it through
+function settingsLinkTarget(event) {
+    if (event.defaultPrevented || event.button !== 0) return null;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
+    // Inside the dialog's own frame, settings_dialog.js handles links
+    if (document.documentElement.classList.contains('is-embedded') && window.parent !== window) return null;
+    const link = event.target.closest?.('a[href]');
+    if (!link || link.target === '_blank' || link.hasAttribute('download')) return null;
+    const url = new URL(link.href, window.location.href);
+    if (url.origin !== window.location.origin || !SETTINGS_PATHS.includes(url.pathname)) return null;
+    // On the full Profile or Billing page (or OpenRouter's way back) the link just goes there
+    const here = window.location.pathname;
+    if (SETTINGS_PATHS.includes(here) || here.startsWith('/profile/')) return null;
+    return { path: url.pathname, hash: url.hash, link };
+}
+
+document.addEventListener('click', (event) => {
+    const target = settingsLinkTarget(event);
+    if (!target) return;
+    event.preventDefault();
+    // A link inside a dropdown menu would leave the menu open behind the dialog
+    const toggle = target.link.closest('.dropdown')?.querySelector('[data-bs-toggle="dropdown"]');
+    if (toggle && typeof bootstrap !== 'undefined') bootstrap.Dropdown.getOrCreateInstance(toggle).hide();
+    loadSettingsDialog().then((loaded) => {
+        if (loaded && typeof openSettingsDialog === 'function') openSettingsDialog(target.path, target.hash);
+        else window.location.assign(target.path + target.hash);
+    });
+});
+
+// Back from OpenRouter with the dialog to reopen (settings_dialog.js does the rest)
+document.addEventListener('DOMContentLoaded', () => {
+    try {
+        if (sessionStorage.getItem('filmcolab.settings.return')) loadSettingsDialog();
+    } catch {
+        /* no storage, nothing to reopen */
+    }
+});
