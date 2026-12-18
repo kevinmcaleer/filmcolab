@@ -26,6 +26,8 @@ public enum FilmColabError: Error, Equatable, LocalizedError {
     case server(Int)
     case unreachable
     case unreadable
+    /// The server's own words, for an answer a person can act on (no AI connected, over the monthly limit)
+    case said(String)
 
     public var errorDescription: String? {
         switch self {
@@ -43,6 +45,8 @@ public enum FilmColabError: Error, Equatable, LocalizedError {
             return "Couldn't reach FilmColab. Check the server address and your connection."
         case .unreadable:
             return "FilmColab sent something the panel couldn't read. Update the panel and try again."
+        case .said(let words):
+            return words
         }
     }
 }
@@ -133,6 +137,20 @@ public struct FilmColabClient: Sendable {
         _ = try await fetch("api/storyboards/\(storyboardID)/cards/\(cardID)", method: "PUT", body: body)
     }
 
+    /// What the person's own AI model makes of some clips (epic #674): a
+    /// summary of each and the scene it seems to be about. Only their words
+    /// are sent, never the video.
+    public func footageBrief(storyboardID: Int, clips: [ClipForBrief]) async throws -> BriefReply {
+        let body = try JSONEncoder().encode(["clips": clips])
+        let data = try await fetch("api/storyboards/\(storyboardID)/footage/brief", method: "POST", body: body,
+                                   timeout: 120, saying: [402, 409, 429, 502])
+        do {
+            return try JSONDecoder().decode(BriefReply.self, from: data)
+        } catch {
+            throw FilmColabError.unreadable
+        }
+    }
+
     /// A fresh phone pairing code for the project's teleprompter.
     public func pairing(for storyboardID: Int) async throws -> Pairing {
         try await get("api/storyboards/\(storyboardID)/teleprompter/pairing", method: "POST")
@@ -157,7 +175,8 @@ public struct FilmColabClient: Sendable {
         return allowed
     }()
 
-    func request(_ path: String, query: [URLQueryItem] = [], method: String = "GET", body: Data? = nil) -> URLRequest {
+    func request(_ path: String, query: [URLQueryItem] = [], method: String = "GET", body: Data? = nil,
+                 timeout: TimeInterval = 20) -> URLRequest {
         var parts = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty {
             // URLComponents leaves "&", "=" and "+" alone in values; a title's text can hold them
@@ -169,7 +188,7 @@ public struct FilmColabClient: Sendable {
         request.httpMethod = method
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.timeoutInterval = 20
+        request.timeoutInterval = timeout
         if let body {
             request.httpBody = body
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -186,16 +205,23 @@ public struct FilmColabClient: Sendable {
         }
     }
 
+    /// `saying` lists the statuses whose `detail` is read out to the person as it is.
     private func fetch(_ path: String, query: [URLQueryItem] = [], method: String = "GET",
-                       body: Data? = nil) async throws -> Data {
+                       body: Data? = nil, timeout: TimeInterval = 20, saying: Set<Int> = []) async throws -> Data {
         let data: Data
         let response: HTTPURLResponse
         do {
-            (data, response) = try await transport.send(request(path, query: query, method: method, body: body))
+            (data, response) = try await transport.send(request(path, query: query, method: method, body: body,
+                                                                timeout: timeout))
         } catch let error as FilmColabError {
             throw error
         } catch {
             throw FilmColabError.unreachable
+        }
+        if saying.contains(response.statusCode),
+           let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let detail = answer["detail"] as? String, !detail.isEmpty {
+            throw FilmColabError.said(detail)
         }
         switch response.statusCode {
         case 200..<300: return data

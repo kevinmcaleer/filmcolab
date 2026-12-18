@@ -140,6 +140,13 @@ struct FootageTab: View {
                     FootageAdviceBanner(text: text)
                     Divider()
                 }
+                if takes.working == nil, footage.briefing != nil || footage.briefMessage != nil
+                    || footage.unbriefedCount > 0 || !sort.unsorted.isEmpty || stanleyGuessCount > 0 {
+                    StanleyBar(footage: footage, guessCount: stanleyGuessCount) {
+                        model.askStanleyAboutFootage(in: storyboard)
+                    }
+                    Divider()
+                }
                 let beats = footage.beats
                 ScrollViewReader { proxy in
                 VStack(spacing: 0) {
@@ -163,14 +170,14 @@ struct FootageTab: View {
                     if !sort.unsorted.isEmpty {
                         Section {
                             ForEach(sort.unsorted) { clip in
-                                clipRow(clip, detail: unsortedDetail(clip), byHand: false, shot: nil, in: outline,
-                                        suggestion: suggestion(for: clip, in: outline))
+                                clipRow(clip, detail: unsortedDetail(clip), byHand: false, shot: nil,
+                                        in: outline, suggestion: suggestion(for: clip, in: outline))
                             }
                         } header: {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text("Unsorted")
                                     .font(.callout.weight(.semibold))
-                                Text("\(countOf(sort.unsorted.count, "clip")) with nothing from the script. Use File on a clip, or right-click it, to put it under a scene or shot.")
+                                Text("\(countOf(sort.unsorted.count, "clip")) with nothing from the script. Use File on a clip, or right-click it, to put it under a scene or shot. Name a clip with its shot number, such as 3.2, and it files itself.")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -248,7 +255,8 @@ struct FootageTab: View {
         Section {
             if open {
                 ForEach(item.clips) { row in
-                    clipRow(row.clip, detail: detail(of: row), byHand: row.byHand, shot: row.shots.first, in: outline)
+                    clipRow(row.clip, detail: detail(of: row, in: outline), byHand: row.byHand,
+                            shot: row.shots.first, in: outline)
                 }
                 ForEach(item.missingShots) { shot in
                     MissingShotRow(model: model, shot: shot, storyboard: storyboard)
@@ -305,19 +313,42 @@ struct FootageTab: View {
         return parts.joined(separator: " · ")
     }
 
-    private func detail(of row: SceneClip) -> String {
+    /// Clips filed under a scene on Stanley's guess, waiting to be accepted.
+    private var stanleyGuessCount: Int {
+        footage.guesses.values.filter { $0.source == .stanley }.count
+    }
+
+    private func detail(of row: SceneClip, in outline: StoryboardOutline) -> String {
         var parts: [String] = []
-        if !row.shots.isEmpty { parts.append(row.shots.map(\.title).joined(separator: ", ")) }
+        let codes = shotCodes(of: outline)
+        if !row.shots.isEmpty {
+            parts.append(row.shots.map { shot in codes[shot.id].map { "\($0) \(shot.title)" } ?? shot.title }
+                .joined(separator: ", "))
+        }
         if row.takeCount > 0 { parts.append(countOf(row.takeCount, "take")) }
         if row.byHand { parts.append("filed by hand") }
+        switch row.guessedBy {
+        case .name: parts.append("filed by its name")
+        case .stanley: parts.append("Stanley's guess")
+        case nil: break
+        }
         return parts.joined(separator: " · ")
     }
 
-    /// The scene an unsorted clip seems to be about, ready to file it there.
+    /// The scene an unsorted clip seems to be about, ready to file it there:
+    /// Stanley's when he named one he wasn't sure of, else the scene whose
+    /// words it uses.
     private func suggestion(for clip: ClipMatch, in outline: StoryboardOutline) -> FootageSuggestion? {
+        if let brief = footage.brief(of: clip.path), let sceneID = brief.sceneID,
+           let scene = outline.scenes.first(where: { $0.id == sceneID }) {
+            let why = brief.reason.isEmpty ? "Stanley isn't sure." : "Stanley isn't sure: \(brief.reason)"
+            return FootageSuggestion(title: numberedTitle(of: scene, in: outline), sceneID: scene.id, words: [],
+                                     help: why)
+        }
         guard let found = footage.suggestions[clip.path],
               let scene = outline.scenes.first(where: { $0.id == found.sceneID }) else { return nil }
-        return FootageSuggestion(title: numberedTitle(of: scene, in: outline), sceneID: scene.id, words: found.words)
+        return FootageSuggestion(title: numberedTitle(of: scene, in: outline), sceneID: scene.id, words: found.words,
+                                 help: "You say \(found.words.joined(separator: ", ")) in this clip, which are in that scene's titles and notes.")
     }
 
     /// What to do when the clips did not sort themselves, in plain words.
@@ -361,7 +392,9 @@ struct FootageTab: View {
                 + (group.isLead(clip.path) ? "Its marks are used for every angle."
                                            : "Its marks come from the \(group.leadRole?.defaultName ?? "main") camera.")
         }
+        let brief = footage.brief(of: clip.path)
         return FootageClipRow(clip: clip, detail: detail, byHand: byHand, outline: outline,
+                              summary: brief?.summary, summaryHelp: brief?.reason ?? "",
                               angle: angle, angleHelp: angleHelp,
                               suggestion: suggestion,
                               marks: footage.plan?.marks(of: clip.path) ?? [],
@@ -518,6 +551,56 @@ struct FootageSuggestion {
     let title: String
     let sceneID: Int
     let words: [String]
+    /// Why this scene, shown on hover
+    let help: String
+}
+
+/// Asking Stanley, the person's AI coach, what the clips are about (epic
+/// #674): the button, how far he has got, and what came of it.
+private struct StanleyBar: View {
+    @ObservedObject var footage: FootageModel
+    let guessCount: Int
+    let onAsk: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            Image(systemName: "sparkles")
+                .foregroundStyle(Color.accentColor)
+                .accessibilityHidden(true)
+            if let progress = footage.briefing {
+                ProgressView()
+                    .controlSize(.small)
+                Text("Stanley is reading your clips: \(progress.done) of \(progress.of)")
+                    .font(.caption)
+            } else {
+                Text(footage.briefMessage ?? explanation)
+                    .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 4)
+            if footage.briefing == nil {
+                if guessCount > 0 {
+                    Button("Accept his guesses") { footage.acceptStanleysGuesses() }
+                        .controlSize(.small)
+                        .help("Files the \(countOf(guessCount, "clip")) Stanley placed where he placed them, as if you had filed them by hand.")
+                }
+                Button(footage.unbriefedCount > 0 ? "Ask Stanley" : "Ask again", action: onAsk)
+                    .controlSize(.small)
+                    .help("Sends what is said in each clip, never the video, to your own AI model. Each clip gets a one-line summary and the scene it seems to be about.")
+                    .accessibilityHint("Sends the clips' words to your own AI model")
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+    }
+
+    private var explanation: String {
+        let count = footage.unbriefedCount
+        if count == 0 {
+            return "Stanley has read every clip. Ask again after you change the script's scenes."
+        }
+        return "Stanley can read what is said in \(countOf(count, "clip")), sum each one up and file it under the scene it's about. Only the words are sent, on your own AI key."
+    }
 }
 
 /// What the tab is for, shown until the first clip is added.
@@ -605,6 +688,9 @@ private struct FootageClipRow: View {
     let detail: String
     let byHand: Bool
     let outline: StoryboardOutline
+    /// Stanley's one line about the clip (issue #677)
+    let summary: String?
+    let summaryHelp: String
     /// "Main, 3 angles" when other cameras recorded the same moment
     let angle: String?
     let angleHelp: String
@@ -641,6 +727,12 @@ private struct FootageClipRow: View {
                             .help(angleHelp)
                     }
                 }
+                if let summary, !summary.isEmpty {
+                    Text(summary)
+                        .font(.caption)
+                        .lineLimit(2)
+                        .help(summaryHelp)
+                }
                 Text(detail)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -654,7 +746,7 @@ private struct FootageClipRow: View {
                             .lineLimit(1)
                     }
                     .buttonStyle(.link)
-                    .help("You say \(suggestion.words.joined(separator: ", ")) in this clip, which are in that scene's titles and notes.")
+                    .help(suggestion.help)
                 }
                 if !marks.isEmpty {
                     TrimRibbon(marks: marks, duration: clip.duration)

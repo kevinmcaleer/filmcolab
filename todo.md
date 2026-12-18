@@ -295,6 +295,14 @@ See the open epics on the [project board](https://github.com/users/kevinmcaleer/
 - [ ] #616 Silent B-roll by filming time
 - [ ] #617 Spoken slate
 
+## Epic #674: Match shot footage to the plan with clip names and AI
+- [ ] #675 File clips whose name holds a shot number (written; check in Final Cut)
+- [ ] #676 Match clips to scenes by what they're about, with your own AI (written; needs a live try with a key)
+- [ ] #677 One-line clip summary, sent to Final Cut as a note (written; check the note arrives in Final Cut)
+- [ ] #678 Describe silent B-roll from a few frames
+- [ ] #679 Pick the best take by delivery
+- [ ] #680 Draft a story outline and a rough cut from unscripted footage
+
 ## AI coach (epic #636)
 
 - [x] #158 Keys encrypted on the account (envelope encryption, master key outside the database)

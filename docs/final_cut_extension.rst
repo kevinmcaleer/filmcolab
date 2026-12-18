@@ -113,6 +113,24 @@ Sorting footage (epic #618):
   extension's Application Support folder (``Footage/<id>.json``). A shot with
   no clip offers **Mark Needs pickup**; clicking a clip opens its shot in the
   Takes tab (#607).
+- A clip whose name holds a shot number files itself (#675, epic #674). The
+  number is the one the Shoot page gives each shot, scene then shot: ``3.2``,
+  ``3-2``, ``S3-2``, ``S03_02``, ``Sc3 Sh2``, ``Scene 3 Shot 2``, or a scene
+  alone (``S3``, ``Scene 3``). Camera file names such as ``C0012`` or
+  ``IMG_1234`` are never read as one (``shotCode(inClipName:)``). A name only
+  places a clip that says no script line; filing by hand wins over both.
+- **Ask Stanley** sends what is said in each clip (at most 4,000 characters,
+  start and end kept, never the video) in batches of 20 to
+  ``POST /api/storyboards/{id}/footage/brief``, which asks the person's own AI
+  model on the quick tier (task ``footage_brief``) with the scenes and shots
+  numbered like the Shoot page (#676, #677). The endpoint takes the panel's API
+  token, spends the caller's key and stops at their monthly limit. Each clip
+  comes back with a one-line summary, a scene and shot, a confidence and a
+  reason. Clips with no script line are filed on a scene Stanley is at least
+  50% sure of, marked *Stanley's guess*; **Accept his guesses** files them as
+  if by hand. Unsure ones stay in Unsorted with a *File under* link. Summaries
+  show under each clip's name, are kept in ``Footage/<id>.json`` and go to
+  Final Cut as each clip's note with the Marks.
 - ``Trimmer`` marks each clip up from its words and silences (#609). The
   keeper of a line is its last complete take (85% of the line's words) in the
   whole event, clips taken in the order filmed; earlier complete takes are
