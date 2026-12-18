@@ -94,6 +94,20 @@ describe('showing the teleprompter cue', () => {
         assert.equal(band.parentElement.firstElementChild, band);
     });
 
+    test('the row sits in the layer that scrolls with the text, so it keeps up as you scroll', () => {
+        window.eval('measureEditorLineTop = (editor, offset) => offset');
+        const highlight = doc.getElementById('markdown-highlight');
+        editor.scrollTop = 40;
+        window.handleWebSocketMessage({ type: 'teleprompter_cue', cue: { card_id: 3, line: 0 } });
+        const band = doc.querySelector('.editor-teleprompter-line');
+        assert.equal(band.parentElement, highlight);
+        // Placed where its line is in the script, not where it is on screen
+        assert.equal(band.style.top, `${SCRIPT.indexOf('@SAM')}px`);
+        // Redrawing the text keeps it
+        window.updateHighlight();
+        assert.equal(highlight.firstElementChild, band);
+    });
+
     test('closing the teleprompter leaves the playhead where it was', () => {
         window.handleWebSocketMessage({ type: 'teleprompter_cue', cue: { card_id: 3, line: 0 } });
         window.handleWebSocketMessage({ type: 'teleprompter_cue', cue: null });

@@ -496,8 +496,11 @@ function drawScriptHighlight(editor, highlight) {
         return;
     }
     drawnRawLines = scriptRawLines(editor);
+    // The playhead's row is drawn in this layer too (updateEditorCueLine): keep it
+    const band = highlight.querySelector(':scope > .editor-teleprompter-line');
     highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow, ...findings, ...misspelt],
         { quiet: true, rawLines: drawnRawLines });
+    if (band) highlight.prepend(band);
 }
 
 // Draws the layer again for a change outside the text, such as the chosen story shape
@@ -540,7 +543,9 @@ function syncHighlightScroll() {
     if (!editor || !highlight) return;
     highlight.scrollTop = editor.scrollTop;
     highlight.scrollLeft = editor.scrollLeft;
-    updateEditorCueLine();
+    // The playhead's row scrolls with the text by itself; the new editor
+    // measures lines as they come into view, so its row is placed again
+    if (editor.cmView) updateEditorCueLine();
     if (typeof refreshRemoteCarets === 'function') refreshRemoteCarets();
 }
 

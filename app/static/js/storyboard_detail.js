@@ -2236,8 +2236,11 @@ function drawScriptHighlight(editor, highlight) {
         return;
     }
     drawnRawLines = scriptRawLines(editor);
+    // The playhead's row is drawn in this layer too (updateEditorCueLine): keep it
+    const band = highlight.querySelector(':scope > .editor-teleprompter-line');
     highlight.innerHTML = highlightMarkdown(editor.value, [...scriptCommentMarks(), ...tagMarksNow, ...findings, ...misspelt],
         { quiet: true, rawLines: drawnRawLines });
+    if (band) highlight.prepend(band);
 }
 
 // Draws the layer again for a change outside the text, such as the chosen story shape
@@ -2280,7 +2283,9 @@ function syncHighlightScroll() {
     if (!editor || !highlight) return;
     highlight.scrollTop = editor.scrollTop;
     highlight.scrollLeft = editor.scrollLeft;
-    updateEditorCueLine();
+    // The playhead's row scrolls with the text by itself; the new editor
+    // measures lines as they come into view, so its row is placed again
+    if (editor.cmView) updateEditorCueLine();
     if (typeof refreshRemoteCarets === 'function') refreshRemoteCarets();
 }
 
@@ -4250,12 +4255,23 @@ function scrollToMiddle(target) {
     line.scrollTo({ left: middleScrollLeft(line.scrollLeft, box.left, box.width, item.left, item.width), behavior });
 }
 
+// The layer the highlighted row is drawn in: the one that scrolls with the
+// script's text, so the row moves with its line as you scroll rather than a
+// frame or more behind it. The new editor's scroller scrolls by itself; under
+// the textarea it is the highlight that draws the text.
+function editorCueLayer(editor) {
+    if (editor.cmView) return editor.cmView.scrollDOM;
+    return document.getElementById('markdown-highlight')
+        || editor.closest('.editor-highlight-wrapper');
+}
+
 // Highlight the cued row in the editor. With autoScroll, bring it into view
 // unless the user is typing in the editor.
 function updateEditorCueLine(autoScroll = false) {
     const editor = document.getElementById('markdown-editor');
     const wrapper = editor && editor.closest('.editor-highlight-wrapper');
     if (!wrapper) return;
+    const layer = editorCueLayer(editor);
 
     let band = wrapper.querySelector('.editor-teleprompter-line');
     const cue = ensurePlayheadCue();
@@ -4279,9 +4295,9 @@ function updateEditorCueLine(autoScroll = false) {
         band = document.createElement('div');
         band.className = 'editor-teleprompter-line';
         band.title = 'Playhead';
-        // Behind the highlighted text, so the row stays readable
-        wrapper.insertBefore(band, wrapper.firstChild);
     }
+    // First in its layer, behind the text, so the row stays readable
+    if (layer.firstChild !== band) layer.insertBefore(band, layer.firstChild);
 
     const lines = editor.value.split('\n');
     const charOffset = lines.slice(0, lineIndex).reduce((sum, line) => sum + line.length + 1, 0);
@@ -4300,7 +4316,8 @@ function updateEditorCueLine(autoScroll = false) {
         syncHighlightScroll();
     }
 
-    band.style.top = (top - editor.scrollTop) + 'px';
+    // Placed in the script's own coordinates: its layer scrolls it
+    band.style.top = top + 'px';
     band.style.height = height + 'px';
     band.hidden = false;
 }

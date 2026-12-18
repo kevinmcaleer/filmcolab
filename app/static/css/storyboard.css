@@ -1163,7 +1163,9 @@
     margin-left: auto;
 }
 
-/* Editor row under the playhead, drawn behind the text */
+/* Editor row under the playhead, drawn behind the text. It sits in the
+   layer that scrolls with the text (updateEditorCueLine), so it keeps up
+   with its line while you scroll. */
 .editor-teleprompter-line {
     position: absolute;
     left: 0;
@@ -1171,7 +1173,7 @@
     background: var(--fc-color-accent-soft);
     border-left: 3px solid var(--fc-color-playhead);
     pointer-events: none;
-    z-index: 0;
+    z-index: -1;
 }
 
 /* Editor line flash highlight for card-to-markdown scroll */
