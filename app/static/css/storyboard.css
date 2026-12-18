@@ -2945,7 +2945,7 @@
    fill reaches past the section with a shadow, so nothing moves. */
 .filmstrip-group.playhead-section,
 .scene-group.playhead-section {
-    --playhead-fill: color-mix(in srgb, var(--fc-color-playhead) 16%, transparent);
+    --playhead-fill: color-mix(in srgb, var(--fc-color-playhead) 10%, transparent);
     background: var(--playhead-fill);
     border-radius: var(--fc-radius-sm);
 }
