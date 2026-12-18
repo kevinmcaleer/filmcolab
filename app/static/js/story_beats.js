@@ -1574,6 +1574,8 @@ function outlineStoryShots() {
                 sectionId: scene.id,
                 sectionShots: (scene.shots || []).length,
                 title: typeof shotDisplayTitle === 'function' ? shotDisplayTitle(shot) : (shot.title || ''),
+                // A shot named only by its type (`! SHOT` with no `##` name)
+                untitled: !shot.title || shot.title.trim().toUpperCase() === (shot.camera_direction || '').trim().toUpperCase(),
             });
         });
     });
@@ -1594,8 +1596,10 @@ let storyAdding = null;
 // While the tab is redrawn or the script written, the field's blur means nothing
 let storyBusy = false;
 
-// A beat's shots, a row each. A section with one shot is shown by its name and
-// moves as a whole; a shot of a longer section shows the section and its own name.
+// A beat's shots, one line each. A section with one shot is shown by its name and
+// moves as a whole. A shot of a longer section shows its own name, or the section's
+// name and its type when it has none. The dot before each row is its section's colour
+// (as in the filmstrip), and hovering a row names its section.
 // `beat` is the beat's name ('' before the first). With `write` the list is
 // there even when empty, so a row can be dropped on a beat that has none.
 function outlineStoryRowsHTML(row, { write = false } = {}) {
@@ -1605,12 +1609,17 @@ function outlineStoryRowsHTML(row, { write = false } = {}) {
     const adding = storyAdding && beatKey(storyAdding.beat || '') === beatKey(beat) ? storyAdding : null;
     row.shots.forEach((shot) => {
         const place = `data-group="${shot.group}" data-shot="${shot.shot}"`;
+        const dot = `<span class="os-dot scene-colour-${(shot.group % 8) + 1}" aria-hidden="true"></span>`;
+        const when = `<span class="os-when">${storyShort(shot.seconds)}</span>`;
         if (shot.sectionShots === 1) {
             out.push(`<li ${place} data-kind="section"><button type="button" class="os-shot" data-scene-id="${shot.sectionId}" data-cards="${shot.id}">`
-                + `<span class="os-section">${storyEscape(shot.section)}</span><span class="os-when">${storyShort(shot.seconds)}</span></button></li>`);
+                + `${dot}<span class="os-section">${storyEscape(shot.section)}</span>${when}</button></li>`);
         } else {
-            out.push(`<li ${place} data-kind="shot"><button type="button" class="os-shot" data-card-id="${shot.id}" data-cards="${shot.id}">`
-                + `<span class="os-section">${storyEscape(shot.section)}</span>${shot.title ? ` <span class="os-title">${storyEscape(shot.title)}</span>` : ''}<span class="os-when">${storyShort(shot.seconds)}</span></button></li>`);
+            const own = shot.title && !shot.untitled;
+            const name = own ? shot.title : shot.section;
+            const kind = own ? '' : `<span class="os-kind">${storyEscape(shot.title || 'Shot')}</span>`;
+            out.push(`<li ${place} data-kind="shot"><button type="button" class="os-shot" data-card-id="${shot.id}" data-cards="${shot.id}" title="${storyEscape(shot.section)}">`
+                + `${dot}<span class="os-section">${storyEscape(name)}</span>${kind}${when}</button></li>`);
         }
         if (adding && adding.group === shot.group && adding.shot === shot.shot + 1) out.push(field);
     });

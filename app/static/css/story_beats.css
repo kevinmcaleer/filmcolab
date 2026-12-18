@@ -924,7 +924,7 @@
 
 .os-shot {
     display: flex;
-    gap: var(--fc-space-3);
+    gap: var(--fc-space-2);
     width: 100%;
     padding: var(--fc-space-1) var(--fc-space-3);
     border: 0;
@@ -943,15 +943,33 @@
     background: var(--fc-color-accent-soft);
 }
 
-.os-section {
-    color: var(--fc-color-ink);
+.os-shot {
+    align-items: baseline;
 }
 
-.os-title {
+/* One line a row: a long name ends in "…" rather than wrapping */
+.os-section {
     min-width: 0;
     overflow: hidden;
+    color: var(--fc-color-ink);
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* The section's colour, as in the filmstrip */
+.os-dot {
+    flex: none;
+    align-self: center;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--scene);
+}
+
+/* The type of a shot with no name of its own */
+.os-kind {
+    flex: none;
+    font-size: var(--fc-type-micro-size);
 }
 
 /* Editing: a list is there to drop on even when its beat has no rows yet */
