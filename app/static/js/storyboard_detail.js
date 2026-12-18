@@ -3973,13 +3973,15 @@ function scrollEditorToLine(editor, lineIndex) {
     const lineHeight = parseFloat(getComputedStyle(editor).lineHeight) || 22.4;
     const editorHeight = editor.clientHeight;
 
-    editor.scrollTop = Math.max(0, pixelTop - (editorHeight / 3));
-
-    // On a phone or tablet focusing would open the keyboard and fold the sheet
+    // On a phone or tablet focusing would open the keyboard and fold the sheet.
+    // Focus first and without its own scroll: focusing a textarea scrolls back
+    // to its old caret, which undid the scroll below on the first click (#666)
     if (!isNarrowSheet()) {
-        editor.focus();
+        editor.focus({ preventScroll: true });
         editor.setSelectionRange(charOffset, lineEnd);
     }
+
+    editor.scrollTop = Math.max(0, pixelTop - (editorHeight / 3));
 
     // Sync highlight backdrop scroll
     syncHighlightScroll();
