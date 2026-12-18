@@ -142,13 +142,17 @@ describe('the panel', () => {
         assert.equal(body.querySelector('[data-coach-action="review"]').disabled, false);
     });
 
-    test('a changed script is flagged, and a click on a note selects its line', async () => {
+    test('a changed script is flagged, and a click on a note scrolls to its line and selects it', async () => {
         const { window, document, body } = loadPanel({ 'GET /coach': info({ last_review: { script_changed: true } }) },
             { findings: NOTES, impact: IMPACT });
         window.initCoachPanel();
         await tick();
         assert.match(body.querySelector('.coach-stale').textContent, /The script changed since this review/);
+        const scrolled = [];
+        window.scrollEditorToLine = (_, line) => scrolled.push(line);
         body.querySelector('[data-coach-finding="2"] .coach-note-text').click();
+        // The script scrolls to the note's line, the way the outline does
+        assert.deepEqual(scrolled, [8]);
         const editor = document.getElementById('markdown-editor');
         assert.equal(editor.value.slice(editor.selectionStart, editor.selectionEnd), 'The servos use PWM.');
         assert.ok(body.querySelector('[data-coach-finding="2"]').classList.contains('active'));
