@@ -156,20 +156,11 @@
     font-weight: 650;
 }
 
-/* Who speaks, and what they say, with a bar under the numbers' column */
+/* Who speaks; what they say needs no mark of its own */
 .sx-cue {
     color: var(--fc-color-script-character);
     font-weight: 700;
     letter-spacing: 0.04em;
-}
-
-.sx-dialogue::before {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: calc(-1 * (var(--script-icon-gap) + 11.5px));
-    border-left: 3px solid rgba(var(--fc-rgb-script-character), 0.5);
-    content: "";
 }
 
 .sx-aside {
@@ -313,10 +304,6 @@
 .script-cm.sx-screenplay .sx-dialogue {
     padding-right: 18ch;
     padding-left: 10ch;
-}
-
-.script-cm.sx-screenplay .sx-dialogue::before {
-    content: none;
 }
 
 .script-cm.sx-screenplay .sx-aside {
