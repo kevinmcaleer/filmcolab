@@ -190,7 +190,9 @@ async function connectOpenRouter() {
     if (!password) return;
     try {
         const answer = await apiRequest('/api/me/ai/openrouter/start', { method: 'POST', body: JSON.stringify({ password }) });
-        window.location.assign(answer.url);
+        // From the settings dialog the whole window goes, and the way back reopens it
+        if (typeof leaveSettingsFor === 'function') leaveSettingsFor(answer.url, { returnHash: '#ai-coach' });
+        else window.location.assign(answer.url);
     } catch (error) {
         showFlashMessage(error.message || "Couldn't start the connection. Check your connection and try again.", 'danger');
     }
@@ -247,6 +249,19 @@ function initAiSettings() {
 
 // ---- The page OpenRouter sends the person back to (issue #624) ----
 
+// The page the settings dialog was open over when OpenRouter was started from
+// it (settings_dialog.js keeps it; that page opens the dialog again), else Profile
+function openRouterReturnPage() {
+    try {
+        const saved = JSON.parse(sessionStorage.getItem('filmcolab.settings.return') || 'null');
+        const page = saved?.page;
+        if (typeof page === 'string' && page.startsWith('/') && !page.startsWith('//')) return page;
+    } catch {
+        /* no storage */
+    }
+    return '/profile#ai-coach';
+}
+
 async function finishOpenRouter() {
     const page = document.getElementById('openrouter-return');
     if (!page) return;
@@ -264,7 +279,8 @@ async function finishOpenRouter() {
     }
     try {
         await apiRequest('/api/me/ai/openrouter/finish', { method: 'POST', body: JSON.stringify({ code }) });
-        window.location.assign('/profile#ai-coach');
+        // Back to the page the settings dialog was opened over, which opens it again
+        window.location.assign(openRouterReturnPage());
     } catch (error) {
         failed(error.message || "Couldn't finish the connection. Start again from your profile.");
     }

@@ -446,6 +446,30 @@ Which to use:
   brought back (a scene with shots, a character who speaks in the script, an
   API token), asks with ``askConfirm`` first.
 
+Settings dialog
+---------------
+
+Profile and Billing open in a dialog over the page you are on, so closing it
+puts you back where you were working. ``app.js`` turns a click on any
+``/profile`` or ``/billing`` link, ``/profile#ai-coach`` included, into the
+dialog, fetching ``app/static/js/settings_dialog.js`` on first use so pages
+pay nothing for it until then. A click with Cmd, Ctrl or Shift still goes to
+the full page, and so does the link on Profile or Billing themselves.
+
+- The dialog holds the real page in a frame, loaded with ``?embed=1``.
+  ``base.html`` then sets ``html.is-embedded``, which hides the app bar,
+  footer and page heading, and leaves out the quick switcher and quick idea.
+- Inside the frame, Profile and Billing link to each other in place; any other
+  link, and a move to the log in page, takes the whole window. Escape closes
+  the dialog unless a menu or confirm box inside it is open.
+- Any change sent to the API from the frame counts as a save. When the dialog
+  closes after one, ``filmcolab:settings-changed`` fires on ``window``: the
+  project page reloads the project (reading speed, writing style) and the AI
+  coach panel checks its connection again.
+- Connecting OpenRouter leaves the site. Before it goes, the page underneath
+  is kept in ``sessionStorage`` (``filmcolab.settings.return``); the way back
+  returns there and opens the dialog on the AI coach section.
+
 Changing a token
 ----------------
 

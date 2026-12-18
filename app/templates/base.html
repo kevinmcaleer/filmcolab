@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"{% if embedded %} class="is-embedded"{% endif %}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -127,8 +127,13 @@
     <script src="{{ url_for('static', path='/js/app.js') }}?v={{ app_version }}"></script>
     <script src="{{ url_for('static', path='/js/dialogs.js') }}?v={{ app_version }}"></script>
     <script src="{{ url_for('static', path='/js/whats_new.js') }}?v={{ app_version }}"></script>
+    {% if embedded %}
+    <!-- This page is inside the settings dialog; app.js fetches the dialog itself on other pages -->
+    <script src="{{ url_for('static', path='/js/settings_dialog.js') }}?v={{ app_version }}"></script>
+    {% else %}
     <script src="{{ url_for('static', path='/js/quick_switcher.js') }}?v={{ app_version }}"></script>
     <script src="{{ url_for('static', path='/js/quick_idea.js') }}?v={{ app_version }}"></script>
+    {% endif %}
     
     {% block extra_js %}{% endblock %}
 </body>
