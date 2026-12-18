@@ -4,7 +4,10 @@ by the model on the calling person's own key. Notes are pinned to the lines
 they quote, as review findings (issue #457), with an overall score.
 
 The rubric below is FilmColab's own wording of general video craft. A
-channel's own rules are the notes on its channel profile.
+channel's own rules are the lines of "My rules" on its channel profile (the
+profile's `notes`). Every request to the model carries both, with the
+creative direction (locked fields stated as fixed) and, once there are
+published videos, the channel's learnings as evidence (issue #627).
 """
 import json
 import logging
@@ -14,8 +17,8 @@ from typing import List, Optional
 from sqlalchemy.orm import Session
 
 from app.models import Comment, ImpactScore, Storyboard, User
-from app.services import ai_gateway, script_checks
-from app.services.creative_direction import agent_context
+from app.services import ai_gateway, performance, script_checks
+from app.services.creative_direction import LABELS, agent_context
 
 logger = logging.getLogger(__name__)
 
@@ -68,8 +71,9 @@ SCHEMA = {
                     "severity": {"type": "string", "enum": list(SEVERITIES)},
                     "note": {"type": "string"},
                     "suggestion": {"type": "string"},
+                    "rule": {"type": "integer"},
                 },
-                "required": ["quote", "category", "severity", "note", "suggestion"],
+                "required": ["quote", "category", "severity", "note", "suggestion", "rule"],
                 "additionalProperties": False,
             },
         },
@@ -91,6 +95,7 @@ The script is in a markdown format: lines starting with // are the creator's own
 
 Judge the script against this rubric:
 {rubric}
+and against the channel's own rules, when the creator has written any.
 
 How to write notes:
 - Write between 3 and {max_notes} notes, the most useful first. A script that is already good gets few.
@@ -100,7 +105,11 @@ can be pinned to that line. Never quote a // line, a ### heading or a ! shot lin
 - "suggestion" is a rewrite of the quoted line the creator could use as it stands, in their voice, or an empty string \
 when the fix is to cut or move the line.
 - "severity" is high for something that will lose viewers, medium for something worth fixing, low for polish.
+- "category" is the rubric item the note is about. When the note is there because the script breaks one of the \
+channel's own rules, also put that rule's number in "rule"; otherwise "rule" is 0. Rules count from 1.
 - Honour the creative direction and the channel's rules below. Never suggest changing a locked field.
+- Channel learnings, when given, are evidence from the creator's own published videos. A note may cite them, \
+saying what they show, but only where they have enough videos behind them.
 - Do not invent facts about the build, the product or the channel. Do not praise for its own sake.
 - No exclamation marks and no emoji.
 - Give each scored rubric item a score from 0 to 10, and a "summary" of one or two sentences that says the single most \
@@ -123,6 +132,9 @@ and has asked you to help settle it.
 
 The script is in a markdown format: lines starting with // are the creator's own notes and are never spoken; \
 ### starts a section; a line starting with ! starts a shot and names its type; other lines are what is said or done.
+
+What you look for in a script:
+{rubric}
 
 How to answer:
 - "answer" is your reply in the thread: two to four plain sentences that settle the comment. Take a position and say \
@@ -160,26 +172,52 @@ def system_prompt(tone: str) -> str:
 
 
 def channel_rules(context: dict) -> List[str]:
-    """The channel's own rules: one per line of the channel profile's notes."""
+    """The channel's own rules: one per line of "My rules" on the channel profile (its notes)."""
     notes = (context.get("channel_profile") or {}).get("notes") or ""
     return [line.strip(" -•\t") for line in notes.splitlines() if line.strip(" -•\t")]
 
 
+def coach_context(db: Session, storyboard: Storyboard) -> dict:
+    """What an agent is given, plus the owner's channel learnings when there are any (issue #627)."""
+    context = agent_context(db, storyboard)
+    owner = storyboard.owner
+    context["learnings"] = performance.learnings_for(db, owner) if owner else None
+    return context
+
+
+def _locked_lines(context: dict) -> List[str]:
+    """Each locked field with its value, so the model reads it as fixed rather than as a name."""
+    values = context.get("creative_direction") or {}
+    lines = []
+    for name in context.get("locked") or []:
+        value = values.get(name)
+        shown = " / ".join(value) if isinstance(value, list) else value
+        lines.append(f"- {LABELS.get(name, name)}: {shown}" if shown else f"- {LABELS.get(name, name)} (not filled in)")
+    return lines
+
+
 def review_prompt(storyboard: Storyboard, context: dict) -> str:
-    """What the model is given: the project, its direction, the channel's rules, then the script."""
-    direction = {name: value for name, value in (context.get("creative_direction") or {}).items() if value}
+    """What the model is given: the project, its direction, the channel's rules and learnings, then the script."""
+    locked = set(context.get("locked") or [])
+    direction = {name: value for name, value in (context.get("creative_direction") or {}).items()
+                 if value and name not in locked}
     profile = {name: value for name, value in (context.get("channel_profile") or {}).items()
                if value and name != "notes"}
     parts = [f"Project title: {storyboard.title}"]
+    if locked:
+        parts.append("Fixed for this video (locked by the creator: work with these, never suggest changing them):\n"
+                     + "\n".join(_locked_lines(context)))
     if direction:
         parts.append("Creative direction for this video:\n" + json.dumps(direction, indent=2, default=str))
-    if context.get("locked"):
-        parts.append("Locked fields (do not suggest changing these): " + ", ".join(context["locked"]))
     if profile:
         parts.append("Channel profile:\n" + json.dumps(profile, indent=2, default=str))
     rules = channel_rules(context)
     if rules:
-        parts.append("The channel's own rules:\n" + "\n".join(f"- {rule}" for rule in rules))
+        parts.append("The channel's own rules, numbered:\n"
+                     + "\n".join(f"{number}. {rule}" for number, rule in enumerate(rules, 1)))
+    if context.get("learnings"):
+        parts.append("Channel learnings (evidence from the creator's published videos):\n<learnings>\n"
+                     + context["learnings"] + "\n</learnings>")
     parts.append("The script:\n<script>\n" + (storyboard.script_markdown or "") + "\n</script>")
     return "\n\n".join(parts)
 
@@ -215,8 +253,17 @@ def verdict_of(overall: Optional[int], notes: List[dict]) -> str:
     return "revise" if any(note["severity"] == "high" for note in notes) else "ship"
 
 
-def notes_from(items: List[dict]) -> List[dict]:
+def rule_of(item: dict, rules: List[str]) -> Optional[str]:
+    """The channel rule a note says it came from, by its number, as the rule reads now."""
+    number = item.get("rule")
+    if isinstance(number, bool) or not isinstance(number, int) or not 1 <= number <= len(rules):
+        return None
+    return rules[number - 1]
+
+
+def notes_from(items: List[dict], rules: Optional[List[str]] = None) -> List[dict]:
     """The model's notes as findings, dropping any that are empty or malformed."""
+    rules = rules or []
     notes = []
     for item in items[:MAX_NOTES]:
         text = (item.get("note") or "").strip()
@@ -224,7 +271,8 @@ def notes_from(items: List[dict]) -> List[dict]:
             continue
         severity = item.get("severity") if item.get("severity") in SEVERITIES else "medium"
         notes.append({"quote": (item.get("quote") or "").strip(), "finding": text, "severity": severity,
-                      "category": item["category"], "suggestion": (item.get("suggestion") or "").strip() or None})
+                      "category": item["category"], "suggestion": (item.get("suggestion") or "").strip() or None,
+                      "rule": rule_of(item, rules)})
     return notes
 
 
@@ -232,7 +280,7 @@ def estimate(db: Session, storyboard: Storyboard, user: User) -> dict:
     """Which model a review would use and about what it would cost. Raises AiNotConnected."""
     choice = ai_gateway.choice_for(db, user, "deep")
     tone = ai_gateway.settings_of(db, user.id).tone
-    prompt = review_prompt(storyboard, agent_context(db, storyboard))
+    prompt = review_prompt(storyboard, coach_context(db, storyboard))
     return {"provider": choice.provider, "model": choice.model,
             "model_label": ai_gateway.catalog.label_of(choice.provider, choice.model),
             "estimate_microdollars": ai_gateway.estimate_microdollars(choice, system_prompt(tone), prompt,
@@ -261,10 +309,11 @@ async def review_script(db: Session, storyboard: Storyboard, user: User) -> Revi
     gateway raises.
     """
     tone = ai_gateway.settings_of(db, user.id).tone
-    prompt = review_prompt(storyboard, agent_context(db, storyboard))
+    context = coach_context(db, storyboard)
+    prompt = review_prompt(storyboard, context)
     result = await ai_gateway.complete(db, user, TASK, system_prompt(tone), prompt, SCHEMA, tier="deep",
                                        storyboard_id=storyboard.id)
-    notes = notes_from(result.data.get("notes") or [])
+    notes = notes_from(result.data.get("notes") or [], channel_rules(context))
     dimensions = dimensions_from(result.data.get("scores") or [])
     overall = overall_of(dimensions)
     findings = script_checks.add_findings(db, storyboard, "review", notes, COACH, AGENT, model=result.model_label)
@@ -280,7 +329,7 @@ async def review_script(db: Session, storyboard: Storyboard, user: User) -> Revi
 
 
 def answer_system_prompt(tone: str) -> str:
-    return ANSWER_SYSTEM.format(tone=TONE_LINES.get(tone, TONE_LINES["direct"]))
+    return ANSWER_SYSTEM.format(rubric=_rubric_text(), tone=TONE_LINES.get(tone, TONE_LINES["direct"]))
 
 
 def pinned_words(storyboard: Storyboard, thread: Comment) -> str:
@@ -312,7 +361,7 @@ async def answer_comment(db: Session, storyboard: Storyboard, thread: Comment, u
     carries the model's name. Raises what the gateway raises.
     """
     tone = ai_gateway.settings_of(db, user.id).tone
-    prompt = answer_prompt(storyboard, agent_context(db, storyboard), thread)
+    prompt = answer_prompt(storyboard, coach_context(db, storyboard), thread)
     result = await ai_gateway.complete(db, user, ANSWER_TASK, answer_system_prompt(tone), prompt, ANSWER_SCHEMA,
                                        tier="deep", storyboard_id=storyboard.id)
     answer = str(result.data.get("answer") or "").strip()[:MAX_ANSWER_CHARACTERS]
@@ -347,6 +396,9 @@ The script is in a markdown format: lines starting with // are the creator's own
 ### starts a section; a line starting with ! starts a shot and names its type, such as ! TALKING HEAD or ! CLOSE UP; \
 other lines are what is said or done.
 
+What you look for in a script:
+{rubric}
+
 How to answer:
 - "answer" is your reply in the chat: plain sentences, short enough to read beside the script. Answer the creator's \
 latest message. Earlier messages are context: do not repeat them.
@@ -371,7 +423,7 @@ class ChatAnswer:
 
 
 def chat_system_prompt(tone: str) -> str:
-    return CHAT_SYSTEM.format(tone=TONE_LINES.get(tone, TONE_LINES["direct"]))
+    return CHAT_SYSTEM.format(rubric=_rubric_text(), tone=TONE_LINES.get(tone, TONE_LINES["direct"]))
 
 
 def chat_turns(messages: List[dict]) -> List[dict]:
@@ -411,7 +463,7 @@ async def chat(db: Session, storyboard: Storyboard, user: User, messages: List[d
     if not turns or turns[-1]["role"] != "you":
         raise ValueError("The last message must be the creator's.")
     tone = ai_gateway.settings_of(db, user.id).tone
-    prompt = chat_prompt(storyboard, agent_context(db, storyboard), turns, section, selection)
+    prompt = chat_prompt(storyboard, coach_context(db, storyboard), turns, section, selection)
     result = await ai_gateway.complete(db, user, CHAT_TASK, chat_system_prompt(tone), prompt, CHAT_SCHEMA,
                                        tier="deep", storyboard_id=storyboard.id)
     db.commit()   # the usage is kept whatever came back

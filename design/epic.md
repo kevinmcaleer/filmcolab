@@ -4144,3 +4144,14 @@ Kev asked (2026-12-18) whether the Final Cut panel could read clip names and use
 - The endpoint takes an API token (unlike the coach's review and chat, which need a sign-in) because the panel only has one. The spend is still the caller's own key and limit.
 - Summaries are kept per project on the Mac with the rest of the footage library, and go to Final Cut as the clip's `<note>`, which comes first inside an `asset-clip`.
 
+
+
+## Stanley's rubric and your channel's own rules (issue #627)
+
+Kev asked for #627 (2026-12-18). The rubric was already in `coach.py` (#626); this makes it visible and lets the creator's rules steer a review.
+
+- **Rules live in the profile's `notes`.** The Channel profile's Notes box is now labelled **My rules** (one per line). It was already read as the channel's rules and its placeholder was "Anything every video should honour", so no new column and nothing to move. They are the project owner's rules, so an editor's review of someone else's project uses the owner's.
+- **Numbered rules, and `rule` on a note.** The prompt numbers the rules; the review schema gains `rule` (0 = none). `coach.rule_of` turns the number back into the rule's words and drops anything out of range. `script_findings.rule` keeps the words as they read then (migration `a7d3e9c1b5f2`), so editing the rules later does not change an old note. A note's `category` stays the rubric item.
+- **Every request.** `coach_context` = `agent_context` + the owner's learnings (`performance.learnings_for`: their edited text, else the generated summary once any video is published). Review, comment answers and chat all use it; the answer and chat system prompts now carry the rubric too. Locked fields go first with their values, under "Fixed for this video", and are left out of the direction JSON.
+- **Panel.** "What Stanley looks for" is a view in the coach panel (`coachState.view = 'rubric'`), from a link under the intro and the verdict, the intro's chips, a note's rubric chip (opens at that item) and a note's "Your rule" line. `GET …/coach` returns `rules` as a list (was a count), `own_rules` and `learnings`.
+- **Not done.** Editing the rubric itself: the issue asks for it to be visible, not editable.

@@ -353,7 +353,7 @@ Table channel_profiles {
   voice text
   pillars json [note: 'List of pillar names']
   audiences json [note: 'List of audiences']
-  notes text
+  notes text [note: 'My rules: one per line, every coach review is held to them (#627)']
   updated_at timestamptz [default: `now()`]
 }
 
@@ -394,6 +394,7 @@ Table script_findings {
   finding text [not null]
   severity varchar(10) [note: 'high, medium or low (reviews)']
   category varchar(20) [note: 'The coach rubric item a note is about: hook, promise, structure, pacing, clarity, payoff or ending (#627)']
+  rule text [note: 'The channel rule (My rules) a coach note came from, in its words when written (#627)']
   verdict varchar(40) [note: 'A fact check verdict as written']
   source text
   suggestion text [note: 'A rewrite to consider']

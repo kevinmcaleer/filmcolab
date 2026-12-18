@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.models import (AiUsage, ChannelProfile, CollaborationRole, ScriptFinding, Storyboard,
-                        StoryboardCollaborator)
+from app.models import (AiUsage, ChannelLearnings, ChannelProfile, CollaborationRole, CreativeDirection,
+                        ScriptFinding, Storyboard, StoryboardCollaborator)
 from app.services import ai_keys, coach
 from app.services import script_checks as checks
 from app.services.ai_gateway import providers
@@ -105,7 +105,7 @@ class TestRubric:
         context = coach.agent_context(db, project)
         assert coach.channel_rules(context) == ["Never open with a greeting", "Say MicroPython, not Python"]
         prompt = coach.review_prompt(project, context)
-        assert "Project title: Grover" in prompt and "- Never open with a greeting" in prompt
+        assert "Project title: Grover" in prompt and "1. Never open with a greeting" in prompt
         assert "Warm and curious" in prompt and prompt.endswith("<script>\n" + SCRIPT + "\n</script>")
 
 
@@ -171,7 +171,8 @@ class TestApi:
     def test_before_a_key(self, client, auth_headers, project, ai_master_key):
         body = client.get(self.url(project), headers=auth_headers).json()
         assert body["available"] is True and body["connected"] is False and body["can_review"] is True
-        assert len(body["rubric"]) == 7 and body["rules"] == 0 and body["last_review"] is None
+        assert len(body["rubric"]) == 7 and body["rules"] == [] and body["last_review"] is None
+        assert body["own_rules"] is True and body["learnings"] is False
         answer = client.post(self.url(project, "/review"), headers=auth_headers)
         assert answer.status_code == 409 and "Connect an AI" in answer.json()["detail"]
 
@@ -254,6 +255,77 @@ class TestApi:
         token = client.post("/api/auth/tokens", json={"name": "Agent"}, headers=auth_headers).json()["token"]
         answer = client.post(self.url(project, "/review"), headers={"Authorization": f"Bearer {token}"})
         assert answer.status_code == 403 and model.calls == []
+
+
+class TestRulesAndRubric:
+    """Issue #627: the rubric and the channel's own rules go in every request, and a note names its rule."""
+
+    def rules(self, db, user, text):
+        db.add(ChannelProfile(user_id=user.id, notes=text))
+        db.commit()
+
+    def test_adding_a_rule_changes_the_next_review(self, db, test_user, project, connected, model):
+        asyncio.run(coach.review_script(db, project, test_user))
+        assert "own rules" not in model.calls[0].prompt
+        self.rules(db, test_user, "Always show the finished build first\nNever open with a greeting")
+        asyncio.run(coach.review_script(db, project, test_user))
+        prompt = model.calls[1].prompt
+        assert "The channel's own rules, numbered:\n1. Always show the finished build first\n" \
+               "2. Never open with a greeting" in prompt
+        assert '"notes"' not in prompt   # the rules are not sent twice as profile fields
+        assert all(f"- {key} (" in model.calls[1].system for key in coach.CATEGORIES)
+        assert '"rule"' in json.dumps(model.calls[1].schema)
+
+    def test_a_note_names_the_rule_it_came_from(self, db, test_user, project, connected, model):
+        self.rules(db, test_user, "Always show the finished build first\nNever open with a greeting")
+        notes = [dict(ANSWER["notes"][0], rule=2), dict(ANSWER["notes"][1], rule=0)]
+        model.answer = {**ANSWER, "notes": notes}
+        review = asyncio.run(coach.review_script(db, project, test_user))
+        assert [finding.rule for finding in review.findings] == ["Never open with a greeting", None]
+        assert review.findings[0].category == "hook"
+        dicts = [checks.finding_dict(finding, SCRIPT) for finding in review.findings]
+        assert dicts[0]["rule"] == "Never open with a greeting" and dicts[1]["rule"] is None
+
+    def test_a_rule_number_out_of_range_is_dropped(self):
+        rules = ["One", "Two"]
+        assert [coach.rule_of({"rule": value}, rules) for value in (1, 2, 3, 0, -1, "1", True, None)] == [
+            "One", "Two", None, None, None, None, None, None]
+
+    def test_locked_fields_are_stated_as_fixed(self, db, project):
+        db.add(CreativeDirection(storyboard_id=project.id, working_title="Grover maps my room", hook="Show the map",
+                                 locked=["working_title", "audience"]))
+        db.commit()
+        prompt = coach.review_prompt(project, coach.coach_context(db, project))
+        fixed = prompt.split("Fixed for this video")[1].split("\n\n")[0]
+        assert "never suggest changing them" in fixed and ": Grover maps my room" in fixed
+        assert "(not filled in)" in fixed
+        direction = prompt.split("Creative direction for this video:\n")[1].split("\n\n")[0]
+        assert "Show the map" in direction and "Grover maps my room" not in direction
+
+    def test_channel_learnings_are_sent_as_evidence(self, db, test_user, project):
+        assert coach.coach_context(db, project)["learnings"] is None
+        db.add(ChannelLearnings(user_id=test_user.id, text="Build-first openings hold 20% more viewers."))
+        db.commit()
+        prompt = coach.review_prompt(project, coach.coach_context(db, project))
+        assert "<learnings>\nBuild-first openings hold 20% more viewers.\n</learnings>" in prompt
+        assert "Channel learnings" in coach.system_prompt("direct")
+
+    def test_answers_and_chats_carry_the_rubric(self):
+        for system in (coach.answer_system_prompt("direct"), coach.chat_system_prompt("gentle")):
+            assert all(f"- {key} (" in system for key in coach.CATEGORIES) and "{" not in system
+
+    def test_the_panel_lists_the_owners_rules(self, client, db, auth_headers, premium_auth_headers, premium_user,
+                                              test_user, project, ai_master_key):
+        self.rules(db, test_user, "- Always show the finished build first\n")
+        db.add(ChannelLearnings(user_id=test_user.id, text="Short videos do better."))
+        db.add(StoryboardCollaborator(storyboard_id=project.id, user_id=premium_user.id,
+                                      role=CollaborationRole.EDITOR))
+        db.commit()
+        mine = client.get(f"/api/storyboards/{project.id}/coach", headers=auth_headers).json()
+        assert mine["rules"] == ["Always show the finished build first"] and mine["own_rules"] is True
+        assert mine["learnings"] is True
+        theirs = client.get(f"/api/storyboards/{project.id}/coach", headers=premium_auth_headers).json()
+        assert theirs["rules"] == mine["rules"] and theirs["own_rules"] is False
 
 
 QUESTION = "This rover has no camera, yet it drew my whole room."

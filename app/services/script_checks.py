@@ -67,7 +67,7 @@ def finding_dict(finding: ScriptFinding, script: str) -> dict:
     return {
         "id": finding.id, "kind": finding.kind, "kind_label": KIND_LABELS.get(finding.kind, finding.kind),
         "pass_number": finding.pass_number, "quote": finding.quote, "finding": finding.finding,
-        "severity": finding.severity, "category": finding.category, "verdict": finding.verdict,
+        "severity": finding.severity, "category": finding.category, "rule": finding.rule, "verdict": finding.verdict,
         "source": finding.source,
         "suggestion": finding.suggestion, "status": finding.status, "reason": finding.reason,
         "written_by": finding.written_by, "written_source": finding.written_source,
@@ -108,7 +108,7 @@ def add_findings(db: Session, storyboard: Storyboard, kind: str, items: List[dic
         finding = ScriptFinding(
             storyboard_id=storyboard.id, kind=kind, pass_number=number, quote=(item.get("quote") or "").strip(),
             finding=item["finding"].strip(), severity=item.get("severity"), category=item.get("category"),
-            verdict=item.get("verdict"), written_model=model,
+            rule=item.get("rule"), verdict=item.get("verdict"), written_model=model,
             source=item.get("source"), suggestion=item.get("suggestion"), status="open", written_by=writer,
             written_source=source, script_saved_at=storyboard.script_saved_at, created_at=now)
         db.add(finding)

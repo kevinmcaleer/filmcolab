@@ -71,11 +71,15 @@ async def read_coach(storyboard_id: int, current_user: User = Depends(get_sessio
     """What the coach panel shows before a click: whether AI is connected, the model and the likely cost."""
     storyboard = await get_user_storyboard(storyboard_id, current_user, db)
     role = get_storyboard_role(storyboard, current_user, db)
+    context = coach.coach_context(db, storyboard)
     return {
         "available": ai_keys.available(),
         "can_review": role != CollaborationRole.VIEWER,
         "rubric": coach.rubric_list(),
-        "rules": len(coach.channel_rules(coach.agent_context(db, storyboard))),
+        # The project owner's rules: the ones every review of this project is held to (issue #627)
+        "rules": coach.channel_rules(context),
+        "own_rules": storyboard.user_id == current_user.id,
+        "learnings": bool(context.get("learnings")),
         "last_review": coach.last_review(db, storyboard),
         **_plan(db, storyboard, current_user),
     }

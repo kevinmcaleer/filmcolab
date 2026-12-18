@@ -10,7 +10,7 @@ from typing import Dict, List, Optional
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.models import Cut, PublishedVideo, Storyboard, StoryboardCollaborator, User, VideoStat
+from app.models import ChannelLearnings, Cut, PublishedVideo, Storyboard, StoryboardCollaborator, User, VideoStat
 from app.services import youtube
 from app.services.video_stats import milestones
 
@@ -231,3 +231,16 @@ def learnings_text(data: Dict) -> str:
             lines.append(f"- {video['title']}: {video['views_28d']:,} views" + (f" ({extra})" if extra else ""))
     lines.append(data["drop_off_note"])
     return "\n".join(lines)
+
+
+def learnings_for(db: Session, user: User) -> Optional[str]:
+    """
+    The learnings an assistant is given as evidence: the user's own wording
+    when they edited them, else the generated text once any video is
+    published, else None (issue #627).
+    """
+    edited = db.query(ChannelLearnings).filter(ChannelLearnings.user_id == user.id).first()
+    if edited and (edited.text or "").strip():
+        return edited.text.strip()
+    data = build_learnings(video_performance(db, user))
+    return learnings_text(data) if data["published_videos"] else None

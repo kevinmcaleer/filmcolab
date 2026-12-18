@@ -4,7 +4,7 @@
 // underlined in the script and listed on the Checks tab too; here each one is
 // a card with its fix. script_outline.js fetches this file with the panel.
 
-const coachState = { info: null, busy: false, failed: '', chat: [], chatBusy: false, chatFailed: '', view: 'review' };
+const coachState = { info: null, busy: false, failed: '', chat: [], chatBusy: false, chatFailed: '', view: 'review', rubricItem: '' };
 // Reviews written before the coach was named Stanley are still its own
 const COACH_NAMES = ['Stanley', 'Coach'];
 const COACH_LEVEL_WORDS = { high: 'Fix first', medium: 'Worth fixing', low: 'Small' };
@@ -52,6 +52,61 @@ function coachRubricName(key) {
     return item ? item.name : 'Note';
 }
 
+// The words for a count of the creator's rules
+function coachRulesWords(count) {
+    return count === 1 ? '1 rule of yours' : `${count} rules of yours`;
+}
+
+// "What Stanley looks for": the rubric in plain words, then the channel's own
+// rules (issue #627). `item` is the rubric key, or 'rules', to show first.
+function coachLooksForHtml(info, item) {
+    const rubric = (info.rubric || []).map(each => `
+        <li class="coach-rubric-item${each.key === item ? ' active' : ''}" id="coach-rubric-${coachText(each.key)}" tabindex="-1">
+            <b>${coachText(each.name)}</b>
+            <span>${coachText(each.checks)}</span>
+        </li>`).join('');
+    const rules = info.rules || [];
+    const edit = info.own_rules
+        ? '<a class="btn btn-light coach-small" href="/profile#channel-profile">Edit your rules</a>'
+        : '';
+    const ruleList = rules.length
+        ? `<ol class="coach-rule-list">${rules.map(rule => `<li>${coachText(rule)}</li>`).join('')}</ol>`
+        : `<p class="coach-muted">${info.own_rules
+            ? 'You have no rules yet. Add one per line under My rules on your channel profile, such as "Always show the finished build first".'
+            : 'The owner of this project has no rules yet.'}</p>`;
+    return `
+        <div class="coach-chat-head">
+            <button type="button" class="btn btn-light coach-small" data-coach-action="show-review">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Back</button>
+        </div>
+        <div class="coach-scroll">
+            <div class="coach-intro">
+                <h4>What Stanley looks for</h4>
+                <p>Every review, answer and chat checks the script against these, along with your channel profile and
+                   this project's creative direction. Each note names the one it came from.</p>
+                <ol class="coach-rubric list-unstyled">${rubric}</ol>
+            </div>
+            <div class="coach-intro coach-rules${item === 'rules' ? ' active' : ''}" id="coach-rubric-rules" tabindex="-1">
+                <h4>${info.own_rules ? 'Your rules' : "The channel's rules"}</h4>
+                ${ruleList}
+                ${edit}
+                ${info.learnings ? `<p class="coach-muted coach-learnings"><i class="bi bi-graph-up" aria-hidden="true"></i>
+                    Stanley also reads the channel's learnings from published videos as evidence, and may say what they show.</p>` : ''}
+            </div>
+        </div>`;
+}
+
+function showCoachLooksFor(item) {
+    coachState.view = 'rubric';
+    coachState.rubricItem = item || '';
+    renderCoachPanel();
+    const target = item && document.getElementById(`coach-rubric-${item}`);
+    if (target) {
+        target.scrollIntoView({ block: 'nearest' });
+        target.focus({ preventScroll: true });
+    }
+}
+
 function coachEditorText() {
     const editor = document.getElementById('markdown-editor');
     return editor ? editor.value : '';
@@ -70,12 +125,15 @@ function coachNoteHtml(finding, text, canEdit) {
     return `
         <li class="coach-note coach-note-${level}${finding.id === checksState.active ? ' active' : ''}" data-coach-finding="${finding.id}" tabindex="-1">
             <p class="coach-note-head">
-                <span class="coach-chip">${coachText(coachRubricName(finding.category))}</span>
+                <button type="button" class="coach-chip" data-coach-action="rubric" data-coach-item="${coachText(finding.category || '')}"
+                        aria-label="${coachText(coachRubricName(finding.category))}: what Stanley looks for">${coachText(coachRubricName(finding.category))}</button>
                 <span>${COACH_LEVEL_WORDS[level] || COACH_LEVEL_WORDS.medium}</span>
                 <span class="coach-note-where">${coachText(where ? section : 'No longer in the script')}</span>
             </p>
             ${finding.quote ? `<blockquote class="coach-quote">${coachText(finding.quote)}</blockquote>` : ''}
             <p class="coach-note-text">${coachText(finding.finding)}</p>
+            ${finding.rule ? `<button type="button" class="coach-rule" data-coach-action="rubric" data-coach-item="rules">
+                <i class="bi bi-bookmark" aria-hidden="true"></i> Your rule: ${coachText(finding.rule)}</button>` : ''}
             ${finding.suggestion ? `<div class="coach-try"><b>Try</b>${coachText(finding.suggestion)}</div>` : ''}
             ${actions}
         </li>`;
@@ -105,6 +163,7 @@ function coachReviewHtml(info, impact, notes, text) {
                 <p class="coach-muted">${coachText(impact.written_model || 'Your AI')} · ${coachText(formatRelativeTime(impact.created_at))}</p>
                 ${again}
             </div>
+            <button type="button" class="btn btn-link coach-link" data-coach-action="rubric">What Stanley looks for</button>
             ${coachBusyHtml()}${coachFailedHtml()}
         </div>
         <ul class="coach-scroll coach-notes list-unstyled">
@@ -124,8 +183,10 @@ function coachFailedHtml() {
 }
 
 function coachIntroHtml(info) {
-    const chips = info.rubric.map(item => `<li title="${coachText(item.checks)}">${coachText(item.name)}</li>`).join('');
-    const rules = info.rules ? `<li>${info.rules === 1 ? '1 rule of yours' : `${info.rules} rules of yours`}</li>` : '';
+    const chips = info.rubric.map(item => `
+        <li><button type="button" data-coach-action="rubric" data-coach-item="${coachText(item.key)}">${coachText(item.name)}</button></li>`).join('');
+    const count = (info.rules || []).length;
+    const rules = count ? `<li><button type="button" data-coach-action="rubric" data-coach-item="rules">${coachRulesWords(count)}</button></li>` : '';
     const start = !info.can_review
         ? '<p class="coach-muted">Only people who can edit this project can ask for a review.</p>'
         : `<button type="button" class="btn btn-primary coach-wide" data-coach-action="review"${coachState.busy ? ' disabled' : ''}>
@@ -137,7 +198,7 @@ function coachIntroHtml(info) {
                 <h4>Get a review of this script</h4>
                 <p>Stanley reads your script against what holds attention, your channel profile and this
                    project's direction. Notes appear on the lines they are about.</p>
-                <p class="coach-muted">What it looks for</p>
+                <p class="coach-muted"><button type="button" class="btn btn-link coach-link" data-coach-action="rubric">What Stanley looks for</button></p>
                 <ul class="coach-chips">${chips}${rules}</ul>
                 ${start}
                 ${coachBusyHtml()}${coachFailedHtml()}
@@ -440,6 +501,10 @@ function renderCoachPanel() {
         scrollCoachChatToEnd();
         return;
     }
+    if (coachState.view === 'rubric') {
+        body.innerHTML = coachLooksForHtml(info, coachState.rubricItem);
+        return;
+    }
     const back = coachState.chat.length ? coachBackToChatHtml() : '';
     const impact = coachImpact(checksState.impact);
     if (impact) body.innerHTML = back + coachReviewHtml(info, impact, coachFindings(checksState.findings), coachEditorText());
@@ -515,6 +580,10 @@ function onCoachClick(event) {
         runCoachReview();
         return;
     }
+    if (button && button.dataset.coachAction === 'rubric') {
+        showCoachLooksFor(button.dataset.coachItem);
+        return;
+    }
     if (button && onCoachChatClick(button)) return;
     const card = event.target.closest('[data-coach-finding]');
     if (!card) return;
@@ -578,5 +647,5 @@ function initCoachPanel() {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { coachCost, coachSectionAt, coachFindings, coachImpact, coachBarLevel, coachInsertion, coachChatMessages, coachChatMenuHtml };
+    module.exports = { coachLooksForHtml, coachRulesWords, coachCost, coachSectionAt, coachFindings, coachImpact, coachBarLevel, coachInsertion, coachChatMessages, coachChatMenuHtml };
 }
