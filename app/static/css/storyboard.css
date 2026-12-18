@@ -1072,16 +1072,6 @@
     color: var(--fc-color-script-parenthetical);
     font-style: italic;
 }
-/* What a character says has a bar in the margin, under the numbers' column;
-   the margin and padding cancel out, line by line, so the words stay put */
-.hl-dialogue {
-    --script-bar-at: calc(var(--script-icon-gap) + 10px + 1.5px);
-    margin-left: calc(-1 * var(--script-bar-at));
-    padding-left: calc(var(--script-bar-at) - 3px);
-    border-left: 3px solid rgba(var(--fc-rgb-script-character), 0.5);
-    -webkit-box-decoration-break: clone;
-    box-decoration-break: clone;
-}
 /* --- drawn as a rule across the column */
 .hl-rule {
     display: inline-block;
