@@ -131,7 +131,7 @@ function scriptRuleWidget() {
 
         toDOM() {
             const rule = document.createElement('span');
-            rule.className = 'sx-rule';
+            rule.className = 'sx-rule-mark';
             rule.setAttribute('aria-hidden', 'true');
             return rule;
         }
@@ -243,8 +243,8 @@ function scriptCmLook() {
 let scriptCmRedraw = null;
 
 // A shot's ## name drawn beside its type away from the caret (scriptFolds in
-// storyboard/editor.js); the name's own line is taken out of view. With the
-// caret on either line, both show as written.
+// storyboard/editor.js); the name's own line, and any blank lines above it,
+// are taken out of view. With the caret on either line, both show as written.
 function scriptCmFolds(state) {
     const { doc, selection } = state;
     const text = doc.toString();
@@ -259,7 +259,11 @@ function scriptCmFolds(state) {
     const rows = [];
     for (const [shot, title] of titles) {
         if (onCaret(shot) || onCaret(title)) continue;
-        hidden.add(title);
+        // The name's line, and any blank lines between it and the type
+        for (let line = shot + 1; line <= title; line += 1) {
+            if (onCaret(line)) break;
+            hidden.add(line);
+        }
         rows.push({ line: shot, className: 'sx-row-name', text: doc.line(title + 1).text.replace(/^\s*##\s*/, '').trim() });
     }
     // A beat that is already its section's number (scriptBeatPairs) sits
