@@ -280,6 +280,8 @@ public struct FootageLibrary: Codable, Equatable, Sendable {
     public private(set) var keepers: [String: KeeperChoice]?
     /// The Final Cut event the clips came from, so marks go back to it (issue #610)
     public var eventName: String?
+    /// What the person's AI model made of each clip, by path (epic #674)
+    public private(set) var briefs: [String: ClipBrief]?
 
     public init(paths: [String] = [], assignments: [String: ClipAssignment] = [:]) {
         self.paths = paths
@@ -295,6 +297,13 @@ public struct FootageLibrary: Codable, Equatable, Sendable {
     public mutating func remove(_ path: String) {
         paths.removeAll { $0 == path }
         assignments[path] = nil
+        briefs?[path] = nil
+    }
+
+    /// Keeps what the model said about these clips, replacing what it said before.
+    public mutating func keep(briefs new: [String: ClipBrief]) {
+        guard !new.isEmpty else { return }
+        briefs = (briefs ?? [:]).merging(new) { _, newer in newer }
     }
 
     /// Keeps one take of a line instead of the last complete one; nil goes
@@ -319,6 +328,8 @@ public struct SceneClip: Equatable, Sendable, Identifiable {
     /// How many takes of this scene's lines are in the clip
     public let takeCount: Int
     public let byHand: Bool
+    /// Placed by its name or by the person's AI model, not its words or a hand (epic #674)
+    public var guessedBy: ClipGuessSource? = nil
 
     public var id: String { clip.path }
 }
@@ -349,9 +360,11 @@ public struct FootageSort: Equatable, Sendable {
 
 /// Files matched clips under the scenes they cover. A clip filed by hand
 /// sits only where it was put; otherwise it is listed under each scene it
-/// has takes of, and with no takes it is left unsorted.
+/// has takes of. A clip with no takes goes where a guess puts it (its shot
+/// number, or the person's AI model), and with no guess it is left unsorted.
 public func sortFootage(_ clips: [ClipMatch], outline: StoryboardOutline,
                         assignments: [String: ClipAssignment] = [:],
+                        guesses: [String: ClipGuess] = [:],
                         matcher: FootageMatcher = FootageMatcher()) -> FootageSort {
     let sceneIDs = Set(outline.scenes.map(\.id))
     // A hand filing for a scene that has since been deleted no longer holds
@@ -360,7 +373,9 @@ public func sortFootage(_ clips: [ClipMatch], outline: StoryboardOutline,
     for take in clips.flatMap(\.takes) {
         coveredLines[take.shotID, default: []].insert(take.lineIndex)
     }
+    let guessed = guesses.filter { sceneIDs.contains($0.value.assignment.sceneID) }
     let filedShots = Set(filed.values.compactMap(\.shotID))
+        .union(guessed.values.compactMap(\.assignment.shotID))
     let ordered = clips.sorted { a, b in
         if let first = a.recordedAt, let second = b.recordedAt, first != second { return first < second }
         return a.clipName.localizedStandardCompare(b.clipName) == .orderedAscending
@@ -380,6 +395,9 @@ public func sortFootage(_ clips: [ClipMatch], outline: StoryboardOutline,
                 let covered = Set(mine.map(\.shotID))
                 listed.append(SceneClip(clip: clip, shots: scene.shots.filter { covered.contains($0.id) },
                                         takeCount: mine.count, byHand: false))
+            } else if clip.takes.isEmpty, let guess = guessed[clip.path], guess.assignment.sceneID == scene.id {
+                listed.append(SceneClip(clip: clip, shots: scene.shots.filter { $0.id == guess.assignment.shotID },
+                                        takeCount: 0, byHand: false, guessedBy: guess.source))
             }
         }
         var missing: [Shot] = []
@@ -400,7 +418,7 @@ public func sortFootage(_ clips: [ClipMatch], outline: StoryboardOutline,
         scenes.append(SceneFootage(scene: scene, clips: listed, missingShots: missing,
                                    allCovered: hasLines && allCovered, hasLines: hasLines))
     }
-    let unsorted = ordered.filter { $0.takes.isEmpty && filed[$0.path] == nil }
+    let unsorted = ordered.filter { $0.takes.isEmpty && filed[$0.path] == nil && guessed[$0.path] == nil }
     return FootageSort(scenes: scenes, unsorted: unsorted, clipCount: clips.count,
                        filmedSeconds: clips.reduce(0) { $0 + $1.duration })
 }

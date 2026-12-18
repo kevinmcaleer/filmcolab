@@ -51,6 +51,7 @@ from app.api.obsidian_import import router as obsidian_import_router
 from app.api.script_checks import router as script_checks_router
 from app.api.ai import router as ai_router
 from app.api.coach import router as coach_router
+from app.api.footage import router as footage_router
 from app.api.publish_pack import router as publish_pack_router
 from app.api.quick_notes import router as quick_notes_router
 from app.api.build_stage import router as build_stage_router
@@ -175,6 +176,7 @@ app.include_router(obsidian_import_router, prefix="/api")
 app.include_router(script_checks_router, prefix="/api")
 app.include_router(ai_router, prefix="/api")
 app.include_router(coach_router, prefix="/api")
+app.include_router(footage_router, prefix="/api")
 app.include_router(publish_pack_router, prefix="/api")
 app.include_router(quick_notes_router, prefix="/api")
 app.include_router(build_stage_router, prefix="/api")

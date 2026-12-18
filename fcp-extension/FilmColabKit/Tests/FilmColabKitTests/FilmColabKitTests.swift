@@ -1245,3 +1245,156 @@ final class BeatTests: XCTestCase {
     }
 }
 
+
+final class ClipGuessTests: XCTestCase {
+    let outline = StoryboardOutline(scenes: [
+        StoryboardScene(id: 1, title: "Intro", shots: [Shot(id: 10, title: "Hello")]),
+        StoryboardScene(id: 2, title: "Legs", shots: [Shot(id: 20, title: "Fit the servo"),
+                                                      Shot(id: 21, title: "Range test")]),
+    ])
+
+    func silent(_ name: String) -> ClipMatch {
+        ClipMatch(path: "/Clips/\(name)", clipName: name, duration: 30)
+    }
+
+    func testReadsShotNumbersInClipNames() {
+        let cases: [(String, ShotCode?)] = [
+            ("3.2", ShotCode(scene: 3, shot: 2)), ("3-2.mov", ShotCode(scene: 3, shot: 2)),
+            ("S3-2", ShotCode(scene: 3, shot: 2)), ("S03_02", ShotCode(scene: 3, shot: 2)),
+            ("Sc3 Sh2", ShotCode(scene: 3, shot: 2)), ("Scene 3 Shot 2", ShotCode(scene: 3, shot: 2)),
+            ("s3 shot 2 take 3.mov", ShotCode(scene: 3, shot: 2)), ("Wiring 3.2 take 4", ShotCode(scene: 3, shot: 2)),
+            ("clip 3.2.MP4", ShotCode(scene: 3, shot: 2)),
+            ("S3", ShotCode(scene: 3)), ("Scene 3", ShotCode(scene: 3)), ("Scene_03", ShotCode(scene: 3)),
+            ("C0012.MP4", nil), ("GX010034.MP4", nil), ("IMG_1234.MOV", nil), ("DSC_0012", nil),
+            ("VID_20251215_123456_00_012.insv", nil), ("2026-12-18 build", nil), ("Kev's 3 cameras", nil),
+            ("S1E2", nil), ("1.2.3", nil), ("A001_12151230_C001", nil), ("Open Duck Episode 5", nil),
+            ("S0-0", nil),
+        ]
+        for (name, expected) in cases {
+            XCTAssertEqual(shotCode(inClipName: name), expected, name)
+        }
+        XCTAssertEqual(ShotCode(scene: 3, shot: 2).text, "3.2")
+        XCTAssertEqual(ShotCode(scene: 3).text, "3")
+    }
+
+    func testAShotNumberPlacesAClipInThisProject() {
+        XCTAssertEqual(assignment(for: ShotCode(scene: 2, shot: 2), in: outline), ClipAssignment(sceneID: 2, shotID: 21))
+        XCTAssertEqual(assignment(for: ShotCode(scene: 2, shot: 9), in: outline), ClipAssignment(sceneID: 2))
+        XCTAssertEqual(assignment(for: ShotCode(scene: 1), in: outline), ClipAssignment(sceneID: 1))
+        XCTAssertNil(assignment(for: ShotCode(scene: 3, shot: 1), in: outline))
+        XCTAssertEqual(shotCodes(of: outline), [10: "1.1", 20: "2.1", 21: "2.2"])
+    }
+
+    func testNamesComeBeforeStanleyAndSureGuessesOnly() {
+        let clips = [silent("S2-1.mov"), silent("C0001.MP4"), silent("C0002.MP4"), silent("C0003.MP4")]
+        let briefs: [String: ClipBrief] = [
+            "/Clips/S2-1.mov": ClipBrief(summary: "Intro", sceneID: 1, confidence: 0.9),
+            "/Clips/C0001.MP4": ClipBrief(summary: "Range test", sceneID: 2, shotID: 21, confidence: 0.8),
+            "/Clips/C0002.MP4": ClipBrief(summary: "Not sure", sceneID: 1, confidence: 0.3),
+            "/Clips/C0003.MP4": ClipBrief(summary: "Wrong shot", sceneID: 1, shotID: 21, confidence: 0.7),
+        ]
+        let guesses = clipGuesses(clips, outline: outline, briefs: briefs)
+        XCTAssertEqual(guesses["/Clips/S2-1.mov"], ClipGuess(assignment: ClipAssignment(sceneID: 2, shotID: 20), source: .name))
+        XCTAssertEqual(guesses["/Clips/C0001.MP4"], ClipGuess(assignment: ClipAssignment(sceneID: 2, shotID: 21), source: .stanley))
+        XCTAssertNil(guesses["/Clips/C0002.MP4"], "an unsure guess stays a suggestion")
+        XCTAssertEqual(guesses["/Clips/C0003.MP4"]?.assignment, ClipAssignment(sceneID: 1), "a shot from another scene is dropped")
+    }
+
+    func testGuessesFileClipsButHandsAndWordsWin() {
+        let clips = [silent("S2-1.mov"), silent("C0001.MP4"), silent("C0002.MP4"), silent("C0009.MP4")]
+        let guesses = clipGuesses(clips, outline: outline, briefs: [
+            "/Clips/C0001.MP4": ClipBrief(summary: "Hello", sceneID: 1, confidence: 0.8),
+            "/Clips/C0002.MP4": ClipBrief(summary: "Legs", sceneID: 2, confidence: 0.8),
+        ])
+        let sorted = sortFootage(clips, outline: outline,
+                                 assignments: ["/Clips/C0002.MP4": ClipAssignment(sceneID: 1)], guesses: guesses)
+        XCTAssertEqual(sorted.scenes[0].clips.map(\.clip.clipName), ["C0001.MP4", "C0002.MP4"])
+        XCTAssertEqual(sorted.scenes[0].clips.map(\.guessedBy), [.stanley, nil])
+        XCTAssertTrue(sorted.scenes[0].clips[1].byHand)
+        XCTAssertEqual(sorted.scenes[1].clips.map(\.clip.clipName), ["S2-1.mov"])
+        XCTAssertEqual(sorted.scenes[1].clips[0].guessedBy, .name)
+        XCTAssertEqual(sorted.scenes[1].clips[0].shots.map(\.id), [20])
+        XCTAssertEqual(sorted.unsorted.map(\.clipName), ["C0009.MP4"])
+    }
+
+    func testTheLibraryKeepsBriefs() throws {
+        var library = FootageLibrary(paths: ["/a", "/b"])
+        library.keep(briefs: ["/a": ClipBrief(summary: "One"), "/b": ClipBrief(summary: "Two")])
+        library.keep(briefs: ["/a": ClipBrief(summary: "One again")])
+        library.keep(briefs: [:])
+        XCTAssertEqual(library.briefs?["/a"]?.summary, "One again")
+        library.remove("/b")
+        XCTAssertNil(library.briefs?["/b"])
+        let saved = try JSONDecoder().decode(FootageLibrary.self, from: JSONEncoder().encode(library))
+        XCTAssertEqual(saved, library)
+        let old = try JSONDecoder().decode(FootageLibrary.self, from: Data(#"{"paths":["/a"],"assignments":{}}"#.utf8))
+        XCTAssertNil(old.briefs, "a library saved before briefs still opens")
+    }
+
+    func testClipsAreTrimmedAndBatchedForTheBrief() {
+        let words = (0..<3000).map { TranscriptWord(text: "word\($0)", start: Double($0), end: Double($0) + 0.5) }
+        let long = Transcript(clipName: "Long", path: "/Clips/Long.mov", duration: 3000, words: words)
+        let sent = ClipForBrief.from(long)
+        XCTAssertLessThanOrEqual(sent.transcript.count, ClipForBrief.maxTranscript)
+        XCTAssertTrue(sent.transcript.hasPrefix("word0 word1"))
+        XCTAssertTrue(sent.transcript.hasSuffix("word2999"))
+        XCTAssertTrue(sent.transcript.contains(" … "))
+        XCTAssertEqual(sent.key, "/Clips/Long.mov")
+        let many = (0..<45).map { ClipForBrief(key: "\($0)", name: "", seconds: 1, transcript: "") }
+        XCTAssertEqual(briefBatches(many).map(\.count), [20, 20, 5])
+        XCTAssertTrue(briefBatches([]).isEmpty)
+    }
+
+    func testAsksTheServerForABrief() async throws {
+        let stub = StubTransport()
+        stub.responses["/api/storyboards/7/footage/brief"] = (200, """
+        {"clips":[{"key":"/Clips/A.mov","summary":"Fits the servo","scene_id":2,"shot_id":20,"confidence":0.85,"reason":"servo"},
+                  {"key":"/Clips/B.mov","summary":"No speech","scene_id":null,"shot_id":null,"confidence":0,"reason":""}],
+         "model_label":"Claude Haiku","cost_microdollars":1200}
+        """)
+        let client = FilmColabClient(baseURL: URL(string: "https://filmcolab.test")!, token: "fc_x", transport: stub)
+        let reply = try await client.footageBrief(storyboardID: 7, clips: [
+            ClipForBrief(key: "/Clips/A.mov", name: "A", seconds: 12, transcript: "the servo"),
+        ])
+        XCTAssertEqual(reply.clips.map(\.brief), [
+            ClipBrief(summary: "Fits the servo", sceneID: 2, shotID: 20, confidence: 0.85, reason: "servo"),
+            ClipBrief(summary: "No speech", confidence: 0),
+        ])
+        XCTAssertEqual(reply.costMicrodollars, 1200)
+        let request = try XCTUnwrap(stub.requests.first)
+        XCTAssertEqual(request.httpMethod, "POST")
+        let body = try XCTUnwrap(request.httpBody)
+        let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: [[String: Any]]])
+        XCTAssertEqual(sent["clips"]?.first?["transcript"] as? String, "the servo")
+    }
+
+    func testSaysWhyTheServerRefused() async {
+        let stub = StubTransport()
+        stub.responses["/api/storyboards/7/footage/brief"] = (409, #"{"detail":"Connect an AI on your profile to use Stanley."}"#)
+        let client = FilmColabClient(baseURL: URL(string: "https://filmcolab.test")!, token: "fc_x", transport: stub)
+        do {
+            _ = try await client.footageBrief(storyboardID: 7, clips: [ClipForBrief(key: "a", name: "", seconds: 1, transcript: "")])
+            XCTFail("should throw")
+        } catch {
+            XCTAssertEqual(error as? FilmColabError, .said("Connect an AI on your profile to use Stanley."))
+            XCTAssertEqual((error as? LocalizedError)?.errorDescription, "Connect an AI on your profile to use Stanley.")
+        }
+    }
+
+    func testSummariesGoToFinalCutAsNotes() {
+        let record = Transcript(clipName: "C0001", path: "/Clips/C0001.mov", duration: 10, words: [])
+        let clip = ClipMatch(path: record.path, clipName: record.clipName, duration: 10)
+        let guesses = clipGuesses([clip], outline: outline,
+                                  briefs: [record.path: ClipBrief(summary: "Fits the servo & tests it", sceneID: 2, confidence: 0.9)])
+        let sorted = sortFootage([clip], outline: outline, guesses: guesses)
+        let marked = markedClips(sort: sorted, plan: nil, records: [record], outline: outline,
+                                 notes: [record.path: "Fits the servo & tests it"])
+        XCTAssertEqual(marked.first?.note, "Fits the servo & tests it")
+        XCTAssertEqual(marked.first?.keywords.first?.value, "2 Legs")
+        let xml = footageFCPXML(eventName: "E", clips: marked)
+        XCTAssertTrue(xml.contains("<note>Fits the servo &amp; tests it</note>"))
+        let noteAt = xml.range(of: "<note>")!.lowerBound
+        let keywordAt = xml.range(of: "<keyword")!.lowerBound
+        XCTAssertLessThan(noteAt, keywordAt, "a note comes first inside the clip")
+    }
+}

@@ -248,6 +248,12 @@ final class PanelModel: ObservableObject {
         }
     }
 
+    /// Asks the person's own AI model what the project's clips are about (epic #674).
+    func askStanleyAboutFootage(in storyboard: StoryboardSummary) {
+        guard let client else { return }
+        footage.askStanley(client: client, storyboardID: storyboard.id)
+    }
+
     /// A take as a clip range, built here: the media is on this Mac.
     func dragProvider(forTake take: TakeMatch, in transcripts: [Transcript]) -> NSItemProvider {
         let transcript = transcripts.first { $0.path == take.path }
