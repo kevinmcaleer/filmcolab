@@ -160,6 +160,12 @@ function restoreProjectView() {
     showProjectView(PROJECT_VIEWS.includes(saved) ? saved : 'script', { remember: false });
 }
 
+// Profile changes made in the settings dialog over this page (reading speed,
+// writing style) reach the open project when the dialog closes
+window.addEventListener('filmcolab:settings-changed', () => {
+    if (typeof storyboardId !== 'undefined' && storyboardId) loadStoryboard();
+});
+
 // Load storyboard details
 async function loadStoryboard() {
     try {

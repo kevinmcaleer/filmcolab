@@ -185,6 +185,13 @@ function renderCoachPanel() {
     else body.innerHTML = coachConnectHtml(info);
 }
 
+// An AI connected in the settings dialog shows here as soon as the dialog closes
+if (typeof window !== 'undefined') {
+    window.addEventListener('filmcolab:settings-changed', () => {
+        if (document.getElementById('coach-body') && typeof checksProjectId === 'function' && checksProjectId()) loadCoachInfo();
+    });
+}
+
 async function loadCoachInfo() {
     try {
         coachState.info = await apiRequest(`/api/storyboards/${checksProjectId()}/coach`);
@@ -253,17 +260,28 @@ function onCoachClick(event) {
         coachNoteAction(finding, button.dataset.coachAction);
         return;
     }
-    // A click on the card shows its line in the script
+    // A click on the card scrolls the script to its line and selects it
     checksState.active = finding.id;
-    const editor = document.getElementById('markdown-editor');
-    const where = editor && placeFinding(editor.value, finding.quote);
-    if (where) {
-        editor.focus();
-        editor.setSelectionRange(where.from, where.to);
-    }
     if (typeof updateHighlight === 'function') updateHighlight();
     if (typeof renderFindings === 'function') renderFindings();
     renderCoachPanel();
+    showCoachNoteInScript(finding);
+}
+
+// Scrolls the script editor to a note's passage, a third of the way down like
+// the outline does, and selects it. A selection alone does not scroll a textarea.
+function showCoachNoteInScript(finding) {
+    const editor = document.getElementById('markdown-editor');
+    const where = editor && placeFinding(editor.value, finding.quote);
+    if (!where) return false;
+    const line = editor.value.slice(0, where.from).split('\n').length - 1;
+    if (typeof scrollEditorToLine === 'function') scrollEditorToLine(editor, line);
+    const narrow = typeof isNarrowSheet === 'function' && isNarrowSheet();
+    if (!narrow) {
+        editor.focus({ preventScroll: true });
+        editor.setSelectionRange(where.from, where.to);
+    }
+    return true;
 }
 
 // Shows one note's card, as "See the AI coach's note" in the script's right-click
