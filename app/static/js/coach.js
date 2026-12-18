@@ -185,6 +185,13 @@ function renderCoachPanel() {
     else body.innerHTML = coachConnectHtml(info);
 }
 
+// An AI connected in the settings dialog shows here as soon as the dialog closes
+if (typeof window !== 'undefined') {
+    window.addEventListener('filmcolab:settings-changed', () => {
+        if (document.getElementById('coach-body') && typeof checksProjectId === 'function' && checksProjectId()) loadCoachInfo();
+    });
+}
+
 async function loadCoachInfo() {
     try {
         coachState.info = await apiRequest(`/api/storyboards/${checksProjectId()}/coach`);

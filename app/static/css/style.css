@@ -365,3 +365,53 @@ main {
     -webkit-mask: var(--fc-icon-ai-shape) center / contain no-repeat;
     mask: var(--fc-icon-ai-shape) center / contain no-repeat;
 }
+
+/* Settings dialog (settings_dialog.js): Profile and Billing over the page
+   you are on. The frame fills the dialog; the page in it scrolls itself. */
+.settings-dialog .modal-content {
+    height: min(860px, calc(100vh - 2 * var(--bs-modal-margin)));
+}
+
+.settings-dialog-title {
+    margin: 0;
+    font-size: var(--fc-type-page-title-size);
+    line-height: var(--fc-type-page-title-line);
+    font-weight: var(--fc-type-page-title-weight);
+}
+
+.settings-dialog-body {
+    display: flex;
+    padding: 0;
+    overflow: hidden;
+}
+
+.settings-dialog-frame {
+    flex: 1;
+    width: 100%;
+    border: 0;
+    border-bottom-left-radius: var(--bs-modal-inner-border-radius);
+    border-bottom-right-radius: var(--bs-modal-inner-border-radius);
+    background: var(--fc-color-stage);
+}
+
+@media (max-width: 767.98px) {
+    .settings-dialog .modal-content {
+        height: 100%;
+    }
+}
+
+/* The page inside that frame: no bar, footer or page heading (the dialog has them) */
+.is-embedded .app-bar,
+.is-embedded .app-footer,
+.is-embedded .skip-link,
+.is-embedded .page > .page-title {
+    display: none;
+}
+
+.is-embedded main {
+    margin-top: var(--fc-space-4) !important;
+}
+
+.is-embedded #flash-messages {
+    top: 1rem;
+}
