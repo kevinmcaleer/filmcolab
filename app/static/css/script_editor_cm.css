@@ -163,6 +163,16 @@
     letter-spacing: 0.04em;
 }
 
+/* Action, any line not under a cue, a little greyer than what is said; the
+   screenplay layout keeps one ink and sets dialogue apart by its column */
+.sx-text {
+    color: var(--fc-color-script-action);
+}
+
+.script-cm.sx-screenplay .sx-text {
+    color: var(--fc-color-ink);
+}
+
 .sx-aside {
     color: var(--fc-color-script-parenthetical);
     font-style: italic;
