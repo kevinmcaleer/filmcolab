@@ -16,6 +16,12 @@ final class FootageModel: ObservableObject {
     @Published private(set) var suggestions: [String: SceneSuggestion] = [:]
     /// Why little or nothing was filed, to say what to do next
     @Published private(set) var advice: FootageAdvice = .none
+    /// Clips placed by a shot number in their name or by Stanley (epic #674)
+    @Published private(set) var guesses: [String: ClipGuess] = [:]
+    /// Stanley is reading the clips: how many of how many are done
+    @Published private(set) var briefing: (done: Int, of: Int)?
+    /// What happened the last time Stanley read the clips
+    @Published var briefMessage: String?
 
     private var storyboardID: Int?
     private var transcripts: [Transcript] = []
@@ -32,6 +38,9 @@ final class FootageModel: ObservableObject {
         clips = []
         angles = []
         suggestions = [:]
+        guesses = [:]
+        briefing = nil
+        briefMessage = nil
         advice = .none
         sort = nil
         plan = nil
@@ -83,7 +92,7 @@ final class FootageModel: ObservableObject {
         guard let sort, let outline, sort.clipCount > 0 else { return nil }
         let wanted = Set(library.paths)
         let marked = markedClips(sort: sort, plan: plan, records: transcripts.filter { wanted.contains($0.path) },
-                                 outline: outline)
+                                 outline: outline, notes: (library.briefs ?? [:]).mapValues(\.summary))
         guard !marked.isEmpty else { return nil }
         return footageFCPXML(eventName: library.eventName ?? "\(projectTitle) footage", clips: marked)
     }
@@ -92,8 +101,10 @@ final class FootageModel: ObservableObject {
     var cut: RoughCut? {
         guard let plan, let outline else { return nil }
         let wanted = Set(library.paths)
+        // A clip placed by its name or by Stanley fills its shot too, until it is filed by hand
+        let placed = library.assignments.merging(guesses.mapValues(\.assignment)) { byHand, _ in byHand }
         let made = roughCut(outline: outline, plan: plan, records: transcripts.filter { wanted.contains($0.path) },
-                            assignments: library.assignments)
+                            assignments: placed)
         return made.hasFootage ? made : nil
     }
 
@@ -142,6 +153,71 @@ final class FootageModel: ObservableObject {
         resort()
     }
 
+    /// What Stanley made of a clip: its summary, scene and reason.
+    func brief(of path: String) -> ClipBrief? {
+        library.briefs?[path]
+    }
+
+    /// Clips Stanley has not read yet that have been read on this Mac.
+    var unbriefedCount: Int {
+        let read = Set(transcripts.map(\.path))
+        return library.paths.filter { read.contains($0) && library.briefs?[$0] == nil }.count
+    }
+
+    /// Files every clip Stanley placed where he placed it, as if by hand.
+    func acceptStanleysGuesses() {
+        for (path, guess) in guesses where guess.source == .stanley {
+            library.assign(path, to: guess.assignment)
+        }
+        save()
+        resort()
+    }
+
+    /// Sends the words of the clips Stanley has not read (or all of them, to
+    /// read them again) to the person's own AI model, a batch at a time, and
+    /// keeps each clip's summary and scene. Only words leave the Mac.
+    func askStanley(client: FilmColabClient, storyboardID: Int) {
+        guard briefing == nil, self.storyboardID == storyboardID else { return }
+        let wanted = Set(library.paths)
+        let mine = transcripts.filter { wanted.contains($0.path) }
+        let fresh = mine.filter { library.briefs?[$0.path] == nil }
+        let clips = (fresh.isEmpty ? mine : fresh).map(ClipForBrief.from)
+        guard !clips.isEmpty else { return }
+        briefing = (0, clips.count)
+        briefMessage = nil
+        Task {
+            var cost = 0
+            var model: String?
+            var failure: String?
+            for batch in briefBatches(clips) {
+                do {
+                    let reply = try await client.footageBrief(storyboardID: storyboardID, clips: batch)
+                    var found: [String: ClipBrief] = [:]
+                    for answer in reply.clips { found[answer.key] = answer.brief }
+                    guard self.storyboardID == storyboardID else { return }
+                    library.keep(briefs: found)
+                    save()
+                    cost += reply.costMicrodollars ?? 0
+                    model = reply.modelLabel ?? model
+                    briefing = (min((briefing?.done ?? 0) + batch.count, clips.count), clips.count)
+                    resort()
+                } catch {
+                    failure = (error as? LocalizedError)?.errorDescription ?? "Stanley couldn't read the clips. Try again."
+                    break
+                }
+            }
+            guard self.storyboardID == storyboardID else { return }
+            briefing = nil
+            if let failure {
+                briefMessage = failure
+            } else {
+                let spent = cost > 0 ? String(format: " for about $%.3f", Double(cost) / 1_000_000) : ""
+                briefMessage = "Stanley read \(clips.count == 1 ? "1 clip" : "\(clips.count) clips")"
+                    + (model.map { " with \($0)" } ?? "") + spent + "."
+            }
+        }
+    }
+
     private func save() {
         if let storyboardID { store.save(library, for: storyboardID) }
     }
@@ -155,18 +231,21 @@ final class FootageModel: ObservableObject {
         let matched = clips
         let assignments = library.assignments
         let keepers = library.keepers ?? [:]
+        let briefs = library.briefs ?? [:]
         let groups = angles
         generation += 1
         let current = generation
         Task.detached(priority: .userInitiated) {
             let shared = shareTakes(matched, groups: groups)
-            let sorted = sortFootage(shared.forSort, outline: outline, assignments: assignments)
+            let guessed = clipGuesses(shared.forSort, outline: outline, briefs: briefs)
+            let sorted = sortFootage(shared.forSort, outline: outline, assignments: assignments, guesses: guessed)
             let marked = shareMarks(Trimmer().plan(clips: shared.forTrim, transcripts: mine, choices: keepers),
                                     groups: groups)
             let advised = footageAdvice(sort: sorted, records: mine, outline: outline)
             await MainActor.run { [weak self] in
                 guard let self, self.generation == current else { return }
                 self.advice = advised
+                self.guesses = guessed
                 self.sort = sorted
                 self.plan = marked
             }
@@ -183,13 +262,15 @@ final class FootageModel: ObservableObject {
         let mine = transcripts.filter { wanted.contains($0.path) }
         let assignments = library.assignments
         let keepers = library.keepers ?? [:]
+        let briefs = library.briefs ?? [:]
         generation += 1
         let current = generation
         Task.detached(priority: .userInitiated) {
             let matched = FootageMatcher().match(mine, to: outline)
             let groups = AngleFinder().groups(mine)
             let shared = shareTakes(matched, groups: groups)
-            let sorted = sortFootage(shared.forSort, outline: outline, assignments: assignments)
+            let guessed = clipGuesses(shared.forSort, outline: outline, briefs: briefs)
+            let sorted = sortFootage(shared.forSort, outline: outline, assignments: assignments, guesses: guessed)
             let marked = shareMarks(Trimmer().plan(clips: shared.forTrim, transcripts: mine, choices: keepers),
                                     groups: groups)
             let suggested = suggestScenes(for: mine, outline: outline)
@@ -198,6 +279,7 @@ final class FootageModel: ObservableObject {
                 guard let self, self.generation == current else { return }
                 self.suggestions = suggested
                 self.advice = advised
+                self.guesses = guessed
                 self.angles = groups
                 self.clips = matched
                 self.sort = sorted

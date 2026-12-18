@@ -23,6 +23,7 @@
 .shoot-progress,
 .shoot-live,
 .shoot-readonly,
+.shoot-tip,
 .shoot-empty {
     margin: var(--fc-space-1) 0 0;
     color: var(--fc-color-muted);

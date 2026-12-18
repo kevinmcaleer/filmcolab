@@ -22,12 +22,16 @@ public struct MarkedClip: Equatable, Sendable {
     public let keywords: [ClipKeyword]
     /// Goes in Final Cut's Scene field
     public let scene: String?
+    /// Goes in Final Cut's Notes field: the clip's one-line summary (issue #677)
+    public let note: String?
 
-    public init(record: Transcript, marks: [TrimMark] = [], keywords: [ClipKeyword] = [], scene: String? = nil) {
+    public init(record: Transcript, marks: [TrimMark] = [], keywords: [ClipKeyword] = [], scene: String? = nil,
+                note: String? = nil) {
         self.record = record
         self.marks = marks
         self.keywords = keywords
         self.scene = scene
+        self.note = note
     }
 }
 
@@ -35,7 +39,7 @@ public struct MarkedClip: Equatable, Sendable {
 /// hand gets its scene's keyword over all of it; otherwise the keyword
 /// covers from its first take of the scene to its last.
 public func markedClips(sort: FootageSort, plan: TrimPlan?, records: [Transcript],
-                        outline: StoryboardOutline) -> [MarkedClip] {
+                        outline: StoryboardOutline, notes: [String: String] = [:]) -> [MarkedClip] {
     let byPath = Dictionary(records.map { ($0.path, $0) }, uniquingKeysWith: { _, last in last })
     var keywords: [String: [ClipKeyword]] = [:]
     var scenes: [String: String] = [:]
@@ -62,8 +66,9 @@ public func markedClips(sort: FootageSort, plan: TrimPlan?, records: [Transcript
     }
     return order.compactMap { path -> MarkedClip? in
         guard let record = byPath[path] else { return nil }
+        let note = notes[path].flatMap { $0.isEmpty ? nil : $0 }
         return MarkedClip(record: record, marks: plan?.marks(of: path) ?? [], keywords: keywords[path] ?? [],
-                          scene: scenes[path])
+                          scene: scenes[path], note: note)
     }
 }
 
@@ -125,6 +130,10 @@ public func footageFCPXML(eventName: String, clips: [MarkedClip]) -> String {
             items.append((start, "            <keyword start=\"\(time(origin + start))\" duration=\"\(time(end - start))\" value=\"\(xmlEscape(keyword.value))\"/>"))
         }
         clipLines.append("        <asset-clip ref=\"\(id)\" name=\"\(name)\" start=\"\(time(origin))\" duration=\"\(time(record.duration))\"\(formatAttribute) tcFormat=\"NDF\">")
+        // A note comes before everything else inside the clip
+        if let note = clip.note {
+            clipLines.append("            <note>\(xmlEscape(note))</note>")
+        }
         clipLines += items.sorted { $0.0 < $1.0 }.map { $0.1 }
         if let scene = clip.scene {
             clipLines.append("            <metadata>")
