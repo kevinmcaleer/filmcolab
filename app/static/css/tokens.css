@@ -233,9 +233,9 @@
   /* Script editor: a line the script can't place, with a wavy underline, on `bar`. */
   --fc-color-script-error: #c92a2a;
   --fc-rgb-script-error: 201, 42, 42;
-  /* Script editor: fill behind selected text; the text on it is `ink`. */
-  --fc-color-script-selection: #d9c8fb;
-  --fc-rgb-script-selection: 217, 200, 251;
+  /* Script editor: fill behind selected text; the text on it is `ink`. Blue, so it never looks like the purple playhead row (`accent-soft`). */
+  --fc-color-script-selection: #b4d5fe;
+  --fc-rgb-script-selection: 180, 213, 254;
   /* The timeline's playhead and the script line it is on. Never red: red means an error. */
   --fc-color-playhead: #7c3aed;
   --fc-rgb-playhead: 124, 58, 237;
@@ -366,8 +366,8 @@
   --fc-rgb-script-separator: 160, 166, 176;
   --fc-color-script-error: #ff6b6b;
   --fc-rgb-script-error: 255, 107, 107;
-  --fc-color-script-selection: #4a3a7a;
-  --fc-rgb-script-selection: 74, 58, 122;
+  --fc-color-script-selection: #24507a;
+  --fc-rgb-script-selection: 36, 80, 122;
   --fc-color-playhead: #a78bfa;
   --fc-rgb-playhead: 167, 139, 250;
   --fc-color-prompter-bg: #000000;
