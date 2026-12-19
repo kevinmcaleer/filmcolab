@@ -311,7 +311,7 @@ See the open epics on the [project board](https://github.com/users/kevinmcaleer/
 - [x] #624 Connect OpenRouter (written; not yet tried against OpenRouter itself)
 - [x] #625 AI choices saved on the account
 - [x] #626 Review my script
-- [ ] #627 Rubric and channel rules (built: rubric, rules from the channel profile's notes; not built: editing the rubric)
+- [x] #627 Rubric and channel rules (My rules box on the channel profile, notes name their rule, What Stanley looks for, learnings as evidence; the rubric itself is fixed)
 - [ ] #628 Suggest a fix, another fix
 - [ ] #629 Ask the coach
 - [ ] #630 Tips at each stage

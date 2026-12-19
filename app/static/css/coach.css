@@ -183,6 +183,93 @@
     font-weight: var(--fc-type-micro-strong-weight);
 }
 
+/* A note's rubric item and its rule open "What Stanley looks for" there (issue #627) */
+button.coach-chip,
+.coach-chips button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+button.coach-chip {
+    padding: 0 var(--fc-space-4);
+    border: 1px solid var(--fc-color-line);
+    background: var(--bs-body-bg);
+}
+
+button.coach-chip:hover,
+.coach-chips li:hover {
+    border-color: var(--fc-color-muted);
+}
+
+.coach-rule {
+    display: flex;
+    gap: var(--fc-space-2);
+    align-items: baseline;
+    margin: 0 0 var(--fc-space-3);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-micro-size);
+    text-align: left;
+    cursor: pointer;
+}
+
+.coach-rule:hover {
+    color: var(--fc-color-ink);
+}
+
+.coach-link {
+    padding: 0;
+    font-size: var(--fc-type-small-size);
+}
+
+.coach-rubric {
+    display: grid;
+    gap: var(--fc-space-2);
+    margin: 0 0 var(--fc-space-2);
+    padding: 0;
+}
+
+.coach-rubric-item {
+    display: grid;
+    gap: var(--fc-space-1);
+    padding: var(--fc-space-3) var(--fc-space-4);
+    border-left: 2px solid transparent;
+    border-radius: var(--fc-radius-sm);
+    font-size: var(--fc-type-small-size);
+}
+
+.coach-rubric-item span {
+    color: var(--fc-color-muted);
+}
+
+.coach-rubric-item.active,
+.coach-rules.active {
+    border-left-color: var(--fc-color-accent);
+    background: var(--fc-color-accent-soft);
+}
+
+.coach-rules {
+    padding: var(--fc-space-3) var(--fc-space-4);
+    border-left: 2px solid transparent;
+    border-radius: var(--fc-radius-sm);
+}
+
+.coach-rule-list {
+    margin: 0 0 var(--fc-space-4);
+    padding-left: var(--fc-space-8);
+    font-size: var(--fc-type-small-size);
+}
+
+.coach-learnings {
+    margin-top: var(--fc-space-4);
+}
+
 .coach-quote {
     margin: 0 0 var(--fc-space-2);
     padding-left: var(--fc-space-4);

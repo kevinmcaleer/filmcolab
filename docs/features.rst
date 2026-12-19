@@ -1013,8 +1013,17 @@ an AI account of your own; FilmColab never pays for or shares a key.
   undo works. **Rewrite it myself** selects the line. **Dismiss** closes the
   note.
 - Stanley also looks at Promise and Pacing, and at your own rules: each
-  line of **Notes** in your channel profile is a rule ("Never open with a
-  greeting").
+  line of **My rules** in your channel profile is a rule ("Always show the
+  finished build first"). A note that comes from one of them says **Your
+  rule:** and the rule (issue #627).
+- **What Stanley looks for**, in the panel, lists the rubric in plain words
+  and your rules, with a link to edit them. The rubric item on a note (Hook,
+  Clarity …) opens that list at its item. On someone else's project it shows
+  the owner's rules, which are the ones that project is reviewed against.
+- Every review, comment answer and chat carries the rubric, your rules, your
+  channel profile and the project's creative direction. Locked fields are
+  given with their values as fixed. Once you have published videos, your
+  channel learnings go too, as evidence a note may cite.
 - A review is advice. Unlike an agent's impact score, a Revise from Stanley
   does not hold the Publish steps.
 - After the script changes the panel says so and offers **Review again**,

@@ -16,7 +16,7 @@ const NOTES = [
 ];
 const IMPACT = { verdict: 'revise', overall: 54, advisory: true, written_by: 'Stanley', written_model: 'Claude Sonnet 5.5', summary: 'Open on the arm.',
     created_at: new Date().toISOString(), dimensions: [{ name: 'Hook', score: 4, weight: 3 }, { name: 'Clarity', score: 8, weight: 2 }] };
-const info = (extra) => ({ available: true, can_review: true, connected: true, rubric: RUBRIC, rules: 2, last_review: null,
+const info = (extra) => ({ available: true, can_review: true, connected: true, rubric: RUBRIC, rules: ['Always show the finished build first', 'Never open with a greeting'], own_rules: true, learnings: false, last_review: null,
     model: 'sonnet', model_label: 'Claude Sonnet 5.5', estimate_microdollars: 36000,
     models: [{ id: 'opus', label: 'Claude Opus 5.5' }, { id: 'sonnet', label: 'Claude Sonnet 5.5' }], ...extra });
 const tick = () => new Promise(r => setTimeout(r, 0));
@@ -125,8 +125,8 @@ describe('the panel', () => {
         assert.deepEqual(cards.map(card => card.dataset.coachFinding), ['1', '2']);
         assert.match(cards[0].textContent, /Hook\s+Fix first\s+Intro/);
         assert.match(cards[1].textContent, /Clarity\s+Worth fixing\s+Parts/);
-        assert.deepEqual([...cards[0].querySelectorAll('button')].map(b => b.textContent), ['Rewrite it myself', 'Dismiss']);
-        assert.deepEqual([...cards[1].querySelectorAll('button')].map(b => b.textContent), ['Use this', 'Rewrite it myself', 'Dismiss']);
+        assert.deepEqual([...cards[0].querySelectorAll('.coach-actions button')].map(b => b.textContent), ['Rewrite it myself', 'Dismiss']);
+        assert.deepEqual([...cards[1].querySelectorAll('.coach-actions button')].map(b => b.textContent), ['Use this', 'Rewrite it myself', 'Dismiss']);
         assert.deepEqual([...body.querySelectorAll('.coach-bar')].map(bar => [bar.value, bar.className]),
             [[4, 'coach-bar coach-bar-low'], [8, 'coach-bar coach-bar-good']]);
         assert.equal(body.querySelector('.coach-stale'), null);
@@ -190,6 +190,52 @@ describe('the panel', () => {
         assert.ok(card.classList.contains('active'));
         assert.equal(document.activeElement, card);
         assert.equal(window.showCoachNote(99), false);
+    });
+});
+
+describe('what Stanley looks for (issue #627)', () => {
+    test('the intro links to the rubric and the rules', async () => {
+        const { window, body } = loadPanel({ 'GET /coach': info() });
+        window.Element.prototype.scrollIntoView = () => {};
+        await window.initCoachPanel();
+        body.querySelector('.coach-link[data-coach-action="rubric"]').click();
+        assert.match(body.textContent, /What Stanley looks for/);
+        assert.deepEqual([...body.querySelectorAll('.coach-rubric-item b')].map(b => b.textContent), ['Hook', 'Clarity']);
+        assert.match(body.querySelector('#coach-rubric-hook').textContent, /The first 30 seconds/);
+        assert.deepEqual([...body.querySelectorAll('.coach-rule-list li')].map(li => li.textContent),
+            ['Always show the finished build first', 'Never open with a greeting']);
+        assert.equal(body.querySelector('a[href="/profile#channel-profile"]').textContent, 'Edit your rules');
+        body.querySelector('[data-coach-action="show-review"]').click();
+        assert.match(body.textContent, /Review my script/);
+        body.querySelector('.coach-chips [data-coach-item="rules"]').click();
+        assert.ok(body.querySelector('#coach-rubric-rules').classList.contains('active'));
+    });
+
+    test('a note\'s chip opens its rubric item, and a note from a rule names the rule', async () => {
+        const notes = [NOTES[0], { ...NOTES[1], rule: 'Never open with a greeting' }];
+        const { window, document, body } = loadPanel({ 'GET /coach': info() }, { findings: notes, impact: IMPACT });
+        window.Element.prototype.scrollIntoView = () => {};
+        await window.initCoachPanel();
+        const rule = body.querySelector('[data-coach-finding="1"] .coach-rule');
+        assert.equal(rule.textContent.trim(), 'Your rule: Never open with a greeting');
+        assert.equal(body.querySelector('[data-coach-finding="2"] .coach-rule'), null);
+        body.querySelector('[data-coach-finding="1"] .coach-chip').click();
+        const item = body.querySelector('#coach-rubric-hook');
+        assert.ok(item.classList.contains('active'));
+        assert.equal(document.activeElement, item);
+        assert.ok(!body.querySelector('#coach-rubric-clarity').classList.contains('active'));
+        body.querySelector('[data-coach-action="show-review"]').click();
+        body.querySelector('[data-coach-finding="1"] .coach-rule').click();
+        assert.ok(body.querySelector('#coach-rubric-rules').classList.contains('active'));
+    });
+
+    test('someone else\'s project shows its owner\'s rules, without an edit link', async () => {
+        const { window, body } = loadPanel({ 'GET /coach': info({ rules: [], own_rules: false, learnings: true }) });
+        await window.initCoachPanel();
+        body.querySelector('.coach-link[data-coach-action="rubric"]').click();
+        assert.match(body.textContent, /The owner of this project has no rules yet/);
+        assert.equal(body.querySelector('a[href="/profile#channel-profile"]'), null);
+        assert.match(body.querySelector('.coach-learnings').textContent, /learnings from published videos/);
     });
 });
 

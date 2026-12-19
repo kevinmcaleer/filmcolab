@@ -22,6 +22,7 @@ class ScriptFinding(Base):
     finding = Column(Text, nullable=False)
     severity = Column(String(10), nullable=True)         # high, medium or low (reviews)
     category = Column(String(20), nullable=True)         # what the coach checked: hook, pacing, clarity ... (issue #626)
+    rule = Column(Text, nullable=True)                   # the channel rule a coach note came from, as it read then (#627)
     verdict = Column(String(40), nullable=True)          # a fact check's verdict, as the checker wrote it
     source = Column(Text, nullable=True)                 # where a fact check found it
     suggestion = Column(Text, nullable=True)             # a rewrite to consider
