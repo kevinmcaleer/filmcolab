@@ -7,6 +7,7 @@ The design system's rules, enforced.
   go down, and a file leaves the list when it reaches zero (epic #194).
 - Text pairs hold 4.5:1 in every theme.
 """
+import colorsys
 import json
 import re
 
@@ -374,6 +375,22 @@ def test_script_highlight_reads_only_script_tokens():
     # Structure reads without colour
     assert re.search(r"\.hl-scene\s*\{[^}]*font-weight:\s*600", css)
     assert "#markdown-editor::selection" in css
+
+
+def test_selection_stands_apart_from_the_playhead_row():
+    # Selected text was hard to see on the purple playhead row: the selection
+    # is another hue, beats CodeMirror's own lavender, and sits above the row
+    tokens = build_tokens.load_tokens()
+    first = build_tokens.theme_ids(tokens)[0]
+    for theme in build_tokens.theme_ids(tokens):
+        values = {t["name"]: build_tokens.value_for(t["value"], theme, first) for t in tokens["color"]["tokens"]}
+        hues = [colorsys.rgb_to_hsv(*(int(values[n][i:i + 2], 16) / 255 for i in (1, 3, 5)))[0] * 360
+                for n in ("script-selection", "accent-soft")]
+        gap = abs(hues[0] - hues[1]) % 360
+        assert min(gap, 360 - gap) >= 40, f"selection and playhead row hues too close in {theme}"
+    cm = strip_comments((STATIC / "css" / "script_editor_cm.css").read_text(encoding="utf-8"))
+    assert ".cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground" in cm
+    assert re.search(r"\.cm-scroller > \.editor-teleprompter-line\s*\{[^}]*z-index:\s*-3", cm)
 
 
 ACCOUNT_PAGES = ["login.html", "register.html", "verify_email.html", "profile.html", "billing.html"]
