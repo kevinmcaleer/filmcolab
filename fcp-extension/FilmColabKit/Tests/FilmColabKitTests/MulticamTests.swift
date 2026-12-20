@@ -132,7 +132,8 @@ final class MulticamTests: XCTestCase {
         // A comma would make two keywords of one
         XCTAssertTrue(xml.contains("value=\"Angles: 1 Hook intro (Main)\"/>"))
         XCTAssertTrue(xml.contains("value=\"1 Hook intro\"/>"))
-        XCTAssertFalse(xml.contains("value=\"1 Hook, intro\"/>"))
+        XCTAssertFalse(xml.components(separatedBy: "\n").contains { $0.contains("<keyword") && $0.contains(",") })
+        XCTAssertTrue(xml.contains("<md key=\"com.apple.proapps.scene\" value=\"1 Hook, intro\"/>"), "the scene field keeps it")
         XCTAssertEqual(keywordText(" a ,, b,c "), "a b c")
     }
 
@@ -158,7 +159,7 @@ final class MulticamTests: XCTestCase {
         // Without groups the clip goes in as itself, as before
         let plain = roughCutFCPXML(name: "Cut", eventName: "Shoot", cut: cut, records: records)
         XCTAssertFalse(plain.contains("<mc-clip"))
-        XCTAssertFalse(plain.contains("<media"))
+        XCTAssertFalse(plain.contains("<media id"))
         XCTAssertTrue(plain.contains("<asset-clip ref=\"a1\" name=\"1.1 Hello\" offset=\"0s\" start=\"5000/2500s\""))
     }
 }

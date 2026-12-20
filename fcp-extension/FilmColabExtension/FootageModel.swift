@@ -18,6 +18,8 @@ final class FootageModel: ObservableObject {
     @Published private(set) var advice: FootageAdvice = .none
     /// Clips placed by a shot number in their name or by Stanley (epic #674)
     @Published private(set) var guesses: [String: ClipGuess] = [:]
+    /// Clips that open with a spoken slate, "scene three, take two" (issue #617)
+    @Published private(set) var slates: [String: SpokenSlate] = [:]
     /// Stanley is reading the clips: how many of how many are done
     @Published private(set) var briefing: (done: Int, of: Int)?
     /// What happened the last time Stanley read the clips
@@ -67,6 +69,7 @@ final class FootageModel: ObservableObject {
         angles = []
         suggestions = [:]
         guesses = [:]
+        slates = [:]
         briefing = nil
         briefMessage = nil
         advice = .none
@@ -147,7 +150,10 @@ final class FootageModel: ObservableObject {
         guard let plan, let outline else { return nil }
         let wanted = Set(library.paths)
         // A clip placed by its name or by Stanley fills its shot too, until it is filed by hand
-        let placed = library.assignments.merging(guesses.mapValues(\.assignment)) { byHand, _ in byHand }
+        var placed = library.assignments.merging(guesses.mapValues(\.assignment)) { byHand, _ in byHand }
+        if let outline = self.outline {
+            placed = placed.merging(slateAssignments(slates, outline: outline)) { byHand, _ in byHand }
+        }
         let made = roughCut(outline: outline, plan: plan, records: transcripts.filter { wanted.contains($0.path) },
                             assignments: placed)
         return made.hasFootage ? made : nil
@@ -284,14 +290,17 @@ final class FootageModel: ObservableObject {
         Task.detached(priority: .userInitiated) {
             let shared = shareTakes(matched, groups: groups)
             let guessed = clipGuesses(shared.forSort, outline: outline, briefs: briefs)
-            let sorted = sortFootage(shared.forSort, outline: outline, assignments: assignments, guesses: guessed)
-            let marked = shareMarks(Trimmer().plan(clips: shared.forTrim, transcripts: mine, choices: keepers),
-                                    groups: groups)
+            let slated = spokenSlates(in: mine, outline: outline)
+            let sorted = sortFootage(shared.forSort, outline: outline, assignments: assignments, guesses: guessed,
+                                     slates: slateAssignments(slated, outline: outline))
+            let marked = markSlates(shareMarks(Trimmer().plan(clips: shared.forTrim, transcripts: mine, choices: keepers),
+                                               groups: groups), slates: slated)
             let advised = footageAdvice(sort: sorted, records: mine, outline: outline)
             await MainActor.run { [weak self] in
                 guard let self, self.generation == current else { return }
                 self.advice = advised
                 self.guesses = guessed
+                self.slates = slated
                 self.sort = sorted
                 self.plan = marked
             }
@@ -316,9 +325,11 @@ final class FootageModel: ObservableObject {
             let groups = AngleFinder().groups(mine)
             let shared = shareTakes(matched, groups: groups)
             let guessed = clipGuesses(shared.forSort, outline: outline, briefs: briefs)
-            let sorted = sortFootage(shared.forSort, outline: outline, assignments: assignments, guesses: guessed)
-            let marked = shareMarks(Trimmer().plan(clips: shared.forTrim, transcripts: mine, choices: keepers),
-                                    groups: groups)
+            let slated = spokenSlates(in: mine, outline: outline)
+            let sorted = sortFootage(shared.forSort, outline: outline, assignments: assignments, guesses: guessed,
+                                     slates: slateAssignments(slated, outline: outline))
+            let marked = markSlates(shareMarks(Trimmer().plan(clips: shared.forTrim, transcripts: mine, choices: keepers),
+                                               groups: groups), slates: slated)
             let suggested = suggestScenes(for: mine, outline: outline)
             let advised = footageAdvice(sort: sorted, records: mine, outline: outline)
             await MainActor.run { [weak self] in
@@ -326,6 +337,7 @@ final class FootageModel: ObservableObject {
                 self.suggestions = suggested
                 self.advice = advised
                 self.guesses = guessed
+                self.slates = slated
                 self.angles = groups
                 self.clips = matched
                 self.sort = sorted

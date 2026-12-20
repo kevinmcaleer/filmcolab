@@ -362,9 +362,12 @@ public struct FootageSort: Equatable, Sendable {
 /// sits only where it was put; otherwise it is listed under each scene it
 /// has takes of. A clip with no takes goes where a guess puts it (its shot
 /// number, or the person's AI model), and with no guess it is left unsorted.
+/// A clip that opens with a spoken slate (`slates`) sits only where the
+/// slate says, unless it was filed by hand.
 public func sortFootage(_ clips: [ClipMatch], outline: StoryboardOutline,
                         assignments: [String: ClipAssignment] = [:],
                         guesses: [String: ClipGuess] = [:],
+                        slates: [String: ClipAssignment] = [:],
                         matcher: FootageMatcher = FootageMatcher()) -> FootageSort {
     let sceneIDs = Set(outline.scenes.map(\.id))
     // A hand filing for a scene that has since been deleted no longer holds
@@ -373,9 +376,11 @@ public func sortFootage(_ clips: [ClipMatch], outline: StoryboardOutline,
     for take in clips.flatMap(\.takes) {
         coveredLines[take.shotID, default: []].insert(take.lineIndex)
     }
-    let guessed = guesses.filter { sceneIDs.contains($0.value.assignment.sceneID) }
+    let slated = slates.filter { sceneIDs.contains($0.value.sceneID) && filed[$0.key] == nil }
+    let guessed = guesses.filter { sceneIDs.contains($0.value.assignment.sceneID) && slated[$0.key] == nil }
     let filedShots = Set(filed.values.compactMap(\.shotID))
         .union(guessed.values.compactMap(\.assignment.shotID))
+        .union(slated.values.compactMap(\.shotID))
     let ordered = clips.sorted { a, b in
         if let first = a.recordedAt, let second = b.recordedAt, first != second { return first < second }
         return a.clipName.localizedStandardCompare(b.clipName) == .orderedAscending
@@ -391,6 +396,11 @@ public func sortFootage(_ clips: [ClipMatch], outline: StoryboardOutline,
                 let covered = Set(mine.map(\.shotID)).union(assignment.shotID.map { [$0] } ?? [])
                 listed.append(SceneClip(clip: clip, shots: scene.shots.filter { covered.contains($0.id) },
                                         takeCount: mine.count, byHand: true))
+            } else if let assignment = slated[clip.path] {
+                guard assignment.sceneID == scene.id else { continue }
+                let covered = Set(mine.map(\.shotID)).union(assignment.shotID.map { [$0] } ?? [])
+                listed.append(SceneClip(clip: clip, shots: scene.shots.filter { covered.contains($0.id) },
+                                        takeCount: mine.count, byHand: false, guessedBy: .slate))
             } else if !mine.isEmpty {
                 let covered = Set(mine.map(\.shotID))
                 listed.append(SceneClip(clip: clip, shots: scene.shots.filter { covered.contains($0.id) },
@@ -418,7 +428,9 @@ public func sortFootage(_ clips: [ClipMatch], outline: StoryboardOutline,
         scenes.append(SceneFootage(scene: scene, clips: listed, missingShots: missing,
                                    allCovered: hasLines && allCovered, hasLines: hasLines))
     }
-    let unsorted = ordered.filter { $0.takes.isEmpty && filed[$0.path] == nil && guessed[$0.path] == nil }
+    let unsorted = ordered.filter {
+        $0.takes.isEmpty && filed[$0.path] == nil && guessed[$0.path] == nil && slated[$0.path] == nil
+    }
     return FootageSort(scenes: scenes, unsorted: unsorted, clipCount: clips.count,
                        filmedSeconds: clips.reduce(0) { $0 + $1.duration })
 }

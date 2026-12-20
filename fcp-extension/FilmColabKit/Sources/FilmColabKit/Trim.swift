@@ -15,9 +15,11 @@ public enum TrimKind: String, Codable, Sendable {
     case silence
     /// Words that match no line: an ad-lib, or chat between takes
     case offScript
+    /// "Scene three, take two" said at the start of a clip (issue #617)
+    case slate
 
     /// Sent to Final Cut as Rejected. Off script is left for the editor.
-    public var isRejected: Bool { self == .falseStart || self == .repeated || self == .silence }
+    public var isRejected: Bool { self == .falseStart || self == .repeated || self == .silence || self == .slate }
 }
 
 /// One marked stretch of a clip.

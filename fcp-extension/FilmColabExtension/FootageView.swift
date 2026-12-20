@@ -345,6 +345,7 @@ struct FootageTab: View {
         switch row.guessedBy {
         case .name: parts.append("filed by its name")
         case .stanley: parts.append("Stanley's guess")
+        case .slate: parts.append(footage.slates[row.clip.path].map { "slate: \($0.text.lowercased())" } ?? "filed by its slate")
         case nil: break
         }
         return parts.joined(separator: " · ")
@@ -923,7 +924,7 @@ private struct TrimRibbon: View {
         }
         .frame(height: 8)
         .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.secondary.opacity(0.35), lineWidth: 0.5))
-        .help("Green is the take to keep, red a false start or repeat, orange talk that is not in the script. Grey is sound with no words, and the dark gaps are silence.")
+        .help("Green is the take to keep, red a false start, a repeat or a spoken slate, orange talk that is not in the script. Grey is sound with no words, and the dark gaps are silence.")
         .accessibilityElement()
         .accessibilityLabel(summary)
     }
@@ -979,6 +980,7 @@ private extension TrimKind {
         case .keeper: return .green
         case .falseStart, .repeated: return .red.opacity(0.75)
         case .silence: return .black.opacity(0.7)
+        case .slate: return .red.opacity(0.75)
         case .offScript: return .orange
         }
     }
@@ -988,6 +990,7 @@ private extension TrimKind {
         case .keeper: return "Keeper"
         case .falseStart, .repeated: return "False start or repeat"
         case .silence: return "Silence"
+        case .slate: return "Slate"
         case .offScript: return "Off script"
         }
     }

@@ -191,6 +191,7 @@ func noteText(for kind: TrimKind) -> String {
     case .silence: return "Silence"
     case .keeper: return "Keeper"
     case .offScript: return "Off script"
+    case .slate: return "Slate"
     }
 }
 
