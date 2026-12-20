@@ -410,7 +410,8 @@ def build_server(api_for: ApiFor, export_dir: Optional[Path] = None) -> MCPServe
     async def get_edit_checklist(ctx: Context, storyboard_id: int) -> dict:
         """
         Everything left to do in the edit: open notes on the video's cuts (with
-        the cut, the time and who wrote it) and shots that need a pickup.
+        the cut, the time and who wrote it), shots that need a pickup, and shots
+        the Final Cut panel found no footage for (kind "footage").
         """
         return await api_for(ctx).get(f"/storyboards/{storyboard_id}/edit-checklist")
 

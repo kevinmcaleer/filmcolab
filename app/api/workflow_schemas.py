@@ -113,7 +113,7 @@ class StepListResponse(BaseModel):
 
 
 class EditChecklistItem(BaseModel):
-    kind: Literal["note", "pickup"]
+    kind: Literal["note", "pickup", "footage"]
     id: int  # the note's or the shot card's id
     label: str
     detail: str

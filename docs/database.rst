@@ -35,7 +35,8 @@ Storyboards
 Cards
 ~~~~~
 
-- **cards**: Scenes, shots, and notes with markdown content, duration, camera direction, and for shots a ``shot_status`` (planned, filmed, edited) and ``shoot_note``. Uses ``parent_card_id`` for scene/shot hierarchy.
+- **cards**: Scenes, shots, and notes with markdown content, duration, camera direction, and for shots a ``shot_status`` (planned, filmed, edited), ``shoot_note`` and ``filmed_at`` (when it was last marked Filmed). Uses ``parent_card_id`` for scene/shot hierarchy.
+- **footage_summaries**: What the Final Cut panel's Footage tab found for a project, as numbers only: totals and each shot's coverage, take count and keeper seconds. One row per project
 - **card_images**: Images attached to cards (placeholder or uploaded)
 - **card_versions**: Version history for premium/pro users
 

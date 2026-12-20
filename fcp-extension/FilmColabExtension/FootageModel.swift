@@ -18,10 +18,56 @@ final class FootageModel: ObservableObject {
     @Published private(set) var advice: FootageAdvice = .none
     /// Clips placed by a shot number in their name or by Stanley (epic #674)
     @Published private(set) var guesses: [String: ClipGuess] = [:]
+    /// Where a clip with nothing said in it seems to belong, by when it was filmed (issue #616)
+    @Published private(set) var timeSuggestions: [String: TimeSuggestion] = [:]
+    /// Set by the panel once signed in, to send the summary for the Edit page (issue #615)
+    var summaryClient: FilmColabClient?
+    private var summaryTask: Task<Void, Never>?
+    private var sentSummary: FootageSummary?
+    /// Clips that open with a spoken slate, "scene three, take two" (issue #617)
+    @Published private(set) var slates: [String: SpokenSlate] = [:]
+    /// The Final Cut project last dropped on the tab, checked against the story (issue #614)
+    @Published private(set) var timelineCheck: TimelineCheck?
+    /// What came of lining the Script tab up with that project
+    @Published private(set) var followMessage: String?
+    private var timeline: DroppedTimeline?
+    private var targetSeconds: Int?
+    private var followClient: FilmColabClient?
+    private var isFollowing = false
+    /// The shot starts last lined up, so the same ones are not sent twice
+    private var followed: [Int: Double]?
     /// Stanley is reading the clips: how many of how many are done
     @Published private(set) var briefing: (done: Int, of: Int)?
     /// What happened the last time Stanley read the clips
     @Published var briefMessage: String?
+
+    /// What each camera's angle is called in Final Cut (issue #612), for every project
+    @Published private(set) var angleNames = FootageModel.savedAngleNames()
+
+    private static let angleNamesKey = "footageAngleNames"
+
+    private static func savedAngleNames() -> AngleNames {
+        guard let data = UserDefaults.standard.data(forKey: angleNamesKey),
+              let names = try? JSONDecoder().decode(AngleNames.self, from: data) else { return AngleNames() }
+        return names
+    }
+
+    /// Calls a camera's angle something else; an empty name goes back to its own.
+    func rename(_ role: CameraRole, to name: String) {
+        angleNames.rename(role, to: name)
+        if let data = try? JSONEncoder().encode(angleNames) {
+            UserDefaults.standard.set(data, forKey: Self.angleNamesKey)
+        }
+    }
+
+    /// The cameras that have a clip in a group of angles, main camera first.
+    var angleRoles: [CameraRole] {
+        var found = Set<CameraRole>()
+        for group in angles {
+            for member in group.members { found.insert(member.role) }
+        }
+        return CameraRole.allCases.filter { found.contains($0) }
+    }
 
     private var storyboardID: Int?
     private var transcripts: [Transcript] = []
@@ -39,6 +85,13 @@ final class FootageModel: ObservableObject {
         angles = []
         suggestions = [:]
         guesses = [:]
+        slates = [:]
+        timeSuggestions = [:]
+        summaryTask?.cancel()
+        sentSummary = nil
+        timeline = nil
+        timelineCheck = nil
+        followMessage = nil
         briefing = nil
         briefMessage = nil
         advice = .none
@@ -81,6 +134,108 @@ final class FootageModel: ObservableObject {
         resort()
     }
 
+    /// A Final Cut project was dropped on the tab: trace its clips to the
+    /// story, and line the Script tab up with it.
+    func check(_ dropped: DroppedTimeline, reading takes: TakesModel, targetSeconds: Int?, client: FilmColabClient?) {
+        // Its clips join the project's footage, so they are read and sorted too
+        let known = Set(library.paths)
+        var seen = Set<String>()
+        let fresh = dropped.pieces.map(\.path).filter { !known.contains($0) && seen.insert($0).inserted }
+        timeline = dropped
+        self.targetSeconds = targetSeconds
+        followClient = client
+        followed = nil
+        followMessage = nil
+        if !fresh.isEmpty {
+            add(fresh.map { URL(fileURLWithPath: $0) }, reading: takes)
+        }
+        recheck()
+    }
+
+    /// Puts the dropped project's check away.
+    func closeTimelineCheck() {
+        timeline = nil
+        timelineCheck = nil
+        followMessage = nil
+        followed = nil
+    }
+
+    /// Sends the tab's numbers to FilmColab a few seconds after they settle,
+    /// so the Edit page shows them on any device. Only numbers are sent.
+    private func scheduleSummary() {
+        guard let client = summaryClient, let storyboardID, let sort, let outline, sort.clipCount > 0 else { return }
+        let summary = footageSummary(sort: sort, plan: plan, outline: outline)
+        guard summary != sentSummary else { return }
+        summaryTask?.cancel()
+        summaryTask = Task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            guard !Task.isCancelled, self.storyboardID == storyboardID else { return }
+            // Someone who can only view the project is refused, and nothing is lost by that
+            if (try? await client.sendFootageSummary(storyboardID: storyboardID, summary: summary)) != nil {
+                sentSummary = summary
+            }
+        }
+    }
+
+    /// Every way a clip was placed that is not its words: by hand, its slate, its name or Stanley.
+    private var placements: [String: ClipAssignment] {
+        var placed = library.assignments.merging(guesses.mapValues(\.assignment)) { byHand, _ in byHand }
+        if let outline {
+            placed = placed.merging(slateAssignments(slates, outline: outline)) { byHand, _ in byHand }
+        }
+        return placed
+    }
+
+    private func recheck() {
+        guard let timeline, let outline, let plan else {
+            timelineCheck = nil
+            return
+        }
+        timelineCheck = checkTimeline(timeline, outline: outline, plan: plan, assignments: placements,
+                                      targetSeconds: targetSeconds)
+        // More is found as the project's clips are read, so the starts are sent again when they change
+        if timelineCheck?.shotStarts != followed { follow() }
+    }
+
+    /// Sends the shot starts found in the dropped project, so the Script tab
+    /// follows the real cut (issue #390). Starts tapped by hand are kept.
+    private func follow() {
+        guard !isFollowing, let client = followClient, let storyboardID, let name = timeline?.name, !name.isEmpty,
+              let found = timelineCheck?.shotStarts, !found.isEmpty else { return }
+        let sent = library.sentStarts(for: name)
+        isFollowing = true
+        Task {
+            defer {
+                isFollowing = false
+                if self.storyboardID == storyboardID, timeline?.name == name, let now = timelineCheck?.shotStarts,
+                   now != found, followed == found {
+                    follow()
+                }
+            }
+            do {
+                let existing = try await client.sequenceStarts(storyboardID: storyboardID, sequence: name)
+                let pins = startsToPin(found: found, existing: existing, sent: sent)
+                for (shotID, start) in pins {
+                    try await client.pinSequenceStart(storyboardID: storyboardID, cardID: shotID, sequence: name,
+                                                      seconds: start)
+                }
+                guard self.storyboardID == storyboardID else { return }
+                library.keep(sentStarts: pins, for: name)
+                save()
+                followed = found
+                let kept = found.keys.filter { existing[$0] != nil && pins[$0] == nil && sent[$0] == nil }.count
+                var message = pins.isEmpty ? "The Script tab already follows this cut."
+                    : "The Script tab now follows this cut: \(countOf(pins.count, "shot start")) set."
+                if kept > 0 { message += " \(countOf(kept, "start")) you tapped by hand \(kept == 1 ? "was" : "were") kept." }
+                followMessage = message
+            } catch {
+                followed = found
+                followMessage = "Couldn't line the Script tab up with this cut: "
+                    + ((error as? LocalizedError)?.errorDescription ?? "try dropping the project again.")
+            }
+        }
+    }
+
     /// The group of angles a clip is in, if it is in one.
     func group(of path: String) -> AngleGroup? {
         angles.first { $0.member(path) != nil }
@@ -92,9 +247,26 @@ final class FootageModel: ObservableObject {
         guard let sort, let outline, sort.clipCount > 0 else { return nil }
         let wanted = Set(library.paths)
         let marked = markedClips(sort: sort, plan: plan, records: transcripts.filter { wanted.contains($0.path) },
-                                 outline: outline, notes: (library.briefs ?? [:]).mapValues(\.summary))
+                                 outline: outline, notes: (library.briefs ?? [:]).mapValues(\.summary),
+                                 groups: angles, names: angleNames)
         guard !marked.isEmpty else { return nil }
         return footageFCPXML(eventName: library.eventName ?? "\(projectTitle) footage", clips: marked)
+    }
+
+    /// One multicam clip for each group of angles (issue #612). Nil when no
+    /// clips recorded the same moment.
+    func multicamFCPXML(named projectTitle: String) -> String? {
+        guard !angles.isEmpty else { return nil }
+        let wanted = Set(library.paths)
+        return FilmColabKit.multicamFCPXML(eventName: library.eventName ?? "\(projectTitle) footage", groups: angles,
+                                           records: transcripts.filter { wanted.contains($0.path) },
+                                           scenes: groupScenes, names: angleNames)
+    }
+
+    /// The scene each group of angles is filed under.
+    private var groupScenes: [String: String] {
+        guard let sort, let outline else { return [:] }
+        return angleGroupScenes(angles, sort: sort, outline: outline)
     }
 
     /// The keepers in script order (issue #613). Nil until a clip is sorted.
@@ -102,7 +274,7 @@ final class FootageModel: ObservableObject {
         guard let plan, let outline else { return nil }
         let wanted = Set(library.paths)
         // A clip placed by its name or by Stanley fills its shot too, until it is filed by hand
-        let placed = library.assignments.merging(guesses.mapValues(\.assignment)) { byHand, _ in byHand }
+        let placed = placements
         let made = roughCut(outline: outline, plan: plan, records: transcripts.filter { wanted.contains($0.path) },
                             assignments: placed)
         return made.hasFootage ? made : nil
@@ -128,7 +300,8 @@ final class FootageModel: ObservableObject {
         return FilmColabKit.roughCutFCPXML(name: "\(projectTitle) rough cut",
                                            eventName: library.eventName ?? "\(projectTitle) footage", cut: cut,
                                            records: transcripts.filter { wanted.contains($0.path) },
-                                           beats: sceneBeats)
+                                           beats: sceneBeats, groups: angles, groupScenes: groupScenes,
+                                           names: angleNames)
     }
 
     /// The clips read so far, or the script, changed.
@@ -238,16 +411,23 @@ final class FootageModel: ObservableObject {
         Task.detached(priority: .userInitiated) {
             let shared = shareTakes(matched, groups: groups)
             let guessed = clipGuesses(shared.forSort, outline: outline, briefs: briefs)
-            let sorted = sortFootage(shared.forSort, outline: outline, assignments: assignments, guesses: guessed)
-            let marked = shareMarks(Trimmer().plan(clips: shared.forTrim, transcripts: mine, choices: keepers),
-                                    groups: groups)
+            let slated = spokenSlates(in: mine, outline: outline)
+            let sorted = sortFootage(shared.forSort, outline: outline, assignments: assignments, guesses: guessed,
+                                     slates: slateAssignments(slated, outline: outline))
+            let marked = markSlates(shareMarks(Trimmer().plan(clips: shared.forTrim, transcripts: mine, choices: keepers),
+                                               groups: groups), slates: slated)
             let advised = footageAdvice(sort: sorted, records: mine, outline: outline)
+            let timed = suggestByFilmingTime(sort: sorted, records: mine, outline: outline)
             await MainActor.run { [weak self] in
                 guard let self, self.generation == current else { return }
                 self.advice = advised
                 self.guesses = guessed
+                self.slates = slated
+                self.timeSuggestions = timed
                 self.sort = sorted
                 self.plan = marked
+                self.recheck()
+                self.scheduleSummary()
             }
         }
     }
@@ -270,20 +450,27 @@ final class FootageModel: ObservableObject {
             let groups = AngleFinder().groups(mine)
             let shared = shareTakes(matched, groups: groups)
             let guessed = clipGuesses(shared.forSort, outline: outline, briefs: briefs)
-            let sorted = sortFootage(shared.forSort, outline: outline, assignments: assignments, guesses: guessed)
-            let marked = shareMarks(Trimmer().plan(clips: shared.forTrim, transcripts: mine, choices: keepers),
-                                    groups: groups)
+            let slated = spokenSlates(in: mine, outline: outline)
+            let sorted = sortFootage(shared.forSort, outline: outline, assignments: assignments, guesses: guessed,
+                                     slates: slateAssignments(slated, outline: outline))
+            let marked = markSlates(shareMarks(Trimmer().plan(clips: shared.forTrim, transcripts: mine, choices: keepers),
+                                               groups: groups), slates: slated)
             let suggested = suggestScenes(for: mine, outline: outline)
             let advised = footageAdvice(sort: sorted, records: mine, outline: outline)
+            let timed = suggestByFilmingTime(sort: sorted, records: mine, outline: outline)
             await MainActor.run { [weak self] in
                 guard let self, self.generation == current else { return }
                 self.suggestions = suggested
                 self.advice = advised
                 self.guesses = guessed
+                self.slates = slated
                 self.angles = groups
                 self.clips = matched
+                self.timeSuggestions = timed
                 self.sort = sorted
                 self.plan = marked
+                self.recheck()
+                self.scheduleSummary()
             }
         }
     }

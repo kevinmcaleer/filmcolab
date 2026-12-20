@@ -111,6 +111,8 @@ class CardResponse(CardBase):
     updated_at: datetime
     shot_status: str = "planned"
     shoot_note: Optional[str] = None
+    # When the shot was last marked Filmed (issue #616)
+    filmed_at: Optional[datetime] = None
     # Your own picture (issue #329); the key stays on the server, the page gets a signed link
     picture_key: Optional[str] = Field(None, exclude=True)
     picture_width: Optional[int] = None

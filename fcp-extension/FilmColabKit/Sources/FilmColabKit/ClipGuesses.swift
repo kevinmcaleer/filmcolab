@@ -95,6 +95,8 @@ public enum ClipGuessSource: String, Codable, Equatable, Sendable {
     case name
     /// The person's AI model, from what is said in it
     case stanley
+    /// The slate said at its start: "scene three, take two" (issue #617)
+    case slate
 }
 
 /// A clip placed by something other than its words or a hand.

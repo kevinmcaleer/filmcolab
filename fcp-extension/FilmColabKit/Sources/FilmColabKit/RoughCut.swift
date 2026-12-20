@@ -197,8 +197,11 @@ public func roughCut(outline: StoryboardOutline, plan: TrimPlan, records: [Trans
 /// frame rate from the first clip with a picture; every piece starts on a
 /// timeline frame. Each piece's note carries its FilmColab shot id, and a
 /// scene's first piece a marker for each of its story beats (`beats`, by scene).
+/// A piece from a clip that is one of a group of angles (`groups`) goes in
+/// as that group's multicam clip, so the angle can be switched on the timeline.
 public func roughCutFCPXML(name: String, eventName: String, cut: RoughCut, records: [Transcript],
-                           beats: [Int: [String]] = [:]) -> String {
+                           beats: [Int: [String]] = [:], groups: [AngleGroup] = [],
+                           groupScenes: [String: String] = [:], names: AngleNames = AngleNames()) -> String {
     var byPath: [String: Transcript] = [:]
     for record in records { byPath[record.path] = record }
 
@@ -221,53 +224,11 @@ public func roughCutFCPXML(name: String, eventName: String, cut: RoughCut, recor
         max(1, Int((max(seconds, 0) * fps).rounded()))
     }
 
-    var formats: [String: String] = [:]
-    var formatLines: [String] = []
-    func format(_ numerator: Int, _ scale: Int, _ width: Int, _ height: Int) -> String {
-        let key = "\(numerator)/\(scale)-\(width)x\(height)"
-        if let known = formats[key] { return known }
-        let id = "f\(formats.count + 1)"
-        formats[key] = id
-        formatLines.append("        <format id=\"\(id)\" frameDuration=\"\(numerator)/\(scale)s\" width=\"\(width)\" height=\"\(height)\"/>")
-        return id
-    }
-    let timelineFormat = format(frameNumerator, timescale, width, height)
-
-    struct Source {
-        let id: String
-        let name: String
-        let formatAttribute: String
-        let fps: Double
-        let numerator: Int
-        let scale: Int
-        let origin: Double
-
-        func time(_ seconds: Double) -> String {
-            let frames = Int((max(seconds, 0) * fps).rounded())
-            return frames == 0 ? "0s" : "\(frames * numerator)/\(scale)s"
-        }
-    }
-    var sources: [String: Source] = [:]
-    var assetLines: [String] = []
-    func source(_ path: String) -> Source? {
-        if let known = sources[path] { return known }
-        guard let record = byPath[path] else { return nil }
-        let rate = (record.frameRate ?? 0) > 0 ? record.frameRate ?? fps : fps
-        let (numerator, scale) = frameDuration(for: rate)
-        var formatAttribute = ""
-        if let w = record.width, let h = record.height {
-            formatAttribute = " format=\"\(format(numerator, scale, w, h))\""
-        }
-        let made = Source(id: "a\(sources.count + 1)", name: xmlEscape(record.clipName),
-                          formatAttribute: formatAttribute, fps: rate, numerator: numerator, scale: scale,
-                          origin: record.sourceStart ?? 0)
-        sources[path] = made
-        let hasVideo = record.width != nil && record.height != nil
-        let url = xmlEscape(URL(fileURLWithPath: record.path).absoluteString)
-        assetLines.append("        <asset id=\"\(made.id)\" name=\"\(made.name)\" start=\"\(made.time(made.origin))\" duration=\"\(made.time(record.duration))\" hasVideo=\"\(hasVideo ? 1 : 0)\" hasAudio=\"1\"\(formatAttribute) audioSources=\"1\" audioChannels=\"2\">")
-        assetLines.append("            <media-rep kind=\"original-media\" src=\"\(url)\"/>")
-        assetLines.append("        </asset>")
-        return made
+    let resources = FCPResources(records: records, fallbackRate: fps)
+    let timelineFormat = resources.format(frameNumerator, timescale, width, height)
+    var grouped: [String: AngleGroup] = [:]
+    for group in groups {
+        for member in group.members { grouped[member.path] = group }
     }
 
     let pad = "                        "
@@ -290,11 +251,29 @@ public func roughCutFCPXML(name: String, eventName: String, cut: RoughCut, recor
                 markers.append("\(pad)    <marker start=\"\(start)\" duration=\"\(oneFrame)\" value=\"\(xmlEscape(check))\" completed=\"0\"/>")
             }
         }
-        if let path = piece.path, let clip = source(path) {
+        if let path = piece.path, let group = grouped[path],
+           let multi = resources.multicam(for: group, name: angleGroupName(of: group, scene: groupScenes[group.id]),
+                                          names: names),
+           let angle = multi.angleOf[path], let began = multi.starts[path] {
+            let start = multi.time(began + piece.span.start)
+            // The lead camera is seen and heard; a take only another camera has is that camera's
+            let isLead = group.isLead(path)
+            let video = isLead ? multi.videoAngle : (multi.pictured.contains(angle) ? angle : multi.videoAngle)
+            let audio = isLead ? multi.audioAngle : angle
+            spine.append("\(pad)<mc-clip ref=\"\(multi.id)\" name=\"\(xmlEscape(piece.label))\" offset=\"\(timelineTime(offset))\" start=\"\(start)\" duration=\"\(timelineTime(frames))\">")
+            spine.append(note)
+            spine += multi.sourceLines(video: video, audio: audio, pad: pad + "    ")
+            if let overlay = piece.overlay, let above = resources.source(overlay.path) {
+                spine.append("\(pad)    <asset-clip ref=\"\(above.id)\" lane=\"1\" name=\"\(above.name)\" offset=\"\(start)\" start=\"\(above.time(above.origin))\" duration=\"\(timelineTime(timelineFrames(overlay.seconds)))\"\(above.formatAttribute) tcFormat=\"NDF\"/>")
+            }
+            mark(at: start)
+            spine += markers
+            spine.append("\(pad)</mc-clip>")
+        } else if let path = piece.path, let clip = resources.source(path) {
             let start = clip.time(clip.origin + piece.span.start)
             spine.append("\(pad)<asset-clip ref=\"\(clip.id)\" name=\"\(xmlEscape(piece.label))\" offset=\"\(timelineTime(offset))\" start=\"\(start)\" duration=\"\(timelineTime(frames))\"\(clip.formatAttribute) tcFormat=\"NDF\">")
             spine.append(note)
-            if let overlay = piece.overlay, let above = source(overlay.path) {
+            if let overlay = piece.overlay, let above = resources.source(overlay.path) {
                 spine.append("\(pad)    <asset-clip ref=\"\(above.id)\" lane=\"1\" name=\"\(above.name)\" offset=\"\(start)\" start=\"\(above.time(above.origin))\" duration=\"\(timelineTime(timelineFrames(overlay.seconds)))\"\(above.formatAttribute) tcFormat=\"NDF\"/>")
             }
             mark(at: start)
@@ -312,7 +291,7 @@ public func roughCutFCPXML(name: String, eventName: String, cut: RoughCut, recor
     }
 
     var lines = ["<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<!DOCTYPE fcpxml>", "<fcpxml version=\"1.11\">", "    <resources>"]
-    lines += formatLines + assetLines
+    lines += resources.lines
     lines += ["    </resources>", "    <library>", "        <event name=\"\(xmlEscape(eventName))\">",
               "            <project name=\"\(xmlEscape(name))\">",
               "                <sequence format=\"\(timelineFormat)\" duration=\"\(timelineTime(offset))\" tcStart=\"0s\" tcFormat=\"NDF\" audioLayout=\"stereo\" audioRate=\"48k\">",

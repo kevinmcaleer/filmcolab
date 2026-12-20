@@ -54,7 +54,7 @@ struct FootageTab: View {
                 Image(systemName: "film")
                     .foregroundStyle(Color.accentColor)
                     .accessibilityHidden(true)
-                Text("Drag an event or its clips here from the Final Cut browser. Clips are read on this Mac.")
+                Text("Drag an event or its clips here from the Final Cut browser. Clips are read on this Mac. Drop a project to check your cut against the script.")
                     .font(.caption)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
@@ -95,8 +95,13 @@ struct FootageTab: View {
                 provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in
                     guard let data else { return }
                     let event = droppedEvent(inFCPXML: data)
+                    // A project is checked against the story; an event or clips are only added
+                    let dropped = droppedTimeline(fromFCPXML: String(data: data, encoding: .utf8) ?? "")
                     Task { @MainActor in
                         footage.add(event.urls, reading: takes, sourceStarts: event.sourceStarts, eventName: event.name)
+                        if let dropped, !dropped.pieces.isEmpty {
+                            model.checkTimeline(dropped, in: storyboard, reading: takes)
+                        }
                     }
                 }
             }
@@ -136,6 +141,13 @@ struct FootageTab: View {
             } else {
                 summary(sort)
                 Divider()
+                if let check = footage.timelineCheck {
+                    TimelineCheckView(check: check, codes: shotCodes(of: outline), message: footage.followMessage,
+                                      isReading: takes.working != nil) {
+                        footage.closeTimelineCheck()
+                    }
+                    Divider()
+                }
                 if takes.working == nil, let text = adviceText(footage.advice) {
                     FootageAdviceBanner(text: text)
                     Divider()
@@ -227,10 +239,25 @@ struct FootageTab: View {
                         model.dragProvider(forRoughCutOf: storyboard)
                     }
                 }
+                if !footage.angles.isEmpty {
+                    HStack(spacing: 4) {
+                        AngleNamesButton(footage: footage)
+                        DragBadge(title: "Multicam", systemImage: "rectangle.split.2x2", explanation: multicamHelp,
+                                  label: "Drag the multicam clips into Final Cut") {
+                            model.dragProvider(forMulticamOf: storyboard)
+                        }
+                    }
+                }
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+    }
+
+    /// What dragging the multicam clips gives, with this project's own numbers.
+    private var multicamHelp: String {
+        let count = footage.angles.count
+        return "Drag onto your event in Final Cut for \(count == 1 ? "a multicam clip" : "\(count) multicam clips"): the cameras that filmed the same moment, already lined up, named after the scene. The main camera is the one seen and heard until you switch angle. Your own clips are not changed."
     }
 
     /// What dragging the rough cut gives, with this project's own numbers.
@@ -330,6 +357,7 @@ struct FootageTab: View {
         switch row.guessedBy {
         case .name: parts.append("filed by its name")
         case .stanley: parts.append("Stanley's guess")
+        case .slate: parts.append(footage.slates[row.clip.path].map { "slate: \($0.text.lowercased())" } ?? "filed by its slate")
         case nil: break
         }
         return parts.joined(separator: " · ")
@@ -345,10 +373,27 @@ struct FootageTab: View {
             return FootageSuggestion(title: numberedTitle(of: scene, in: outline), sceneID: scene.id, words: [],
                                      help: why)
         }
-        guard let found = footage.suggestions[clip.path],
-              let scene = outline.scenes.first(where: { $0.id == found.sceneID }) else { return nil }
-        return FootageSuggestion(title: numberedTitle(of: scene, in: outline), sceneID: scene.id, words: found.words,
-                                 help: "You say \(found.words.joined(separator: ", ")) in this clip, which are in that scene's titles and notes.")
+        if let found = footage.suggestions[clip.path],
+           let scene = outline.scenes.first(where: { $0.id == found.sceneID }) {
+            return FootageSuggestion(title: numberedTitle(of: scene, in: outline), sceneID: scene.id, words: found.words,
+                                     help: "You say \(found.words.joined(separator: ", ")) in this clip, which are in that scene's titles and notes.")
+        }
+        // Nothing is said in it: go by when it was filmed
+        guard let timed = footage.timeSuggestions[clip.path],
+              let scene = outline.scenes.first(where: { $0.id == timed.sceneID }) else { return nil }
+        let shot = scene.shots.first { $0.id == timed.shotID }
+        let code = shot.flatMap { shotCodes(of: outline)[$0.id] }
+        let title = shot.map { "\(code ?? "") \($0.listTitle)".trimmingCharacters(in: .whitespaces) }
+            ?? numberedTitle(of: scene, in: outline)
+        let why: String
+        switch timed.reason {
+        case .tickedAfter(let seconds):
+            let minutes = Int((seconds / 60).rounded())
+            why = "Nothing is said in this clip. You marked that shot as filmed \(minutes < 1 ? "just" : "\(countOf(minutes, "minute"))") after it was recorded."
+        case .betweenTakes:
+            why = "Nothing is said in this clip. It was recorded between takes of that scene."
+        }
+        return FootageSuggestion(title: title, sceneID: scene.id, words: [], help: why, shotID: shot?.id)
     }
 
     /// What to do when the clips did not sort themselves, in plain words.
@@ -546,6 +591,49 @@ private struct DragBadge: View {
     }
 }
 
+/// What each camera's angle is called in Final Cut (issue #612). The names
+/// go on the clips with the marks, and on the multicam clip's angles.
+private struct AngleNamesButton: View {
+    @ObservedObject var footage: FootageModel
+    @State private var isOpen = false
+
+    var body: some View {
+        Button {
+            isOpen = true
+        } label: {
+            Image(systemName: "pencil")
+        }
+        .buttonStyle(.borderless)
+        .help("Name the camera angles")
+        .accessibilityLabel("Name the camera angles")
+        .popover(isPresented: $isOpen, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Angle names")
+                    .font(.callout.weight(.semibold))
+                ForEach(footage.angleRoles, id: \.self) { role in
+                    HStack {
+                        Text(role.defaultName)
+                            .font(.callout)
+                            .frame(width: 70, alignment: .leading)
+                        TextField(role.defaultName, text: Binding(
+                            get: { footage.angleNames.name(of: role) },
+                            set: { footage.rename(role, to: $0) }
+                        ))
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityLabel("Name for the \(role.defaultName) angle")
+                    }
+                }
+                Text("Final Cut shows these as each clip's camera angle.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(12)
+            .frame(width: 260, alignment: .leading)
+        }
+    }
+}
+
 /// A scene suggested for an unsorted clip.
 struct FootageSuggestion {
     let title: String
@@ -553,6 +641,8 @@ struct FootageSuggestion {
     let words: [String]
     /// Why this scene, shown on hover
     let help: String
+    /// The shot to file it under, when the suggestion names one
+    var shotID: Int? = nil
 }
 
 /// Asking Stanley, the person's AI coach, what the clips are about (epic
@@ -662,6 +752,120 @@ private struct FootageAdviceBanner: View {
     }
 }
 
+/// A Final Cut project dropped on the tab, checked against the story
+/// (issue #614): its length, what the script has that it does not, and
+/// what is still in it that the marks would have left out.
+private struct TimelineCheckView: View {
+    let check: TimelineCheck
+    let codes: [Int: String]
+    let message: String?
+    let isReading: Bool
+    let close: () -> Void
+    @State private var showsScenes = false
+    @State private var showsMissing = false
+    @State private var showsRepeats = false
+    @State private var showsLeftovers = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "checklist")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                Text("Your cut: \(check.name ?? "the project you dropped")")
+                    .font(.callout.weight(.semibold))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Button(action: close) {
+                    Image(systemName: "xmark")
+                }
+                .buttonStyle(.borderless)
+                .help("Close the check")
+                .accessibilityLabel("Close the check of your cut")
+            }
+            Text(lengthLine)
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+            if isReading {
+                Text("Still reading its clips. The check fills in as each one is read.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if let message {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    if !check.leftovers.isEmpty {
+                        DisclosureGroup("Still in the cut (\(check.leftovers.count))", isExpanded: $showsLeftovers) {
+                            rows(check.leftovers.map(leftoverText))
+                        }
+                    }
+                    if !check.missingLines.isEmpty {
+                        DisclosureGroup("Lines not in the cut (\(check.missingLines.count))", isExpanded: $showsMissing) {
+                            rows(check.missingLines.map { "\(codes[$0.shotID] ?? "") \($0.text)" })
+                        }
+                    }
+                    if !check.repeatedLines.isEmpty {
+                        DisclosureGroup("Lines in the cut twice (\(check.repeatedLines.count))", isExpanded: $showsRepeats) {
+                            rows(check.repeatedLines.map { line in
+                                "\(line.text) (at \(line.times.map { formatPosition(Int($0)) }.joined(separator: " and ")))"
+                            })
+                        }
+                    }
+                    DisclosureGroup("Length of each scene", isExpanded: $showsScenes) {
+                        rows(check.scenes.map { scene in
+                            "\(scene.title): \(formatPosition(Int(scene.seconds.rounded()))) of \(formatPosition(scene.planned)) planned"
+                        })
+                    }
+                }
+                .font(.caption)
+            }
+            .frame(maxHeight: 170)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color.accentColor.opacity(0.06))
+    }
+
+    private func rows(_ lines: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                Text(line)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.leading, 4)
+    }
+
+    /// "4:12 long against a 5:00 target. 18 of 20 clips traced to a scene."
+    private var lengthLine: String {
+        var text = "\(formatPosition(Int(check.seconds.rounded()))) long"
+        if let target = check.targetSeconds, target > 0 {
+            text += " against a \(formatPosition(target)) target"
+        }
+        text += ". \(check.tracedCount) of \(countOf(check.pieceCount, "clip")) traced to a scene"
+        if check.unknownSeconds >= 1 {
+            text += ", \(formatPosition(Int(check.unknownSeconds.rounded()))) not placed"
+        }
+        return text + "."
+    }
+
+    private func leftoverText(_ leftover: TimelineLeftover) -> String {
+        let at = formatPosition(Int(leftover.at))
+        switch leftover.kind {
+        case .repeated: return "\(at) A line said again: \(leftover.line ?? "")"
+        case .falseStart: return "\(at) A false start: \(leftover.line ?? "")"
+        case .silence: return "\(at) Silence, \(Int(leftover.seconds.rounded())) seconds"
+        case .slate: return "\(at) A spoken slate"
+        }
+    }
+}
+
 /// One figure in the Footage tab's summary.
 private struct FootageStat: View {
     let value: String
@@ -739,7 +943,7 @@ private struct FootageClipRow: View {
                     .lineLimit(2)
                 if let suggestion {
                     Button {
-                        onFile(ClipAssignment(sceneID: suggestion.sceneID))
+                        onFile(ClipAssignment(sceneID: suggestion.sceneID, shotID: suggestion.shotID))
                     } label: {
                         Label("File under \(suggestion.title)", systemImage: "sparkles")
                             .font(.caption)
@@ -865,7 +1069,7 @@ private struct TrimRibbon: View {
         }
         .frame(height: 8)
         .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.secondary.opacity(0.35), lineWidth: 0.5))
-        .help("Green is the take to keep, red a false start or repeat, orange talk that is not in the script. Grey is sound with no words, and the dark gaps are silence.")
+        .help("Green is the take to keep, red a false start, a repeat or a spoken slate, orange talk that is not in the script. Grey is sound with no words, and the dark gaps are silence.")
         .accessibilityElement()
         .accessibilityLabel(summary)
     }
@@ -921,6 +1125,7 @@ private extension TrimKind {
         case .keeper: return .green
         case .falseStart, .repeated: return .red.opacity(0.75)
         case .silence: return .black.opacity(0.7)
+        case .slate: return .red.opacity(0.75)
         case .offScript: return .orange
         }
     }
@@ -930,6 +1135,7 @@ private extension TrimKind {
         case .keeper: return "Keeper"
         case .falseStart, .repeated: return "False start or repeat"
         case .silence: return "Silence"
+        case .slate: return "Slate"
         case .offScript: return "Off script"
         }
     }

@@ -287,13 +287,13 @@ See the open epics on the [project board](https://github.com/users/kevinmcaleer/
 - [ ] #608 Write scenes back to Final Cut as keywords (written; check in Final Cut that clips are updated, not copied)
 - [x] #609 Keepers, false starts, repeats and silence
 - [ ] #610 Favourite and Rejected ranges to Final Cut, totals against the plan (written; check in Final Cut)
-- [ ] #611 Find angles of the same moment (grouping, badges and shared marks written; tightening against the sound and renaming angles still to do)
-- [ ] #612 Tag angles and build the multicam clip
-- [ ] #613 Rough cut project in script order (written, single clips until multicam #612; check in Final Cut)
-- [ ] #614 Check a timeline already started
-- [ ] #615 Footage coverage on the Edit page
-- [ ] #616 Silent B-roll by filming time
-- [ ] #617 Spoken slate
+- [ ] #611 Find angles of the same moment (written, with sound tightening and angle names; check a three camera shoot in Final Cut; whether Insta360 clips arrive reframed is still open)
+- [ ] #612 Tag angles and build the multicam clip (written; check the Multicam drag in Final Cut)
+- [ ] #613 Rough cut project in script order (written, multicam clips where angles are grouped; check in Final Cut)
+- [ ] #614 Check a timeline already started (written; check dropping a project in Final Cut)
+- [x] #615 Footage coverage on the Edit page
+- [ ] #616 Silent B-roll by filming time (written; check on a real shoot that camera and server clocks agree)
+- [x] #617 Spoken slate
 
 ## Epic #674: Match shot footage to the plan with clip names and AI
 - [ ] #675 File clips whose name holds a shot number (written; check in Final Cut)

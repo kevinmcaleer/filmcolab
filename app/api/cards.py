@@ -2,6 +2,7 @@
 Card API endpoints.
 """
 import logging
+from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
@@ -451,6 +452,8 @@ async def update_card(
     if "placeholder_config" in card_update.model_fields_set:
         card.placeholder_config = dump_placeholder_config(card_update.placeholder_config)
     if card_update.shot_status is not None:
+        if card_update.shot_status == "filmed" and card.shot_status != "filmed":
+            card.filmed_at = datetime.now(timezone.utc)
         card.shot_status = card_update.shot_status
     if "shoot_note" in card_update.model_fields_set:
         card.shoot_note = (card_update.shoot_note or "").strip() or None

@@ -318,3 +318,11 @@ alembic history
 - **Changes**:
   - `comments.ai_model`: set on a reply the coach wrote, the model that wrote it; `user_id` is then who asked
   - `comments.suggestion`: a rewrite of the pinned words offered with that reply
+
+### b3e8f2a6c9d4 - Filmed At and Footage Summaries
+- **Date**: 2026-12-20
+- **Revision ID**: b3e8f2a6c9d4 (revises a7d3e9c1b5f2)
+- **Description**: Footage epic #618 (issues #615, #616).
+- **Changes**:
+  - `cards.filmed_at`: when a shot was last marked Filmed, so silent B-roll can be offered to the shot ticked just after it was recorded
+  - `footage_summaries`: what the Final Cut panel's Footage tab found for a project, as numbers only (totals, and each shot's coverage, take count and keeper seconds); one row per project

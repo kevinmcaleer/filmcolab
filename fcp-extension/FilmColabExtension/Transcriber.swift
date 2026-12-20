@@ -5,6 +5,8 @@ import FilmColabKit
 
 /// How long a stretch each loudness reading covers, in seconds
 private let levelWindow = 0.1
+/// Loudness is measured this finely, to line cameras up by their sound (issue #611)
+private let fineWindow = 0.02
 
 /// Transcribes recorded clips on this Mac with Apple's on-device speech
 /// recognition, so nothing is uploaded (issue #391). Transcripts are kept in
@@ -167,11 +169,11 @@ final class TakesModel: ObservableObject {
         let stamp = fileStamp(url)
         let recordedAt = await recordingTime(of: asset, at: url)
         let madeBy = await cameraOf(asset, fileName: url.lastPathComponent)
-        func record(_ words: [TranscriptWord], quiet: [TimeSpan]) -> Transcript {
+        func record(_ words: [TranscriptWord], quiet: [TimeSpan], sound: SoundEnvelope? = nil) -> Transcript {
             Transcript(clipName: url.deletingPathExtension().lastPathComponent, path: url.path,
                        duration: duration, words: words, frameRate: frameRate, width: width, height: height,
                        recordedAt: recordedAt, camera: madeBy, silences: quiet,
-                       fileSize: stamp.size, fileModified: stamp.modified)
+                       fileSize: stamp.size, fileModified: stamp.modified, sound: sound)
         }
         // A clip with no sound is still footage: B-roll, filed by hand (issue #605)
         guard try await !asset.loadTracks(withMediaType: .audio).isEmpty else {
@@ -206,8 +208,10 @@ final class TakesModel: ObservableObject {
         } catch let error where isNoSpeech(error) {
             // Sound but nobody talking: kept, with no words
         }
-        let levels = (try? await loudness(ofAudioAt: audio)) ?? []
-        return record(words, quiet: silences(levels: levels, window: levelWindow, words: words, duration: duration))
+        let fine = (try? await loudness(ofAudioAt: audio)) ?? []
+        let levels = coarseLevels(fine, every: Int((levelWindow / fineWindow).rounded()))
+        return record(words, quiet: silences(levels: levels, window: levelWindow, words: words, duration: duration),
+                      sound: fine.isEmpty ? nil : SoundEnvelope(levels: fine, window: fineWindow))
     }
 
     /// The recogniser found nothing said, which is an answer, not a failure.
@@ -239,8 +243,9 @@ final class TakesModel: ObservableObject {
         return cameraName(make: make, model: model, fileName: fileName)
     }
 
-    /// The loudness (RMS, 0 to 1) of each tenth of a second of a sound file,
-    /// read at a low sample rate: enough to tell quiet from talking.
+    /// The loudness (RMS, 0 to 1) of each fiftieth of a second of a sound
+    /// file, read at a low sample rate: enough to tell quiet from talking
+    /// and to line two cameras up.
     private nonisolated static func loudness(ofAudioAt url: URL) async throws -> [Float] {
         let asset = AVURLAsset(url: url)
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else { return [] }
@@ -260,7 +265,7 @@ final class TakesModel: ObservableObject {
         guard reader.canAdd(output) else { return [] }
         reader.add(output)
         guard reader.startReading() else { return [] }
-        let perWindow = Int(rate * levelWindow)
+        let perWindow = Int(rate * fineWindow)
         var levels: [Float] = []
         var sum = 0.0
         var count = 0

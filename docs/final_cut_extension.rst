@@ -186,8 +186,70 @@ Sorting footage (epic #618):
   lead's take of a moment judged, and ``shareMarks`` copies the lead's marks
   onto the other angles at their own times, so every angle keeps and rejects
   the same moments. A row in a group has a badge such as "Main, 3 angles".
-  The offset comes from word timings only; it is not yet tightened against
-  the sound, and angle names cannot be changed yet.
+- The start worked out from the words is made exact by the sound. A clip's
+  record keeps how loud each fiftieth of a second was (``SoundEnvelope``, one
+  byte a window); where both clips of a pair have it, ``tightenLag`` slides
+  one over the other within half a second of the words' answer (five seconds
+  of a clock's) and takes the best match, to a fraction of a window. Sound
+  that matches poorly is ignored. Clips read before this keep the words'
+  offset until they are read again.
+- Multicam (#612). With the **Marks**, every clip of a group gets its
+  camera's angle name in Final Cut's Camera Angle field
+  (``com.apple.proapps.angle``), its Camera Name
+  (``com.apple.proapps.mio.cameraName``) and one keyword for the group
+  ("Angles: 2 Wiring (C0012)"), so the group is easy to select. The pencil
+  beside **Multicam** renames an angle for every project (``AngleNames``). A
+  comma in a keyword would make two keywords of it, so it is left out.
+  Drag **Multicam** onto an event for one multicam clip per group
+  (``multicamFCPXML``): a ``media`` with a ``multicam`` and one ``mc-angle``
+  per camera, each clip placed by how far apart the cameras started, on the
+  lead camera's frames and played from its own first frame, so cameras at
+  different frame rates line up. Two overlapping clips from one camera get
+  two angles ("Insta360 2"). The main camera is seen and heard; with no main
+  camera the sound recorder is heard and the first camera with a picture
+  seen. The rough cut uses a group's multicam clip (``mc-clip``) where a
+  keeper's clip is one of a group, so the angle can be switched on the
+  timeline.
+- A spoken slate (#617). ``spokenSlate`` reads "scene three, shot two, take
+  one" in a clip's first fifteen seconds: "scene" and a number, or "shot" and
+  a number with a point ("shot two point one", "shot 2.1"), then a shot and a
+  take in either order. Number words and digits both work. "Scene three" with
+  nothing after it only counts as a clip's very first words. The clip is filed
+  where the slate says, ahead of its other words and behind a filing by hand,
+  and shows "slate: scene 3, shot 2, take 1". The slate itself is a rejected
+  range (``TrimKind.slate``).
+- Silent B-roll (#616). A shot remembers when it was last marked Filmed
+  (``cards.filmed_at``, sent as ``filmed_at`` with the hierarchy). An unsorted
+  clip with fewer than three words and a filming time is offered
+  (``suggestByFilmingTime``) to the first shot ticked after it started and
+  within half an hour of its end, so every clip filmed since the tick before
+  goes to the same shot; with no such tick, to the scene whose clips it was
+  filmed between. It is a **File under** link, never filed silently, and
+  filing it somewhere else by hand is remembered like any hand filing.
+- Checking a cut already started (#614). Drop a Final Cut project on the tab:
+  ``droppedTimeline`` reads the clips on its main storyline (``asset-clip``,
+  ``clip``, ``sync-clip`` and ``mc-clip`` through the angle that is seen;
+  connected clips, titles and gaps are left out) with the stretch of each
+  media file in use. Its clips join the project's footage and are read.
+  ``checkTimeline`` then lists lines not in the cut, lines in it twice, each
+  scene's length against its plan, the total against the project's target
+  length, and leftovers: a line said again, a false start, a silence of two
+  seconds or more, a slate. A line is in the cut when at least half of one of
+  its takes is. Where each shot first appears is sent to
+  ``PUT /api/storyboards/{id}/sequence-starts/{card_id}`` under the project's
+  name, so the Script tab follows the real cut without tapping Starts here.
+  A start tapped by hand is kept: the panel remembers the starts it sent
+  (``sentStarts`` in ``Footage/<id>.json``) and only moves those.
+- The tab's numbers go to FilmColab for the Edit page (#615). A few seconds
+  after the sorting settles the panel sends
+  ``PUT /api/storyboards/{id}/footage/summary``: clip, unsorted, filmed and
+  keeper totals, and for each shot its coverage (``covered``, ``partly``,
+  ``not_found``), take count and keeper seconds. No media and no words. The
+  row in ``footage_summaries`` is replaced each time. ``GET`` returns it scene
+  by scene; the Edit page shows it under **Footage**, its next step names
+  shots with no footage, and the edit checklist (and MCP
+  ``get_edit_checklist``) lists them as kind ``footage``. A shot cut from the
+  edit needs none, and one already listed as a pickup is listed once.
 - The tab says what to do next. Before any clip is added it lists the four
   steps (add clips, check the sorting, see what to keep, send it to Final
   Cut). When fewer than half the clips were filed, ``footageAdvice`` says why

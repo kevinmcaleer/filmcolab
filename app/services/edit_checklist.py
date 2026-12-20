@@ -1,7 +1,8 @@
 """
 The Edit checklist (issue #436): everything left to do in the edit, in one
 list. Open notes on the project's cuts (the ones this person can see) and
-shots that need a pickup. Script to-do markers (#403) join once they exist.
+shots that need a pickup, then shots the Final Cut panel found no footage
+for (#615). Script to-do markers (#403) join once they exist.
 The creator lists' ticks (B-roll, graphics) live in the browser, so they
 are not part of it.
 """
@@ -11,6 +12,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.models import Card, CardType, Cut, CutStatus, Storyboard, VideoNote
+from app.services import footage_summary
 
 LABEL_LIMIT = 120
 
@@ -54,5 +56,18 @@ def pickup_items(storyboard_id: int, db: Session) -> List[dict]:
     } for card in cards]
 
 
+def no_footage_items(storyboard_id: int, db: Session) -> List[dict]:
+    """Shots the Final Cut panel's Footage tab found no footage for, in script order."""
+    return [{
+        "kind": "footage", "id": shot["card_id"], "label": short(shot["title"]),
+        "detail": short(f"No footage found · {shot['scene']}"),
+        "url": f"/storyboards/{storyboard_id}/shoot",
+    } for shot in footage_summary.shots_not_found(db, storyboard_id)]
+
+
 def edit_checklist(storyboard: Storyboard, user_id: Optional[int], db: Session) -> List[dict]:
-    return open_note_items(storyboard.id, user_id, db) + pickup_items(storyboard.id, db)
+    pickups = pickup_items(storyboard.id, db)
+    waiting = {item["id"] for item in pickups}
+    # A shot already listed as a pickup is not listed again for its footage
+    missing = [item for item in no_footage_items(storyboard.id, db) if item["id"] not in waiting]
+    return open_note_items(storyboard.id, user_id, db) + pickups + missing
