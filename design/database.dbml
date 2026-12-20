@@ -623,6 +623,7 @@ Table cards {
   placeholder_config json [note: 'Thumbnail layers (framing, people, background...); null = drawn from camera_direction']
   shot_status varchar(10) [not null, default: 'planned', note: 'planned, filmed or edited (shots only)']
   shoot_note text [note: 'Note from the shoot, e.g. the good take']
+  filmed_at timestamp [note: 'When the shot was last marked Filmed (#616)']
   colour varchar(16) [note: 'Pastel on the shot card (issue #22): rose, peach, lemon, mint, aqua, sky, lavender or sand; NULL = none']
   picture_key varchar(255) [note: 'Your own picture (issue #329): file in the media storage, pictures/<storyboard>/<card>-<random>.jpg; NULL draws the layers']
   picture_bytes integer [note: 'Size of the kept JPEG, for storage per plan (issue #251)']
@@ -1041,6 +1042,20 @@ Enum videonotetype {
   COLOUR
   TEXT
   GENERAL
+}
+
+// What the Final Cut panel's Footage tab found for a project (#615): numbers
+// only, no media and no transcript text. One row per project.
+Table footage_summaries {
+  id integer [primary key, increment]
+  storyboard_id integer [ref: - storyboards.id, not null, unique, note: 'Cascade delete']
+  clip_count integer [not null, default: 0]
+  unsorted_count integer [not null, default: 0]
+  filmed_seconds float [not null, default: 0]
+  keeper_seconds float [not null, default: 0]
+  shots json [not null, note: 'Per shot: card_id, coverage (covered, partly, not_found), takes, keeper_seconds']
+  user_id integer [ref: > users.id, note: 'Who sent it; SET NULL on user delete']
+  updated_at timestamp [default: `now()`]
 }
 
 // Where a shot starts in a real Final Cut edit (#390), per Final Cut project

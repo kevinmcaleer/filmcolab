@@ -18,6 +18,12 @@ final class FootageModel: ObservableObject {
     @Published private(set) var advice: FootageAdvice = .none
     /// Clips placed by a shot number in their name or by Stanley (epic #674)
     @Published private(set) var guesses: [String: ClipGuess] = [:]
+    /// Where a clip with nothing said in it seems to belong, by when it was filmed (issue #616)
+    @Published private(set) var timeSuggestions: [String: TimeSuggestion] = [:]
+    /// Set by the panel once signed in, to send the summary for the Edit page (issue #615)
+    var summaryClient: FilmColabClient?
+    private var summaryTask: Task<Void, Never>?
+    private var sentSummary: FootageSummary?
     /// Clips that open with a spoken slate, "scene three, take two" (issue #617)
     @Published private(set) var slates: [String: SpokenSlate] = [:]
     /// The Final Cut project last dropped on the tab, checked against the story (issue #614)
@@ -80,6 +86,9 @@ final class FootageModel: ObservableObject {
         suggestions = [:]
         guesses = [:]
         slates = [:]
+        timeSuggestions = [:]
+        summaryTask?.cancel()
+        sentSummary = nil
         timeline = nil
         timelineCheck = nil
         followMessage = nil
@@ -149,6 +158,23 @@ final class FootageModel: ObservableObject {
         timelineCheck = nil
         followMessage = nil
         followed = nil
+    }
+
+    /// Sends the tab's numbers to FilmColab a few seconds after they settle,
+    /// so the Edit page shows them on any device. Only numbers are sent.
+    private func scheduleSummary() {
+        guard let client = summaryClient, let storyboardID, let sort, let outline, sort.clipCount > 0 else { return }
+        let summary = footageSummary(sort: sort, plan: plan, outline: outline)
+        guard summary != sentSummary else { return }
+        summaryTask?.cancel()
+        summaryTask = Task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            guard !Task.isCancelled, self.storyboardID == storyboardID else { return }
+            // Someone who can only view the project is refused, and nothing is lost by that
+            if (try? await client.sendFootageSummary(storyboardID: storyboardID, summary: summary)) != nil {
+                sentSummary = summary
+            }
+        }
     }
 
     /// Every way a clip was placed that is not its words: by hand, its slate, its name or Stanley.
@@ -391,14 +417,17 @@ final class FootageModel: ObservableObject {
             let marked = markSlates(shareMarks(Trimmer().plan(clips: shared.forTrim, transcripts: mine, choices: keepers),
                                                groups: groups), slates: slated)
             let advised = footageAdvice(sort: sorted, records: mine, outline: outline)
+            let timed = suggestByFilmingTime(sort: sorted, records: mine, outline: outline)
             await MainActor.run { [weak self] in
                 guard let self, self.generation == current else { return }
                 self.advice = advised
                 self.guesses = guessed
                 self.slates = slated
+                self.timeSuggestions = timed
                 self.sort = sorted
                 self.plan = marked
                 self.recheck()
+                self.scheduleSummary()
             }
         }
     }
@@ -428,6 +457,7 @@ final class FootageModel: ObservableObject {
                                                groups: groups), slates: slated)
             let suggested = suggestScenes(for: mine, outline: outline)
             let advised = footageAdvice(sort: sorted, records: mine, outline: outline)
+            let timed = suggestByFilmingTime(sort: sorted, records: mine, outline: outline)
             await MainActor.run { [weak self] in
                 guard let self, self.generation == current else { return }
                 self.suggestions = suggested
@@ -436,9 +466,11 @@ final class FootageModel: ObservableObject {
                 self.slates = slated
                 self.angles = groups
                 self.clips = matched
+                self.timeSuggestions = timed
                 self.sort = sorted
                 self.plan = marked
                 self.recheck()
+                self.scheduleSummary()
             }
         }
     }

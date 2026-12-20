@@ -137,6 +137,12 @@ public struct FilmColabClient: Sendable {
         _ = try await fetch("api/storyboards/\(storyboardID)/cards/\(cardID)", method: "PUT", body: body)
     }
 
+    /// Sends the Footage tab's numbers for the Edit page (issue #615): no media, no words.
+    public func sendFootageSummary(storyboardID: Int, summary: FootageSummary) async throws {
+        let body = try JSONEncoder().encode(summary)
+        _ = try await fetch("api/storyboards/\(storyboardID)/footage/summary", method: "PUT", body: body)
+    }
+
     /// The shot starts pinned in one Final Cut project (issue #390), by shot.
     public func sequenceStarts(storyboardID: Int, sequence: String) async throws -> [Int: Double] {
         let found: SequenceStarts = try await get("api/storyboards/\(storyboardID)/sequence-starts",

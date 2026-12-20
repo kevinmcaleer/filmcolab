@@ -69,6 +69,7 @@ final class PanelModel: ObservableObject {
             client = FilmColabClient(baseURL: url, token: token)
             screen = .storyboards
         }
+        footage.summaryClient = client
         timeline.onChange = { [weak self] state in
             guard let self, self.timelineState != state else { return }
             self.timelineState = state
@@ -426,6 +427,7 @@ final class PanelModel: ObservableObject {
             self.serverText = url.absoluteString
             self.tokenText = ""
             self.client = candidate
+            self.footage.summaryClient = candidate
             self.account = account
             self.screen = .storyboards
             try await self.loadStoryboards()
@@ -437,6 +439,7 @@ final class PanelModel: ObservableObject {
         Keychain.delete()
         defaults.removeObject(forKey: Key.lastStoryboard)
         client = nil
+        footage.summaryClient = nil
         account = nil
         storyboards = []
         outline = nil

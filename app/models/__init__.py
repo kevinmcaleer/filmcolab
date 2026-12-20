@@ -27,6 +27,7 @@ from app.models.script_version import ScriptVersion
 from app.models.slide_deck import SlideDeck, SlideDeckVersion, SlideStyle
 
 from app.models.sequence_shot_start import SequenceShotStart
+from app.models.footage_summary import FootageSummary
 from app.models.script_template import ScriptTemplate
 from app.models.project_user_state import ProjectUserState
 from app.models.project_document import ProjectDocument, ProjectDocumentVersion
@@ -75,6 +76,7 @@ __all__ = [
     "SlideStyle",
 
     "SequenceShotStart",
+    "FootageSummary",
     "PublishedVideo",
     "VideoStat",
     "JobRun",

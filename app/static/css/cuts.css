@@ -89,6 +89,39 @@
     font-size: var(--fc-type-small-size);
 }
 
+/* What the Final Cut panel found of the footage (issue 615) */
+.edit-footage-totals {
+    margin: 0 0 var(--fc-space-5);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.edit-footage-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--fc-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.edit-footage-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--fc-space-5);
+}
+
+.edit-footage-detail,
+.edit-footage-missing {
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.edit-footage-missing {
+    flex-basis: 100%;
+}
+
 /* A project's cuts (issue #236): a list of videos with their status */
 .cuts-back {
     margin: 0 0 var(--fc-space-4);

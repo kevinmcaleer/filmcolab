@@ -4,7 +4,7 @@ const { loadPage, fakeBootstrap } = require('./helpers');
 
 const READY = { id: 7, storyboard_id: 3, title: 'Rough cut', status: 'ready', progress: 100, size_bytes: 10, received_bytes: 10, chunk_size: 4, open_notes: 0 };
 
-async function loadEditPage({ cuts = [], role = 'owner', exportStep = { auto: 'fcpxml_exported', status: 'todo' }, checklist = { items: [], count: 0 }, fail = null } = {}) {
+async function loadEditPage({ cuts = [], role = 'owner', exportStep = { auto: 'fcpxml_exported', status: 'todo' }, checklist = { items: [], count: 0 }, footage = null, fail = null } = {}) {
     const window = await loadPage({
         template: 'edit.html',
         context: { storyboard_id: 3 },
@@ -22,6 +22,7 @@ async function loadEditPage({ cuts = [], role = 'owner', exportStep = { auto: 'f
         requests.push([options.method || 'GET', endpoint, options.body ? JSON.parse(options.body) : null]);
         if (fail && endpoint === fail) throw new Error('No.');
         if (endpoint === '/api/storyboards/3/edit-checklist') return checklist;
+        if (endpoint === '/api/storyboards/3/footage/summary') return footage;
         if (endpoint === '/api/storyboards/3') return { id: 3, title: 'Launch film', role };
         if (endpoint === '/api/storyboards/3/cuts') return cuts;
         if (endpoint === '/api/storyboards/3/steps?include_hidden=true') return { steps: exportStep ? [exportStep] : [] };
@@ -175,5 +176,72 @@ describe('the Edit checklist (issue 436)', () => {
     test('the list goes when it cannot be read', async () => {
         const { doc } = await loadEditPage({ checklist: ITEMS, fail: '/api/storyboards/3/edit-checklist' });
         assert.equal(doc.getElementById('edit-checklist').hidden, true);
+    });
+});
+
+const FOOTAGE = {
+    has_summary: true, clip_count: 28, unsorted_count: 3, filmed_seconds: 12660, keeper_seconds: 250.4,
+    covered: 2, partly: 1, not_found: 2, updated_at: '2026-12-20T10:00:00Z',
+    scenes: [
+        { card_id: 1, title: 'Hook', covered: 2, partly: 0, not_found: 0, takes: 5, keeper_seconds: 40.2, shots: [
+            { card_id: 11, title: 'Hello', coverage: 'covered', takes: 3, keeper_seconds: 20 },
+            { card_id: 12, title: 'Wave', coverage: 'covered', takes: 2, keeper_seconds: 20.2 },
+        ] },
+        { card_id: 2, title: 'Wiring', covered: 0, partly: 1, not_found: 2, takes: 1, keeper_seconds: 0, shots: [
+            { card_id: 21, title: 'Pins', coverage: 'partly', takes: 1, keeper_seconds: 0 },
+            { card_id: 22, title: 'Close up', coverage: 'not_found', takes: 0, keeper_seconds: 0 },
+            { card_id: 23, title: 'Solder', coverage: 'not_found', takes: 0, keeper_seconds: 0 },
+        ] },
+    ],
+};
+
+describe('footage coverage from the Final Cut panel (issue 615)', () => {
+    test('hidden until the panel has sent a summary', async () => {
+        const none = await loadEditPage();
+        assert.equal(none.doc.getElementById('edit-footage').hidden, true);
+        const empty = await loadEditPage({ footage: { has_summary: false, scenes: [] } });
+        assert.equal(empty.doc.getElementById('edit-footage').hidden, true);
+        const failed = await loadEditPage({ footage: FOOTAGE, fail: '/api/storyboards/3/footage/summary' });
+        assert.equal(failed.doc.getElementById('edit-footage').hidden, true);
+    });
+
+    test('shows the totals and each scene, naming the shots not found', async () => {
+        const { doc } = await loadEditPage({ footage: FOOTAGE });
+        assert.equal(doc.getElementById('edit-footage').hidden, false);
+        const totals = doc.getElementById('edit-footage-totals').textContent;
+        assert.match(totals, /^28 clips, 3 unsorted, 211:00 filmed, 4:10 of keepers\. Sorted in the Final Cut panel on /);
+        const rows = [...doc.querySelectorAll('.edit-footage-item')];
+        assert.equal(rows.length, 2);
+        assert.equal(rows[0].querySelector('.edit-footage-scene').textContent, 'Hook');
+        assert.equal(rows[0].querySelector('.edit-footage-detail').textContent, '2 of 2 shots covered · 0:40 of keepers');
+        assert.equal(rows[0].querySelector('.edit-footage-missing'), null);
+        assert.equal(rows[1].querySelector('.edit-footage-detail').textContent, '0 of 3 shots covered, 1 partly, 2 not found');
+        assert.equal(rows[1].querySelector('.edit-footage-missing').textContent, 'Not found: Close up, Solder');
+    });
+
+    test('the next step points at shots with no footage, after open notes', async () => {
+        const { window, doc } = await loadEditPage({ footage: FOOTAGE });
+        assert.equal(window.footageShotsNotFound(FOOTAGE).length, 2);
+        assert.equal(window.footageShotsNotFound(null).length, 0);
+        assert.match(doc.getElementById('edit-next-text').textContent, /^No footage found for "Close up" and 1 more\. Film them/);
+        const one = { ...FOOTAGE, scenes: [{ ...FOOTAGE.scenes[1], shots: FOOTAGE.scenes[1].shots.slice(0, 2) }] };
+        const next = window.editNextStep({ cuts: [], exported: false, footage: one });
+        assert.equal(next.key, 'footage');
+        assert.equal(next.text, 'No footage found for "Close up". Film it, or file a clip under it in the Final Cut panel.');
+        const noted = { ...READY, open_notes: 1 };
+        assert.equal(window.editNextStep({ cuts: [noted], exported: true, footage: FOOTAGE }).key, 'notes');
+        assert.equal(window.editNextStep({ cuts: [READY], exported: true, footage: FOOTAGE }), null);
+        const covered = { ...FOOTAGE, scenes: [FOOTAGE.scenes[0]] };
+        assert.equal(window.editNextStep({ cuts: [], exported: false, footage: covered }).key, 'export');
+    });
+
+    test('a shot with no footage is listed without a tick box', async () => {
+        const checklist = { items: [{ kind: 'footage', id: 22, label: 'Close up', detail: 'No footage found · Wiring', url: '/storyboards/3/shoot' }], count: 1 };
+        const { doc } = await loadEditPage({ checklist });
+        const row = doc.querySelector('.edit-checklist-item');
+        assert.equal(row.querySelector('input'), null);
+        assert.match(row.querySelector('.edit-checklist-detail').textContent, /Footage · No footage found · Wiring/);
+        assert.ok(row.querySelector('.bi-film'));
+        assert.equal(row.querySelector('a').getAttribute('href'), '/storyboards/3/shoot');
     });
 });

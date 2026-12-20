@@ -49,9 +49,13 @@ public struct Shot: Decodable, Identifiable, Hashable, Sendable {
     public let shotKindLabel: String?
     /// Who speaks in the shot, from its `@NAME` cues. Nil from an older server.
     public let speakers: [String]?
+    /// When the shot was last marked Filmed, as the server writes it
+    /// (issue #616). Nil when it never was, or from an older server.
+    public let filmedAt: String?
 
     enum CodingKeys: String, CodingKey {
         case id, title, position, duration, dialogue, speakers
+        case filmedAt = "filmed_at"
         case cameraDirection = "camera_direction"
         case markdownContent = "markdown_content"
         case shotStatus = "shot_status"
@@ -62,7 +66,8 @@ public struct Shot: Decodable, Identifiable, Hashable, Sendable {
     public init(id: Int, title: String, position: Int = 0, duration: Int? = nil,
                 cameraDirection: String? = nil, dialogue: String? = nil,
                 markdownContent: String? = nil, shotStatus: String? = nil, cardType: String? = nil,
-                shotKindLabel: String? = nil, speakers: [String]? = nil) {
+                shotKindLabel: String? = nil, speakers: [String]? = nil, filmedAt: String? = nil) {
+        self.filmedAt = filmedAt
         self.id = id
         self.title = title
         self.position = position

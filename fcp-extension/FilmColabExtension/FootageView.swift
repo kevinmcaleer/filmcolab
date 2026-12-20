@@ -373,10 +373,27 @@ struct FootageTab: View {
             return FootageSuggestion(title: numberedTitle(of: scene, in: outline), sceneID: scene.id, words: [],
                                      help: why)
         }
-        guard let found = footage.suggestions[clip.path],
-              let scene = outline.scenes.first(where: { $0.id == found.sceneID }) else { return nil }
-        return FootageSuggestion(title: numberedTitle(of: scene, in: outline), sceneID: scene.id, words: found.words,
-                                 help: "You say \(found.words.joined(separator: ", ")) in this clip, which are in that scene's titles and notes.")
+        if let found = footage.suggestions[clip.path],
+           let scene = outline.scenes.first(where: { $0.id == found.sceneID }) {
+            return FootageSuggestion(title: numberedTitle(of: scene, in: outline), sceneID: scene.id, words: found.words,
+                                     help: "You say \(found.words.joined(separator: ", ")) in this clip, which are in that scene's titles and notes.")
+        }
+        // Nothing is said in it: go by when it was filmed
+        guard let timed = footage.timeSuggestions[clip.path],
+              let scene = outline.scenes.first(where: { $0.id == timed.sceneID }) else { return nil }
+        let shot = scene.shots.first { $0.id == timed.shotID }
+        let code = shot.flatMap { shotCodes(of: outline)[$0.id] }
+        let title = shot.map { "\(code ?? "") \($0.listTitle)".trimmingCharacters(in: .whitespaces) }
+            ?? numberedTitle(of: scene, in: outline)
+        let why: String
+        switch timed.reason {
+        case .tickedAfter(let seconds):
+            let minutes = Int((seconds / 60).rounded())
+            why = "Nothing is said in this clip. You marked that shot as filmed \(minutes < 1 ? "just" : "\(countOf(minutes, "minute"))") after it was recorded."
+        case .betweenTakes:
+            why = "Nothing is said in this clip. It was recorded between takes of that scene."
+        }
+        return FootageSuggestion(title: title, sceneID: scene.id, words: [], help: why, shotID: shot?.id)
     }
 
     /// What to do when the clips did not sort themselves, in plain words.
@@ -624,6 +641,8 @@ struct FootageSuggestion {
     let words: [String]
     /// Why this scene, shown on hover
     let help: String
+    /// The shot to file it under, when the suggestion names one
+    var shotID: Int? = nil
 }
 
 /// Asking Stanley, the person's AI coach, what the clips are about (epic
@@ -924,7 +943,7 @@ private struct FootageClipRow: View {
                     .lineLimit(2)
                 if let suggestion {
                     Button {
-                        onFile(ClipAssignment(sceneID: suggestion.sceneID))
+                        onFile(ClipAssignment(sceneID: suggestion.sceneID, shotID: suggestion.shotID))
                     } label: {
                         Label("File under \(suggestion.title)", systemImage: "sparkles")
                             .font(.caption)

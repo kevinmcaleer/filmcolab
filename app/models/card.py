@@ -34,6 +34,8 @@ class Card(Base):
     # Shots only: planned, filmed or edited (issue #199), and a note from the shoot (the good take...)
     shot_status = Column(String(10), nullable=False, default="planned", server_default="planned")
     shoot_note = Column(Text)
+    # When the shot was last marked Filmed (issue #616): silent B-roll recorded just before is offered to it
+    filmed_at = Column(DateTime(timezone=True))
     # A pastel a person gives the shot card to organise the storyboard (issue #22):
     # one of SHOT_COLOURS in app/api/card_schemas.py, or NULL for none
     colour = Column(String(16))

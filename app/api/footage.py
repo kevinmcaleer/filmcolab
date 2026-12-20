@@ -4,7 +4,8 @@ person's own AI model what its clips are about. The panel signs in with an
 API token, so this takes one; every call spends the caller's own key and
 stops at their monthly limit.
 """
-from typing import List
+from datetime import datetime
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -14,7 +15,7 @@ from app.api.coach import ai_http_error
 from app.api.dependencies import get_current_user
 from app.api.storyboards import get_user_storyboard
 from app.models import User, get_db
-from app.services import ai_gateway, ai_keys, footage_brief
+from app.services import ai_gateway, ai_keys, footage_brief, footage_summary
 
 router = APIRouter(tags=["footage"])
 
@@ -46,3 +47,78 @@ async def brief(storyboard_id: int, body: BriefRequest, current_user: User = Dep
         raise ai_http_error(error) from error
     return {"clips": [answer.as_dict() for answer in done.clips], "model_label": done.model_label,
             "cost_microdollars": done.cost_microdollars}
+
+
+# --- Coverage for the Edit page (issue #615) --------------------------------
+
+MAX_SUMMARY_SHOTS = 2000
+
+
+class ShotCoverage(BaseModel):
+    """One shot as the panel found it: numbers only."""
+    card_id: int
+    coverage: Literal["covered", "partly", "not_found"]
+    takes: int = Field(0, ge=0, le=10000)
+    keeper_seconds: float = Field(0, ge=0, le=86400)
+
+
+class FootageSummaryIn(BaseModel):
+    clip_count: int = Field(0, ge=0, le=100000)
+    unsorted_count: int = Field(0, ge=0, le=100000)
+    filmed_seconds: float = Field(0, ge=0, le=8640000)
+    keeper_seconds: float = Field(0, ge=0, le=8640000)
+    shots: List[ShotCoverage] = Field(default_factory=list, max_length=MAX_SUMMARY_SHOTS)
+
+
+class ShotCoverageOut(BaseModel):
+    card_id: int
+    title: str
+    coverage: str
+    takes: int
+    keeper_seconds: float
+
+
+class SceneCoverageOut(BaseModel):
+    card_id: int
+    title: str
+    covered: int
+    partly: int
+    not_found: int
+    takes: int
+    keeper_seconds: float
+    shots: List[ShotCoverageOut]
+
+
+class FootageSummaryOut(BaseModel):
+    has_summary: bool
+    clip_count: int
+    unsorted_count: int
+    filmed_seconds: float
+    keeper_seconds: float
+    covered: int
+    partly: int
+    not_found: int
+    updated_at: Optional[datetime] = None
+    scenes: List[SceneCoverageOut]
+
+
+@router.put("/storyboards/{storyboard_id}/footage/summary", response_model=FootageSummaryOut)
+async def put_summary(storyboard_id: int, body: FootageSummaryIn, current_user: User = Depends(get_current_user),
+                      db: Session = Depends(get_db)):
+    """
+    Store what the Final Cut panel's Footage tab found: each shot's coverage,
+    take count and keeper time, plus the totals. Numbers only. Owners and
+    editors; the panel calls it with an API token.
+    """
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    totals = body.model_dump(exclude={"shots"})
+    footage_summary.store(db, storyboard, current_user.id, totals, [shot.model_dump() for shot in body.shots])
+    return footage_summary.as_response(db, storyboard_id)
+
+
+@router.get("/storyboards/{storyboard_id}/footage/summary", response_model=FootageSummaryOut)
+async def get_summary(storyboard_id: int, current_user: User = Depends(get_current_user),
+                      db: Session = Depends(get_db)):
+    """The project's footage coverage scene by scene, or has_summary false when the panel has sent none."""
+    await get_user_storyboard(storyboard_id, current_user, db)
+    return footage_summary.as_response(db, storyboard_id)
