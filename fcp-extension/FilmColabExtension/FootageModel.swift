@@ -23,6 +23,34 @@ final class FootageModel: ObservableObject {
     /// What happened the last time Stanley read the clips
     @Published var briefMessage: String?
 
+    /// What each camera's angle is called in Final Cut (issue #612), for every project
+    @Published private(set) var angleNames = FootageModel.savedAngleNames()
+
+    private static let angleNamesKey = "footageAngleNames"
+
+    private static func savedAngleNames() -> AngleNames {
+        guard let data = UserDefaults.standard.data(forKey: angleNamesKey),
+              let names = try? JSONDecoder().decode(AngleNames.self, from: data) else { return AngleNames() }
+        return names
+    }
+
+    /// Calls a camera's angle something else; an empty name goes back to its own.
+    func rename(_ role: CameraRole, to name: String) {
+        angleNames.rename(role, to: name)
+        if let data = try? JSONEncoder().encode(angleNames) {
+            UserDefaults.standard.set(data, forKey: Self.angleNamesKey)
+        }
+    }
+
+    /// The cameras that have a clip in a group of angles, main camera first.
+    var angleRoles: [CameraRole] {
+        var found = Set<CameraRole>()
+        for group in angles {
+            for member in group.members { found.insert(member.role) }
+        }
+        return CameraRole.allCases.filter { found.contains($0) }
+    }
+
     private var storyboardID: Int?
     private var transcripts: [Transcript] = []
     private var outline: StoryboardOutline?
@@ -92,9 +120,26 @@ final class FootageModel: ObservableObject {
         guard let sort, let outline, sort.clipCount > 0 else { return nil }
         let wanted = Set(library.paths)
         let marked = markedClips(sort: sort, plan: plan, records: transcripts.filter { wanted.contains($0.path) },
-                                 outline: outline, notes: (library.briefs ?? [:]).mapValues(\.summary))
+                                 outline: outline, notes: (library.briefs ?? [:]).mapValues(\.summary),
+                                 groups: angles, names: angleNames)
         guard !marked.isEmpty else { return nil }
         return footageFCPXML(eventName: library.eventName ?? "\(projectTitle) footage", clips: marked)
+    }
+
+    /// One multicam clip for each group of angles (issue #612). Nil when no
+    /// clips recorded the same moment.
+    func multicamFCPXML(named projectTitle: String) -> String? {
+        guard !angles.isEmpty else { return nil }
+        let wanted = Set(library.paths)
+        return FilmColabKit.multicamFCPXML(eventName: library.eventName ?? "\(projectTitle) footage", groups: angles,
+                                           records: transcripts.filter { wanted.contains($0.path) },
+                                           scenes: groupScenes, names: angleNames)
+    }
+
+    /// The scene each group of angles is filed under.
+    private var groupScenes: [String: String] {
+        guard let sort, let outline else { return [:] }
+        return angleGroupScenes(angles, sort: sort, outline: outline)
     }
 
     /// The keepers in script order (issue #613). Nil until a clip is sorted.
@@ -128,7 +173,8 @@ final class FootageModel: ObservableObject {
         return FilmColabKit.roughCutFCPXML(name: "\(projectTitle) rough cut",
                                            eventName: library.eventName ?? "\(projectTitle) footage", cut: cut,
                                            records: transcripts.filter { wanted.contains($0.path) },
-                                           beats: sceneBeats)
+                                           beats: sceneBeats, groups: angles, groupScenes: groupScenes,
+                                           names: angleNames)
     }
 
     /// The clips read so far, or the script, changed.

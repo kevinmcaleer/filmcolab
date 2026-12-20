@@ -227,10 +227,25 @@ struct FootageTab: View {
                         model.dragProvider(forRoughCutOf: storyboard)
                     }
                 }
+                if !footage.angles.isEmpty {
+                    HStack(spacing: 4) {
+                        AngleNamesButton(footage: footage)
+                        DragBadge(title: "Multicam", systemImage: "rectangle.split.2x2", explanation: multicamHelp,
+                                  label: "Drag the multicam clips into Final Cut") {
+                            model.dragProvider(forMulticamOf: storyboard)
+                        }
+                    }
+                }
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+    }
+
+    /// What dragging the multicam clips gives, with this project's own numbers.
+    private var multicamHelp: String {
+        let count = footage.angles.count
+        return "Drag onto your event in Final Cut for \(count == 1 ? "a multicam clip" : "\(count) multicam clips"): the cameras that filmed the same moment, already lined up, named after the scene. The main camera is the one seen and heard until you switch angle. Your own clips are not changed."
     }
 
     /// What dragging the rough cut gives, with this project's own numbers.
@@ -543,6 +558,49 @@ private struct DragBadge: View {
         .help(explanation)
         .accessibilityLabel(label)
         .accessibilityHint(explanation)
+    }
+}
+
+/// What each camera's angle is called in Final Cut (issue #612). The names
+/// go on the clips with the marks, and on the multicam clip's angles.
+private struct AngleNamesButton: View {
+    @ObservedObject var footage: FootageModel
+    @State private var isOpen = false
+
+    var body: some View {
+        Button {
+            isOpen = true
+        } label: {
+            Image(systemName: "pencil")
+        }
+        .buttonStyle(.borderless)
+        .help("Name the camera angles")
+        .accessibilityLabel("Name the camera angles")
+        .popover(isPresented: $isOpen, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Angle names")
+                    .font(.callout.weight(.semibold))
+                ForEach(footage.angleRoles, id: \.self) { role in
+                    HStack {
+                        Text(role.defaultName)
+                            .font(.callout)
+                            .frame(width: 70, alignment: .leading)
+                        TextField(role.defaultName, text: Binding(
+                            get: { footage.angleNames.name(of: role) },
+                            set: { footage.rename(role, to: $0) }
+                        ))
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityLabel("Name for the \(role.defaultName) angle")
+                    }
+                }
+                Text("Final Cut shows these as each clip's camera angle.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(12)
+            .frame(width: 260, alignment: .leading)
+        }
     }
 }
 

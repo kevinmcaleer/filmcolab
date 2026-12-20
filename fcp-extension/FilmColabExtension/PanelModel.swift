@@ -285,6 +285,15 @@ final class PanelModel: ObservableObject {
         }
     }
 
+    /// A multicam clip for each group of angles (issue #612).
+    func dragProvider(forMulticamOf storyboard: StoryboardSummary) -> NSItemProvider {
+        let data = footage.multicamFCPXML(named: storyboard.title).map { Data($0.utf8) }
+        return fcpxmlItemProvider(named: "\(storyboard.title) multicam") {
+            guard let data else { throw FilmColabError.empty }
+            return data
+        }
+    }
+
     // MARK: Pairing a phone (issue #341)
 
     func makePairing(for storyboard: StoryboardSummary) {
