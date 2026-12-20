@@ -9,8 +9,8 @@ final class SoundSyncTests: XCTestCase {
         var level: Float = 0.2
         for _ in 0..<count {
             state = state &* 6364136223846793005 &+ 1442695040888963407
-            let step = Float((state >> 33) % 1000) / 1000 - 0.5
-            level = min(0.9, max(0.01, level + step * 0.2))
+            // Mostly new each window, so only the right shift lines two copies up
+            level = 0.6 * level + 0.4 * Float((state >> 33) % 1000) / 1000
             levels.append(level)
         }
         return levels
