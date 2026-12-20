@@ -1285,6 +1285,14 @@ a cut's page leave the list when you come back to it. The count shows beside
 stay in your browser, so those lists aren't part of it. The old ``/cuts`` address
 opens the Edit page, and a cut's page leads back to it.
 
+**Footage** (issue #615) appears once the Final Cut panel's Footage tab has
+sorted your clips. It shows how many clips and how much was filmed, how long
+the keepers run, and for each scene how many of its shots are covered, partly
+covered or not found, naming the ones not found. Only numbers are sent from
+the Mac: no video and none of what is said. While there is no cut yet, the
+line at the top names a shot with no footage, and **Left to do** lists each
+one until the panel finds footage for it or the shot is cut from the edit.
+
 Review Cuts
 -----------
 

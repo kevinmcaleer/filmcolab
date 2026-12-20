@@ -130,7 +130,8 @@ Tools
      - Mark a shot ``planned``, ``filmed`` or ``edited``, with a note
    * - ``get_edit_checklist``
      - Everything left to do in the edit: open notes on the video's cuts
-       (cut, time and author) and shots that need a pickup, with a link to each
+       (cut, time and author), shots that need a pickup and shots the Final
+       Cut panel found no footage for (kind ``footage``), with a link to each
    * - ``list_ideas``, ``add_idea``, ``update_idea``
      - The ideas bank: best, open, drafts, done or all, sorted and filtered;
        add an idea as a draft, or change one
