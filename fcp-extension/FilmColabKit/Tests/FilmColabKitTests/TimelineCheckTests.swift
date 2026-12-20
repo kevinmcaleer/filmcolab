@@ -135,7 +135,9 @@ final class TimelineCheckTests: XCTestCase {
         XCTAssertEqual(check.scenes.map(\.planned), [6, 8])
 
         XCTAssertEqual(check.leftovers.map(\.kind), [.repeated, .falseStart, .silence, .slate])
-        XCTAssertEqual(check.leftovers.map(\.at), [5, 13, 21.6, 25])
+        for (at, expected) in zip(check.leftovers.map(\.at), [5, 13, 21.6, 25]) {
+            XCTAssertEqual(at, expected, accuracy: 0.001)
+        }
         XCTAssertEqual(check.leftovers[2].seconds, 3.4, accuracy: 0.001)
         XCTAssertEqual(Set(check.leftovers.map(\.id)).count, 4)
     }
