@@ -37,9 +37,12 @@
     border-left: 2px solid var(--fc-color-ink);
 }
 
-.script-cm .cm-selectionBackground,
-.script-cm.cm-focused .cm-selectionBackground,
-.script-cm .cm-focused .cm-selectionBackground {
+/* CodeMirror's own theme paints a focused selection lavender with a longer
+   selector (.ͼ1.cm-focused > .cm-scroller > .cm-selectionLayer ...), which
+   looked just like the purple playhead row. These match it and add one class
+   more, so the script's blue selection wins, focused or not. */
+.script-cm .cm-editor .cm-selectionLayer .cm-selectionBackground,
+.script-cm .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
     background: var(--fc-color-script-selection);
 }
 
@@ -340,4 +343,10 @@
         padding-right: 8%;
         padding-left: 12%;
     }
+}
+
+/* The playhead row sits under CodeMirror's selection layer (z-index -2), so
+   text you select on that row still shows its selection */
+.script-cm .cm-scroller > .editor-teleprompter-line {
+    z-index: -3;
 }
