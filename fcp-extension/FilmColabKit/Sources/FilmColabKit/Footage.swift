@@ -282,6 +282,9 @@ public struct FootageLibrary: Codable, Equatable, Sendable {
     public var eventName: String?
     /// What the person's AI model made of each clip, by path (epic #674)
     public private(set) var briefs: [String: ClipBrief]?
+    /// The shot starts the panel sent for each Final Cut project it checked,
+    /// by project name then shot, to tell them from ones tapped by hand (issue #614)
+    public private(set) var sentStarts: [String: [String: Double]]?
 
     public init(paths: [String] = [], assignments: [String: ClipAssignment] = [:]) {
         self.paths = paths
@@ -304,6 +307,25 @@ public struct FootageLibrary: Codable, Equatable, Sendable {
     public mutating func keep(briefs new: [String: ClipBrief]) {
         guard !new.isEmpty else { return }
         briefs = (briefs ?? [:]).merging(new) { _, newer in newer }
+    }
+
+    /// The starts the panel sent for a Final Cut project, by shot.
+    public func sentStarts(for sequence: String) -> [Int: Double] {
+        var starts: [Int: Double] = [:]
+        for (key, value) in sentStarts?[sequence] ?? [:] {
+            if let shotID = Int(key) { starts[shotID] = value }
+        }
+        return starts
+    }
+
+    /// Remembers starts just sent for a Final Cut project.
+    public mutating func keep(sentStarts new: [Int: Double], for sequence: String) {
+        guard !new.isEmpty else { return }
+        var all = sentStarts ?? [:]
+        var mine = all[sequence] ?? [:]
+        for (shotID, start) in new { mine[String(shotID)] = start }
+        all[sequence] = mine
+        sentStarts = all
     }
 
     /// Keeps one take of a line instead of the last complete one; nil goes

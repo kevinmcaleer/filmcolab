@@ -9,17 +9,22 @@ public struct StoryboardSummary: Decodable, Identifiable, Hashable {
     public let title: String
     public let description: String?
     public let durationSeconds: Int?
+    /// How long the video is meant to be, when the project says
+    public let targetSeconds: Int?
 
     enum CodingKeys: String, CodingKey {
         case id, title, description
         case durationSeconds = "duration_seconds"
+        case targetSeconds = "target_seconds"
     }
 
-    public init(id: Int, title: String, description: String? = nil, durationSeconds: Int? = nil) {
+    public init(id: Int, title: String, description: String? = nil, durationSeconds: Int? = nil,
+                targetSeconds: Int? = nil) {
         self.id = id
         self.title = title
         self.description = description
         self.durationSeconds = durationSeconds
+        self.targetSeconds = targetSeconds
     }
 }
 

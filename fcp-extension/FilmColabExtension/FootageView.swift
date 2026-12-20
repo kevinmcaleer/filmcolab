@@ -54,7 +54,7 @@ struct FootageTab: View {
                 Image(systemName: "film")
                     .foregroundStyle(Color.accentColor)
                     .accessibilityHidden(true)
-                Text("Drag an event or its clips here from the Final Cut browser. Clips are read on this Mac.")
+                Text("Drag an event or its clips here from the Final Cut browser. Clips are read on this Mac. Drop a project to check your cut against the script.")
                     .font(.caption)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
@@ -95,8 +95,13 @@ struct FootageTab: View {
                 provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in
                     guard let data else { return }
                     let event = droppedEvent(inFCPXML: data)
+                    // A project is checked against the story; an event or clips are only added
+                    let dropped = droppedTimeline(fromFCPXML: String(data: data, encoding: .utf8) ?? "")
                     Task { @MainActor in
                         footage.add(event.urls, reading: takes, sourceStarts: event.sourceStarts, eventName: event.name)
+                        if let dropped, !dropped.pieces.isEmpty {
+                            model.checkTimeline(dropped, in: storyboard, reading: takes)
+                        }
                     }
                 }
             }
@@ -136,6 +141,13 @@ struct FootageTab: View {
             } else {
                 summary(sort)
                 Divider()
+                if let check = footage.timelineCheck {
+                    TimelineCheckView(check: check, codes: shotCodes(of: outline), message: footage.followMessage,
+                                      isReading: takes.working != nil) {
+                        footage.closeTimelineCheck()
+                    }
+                    Divider()
+                }
                 if takes.working == nil, let text = adviceText(footage.advice) {
                     FootageAdviceBanner(text: text)
                     Divider()
@@ -718,6 +730,120 @@ private struct FootageAdviceBanner: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(Color.yellow.opacity(0.08))
+    }
+}
+
+/// A Final Cut project dropped on the tab, checked against the story
+/// (issue #614): its length, what the script has that it does not, and
+/// what is still in it that the marks would have left out.
+private struct TimelineCheckView: View {
+    let check: TimelineCheck
+    let codes: [Int: String]
+    let message: String?
+    let isReading: Bool
+    let close: () -> Void
+    @State private var showsScenes = false
+    @State private var showsMissing = false
+    @State private var showsRepeats = false
+    @State private var showsLeftovers = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "checklist")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                Text("Your cut: \(check.name ?? "the project you dropped")")
+                    .font(.callout.weight(.semibold))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Button(action: close) {
+                    Image(systemName: "xmark")
+                }
+                .buttonStyle(.borderless)
+                .help("Close the check")
+                .accessibilityLabel("Close the check of your cut")
+            }
+            Text(lengthLine)
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+            if isReading {
+                Text("Still reading its clips. The check fills in as each one is read.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if let message {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    if !check.leftovers.isEmpty {
+                        DisclosureGroup("Still in the cut (\(check.leftovers.count))", isExpanded: $showsLeftovers) {
+                            rows(check.leftovers.map(leftoverText))
+                        }
+                    }
+                    if !check.missingLines.isEmpty {
+                        DisclosureGroup("Lines not in the cut (\(check.missingLines.count))", isExpanded: $showsMissing) {
+                            rows(check.missingLines.map { "\(codes[$0.shotID] ?? "") \($0.text)" })
+                        }
+                    }
+                    if !check.repeatedLines.isEmpty {
+                        DisclosureGroup("Lines in the cut twice (\(check.repeatedLines.count))", isExpanded: $showsRepeats) {
+                            rows(check.repeatedLines.map { line in
+                                "\(line.text) (at \(line.times.map { formatPosition(Int($0)) }.joined(separator: " and ")))"
+                            })
+                        }
+                    }
+                    DisclosureGroup("Length of each scene", isExpanded: $showsScenes) {
+                        rows(check.scenes.map { scene in
+                            "\(scene.title): \(formatPosition(Int(scene.seconds.rounded()))) of \(formatPosition(scene.planned)) planned"
+                        })
+                    }
+                }
+                .font(.caption)
+            }
+            .frame(maxHeight: 170)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color.accentColor.opacity(0.06))
+    }
+
+    private func rows(_ lines: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                Text(line)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.leading, 4)
+    }
+
+    /// "4:12 long against a 5:00 target. 18 of 20 clips traced to a scene."
+    private var lengthLine: String {
+        var text = "\(formatPosition(Int(check.seconds.rounded()))) long"
+        if let target = check.targetSeconds, target > 0 {
+            text += " against a \(formatPosition(target)) target"
+        }
+        text += ". \(check.tracedCount) of \(countOf(check.pieceCount, "clip")) traced to a scene"
+        if check.unknownSeconds >= 1 {
+            text += ", \(formatPosition(Int(check.unknownSeconds.rounded()))) not placed"
+        }
+        return text + "."
+    }
+
+    private func leftoverText(_ leftover: TimelineLeftover) -> String {
+        let at = formatPosition(Int(leftover.at))
+        switch leftover.kind {
+        case .repeated: return "\(at) A line said again: \(leftover.line ?? "")"
+        case .falseStart: return "\(at) A false start: \(leftover.line ?? "")"
+        case .silence: return "\(at) Silence, \(Int(leftover.seconds.rounded())) seconds"
+        case .slate: return "\(at) A spoken slate"
+        }
     }
 }
 

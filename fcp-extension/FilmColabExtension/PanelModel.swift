@@ -248,6 +248,11 @@ final class PanelModel: ObservableObject {
         }
     }
 
+    /// A Final Cut project was dropped on the Footage tab (issue #614).
+    func checkTimeline(_ dropped: DroppedTimeline, in storyboard: StoryboardSummary, reading takes: TakesModel) {
+        footage.check(dropped, reading: takes, targetSeconds: storyboard.targetSeconds, client: client)
+    }
+
     /// Asks the person's own AI model what the project's clips are about (epic #674).
     func askStanleyAboutFootage(in storyboard: StoryboardSummary) {
         guard let client else { return }

@@ -20,6 +20,16 @@ final class FootageModel: ObservableObject {
     @Published private(set) var guesses: [String: ClipGuess] = [:]
     /// Clips that open with a spoken slate, "scene three, take two" (issue #617)
     @Published private(set) var slates: [String: SpokenSlate] = [:]
+    /// The Final Cut project last dropped on the tab, checked against the story (issue #614)
+    @Published private(set) var timelineCheck: TimelineCheck?
+    /// What came of lining the Script tab up with that project
+    @Published private(set) var followMessage: String?
+    private var timeline: DroppedTimeline?
+    private var targetSeconds: Int?
+    private var followClient: FilmColabClient?
+    private var isFollowing = false
+    /// The shot starts last lined up, so the same ones are not sent twice
+    private var followed: [Int: Double]?
     /// Stanley is reading the clips: how many of how many are done
     @Published private(set) var briefing: (done: Int, of: Int)?
     /// What happened the last time Stanley read the clips
@@ -70,6 +80,9 @@ final class FootageModel: ObservableObject {
         suggestions = [:]
         guesses = [:]
         slates = [:]
+        timeline = nil
+        timelineCheck = nil
+        followMessage = nil
         briefing = nil
         briefMessage = nil
         advice = .none
@@ -112,6 +125,91 @@ final class FootageModel: ObservableObject {
         resort()
     }
 
+    /// A Final Cut project was dropped on the tab: trace its clips to the
+    /// story, and line the Script tab up with it.
+    func check(_ dropped: DroppedTimeline, reading takes: TakesModel, targetSeconds: Int?, client: FilmColabClient?) {
+        // Its clips join the project's footage, so they are read and sorted too
+        let known = Set(library.paths)
+        var seen = Set<String>()
+        let fresh = dropped.pieces.map(\.path).filter { !known.contains($0) && seen.insert($0).inserted }
+        timeline = dropped
+        self.targetSeconds = targetSeconds
+        followClient = client
+        followed = nil
+        followMessage = nil
+        if !fresh.isEmpty {
+            add(fresh.map { URL(fileURLWithPath: $0) }, reading: takes)
+        }
+        recheck()
+    }
+
+    /// Puts the dropped project's check away.
+    func closeTimelineCheck() {
+        timeline = nil
+        timelineCheck = nil
+        followMessage = nil
+        followed = nil
+    }
+
+    /// Every way a clip was placed that is not its words: by hand, its slate, its name or Stanley.
+    private var placements: [String: ClipAssignment] {
+        var placed = library.assignments.merging(guesses.mapValues(\.assignment)) { byHand, _ in byHand }
+        if let outline {
+            placed = placed.merging(slateAssignments(slates, outline: outline)) { byHand, _ in byHand }
+        }
+        return placed
+    }
+
+    private func recheck() {
+        guard let timeline, let outline, let plan else {
+            timelineCheck = nil
+            return
+        }
+        timelineCheck = checkTimeline(timeline, outline: outline, plan: plan, assignments: placements,
+                                      targetSeconds: targetSeconds)
+        // More is found as the project's clips are read, so the starts are sent again when they change
+        if timelineCheck?.shotStarts != followed { follow() }
+    }
+
+    /// Sends the shot starts found in the dropped project, so the Script tab
+    /// follows the real cut (issue #390). Starts tapped by hand are kept.
+    private func follow() {
+        guard !isFollowing, let client = followClient, let storyboardID, let name = timeline?.name, !name.isEmpty,
+              let found = timelineCheck?.shotStarts, !found.isEmpty else { return }
+        let sent = library.sentStarts(for: name)
+        isFollowing = true
+        Task {
+            defer {
+                isFollowing = false
+                if self.storyboardID == storyboardID, timeline?.name == name, let now = timelineCheck?.shotStarts,
+                   now != found, followed == found {
+                    follow()
+                }
+            }
+            do {
+                let existing = try await client.sequenceStarts(storyboardID: storyboardID, sequence: name)
+                let pins = startsToPin(found: found, existing: existing, sent: sent)
+                for (shotID, start) in pins {
+                    try await client.pinSequenceStart(storyboardID: storyboardID, cardID: shotID, sequence: name,
+                                                      seconds: start)
+                }
+                guard self.storyboardID == storyboardID else { return }
+                library.keep(sentStarts: pins, for: name)
+                save()
+                followed = found
+                let kept = found.keys.filter { existing[$0] != nil && pins[$0] == nil && sent[$0] == nil }.count
+                var message = pins.isEmpty ? "The Script tab already follows this cut."
+                    : "The Script tab now follows this cut: \(countOf(pins.count, "shot start")) set."
+                if kept > 0 { message += " \(countOf(kept, "start")) you tapped by hand \(kept == 1 ? "was" : "were") kept." }
+                followMessage = message
+            } catch {
+                followed = found
+                followMessage = "Couldn't line the Script tab up with this cut: "
+                    + ((error as? LocalizedError)?.errorDescription ?? "try dropping the project again.")
+            }
+        }
+    }
+
     /// The group of angles a clip is in, if it is in one.
     func group(of path: String) -> AngleGroup? {
         angles.first { $0.member(path) != nil }
@@ -150,10 +248,7 @@ final class FootageModel: ObservableObject {
         guard let plan, let outline else { return nil }
         let wanted = Set(library.paths)
         // A clip placed by its name or by Stanley fills its shot too, until it is filed by hand
-        var placed = library.assignments.merging(guesses.mapValues(\.assignment)) { byHand, _ in byHand }
-        if let outline = self.outline {
-            placed = placed.merging(slateAssignments(slates, outline: outline)) { byHand, _ in byHand }
-        }
+        let placed = placements
         let made = roughCut(outline: outline, plan: plan, records: transcripts.filter { wanted.contains($0.path) },
                             assignments: placed)
         return made.hasFootage ? made : nil
@@ -303,6 +398,7 @@ final class FootageModel: ObservableObject {
                 self.slates = slated
                 self.sort = sorted
                 self.plan = marked
+                self.recheck()
             }
         }
     }
@@ -342,6 +438,7 @@ final class FootageModel: ObservableObject {
                 self.clips = matched
                 self.sort = sorted
                 self.plan = marked
+                self.recheck()
             }
         }
     }

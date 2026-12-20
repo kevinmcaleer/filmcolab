@@ -137,6 +137,21 @@ public struct FilmColabClient: Sendable {
         _ = try await fetch("api/storyboards/\(storyboardID)/cards/\(cardID)", method: "PUT", body: body)
     }
 
+    /// The shot starts pinned in one Final Cut project (issue #390), by shot.
+    public func sequenceStarts(storyboardID: Int, sequence: String) async throws -> [Int: Double] {
+        let found: SequenceStarts = try await get("api/storyboards/\(storyboardID)/sequence-starts",
+                                                  query: [URLQueryItem(name: "sequence", value: sequence)])
+        var starts: [Int: Double] = [:]
+        for start in found.starts { starts[start.cardID] = start.startSeconds }
+        return starts
+    }
+
+    /// Pins where a shot starts in a Final Cut project, as "Starts here" does.
+    public func pinSequenceStart(storyboardID: Int, cardID: Int, sequence: String, seconds: Double) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["sequence_name": sequence, "start_seconds": seconds])
+        _ = try await fetch("api/storyboards/\(storyboardID)/sequence-starts/\(cardID)", method: "PUT", body: body)
+    }
+
     /// What the person's own AI model makes of some clips (epic #674): a
     /// summary of each and the scene it seems to be about. Only their words
     /// are sent, never the video.
@@ -232,4 +247,19 @@ public struct FilmColabClient: Sendable {
         default: throw FilmColabError.server(response.statusCode)
         }
     }
+}
+
+/// `GET /api/storyboards/{id}/sequence-starts`.
+struct SequenceStarts: Decodable {
+    struct Start: Decodable {
+        let cardID: Int
+        let startSeconds: Double
+
+        enum CodingKeys: String, CodingKey {
+            case cardID = "card_id"
+            case startSeconds = "start_seconds"
+        }
+    }
+
+    let starts: [Start]
 }
