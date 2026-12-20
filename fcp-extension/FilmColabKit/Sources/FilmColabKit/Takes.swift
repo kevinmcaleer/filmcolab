@@ -52,11 +52,16 @@ public struct Transcript: Codable, Equatable, Sendable {
     /// when the clip was dragged from its browser. Ranges sent back to Final
     /// Cut are counted from here (issue #610).
     public let sourceStart: Double?
+    /// How loud the clip is over time, to line cameras up by their sound
+    /// (issue #611). Nil in a record made before this was kept.
+    public let sound: SoundEnvelope?
 
     public init(clipName: String, path: String, duration: Double, words: [TranscriptWord],
                 frameRate: Double? = nil, width: Int? = nil, height: Int? = nil,
                 recordedAt: Double? = nil, camera: String? = nil, silences: [TimeSpan]? = nil,
-                fileSize: Int? = nil, fileModified: Double? = nil, sourceStart: Double? = nil) {
+                fileSize: Int? = nil, fileModified: Double? = nil, sourceStart: Double? = nil,
+                sound: SoundEnvelope? = nil) {
+        self.sound = sound
         self.clipName = clipName
         self.path = path
         self.duration = duration
@@ -76,7 +81,7 @@ public struct Transcript: Codable, Equatable, Sendable {
     public func with(sourceStart: Double?) -> Transcript {
         Transcript(clipName: clipName, path: path, duration: duration, words: words, frameRate: frameRate,
                    width: width, height: height, recordedAt: recordedAt, camera: camera, silences: silences,
-                   fileSize: fileSize, fileModified: fileModified, sourceStart: sourceStart)
+                   fileSize: fileSize, fileModified: fileModified, sourceStart: sourceStart, sound: sound)
     }
 
     /// The file on disk is not the one this record was read from, or the

@@ -111,6 +111,10 @@ public struct AngleFinder {
     public var maximumRepeats = 12
     /// By the clock alone, this share of the shorter clip must overlap
     public var clockOverlap = 0.5
+    /// How far the sound may move a start worked out from the words, and
+    /// one from the cameras' clocks, which can be seconds out
+    public var soundSearch = 0.5
+    public var clockSoundSearch = 5.0
 
     public init() {}
 
@@ -195,6 +199,16 @@ public struct AngleFinder {
         return apart
     }
 
+    /// How far apart two clips started: from their words or the clock, then
+    /// made exact by their sound where both clips have it and it agrees.
+    func tightened(_ first: Heard, _ second: Heard) -> Double? {
+        let byWords = lag(first, second)
+        guard let rough = byWords ?? clockLag(first, second) else { return nil }
+        guard let a = first.record.sound, let b = second.record.sound else { return rough }
+        return tightenLag(first: a, second: b, near: rough,
+                          search: byWords == nil ? clockSoundSearch : soundSearch) ?? rough
+    }
+
     public func groups(_ transcripts: [Transcript]) -> [AngleGroup] {
         var records: [Heard] = []
         for record in transcripts.sorted(by: { $0.path < $1.path }) { records.append(heard(record)) }
@@ -203,7 +217,7 @@ public struct AngleFinder {
         var links: [Int: [(Int, Double)]] = [:]
         for i in 0..<(records.count - 1) {
             for j in (i + 1)..<records.count where records[i].role != records[j].role {
-                guard let apart = lag(records[i], records[j]) ?? clockLag(records[i], records[j]) else { continue }
+                guard let apart = tightened(records[i], records[j]) else { continue }
                 links[i, default: []].append((j, apart))
                 links[j, default: []].append((i, -apart))
             }
