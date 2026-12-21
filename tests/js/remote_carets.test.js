@@ -62,6 +62,22 @@ describe('measuring on the highlight layer', () => {
     });
 });
 
+describe('in the new script editor', () => {
+    test('draws from the editor\'s own measurements, though the highlight layer is empty', () => {
+        const dom = new JSDOM('<div id="h"></div><div id="l"></div><div id="e"></div>');
+        const doc = dom.window.document;
+        const editor = doc.getElementById('e');
+        editor.value = 'abcdefgh';
+        editor.cmView = { coordsAtPos: (at) => ({ left: at * 8, top: 20, bottom: 40 }) };
+        const layer = doc.getElementById('l');
+        assert.equal(drawRemoteCarets(layer, doc.getElementById('h'), editor, [mac, phone], 'mac'), 1);
+        const caret = layer.querySelector('.remote-caret');
+        assert.equal(caret.style.left, '32px');
+        assert.equal(caret.style.height, '20px');
+        assert.equal(caret.textContent, 'Kevin · iPhone');
+    });
+});
+
 describe('Go to in the Who\'s here menu', () => {
     test('is offered for someone else in the script', () => {
         const dom = new JSDOM('<div id="p"><button class="presence-button"></button><ul class="presence-menu"></ul></div>');
