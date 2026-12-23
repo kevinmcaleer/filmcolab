@@ -48,13 +48,15 @@ function textPoint(root, offset) {
 // Draws the carets into `layer` (absolutely placed over the editor), measuring
 // on `highlight`. Returns how many it drew.
 function drawRemoteCarets(layer, highlight, editor, people, you, now = Date.now()) {
-    if (!layer || !highlight || !editor) return 0;
+    if (!layer || !editor) return 0;
     const doc = layer.ownerDocument;
     layer.replaceChildren();
+    // The new script editor measures itself; its highlight layer stays empty
+    if (editor.cmView) return drawRemoteCaretsCm(layer, editor, people, you, now, layer.getBoundingClientRect());
+    if (!highlight) return 0;
     // The highlight must hold exactly the editor's text, or offsets would be off
     if (highlight.textContent.length < editor.value.length) return 0;
     const box = layer.getBoundingClientRect();
-    if (editor.cmView) return drawRemoteCaretsCm(layer, editor, people, you, now, box);
     let drawn = 0;
     for (const person of caretsToDraw(people, you, editor.value.length)) {
         const [start, end] = person.caret;
