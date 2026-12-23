@@ -68,6 +68,11 @@ function scheduleScriptStats() {
 let scriptSaveState = 'saved';
 function setScriptSaveState(state) {
     scriptSaveState = state;
+    const bar = document.getElementById('bar-save-state');
+    if (bar) {
+        bar.dataset.state = state;
+        bar.lastElementChild.textContent = saveStateText(state);
+    }
     const el = document.getElementById('script-save-state');
     if (!el) return;
     el.textContent = saveStateText(state);

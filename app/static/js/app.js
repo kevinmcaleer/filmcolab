@@ -439,6 +439,12 @@ function updateNavbar() {
     const navStoryboards = document.getElementById('nav-storyboards');
 
     if (navUsername && isLoggedIn && user) navUsername.textContent = user.username;
+    // The account menu is a round initial, the same on every page (issue 693)
+    const navAvatar = document.getElementById('nav-avatar');
+    const name = user && (user.full_name || user.username);
+    if (navAvatar && isLoggedIn && name) navAvatar.textContent = name.trim().charAt(0).toUpperCase();
+    // Signed-in pages are the app: no website footer under them (issue 697)
+    document.body?.classList.toggle('is-signed-in', isLoggedIn);
     if (navUserMenu) navUserMenu.hidden = !isLoggedIn;
     if (navStoryboards) navStoryboards.hidden = !isLoggedIn;
     const navWorkflow = document.getElementById('nav-workflow');

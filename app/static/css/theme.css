@@ -201,6 +201,58 @@ body {
     display: none;
 }
 
+/* Signed-in pages are the app, not a website: no footer (issue 697) */
+.is-signed-in .app-footer {
+    display: none;
+}
+
+/* --- Top bar: one style for its icon buttons (issue 693) -------------------
+   Every icon button in the bar is a borderless 30px square that fills on
+   hover; the account menu is a round initial. */
+.app-bar .bar-more,
+.app-bar .stage-bar-note,
+.app-bar .app-bar-account .nav-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0 var(--fc-space-3);
+    border: 0;
+    border-radius: var(--fc-radius-sm);
+    background: transparent;
+    color: var(--fc-color-muted);
+}
+
+.app-bar .bar-more:hover,
+.app-bar .stage-bar-note:hover,
+.app-bar .app-bar-account .nav-link:hover,
+.app-bar .app-bar-account .nav-link[aria-expanded="true"] {
+    background: var(--fc-color-hover);
+    color: var(--fc-color-ink);
+}
+
+.app-bar .app-bar-account #navbarDropdown {
+    padding: 0 var(--fc-space-1);
+}
+
+.app-bar .app-bar-account #navbarDropdown::after {
+    display: none;
+}
+
+.app-bar-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--fc-radius-pill);
+    background: var(--fc-color-accent);
+    color: var(--fc-color-on-accent);
+    font-size: var(--fc-type-micro-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
 .page-title {
     margin: 0;
     font-size: var(--fc-type-page-title-size);
