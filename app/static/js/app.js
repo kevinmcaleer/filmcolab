@@ -324,14 +324,42 @@ function formatDate(dateString) {
     });
 }
 
-// Format duration (seconds to "45s" or "1m 5s")
+// Format a length as "0:45" or "1:05": one way everywhere, so a card, the
+// status line and the Shoot list read the same
 function formatDuration(seconds) {
-    if (seconds < 60) {
-        return `${seconds}s`;
-    }
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}m ${secs}s`;
+    return formatTimecode(Math.max(0, Math.round(Number(seconds) || 0)));
+}
+
+// A name typed in capitals, such as PROBLEMS or TALKING HEAD, shown in
+// sentence case so it doesn't shout. Mixed case is left as typed.
+function calmCaps(text) {
+    const value = String(text || '');
+    if (!/[A-Z]/.test(value) || value !== value.toUpperCase()) return value;
+    return value.charAt(0) + value.slice(1).toLowerCase();
+}
+
+// "Kev" for a cue such as "KEV" or "DR. SMITH (V.O.)"
+function speakerName(cue) {
+    const name = String(cue || '').replace(/\(.*?\)/g, '').trim();
+    return name.split(/\s+/).map(word => word.charAt(0) + word.slice(1).toLowerCase()).join(' ');
+}
+
+// A script passage for a preview: "@KEV" on its own line becomes "**Kev:**"
+// in front of the words that follow, so no script markup shows on a card
+function speakerPreview(markdown) {
+    return String(markdown || '').replace(/^@([^\n]+?)[ \t]*\n(?:[ \t]*\([^\n]*\)[ \t]*\n)?/gm,
+        (match, cue) => `**${speakerName(cue)}:** `);
+}
+
+// The first few spoken words of a passage, for a shot that has no name
+function firstWords(markdown, count = 5) {
+    const line = String(markdown || '').split('\n')
+        .map(text => text.trim())
+        .find(text => text && !/^[@!#/(]|^---$/.test(text));
+    if (!line) return '';
+    const words = line.replace(/[*_`>]/g, '').split(/\s+/);
+    const short = words.slice(0, count).join(' ').replace(/[,;:.]+$/, '');
+    return words.length > count ? `${short}...` : short;
 }
 
 // Running time as "0:59" or "12:05"
@@ -411,6 +439,12 @@ function updateNavbar() {
     const navStoryboards = document.getElementById('nav-storyboards');
 
     if (navUsername && isLoggedIn && user) navUsername.textContent = user.username;
+    // The account menu is a round initial, the same on every page (issue 693)
+    const navAvatar = document.getElementById('nav-avatar');
+    const name = user && (user.full_name || user.username);
+    if (navAvatar && isLoggedIn && name) navAvatar.textContent = name.trim().charAt(0).toUpperCase();
+    // Signed-in pages are the app: no website footer under them (issue 697)
+    document.body?.classList.toggle('is-signed-in', isLoggedIn);
     if (navUserMenu) navUserMenu.hidden = !isLoggedIn;
     if (navStoryboards) navStoryboards.hidden = !isLoggedIn;
     const navWorkflow = document.getElementById('nav-workflow');

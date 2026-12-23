@@ -86,21 +86,6 @@
     display: none;
 }
 
-.empty-state {
-    margin: var(--fc-space-8) auto;
-    padding: var(--fc-space-8);
-    max-width: 420px;
-    text-align: center;
-    color: var(--fc-color-muted);
-    font-size: var(--fc-type-page-body-size);
-}
-
-.empty-state > .bi {
-    display: block;
-    margin-bottom: var(--fc-space-4);
-    font-size: var(--fc-type-page-title-size);
-}
-
 .chooser-layout {
     display: grid;
     grid-template-columns: 240px minmax(0, 1fr);
@@ -167,24 +152,32 @@
     object-fit: cover;
 }
 
+/* The stage under the tile's name: a dot in the stage's colour and a word */
 .project-stage {
-    position: absolute;
-    /* Top left: on-screen text is drawn along the bottom of a cover */
-    top: var(--fc-space-3);
-    left: var(--fc-space-3);
-    padding: var(--fc-space-1) var(--fc-space-4);
-    border: 1px solid var(--fc-color-line);
-    border-radius: var(--fc-radius-pill);
-    background: var(--fc-color-bar);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--fc-space-2);
     color: var(--fc-color-ink);
-    font-size: var(--fc-type-micro-strong-size);
-    font-weight: var(--fc-type-micro-strong-weight);
 }
 
-.project-stage.is-done {
-    border-color: var(--fc-color-ink);
-    background: var(--fc-color-ink);
-    color: var(--fc-color-bar);
+.project-stage::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: var(--fc-radius-pill);
+    background: var(--stage-dot, var(--fc-color-muted));
+}
+
+.project-stage[data-stage="script"] { --stage-dot: var(--fc-color-scene-1); }
+.project-stage[data-stage="storyboard"] { --stage-dot: var(--fc-color-scene-5); }
+.project-stage[data-stage="rehearse"] { --stage-dot: var(--fc-color-scene-8); }
+.project-stage[data-stage="shoot"] { --stage-dot: var(--fc-color-scene-2); }
+.project-stage[data-stage="edit"] { --stage-dot: var(--fc-color-scene-3); }
+.project-stage[data-stage="publish"] { --stage-dot: var(--fc-color-scene-4); }
+.project-stage.is-done { --stage-dot: var(--fc-color-ok); }
+
+.project-tile-sep {
+    color: var(--fc-color-quiet-icon);
 }
 
 /* One thin block per scene in the scene colours, under the cover */

@@ -2985,8 +2985,12 @@
 }
 
 /* The shot's kind on the card footer, such as Talking head (issue #325) */
+/* The kind as a small grey tag (issue 694) */
 .shot-card-meta .shot-kind-badge {
-    color: var(--fc-color-ink);
+    padding: 1px var(--fc-space-3);
+    border-radius: var(--fc-radius-sm);
+    background: var(--fc-color-hover);
+    color: var(--fc-color-muted);
     font-weight: var(--fc-type-micro-strong-weight);
 }
 
@@ -4812,4 +4816,43 @@ body.is-resizing {
 .editor-measure-marker {
     display: inline-block;
     vertical-align: top;
+}
+
+/* Saved state beside the project name (issue 693). The status line keeps a
+   copy for screen readers, so it is said once on screen. */
+.bar-save-state {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--fc-space-2);
+    margin-left: var(--fc-space-4);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+    white-space: nowrap;
+}
+
+.bar-save-state[data-state="retrying"],
+.bar-save-state[data-state="unsaved"],
+.bar-save-state[data-state="offline"] {
+    color: var(--fc-color-warn);
+}
+
+.bar-save-state:not([data-state="saved"]) .bi {
+    display: none;
+}
+
+@media (max-width: 991.98px) {
+    .bar-save-state {
+        display: none;
+    }
+}
+
+@media (min-width: 992px) {
+    #script-save-state {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
 }

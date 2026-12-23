@@ -1,8 +1,9 @@
 /* Ideas bank (issue #453) */
 
 .ideas {
-    max-width: 960px;
+    max-width: 920px;
     margin: 0 auto;
+    padding-top: var(--fc-space-6);
 }
 
 .ideas-header {
@@ -18,10 +19,10 @@
     margin: 0;
     font-size: var(--fc-type-page-title-size);
     font-weight: var(--fc-type-page-title-weight);
+    letter-spacing: -0.015em;
 }
 
-.ideas-hint,
-.ideas-empty {
+.ideas-hint {
     margin: var(--fc-space-1) 0 0;
     color: var(--fc-color-muted);
     font-size: var(--fc-type-small-size);

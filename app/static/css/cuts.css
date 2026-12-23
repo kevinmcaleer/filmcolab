@@ -125,7 +125,11 @@
 /* A project's cuts (issue #236): a list of videos with their status */
 .cuts-back {
     margin: 0 0 var(--fc-space-4);
-    font-size: var(--fc-type-ui-size);
+    font-size: var(--fc-type-small-size);
+}
+
+.cuts-back a {
+    color: var(--fc-color-muted);
 }
 
 .cuts-head {

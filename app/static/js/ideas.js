@@ -122,7 +122,8 @@ function renderIdeas(body) {
     document.getElementById('ideas-list').innerHTML = body.ideas.map(ideaRowHTML).join('');
     const empty = document.getElementById('ideas-empty');
     empty.hidden = body.ideas.length > 0;
-    empty.textContent = body.ideas.length ? '' : emptyIdeasText();
+    empty.innerHTML = body.ideas.length ? ''
+        : `<i class="bi bi-lightbulb" aria-hidden="true"></i><p>${ideaText(emptyIdeasText())}</p>`;
 }
 
 async function loadIdeas() {

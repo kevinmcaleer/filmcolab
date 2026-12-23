@@ -201,6 +201,58 @@ body {
     display: none;
 }
 
+/* Signed-in pages are the app, not a website: no footer (issue 697) */
+.is-signed-in .app-footer {
+    display: none;
+}
+
+/* --- Top bar: one style for its icon buttons (issue 693) -------------------
+   Every icon button in the bar is a borderless 30px square that fills on
+   hover; the account menu is a round initial. */
+.app-bar .bar-more,
+.app-bar .stage-bar-note,
+.app-bar .app-bar-account .nav-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0 var(--fc-space-3);
+    border: 0;
+    border-radius: var(--fc-radius-sm);
+    background: transparent;
+    color: var(--fc-color-muted);
+}
+
+.app-bar .bar-more:hover,
+.app-bar .stage-bar-note:hover,
+.app-bar .app-bar-account .nav-link:hover,
+.app-bar .app-bar-account .nav-link[aria-expanded="true"] {
+    background: var(--fc-color-hover);
+    color: var(--fc-color-ink);
+}
+
+.app-bar .app-bar-account #navbarDropdown {
+    padding: 0 var(--fc-space-1);
+}
+
+.app-bar .app-bar-account #navbarDropdown::after {
+    display: none;
+}
+
+.app-bar-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--fc-radius-pill);
+    background: var(--fc-color-accent);
+    color: var(--fc-color-on-accent);
+    font-size: var(--fc-type-micro-size);
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
 .page-title {
     margin: 0;
     font-size: var(--fc-type-page-title-size);
@@ -245,26 +297,30 @@ body {
     min-height: var(--fc-control);
 }
 
-/* The primary action: an accent fill */
+/* The primary action: a near-black fill (near-white at night). The accent is
+   kept for selection, focus and the current item. */
 .btn-primary {
-    --bs-btn-color: var(--fc-color-on-accent);
-    --bs-btn-bg: var(--fc-color-accent);
-    --bs-btn-border-color: var(--fc-color-accent);
-    --bs-btn-hover-color: var(--fc-color-on-accent);
-    --bs-btn-hover-bg: var(--fc-color-accent);
-    --bs-btn-hover-border-color: var(--fc-color-accent);
-    --bs-btn-active-color: var(--fc-color-on-accent);
-    --bs-btn-active-bg: var(--fc-color-accent);
-    --bs-btn-active-border-color: var(--fc-color-accent);
-    --bs-btn-disabled-color: var(--fc-color-on-accent);
-    --bs-btn-disabled-bg: var(--fc-color-accent);
-    --bs-btn-disabled-border-color: var(--fc-color-accent);
+    --bs-btn-color: var(--fc-color-on-primary);
+    --bs-btn-bg: var(--fc-color-primary);
+    --bs-btn-border-color: var(--fc-color-primary);
+    --bs-btn-hover-color: var(--fc-color-on-primary);
+    --bs-btn-hover-bg: var(--fc-color-primary);
+    --bs-btn-hover-border-color: var(--fc-color-primary);
+    --bs-btn-active-color: var(--fc-color-on-primary);
+    --bs-btn-active-bg: var(--fc-color-primary);
+    --bs-btn-active-border-color: var(--fc-color-primary);
+    --bs-btn-disabled-color: var(--fc-color-on-primary);
+    --bs-btn-disabled-bg: var(--fc-color-primary);
+    --bs-btn-disabled-border-color: var(--fc-color-primary);
     --bs-btn-font-weight: var(--fc-type-ui-strong-weight);
 }
 
-.btn-primary:hover,
 .btn-danger:hover {
     filter: brightness(0.88);
+}
+
+.btn-primary:hover {
+    opacity: 0.86;
 }
 
 /* Quiet buttons: ink on the surface, a hover fill. A pressed toggle
@@ -323,6 +379,25 @@ body {
     --bs-btn-hover-color: var(--fc-color-accent);
     --bs-btn-active-color: var(--fc-color-accent);
     --bs-btn-disabled-color: var(--fc-color-muted);
+    text-decoration: none;
+}
+
+/* Links inside the app are not underlined until pointed at; they read as
+   links by their colour. Body text (.prose, .page-body) keeps underlines
+   (issue 696). */
+.is-signed-in main a:not(.btn):not(.dropdown-item):not(.nav-link),
+.btn-link {
+    text-decoration: none;
+}
+
+.is-signed-in main a:not(.btn):not(.dropdown-item):not(.nav-link):hover,
+.btn-link:hover {
+    text-decoration: underline;
+}
+
+.is-signed-in main .prose a,
+.is-signed-in main .page-body a {
+    text-decoration: underline;
 }
 
 /* --- Forms ------------------------------------------------------------------ */
@@ -629,12 +704,43 @@ body {
     max-width: 360px;
 }
 
+/* One page frame outside the editor (issue 695): a centred column, the
+   title at 22px, a grey line under it, and the page's actions on the title
+   row in .page-head */
 .page-wide {
-    max-width: 880px;
+    max-width: 920px;
+}
+
+.page {
+    padding-top: var(--fc-space-6);
+}
+
+.page-title {
+    letter-spacing: -0.015em;
 }
 
 .page > .page-title {
     margin-bottom: var(--fc-space-8);
+}
+
+.page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--fc-space-4);
+    margin-bottom: var(--fc-space-8);
+}
+
+.page-subtitle {
+    margin: var(--fc-space-2) 0 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
+}
+
+/* Sign-in pages sit a little lower, under the bar's brand */
+.page-form {
+    margin-top: 8vh;
 }
 
 .page-body {
@@ -1158,4 +1264,58 @@ body {
 
 .quick-note-place .form-select {
     flex: 1 1 12rem;
+}
+
+/* "..." menu buttons on tiles, cards and rows are borderless and muted until
+   pointed at or opened, so a grid of them doesn't read as a grid of boxes
+   (issue 698). Touch screens show them the same way. */
+.btn-light:has(> .bi-three-dots:only-child) {
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: transparent;
+    --bs-btn-hover-border-color: transparent;
+    --bs-btn-color: var(--fc-color-muted);
+    --bs-btn-hover-color: var(--fc-color-ink);
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: transparent;
+}
+
+.btn-light:has(> .bi-three-dots:only-child)[aria-expanded="true"] {
+    background-color: var(--fc-color-hover);
+    color: var(--fc-color-ink);
+}
+
+/* --- Empty states (issue 699) -----------------------------------------------
+   One pattern wherever a list has nothing yet: an icon in a soft circle, one
+   sentence, and the one button that fills the space. */
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--fc-space-4);
+    max-width: 420px;
+    margin: var(--fc-space-8) auto;
+    padding: var(--fc-space-8) var(--fc-space-8) calc(var(--fc-space-8) * 1.5);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
+    line-height: 1.5;
+    text-align: center;
+}
+
+.empty-state[hidden] {
+    display: none;
+}
+
+.empty-state > p {
+    margin: 0;
+}
+
+.empty-state > .bi {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: var(--fc-radius-pill);
+    background: var(--fc-color-hover);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-page-title-size);
 }

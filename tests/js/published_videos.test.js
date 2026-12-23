@@ -77,7 +77,7 @@ describe('published videos', () => {
         const { doc } = await loadVideos();
         const [main, short] = rows(doc);
         assert.match(main.textContent, /Robot arm build/);
-        assert.match(main.querySelector('.video-row-meta').textContent, /Main video · Published Dec 1, 2026 · 12m 5s/);
+        assert.match(main.querySelector('.video-row-meta').textContent, /Main video · Published Dec 1, 2026 · 12:05/);
         assert.match(main.textContent, /Main/);
         assert.match(short.textContent, /Untitled video/);
         assert.match(short.textContent, /Choose Edit to type it/);
@@ -175,6 +175,6 @@ describe('the final cut in the Learn view (issue 438)', () => {
         const section = window.document.getElementById('videos-final');
         assert.equal(section.hidden, false);
         assert.equal(section.querySelector('.final-cut-summary').textContent,
-            '"Final" runs 10m 15s. Your target was 10m, so it is 15s long. The storyboard planned 9m 50s.');
+            '"Final" runs 10:15. Your target was 10:00, so it is 0:15 long. The storyboard planned 9:50.');
     });
 });

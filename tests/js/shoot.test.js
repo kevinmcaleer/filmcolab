@@ -68,7 +68,7 @@ describe('shoot list helpers', () => {
         const { window } = await loadShoot();
         assert.equal(window.shotSetupText('TALKING HEAD'), 'Talking head');
         assert.equal(window.shotSetupText('MCU'), 'Medium close-up · MCU');
-        assert.equal(window.shotSetupText('PAN LEFT'), 'PAN LEFT');
+        assert.equal(window.shotSetupText('PAN LEFT'), 'Pan left');
         const html = window.shotCuesHTML('Hi\n// B-roll: servos\n// On screen: Parts list');
         assert.match(html, /bi-camera-reels.*B-roll: servos/);
         assert.match(html, /bi-fonts.*On screen: Parts list/);
@@ -87,7 +87,7 @@ describe('shoot list page', () => {
         assert.match(intro.textContent, /MCU/);
         assert.match(intro.textContent, /Kev/);
         assert.match(intro.textContent, /Pico \(2\)/);
-        assert.ok(intro.querySelector('.shoot-line.is-character'));
+        assert.ok(intro.querySelector('.shoot-line .shoot-cue'));
         assert.equal(intro.querySelector('.shoot-note').value, 'Take 3');
         assert.match(doc.querySelector('[data-card-id="21"]').textContent, /Edited/);
         const bench = doc.querySelector('[data-card-id="12"]');
@@ -101,7 +101,7 @@ describe('shoot list page', () => {
         window.setShootGrouping('location');
         assert.equal(headings(doc).split('|').length, 2);
         // Each group says how long its shots run (issue 334)
-        assert.match(headings(doc), /^WORKSHOP 1 of 3 shots filmed · 10s\|GARDEN/);
+        assert.match(headings(doc), /^WORKSHOP 1 of 3 shots filmed · 0:10\|GARDEN/);
         assert.equal(shotTitles(doc), '1.1 Intro|1.2 Bench|3.1 Outro|2.1 Robot <arm>');
         assert.equal(doc.getElementById('group-location').getAttribute('aria-pressed'), 'true');
         assert.equal(JSON.parse(window.localStorage.getItem('filmcolab.shoot')).grouping, 'location');
@@ -204,11 +204,11 @@ describe('shoot list by setup (issue 334)', () => {
         useScenes(window, MAKER);
         window.setShootGrouping('setup');
         assert.equal(headings(doc), [
-            'Talking head 1 of 2 shots filmed · 25s',
-            'Top-down 0 of 1 shot filmed · 20s',
-            'Screen recording 0 of 1 shot filmed · 12s',
-            'B-roll 0 of 1 shot filmed · 8s',
-            'Other shots 0 of 1 shot filmed · 5s',
+            'Talking head 1 of 2 shots filmed · 0:25',
+            'Top-down 0 of 1 shot filmed · 0:20',
+            'Screen recording 0 of 1 shot filmed · 0:12',
+            'B-roll 0 of 1 shot filmed · 0:08',
+            'Other shots 0 of 1 shot filmed · 0:05',
         ].join('|'));
         assert.equal(doc.getElementById('group-setup').getAttribute('aria-pressed'), 'true');
         assert.equal(JSON.parse(window.localStorage.getItem('filmcolab.shoot')).grouping, 'setup');

@@ -161,8 +161,8 @@ describe('project tiles', () => {
 
     test('a tile says how big the project is and when it was last edited', async () => {
         const { doc } = await loadChooser([FULL]);
-        const meta = [...card(doc, 1).querySelectorAll('.project-tile-meta')].map(p => p.textContent);
-        assert.deepEqual(meta, ['3 scenes, 5 shots, 0:59', 'Edited 2 days ago']);
+        const meta = [...card(doc, 1).querySelectorAll('.project-tile-meta')].map(p => p.textContent.replace(/\s+/g, ' ').trim());
+        assert.deepEqual(meta, ['Script · 3 scenes, 5 shots, 0:59', 'Edited 2 days ago']);
     });
 
     test('the strip has one block per scene, in the scene colours, sized by its shots', async () => {
@@ -253,7 +253,7 @@ describe('video attributes', () => {
         const tile = card(doc, 1);
         assert.deepEqual([...tile.querySelectorAll('.project-tile-tags .project-tile-tag')].map(t => t.textContent), ['Tutorial', 'Pico']);
         assert.deepEqual([...tile.querySelectorAll('.project-topic')].map(t => t.textContent), ['micropython', 'robots']);
-        assert.match(tile.textContent, /8m 0s planned, publish by Dec 20, 2026/);
+        assert.match(tile.textContent, /8:00 planned, publish by Dec 20, 2026/);
     });
 
     test('typing in Find narrows the tiles by name, series, tag or format (issue #483)', async () => {

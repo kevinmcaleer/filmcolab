@@ -26,8 +26,8 @@ describe('legacy flat-card view', () => {
         for (const name of ['renderCards', 'createCardElement', 'initializeSortable', 'insertCardAtPosition', 'addCard', 'addCardFromButton', 'syncMarkdownToCards']) {
             assert.equal(typeof window[name], 'undefined', name);
         }
-        assert.equal(window.formatDuration(45), '45s');
-        assert.equal(window.formatDuration(65), '1m 5s');
+        assert.equal(window.formatDuration(45), '0:45');
+        assert.equal(window.formatDuration(65), '1:05');
     });
 
     test('loading the page builds the flat cards list from the hierarchy', async () => {
@@ -58,7 +58,7 @@ describe('shot card footer', () => {
     test('shows only the duration when the camera direction names no kind', () => {
         const el = card({ title: 'PAN LEFT', camera_direction: 'PAN LEFT', duration: 65 });
         const meta = el.querySelector('.shot-card-meta');
-        assert.equal(meta.textContent.trim(), '1m 5s');
+        assert.equal(meta.textContent.trim(), '1:05');
         // One quiet line: no icon, and the length sits at the far end (issue 375)
         assert.equal(meta.querySelector('.bi-clock'), null);
         assert.ok(meta.querySelector('.shot-duration'));
@@ -362,5 +362,42 @@ describe('the "+" buttons beside a shot card', () => {
         assert.equal(moves(wheel(100), { ...strip, scrollWidth: 800 }, pane), false);
         assert.equal(moves(wheel(100), strip, { scrollHeight: 600, clientHeight: 400 }), false);
         assert.equal(moves(wheel(100), { ...strip, scrollHeight: 500 }, pane), false);
+    });
+});
+
+describe('clean card text (issue 692)', () => {
+    let window;
+    beforeEach(async () => { ({ window } = await loadStoryboardPage()); });
+
+    function card(shot) {
+        const el = window.document.createElement('div');
+        el.innerHTML = window.createShotCardHTML({ id: 9, card_type: 'shot', parent_card_id: 1, ...shot }, 1);
+        return el;
+    }
+
+    test('a cue shows as the speaker name, never as @NAME', () => {
+        assert.equal(window.speakerPreview('@KEV\nHello there.'), '**Kev:** Hello there.');
+        assert.equal(window.speakerPreview('@DR. SMITH (V.O.)\n(quietly)\nHi'), '**Dr. Smith:** Hi');
+        const el = card({ title: 'Hook', camera_direction: 'WIDE', markdown_content: '@KEV\nThis is my duck.' });
+        const preview = el.querySelector('.shot-card-content').textContent;
+        assert.match(preview, /Kev:(\*\*)? This is my duck\./);
+        assert.doesNotMatch(preview, /@/);
+    });
+
+    test('a shot with no name of its own shows its kind, or its first words', () => {
+        assert.equal(window.shotDisplayTitle({ card_type: 'shot', title: 'MCU', camera_direction: 'MCU' }), 'Medium close-up');
+        assert.equal(window.shotDisplayTitle({ card_type: 'shot', title: 'SHOT', camera_direction: 'SHOT', markdown_content: '@KEV\nThis is my duck robot, and for four' }), 'This is my duck robot...');
+        assert.equal(window.shotDisplayTitle({ card_type: 'shot', title: 'PAN LEFT', camera_direction: 'PAN LEFT' }), 'Pan left');
+        assert.equal(window.shotDisplayTitle({ card_type: 'shot', title: 'The to-do list', camera_direction: 'SCREEN' }), 'The to-do list');
+    });
+
+    test('the kind is said once: not again at the foot of a card named by it', () => {
+        assert.equal(card({ title: 'TALKING HEAD', camera_direction: 'TALKING HEAD', duration: 5 }).querySelector('.shot-kind-badge'), null);
+        assert.ok(card({ title: 'Hook', camera_direction: 'TALKING HEAD', duration: 5 }).querySelector('.shot-kind-badge'));
+    });
+
+    test('a name in capitals is shown in sentence case', () => {
+        assert.equal(window.calmCaps('PROBLEMS'), 'Problems');
+        assert.equal(window.calmCaps('Open Duck'), 'Open Duck');
     });
 });
