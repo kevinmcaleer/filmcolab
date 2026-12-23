@@ -128,7 +128,7 @@ describe('the filmstrip after an editor sync', () => {
         editor.value = scriptWithScenes(3, 'OTHER');
         await window.syncMarkdownToCardsRealtime();
         const titles = [...window.document.querySelectorAll('.filmstrip-title')].map(n => n.textContent);
-        assert.deepEqual(titles, ['OTHER 1', 'OTHER 2', 'OTHER 3']);
+        assert.deepEqual(titles, ['Other 1', 'Other 2', 'Other 3']);
     });
 });
 

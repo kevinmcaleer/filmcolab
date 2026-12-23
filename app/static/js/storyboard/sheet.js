@@ -150,7 +150,7 @@ function createSceneMarkerElement(scene, number) {
     marker.className = scene.pending ? 'scene-marker is-pending' : 'scene-marker';
     marker.dataset.sceneId = scene.id;
     const shots = scene.shots || [];
-    const title = escapeHtml(scene.title);
+    const title = escapeHtml(calmCaps(scene.title));
     const item = (action, icon, label, extra = '') =>
         `<li><button type="button" class="dropdown-item${extra}" onclick="${action}"><i class="bi ${icon}" aria-hidden="true"></i> ${label}</button></li>`;
 
@@ -177,13 +177,14 @@ function createSceneMarkerElement(scene, number) {
     return marker;
 }
 
-// A shot named only by its "!" line, such as SHOT or TALKING HEAD, reads as a
-// shout on a card: show it in sentence case. A title someone typed is left alone.
+// A shot named only by its "!" line, such as SHOT or TALKING HEAD, has no
+// name of its own: it shows its kind ("Talking head", "Medium close-up"), or
+// failing that its first few words. A title someone typed is left alone.
 function shotDisplayTitle(shot) {
     const title = shot.title || '';
-    const shouted = title === title.toUpperCase() && /[A-Z]/.test(title);
-    if (!shouted || title.trim() !== (shot.camera_direction || '').trim()) return title;
-    return title.charAt(0) + title.slice(1).toLowerCase();
+    if (title.trim() !== (shot.camera_direction || '').trim()) return title;
+    const kind = shot.card_type === 'shot' ? shotKindLabel(shot.camera_direction) : null;
+    return kind || firstWords(shot.markdown_content) || calmCaps(title);
 }
 
 // The "+" on each side of a shot card fades with the pointer: the nearer one is
@@ -276,7 +277,7 @@ function scrollShotsSideways(event) {
 
 // Create shot card HTML
 function createShotCardHTML(shot, number) {
-    const contentPreview = shot.markdown_content ? renderMarkdown(shot.markdown_content) : '';
+    const contentPreview = shot.markdown_content ? renderMarkdown(speakerPreview(shot.markdown_content)) : '';
     const missingCameraDir = shot.card_type === 'shot' && !shot.camera_direction;
     const sceneId = shot.parent_card_id || (scenes.find(s => (s.shots || []).some(sh => sh.id === shot.id)) || {}).id;
 
@@ -431,6 +432,8 @@ const SHOT_STATUS_ICONS = {
 // The shot's kind, such as Talking head or B-roll, from its "!" line (issue 325)
 function shotKindBadgeHTML(shot) {
     const label = shot.card_type === 'shot' ? shotKindLabel(shot.camera_direction) : null;
+    // Said once: a shot named by its kind doesn't repeat it at its foot
+    if (label === shotDisplayTitle(shot)) return '';
     return label ? `<span class="shot-kind-badge">${escapeHtml(label)}</span>` : '';
 }
 

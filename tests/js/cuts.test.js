@@ -39,7 +39,7 @@ async function loadCutsPage({ cuts = [], role = 'owner' } = {}) {
 describe('cut status text', () => {
     test('a ready cut shows length, frame rate, size and file size', async () => {
         const { window } = await loadCutsPage();
-        assert.equal(window.cutStatusText(READY), '1m 5s · 29.97 fps · 1920×1080 · 5.0 GB');
+        assert.equal(window.cutStatusText(READY), '1:05 · 29.97 fps · 1920×1080 · 5.0 GB');
     });
 
     test('uploading, stopped, processing and failed cuts', async () => {

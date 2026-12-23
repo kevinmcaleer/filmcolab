@@ -283,7 +283,7 @@ describe('naming and deleting on the project page', () => {
         input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         await settle();
         const titles = () => [...doc.querySelectorAll('.scene-group')[0].querySelectorAll('.shot-card-title')].map(el => el.firstChild?.textContent?.trim() || el.querySelector('input')?.value);
-        assert.deepEqual(titles(), ['WIDE', 'test', 'Wide shot', 'CLOSE']);
+        assert.deepEqual(titles(), ['WIDE', 'test', 'Wide', 'CLOSE']);
         assert.equal(doc.querySelector('.inline-rename').closest('.shot-card'), doc.querySelectorAll('.scene-group')[0].querySelectorAll('.shot-card')[2]);
     });
 

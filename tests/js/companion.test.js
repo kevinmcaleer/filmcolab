@@ -168,7 +168,7 @@ describe('companion page', () => {
         const { doc } = await loadCompanion();
         const notes = doc.getElementById('tab-notes').textContent;
         assert.match(notes, /Camera\s*WIDE SHOT/);
-        assert.match(notes, /Length\s*5s/);
+        assert.match(notes, /Length\s*0:05/);
         assert.match(notes, /Use the lower-third\./);
     });
 
@@ -240,7 +240,7 @@ describe('companion page', () => {
         const rows = [...doc.querySelectorAll('.companion-timeline-shot')];
         assert.equal(rows.length, 3);
         assert.equal(rows[2].getAttribute('aria-current'), 'true');
-        assert.match(rows[2].textContent, /0:09\s*2\.1 Wiring\s*3s/);
+        assert.match(rows[2].textContent, /0:09\s*2\.1 Wiring\s*0:03/);
         rows[0].click();
         assert.equal(text(doc, 'shot-title'), 'Intro');
     });

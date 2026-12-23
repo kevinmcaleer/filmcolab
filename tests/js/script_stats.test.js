@@ -18,9 +18,9 @@ describe('script stats (#326)', () => {
 
     test('says time against the target, or over it', async () => {
         const { window } = await loadStoryboardPage();
-        assert.deepEqual({ ...window.targetProgress(165, null) }, { text: '2m 45s', over: false });
-        assert.deepEqual({ ...window.targetProgress(165, 480) }, { text: '2m 45s of your 8m target', over: false });
-        assert.deepEqual({ ...window.targetProgress(610, 480) }, { text: '2m 10s over your 8m target', over: true });
+        assert.deepEqual({ ...window.targetProgress(165, null) }, { text: '2:45', over: false });
+        assert.deepEqual({ ...window.targetProgress(165, 480) }, { text: '2:45 of your 8:00 target', over: false });
+        assert.deepEqual({ ...window.targetProgress(610, 480) }, { text: '2:10 over your 8:00 target', over: true });
     });
 
     test('the line under the script shows words, time, the shot you are on and saved state', async () => {
@@ -34,12 +34,12 @@ describe('script stats (#326)', () => {
         window.updateScriptStats();
         const text = (id) => window.document.getElementById(id).textContent;
         assert.equal(text('script-words'), '13 words');
-        assert.match(text('script-time'), /^\d+s of your 8m target$/);
-        assert.match(text('script-focus'), /^This shot: \d+s$/);
+        assert.match(text('script-time'), /^0:\d\d of your 8:00 target$/);
+        assert.match(text('script-focus'), /^This shot: 0:\d\d$/);
 
         editor.setSelectionRange(SCRIPT.indexOf('Ever'), SCRIPT.indexOf(' on your'));
         window.updateScriptStats();
-        assert.equal(text('script-focus'), 'Selection: 5 words, 2s');
+        assert.equal(text('script-focus'), 'Selection: 5 words, 0:02');
 
         editor.dispatchEvent(new window.Event('input', { bubbles: true }));
         assert.equal(text('script-save-state'), 'Saving…');

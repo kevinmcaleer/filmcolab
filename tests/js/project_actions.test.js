@@ -253,7 +253,7 @@ describe('video attributes', () => {
         const tile = card(doc, 1);
         assert.deepEqual([...tile.querySelectorAll('.project-tile-tags .project-tile-tag')].map(t => t.textContent), ['Tutorial', 'Pico']);
         assert.deepEqual([...tile.querySelectorAll('.project-topic')].map(t => t.textContent), ['micropython', 'robots']);
-        assert.match(tile.textContent, /8m 0s planned, publish by Dec 20, 2026/);
+        assert.match(tile.textContent, /8:00 planned, publish by Dec 20, 2026/);
     });
 
     test('typing in Find narrows the tiles by name, series, tag or format (issue #483)', async () => {

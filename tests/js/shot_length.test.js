@@ -43,16 +43,16 @@ describe('a shot length worked out from the words', () => {
 
     test('the card shows a set length with a pin, and a worked-out one plainly', async () => {
         const { window } = await loadStoryboardPage();
-        assert.match(window.shotDurationHTML({ duration: 9, duration_set: true }), /shot-duration-set.*bi-pin-angle.*9s/);
-        assert.match(window.shotDurationHTML({ duration: 5 }), /title="Worked out from the words">5s/);
+        assert.match(window.shotDurationHTML({ duration: 9, duration_set: true }), /shot-duration-set.*bi-pin-angle.*0:09/);
+        assert.match(window.shotDurationHTML({ duration: 5 }), /title="Worked out from the words">0:05/);
         assert.match(window.shotDurationHTML({}), /shot-duration-default/);
     });
 
     test('the hint names the words and the length they give', async () => {
         const { window } = await loadStoryboardPage();
-        assert.equal(window.cardLengthHint('One two three.'), 'Worked out from 3 words: 4s. Type a length to set your own.');
-        assert.equal(window.cardLengthHint('One.'), 'Worked out from 1 word: 3s. Type a length to set your own.');
-        assert.equal(window.cardLengthHint(''), 'No words yet, so it runs 3s. Type a length to set your own.');
+        assert.equal(window.cardLengthHint('One two three.'), 'Worked out from 3 words: 0:04. Type a length to set your own.');
+        assert.equal(window.cardLengthHint('One.'), 'Worked out from 1 word: 0:03. Type a length to set your own.');
+        assert.equal(window.cardLengthHint(''), 'No words yet, so it runs 0:03. Type a length to set your own.');
     });
 });
 

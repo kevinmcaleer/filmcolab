@@ -66,7 +66,7 @@ function filmstripShotHTML(shot, number) {
 
 function filmstripGroupHTML(scene, index) {
     const shots = scene.shots || [];
-    const title = scene.title || 'Untitled';
+    const title = calmCaps(scene.title) || 'Untitled';
     return `
         <div class="filmstrip-group ${sceneColourClass(index)}" role="group" aria-label="${escapeHtml(title)}">
             <button type="button" class="filmstrip-name" data-scene-id="${scene.id}" onclick="showFilmstripScene(${scene.id})" title="${escapeHtml(title)}: show it in the script">
@@ -113,7 +113,7 @@ function renderTimeRail() {
     }
     const focused = document.activeElement?.closest?.('.time-rail-part')?.dataset.sceneId;
     parts.innerHTML = scenes.map((scene, index) => {
-        const title = escapeHtml(scene.title || 'Untitled');
+        const title = escapeHtml(calmCaps(scene.title) || 'Untitled');
         const time = formatTimecode(getSceneDuration(scene));
         return `<button type="button" class="time-rail-part ${sceneColourClass(index)}" data-scene-id="${scene.id}" tabindex="${index === 0 ? 0 : -1}" title="${title} (${time})"><span class="time-rail-name">${title}</span> <span class="time-rail-time">${time}</span></button>`;
     }).join('') + '<span class="time-rail-playhead" id="time-rail-playhead" aria-hidden="true"></span>';

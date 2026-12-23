@@ -93,7 +93,7 @@ describe('the outline beside the script', () => {
         assert.deepEqual(names(), ['Hook <i>', 'Talking head', 'Shot 2', 'Outro', 'Untitled', 'Wave']);
         assert.deepEqual(rows().map(r => r.getAttribute('aria-level')), ['1', '2', '2', '1', '1', '2']);
         assert.ok(rows().every(r => r.tagName === 'BUTTON' && r.getAttribute('role') === 'treeitem'));
-        assert.deepEqual(rows().map(r => r.querySelector('.outline-time').textContent), ['0:07', '4s', '3s', '0:05', '0:15', '15s']);
+        assert.deepEqual(rows().map(r => r.querySelector('.outline-time').textContent), ['0:07', '0:04', '0:03', '0:05', '0:15', '0:15']);
         // A section with shots can fold; one without has nothing to fold
         assert.deepEqual(rows().map(r => r.getAttribute('aria-expanded')), ['true', null, null, null, 'true', null]);
         // An empty section still has its list, so a shot can be dragged into it (issue 592)

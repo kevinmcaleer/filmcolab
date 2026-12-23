@@ -57,17 +57,17 @@ async function loadEditPage({ cuts = [READY], role = 'owner', report = null } = 
 describe('the final cut (issue 438)', () => {
     test('lengthDifferenceText says long, short or on time', async () => {
         const { window } = await loadEditPage();
-        assert.equal(window.lengthDifferenceText(725.4, 600), '2m 5s long');
-        assert.equal(window.lengthDifferenceText(40, 85), '45s short');
+        assert.equal(window.lengthDifferenceText(725.4, 600), '2:05 long');
+        assert.equal(window.lengthDifferenceText(40, 85), '0:45 short');
         assert.equal(window.lengthDifferenceText(61, 60), 'on time');
     });
 
     test('summary lines leave out what is not known', async () => {
         const { window } = await loadEditPage();
         assert.deepEqual([...window.finalSummaryLines(REPORT)], [
-            '"Final" runs 12m 5s.', 'Your target was 10m, so it is 2m 5s long.', 'The storyboard planned 11m 30s.',
+            '"Final" runs 12:05.', 'Your target was 10:00, so it is 2:05 long.', 'The storyboard planned 11:30.',
         ]);
-        assert.deepEqual([...window.finalSummaryLines({ ...REPORT, target_seconds: null, planned_seconds: 0 })], ['"Final" runs 12m 5s.']);
+        assert.deepEqual([...window.finalSummaryLines({ ...REPORT, target_seconds: null, planned_seconds: 0 })], ['"Final" runs 12:05.']);
     });
 
     test('the section stays hidden until a cut is final', async () => {
@@ -89,8 +89,8 @@ describe('the final cut (issue 438)', () => {
         assert.equal(section.hidden, false);
         const rows = [...section.querySelectorAll('tbody tr')].map(row => [...row.cells].map(cell => cell.textContent));
         assert.deepEqual(rows, [
-            ['Intro', '1m', '1m 1s', 'on time'],
-            ['Build', '5m', 'About 6m 20s', '1m 20s long'],
+            ['Intro', '1:00', '1:01', 'on time'],
+            ['Build', '5:00', 'About 6:20', '1:20 long'],
         ]);
         assert.ok(section.querySelector('tbody tr:nth-child(2)').classList.contains('final-cut-estimated'));
         assert.equal(section.querySelector('.final-cut-hint a').getAttribute('href'), '/cuts/7');
