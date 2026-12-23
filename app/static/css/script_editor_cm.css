@@ -145,6 +145,12 @@
     text-transform: uppercase;
 }
 
+/* On the caret's line the shot reads as typed: no camera, no capitals */
+.sx-shot.sx-raw {
+    letter-spacing: normal;
+    text-transform: none;
+}
+
 .sx-shot-pill {
     position: relative;
     padding: 0 0 0 1.6em;
