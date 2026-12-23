@@ -245,26 +245,30 @@ body {
     min-height: var(--fc-control);
 }
 
-/* The primary action: an accent fill */
+/* The primary action: a near-black fill (near-white at night). The accent is
+   kept for selection, focus and the current item. */
 .btn-primary {
-    --bs-btn-color: var(--fc-color-on-accent);
-    --bs-btn-bg: var(--fc-color-accent);
-    --bs-btn-border-color: var(--fc-color-accent);
-    --bs-btn-hover-color: var(--fc-color-on-accent);
-    --bs-btn-hover-bg: var(--fc-color-accent);
-    --bs-btn-hover-border-color: var(--fc-color-accent);
-    --bs-btn-active-color: var(--fc-color-on-accent);
-    --bs-btn-active-bg: var(--fc-color-accent);
-    --bs-btn-active-border-color: var(--fc-color-accent);
-    --bs-btn-disabled-color: var(--fc-color-on-accent);
-    --bs-btn-disabled-bg: var(--fc-color-accent);
-    --bs-btn-disabled-border-color: var(--fc-color-accent);
+    --bs-btn-color: var(--fc-color-on-primary);
+    --bs-btn-bg: var(--fc-color-primary);
+    --bs-btn-border-color: var(--fc-color-primary);
+    --bs-btn-hover-color: var(--fc-color-on-primary);
+    --bs-btn-hover-bg: var(--fc-color-primary);
+    --bs-btn-hover-border-color: var(--fc-color-primary);
+    --bs-btn-active-color: var(--fc-color-on-primary);
+    --bs-btn-active-bg: var(--fc-color-primary);
+    --bs-btn-active-border-color: var(--fc-color-primary);
+    --bs-btn-disabled-color: var(--fc-color-on-primary);
+    --bs-btn-disabled-bg: var(--fc-color-primary);
+    --bs-btn-disabled-border-color: var(--fc-color-primary);
     --bs-btn-font-weight: var(--fc-type-ui-strong-weight);
 }
 
-.btn-primary:hover,
 .btn-danger:hover {
     filter: brightness(0.88);
+}
+
+.btn-primary:hover {
+    opacity: 0.86;
 }
 
 /* Quiet buttons: ink on the surface, a hover fill. A pressed toggle

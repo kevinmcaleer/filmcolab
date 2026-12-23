@@ -91,32 +91,38 @@
   --fc-color-accent: #7c3aed;
   --fc-rgb-accent: 124, 58, 237;
   /* Fill of a pressed toggle, a selected row or folder, and the current line in the script editor. */
-  --fc-color-accent-soft: #f1eafe;
-  --fc-rgb-accent-soft: 241, 234, 254;
+  --fc-color-accent-soft: #f3effd;
+  --fc-rgb-accent-soft: 243, 239, 253;
   /* Text and icons on an `accent` fill. */
   --fc-color-on-accent: #ffffff;
   --fc-rgb-on-accent: 255, 255, 255;
+  /* Fill of the one primary button of a view. Near-black, so the accent is left for selection and focus. */
+  --fc-color-primary: #18181b;
+  --fc-rgb-primary: 24, 24, 27;
+  /* Text and icons on a `primary` fill. */
+  --fc-color-on-primary: #ffffff;
+  --fc-rgb-on-primary: 255, 255, 255;
   /* All UI text and icons on `bar`, `rail`, `stage` and `hover`. */
-  --fc-color-ink: #1f2328;
-  --fc-rgb-ink: 31, 35, 40;
+  --fc-color-ink: #18181b;
+  --fc-rgb-ink: 24, 24, 27;
   /* Secondary text: notes, hints, field labels, counts, durations, status. */
-  --fc-color-muted: #5f6670;
-  --fc-rgb-muted: 95, 102, 112;
+  --fc-color-muted: #5f5f69;
+  --fc-rgb-muted: 95, 95, 105;
   /* Every 1px border and separator: bars, panels, cards, inputs, menus. */
-  --fc-color-line: #dde1e6;
-  --fc-rgb-line: 221, 225, 230;
+  --fc-color-line: #e4e4e7;
+  --fc-rgb-line: 228, 228, 231;
   /* The top bar, cards, menus, dialogs, inputs and the script editor's surface. */
   --fc-color-bar: #ffffff;
   --fc-rgb-bar: 255, 255, 255;
   /* Side panels, panel heads, the folder list and the timeline's track. */
-  --fc-color-rail: #f6f7f9;
-  --fc-rgb-rail: 246, 247, 249;
+  --fc-color-rail: #fafafa;
+  --fc-rgb-rail: 250, 250, 250;
   /* The ground behind cards and panes: page background and the shots pane. */
-  --fc-color-stage: #e9ebef;
-  --fc-rgb-stage: 233, 235, 239;
+  --fc-color-stage: #f4f4f5;
+  --fc-rgb-stage: 244, 244, 245;
   /* Hover fill of buttons, rows and menu items. */
-  --fc-color-hover: #eef0f3;
-  --fc-rgb-hover: 238, 240, 243;
+  --fc-color-hover: #f0f0f2;
+  --fc-rgb-hover: 240, 240, 242;
   /* Error text, a script error's underline and Delete. */
   --fc-color-danger: #c92a2a;
   --fc-rgb-danger: 201, 42, 42;
@@ -130,14 +136,14 @@
   --fc-color-warn-ink: #8a5300;
   --fc-rgb-warn-ink: 138, 83, 0;
   /* Card and row buttons that stay quiet until pointed at. */
-  --fc-color-quiet-icon: #c3c7cd;
-  --fc-rgb-quiet-icon: 195, 199, 205;
+  --fc-color-quiet-icon: #b4b4bb;
+  --fc-rgb-quiet-icon: 180, 180, 187;
   /* Background of a shot's picture while it has none. */
-  --fc-color-thumb-bg: #f1f1f1;
-  --fc-rgb-thumb-bg: 241, 241, 241;
+  --fc-color-thumb-bg: #f4f4f5;
+  --fc-rgb-thumb-bg: 244, 244, 245;
   /* The placeholder icon on `thumb-bg`. */
-  --fc-color-thumb-ink: #9aa0a6;
-  --fc-rgb-thumb-ink: 154, 160, 166;
+  --fc-color-thumb-ink: #a1a1aa;
+  --fc-rgb-thumb-ink: 161, 161, 170;
   /* The overlay behind a dialog. */
   --fc-color-scrim: #14161a73;
   /* Success and Live status text on `bar` and `rail`, always with a word or an icon. */
@@ -156,29 +162,29 @@
   --fc-color-marker-chapter: #e07b00;
   --fc-rgb-marker-chapter: 224, 123, 0;
   /* Scene colour 1 of 8: its timeline block, scene marker and the tint behind its shots. Text on it is `on-scene`. The same in every theme, so a scene keeps its colour. */
-  --fc-color-scene-1: #2563b0;
-  --fc-rgb-scene-1: 37, 99, 176;
+  --fc-color-scene-1: #4a6ea8;
+  --fc-rgb-scene-1: 74, 110, 168;
   /* Scene colour 2 of 8: its timeline block, scene marker and the tint behind its shots. Text on it is `on-scene`. The same in every theme, so a scene keeps its colour. */
-  --fc-color-scene-2: #1f7a4d;
-  --fc-rgb-scene-2: 31, 122, 77;
+  --fc-color-scene-2: #3f7a5c;
+  --fc-rgb-scene-2: 63, 122, 92;
   /* Scene colour 3 of 8: its timeline block, scene marker and the tint behind its shots. Text on it is `on-scene`. The same in every theme, so a scene keeps its colour. */
-  --fc-color-scene-3: #a3540f;
-  --fc-rgb-scene-3: 163, 84, 15;
+  --fc-color-scene-3: #9a6232;
+  --fc-rgb-scene-3: 154, 98, 50;
   /* Scene colour 4 of 8: its timeline block, scene marker and the tint behind its shots. Text on it is `on-scene`. The same in every theme, so a scene keeps its colour. */
-  --fc-color-scene-4: #a83279;
-  --fc-rgb-scene-4: 168, 50, 121;
+  --fc-color-scene-4: #94547d;
+  --fc-rgb-scene-4: 148, 84, 125;
   /* Scene colour 5 of 8: its timeline block, scene marker and the tint behind its shots. Text on it is `on-scene`. The same in every theme, so a scene keeps its colour. */
-  --fc-color-scene-5: #0f7480;
-  --fc-rgb-scene-5: 15, 116, 128;
+  --fc-color-scene-5: #3d7a82;
+  --fc-rgb-scene-5: 61, 122, 130;
   /* Scene colour 6 of 8: its timeline block, scene marker and the tint behind its shots. Text on it is `on-scene`. The same in every theme, so a scene keeps its colour. */
-  --fc-color-scene-6: #b23a3a;
-  --fc-rgb-scene-6: 178, 58, 58;
+  --fc-color-scene-6: #a35454;
+  --fc-rgb-scene-6: 163, 84, 84;
   /* Scene colour 7 of 8: its timeline block, scene marker and the tint behind its shots. Text on it is `on-scene`. The same in every theme, so a scene keeps its colour. */
-  --fc-color-scene-7: #676b14;
-  --fc-rgb-scene-7: 103, 107, 20;
+  --fc-color-scene-7: #6e6e3a;
+  --fc-rgb-scene-7: 110, 110, 58;
   /* Scene colour 8 of 8: its timeline block, scene marker and the tint behind its shots. Text on it is `on-scene`. The same in every theme, so a scene keeps its colour. */
-  --fc-color-scene-8: #54608f;
-  --fc-rgb-scene-8: 84, 96, 143;
+  --fc-color-scene-8: #5f6594;
+  --fc-rgb-scene-8: 95, 101, 148;
   /* Text on any `scene-*` fill. */
   --fc-color-on-scene: #ffffff;
   --fc-rgb-on-scene: 255, 255, 255;
@@ -207,26 +213,26 @@
   --fc-color-shot-sand: #ece6dd;
   --fc-rgb-shot-sand: 236, 230, 221;
   /* Script editor: a scene heading (### INT. KITCHEN - DAY), on `bar`. */
-  --fc-color-script-scene: #1a5fc4;
-  --fc-rgb-script-scene: 26, 95, 196;
+  --fc-color-script-scene: #18181b;
+  --fc-rgb-script-scene: 24, 24, 27;
   /* Script editor: a shot line (! WIDE SHOT), on `bar`. */
-  --fc-color-script-shot: #b02a6b;
-  --fc-rgb-script-shot: 176, 42, 107;
+  --fc-color-script-shot: #6b5aa0;
+  --fc-rgb-script-shot: 107, 90, 160;
   /* Script editor: a shot's title (## Kettle boils), on `bar`. */
-  --fc-color-script-shot-title: #6d3fc0;
-  --fc-rgb-script-shot-title: 109, 63, 192;
+  --fc-color-script-shot-title: #5f5f69;
+  --fc-rgb-script-shot-title: 95, 95, 105;
   /* Script editor: a character cue (@KEV), on `bar`. */
-  --fc-color-script-character: #8f4a00;
-  --fc-rgb-script-character: 143, 74, 0;
+  --fc-color-script-character: #3f3f46;
+  --fc-rgb-script-character: 63, 63, 70;
   /* Script editor: an action line (what is seen, not said: any line that is not under a character cue), a little greyer and bluer (slate) than the dialogue in `ink`, on `bar`. */
-  --fc-color-script-action: #465670;
-  --fc-rgb-script-action: 70, 86, 112;
+  --fc-color-script-action: #5f5f69;
+  --fc-rgb-script-action: 95, 95, 105;
   /* Script editor: comments and front matter (// Title: ...), on `bar`. */
   --fc-color-script-comment: #5f6670;
   --fc-rgb-script-comment: 95, 102, 112;
   /* Script editor: a parenthetical under a character cue ((to camera)), on `bar`. */
-  --fc-color-script-parenthetical: #0b6a6a;
-  --fc-rgb-script-parenthetical: 11, 106, 106;
+  --fc-color-script-parenthetical: #5f5f69;
+  --fc-rgb-script-parenthetical: 95, 95, 105;
   /* Script editor: a separator line (---), on `bar`. */
   --fc-color-script-separator: #5f6670;
   --fc-rgb-script-separator: 95, 102, 112;
@@ -271,24 +277,28 @@
   color-scheme: dark;
   --fc-color-accent: #a78bfa;
   --fc-rgb-accent: 167, 139, 250;
-  --fc-color-accent-soft: #2d2546;
-  --fc-rgb-accent-soft: 45, 37, 70;
+  --fc-color-accent-soft: #2a2340;
+  --fc-rgb-accent-soft: 42, 35, 64;
   --fc-color-on-accent: #15102a;
   --fc-rgb-on-accent: 21, 16, 42;
-  --fc-color-ink: #e8eaee;
-  --fc-rgb-ink: 232, 234, 238;
-  --fc-color-muted: #a0a6b0;
-  --fc-rgb-muted: 160, 166, 176;
-  --fc-color-line: #343841;
-  --fc-rgb-line: 52, 56, 65;
-  --fc-color-bar: #1b1d22;
-  --fc-rgb-bar: 27, 29, 34;
-  --fc-color-rail: #16181c;
-  --fc-rgb-rail: 22, 24, 28;
-  --fc-color-stage: #101216;
-  --fc-rgb-stage: 16, 18, 22;
-  --fc-color-hover: #272a31;
-  --fc-rgb-hover: 39, 42, 49;
+  --fc-color-primary: #ededf0;
+  --fc-rgb-primary: 237, 237, 240;
+  --fc-color-on-primary: #18181b;
+  --fc-rgb-on-primary: 24, 24, 27;
+  --fc-color-ink: #ededf0;
+  --fc-rgb-ink: 237, 237, 240;
+  --fc-color-muted: #a1a1aa;
+  --fc-rgb-muted: 161, 161, 170;
+  --fc-color-line: #2e2e34;
+  --fc-rgb-line: 46, 46, 52;
+  --fc-color-bar: #18181b;
+  --fc-rgb-bar: 24, 24, 27;
+  --fc-color-rail: #141416;
+  --fc-rgb-rail: 20, 20, 22;
+  --fc-color-stage: #0e0e10;
+  --fc-rgb-stage: 14, 14, 16;
+  --fc-color-hover: #26262b;
+  --fc-rgb-hover: 38, 38, 43;
   --fc-color-danger: #ff6b6b;
   --fc-rgb-danger: 255, 107, 107;
   --fc-color-warn: #ffc078;
@@ -297,12 +307,12 @@
   --fc-rgb-warn-soft: 58, 42, 16;
   --fc-color-warn-ink: #ffd591;
   --fc-rgb-warn-ink: 255, 213, 145;
-  --fc-color-quiet-icon: #4f545e;
-  --fc-rgb-quiet-icon: 79, 84, 94;
-  --fc-color-thumb-bg: #23262c;
-  --fc-rgb-thumb-bg: 35, 38, 44;
-  --fc-color-thumb-ink: #6b707a;
-  --fc-rgb-thumb-ink: 107, 112, 122;
+  --fc-color-quiet-icon: #52525b;
+  --fc-rgb-quiet-icon: 82, 82, 91;
+  --fc-color-thumb-bg: #202024;
+  --fc-rgb-thumb-bg: 32, 32, 36;
+  --fc-color-thumb-ink: #5f5f69;
+  --fc-rgb-thumb-ink: 95, 95, 105;
   --fc-color-scrim: #000000a6;
   --fc-color-ok: #6fd47a;
   --fc-rgb-ok: 111, 212, 122;
@@ -314,22 +324,22 @@
   --fc-rgb-marker-standard: 110, 162, 255;
   --fc-color-marker-chapter: #ffa53a;
   --fc-rgb-marker-chapter: 255, 165, 58;
-  --fc-color-scene-1: #2563b0;
-  --fc-rgb-scene-1: 37, 99, 176;
-  --fc-color-scene-2: #1f7a4d;
-  --fc-rgb-scene-2: 31, 122, 77;
-  --fc-color-scene-3: #a3540f;
-  --fc-rgb-scene-3: 163, 84, 15;
-  --fc-color-scene-4: #a83279;
-  --fc-rgb-scene-4: 168, 50, 121;
-  --fc-color-scene-5: #0f7480;
-  --fc-rgb-scene-5: 15, 116, 128;
-  --fc-color-scene-6: #b23a3a;
-  --fc-rgb-scene-6: 178, 58, 58;
-  --fc-color-scene-7: #676b14;
-  --fc-rgb-scene-7: 103, 107, 20;
-  --fc-color-scene-8: #54608f;
-  --fc-rgb-scene-8: 84, 96, 143;
+  --fc-color-scene-1: #4a6ea8;
+  --fc-rgb-scene-1: 74, 110, 168;
+  --fc-color-scene-2: #3f7a5c;
+  --fc-rgb-scene-2: 63, 122, 92;
+  --fc-color-scene-3: #9a6232;
+  --fc-rgb-scene-3: 154, 98, 50;
+  --fc-color-scene-4: #94547d;
+  --fc-rgb-scene-4: 148, 84, 125;
+  --fc-color-scene-5: #3d7a82;
+  --fc-rgb-scene-5: 61, 122, 130;
+  --fc-color-scene-6: #a35454;
+  --fc-rgb-scene-6: 163, 84, 84;
+  --fc-color-scene-7: #6e6e3a;
+  --fc-rgb-scene-7: 110, 110, 58;
+  --fc-color-scene-8: #5f6594;
+  --fc-rgb-scene-8: 95, 101, 148;
   --fc-color-on-scene: #ffffff;
   --fc-rgb-on-scene: 255, 255, 255;
   --fc-color-shot-rose: #3b252a;
@@ -348,20 +358,20 @@
   --fc-rgb-shot-lavender: 43, 37, 65;
   --fc-color-shot-sand: #302c26;
   --fc-rgb-shot-sand: 48, 44, 38;
-  --fc-color-script-scene: #7aa2ff;
-  --fc-rgb-script-scene: 122, 162, 255;
-  --fc-color-script-shot: #ff8fc0;
-  --fc-rgb-script-shot: 255, 143, 192;
-  --fc-color-script-shot-title: #b9a3ff;
-  --fc-rgb-script-shot-title: 185, 163, 255;
-  --fc-color-script-character: #ffb561;
-  --fc-rgb-script-character: 255, 181, 97;
-  --fc-color-script-action: #aebcd2;
-  --fc-rgb-script-action: 174, 188, 210;
+  --fc-color-script-scene: #ededf0;
+  --fc-rgb-script-scene: 237, 237, 240;
+  --fc-color-script-shot: #b7a6ee;
+  --fc-rgb-script-shot: 183, 166, 238;
+  --fc-color-script-shot-title: #a1a1aa;
+  --fc-rgb-script-shot-title: 161, 161, 170;
+  --fc-color-script-character: #d4d4d8;
+  --fc-rgb-script-character: 212, 212, 216;
+  --fc-color-script-action: #a1a1aa;
+  --fc-rgb-script-action: 161, 161, 170;
   --fc-color-script-comment: #a0a6b0;
   --fc-rgb-script-comment: 160, 166, 176;
-  --fc-color-script-parenthetical: #6fd3cf;
-  --fc-rgb-script-parenthetical: 111, 211, 207;
+  --fc-color-script-parenthetical: #a1a1aa;
+  --fc-rgb-script-parenthetical: 161, 161, 170;
   --fc-color-script-separator: #a0a6b0;
   --fc-rgb-script-separator: 160, 166, 176;
   --fc-color-script-error: #ff6b6b;
