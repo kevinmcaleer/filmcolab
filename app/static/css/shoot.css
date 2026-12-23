@@ -139,7 +139,7 @@
     border-radius: var(--fc-radius-pill);
     background: transparent;
     color: var(--fc-color-quiet-icon);
-    font-size: 22px;
+    font-size: var(--fc-type-page-title-size);
 }
 
 .shoot-mark:hover:not(:disabled) {
@@ -182,7 +182,7 @@
 /* The script in the reading font, as it will be said */
 .shoot-line {
     margin: var(--fc-space-3) 0 0;
-    font-size: 14px;
+    font-size: var(--fc-type-panel-title-size);
     line-height: 1.55;
     overflow-wrap: anywhere;
 }

@@ -86,21 +86,6 @@
     display: none;
 }
 
-.empty-state {
-    margin: var(--fc-space-8) auto;
-    padding: var(--fc-space-8);
-    max-width: 420px;
-    text-align: center;
-    color: var(--fc-color-muted);
-    font-size: var(--fc-type-page-body-size);
-}
-
-.empty-state > .bi {
-    display: block;
-    margin-bottom: var(--fc-space-4);
-    font-size: var(--fc-type-page-title-size);
-}
-
 .chooser-layout {
     display: grid;
     grid-template-columns: 240px minmax(0, 1fr);

@@ -704,12 +704,43 @@ body {
     max-width: 360px;
 }
 
+/* One page frame outside the editor (issue 695): a centred column, the
+   title at 22px, a grey line under it, and the page's actions on the title
+   row in .page-head */
 .page-wide {
-    max-width: 880px;
+    max-width: 920px;
+}
+
+.page {
+    padding-top: var(--fc-space-6);
+}
+
+.page-title {
+    letter-spacing: -0.015em;
 }
 
 .page > .page-title {
     margin-bottom: var(--fc-space-8);
+}
+
+.page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--fc-space-4);
+    margin-bottom: var(--fc-space-8);
+}
+
+.page-subtitle {
+    margin: var(--fc-space-2) 0 0;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
+}
+
+/* Sign-in pages sit a little lower, under the bar's brand */
+.page-form {
+    margin-top: 8vh;
 }
 
 .page-body {
@@ -1251,4 +1282,40 @@ body {
 .btn-light:has(> .bi-three-dots:only-child)[aria-expanded="true"] {
     background-color: var(--fc-color-hover);
     color: var(--fc-color-ink);
+}
+
+/* --- Empty states (issue 699) -----------------------------------------------
+   One pattern wherever a list has nothing yet: an icon in a soft circle, one
+   sentence, and the one button that fills the space. */
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--fc-space-4);
+    max-width: 420px;
+    margin: var(--fc-space-8) auto;
+    padding: var(--fc-space-8) var(--fc-space-8) calc(var(--fc-space-8) * 1.5);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-ui-size);
+    line-height: 1.5;
+    text-align: center;
+}
+
+.empty-state[hidden] {
+    display: none;
+}
+
+.empty-state > p {
+    margin: 0;
+}
+
+.empty-state > .bi {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: var(--fc-radius-pill);
+    background: var(--fc-color-hover);
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-page-title-size);
 }
