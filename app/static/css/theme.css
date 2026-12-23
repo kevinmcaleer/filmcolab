@@ -379,6 +379,25 @@ body {
     --bs-btn-hover-color: var(--fc-color-accent);
     --bs-btn-active-color: var(--fc-color-accent);
     --bs-btn-disabled-color: var(--fc-color-muted);
+    text-decoration: none;
+}
+
+/* Links inside the app are not underlined until pointed at; they read as
+   links by their colour. Body text (.prose, .page-body) keeps underlines
+   (issue 696). */
+.is-signed-in main a:not(.btn):not(.dropdown-item):not(.nav-link),
+.btn-link {
+    text-decoration: none;
+}
+
+.is-signed-in main a:not(.btn):not(.dropdown-item):not(.nav-link):hover,
+.btn-link:hover {
+    text-decoration: underline;
+}
+
+.is-signed-in main .prose a,
+.is-signed-in main .page-body a {
+    text-decoration: underline;
 }
 
 /* --- Forms ------------------------------------------------------------------ */
@@ -1214,4 +1233,22 @@ body {
 
 .quick-note-place .form-select {
     flex: 1 1 12rem;
+}
+
+/* "..." menu buttons on tiles, cards and rows are borderless and muted until
+   pointed at or opened, so a grid of them doesn't read as a grid of boxes
+   (issue 698). Touch screens show them the same way. */
+.btn-light:has(> .bi-three-dots:only-child) {
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: transparent;
+    --bs-btn-hover-border-color: transparent;
+    --bs-btn-color: var(--fc-color-muted);
+    --bs-btn-hover-color: var(--fc-color-ink);
+    --bs-btn-disabled-bg: transparent;
+    --bs-btn-disabled-border-color: transparent;
+}
+
+.btn-light:has(> .bi-three-dots:only-child)[aria-expanded="true"] {
+    background-color: var(--fc-color-hover);
+    color: var(--fc-color-ink);
 }
