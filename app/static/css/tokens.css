@@ -84,6 +84,10 @@
   --fc-type-script-size: 14px;
   --fc-type-script-line: 1.6;
   --fc-type-script-weight: 400;
+  /* The new script editor's text: the words as they will be said, in the UI font, about 64 characters a line. */
+  --fc-type-script-read-size: 16px;
+  --fc-type-script-read-line: 1.7;
+  --fc-type-script-read-weight: 400;
 }
 :root, [data-theme="light"] {
   color-scheme: light;
@@ -408,3 +412,4 @@
 .fc-type-page-title { font-family: var(--fc-font-sans); font-size: var(--fc-type-page-title-size); line-height: var(--fc-type-page-title-line); font-weight: var(--fc-type-page-title-weight); }
 .fc-type-page-body { font-family: var(--fc-font-sans); font-size: var(--fc-type-page-body-size); line-height: var(--fc-type-page-body-line); font-weight: var(--fc-type-page-body-weight); }
 .fc-type-script { font-family: var(--fc-font-mono); font-size: var(--fc-type-script-size); line-height: var(--fc-type-script-line); font-weight: var(--fc-type-script-weight); }
+.fc-type-script-read { font-family: var(--fc-font-sans); font-size: var(--fc-type-script-read-size); line-height: var(--fc-type-script-read-line); font-weight: var(--fc-type-script-read-weight); }

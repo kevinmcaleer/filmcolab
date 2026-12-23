@@ -8,15 +8,25 @@
     display: none;
 }
 
+/* The script reads like a page, not code (issue 690): the UI font at 16px,
+   line height 1.7, about 64 characters a line. The screenplay layout keeps
+   the typewriter font. */
 .script-cm {
     --script-icon-size: 20px;
     --script-icon-gap: 0.6rem;
+    --script-gutter: max(1rem, calc((100% - 40rem) / 2));
     position: absolute;
     inset: 0;
     color: var(--fc-color-ink);
+    font-family: var(--fc-font-sans);
+    font-size: var(--fc-type-script-read-size);
+    line-height: var(--fc-type-script-read-line);
+}
+
+.script-cm.sx-screenplay {
     font-family: var(--fc-font-mono);
     font-size: var(--fc-type-script-size);
-    line-height: 1.6;
+    line-height: var(--fc-type-script-line);
 }
 
 /* The content takes #markdown-editor from the textarea; undo the textarea's layout */
@@ -65,8 +75,9 @@
     padding-top: 1.1em;
     color: var(--fc-color-ink);
     font-family: var(--fc-font-sans);
-    font-size: 1.35em;
-    font-weight: 700;
+    font-size: 1.25em;
+    font-weight: 650;
+    letter-spacing: -0.015em;
 }
 
 .sx-scene .sx-badge {
@@ -123,19 +134,20 @@
     color: var(--fc-color-script-comment);
 }
 
-/* The shot type in a pill, its camera inside it */
+/* The shot type as a quiet label in small grey capitals, a camera before it
+   (issue 690): it says where a shot starts without shouting */
 .sx-shot {
-    color: var(--fc-color-script-shot);
-    font-size: 0.85em;
-    font-weight: 700;
-    letter-spacing: 0.03em;
+    padding-top: 0.4em;
+    color: var(--fc-color-muted);
+    font-size: 0.72em;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
 }
 
 .sx-shot-pill {
     position: relative;
-    padding: 0.15em 0.6em 0.15em 1.75em;
-    border-radius: var(--fc-radius-pill);
-    background: rgba(var(--fc-rgb-script-shot), 0.12);
+    padding: 0 0 0 1.6em;
 }
 
 .sx-shot-pill::before {
@@ -144,7 +156,7 @@
     left: 0.6em;
     width: 0.9em;
     height: 0.62em;
-    background: var(--fc-color-script-shot);
+    background: var(--fc-color-muted);
     content: "";
     -webkit-mask: radial-gradient(circle at 50% 55%, transparent 0.17em, var(--fc-color-script-shot) 0.18em);
     mask: radial-gradient(circle at 50% 55%, transparent 0.17em, var(--fc-color-script-shot) 0.18em);
@@ -159,17 +171,24 @@
     font-weight: 650;
 }
 
-/* Who speaks; what they say needs no mark of its own */
+/* Who speaks, small grey tracked capitals; what they say needs no mark */
 .sx-cue {
     color: var(--fc-color-script-character);
-    font-weight: 700;
-    letter-spacing: 0.04em;
+    font-size: 0.72em;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
 }
 
 /* Action, any line not under a cue, a little greyer than what is said; the
    screenplay layout keeps one ink and sets dialogue apart by its column */
 .sx-text {
     color: var(--fc-color-script-action);
+    font-style: italic;
+}
+
+.script-cm.sx-screenplay .sx-text {
+    font-style: normal;
 }
 
 .script-cm.sx-screenplay .sx-text {
@@ -212,6 +231,7 @@
     font-size: 1.3em;
     font-weight: 650;
     letter-spacing: 0;
+    text-transform: none;
 }
 
 
@@ -279,6 +299,7 @@
 /* A shot reads as a screenplay's shot line: MCU — MONEY SPENT */
 .script-cm.sx-screenplay .sx-shot {
     padding-top: 0.5em;
+    font-weight: 700;
     color: var(--fc-color-ink);
     font-size: 1em;
     letter-spacing: 0.02em;
