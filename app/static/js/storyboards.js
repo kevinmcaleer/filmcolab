@@ -148,12 +148,17 @@ function sceneStrip(sb) {
     return strip;
 }
 
-// A tile's cover and its stage chip; the picture itself is drawn in project_covers.js
+// A tile's cover: a picture with no words on it (issue 694). The stage is
+// said once, under the name; the picture is drawn in project_covers.js
 function coverHTML(sb) {
-    const chip = stageChipText(sb);
     return `
-        <div class="project-cover scene-colour-${coverColour(sb)}" aria-hidden="true">${coverPictureHTML(sb)}</div>
-        <span class="project-stage${chip === 'Published' ? ' is-done' : ''}">${chip}</span>`;
+        <div class="project-cover scene-colour-${coverColour(sb)}" aria-hidden="true">${coverPictureHTML(sb)}</div>`;
+}
+
+// Where the video has got to, as a coloured dot and a word under the name
+function stageHTML(sb) {
+    const chip = stageChipText(sb);
+    return `<span class="project-stage${chip === 'Published' ? ' is-done' : ''}" data-stage="${escapeHtml(sb.stage || 'script')}">${chip}</span>`;
 }
 
 // "3 scenes, 5 shots, 0:59", or "No shots yet"
@@ -299,7 +304,7 @@ function projectTile(sb) {
             ${sb.archived_at ? '<span class="project-tile-tag">Archived</span>' : ''}
             ${projectAttributesHTML(sb)}
             ${mainVideoHTML(sb)}
-            <p class="project-tile-meta">${projectSummary(sb)}</p>
+            <p class="project-tile-meta">${stageHTML(sb)} <span class="project-tile-sep" aria-hidden="true">·</span> ${projectSummary(sb)}</p>
             <p class="project-tile-meta">Edited ${formatRelativeTime(sb.edited_at || sb.updated_at || sb.created_at)}</p>
         </div>
     `;

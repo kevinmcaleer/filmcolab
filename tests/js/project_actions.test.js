@@ -161,8 +161,8 @@ describe('project tiles', () => {
 
     test('a tile says how big the project is and when it was last edited', async () => {
         const { doc } = await loadChooser([FULL]);
-        const meta = [...card(doc, 1).querySelectorAll('.project-tile-meta')].map(p => p.textContent);
-        assert.deepEqual(meta, ['3 scenes, 5 shots, 0:59', 'Edited 2 days ago']);
+        const meta = [...card(doc, 1).querySelectorAll('.project-tile-meta')].map(p => p.textContent.replace(/\s+/g, ' ').trim());
+        assert.deepEqual(meta, ['Script · 3 scenes, 5 shots, 0:59', 'Edited 2 days ago']);
     });
 
     test('the strip has one block per scene, in the scene colours, sized by its shots', async () => {

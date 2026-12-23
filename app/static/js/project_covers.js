@@ -53,5 +53,5 @@ function coverPictureHTML(sb) {
         return `<img src="${url}" alt="" loading="lazy">`;
     }
     const shot = coverShot(sb);
-    return shotThumbnailSvg(shot || { id: sb.id, title: sb.title }, { title: !shot });
+    return shotThumbnailSvg(shot || { id: sb.id, title: sb.title }, { title: false });
 }

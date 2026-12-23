@@ -51,7 +51,8 @@ describe('project covers (issue #479)', () => {
         const { tile } = await loadChooser([PROJECT(4, { title: 'Soldering tips', cover_shots: [] })]);
         const cover = tile(4).querySelector('.project-cover svg');
         assert.ok(cover.querySelector('[data-art="soldering_iron"]'));
-        assert.match(cover.textContent, /Soldering tips/);
+        // The cover carries no words: the name is said once, under it (issue 694)
+        assert.doesNotMatch(cover.textContent, /Soldering tips/);
     });
 
     test('a published video\'s thumbnail is the cover', async () => {
