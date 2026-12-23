@@ -68,7 +68,7 @@ describe('shoot list helpers', () => {
         const { window } = await loadShoot();
         assert.equal(window.shotSetupText('TALKING HEAD'), 'Talking head');
         assert.equal(window.shotSetupText('MCU'), 'Medium close-up · MCU');
-        assert.equal(window.shotSetupText('PAN LEFT'), 'PAN LEFT');
+        assert.equal(window.shotSetupText('PAN LEFT'), 'Pan left');
         const html = window.shotCuesHTML('Hi\n// B-roll: servos\n// On screen: Parts list');
         assert.match(html, /bi-camera-reels.*B-roll: servos/);
         assert.match(html, /bi-fonts.*On screen: Parts list/);
@@ -87,7 +87,7 @@ describe('shoot list page', () => {
         assert.match(intro.textContent, /MCU/);
         assert.match(intro.textContent, /Kev/);
         assert.match(intro.textContent, /Pico \(2\)/);
-        assert.ok(intro.querySelector('.shoot-line.is-character'));
+        assert.ok(intro.querySelector('.shoot-line .shoot-cue'));
         assert.equal(intro.querySelector('.shoot-note').value, 'Take 3');
         assert.match(doc.querySelector('[data-card-id="21"]').textContent, /Edited/);
         const bench = doc.querySelector('[data-card-id="12"]');

@@ -46,7 +46,7 @@ function sceneLocation(title) {
 // Every shot with its number and scene, in script order
 function allShots() {
     return shoot.scenes.flatMap((scene, sceneIndex) => (scene.shots || []).map((shot, shotIndex) => ({
-        ...shot, scene, number: `${sceneIndex + 1}.${shotIndex + 1}`,
+        ...shot, scene, sceneIndex, number: `${sceneIndex + 1}.${shotIndex + 1}`,
     })));
 }
 
@@ -117,9 +117,26 @@ function shotListTitle(shot) {
     return words.length > 8 ? `${words.slice(0, 8).join(' ')}…` : line;
 }
 
+// The shot's words in the reading font: a cue such as "@KEV" becomes a small
+// "KEV" label in front of the line it introduces, so no script markup shows
 function scriptPreview(markdown) {
-    return String(markdown || '').split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('//'))
-        .map(line => `<p class="shoot-line${line.startsWith('@') ? ' is-character' : ''}">${shootText(line)}</p>`).join('');
+    const lines = String(markdown || '').split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('//'));
+    let speaker = '';
+    return lines.map(line => {
+        if (line.startsWith('@')) {
+            speaker = typeof speakerName === 'function' ? speakerName(line.slice(1)) : line.slice(1);
+            return '';
+        }
+        const label = speaker ? `<span class="shoot-cue">${shootText(speaker)}</span> ` : '';
+        speaker = '';
+        return `<p class="shoot-line">${label}${shootText(line)}</p>`;
+    }).join('');
+}
+
+// A small picture of the shot, where the page has the drawings (wide screens)
+function shotThumbHTML(shot) {
+    if (typeof shotThumbnailSvg !== 'function') return '';
+    return `<div class="shoot-thumb scene-colour-${(shot.sceneIndex % 8) + 1}" aria-hidden="true">${shotThumbnailSvg(shot, { title: false })}</div>`;
 }
 
 // `// Note:` lines in the shot's script (issue #209)
@@ -133,7 +150,7 @@ function shotNotes(markdown) {
 function shotSetupText(direction) {
     const label = typeof shotKindLabel === 'function' ? shotKindLabel(direction) : null;
     const plain = text => String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (!label) return direction || '';
+    if (!label) return calmCaps(direction || '');
     return plain(label) === plain(direction) ? label : [label, direction].filter(Boolean).join(' · ');
 }
 
@@ -175,6 +192,7 @@ function shotHTML(shot) {
                     aria-pressed="${filmed}" aria-label="${filmed ? done[0] : done[1]}: ${shootText(title)}">
                 <i class="bi ${filmed ? 'bi-check-circle-fill' : 'bi-circle'}" aria-hidden="true"></i>
             </button>
+            ${shotThumbHTML(shot)}
             <div class="shoot-shot-body">
                 <p class="shoot-shot-title"><span class="shoot-number">${shot.number}</span> ${shootText(title)}</p>
                 <p class="shoot-meta">${shootText([shotSetupText(shot.camera_direction), formatDuration(shotSeconds(shot)),
@@ -188,7 +206,7 @@ function shotHTML(shot) {
                 <input type="text" class="form-control shoot-note" id="shoot-note-${shot.id}" maxlength="2000"
                        placeholder="Note, for example: take 3 is the one" value="${shootText(shot.shoot_note || '')}"
                        ${editable ? '' : 'readonly'} onchange="saveShootNote(${shot.id}, this.value)">
-                <button type="button" class="btn btn-link shoot-read" onclick="readOnTeleprompter(${shot.id})">
+                <button type="button" class="shoot-read" onclick="readOnTeleprompter(${shot.id})">
                     <i class="bi bi-tv" aria-hidden="true"></i> Read on teleprompter
                 </button>
             </div>
@@ -224,6 +242,11 @@ function renderShoot() {
     const shots = allShots();
     document.getElementById('shoot-project').textContent = shoot.project?.title || 'Project';
     document.getElementById('shoot-progress').textContent = shots.length ? progressText(shots) : '';
+    const bar = document.getElementById('shoot-bar');
+    if (bar) {
+        bar.hidden = !shots.length;
+        bar.style.setProperty('--done', `${shots.length ? Math.round(100 * shots.filter(isFilmed).length / shots.length) : 0}%`);
+    }
     document.getElementById('shoot-readonly').hidden = !shoot.project || canMarkShots();
 
     const groups = shootGroups().map(([heading, groupShots]) => {
