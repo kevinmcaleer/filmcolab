@@ -217,8 +217,8 @@
   --fc-color-shot-sand: #ece6dd;
   --fc-rgb-shot-sand: 236, 230, 221;
   /* Script editor: a scene heading (### INT. KITCHEN - DAY), on `bar`. */
-  --fc-color-script-scene: #18181b;
-  --fc-rgb-script-scene: 24, 24, 27;
+  --fc-color-script-scene: #4a6ea8;
+  --fc-rgb-script-scene: 74, 110, 168;
   /* Script editor: a shot line (! WIDE SHOT), on `bar`. */
   --fc-color-script-shot: #6b5aa0;
   --fc-rgb-script-shot: 107, 90, 160;
@@ -362,8 +362,8 @@
   --fc-rgb-shot-lavender: 43, 37, 65;
   --fc-color-shot-sand: #302c26;
   --fc-rgb-shot-sand: 48, 44, 38;
-  --fc-color-script-scene: #ededf0;
-  --fc-rgb-script-scene: 237, 237, 240;
+  --fc-color-script-scene: #8fa9d6;
+  --fc-rgb-script-scene: 143, 169, 214;
   --fc-color-script-shot: #b7a6ee;
   --fc-rgb-script-shot: 183, 166, 238;
   --fc-color-script-shot-title: #a1a1aa;

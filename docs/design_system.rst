@@ -536,3 +536,36 @@ The teleprompter is always dark: ``teleprompter.html`` sets
   the device with its other preferences. Neither loads a web font.
 - The page has no inline handlers: ``setupControls()`` in ``teleprompter.js``
   wires every control, and the page still loads no third-party script.
+
+The landing page's picture
+--------------------------
+
+The picture of a project on the landing page
+(``app/static/img/home-project.png``) is taken from a running app, so the
+front page shows FilmColab as it looks today. After a change to the project
+page, run it against a development server and commit the new picture:
+
+.. code-block:: bash
+
+    BASE_URL=http://localhost:8000 node scripts/landing_screenshot.js
+
+Set ``CDN_DIR`` to a ``node_modules`` folder holding Bootstrap and the other
+CDN files on a machine that cannot reach jsDelivr.
+
+The look of the app (December 2026 polish pass)
+-----------------------------------------------
+
+- Chrome is neutral grey; the accent marks only selection, focus and the
+  current item. The one primary button of a view is near-black
+  (``primary``/``on-primary`` tokens), near-white at night.
+- The new script editor sets the script in the UI font at 16px
+  (``script-read``), about 64 characters a line. Shot types and speaker cues
+  are small grey capitals.
+- Say each thing once: a shot card shows its kind as its name or as a grey
+  tag, never both; project covers carry no words.
+- Lengths are always ``m:ss`` (``formatDuration``). Script markup never shows
+  in a preview: ``speakerPreview`` turns ``@KEV`` into "Kev:".
+- Links inside the app are not underlined until pointed at; ``...`` buttons
+  are borderless; signed-in pages have no footer.
+- Empty lists use ``.empty-state``: an icon in a circle, one sentence, one
+  button.
