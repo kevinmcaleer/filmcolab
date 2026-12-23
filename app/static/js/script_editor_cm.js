@@ -208,7 +208,8 @@ function scriptCmDecorations(view) {
             return;
         }
         if (info.marker > 0) ranges.push((shown ? marker : hide).range(line.from, end));
-        if (info.kind === 'shot' && end < line.to) {
+        // On the caret's line a shot is plain markdown (! type), no camera
+        if (info.kind === 'shot' && !shown && end < line.to) {
             ranges.push(Decoration.mark({ class: 'sx-shot-pill' }).range(end, line.to));
         }
         if (info.kind === 'aside') {
