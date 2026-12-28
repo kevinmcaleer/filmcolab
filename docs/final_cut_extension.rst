@@ -176,6 +176,18 @@ Sorting footage (epic #618):
   want; ``…/gaps/pickups`` adds the rest as shots with status ``pickup``, the
   reason as the shoot note and a ``// Pickup:`` line, and merges them into the
   script.
+- **Best takes…** (#679) sends every line with a keeper and at least one
+  complete repeat (at most 40 lines, 8 takes each, in filming order) to
+  ``POST /api/storyboards/{id}/footage/best-takes`` (quick tier, task
+  ``footage_takes``): each take's clip, length, words a second and the words
+  heard with pauses over half a second written in (``heardWords``). Paths
+  and marks stay on the Mac (``LineTakes``). Picks that differ from the
+  keeper are ticked, except lines chosen by hand; **Use picks** chooses them
+  exactly as a click in the Takes tab would.
+- In the rough cut (#706), a clip filed under a ``B-ROLL`` shot that comes
+  straight after a spoken piece in the same scene rides above that piece on
+  a connected storyline, ending with it, from the part its ``// Clip:`` line
+  names (``layBRollOver``). One B-roll a spoken piece; more stay in the cut.
 - ``Trimmer`` marks each clip up from its words and silences (#609). The
   keeper of a line is its last complete take (85% of the line's words) in the
   whole event, clips taken in the order filmed; earlier complete takes are

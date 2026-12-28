@@ -18,6 +18,8 @@ struct FootageTab: View {
     @State private var showsStory = false
     /// The sheet of what still needs filming is open (issue #705)
     @State private var showsGaps = false
+    /// The sheet of Stanley's best takes is open (issue #679)
+    @State private var showsTakes = false
 
     var body: some View {
         dropZone
@@ -55,6 +57,11 @@ struct FootageTab: View {
                                 onWrite: { model.writeStory(in: storyboard, placement: $0) },
                                 onClose: { showsStory = false })
                     .onAppear { model.loadStoryShapes() }
+            }
+            .sheet(isPresented: $showsTakes) {
+                BestTakesSheet(footage: footage,
+                               onAsk: { model.askBestTakes(in: storyboard) },
+                               onClose: { showsTakes = false })
             }
             .sheet(isPresented: $showsGaps) {
                 GapsSheet(footage: footage, outline: model.outline,
@@ -179,7 +186,7 @@ struct FootageTab: View {
                     Divider()
                 }
                 if takes.working == nil, sort.clipCount > 0 {
-                    StoryBar(onStory: { showsStory = true }, onGaps: { showsGaps = true })
+                    StoryBar(onStory: { showsStory = true }, onGaps: { showsGaps = true }, onTakes: { showsTakes = true })
                     Divider()
                 }
                 let beats = footage.beats
@@ -738,16 +745,20 @@ private struct StanleyBar: View {
 private struct StoryBar: View {
     let onStory: () -> Void
     let onGaps: () -> Void
+    let onTakes: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "text.book.closed")
                 .foregroundStyle(Color.accentColor)
                 .accessibilityHidden(true)
-            Text("Stanley can draft the story from these clips, or check them against the plan for anything still to film.")
+            Text("Stanley can draft the story from these clips, pick the best takes, or check the plan for anything still to film.")
                 .font(.caption)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
+            Button("Best takes…", action: onTakes)
+                .controlSize(.small)
+                .help("For lines you said more than once: which take sounds best, and why.")
             Button("Find what's missing…", action: onGaps)
                 .controlSize(.small)
                 .help("Lists what the plan needs that no clip shows, and turns what you keep into pickup shots.")

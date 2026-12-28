@@ -300,10 +300,10 @@ See the open epics on the [project board](https://github.com/users/kevinmcaleer/
 - [ ] #676 Match clips to scenes by what they're about, with your own AI (written; needs a live try with a key)
 - [ ] #677 One-line clip summary, sent to Final Cut as a note (written; check the note arrives in Final Cut)
 - [ ] #678 Describe silent B-roll from a few frames (written; try in Final Cut with a key, and without one)
-- [ ] #679 Pick the best take by delivery
+- [ ] #679 Pick the best take by delivery (written; try in Final Cut with a key)
 - [ ] #680 Draft a story outline and a rough cut from unscripted footage (written; try on Open Duck Episode 5 in Final Cut)
 - [ ] #705 Find gaps in the footage and turn them into pickup shots (written; try in Final Cut with a key)
-- [ ] #706 Lay B-roll over the lines it illustrates in a story-order rough cut
+- [ ] #706 Lay B-roll over the lines it illustrates in a story-order rough cut (written; check the drag in Final Cut)
 - [ ] #707 Refine a rough cut: tighten, fit the target length, add chapters
 
 ## AI coach (epic #636)

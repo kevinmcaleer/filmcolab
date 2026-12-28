@@ -255,6 +255,13 @@ public struct FilmColabClient: Sendable {
                             timeout: 60, saying: [400, 403])
     }
 
+    /// The best take of each line by delivery (issue #679), on the person's own key.
+    public func bestTakes(storyboardID: Int, lines: [LineTakes]) async throws -> TakePicks {
+        let body = try JSONEncoder().encode(["lines": lines])
+        return try decoded(try await fetch("api/storyboards/\(storyboardID)/footage/best-takes", method: "POST",
+                                           body: body, timeout: 120, saying: [400, 402, 409, 429, 502]))
+    }
+
     /// A fresh phone pairing code for the project's teleprompter.
     public func pairing(for storyboardID: Int) async throws -> Pairing {
         try await get("api/storyboards/\(storyboardID)/teleprompter/pairing", method: "POST")

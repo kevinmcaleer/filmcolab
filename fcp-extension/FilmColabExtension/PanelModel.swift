@@ -301,6 +301,11 @@ final class PanelModel: ObservableObject {
         }
     }
 
+    func askBestTakes(in storyboard: StoryboardSummary) {
+        guard let client else { return }
+        footage.askBestTakes(client: client, storyboardID: storyboard.id)
+    }
+
     /// Sends the clips and pictures whose cost the person has just seen (issue #678).
     func sendPendingStanleyAsk() {
         guard let client else { return }

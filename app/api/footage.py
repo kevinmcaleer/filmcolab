@@ -15,7 +15,7 @@ from app.api.coach import ai_http_error
 from app.api.dependencies import get_current_user
 from app.api.storyboards import get_user_storyboard
 from app.models import User, get_db
-from app.services import ai_gateway, ai_keys, footage_brief, footage_gaps, footage_story, footage_summary
+from app.services import ai_gateway, ai_keys, footage_brief, footage_gaps, footage_story, footage_summary, footage_takes
 
 router = APIRouter(tags=["footage"])
 
@@ -326,4 +326,38 @@ async def gaps_pickups(storyboard_id: int, body: KeptGaps, current_user: User = 
     except ValueError as error:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
     return {"added": [{"id": card.id, "title": card.title, "scene_id": card.parent_card_id} for card in added]}
+
+
+# --- The best take by delivery (issue #679) ----------------------------------
+
+class TakeHeard(BaseModel):
+    """One take of a line as the Mac heard it."""
+    clip: str = Field("", max_length=1000)
+    seconds: float = Field(0, ge=0, le=86400)
+    rate: float = Field(0, ge=0, le=100)
+    words: str = Field("", max_length=footage_takes.MAX_WORDS + 200)
+
+
+class LineTakes(BaseModel):
+    line: str = Field("", max_length=footage_takes.MAX_LINE + 200)
+    takes: List[TakeHeard] = Field(min_length=2, max_length=footage_takes.MAX_TAKES)
+
+
+class TakesRequest(BaseModel):
+    lines: List[LineTakes] = Field(min_length=1, max_length=footage_takes.MAX_LINES)
+
+
+@router.post("/storyboards/{storyboard_id}/footage/best-takes")
+async def best_takes(storyboard_id: int, body: TakesRequest, current_user: User = Depends(get_current_user),
+                     db: Session = Depends(get_db)):
+    """The best take of each line by delivery, on the caller's key. Numbers are 0-based, as sent."""
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    try:
+        found = await footage_takes.best_takes(db, storyboard, current_user, [line.model_dump() for line in body.lines])
+    except ValueError as error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
+    except AI_ERRORS as error:
+        raise ai_http_error(error) from error
+    return {"picks": [pick.as_dict() for pick in found.picks], "model_label": found.model_label,
+            "cost_microdollars": found.cost_microdollars}
 

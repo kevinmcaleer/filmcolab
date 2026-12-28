@@ -91,6 +91,20 @@ final class FootageModel: ObservableObject {
         case failed(String)
     }
 
+    /// Stanley's picks of the best take of lines said more than once (issue #679)
+    @Published private(set) var takeStep: TakeStep = .idle
+    @Published private(set) var takeSuggestions: [BestTakeSuggestion] = []
+    /// The picks ticked to use, by line key
+    @Published var usePicks: Set<String> = []
+
+    enum TakeStep {
+        case idle
+        case asking
+        case review
+        case done(String)
+        case failed(String)
+    }
+
     /// What each camera's angle is called in Final Cut (issue #612), for every project
     @Published private(set) var angleNames = FootageModel.savedAngleNames()
 
@@ -152,6 +166,9 @@ final class FootageModel: ObservableObject {
         gapStep = .idle
         gaps = []
         keptGaps = []
+        takeStep = .idle
+        takeSuggestions = []
+        usePicks = []
         advice = .none
         sort = nil
         plan = nil
@@ -741,6 +758,51 @@ final class FootageModel: ObservableObject {
         gapStep = .idle
         gaps = []
         keptGaps = []
+    }
+
+    // MARK: The best take by delivery (issue #679)
+
+    /// Whether a line's keeper was chosen by hand.
+    func isChosenByHand(_ key: String) -> Bool {
+        library.keepers?[key] != nil
+    }
+
+    /// Asks Stanley which take of each line said more than once sounds best.
+    func askBestTakes(client: FilmColabClient, storyboardID: Int) {
+        guard self.storyboardID == storyboardID, let plan else { return }
+        let lines = linesToCompare(plan: plan, records: transcripts)
+        guard !lines.isEmpty else {
+            takeStep = .failed("No line has been said in full more than once, so there is nothing to compare.")
+            return
+        }
+        takeStep = .asking
+        Task {
+            do {
+                let reply = try await client.bestTakes(storyboardID: storyboardID, lines: lines)
+                guard self.storyboardID == storyboardID else { return }
+                takeSuggestions = suggestions(from: reply.picks, lines: lines)
+                usePicks = Set(takeSuggestions.filter { !$0.agrees && !isChosenByHand($0.key) }.map(\.id))
+                takeStep = .review
+            } catch {
+                takeStep = .failed((error as? LocalizedError)?.errorDescription ?? "Stanley couldn't compare the takes. Try again.")
+            }
+        }
+    }
+
+    /// Keeps each ticked pick, as if it had been chosen by hand.
+    func usePickedTakes() {
+        let chosen = takeSuggestions.filter { usePicks.contains($0.id) }
+        for suggestion in chosen { keep(suggestion.mark, in: suggestion.path) }
+        takeStep = .done(chosen.isEmpty ? "Nothing changed: the keepers stay as they were."
+            : "\(chosen.count == 1 ? "1 line now keeps" : "\(chosen.count) lines now keep") Stanley's pick. Change any of them by hand in the Takes tab.")
+        takeSuggestions = []
+        usePicks = []
+    }
+
+    func resetBestTakes() {
+        takeStep = .idle
+        takeSuggestions = []
+        usePicks = []
     }
 
     /// Back to the start: the draft is dropped.

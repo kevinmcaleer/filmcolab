@@ -4199,3 +4199,9 @@ None of the editing tools we looked at can say what footage is missing, because 
 - **Pickups are ordinary shots.** A kept gap becomes a shot card after the shot it names (or first in its scene), with `shot_status` `pickup` and the reason as `shoot_note`, so the Shoot page shows it with no new screen. Its text is a `// Pickup:` note, so it takes no time in the script. Cards are added directly and merged into the script once (`merge_card_changes`), as a card added on the storyboard would be. Gaps after the same shot keep their order. The project's card limit applies.
 - **Nothing written before the editor chooses.** The list comes back to the panel with every gap ticked; only the ticked ones are sent.
 
+## Best takes, and B-roll over the line (issues #679 and #706, epic #674)
+
+- **Best takes are a suggestion.** Only lines with a keeper and at least one complete repeat are sent; false starts are already out. The model sees words with pauses written in and a pace, because stumbles and dead air are what make a take worse and a transcript alone hides pauses. Quick tier: it is many short comparisons. Using a pick goes through the same `keep(_:in:)` as a click in the Takes tab, so a pick is a hand choice from then on, and a line already chosen by hand is not ticked.
+- **No cost step for best takes.** Like Ask Stanley's words-only brief, it is cheap words only; the cost is said afterwards.
+- **B-roll over the line.** A story draft puts B-roll as its own shot after the talking it shows. Cutting to it would drop the voice, so the rough cut lays a filed clip from a `B-ROLL` shot over the spoken piece just before it, ending with that piece (`RoughCutOverlay.at`), from the part named on its `// Clip:` line (`RoughCutOverlay.start`). Only B-roll shots, only straight after a spoken piece in the same scene, one per piece; anything else stays in the cut. `roughCut(bRollOver:)` can turn it off.
+

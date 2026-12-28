@@ -4,14 +4,21 @@ import Foundation
 // keeper of every line in script order, a gap where a shot has no footage,
 // a chapter marker per scene and a to-do marker on anything to check.
 
-/// B-roll filed under a shot that has its own spoken takes: it rides above them.
+/// B-roll that rides above a spoken piece: filed under a shot that has its
+/// own spoken takes, or a B-roll shot just after the line it shows (issue #706).
 public struct RoughCutOverlay: Equatable, Sendable {
     public let path: String
     public let seconds: Double
+    /// Where in the B-roll clip it starts
+    public let start: Double
+    /// How far into the spoken piece it comes in
+    public let at: Double
 
-    public init(path: String, seconds: Double) {
+    public init(path: String, seconds: Double, start: Double = 0, at: Double = 0) {
         self.path = path
         self.seconds = seconds
+        self.start = start
+        self.at = at
     }
 }
 
@@ -102,10 +109,12 @@ public struct RoughCut: Equatable, Sendable {
 ///   to the part its `// Clip:` line names, else to the shot's planned
 ///   length, or a gap of that length when there are none;
 /// - a clip filed under a shot that has keepers is B-roll: it rides over them;
-/// - a keeper that says less than `complete` of its line is flagged to check.
+/// - a keeper that says less than `complete` of its line is flagged to check;
+/// - a B-roll shot just after a spoken piece in its scene rides above that
+///   piece instead of cutting away from it, ending with it (issue #706).
 public func roughCut(outline: StoryboardOutline, plan: TrimPlan, records: [Transcript],
                      assignments: [String: ClipAssignment] = [:], complete: Double = 0.85,
-                     joinWithin: Double = 0.5) -> RoughCut {
+                     joinWithin: Double = 0.5, bRollOver: Bool = true) -> RoughCut {
     var byPath: [String: Transcript] = [:]
     for record in records { byPath[record.path] = record }
 
@@ -198,7 +207,39 @@ public func roughCut(outline: StoryboardOutline, plan: TrimPlan, records: [Trans
             }
         }
     }
-    return RoughCut(pieces: pieces)
+    return RoughCut(pieces: bRollOver ? layBRollOver(pieces, outline: outline) : pieces)
+}
+
+/// Whether a shot is B-roll by its camera direction: "B-ROLL", "B ROLL" or "BROLL".
+func isBRollShot(_ shot: Shot) -> Bool {
+    let direction = (shot.cameraDirection ?? "").uppercased().replacingOccurrences(of: "-", with: "")
+        .replacingOccurrences(of: " ", with: "")
+    return direction.contains("BROLL")
+}
+
+/// A clip filed under a B-roll shot that comes straight after a spoken piece
+/// in the same scene goes above that piece (issue #706): the line plays on
+/// and the B-roll shows what it talks about, ending with it. A spoken piece
+/// carries one B-roll; any more stay in the cut as their own pieces.
+func layBRollOver(_ pieces: [RoughCutPiece], outline: StoryboardOutline) -> [RoughCutPiece] {
+    var shots: [Int: Shot] = [:]
+    for scene in outline.scenes { for shot in scene.shots { shots[shot.id] = shot } }
+    var laid: [RoughCutPiece] = []
+    for piece in pieces {
+        if piece.kind == .filed, let path = piece.path, let shot = shots[piece.shotID], isBRollShot(shot),
+           let last = laid.last, last.kind == .take, last.sceneID == piece.sceneID, last.overlay == nil,
+           piece.chapter == nil {
+            let seconds = min(piece.span.length, last.span.length)
+            if seconds > 0 {
+                laid[laid.count - 1] = last.with(overlay: RoughCutOverlay(path: path, seconds: seconds,
+                                                                          start: piece.span.start,
+                                                                          at: last.span.length - seconds))
+                continue
+            }
+        }
+        laid.append(piece)
+    }
+    return laid
 }
 
 /// The rough cut as an FCPXML project. The timeline takes its size and
@@ -272,7 +313,8 @@ public func roughCutFCPXML(name: String, eventName: String, cut: RoughCut, recor
             spine.append(note)
             spine += multi.sourceLines(video: video, audio: audio, pad: pad + "    ")
             if let overlay = piece.overlay, let above = resources.source(overlay.path) {
-                spine.append("\(pad)    <asset-clip ref=\"\(above.id)\" lane=\"1\" name=\"\(above.name)\" offset=\"\(start)\" start=\"\(above.time(above.origin))\" duration=\"\(timelineTime(timelineFrames(overlay.seconds)))\"\(above.formatAttribute) tcFormat=\"NDF\"/>")
+                let over = multi.time(began + piece.span.start + overlay.at)
+                spine.append("\(pad)    <asset-clip ref=\"\(above.id)\" lane=\"1\" name=\"\(above.name)\" offset=\"\(over)\" start=\"\(above.time(above.origin + overlay.start))\" duration=\"\(timelineTime(timelineFrames(overlay.seconds)))\"\(above.formatAttribute) tcFormat=\"NDF\"/>")
             }
             mark(at: start)
             spine += markers
@@ -282,7 +324,8 @@ public func roughCutFCPXML(name: String, eventName: String, cut: RoughCut, recor
             spine.append("\(pad)<asset-clip ref=\"\(clip.id)\" name=\"\(xmlEscape(piece.label))\" offset=\"\(timelineTime(offset))\" start=\"\(start)\" duration=\"\(timelineTime(frames))\"\(clip.formatAttribute) tcFormat=\"NDF\">")
             spine.append(note)
             if let overlay = piece.overlay, let above = resources.source(overlay.path) {
-                spine.append("\(pad)    <asset-clip ref=\"\(above.id)\" lane=\"1\" name=\"\(above.name)\" offset=\"\(start)\" start=\"\(above.time(above.origin))\" duration=\"\(timelineTime(timelineFrames(overlay.seconds)))\"\(above.formatAttribute) tcFormat=\"NDF\"/>")
+                let over = clip.time(clip.origin + piece.span.start + overlay.at)
+                spine.append("\(pad)    <asset-clip ref=\"\(above.id)\" lane=\"1\" name=\"\(above.name)\" offset=\"\(over)\" start=\"\(above.time(above.origin + overlay.start))\" duration=\"\(timelineTime(timelineFrames(overlay.seconds)))\"\(above.formatAttribute) tcFormat=\"NDF\"/>")
             }
             mark(at: start)
             spine += markers
