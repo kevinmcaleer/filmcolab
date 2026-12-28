@@ -343,6 +343,15 @@ final class PanelModel: ObservableObject {
         }
     }
 
+    /// The dropped project, tightened, as a new project (issue #707).
+    func dragProvider(forRefinedCutOf storyboard: StoryboardSummary) -> NSItemProvider {
+        let data = footage.refinedCutFCPXML(named: storyboard.title).map { Data($0.utf8) }
+        return fcpxmlItemProvider(named: "\(storyboard.title) refined cut") {
+            guard let data else { throw FilmColabError.empty }
+            return data
+        }
+    }
+
     /// A multicam clip for each group of angles (issue #612).
     func dragProvider(forMulticamOf storyboard: StoryboardSummary) -> NSItemProvider {
         let data = footage.multicamFCPXML(named: storyboard.title).map { Data($0.utf8) }

@@ -188,6 +188,25 @@ Sorting footage (epic #618):
   straight after a spoken piece in the same scene rides above that piece on
   a connected storyline, ending with it, from the part its ``// Clip:`` line
   names (``layBRollOver``). One B-roll a spoken piece; more stay in the cut.
+- **Refined cut** (#707). After a project is dropped on the Footage tab
+  for the timeline check, ``refineChanges`` lists what could come out of
+  each clip on its main storyline, from the words heard in it: dead air
+  before the first word and after the last (a quarter second left), pauses
+  over 0.7 s between words (a fifth of a second of breath left each side),
+  filler words (um, uh, er, erm, ah, hmm), and false starts and spoken
+  slates the Footage tab marked that are still in. Clips with fewer than
+  three words (B-roll on the storyline) are left alone. Each change has a
+  reason and a tick box, by kind or one by one. ``refinedCut`` takes the
+  ticked ones out; media clips connected above or below the storyline
+  (now read into ``DroppedTimeline.connected``) move with the time they sat
+  over and lose any part over a cut. A chapter marker, with the scene's
+  beats, starts each scene. The **Refined cut** badge drags it into Final
+  Cut as a new project named after the dropped one plus "refined"; the
+  dropped project is not changed. The panel shows how much came out against
+  the project's target length and which scenes still run well over plan.
+  It does not cut lines to reach a target: that stays the editor's choice.
+  Multicam clips come back as plain clips of the angle that was seen, and
+  titles and effects are not carried.
 - ``Trimmer`` marks each clip up from its words and silences (#609). The
   keeper of a line is its last complete take (85% of the line's words) in the
   whole event, clips taken in the order filmed; earlier complete takes are

@@ -4205,3 +4205,12 @@ None of the editing tools we looked at can say what footage is missing, because 
 - **No cost step for best takes.** Like Ask Stanley's words-only brief, it is cheap words only; the cost is said afterwards.
 - **B-roll over the line.** A story draft puts B-roll as its own shot after the talking it shows. Cutting to it would drop the voice, so the rough cut lays a filed clip from a `B-ROLL` shot over the spoken piece just before it, ending with that piece (`RoughCutOverlay.at`), from the part named on its `// Clip:` line (`RoughCutOverlay.start`). Only B-roll shots, only straight after a spoken piece in the same scene, one per piece; anything else stays in the cut. `roughCut(bRollOver:)` can turn it off.
 
+## Refined cut (issue #707, epic #674)
+
+- **Tightening from words, on the Mac.** Everything a refined cut takes out is found from the transcript the Footage tab already has: no AI call and no cost. Dead air, long pauses and fillers are the bulk of what a first tightening pass removes, and they can be found exactly.
+- **Every change can be turned off,** by kind or one at a time, with its reason. A new drop turns all changes on; changes found as more clips are read start on, and ones turned off stay off.
+- **A new project, never an edit of theirs.** The refined cut is dragged in beside the dropped project, so the two can be compared.
+- **Connected clips follow their words.** B-roll and music connected to the storyline move with the time they sat over; parts over a cut go, so B-roll never covers the wrong line.
+- **Target length is reported, not forced.** The panel says how far over target the refined cut is and which scenes run well over plan (more than a quarter over, plus two seconds). Cutting lines changes what the video says, so it stays the editor's call.
+- **Limits.** Multicam clips come back as plain clips of the seen angle; titles and effects are not carried.
+

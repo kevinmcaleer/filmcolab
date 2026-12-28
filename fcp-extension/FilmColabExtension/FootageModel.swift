@@ -28,6 +28,10 @@ final class FootageModel: ObservableObject {
     @Published private(set) var slates: [String: SpokenSlate] = [:]
     /// The Final Cut project last dropped on the tab, checked against the story (issue #614)
     @Published private(set) var timelineCheck: TimelineCheck?
+    /// What a refined cut of that project would take out (issue #707)
+    @Published private(set) var refineChanges: [RefineChange] = []
+    /// The changes left on, by id; a new drop turns them all on
+    @Published var usingRefine: Set<String> = []
     /// What came of lining the Script tab up with that project
     @Published private(set) var followMessage: String?
     private var timeline: DroppedTimeline?
@@ -155,6 +159,8 @@ final class FootageModel: ObservableObject {
         sentSummary = nil
         timeline = nil
         timelineCheck = nil
+        refineChanges = []
+        usingRefine = []
         followMessage = nil
         briefing = nil
         briefMessage = nil
@@ -231,6 +237,8 @@ final class FootageModel: ObservableObject {
     func closeTimelineCheck() {
         timeline = nil
         timelineCheck = nil
+        refineChanges = []
+        usingRefine = []
         followMessage = nil
         followed = nil
     }
@@ -268,6 +276,11 @@ final class FootageModel: ObservableObject {
         }
         timelineCheck = checkTimeline(timeline, outline: outline, plan: plan, assignments: placements,
                                       targetSeconds: targetSeconds)
+        // Changes found as more clips are read start on; ones turned off stay off
+        let found = FilmColabKit.refineChanges(timeline, records: transcripts, plan: plan)
+        let before = Set(refineChanges.map(\.id))
+        usingRefine = usingRefine.intersection(found.map(\.id)).union(found.map(\.id).filter { !before.contains($0) })
+        refineChanges = found
         // More is found as the project's clips are read, so the starts are sent again when they change
         if timelineCheck?.shotStarts != followed { follow() }
     }
@@ -377,6 +390,30 @@ final class FootageModel: ObservableObject {
                                            records: transcripts.filter { wanted.contains($0.path) },
                                            beats: sceneBeats, groups: angles, groupScenes: groupScenes,
                                            names: angleNames)
+    }
+
+    /// The dropped project with the changes left on taken out (issue #707).
+    var refined: RefinedCut? {
+        guard let timeline, let outline, let plan else { return nil }
+        return refinedCut(timeline, changes: refineChanges, using: usingRefine, outline: outline, plan: plan,
+                          assignments: placements)
+    }
+
+    var refineTarget: Int? { targetSeconds }
+    var outlineForRefine: StoryboardOutline { outline ?? StoryboardOutline(scenes: []) }
+
+    /// Turns every change of one kind on or off.
+    func useRefine(_ kind: RefineKind, _ on: Bool) {
+        let ids = refineChanges.filter { $0.kind == kind }.map(\.id)
+        if on { usingRefine.formUnion(ids) } else { usingRefine.subtract(ids) }
+    }
+
+    func refinedCutFCPXML(named projectTitle: String) -> String? {
+        guard let refined, !refined.pieces.isEmpty else { return nil }
+        let wanted = Set(refined.pieces.map(\.path) + refined.connected.map(\.path))
+        return FilmColabKit.refinedCutFCPXML(refined, name: "\(refined.name) refined",
+                                             eventName: library.eventName ?? "\(projectTitle) footage",
+                                             records: transcripts.filter { wanted.contains($0.path) })
     }
 
     /// The clips read so far, or the script, changed.

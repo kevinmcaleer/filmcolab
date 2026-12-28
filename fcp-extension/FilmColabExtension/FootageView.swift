@@ -172,6 +172,11 @@ struct FootageTab: View {
                                       isReading: takes.working != nil) {
                         footage.closeTimelineCheck()
                     }
+                    if !footage.refineChanges.isEmpty, let refined = footage.refined {
+                        RefineBox(footage: footage, refined: refined) {
+                            model.dragProvider(forRefinedCutOf: storyboard)
+                        }
+                    }
                     Divider()
                 }
                 if takes.working == nil, let text = adviceText(footage.advice) {
@@ -619,6 +624,79 @@ private struct DragBadge: View {
         .help(explanation)
         .accessibilityLabel(label)
         .accessibilityHint(explanation)
+    }
+}
+
+/// A refined version of the dropped project (issue #707): what would come
+/// out, by kind, each with its reason, and a badge to drag the new project.
+private struct RefineBox: View {
+    @ObservedObject var footage: FootageModel
+    let refined: RefinedCut
+    let provider: () -> NSItemProvider
+    @State private var open: RefineKind?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Label("Refined cut", systemImage: "scissors")
+                    .font(.callout.weight(.semibold))
+                Spacer(minLength: 4)
+                DragBadge(title: "Refined cut", systemImage: "film.stack",
+                          explanation: "Drag this into your Final Cut library for a new project beside the one you dropped, with the changes left ticked taken out, connected clips moved with their words, and a chapter marker at each scene. Your own cut is not touched.",
+                          label: "Drag the refined cut into Final Cut", provider: provider)
+            }
+            Text(refinedSummary(refined, targetSeconds: footage.refineTarget))
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(kinds, id: \.self) { kind in
+                kindRow(kind)
+            }
+            let over = refinedSceneLengths(refined, outline: footage.outlineForRefine).filter {
+                $0.planned > 0 && $0.seconds > Double($0.planned) * 1.25 + 2
+            }
+            if !over.isEmpty {
+                Text("Still long against the plan: " + over.map {
+                    "\($0.title) \(formatPosition(Int($0.seconds.rounded()))) of \(formatPosition($0.planned))"
+                }.joined(separator: ", ") + ". Cutting what is said is yours to choose.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    private var kinds: [RefineKind] {
+        RefineKind.allCases.filter { kind in footage.refineChanges.contains { $0.kind == kind } }
+    }
+
+    private func kindRow(_ kind: RefineKind) -> some View {
+        let changes = footage.refineChanges.filter { $0.kind == kind }
+        let on = changes.filter { footage.usingRefine.contains($0.id) }
+        let seconds = on.reduce(0) { $0 + $1.seconds }
+        return DisclosureGroup(isExpanded: Binding(get: { open == kind }, set: { open = $0 ? kind : nil })) {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(changes) { change in
+                    Toggle(isOn: Binding(
+                        get: { footage.usingRefine.contains(change.id) },
+                        set: { if $0 { footage.usingRefine.insert(change.id) } else { footage.usingRefine.remove(change.id) } })) {
+                        Text("\(formatPosition(Int(change.at))) \(change.reason)")
+                            .font(.caption)
+                            .lineLimit(1)
+                    }
+                    .toggleStyle(.checkbox)
+                }
+            }
+            .padding(.leading, 4)
+        } label: {
+            Toggle(isOn: Binding(get: { on.count == changes.count },
+                                 set: { footage.useRefine(kind, $0) })) {
+                Text("\(kind.label): \(on.count) of \(changes.count), \(String(format: "%.1f", seconds)) s")
+                    .font(.caption)
+            }
+            .toggleStyle(.checkbox)
+        }
     }
 }
 
