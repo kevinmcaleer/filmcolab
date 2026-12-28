@@ -780,7 +780,7 @@ final class FootageModel: ObservableObject {
             do {
                 let reply = try await client.bestTakes(storyboardID: storyboardID, lines: lines)
                 guard self.storyboardID == storyboardID else { return }
-                takeSuggestions = suggestions(from: reply.picks, lines: lines)
+                takeSuggestions = FilmColabKit.suggestions(from: reply.picks, lines: lines)
                 usePicks = Set(takeSuggestions.filter { !$0.agrees && !isChosenByHand($0.key) }.map(\.id))
                 takeStep = .review
             } catch {
