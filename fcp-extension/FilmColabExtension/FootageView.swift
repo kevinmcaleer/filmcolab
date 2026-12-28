@@ -154,9 +154,9 @@ struct FootageTab: View {
                 }
                 if takes.working == nil, footage.briefing != nil || footage.briefMessage != nil
                     || footage.unbriefedCount > 0 || !sort.unsorted.isEmpty || stanleyGuessCount > 0 {
-                    StanleyBar(footage: footage, guessCount: stanleyGuessCount) {
-                        model.askStanleyAboutFootage(in: storyboard)
-                    }
+                    StanleyBar(footage: footage, guessCount: stanleyGuessCount,
+                               onAsk: { model.askStanleyAboutFootage(in: storyboard) },
+                               onSend: { model.sendPendingStanleyAsk() })
                     Divider()
                 }
                 let beats = footage.beats
@@ -342,7 +342,7 @@ struct FootageTab: View {
 
     /// Clips filed under a scene on Stanley's guess, waiting to be accepted.
     private var stanleyGuessCount: Int {
-        footage.guesses.values.filter { $0.source == .stanley }.count
+        footage.guesses.values.filter { $0.source == .stanley || $0.source == .pictures }.count
     }
 
     private func detail(of row: SceneClip, in outline: StoryboardOutline) -> String {
@@ -357,6 +357,7 @@ struct FootageTab: View {
         switch row.guessedBy {
         case .name: parts.append("filed by its name")
         case .stanley: parts.append("Stanley's guess")
+        case .pictures: parts.append("guessed from its pictures")
         case .slate: parts.append(footage.slates[row.clip.path].map { "slate: \($0.text.lowercased())" } ?? "filed by its slate")
         case nil: break
         }
@@ -651,6 +652,7 @@ private struct StanleyBar: View {
     @ObservedObject var footage: FootageModel
     let guessCount: Int
     let onAsk: () -> Void
+    let onSend: () -> Void
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
@@ -662,22 +664,38 @@ private struct StanleyBar: View {
                     .controlSize(.small)
                 Text("Stanley is reading your clips: \(progress.done) of \(progress.of)")
                     .font(.caption)
+            } else if let progress = footage.takingPictures {
+                ProgressView()
+                    .controlSize(.small)
+                Text("Taking a few pictures from silent clips on this Mac: \(progress.done) of \(progress.of)")
+                    .font(.caption)
+            } else if let ask = footage.pendingAsk {
+                Text(ask.line)
+                    .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(footage.briefMessage ?? explanation)
                     .font(.caption)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 4)
-            if footage.briefing == nil {
+            if footage.pendingAsk != nil {
+                Button("Cancel") { footage.cancelPendingAsk() }
+                    .controlSize(.small)
+                Button("Send", action: onSend)
+                    .controlSize(.small)
+                    .keyboardShortcut(.defaultAction)
+                    .help("Sends the clips' words and the small pictures from the silent ones to your own AI model.")
+            } else if footage.briefing == nil && footage.takingPictures == nil {
                 if guessCount > 0 {
-                    Button("Accept his guesses") { footage.acceptStanleysGuesses() }
+                    Button("Accept the guesses") { footage.acceptStanleysGuesses() }
                         .controlSize(.small)
-                        .help("Files the \(countOf(guessCount, "clip")) Stanley placed where he placed them, as if you had filed them by hand.")
+                        .help("Files the \(countOf(guessCount, "clip")) placed by Stanley or by their pictures where they were placed, as if you had filed them by hand.")
                 }
                 Button(footage.unbriefedCount > 0 ? "Ask Stanley" : "Ask again", action: onAsk)
                     .controlSize(.small)
-                    .help("Sends what is said in each clip, never the video, to your own AI model. Each clip gets a one-line summary and the scene it seems to be about.")
-                    .accessibilityHint("Sends the clips' words to your own AI model")
+                    .help("Sends what is said in each clip to your own AI model. Silent clips such as B-roll get a few small pictures taken on this Mac, and you see the cost before they are sent. Each clip gets a one-line summary and the scene it seems to be about.")
+                    .accessibilityHint("Sends the clips' words, and pictures of silent clips once you agree, to your own AI model")
             }
         }
         .padding(.horizontal, 12)
@@ -689,7 +707,7 @@ private struct StanleyBar: View {
         if count == 0 {
             return "Stanley has read every clip. Ask again after you change the script's scenes."
         }
-        return "Stanley can read what is said in \(countOf(count, "clip")), sum each one up and file it under the scene it's about. Only the words are sent, on your own AI key."
+        return "Stanley can sum up \(countOf(count, "clip")) and file each under the scene it's about. He reads the words, and looks at a few small pictures of silent clips once you've seen the cost. All on your own AI key."
     }
 }
 

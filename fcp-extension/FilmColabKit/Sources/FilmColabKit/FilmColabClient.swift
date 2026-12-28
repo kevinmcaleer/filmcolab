@@ -164,9 +164,22 @@ public struct FilmColabClient: Sendable {
     public func footageBrief(storyboardID: Int, clips: [ClipForBrief]) async throws -> BriefReply {
         let body = try JSONEncoder().encode(["clips": clips])
         let data = try await fetch("api/storyboards/\(storyboardID)/footage/brief", method: "POST", body: body,
-                                   timeout: 120, saying: [402, 409, 429, 502])
+                                   timeout: 120, saying: [400, 402, 409, 429, 502])
         do {
             return try JSONDecoder().decode(BriefReply.self, from: data)
+        } catch {
+            throw FilmColabError.unreadable
+        }
+    }
+
+    /// What a footage brief of these clips would cost on the person's own
+    /// model, before any pictures are sent (issue #678). Nothing is spent.
+    public func footageBriefEstimate(storyboardID: Int, clips: [ClipForBrief]) async throws -> BriefEstimate {
+        let body = try JSONEncoder().encode(["clips": clips])
+        let data = try await fetch("api/storyboards/\(storyboardID)/footage/brief/estimate", method: "POST", body: body,
+                                   timeout: 60, saying: [400])
+        do {
+            return try JSONDecoder().decode(BriefEstimate.self, from: data)
         } catch {
             throw FilmColabError.unreadable
         }

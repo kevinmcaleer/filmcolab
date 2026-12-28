@@ -140,6 +140,17 @@ Sorting footage (epic #618):
   if by hand. Unsure ones stay in Unsorted with a *File under* link. Summaries
   show under each clip's name, are kept in ``Footage/<id>.json`` and go to
   Final Cut as each clip's note with the Marks.
+- Silent clips (fewer than 15 words heard, such as B-roll) get four small
+  stills taken on the Mac when **Ask Stanley** is pressed (#678,
+  ``FrameGrabber``: JPEG, 512 pixels on the long side, spread through the
+  clip). Before they are sent, the panel asks
+  ``POST /api/storyboards/{id}/footage/brief/estimate`` (same body, nothing
+  spent) and shows what will go and what it will cost, with **Send** and
+  **Cancel**. Stills go with the brief, at most 4 a clip and 32 a call; the
+  model says what is seen and matches it to the shots' titles, directions
+  and notes. With no AI model connected, the estimate says so and the Mac's
+  own image labels (``VNClassifyImageRequest``) are matched to the shots
+  instead (``pictureLabelBrief``), marked *guessed from its pictures*.
 - ``Trimmer`` marks each clip up from its words and silences (#609). The
   keeper of a line is its last complete take (85% of the line's words) in the
   whole event, clips taken in the order filmed; earlier complete takes are

@@ -40,6 +40,18 @@ final class FootageModel: ObservableObject {
     @Published private(set) var briefing: (done: Int, of: Int)?
     /// What happened the last time Stanley read the clips
     @Published var briefMessage: String?
+    /// Stills are being taken from silent clips before Stanley is asked (issue #678)
+    @Published private(set) var takingPictures: (done: Int, of: Int)?
+    /// Clips with stills, waiting for the person to see the cost and send them
+    @Published private(set) var pendingAsk: PendingAsk?
+
+    /// A brief with pictures that has not been sent yet.
+    struct PendingAsk {
+        let storyboardID: Int
+        let clips: [ClipForBrief]
+        /// What will be sent and what it will cost, in words
+        let line: String
+    }
 
     /// What each camera's angle is called in Final Cut (issue #612), for every project
     @Published private(set) var angleNames = FootageModel.savedAngleNames()
@@ -94,6 +106,8 @@ final class FootageModel: ObservableObject {
         followMessage = nil
         briefing = nil
         briefMessage = nil
+        takingPictures = nil
+        pendingAsk = nil
         advice = .none
         sort = nil
         plan = nil
@@ -337,27 +351,128 @@ final class FootageModel: ObservableObject {
         return library.paths.filter { read.contains($0) && library.briefs?[$0] == nil }.count
     }
 
-    /// Files every clip Stanley placed where he placed it, as if by hand.
+    /// Files every clip Stanley or the pictures placed where they placed it, as if by hand.
     func acceptStanleysGuesses() {
-        for (path, guess) in guesses where guess.source == .stanley {
+        for (path, guess) in guesses where guess.source == .stanley || guess.source == .pictures {
             library.assign(path, to: guess.assignment)
         }
         save()
         resort()
     }
 
-    /// Sends the words of the clips Stanley has not read (or all of them, to
-    /// read them again) to the person's own AI model, a batch at a time, and
-    /// keeps each clip's summary and scene. Only words leave the Mac.
+    /// Asks Stanley about the clips he has not read (or all of them, to read
+    /// them again). Clips with hardly a word in them, such as B-roll, get a
+    /// few small stills taken on this Mac first (issue #678): then the cost
+    /// is shown and nothing is sent until the person agrees. With no AI model
+    /// connected, this Mac labels those stills itself instead.
     func askStanley(client: FilmColabClient, storyboardID: Int) {
-        guard briefing == nil, self.storyboardID == storyboardID else { return }
+        guard briefing == nil, takingPictures == nil, pendingAsk == nil, self.storyboardID == storyboardID else { return }
         let wanted = Set(library.paths)
         let mine = transcripts.filter { wanted.contains($0.path) }
         let fresh = mine.filter { library.briefs?[$0.path] == nil }
-        let clips = (fresh.isEmpty ? mine : fresh).map(ClipForBrief.from)
+        let chosen = fresh.isEmpty ? mine : fresh
+        let clips = chosen.map(ClipForBrief.from)
+        guard !clips.isEmpty else { return }
+        let silent = chosen.filter(wantsPictures)
+        briefMessage = nil
+        guard !silent.isEmpty else {
+            send(clips, client: client, storyboardID: storyboardID)
+            return
+        }
+        takingPictures = (0, silent.count)
+        Task {
+            var stills: [String: [Still]] = [:]
+            for (index, record) in silent.enumerated() {
+                let found = await FrameGrabber.stills(of: record.path, at: stillTimes(duration: record.duration))
+                guard self.storyboardID == storyboardID else { return }
+                if !found.isEmpty { stills[record.path] = found }
+                takingPictures = (index + 1, silent.count)
+            }
+            let framed = clips.map { $0.with(frames: (stills[$0.key] ?? []).map(\.frame)) }
+            var cost = 0
+            var model: String?
+            var connected = true
+            var failure: String?
+            for batch in briefBatches(framed) {
+                do {
+                    let estimate = try await client.footageBriefEstimate(storyboardID: storyboardID, clips: batch)
+                    guard estimate.connected else {
+                        connected = false
+                        break
+                    }
+                    cost += estimate.estimateMicrodollars ?? 0
+                    model = estimate.modelLabel ?? model
+                } catch {
+                    failure = (error as? LocalizedError)?.errorDescription ?? "Couldn't work out what this would cost. Try again."
+                    break
+                }
+            }
+            guard self.storyboardID == storyboardID else { return }
+            if !connected {
+                await labelOnThisMac(stills, storyboardID: storyboardID)
+                return
+            }
+            takingPictures = nil
+            if let failure {
+                briefMessage = failure
+            } else if stills.isEmpty {
+                // No picture could be taken: the words go as they always have
+                send(clips, client: client, storyboardID: storyboardID)
+            } else {
+                pendingAsk = PendingAsk(storyboardID: storyboardID, clips: framed,
+                                        line: askLine(clips: framed, microdollars: cost, modelLabel: model))
+            }
+        }
+    }
+
+    /// Sends the clips and stills the person has seen the cost of.
+    func sendPendingAsk(client: FilmColabClient) {
+        guard let ask = pendingAsk, ask.storyboardID == storyboardID else { return }
+        pendingAsk = nil
+        send(ask.clips, client: client, storyboardID: ask.storyboardID)
+    }
+
+    func cancelPendingAsk() {
+        pendingAsk = nil
+    }
+
+    /// With no AI model connected: what this Mac's own labels make of the
+    /// stills, kept as each silent clip's summary and guess.
+    private func labelOnThisMac(_ stills: [String: [Still]], storyboardID: Int) async {
+        guard let outline else {
+            takingPictures = nil
+            return
+        }
+        let images = stills.mapValues { $0.map(\.image) }
+        let labels = await Task.detached(priority: .userInitiated) {
+            images.mapValues { FrameGrabber.labels(of: $0) }
+        }.value
+        guard self.storyboardID == storyboardID else { return }
+        var found: [String: ClipBrief] = [:]
+        for (path, seen) in labels {
+            // A brief from Stanley says more than labels do: it is kept
+            if let kept = library.briefs?[path], kept.onDevice != true { continue }
+            if let brief = pictureLabelBrief(labels: seen, outline: outline) { found[path] = brief }
+        }
+        takingPictures = nil
+        if !found.isEmpty {
+            library.keep(briefs: found)
+            save()
+            resort()
+        }
+        let what = found.count == 1 ? "1 silent clip" : "\(found.count) silent clips"
+        briefMessage = "No AI model is connected, so this Mac looked at the pictures of \(what) itself. "
+            + "Connect one on the AI settings page for better summaries and guesses."
+    }
+
+    /// Sends the clips to the person's own AI model, a batch at a time, and
+    /// keeps each clip's summary and scene. Words leave the Mac, and stills
+    /// only when the person agreed to send them.
+    private func send(_ clips: [ClipForBrief], client: FilmColabClient, storyboardID: Int) {
         guard !clips.isEmpty else { return }
         briefing = (0, clips.count)
         briefMessage = nil
+        let pictures = clips.reduce(0) { $0 + $1.frames.count }
         Task {
             var cost = 0
             var model: String?
@@ -385,7 +500,8 @@ final class FootageModel: ObservableObject {
                 briefMessage = failure
             } else {
                 let spent = cost > 0 ? String(format: " for about $%.3f", Double(cost) / 1_000_000) : ""
-                briefMessage = "Stanley read \(clips.count == 1 ? "1 clip" : "\(clips.count) clips")"
+                let looked = pictures > 0 ? " and looked at \(pictures == 1 ? "1 picture" : "\(pictures) pictures")" : ""
+                briefMessage = "Stanley read \(clips.count == 1 ? "1 clip" : "\(clips.count) clips")" + looked
                     + (model.map { " with \($0)" } ?? "") + spent + "."
             }
         }

@@ -260,6 +260,12 @@ final class PanelModel: ObservableObject {
         footage.askStanley(client: client, storyboardID: storyboard.id)
     }
 
+    /// Sends the clips and pictures whose cost the person has just seen (issue #678).
+    func sendPendingStanleyAsk() {
+        guard let client else { return }
+        footage.sendPendingAsk(client: client)
+    }
+
     /// A take as a clip range, built here: the media is on this Mac.
     func dragProvider(forTake take: TakeMatch, in transcripts: [Transcript]) -> NSItemProvider {
         let transcript = transcripts.first { $0.path == take.path }

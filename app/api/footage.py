@@ -20,16 +20,44 @@ from app.services import ai_gateway, ai_keys, footage_brief, footage_summary
 router = APIRouter(tags=["footage"])
 
 
+class ClipFrame(BaseModel):
+    """A small still from a silent clip, taken on the Mac (issue #678)."""
+    seconds: float = Field(0, ge=0, le=86400)
+    jpeg: str = Field(min_length=1, max_length=footage_brief.MAX_FRAME_BASE64)
+
+
 class ClipWords(BaseModel):
-    """One clip as the panel read it on the Mac: never the video, only what is said in it."""
+    """One clip as the panel read it on the Mac: never the video, only what is said in it and a few stills."""
     key: str = Field(min_length=1, max_length=2000)
     name: str = Field("", max_length=1000)
     seconds: float = Field(0, ge=0, le=86400)
     transcript: str = Field("", max_length=footage_brief.MAX_TRANSCRIPT + 100)
+    frames: List[ClipFrame] = Field(default_factory=list, max_length=footage_brief.MAX_FRAMES_PER_CLIP)
 
 
 class BriefRequest(BaseModel):
     clips: List[ClipWords] = Field(min_length=1, max_length=footage_brief.MAX_CLIPS)
+
+
+def _clips_of(body: BriefRequest) -> List[dict]:
+    clips = [clip.model_dump() for clip in body.clips]
+    if len({clip["key"] for clip in clips}) != len(clips):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Each clip must be sent once.")
+    return clips
+
+
+@router.post("/storyboards/{storyboard_id}/footage/brief/estimate")
+async def brief_estimate(storyboard_id: int, body: BriefRequest, current_user: User = Depends(get_current_user),
+                         db: Session = Depends(get_db)):
+    """What a brief of these clips is likely to cost, shown before pictures are sent (issue #678)."""
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    clips = _clips_of(body)
+    try:
+        return {"connected": True, **footage_brief.estimate(db, storyboard, current_user, clips)}
+    except ai_gateway.AiNotConnected:
+        return {"connected": False}
+    except ValueError as error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
 
 
 @router.post("/storyboards/{storyboard_id}/footage/brief")
@@ -37,11 +65,11 @@ async def brief(storyboard_id: int, body: BriefRequest, current_user: User = Dep
                 db: Session = Depends(get_db)):
     """A one-line summary of each clip and the scene it seems to be about, on the caller's key."""
     storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
-    clips = [clip.model_dump() for clip in body.clips]
-    if len({clip["key"] for clip in clips}) != len(clips):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Each clip must be sent once.")
+    clips = _clips_of(body)
     try:
         done = await footage_brief.brief(db, storyboard, current_user, clips)
+    except ValueError as error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
     except (ai_gateway.AiNotConnected, ai_gateway.OverMonthlyLimit, ai_gateway.TooManyCalls,
             ai_gateway.ProviderError, ai_keys.KeyUnreadable) as error:
         raise ai_http_error(error) from error

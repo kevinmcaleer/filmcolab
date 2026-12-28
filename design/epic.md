@@ -4168,3 +4168,14 @@ Kev asked for the rest of the epic to be built, with tests (2026-12-20). One pul
 - **Timeline check (#614).** Read with `XMLParser`, primary storyline only. The check reuses the trim marks: whatever the Footage tab would have rejected and is in the cut is a leftover. Shot starts go to the existing `sequence-starts` endpoint; no schema change, the panel remembers which starts were its own.
 - **Coverage (#615).** One JSON row per project (`footage_summaries`), replaced on each send; numbers only. Shots not in the project are dropped on the way in. Coverage is read against the cards as they are now, so a deleted shot or one cut from the edit drops out without the panel sending again.
 - **Not done.** Whether Insta360 clips arrive reframed (#611) needs a real shoot. Looking at frames with an AI model stays with #174.
+
+## Pictures of silent clips for Stanley (issue #678, epic #674)
+
+Kev asked (2026-12-27) how AI could tell a story from his clips, spot gaps and cut, and chose to build #678, #680, #705, #679 with #706, then #707, in that order. B-roll has no words, so Stanley needs to see it.
+
+- **Stills, not video.** Four JPEGs a clip, 512 pixels on the long side, taken evenly through the clip with a second's tolerance (the nearest keyframe is far quicker to read). Only clips with fewer than 15 words heard get them; a talking clip is placed by its words already.
+- **Cost before sending.** Pictures cost tokens, so a brief with pictures always stops at a line saying what will go and what it will cost, from a new estimate endpoint that reuses the brief's validation and spends nothing. A brief with words only sends straight away, as before. The estimate counts 400 tokens a picture, which errs high for every provider.
+- **One gateway change.** `Picture` (media type, base64, caption) can go with any prompt; each adapter puts the caption as text just before its image (Anthropic image blocks, OpenAI/OpenRouter `image_url` data URLs at low detail, Gemini `inlineData`). Captions name the clip number and time, so the model can tell which pictures are whose.
+- **The server checks pictures.** Each must be base64 JPEG (starts FF D8 FF), at most 200 KB; at most 4 a clip and 32 a call. The panel batches by clips (20) and pictures (32).
+- **No key, still something.** The estimate answers `connected: false` instead of failing, and the Mac's own image labels are matched to shot titles, directions and text. A label match is a guess like Stanley's (`ClipGuessSource.pictures`, `ClipBrief.onDevice`), and a brief from Stanley is never replaced by labels.
+

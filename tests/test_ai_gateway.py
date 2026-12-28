@@ -262,7 +262,7 @@ def answers(monkeypatch):
     """Replace the provider call: records each call and answers with JSON text."""
     box = SimpleNamespace(calls=[], text='{"answer": "yes"}', error=None, tokens=(1000, 200))
 
-    async def call(provider, key, model, system, prompt, schema):
+    async def call(provider, key, model, system, prompt, schema, pictures=()):
         box.calls.append(SimpleNamespace(provider=provider, key=key, model=model, system=system, prompt=prompt))
         if box.error:
             raise box.error
@@ -382,3 +382,52 @@ class TestComplete:
         ai_keys.store_key(db, test_user, "anthropic", SECRET)
         choice = ai_gateway.choice_for(db, test_user, "deep")
         assert ai_gateway.estimate_microdollars(choice, "s" * 2000, "p" * 2000, 3000) == 1000 * 2 + 3000 * 10
+
+
+class TestPictures:
+    """Stills sent with a prompt (issue #678), in each provider's own shape."""
+    PICTURES = [providers.Picture("image/jpeg", "AAAA", "Clip 1 at 0:04:"), providers.Picture("image/jpeg", "BBBB")]
+
+    def test_chat(self):
+        seen = []
+        run(providers.call_chat("openai", providers.OPENAI_URL, SECRET, "m", "s", "ask", SCHEMA,
+                                transport=transport(body=chat_answer(), seen=seen), pictures=self.PICTURES))
+        content = json.loads(seen[0].content)["messages"][1]["content"]
+        assert content[0] == {"type": "text", "text": "ask"}
+        assert content[1] == {"type": "text", "text": "Clip 1 at 0:04:"}
+        assert content[2] == {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,AAAA", "detail": "low"}}
+        assert content[3]["image_url"]["url"].endswith("BBBB") and len(content) == 4
+
+    def test_gemini(self):
+        seen = []
+        answer = {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "{}"}]}}]}
+        run(providers.call_gemini(SECRET, "m", "s", "ask", SCHEMA, transport=transport(body=answer, seen=seen),
+                                  pictures=self.PICTURES))
+        parts = json.loads(seen[0].content)["contents"][0]["parts"]
+        assert parts == [{"text": "ask"}, {"text": "Clip 1 at 0:04:"},
+                         {"inlineData": {"mimeType": "image/jpeg", "data": "AAAA"}},
+                         {"inlineData": {"mimeType": "image/jpeg", "data": "BBBB"}}]
+
+    def test_anthropic(self):
+        fake = FakeAnthropic()
+        run(providers.call_anthropic(SECRET, "claude-haiku-5-5", "s", "ask", SCHEMA, client_for=fake.client_for,
+                                     pictures=self.PICTURES))
+        content = fake.calls[0][1]["messages"][0]["content"]
+        assert content[0] == {"type": "text", "text": "ask"} and content[1]["text"] == "Clip 1 at 0:04:"
+        assert content[2] == {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "AAAA"}}
+        assert content[3]["source"]["data"] == "BBBB"
+
+    def test_the_gateway_passes_them_on_and_estimates_them(self, db, test_user, ai_master_key, monkeypatch):
+        ai_keys.store_key(db, test_user, "anthropic", SECRET)
+        seen = []
+
+        async def call(provider, key, model, system, prompt, schema, pictures=()):
+            seen.append(list(pictures))
+            return Reply('{"answer": "yes"}', 10, 10, model)
+
+        monkeypatch.setattr(providers, "call", call)
+        run(ai_gateway.complete(db, test_user, "footage_brief", "s", "p", SCHEMA, pictures=self.PICTURES))
+        assert seen == [self.PICTURES]
+        choice = ai_gateway.choice_for(db, test_user, "quick")
+        plain = ai_gateway.estimate_microdollars(choice, "s" * 400, "p" * 400, 100)
+        assert ai_gateway.estimate_microdollars(choice, "s" * 400, "p" * 400, 100, pictures=10) > plain

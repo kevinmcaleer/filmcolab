@@ -48,7 +48,7 @@ def model(monkeypatch):
     """Stands in for the provider: records what the coach sent and answers with ANSWER."""
     box = SimpleNamespace(calls=[], answer=ANSWER, error=None)
 
-    async def call(provider, key, model, system, prompt, schema):
+    async def call(provider, key, model, system, prompt, schema, pictures=()):
         box.calls.append(SimpleNamespace(provider=provider, key=key, model=model, system=system, prompt=prompt,
                                          schema=schema))
         if box.error:

@@ -1,5 +1,6 @@
 """Footage brief (epic #674, issues #676 and #677): clip summaries and scenes from the caller's own AI model."""
 import asyncio
+import base64
 import json
 from types import SimpleNamespace
 
@@ -60,8 +61,9 @@ ANSWER = {"clips": [
 def model(monkeypatch):
     box = SimpleNamespace(calls=[], answer=ANSWER, error=None)
 
-    async def call(provider, key, model, system, prompt, schema):
-        box.calls.append(SimpleNamespace(provider=provider, model=model, system=system, prompt=prompt, schema=schema))
+    async def call(provider, key, model, system, prompt, schema, pictures=()):
+        box.calls.append(SimpleNamespace(provider=provider, model=model, system=system, prompt=prompt, schema=schema,
+                                         pictures=list(pictures)))
         if box.error:
             raise box.error
         return Reply(json.dumps(box.answer), 1500, 300, model)
@@ -178,3 +180,74 @@ def test_the_service_checks_the_count(db, test_user, project):
         asyncio.run(footage_brief.brief(db, project.storyboard, test_user, []))
     with pytest.raises(ValueError):
         asyncio.run(footage_brief.brief(db, project.storyboard, test_user, CLIPS * 10))
+
+
+# --- Stills from silent clips (issue #678) ------------------------------------
+
+JPEG = base64.b64encode(b"\xff\xd8\xff\xe0" + b"\x00" * 60).decode()
+SILENT = {"key": "/clips/C0002.MP4", "name": "C0002", "seconds": 40, "transcript": "",
+          "frames": [{"seconds": 4, "jpeg": JPEG}, {"seconds": 36, "jpeg": JPEG}]}
+
+
+def estimate_url(project) -> str:
+    return f"/api/storyboards/{project.storyboard.id}/footage/brief/estimate"
+
+
+class TestPictures:
+    def test_stills_are_captioned_by_clip_and_time(self):
+        pictures = footage_brief.pictures_of([CLIPS[0], SILENT])
+        assert [picture.caption for picture in pictures] == ["Clip 2 at 0:04:", "Clip 2 at 0:36:"]
+        assert all(picture.media_type == "image/jpeg" and picture.data == JPEG for picture in pictures)
+        assert "2 still pictures from it follow" in footage_brief.clips_text([CLIPS[0], SILENT])
+        assert "follow" not in footage_brief.clips_text(CLIPS)
+
+    def test_only_small_jpegs(self):
+        png = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"\x00" * 20).decode()
+        huge = base64.b64encode(b"\xff\xd8\xff" + b"\x00" * footage_brief.MAX_FRAME_BYTES).decode()
+        for bad in ("", "not base64 at all!", png, huge):
+            assert not footage_brief.check_frame(bad)
+            with pytest.raises(ValueError):
+                footage_brief.pictures_of([{**SILENT, "frames": [{"seconds": 1, "jpeg": bad}]}])
+        assert footage_brief.check_frame(JPEG)
+
+    def test_how_many(self):
+        five = [{"seconds": n, "jpeg": JPEG} for n in range(5)]
+        with pytest.raises(ValueError):
+            footage_brief.pictures_of([{**SILENT, "frames": five}])
+        many = [{**SILENT, "key": f"/c/{n}", "frames": five[:4]} for n in range(9)]
+        with pytest.raises(ValueError):
+            footage_brief.pictures_of(many)
+
+    def test_the_pictures_go_to_the_model(self, client, auth_headers, project, connected, model):
+        answer = client.post(url(project), json={"clips": [CLIPS[0], SILENT]}, headers=auth_headers)
+        assert answer.status_code == 200
+        call = model.calls[0]
+        assert [picture.caption for picture in call.pictures] == ["Clip 2 at 0:04:", "Clip 2 at 0:36:"]
+        assert "camera directions" in call.system
+
+    def test_bad_pictures_are_turned_away(self, client, auth_headers, project, connected, model):
+        bad = {**SILENT, "frames": [{"seconds": 1, "jpeg": "aGVsbG8="}]}
+        assert client.post(url(project), json={"clips": [bad]}, headers=auth_headers).status_code == 400
+        five = {**SILENT, "frames": [{"seconds": n, "jpeg": JPEG} for n in range(5)]}
+        assert client.post(url(project), json={"clips": [five]}, headers=auth_headers).status_code == 422
+        assert model.calls == []
+
+
+class TestEstimate:
+    def test_before_a_key(self, client, auth_headers, project, ai_master_key, model):
+        answer = client.post(estimate_url(project), json={"clips": [SILENT]}, headers=auth_headers)
+        assert answer.status_code == 200 and answer.json() == {"connected": False}
+
+    def test_pictures_cost_more_and_nothing_is_spent(self, client, db, auth_headers, project, connected, model):
+        words = client.post(estimate_url(project), json={"clips": [CLIPS[1]]}, headers=auth_headers).json()
+        seen = client.post(estimate_url(project), json={"clips": [SILENT]}, headers=auth_headers).json()
+        assert words["connected"] and words["pictures"] == 0 and seen["pictures"] == 2
+        assert seen["model_label"] == "Claude Haiku 5.5"
+        assert seen["estimate_microdollars"] > words["estimate_microdollars"]
+        assert model.calls == [] and db.query(AiUsage).count() == 0
+
+    def test_bad_requests(self, client, auth_headers, project, connected, model):
+        bad = {**SILENT, "frames": [{"seconds": 1, "jpeg": "aGVsbG8="}]}
+        assert client.post(estimate_url(project), json={"clips": [bad]}, headers=auth_headers).status_code == 400
+        twice = client.post(estimate_url(project), json={"clips": [SILENT, SILENT]}, headers=auth_headers)
+        assert twice.status_code == 400

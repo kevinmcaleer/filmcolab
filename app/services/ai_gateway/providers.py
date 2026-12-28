@@ -1,12 +1,12 @@
 """
 One call to one provider with one key (issue #159). Every adapter takes a
-system prompt, a user prompt and a JSON schema, and returns the model's JSON
-text with the tokens it used. Errors are mapped to a `ProviderError` whose
+system prompt, a user prompt, a JSON schema and, for footage (issue #678), a
+few small pictures, and returns the model's JSON text with the tokens it used. Errors are mapped to a `ProviderError` whose
 message is safe to show: it never carries the key or the provider's raw reply.
 """
 import logging
 from dataclasses import dataclass
-from typing import Callable, Optional
+from typing import Callable, Optional, Sequence
 
 import anthropic
 import httpx
@@ -43,6 +43,14 @@ class ProviderError(Exception):
         super().__init__(MESSAGES[kind].format(name=NAMES[provider]))
 
 
+@dataclass(frozen=True)
+class Picture:
+    """A still sent with the prompt: base64 bytes, and a caption said just before it."""
+    media_type: str
+    data: str
+    caption: str = ""
+
+
 @dataclass
 class Reply:
     text: str
@@ -69,10 +77,22 @@ def _anthropic_client(key: str) -> anthropic.AsyncAnthropic:
     return anthropic.AsyncAnthropic(api_key=key, timeout=120.0)
 
 
-def _anthropic_request(model: str, system: str, prompt: str, schema: dict) -> dict:
+def _anthropic_content(prompt: str, pictures: Sequence[Picture]):
+    if not pictures:
+        return prompt
+    content = [{"type": "text", "text": prompt}]
+    for picture in pictures:
+        if picture.caption:
+            content.append({"type": "text", "text": picture.caption})
+        content.append({"type": "image",
+                        "source": {"type": "base64", "media_type": picture.media_type, "data": picture.data}})
+    return content
+
+
+def _anthropic_request(model: str, system: str, prompt: str, schema: dict, pictures: Sequence[Picture] = ()) -> dict:
     return {
         "model": model, "max_tokens": MAX_OUTPUT_TOKENS, "system": system,
-        "messages": [{"role": "user", "content": prompt}],
+        "messages": [{"role": "user", "content": _anthropic_content(prompt, pictures)}],
         "output_config": {"format": {"type": "json_schema", "schema": schema}},
     }
 
@@ -85,10 +105,10 @@ async def _anthropic_send(client, model: str, request: dict):
 
 
 async def call_anthropic(key: str, model: str, system: str, prompt: str, schema: dict,
-                         client_for: Callable = _anthropic_client) -> Reply:
+                         client_for: Callable = _anthropic_client, pictures: Sequence[Picture] = ()) -> Reply:
     client = client_for(key)
     try:
-        message = await _anthropic_send(client, model, _anthropic_request(model, system, prompt, schema))
+        message = await _anthropic_send(client, model, _anthropic_request(model, system, prompt, schema, pictures))
     except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as error:
         raise ProviderError("anthropic", "bad_key") from error
     except anthropic.RateLimitError as error:
@@ -134,10 +154,23 @@ async def _send(provider: str, method: str, url: str, headers: dict, body: Optio
         raise ProviderError(provider, "failed") from error
 
 
-def _chat_body(model: str, system: str, prompt: str, schema: dict) -> dict:
+def _chat_content(prompt: str, pictures: Sequence[Picture]):
+    if not pictures:
+        return prompt
+    content = [{"type": "text", "text": prompt}]
+    for picture in pictures:
+        if picture.caption:
+            content.append({"type": "text", "text": picture.caption})
+        content.append({"type": "image_url",
+                        "image_url": {"url": f"data:{picture.media_type};base64,{picture.data}", "detail": "low"}})
+    return content
+
+
+def _chat_body(model: str, system: str, prompt: str, schema: dict, pictures: Sequence[Picture] = ()) -> dict:
     return {
         "model": model,
-        "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+        "messages": [{"role": "system", "content": system},
+                     {"role": "user", "content": _chat_content(prompt, pictures)}],
         "response_format": {"type": "json_schema",
                             "json_schema": {"name": "answer", "strict": True, "schema": schema}},
     }
@@ -159,10 +192,10 @@ def _chat_reply(provider: str, data: dict, model: str) -> Reply:
 
 
 async def call_chat(provider: str, base_url: str, key: str, model: str, system: str, prompt: str, schema: dict,
-                    transport: Optional[httpx.AsyncBaseTransport] = None) -> Reply:
+                    transport: Optional[httpx.AsyncBaseTransport] = None, pictures: Sequence[Picture] = ()) -> Reply:
     """OpenAI's chat completions shape, which OpenRouter also speaks."""
     data = await _send(provider, "POST", f"{base_url}/chat/completions", {"Authorization": f"Bearer {key}"},
-                       _chat_body(model, system, prompt, schema), transport)
+                       _chat_body(model, system, prompt, schema, pictures), transport)
     return _chat_reply(provider, data, model)
 
 
@@ -196,11 +229,20 @@ def _gemini_reply(data: dict, model: str) -> Reply:
     return Reply(text, int(usage.get("promptTokenCount") or 0), output, model)
 
 
+def _gemini_parts(prompt: str, pictures: Sequence[Picture]) -> list:
+    parts = [{"text": prompt}]
+    for picture in pictures:
+        if picture.caption:
+            parts.append({"text": picture.caption})
+        parts.append({"inlineData": {"mimeType": picture.media_type, "data": picture.data}})
+    return parts
+
+
 async def call_gemini(key: str, model: str, system: str, prompt: str, schema: dict,
-                      transport: Optional[httpx.AsyncBaseTransport] = None) -> Reply:
+                      transport: Optional[httpx.AsyncBaseTransport] = None, pictures: Sequence[Picture] = ()) -> Reply:
     body = {
         "systemInstruction": {"parts": [{"text": system}]},
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "contents": [{"role": "user", "parts": _gemini_parts(prompt, pictures)}],
         "generationConfig": {"responseMimeType": "application/json", "responseSchema": _gemini_schema(schema)},
     }
     data = await _send("gemini", "POST", f"{GEMINI_URL}/models/{model}:generateContent",
@@ -214,13 +256,14 @@ async def check_gemini(key: str, transport: Optional[httpx.AsyncBaseTransport] =
 
 # ---- one door for the gateway ----
 
-async def call(provider: str, key: str, model: str, system: str, prompt: str, schema: dict) -> Reply:
+async def call(provider: str, key: str, model: str, system: str, prompt: str, schema: dict,
+               pictures: Sequence[Picture] = ()) -> Reply:
     if provider == "anthropic":
-        return await call_anthropic(key, model, system, prompt, schema)
+        return await call_anthropic(key, model, system, prompt, schema, pictures=pictures)
     if provider == "gemini":
-        return await call_gemini(key, model, system, prompt, schema)
+        return await call_gemini(key, model, system, prompt, schema, pictures=pictures)
     base_url = OPENROUTER_URL if provider == "openrouter" else OPENAI_URL
-    return await call_chat(provider, base_url, key, model, system, prompt, schema)
+    return await call_chat(provider, base_url, key, model, system, prompt, schema, pictures=pictures)
 
 
 async def check_key(provider: str, key: str) -> None:
