@@ -252,7 +252,7 @@ public func briefBatches(_ clips: [ClipForBrief], size: Int = 20,
     var batch: [ClipForBrief] = []
     var stills = 0
     for clip in clips {
-        if !batch.isEmpty && (batch.count >= size || stills + clip.frames.count > pictures) {
+        if !batch.isEmpty && (batch.count >= size || (!clip.frames.isEmpty && stills + clip.frames.count > pictures)) {
             batches.append(batch)
             batch = []
             stills = 0
