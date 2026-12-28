@@ -260,6 +260,58 @@ final class PanelModel: ObservableObject {
         footage.askStanley(client: client, storyboardID: storyboard.id)
     }
 
+    // MARK: A story from the footage (issue #680)
+
+    func loadStoryShapes() {
+        guard let client else { return }
+        footage.loadStoryShapes(client: client)
+    }
+
+    func costStory(in storyboard: StoryboardSummary) {
+        guard let client else { return }
+        footage.costStory(client: client, storyboardID: storyboard.id)
+    }
+
+    func draftStory(in storyboard: StoryboardSummary) {
+        guard let client else { return }
+        footage.draftStory(client: client, storyboardID: storyboard.id)
+    }
+
+    func writeStory(in storyboard: StoryboardSummary, placement: StoryPlacement) {
+        guard let client else { return }
+        footage.writeStory(client: client, storyboardID: storyboard.id, placement: placement) { [weak self] in
+            self?.refresh()
+        }
+    }
+
+    func costGaps(in storyboard: StoryboardSummary) {
+        guard let client else { return }
+        footage.costGaps(client: client, storyboardID: storyboard.id)
+    }
+
+    func findGaps(in storyboard: StoryboardSummary) {
+        guard let client else { return }
+        footage.findGaps(client: client, storyboardID: storyboard.id)
+    }
+
+    func addPickups(in storyboard: StoryboardSummary) {
+        guard let client else { return }
+        footage.addPickups(client: client, storyboardID: storyboard.id) { [weak self] in
+            self?.refresh()
+        }
+    }
+
+    func askBestTakes(in storyboard: StoryboardSummary) {
+        guard let client else { return }
+        footage.askBestTakes(client: client, storyboardID: storyboard.id)
+    }
+
+    /// Sends the clips and pictures whose cost the person has just seen (issue #678).
+    func sendPendingStanleyAsk() {
+        guard let client else { return }
+        footage.sendPendingAsk(client: client)
+    }
+
     /// A take as a clip range, built here: the media is on this Mac.
     func dragProvider(forTake take: TakeMatch, in transcripts: [Transcript]) -> NSItemProvider {
         let transcript = transcripts.first { $0.path == take.path }
@@ -286,6 +338,15 @@ final class PanelModel: ObservableObject {
     func dragProvider(forRoughCutOf storyboard: StoryboardSummary) -> NSItemProvider {
         let data = footage.roughCutFCPXML(named: storyboard.title).map { Data($0.utf8) }
         return fcpxmlItemProvider(named: "\(storyboard.title) rough cut") {
+            guard let data else { throw FilmColabError.empty }
+            return data
+        }
+    }
+
+    /// The dropped project, tightened, as a new project (issue #707).
+    func dragProvider(forRefinedCutOf storyboard: StoryboardSummary) -> NSItemProvider {
+        let data = footage.refinedCutFCPXML(named: storyboard.title).map { Data($0.utf8) }
+        return fcpxmlItemProvider(named: "\(storyboard.title) refined cut") {
             guard let data else { throw FilmColabError.empty }
             return data
         }

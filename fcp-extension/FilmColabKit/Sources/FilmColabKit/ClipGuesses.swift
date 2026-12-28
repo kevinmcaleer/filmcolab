@@ -97,6 +97,8 @@ public enum ClipGuessSource: String, Codable, Equatable, Sendable {
     case stanley
     /// The slate said at its start: "scene three, take two" (issue #617)
     case slate
+    /// What this Mac saw in its pictures, with no AI model connected (issue #678)
+    case pictures
 }
 
 /// A clip placed by something other than its words or a hand.
@@ -120,13 +122,18 @@ public struct ClipBrief: Codable, Equatable, Sendable {
     /// 0 to 1: how sure the model is of the scene
     public let confidence: Double
     public let reason: String
+    /// Made on this Mac from picture labels, not by the person's AI model
+    /// (issue #678). Nil in a brief kept before there were any.
+    public let onDevice: Bool?
 
-    public init(summary: String, sceneID: Int? = nil, shotID: Int? = nil, confidence: Double = 0, reason: String = "") {
+    public init(summary: String, sceneID: Int? = nil, shotID: Int? = nil, confidence: Double = 0, reason: String = "",
+                onDevice: Bool? = nil) {
         self.summary = summary
         self.sceneID = sceneID
         self.shotID = shotID
         self.confidence = confidence
         self.reason = reason
+        self.onDevice = onDevice
     }
 
     /// A scene the model is sure enough of to file the clip there as a guess.
@@ -136,6 +143,7 @@ public struct ClipBrief: Codable, Equatable, Sendable {
         case summary, reason, confidence
         case sceneID = "scene_id"
         case shotID = "shot_id"
+        case onDevice = "on_device"
     }
 }
 
@@ -156,7 +164,8 @@ public func clipGuesses(_ clips: [ClipMatch], outline: StoryboardOutline,
         } else if let brief = briefs[clip.path], let sceneID = brief.sceneID, sceneIDs.contains(sceneID),
                   brief.confidence >= ClipBrief.fileAbove {
             let shotID = brief.shotID.flatMap { shotScene[$0] == sceneID ? $0 : nil }
-            guesses[clip.path] = ClipGuess(assignment: ClipAssignment(sceneID: sceneID, shotID: shotID), source: .stanley)
+            guesses[clip.path] = ClipGuess(assignment: ClipAssignment(sceneID: sceneID, shotID: shotID),
+                                           source: brief.onDevice == true ? .pictures : .stanley)
         }
     }
     return guesses
@@ -165,18 +174,26 @@ public func clipGuesses(_ clips: [ClipMatch], outline: StoryboardOutline,
 // MARK: Asking the model (issue #676)
 
 /// One clip as the server's footage brief reads it: its name, length and
-/// what is said, never the video.
+/// what is said, never the video. A silent clip can also carry a few small
+/// stills from it (issue #678).
 public struct ClipForBrief: Encodable, Equatable, Sendable {
     public let key: String
     public let name: String
     public let seconds: Double
     public let transcript: String
+    public let frames: [BriefFrame]
 
-    public init(key: String, name: String, seconds: Double, transcript: String) {
+    public init(key: String, name: String, seconds: Double, transcript: String, frames: [BriefFrame] = []) {
         self.key = key
         self.name = name
         self.seconds = seconds
         self.transcript = transcript
+        self.frames = frames
+    }
+
+    /// The same clip with these stills.
+    public func with(frames: [BriefFrame]) -> ClipForBrief {
+        ClipForBrief(key: key, name: name, seconds: seconds, transcript: transcript, frames: frames)
     }
 
     /// The server reads at most this much of a clip's words.
@@ -227,7 +244,22 @@ public struct BriefReply: Decodable, Equatable, Sendable {
     }
 }
 
-/// The clips to send, in batches the server takes in one call.
-public func briefBatches(_ clips: [ClipForBrief], size: Int = 20) -> [[ClipForBrief]] {
-    stride(from: 0, to: clips.count, by: size).map { Array(clips[$0..<min($0 + size, clips.count)]) }
+/// The clips to send, in batches the server takes in one call: at most
+/// `size` clips and `pictures` stills in each.
+public func briefBatches(_ clips: [ClipForBrief], size: Int = 20,
+                         pictures: Int = StillsPlan.picturesPerCall) -> [[ClipForBrief]] {
+    var batches: [[ClipForBrief]] = []
+    var batch: [ClipForBrief] = []
+    var stills = 0
+    for clip in clips {
+        if !batch.isEmpty && (batch.count >= size || (!clip.frames.isEmpty && stills + clip.frames.count > pictures)) {
+            batches.append(batch)
+            batch = []
+            stills = 0
+        }
+        batch.append(clip)
+        stills += clip.frames.count
+    }
+    if !batch.isEmpty { batches.append(batch) }
+    return batches
 }

@@ -4168,3 +4168,49 @@ Kev asked for the rest of the epic to be built, with tests (2026-12-20). One pul
 - **Timeline check (#614).** Read with `XMLParser`, primary storyline only. The check reuses the trim marks: whatever the Footage tab would have rejected and is in the cut is a leftover. Shot starts go to the existing `sequence-starts` endpoint; no schema change, the panel remembers which starts were its own.
 - **Coverage (#615).** One JSON row per project (`footage_summaries`), replaced on each send; numbers only. Shots not in the project are dropped on the way in. Coverage is read against the cards as they are now, so a deleted shot or one cut from the edit drops out without the panel sending again.
 - **Not done.** Whether Insta360 clips arrive reframed (#611) needs a real shoot. Looking at frames with an AI model stays with #174.
+
+## Pictures of silent clips for Stanley (issue #678, epic #674)
+
+Kev asked (2026-12-27) how AI could tell a story from his clips, spot gaps and cut, and chose to build #678, #680, #705, #679 with #706, then #707, in that order. B-roll has no words, so Stanley needs to see it.
+
+- **Stills, not video.** Four JPEGs a clip, 512 pixels on the long side, taken evenly through the clip with a second's tolerance (the nearest keyframe is far quicker to read). Only clips with fewer than 15 words heard get them; a talking clip is placed by its words already.
+- **Cost before sending.** Pictures cost tokens, so a brief with pictures always stops at a line saying what will go and what it will cost, from a new estimate endpoint that reuses the brief's validation and spends nothing. A brief with words only sends straight away, as before. The estimate counts 400 tokens a picture, which errs high for every provider.
+- **One gateway change.** `Picture` (media type, base64, caption) can go with any prompt; each adapter puts the caption as text just before its image (Anthropic image blocks, OpenAI/OpenRouter `image_url` data URLs at low detail, Gemini `inlineData`). Captions name the clip number and time, so the model can tell which pictures are whose.
+- **The server checks pictures.** Each must be base64 JPEG (starts FF D8 FF), at most 200 KB; at most 4 a clip and 32 a call. The panel batches by clips (20) and pictures (32).
+- **No key, still something.** The estimate answers `connected: false` instead of failing, and the Mac's own image labels are matched to shot titles, directions and text. A label match is a guess like Stanley's (`ClipGuessSource.pictures`, `ClipBrief.onDevice`), and a brief from Stanley is never replaced by labels.
+
+## A story drafted from the footage (issue #680, epic #674)
+
+For a video filmed without a script, Stanley drafts the story from what the panel heard and saw: scenes, beats, and the parts of clips that tell them.
+
+- **The script is where the story lives.** A kept draft becomes ordinary script sections, not a new kind of record, so everything that reads the script (outline, beats strip, Shoot page, teleprompter, rough cut) follows it. A talking select's words are the shot's words: the Footage tab finds the take by its words like any scripted shot. A B-roll select is a `! B-ROLL` shot.
+- **`// Clip:` lines link a shot to its footage.** `// Clip: NAME m:ss(.s)-m:ss(.s)`, the name with spaces as underscores. It is a note, so it takes no time and the teleprompter skips it, and it survives editing in the web script. The panel files silent clips named there (only once, when the outline comes back after writing, and only clips not already filed) and the rough cut cuts a filed clip to the part named, instead of the shot's planned length.
+- **Look before writing.** The draft comes back to the panel and nothing is stored on the server; the editor renames scenes and takes out selects or scenes, then adds the story after the script or replaces it. Replacing keeps the old script as a version (a script never saved since #295 is saved first so there is a version to go back to). The script's `// Title:` line is kept.
+- **Deep tier, cost first.** A draft reads every clip at once (at most 60, 3,000 characters of timed words each), so it uses the deep model and always shows the estimate first. Silent clips with no summary are pointed out, since Stanley only knows what is in them from #678's pictures.
+- **Shapes in two places.** The 12 story shapes live in `story_beats.js` for the web; `footage_story.SHAPES` repeats them for the prompt, and a test reads the JS file so the two can't drift.
+- **Checked, not trusted.** Clip numbers out of range are dropped, times are kept inside the clip, selects under half a second and scenes left empty are dropped, and titles lose anything a script line would read as markup.
+
+## Gaps in the footage, as pickup shots (issue #705, epic #674)
+
+None of the editing tools we looked at can say what footage is missing, because none of them holds the plan. FilmColab does.
+
+- **What the model sees.** The plan with each scene's beats and, for every shot, the names of the clips the panel filed under it ("Footage: none" when there are none), then every clip's summary and timed words, as for the story draft. Shot numbers in the prompt; ids in the answer, anything out of range dropped.
+- **Four kinds of gap.** Said but not shown, a missing story piece (hook, establishing shot, ending, an empty beat), a jump cut that needs a cutaway, and a planned shot with nothing filmed. Kinds are fixed in the schema so the panel can label them.
+- **Pickups are ordinary shots.** A kept gap becomes a shot card after the shot it names (or first in its scene), with `shot_status` `pickup` and the reason as `shoot_note`, so the Shoot page shows it with no new screen. Its text is a `// Pickup:` note, so it takes no time in the script. Cards are added directly and merged into the script once (`merge_card_changes`), as a card added on the storyboard would be. Gaps after the same shot keep their order. The project's card limit applies.
+- **Nothing written before the editor chooses.** The list comes back to the panel with every gap ticked; only the ticked ones are sent.
+
+## Best takes, and B-roll over the line (issues #679 and #706, epic #674)
+
+- **Best takes are a suggestion.** Only lines with a keeper and at least one complete repeat are sent; false starts are already out. The model sees words with pauses written in and a pace, because stumbles and dead air are what make a take worse and a transcript alone hides pauses. Quick tier: it is many short comparisons. Using a pick goes through the same `keep(_:in:)` as a click in the Takes tab, so a pick is a hand choice from then on, and a line already chosen by hand is not ticked.
+- **No cost step for best takes.** Like Ask Stanley's words-only brief, it is cheap words only; the cost is said afterwards.
+- **B-roll over the line.** A story draft puts B-roll as its own shot after the talking it shows. Cutting to it would drop the voice, so the rough cut lays a filed clip from a `B-ROLL` shot over the spoken piece just before it, ending with that piece (`RoughCutOverlay.at`), from the part named on its `// Clip:` line (`RoughCutOverlay.start`). Only B-roll shots, only straight after a spoken piece in the same scene, one per piece; anything else stays in the cut. `roughCut(bRollOver:)` can turn it off.
+
+## Refined cut (issue #707, epic #674)
+
+- **Tightening from words, on the Mac.** Everything a refined cut takes out is found from the transcript the Footage tab already has: no AI call and no cost. Dead air, long pauses and fillers are the bulk of what a first tightening pass removes, and they can be found exactly.
+- **Every change can be turned off,** by kind or one at a time, with its reason. A new drop turns all changes on; changes found as more clips are read start on, and ones turned off stay off.
+- **A new project, never an edit of theirs.** The refined cut is dragged in beside the dropped project, so the two can be compared.
+- **Connected clips follow their words.** B-roll and music connected to the storyline move with the time they sat over; parts over a cut go, so B-roll never covers the wrong line.
+- **Target length is reported, not forced.** The panel says how far over target the refined cut is and which scenes run well over plan (more than a quarter over, plus two seconds). Cutting lines changes what the video says, so it stays the editor's call.
+- **Limits.** Multicam clips come back as plain clips of the seen angle; titles and effects are not carried.
+

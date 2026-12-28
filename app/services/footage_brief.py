@@ -6,9 +6,14 @@ for footage that says none of the script's lines word for word, such as an
 unscripted build log.
 
 Only the clips' words are sent, as the panel read them on the Mac, never the
-video. Nothing is stored here but the usage: the panel keeps the answers with
-the project's footage.
+video. A clip with nothing said in it, such as silent B-roll (issue #678), can
+also come with a few small stills taken from it on the Mac, so the model can
+say what is seen and match it to the shots' titles, directions and notes.
+Nothing is stored here but the usage: the panel keeps the answers with the
+project's footage.
 """
+import base64
+import binascii
 import logging
 from dataclasses import dataclass
 from typing import Dict, List, Optional
@@ -30,6 +35,12 @@ MAX_SHOT_TEXT = 300
 MAX_SUMMARY = 200
 MAX_REASON = 300
 EXPECTED_OUTPUT_TOKENS_PER_CLIP = 120
+# Stills from silent clips (issue #678): a few per clip, small JPEGs only
+MAX_FRAMES_PER_CLIP = 4
+MAX_PICTURES = 32
+MAX_FRAME_BYTES = 200_000
+MAX_FRAME_BASE64 = (MAX_FRAME_BYTES + 2) // 3 * 4
+JPEG_START = b"\xff\xd8\xff"
 
 SCHEMA = {
     "type": "object",
@@ -71,6 +82,11 @@ such as "Fits the left leg servo and tests its range". No "In this clip". If the
 - confidence: 0 to 100, how sure you are of the scene. Use 70 or more only when the clip's topic plainly \
 matches that scene's title, notes or shots. Use under 50 when it is a guess.
 - reason: one short line saying what in the clip points to that scene.
+
+Some clips, usually ones with no speech such as B-roll, come with a few still pictures taken from them, \
+each captioned with its clip number and the time it was taken. For those clips, say in the summary what is seen, \
+such as "Close-up of soldering the servo board", and match what is seen to the shots' titles, camera directions \
+and notes as well as to the scenes.
 
 Answer for every clip, using the clip numbers given. No exclamation marks and no emoji."""
 
@@ -134,9 +150,42 @@ def clips_text(clips: List[dict]) -> str:
     parts = []
     for number, clip in enumerate(clips, start=1):
         words = _short(clip.get("transcript"), MAX_TRANSCRIPT) or "(no words heard)"
+        frames = len(clip.get("frames") or [])
+        seen = f"\n{frames} still {'picture' if frames == 1 else 'pictures'} from it follow the clips." if frames else ""
         parts.append(f"Clip {number}: {_short(clip.get('name'), MAX_NAME)} ({_length(clip.get('seconds'))})\n"
-                     f"<words>\n{words}\n</words>")
+                     f"<words>\n{words}\n</words>{seen}")
     return "\n\n".join(parts)
+
+
+def check_frame(data: str) -> bool:
+    """Whether a still is what the panel sends: a small JPEG, in base64."""
+    if not data or len(data) > MAX_FRAME_BASE64:
+        return False
+    try:
+        raw = base64.b64decode(data, validate=True)
+    except (binascii.Error, ValueError):
+        return False
+    return raw.startswith(JPEG_START) and len(raw) <= MAX_FRAME_BYTES
+
+
+def pictures_of(clips: List[dict]) -> List[ai_gateway.Picture]:
+    """
+    The clips' stills, in clip order, each captioned with its clip and time.
+    Raises ValueError for too many, or for one that is not a small JPEG.
+    """
+    pictures = []
+    for number, clip in enumerate(clips, start=1):
+        frames = clip.get("frames") or []
+        if len(frames) > MAX_FRAMES_PER_CLIP:
+            raise ValueError(f"At most {MAX_FRAMES_PER_CLIP} pictures from a clip.")
+        for frame in frames:
+            if not check_frame(frame.get("jpeg") or ""):
+                raise ValueError("A picture is not a small JPEG.")
+            pictures.append(ai_gateway.Picture("image/jpeg", frame["jpeg"],
+                                               f"Clip {number} at {_length(frame.get('seconds'))}:"))
+    if len(pictures) > MAX_PICTURES:
+        raise ValueError(f"At most {MAX_PICTURES} pictures at a time.")
+    return pictures
 
 
 def brief_prompt(storyboard: Storyboard, scenes: List[dict], clips: List[dict]) -> str:
@@ -183,21 +232,43 @@ def answers_from(data: dict, scenes: List[dict], clips: List[dict]) -> List[Clip
     return [answers[number] for number in sorted(answers)]
 
 
-async def brief(db: Session, storyboard: Storyboard, user: User, clips: List[dict]) -> Brief:
-    """
-    Ask the calling person's model about these clips. Raises ValueError for
-    no clips or too many, and what the gateway raises.
-    """
+def _checked(clips: List[dict]) -> List[ai_gateway.Picture]:
     if not clips:
         raise ValueError("No clips to read.")
     if len(clips) > MAX_CLIPS:
         raise ValueError(f"At most {MAX_CLIPS} clips at a time.")
+    return pictures_of(clips)
+
+
+def estimate(db: Session, storyboard: Storyboard, user: User, clips: List[dict]) -> dict:
+    """
+    What reading these clips is likely to cost on the caller's quick model,
+    before anything is sent (issue #678). Raises ValueError as `brief` does,
+    and AiNotConnected.
+    """
+    pictures = _checked(clips)
+    choice = ai_gateway.choice_for(db, user, "quick")
+    prompt = brief_prompt(storyboard, plan_of(db, storyboard), clips)
+    cost = ai_gateway.estimate_microdollars(choice, SYSTEM, prompt, EXPECTED_OUTPUT_TOKENS_PER_CLIP * len(clips),
+                                            pictures=len(pictures))
+    return {"estimate_microdollars": cost, "pictures": len(pictures),
+            "model_label": ai_gateway.catalog.label_of(choice.provider, choice.model)}
+
+
+async def brief(db: Session, storyboard: Storyboard, user: User, clips: List[dict]) -> Brief:
+    """
+    Ask the calling person's model about these clips. Raises ValueError for
+    no clips or too many, or stills that are not small JPEGs, and what the
+    gateway raises.
+    """
+    pictures = _checked(clips)
     scenes = plan_of(db, storyboard)
     result = await ai_gateway.complete(db, user, TASK, SYSTEM, brief_prompt(storyboard, scenes, clips), SCHEMA,
-                                       tier="quick", storyboard_id=storyboard.id)
+                                       tier="quick", storyboard_id=storyboard.id, pictures=pictures)
     db.commit()   # the usage is kept whatever came back
     answers = answers_from(result.data, scenes, clips)
     if not answers:
         raise ai_gateway.ProviderError(result.provider, "failed")
-    logger.info("Footage brief of %s clips on storyboard %s for user %s", len(clips), storyboard.id, user.id)
+    logger.info("Footage brief of %s clips (%s pictures) on storyboard %s for user %s", len(clips), len(pictures),
+                storyboard.id, user.id)
     return Brief(answers, result.model_label, result.cost_microdollars)

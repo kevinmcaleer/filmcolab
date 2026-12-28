@@ -14,6 +14,12 @@ struct FootageTab: View {
     @State private var isTargeted = false
     /// Scenes opened or folded by hand; the first three start open
     @State private var toggled: Set<Int> = []
+    /// The story draft sheet is open (issue #680)
+    @State private var showsStory = false
+    /// The sheet of what still needs filming is open (issue #705)
+    @State private var showsGaps = false
+    /// The sheet of Stanley's best takes is open (issue #679)
+    @State private var showsTakes = false
 
     var body: some View {
         dropZone
@@ -43,6 +49,26 @@ struct FootageTab: View {
             }
             .onChange(of: model.outline) { outline in
                 footage.update(transcripts: takes.transcripts, outline: outline)
+            }
+            .sheet(isPresented: $showsStory) {
+                StoryDraftSheet(footage: footage,
+                                onCost: { model.costStory(in: storyboard) },
+                                onDraft: { model.draftStory(in: storyboard) },
+                                onWrite: { model.writeStory(in: storyboard, placement: $0) },
+                                onClose: { showsStory = false })
+                    .onAppear { model.loadStoryShapes() }
+            }
+            .sheet(isPresented: $showsTakes) {
+                BestTakesSheet(footage: footage,
+                               onAsk: { model.askBestTakes(in: storyboard) },
+                               onClose: { showsTakes = false })
+            }
+            .sheet(isPresented: $showsGaps) {
+                GapsSheet(footage: footage, outline: model.outline,
+                          onCost: { model.costGaps(in: storyboard) },
+                          onFind: { model.findGaps(in: storyboard) },
+                          onAdd: { model.addPickups(in: storyboard) },
+                          onClose: { showsGaps = false })
             }
     }
 
@@ -146,6 +172,11 @@ struct FootageTab: View {
                                       isReading: takes.working != nil) {
                         footage.closeTimelineCheck()
                     }
+                    if !footage.refineChanges.isEmpty, let refined = footage.refined {
+                        RefineBox(footage: footage, refined: refined) {
+                            model.dragProvider(forRefinedCutOf: storyboard)
+                        }
+                    }
                     Divider()
                 }
                 if takes.working == nil, let text = adviceText(footage.advice) {
@@ -154,9 +185,13 @@ struct FootageTab: View {
                 }
                 if takes.working == nil, footage.briefing != nil || footage.briefMessage != nil
                     || footage.unbriefedCount > 0 || !sort.unsorted.isEmpty || stanleyGuessCount > 0 {
-                    StanleyBar(footage: footage, guessCount: stanleyGuessCount) {
-                        model.askStanleyAboutFootage(in: storyboard)
-                    }
+                    StanleyBar(footage: footage, guessCount: stanleyGuessCount,
+                               onAsk: { model.askStanleyAboutFootage(in: storyboard) },
+                               onSend: { model.sendPendingStanleyAsk() })
+                    Divider()
+                }
+                if takes.working == nil, sort.clipCount > 0 {
+                    StoryBar(onStory: { showsStory = true }, onGaps: { showsGaps = true }, onTakes: { showsTakes = true })
                     Divider()
                 }
                 let beats = footage.beats
@@ -342,7 +377,7 @@ struct FootageTab: View {
 
     /// Clips filed under a scene on Stanley's guess, waiting to be accepted.
     private var stanleyGuessCount: Int {
-        footage.guesses.values.filter { $0.source == .stanley }.count
+        footage.guesses.values.filter { $0.source == .stanley || $0.source == .pictures }.count
     }
 
     private func detail(of row: SceneClip, in outline: StoryboardOutline) -> String {
@@ -357,6 +392,7 @@ struct FootageTab: View {
         switch row.guessedBy {
         case .name: parts.append("filed by its name")
         case .stanley: parts.append("Stanley's guess")
+        case .pictures: parts.append("guessed from its pictures")
         case .slate: parts.append(footage.slates[row.clip.path].map { "slate: \($0.text.lowercased())" } ?? "filed by its slate")
         case nil: break
         }
@@ -591,6 +627,79 @@ private struct DragBadge: View {
     }
 }
 
+/// A refined version of the dropped project (issue #707): what would come
+/// out, by kind, each with its reason, and a badge to drag the new project.
+private struct RefineBox: View {
+    @ObservedObject var footage: FootageModel
+    let refined: RefinedCut
+    let provider: () -> NSItemProvider
+    @State private var open: RefineKind?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Label("Refined cut", systemImage: "scissors")
+                    .font(.callout.weight(.semibold))
+                Spacer(minLength: 4)
+                DragBadge(title: "Refined cut", systemImage: "film.stack",
+                          explanation: "Drag this into your Final Cut library for a new project beside the one you dropped, with the changes left ticked taken out, connected clips moved with their words, and a chapter marker at each scene. Your own cut is not touched.",
+                          label: "Drag the refined cut into Final Cut", provider: provider)
+            }
+            Text(refinedSummary(refined, targetSeconds: footage.refineTarget))
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(kinds, id: \.self) { kind in
+                kindRow(kind)
+            }
+            let over = refinedSceneLengths(refined, outline: footage.outlineForRefine).filter {
+                $0.planned > 0 && $0.seconds > Double($0.planned) * 1.25 + 2
+            }
+            if !over.isEmpty {
+                Text("Still long against the plan: " + over.map {
+                    "\($0.title) \(formatPosition(Int($0.seconds.rounded()))) of \(formatPosition($0.planned))"
+                }.joined(separator: ", ") + ". Cutting what is said is yours to choose.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    private var kinds: [RefineKind] {
+        RefineKind.allCases.filter { kind in footage.refineChanges.contains { $0.kind == kind } }
+    }
+
+    private func kindRow(_ kind: RefineKind) -> some View {
+        let changes = footage.refineChanges.filter { $0.kind == kind }
+        let on = changes.filter { footage.usingRefine.contains($0.id) }
+        let seconds = on.reduce(0) { $0 + $1.seconds }
+        return DisclosureGroup(isExpanded: Binding(get: { open == kind }, set: { open = $0 ? kind : nil })) {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(changes) { change in
+                    Toggle(isOn: Binding(
+                        get: { footage.usingRefine.contains(change.id) },
+                        set: { if $0 { footage.usingRefine.insert(change.id) } else { footage.usingRefine.remove(change.id) } })) {
+                        Text("\(formatPosition(Int(change.at))) \(change.reason)")
+                            .font(.caption)
+                            .lineLimit(1)
+                    }
+                    .toggleStyle(.checkbox)
+                }
+            }
+            .padding(.leading, 4)
+        } label: {
+            Toggle(isOn: Binding(get: { on.count == changes.count },
+                                 set: { footage.useRefine(kind, $0) })) {
+                Text("\(kind.label): \(on.count) of \(changes.count), \(String(format: "%.1f", seconds)) s")
+                    .font(.caption)
+            }
+            .toggleStyle(.checkbox)
+        }
+    }
+}
+
 /// What each camera's angle is called in Final Cut (issue #612). The names
 /// go on the clips with the marks, and on the multicam clip's angles.
 private struct AngleNamesButton: View {
@@ -651,6 +760,7 @@ private struct StanleyBar: View {
     @ObservedObject var footage: FootageModel
     let guessCount: Int
     let onAsk: () -> Void
+    let onSend: () -> Void
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
@@ -662,22 +772,38 @@ private struct StanleyBar: View {
                     .controlSize(.small)
                 Text("Stanley is reading your clips: \(progress.done) of \(progress.of)")
                     .font(.caption)
+            } else if let progress = footage.takingPictures {
+                ProgressView()
+                    .controlSize(.small)
+                Text("Taking a few pictures from silent clips on this Mac: \(progress.done) of \(progress.of)")
+                    .font(.caption)
+            } else if let ask = footage.pendingAsk {
+                Text(ask.line)
+                    .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(footage.briefMessage ?? explanation)
                     .font(.caption)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 4)
-            if footage.briefing == nil {
+            if footage.pendingAsk != nil {
+                Button("Cancel") { footage.cancelPendingAsk() }
+                    .controlSize(.small)
+                Button("Send", action: onSend)
+                    .controlSize(.small)
+                    .keyboardShortcut(.defaultAction)
+                    .help("Sends the clips' words and the small pictures from the silent ones to your own AI model.")
+            } else if footage.briefing == nil && footage.takingPictures == nil {
                 if guessCount > 0 {
-                    Button("Accept his guesses") { footage.acceptStanleysGuesses() }
+                    Button("Accept the guesses") { footage.acceptStanleysGuesses() }
                         .controlSize(.small)
-                        .help("Files the \(countOf(guessCount, "clip")) Stanley placed where he placed them, as if you had filed them by hand.")
+                        .help("Files the \(countOf(guessCount, "clip")) placed by Stanley or by their pictures where they were placed, as if you had filed them by hand.")
                 }
                 Button(footage.unbriefedCount > 0 ? "Ask Stanley" : "Ask again", action: onAsk)
                     .controlSize(.small)
-                    .help("Sends what is said in each clip, never the video, to your own AI model. Each clip gets a one-line summary and the scene it seems to be about.")
-                    .accessibilityHint("Sends the clips' words to your own AI model")
+                    .help("Sends what is said in each clip to your own AI model. Silent clips such as B-roll get a few small pictures taken on this Mac, and you see the cost before they are sent. Each clip gets a one-line summary and the scene it seems to be about.")
+                    .accessibilityHint("Sends the clips' words, and pictures of silent clips once you agree, to your own AI model")
             }
         }
         .padding(.horizontal, 12)
@@ -689,7 +815,37 @@ private struct StanleyBar: View {
         if count == 0 {
             return "Stanley has read every clip. Ask again after you change the script's scenes."
         }
-        return "Stanley can read what is said in \(countOf(count, "clip")), sum each one up and file it under the scene it's about. Only the words are sent, on your own AI key."
+        return "Stanley can sum up \(countOf(count, "clip")) and file each under the scene it's about. He reads the words, and looks at a few small pictures of silent clips once you've seen the cost. All on your own AI key."
+    }
+}
+
+/// Opens the story draft (issue #680) and the check for gaps (issue #705).
+private struct StoryBar: View {
+    let onStory: () -> Void
+    let onGaps: () -> Void
+    let onTakes: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "text.book.closed")
+                .foregroundStyle(Color.accentColor)
+                .accessibilityHidden(true)
+            Text("Stanley can draft the story from these clips, pick the best takes, or check the plan for anything still to film.")
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button("Best takes…", action: onTakes)
+                .controlSize(.small)
+                .help("For lines you said more than once: which take sounds best, and why.")
+            Button("Find what's missing…", action: onGaps)
+                .controlSize(.small)
+                .help("Lists what the plan needs that no clip shows, and turns what you keep into pickup shots.")
+            Button("Draft the story…", action: onStory)
+                .controlSize(.small)
+                .help("For footage filmed without a script: scenes, beats and the best part of each clip, in order.")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
     }
 }
 

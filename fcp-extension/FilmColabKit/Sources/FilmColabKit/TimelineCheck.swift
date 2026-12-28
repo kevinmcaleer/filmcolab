@@ -25,16 +25,31 @@ public struct TimelinePiece: Equatable, Sendable {
     }
 }
 
+/// A clip connected above or below the main storyline, such as B-roll or music.
+public struct ConnectedPiece: Equatable, Sendable {
+    public let piece: TimelinePiece
+    /// 1 and up above the storyline, -1 and down below it
+    public let lane: Int
+
+    public init(piece: TimelinePiece, lane: Int) {
+        self.piece = piece
+        self.lane = lane
+    }
+}
+
 /// A Final Cut project dragged onto the panel.
 public struct DroppedTimeline: Equatable, Sendable {
     public let name: String?
     public let seconds: Double
     public let pieces: [TimelinePiece]
+    /// Media clips connected to the storyline's clips (issue #707)
+    public let connected: [ConnectedPiece]
 
-    public init(name: String?, seconds: Double, pieces: [TimelinePiece]) {
+    public init(name: String?, seconds: Double, pieces: [TimelinePiece], connected: [ConnectedPiece] = []) {
         self.name = name
         self.seconds = seconds
         self.pieces = pieces
+        self.connected = connected
     }
 }
 
@@ -60,6 +75,15 @@ private final class TimelineReader: NSObject, XMLParserDelegate {
         var innerStart: Double?
         var videoAngle: String?
         var firstAngle: String?
+        /// Media clips connected to it, in its own time
+        var connected: [Connected] = []
+    }
+    struct Connected {
+        let offset: Double
+        let start: Double?
+        let duration: Double
+        let ref: String
+        let lane: Int
     }
 
     var assets: [String: Asset] = [:]
@@ -138,6 +162,11 @@ private final class TimelineReader: NSObject, XMLParserDelegate {
                   let length = seconds(attributes["duration"]) else { return }
             open = Item(kind: name, offset: seconds(attributes["offset"]) ?? 0, start: seconds(attributes["start"]),
                         duration: length, ref: name == "clip" || name == "sync-clip" ? nil : attributes["ref"])
+        } else if depth == spineDepth + 2, var item = open, let lane = attributes["lane"].flatMap({ Int($0) }),
+                  name == "asset-clip", let ref = attributes["ref"], let length = seconds(attributes["duration"]) {
+            item.connected.append(Connected(offset: seconds(attributes["offset"]) ?? 0, start: seconds(attributes["start"]),
+                                            duration: length, ref: ref, lane: lane))
+            open = item
         } else if depth > spineDepth + 1, var item = open, attributes["lane"] == nil {
             if name == "mc-source", item.kind == "mc-clip", let angle = attributes["angleID"] {
                 let enabled = attributes["srcEnable"] ?? "all"
@@ -178,7 +207,8 @@ private final class TimelineReader: NSObject, XMLParserDelegate {
 /// Reads a project out of FCPXML dragged from Final Cut: the clips on its
 /// main storyline, each with the stretch of its media file in use. A
 /// multicam clip is traced through the angle that is seen. Nil when the
-/// FCPXML holds no project. Connected clips, titles and gaps are left out.
+/// FCPXML holds no project. Media clips connected to the storyline are kept
+/// apart (`connected`); titles, effects and gaps are left out.
 public func droppedTimeline(fromFCPXML text: String) -> DroppedTimeline? {
     let reader = TimelineReader()
     let parser = XMLParser(data: Data(text.utf8))
@@ -187,10 +217,20 @@ public func droppedTimeline(fromFCPXML text: String) -> DroppedTimeline? {
     guard reader.projectName != nil || !reader.items.isEmpty else { return nil }
 
     var pieces: [TimelinePiece] = []
+    var connected: [ConnectedPiece] = []
     var end = 0.0
     for item in reader.items {
         let offset = max(0, item.offset - reader.sequenceStart)
         end = max(end, offset + item.duration)
+        for clip in item.connected {
+            guard let asset = reader.assets[clip.ref], let path = asset.path else { continue }
+            let inSource = max(0, (clip.start ?? asset.start) - asset.start)
+            let at = offset + clip.offset - (item.start ?? 0)
+            connected.append(ConnectedPiece(
+                piece: TimelinePiece(offset: max(0, at), duration: clip.duration, path: path,
+                                     source: TimeSpan(start: inSource, end: inSource + clip.duration)),
+                lane: clip.lane))
+        }
         if item.kind == "mc-clip" {
             guard let media = item.ref, let angle = item.videoAngle ?? item.firstAngle,
                   let clips = reader.angles[media]?[angle] else { continue }
@@ -218,7 +258,9 @@ public func droppedTimeline(fromFCPXML text: String) -> DroppedTimeline? {
                                     source: TimeSpan(start: inSource, end: inSource + item.duration)))
     }
     pieces.sort { $0.offset < $1.offset }
-    return DroppedTimeline(name: reader.projectName, seconds: reader.sequenceSeconds ?? end, pieces: pieces)
+    connected.sort { $0.piece.offset < $1.piece.offset }
+    return DroppedTimeline(name: reader.projectName, seconds: reader.sequenceSeconds ?? end, pieces: pieces,
+                           connected: connected)
 }
 
 // MARK: The check

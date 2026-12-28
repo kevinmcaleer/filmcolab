@@ -8,7 +8,7 @@ import json
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import List, Optional, Sequence
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.models import AiProviderKey, AiSettings, AiUsage, User
 from app.services import ai_keys
 from app.services.ai_gateway import catalog, providers
-from app.services.ai_gateway.providers import ProviderError
+from app.services.ai_gateway.providers import Picture, ProviderError
 from app.services.rate_limit import check_rate
 from config.settings import settings
 
@@ -26,8 +26,11 @@ TONES = ("gentle", "direct")
 CENT = 10_000   # microdollars
 # A rough count for an estimate before a call: about four characters to a token
 CHARS_PER_TOKEN = 4
+# A small still (about 512 pixels on its long side) costs a few hundred tokens with
+# every provider; this errs high so an estimate is not a surprise (issue #678)
+TOKENS_PER_PICTURE = 400
 
-__all__ = ["AiNotConnected", "OverMonthlyLimit", "TooManyCalls", "ProviderError", "Result", "Choice",
+__all__ = ["AiNotConnected", "OverMonthlyLimit", "TooManyCalls", "ProviderError", "Picture", "Result", "Choice",
            "complete", "estimate_microdollars", "choice_for", "settings_of", "settings_dict",
            "change_settings", "spent_this_month", "usage_summary"]
 
@@ -142,9 +145,10 @@ def usage_summary(db: Session, user_id: int, now: Optional[datetime] = None) -> 
             "calls": {task: count for task, count in rows}}
 
 
-def estimate_microdollars(choice: Choice, system: str, prompt: str, expected_output_tokens: int) -> int:
+def estimate_microdollars(choice: Choice, system: str, prompt: str, expected_output_tokens: int,
+                          pictures: int = 0) -> int:
     """What a call is likely to cost at list prices, before it is made."""
-    input_tokens = (len(system) + len(prompt)) // CHARS_PER_TOKEN
+    input_tokens = (len(system) + len(prompt)) // CHARS_PER_TOKEN + pictures * TOKENS_PER_PICTURE
     return catalog.cost_microdollars(choice.provider, choice.model, input_tokens, expected_output_tokens)
 
 
@@ -177,15 +181,17 @@ def _parsed(provider: str, text: str) -> dict:
 
 
 async def complete(db: Session, user: User, task: str, system: str, prompt: str, schema: dict,
-                   tier: str = "deep", storyboard_id: Optional[int] = None) -> Result:
+                   tier: str = "deep", storyboard_id: Optional[int] = None,
+                   pictures: Sequence[Picture] = ()) -> Result:
     """
-    Ask the calling person's model for an answer in the given JSON shape.
+    Ask the calling person's model for an answer in the given JSON shape,
+    with any pictures sent after the prompt.
     Raises AiNotConnected, OverMonthlyLimit, TooManyCalls or ProviderError.
     """
     choice = choice_for(db, user, tier)
     _check_allowed(db, user)
     secret = ai_keys.reveal(db, choice.key)
-    reply = await providers.call(choice.provider, secret, choice.model, system, prompt, schema)
+    reply = await providers.call(choice.provider, secret, choice.model, system, prompt, schema, pictures=pictures)
     cost = _record(db, user, choice, reply, task, storyboard_id)
     logger.info("AI %s for user %s on %s: %s in, %s out", task, user.id, choice.model,
                 reply.input_tokens, reply.output_tokens)

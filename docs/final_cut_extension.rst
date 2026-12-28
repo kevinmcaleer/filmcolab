@@ -140,6 +140,73 @@ Sorting footage (epic #618):
   if by hand. Unsure ones stay in Unsorted with a *File under* link. Summaries
   show under each clip's name, are kept in ``Footage/<id>.json`` and go to
   Final Cut as each clip's note with the Marks.
+- Silent clips (fewer than 15 words heard, such as B-roll) get four small
+  stills taken on the Mac when **Ask Stanley** is pressed (#678,
+  ``FrameGrabber``: JPEG, 512 pixels on the long side, spread through the
+  clip). Before they are sent, the panel asks
+  ``POST /api/storyboards/{id}/footage/brief/estimate`` (same body, nothing
+  spent) and shows what will go and what it will cost, with **Send** and
+  **Cancel**. Stills go with the brief, at most 4 a clip and 32 a call; the
+  model says what is seen and matches it to the shots' titles, directions
+  and notes. With no AI model connected, the estimate says so and the Mac's
+  own image labels (``VNClassifyImageRequest``) are matched to the shots
+  instead (``pictureLabelBrief``), marked *guessed from its pictures*.
+- **Draft the story…** (#680) is for footage filmed without a script. The
+  panel sends every clip in filming order (at most 60) with Stanley's summary
+  and its words as timed lines (``[0:12] so the left leg``) to
+  ``POST /api/storyboards/{id}/footage/story`` (deep tier, task
+  ``footage_story``), after showing the cost from ``…/story/estimate``. The
+  draft follows a story shape (``GET /api/footage/story-shapes``, the same 12
+  as the script's Story panel, or Stanley's choice): scenes with a beat and a
+  purpose, each with *selects*, parts of clips in playing order. The editor
+  renames scenes and takes out selects or scenes, then **Add after the
+  script** or **Replace the script** (``…/story/apply``; the old script is
+  kept as a version). Each select becomes a shot: ``! TALKING HEAD`` with the
+  words said (so the matcher finds the take) or ``! B-ROLL``, a ``## title``
+  and a ``// Clip: C0002_walk 0:10-0:22.5`` line. When the outline reloads,
+  silent clips named on those lines are filed under their shot
+  (``storyFiling``), and the rough cut uses only the part named.
+- **Find what's missing…** (#705) sends the same clips plus, for each shot,
+  the names of the clips filed under it, to
+  ``POST /api/storyboards/{id}/footage/gaps`` (deep tier, task
+  ``footage_gaps``) after a cost line from ``…/gaps/estimate``. The plan in
+  the prompt carries each scene's beats. Each gap has a kind (said but not
+  shown, story, cutaway, not filmed), the scene and the shot it should follow,
+  a title, a camera direction and why. The editor unticks what they don't
+  want; ``…/gaps/pickups`` adds the rest as shots with status ``pickup``, the
+  reason as the shoot note and a ``// Pickup:`` line, and merges them into the
+  script.
+- **Best takes…** (#679) sends every line with a keeper and at least one
+  complete repeat (at most 40 lines, 8 takes each, in filming order) to
+  ``POST /api/storyboards/{id}/footage/best-takes`` (quick tier, task
+  ``footage_takes``): each take's clip, length, words a second and the words
+  heard with pauses over half a second written in (``heardWords``). Paths
+  and marks stay on the Mac (``LineTakes``). Picks that differ from the
+  keeper are ticked, except lines chosen by hand; **Use picks** chooses them
+  exactly as a click in the Takes tab would.
+- In the rough cut (#706), a clip filed under a ``B-ROLL`` shot that comes
+  straight after a spoken piece in the same scene rides above that piece on
+  a connected storyline, ending with it, from the part its ``// Clip:`` line
+  names (``layBRollOver``). One B-roll a spoken piece; more stay in the cut.
+- **Refined cut** (#707). After a project is dropped on the Footage tab
+  for the timeline check, ``refineChanges`` lists what could come out of
+  each clip on its main storyline, from the words heard in it: dead air
+  before the first word and after the last (a quarter second left), pauses
+  over 0.7 s between words (a fifth of a second of breath left each side),
+  filler words (um, uh, er, erm, ah, hmm), and false starts and spoken
+  slates the Footage tab marked that are still in. Clips with fewer than
+  three words (B-roll on the storyline) are left alone. Each change has a
+  reason and a tick box, by kind or one by one. ``refinedCut`` takes the
+  ticked ones out; media clips connected above or below the storyline
+  (now read into ``DroppedTimeline.connected``) move with the time they sat
+  over and lose any part over a cut. A chapter marker, with the scene's
+  beats, starts each scene. The **Refined cut** badge drags it into Final
+  Cut as a new project named after the dropped one plus "refined"; the
+  dropped project is not changed. The panel shows how much came out against
+  the project's target length and which scenes still run well over plan.
+  It does not cut lines to reach a target: that stays the editor's choice.
+  Multicam clips come back as plain clips of the angle that was seen, and
+  titles and effects are not carried.
 - ``Trimmer`` marks each clip up from its words and silences (#609). The
   keeper of a line is its last complete take (85% of the line's words) in the
   whole event, clips taken in the order filmed; earlier complete takes are
