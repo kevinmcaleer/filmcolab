@@ -166,6 +166,16 @@ Sorting footage (epic #618):
   and a ``// Clip: C0002_walk 0:10-0:22.5`` line. When the outline reloads,
   silent clips named on those lines are filed under their shot
   (``storyFiling``), and the rough cut uses only the part named.
+- **Find what's missing…** (#705) sends the same clips plus, for each shot,
+  the names of the clips filed under it, to
+  ``POST /api/storyboards/{id}/footage/gaps`` (deep tier, task
+  ``footage_gaps``) after a cost line from ``…/gaps/estimate``. The plan in
+  the prompt carries each scene's beats. Each gap has a kind (said but not
+  shown, story, cutaway, not filmed), the scene and the shot it should follow,
+  a title, a camera direction and why. The editor unticks what they don't
+  want; ``…/gaps/pickups`` adds the rest as shots with status ``pickup``, the
+  reason as the shoot note and a ``// Pickup:`` line, and merges them into the
+  script.
 - ``Trimmer`` marks each clip up from its words and silences (#609). The
   keeper of a line is its last complete take (85% of the line's words) in the
   whole event, clips taken in the order filmed; earlier complete takes are

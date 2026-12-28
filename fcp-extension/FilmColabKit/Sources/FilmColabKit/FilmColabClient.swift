@@ -227,6 +227,34 @@ public struct FilmColabClient: Sendable {
                             timeout: 60, saying: [400])
     }
 
+    // MARK: Gaps in the footage (issue #705)
+
+    private struct GapsRequest: Encodable {
+        let clips: [StoryClip]
+        let shots: [ShotClips]
+    }
+
+    /// What a gap check would cost. Nothing is spent.
+    public func footageGapsEstimate(storyboardID: Int, clips: [StoryClip], shots: [ShotClips]) async throws -> StoryEstimate {
+        let body = try JSONEncoder().encode(GapsRequest(clips: clips, shots: shots))
+        return try decoded(try await fetch("api/storyboards/\(storyboardID)/footage/gaps/estimate", method: "POST",
+                                           body: body, timeout: 60, saying: [400]))
+    }
+
+    /// What still needs filming, on the person's own key. Nothing is written.
+    public func footageGaps(storyboardID: Int, clips: [StoryClip], shots: [ShotClips]) async throws -> GapsReply {
+        let body = try JSONEncoder().encode(GapsRequest(clips: clips, shots: shots))
+        return try decoded(try await fetch("api/storyboards/\(storyboardID)/footage/gaps", method: "POST", body: body,
+                                           timeout: 240, saying: [400, 402, 409, 429, 502]))
+    }
+
+    /// The kept gaps as pickup shots on the Shoot page.
+    public func addPickups(storyboardID: Int, gaps: [FootageGap]) async throws {
+        let body = try JSONEncoder().encode(["gaps": gaps])
+        _ = try await fetch("api/storyboards/\(storyboardID)/footage/gaps/pickups", method: "POST", body: body,
+                            timeout: 60, saying: [400, 403])
+    }
+
     /// A fresh phone pairing code for the project's teleprompter.
     public func pairing(for storyboardID: Int) async throws -> Pairing {
         try await get("api/storyboards/\(storyboardID)/teleprompter/pairing", method: "POST")

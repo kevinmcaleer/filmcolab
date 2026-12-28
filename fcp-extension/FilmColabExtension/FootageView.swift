@@ -16,6 +16,8 @@ struct FootageTab: View {
     @State private var toggled: Set<Int> = []
     /// The story draft sheet is open (issue #680)
     @State private var showsStory = false
+    /// The sheet of what still needs filming is open (issue #705)
+    @State private var showsGaps = false
 
     var body: some View {
         dropZone
@@ -53,6 +55,13 @@ struct FootageTab: View {
                                 onWrite: { model.writeStory(in: storyboard, placement: $0) },
                                 onClose: { showsStory = false })
                     .onAppear { model.loadStoryShapes() }
+            }
+            .sheet(isPresented: $showsGaps) {
+                GapsSheet(footage: footage, outline: model.outline,
+                          onCost: { model.costGaps(in: storyboard) },
+                          onFind: { model.findGaps(in: storyboard) },
+                          onAdd: { model.addPickups(in: storyboard) },
+                          onClose: { showsGaps = false })
             }
     }
 
@@ -170,7 +179,7 @@ struct FootageTab: View {
                     Divider()
                 }
                 if takes.working == nil, sort.clipCount > 0 {
-                    StoryBar { showsStory = true }
+                    StoryBar(onStory: { showsStory = true }, onGaps: { showsGaps = true })
                     Divider()
                 }
                 let beats = footage.beats
@@ -725,21 +734,26 @@ private struct StanleyBar: View {
     }
 }
 
-/// Opens the story draft (issue #680).
+/// Opens the story draft (issue #680) and the check for gaps (issue #705).
 private struct StoryBar: View {
-    let onOpen: () -> Void
+    let onStory: () -> Void
+    let onGaps: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "text.book.closed")
                 .foregroundStyle(Color.accentColor)
                 .accessibilityHidden(true)
-            Text("Filmed without a script? Stanley can draft the story from these clips: scenes, beats and the best parts of each clip, in order.")
+            Text("Stanley can draft the story from these clips, or check them against the plan for anything still to film.")
                 .font(.caption)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
-            Button("Draft the story…", action: onOpen)
+            Button("Find what's missing…", action: onGaps)
                 .controlSize(.small)
+                .help("Lists what the plan needs that no clip shows, and turns what you keep into pickup shots.")
+            Button("Draft the story…", action: onStory)
+                .controlSize(.small)
+                .help("For footage filmed without a script: scenes, beats and the best part of each clip, in order.")
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)

@@ -15,7 +15,7 @@ from app.api.coach import ai_http_error
 from app.api.dependencies import get_current_user
 from app.api.storyboards import get_user_storyboard
 from app.models import User, get_db
-from app.services import ai_gateway, ai_keys, footage_brief, footage_story, footage_summary
+from app.services import ai_gateway, ai_keys, footage_brief, footage_gaps, footage_story, footage_summary
 
 router = APIRouter(tags=["footage"])
 
@@ -247,4 +247,83 @@ async def story_apply(storyboard_id: int, body: StoryApply, current_user: User =
     except ValueError as error:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
     return {"scenes": result["scenes"], "shots": result["shots"]}
+
+
+# --- Gaps in the footage, turned into pickup shots (issue #705) --------------
+
+class ShotClips(BaseModel):
+    """The clips the panel filed under one shot, by name."""
+    card_id: int
+    clips: List[str] = Field(default_factory=list, max_length=50)
+
+
+class GapsRequest(BaseModel):
+    clips: List[StoryClip] = Field(min_length=1, max_length=footage_story.MAX_CLIPS)
+    shots: List[ShotClips] = Field(default_factory=list, max_length=2000)
+
+
+class KeptGap(BaseModel):
+    scene_id: int
+    after_shot_id: Optional[int] = None
+    title: str = Field(min_length=1, max_length=footage_story.MAX_TITLE + 100)
+    direction: str = Field("", max_length=footage_gaps.MAX_DIRECTION + 20)
+    why: str = Field("", max_length=footage_gaps.MAX_WHY + 100)
+
+
+class KeptGaps(BaseModel):
+    gaps: List[KeptGap] = Field(min_length=1, max_length=footage_gaps.MAX_GAPS)
+
+
+def _gap_clips(body: GapsRequest) -> List[dict]:
+    clips = [clip.model_dump() for clip in body.clips]
+    if len({clip["key"] for clip in clips}) != len(clips):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Each clip must be sent once.")
+    return clips
+
+
+@router.post("/storyboards/{storyboard_id}/footage/gaps/estimate")
+async def gaps_estimate(storyboard_id: int, body: GapsRequest, current_user: User = Depends(get_current_user),
+                        db: Session = Depends(get_db)):
+    """What a check for gaps would cost. Nothing is spent."""
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    clips = _gap_clips(body)
+    shots = [shot.model_dump() for shot in body.shots]
+    try:
+        return {"connected": True, **footage_gaps.estimate(db, storyboard, current_user, clips, shots)}
+    except ai_gateway.AiNotConnected:
+        return {"connected": False}
+    except ValueError as error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
+
+
+@router.post("/storyboards/{storyboard_id}/footage/gaps")
+async def gaps(storyboard_id: int, body: GapsRequest, current_user: User = Depends(get_current_user),
+               db: Session = Depends(get_db)):
+    """What still needs filming, on the caller's key. Nothing is written."""
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    clips = _gap_clips(body)
+    shots = [shot.model_dump() for shot in body.shots]
+    try:
+        found = await footage_gaps.find_gaps(db, storyboard, current_user, clips, shots)
+    except ValueError as error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
+    except AI_ERRORS as error:
+        raise ai_http_error(error) from error
+    return {"gaps": [gap.as_dict() for gap in found.gaps], "model_label": found.model_label,
+            "cost_microdollars": found.cost_microdollars}
+
+
+@router.post("/storyboards/{storyboard_id}/footage/gaps/pickups")
+async def gaps_pickups(storyboard_id: int, body: KeptGaps, current_user: User = Depends(get_current_user),
+                       db: Session = Depends(get_db)):
+    """The gaps the editor kept, as new pickup shots on the Shoot page."""
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    # Imported here, as the services do: app.api.cards imports a great deal
+    from app.api.cards import check_card_limit
+    await check_card_limit(storyboard, current_user, db)
+    try:
+        added = footage_gaps.add_pickups(db, storyboard, current_user, [gap.model_dump() for gap in body.gaps])
+    except ValueError as error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
+    return {"added": [{"id": card.id, "title": card.title, "scene_id": card.parent_card_id} for card in added]}
 

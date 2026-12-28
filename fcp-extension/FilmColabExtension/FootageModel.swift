@@ -74,6 +74,23 @@ final class FootageModel: ObservableObject {
         case failed(String)
     }
 
+    /// Looking for what still needs filming (issue #705)
+    @Published private(set) var gapStep: GapStep = .idle
+    @Published private(set) var gaps: [FootageGap] = []
+    /// The gaps ticked to become pickup shots, by id
+    @Published var keptGaps: Set<String> = []
+
+    enum GapStep {
+        case idle
+        case costing
+        case confirm(String)
+        case finding
+        case review
+        case adding
+        case added(String)
+        case failed(String)
+    }
+
     /// What each camera's angle is called in Final Cut (issue #612), for every project
     @Published private(set) var angleNames = FootageModel.savedAngleNames()
 
@@ -132,6 +149,9 @@ final class FootageModel: ObservableObject {
         storyStep = .idle
         storyDraft = nil
         fileStoryClips = false
+        gapStep = .idle
+        gaps = []
+        keptGaps = []
         advice = .none
         sort = nil
         plan = nil
@@ -649,6 +669,78 @@ final class FootageModel: ObservableObject {
                 storyStep = .failed((error as? LocalizedError)?.errorDescription ?? "Couldn't write the story. Try again.")
             }
         }
+    }
+
+    // MARK: Gaps in the footage (issue #705)
+
+    /// Asks what a gap check would cost before anything is sent.
+    func costGaps(client: FilmColabClient, storyboardID: Int) {
+        let clips = Array(storyClips.prefix(60))
+        guard self.storyboardID == storyboardID, !clips.isEmpty else {
+            gapStep = .failed("Add your clips to the Footage tab first, and let them be read.")
+            return
+        }
+        gapStep = .costing
+        let shots = sort.map(shotClips(of:)) ?? []
+        Task {
+            do {
+                let estimate = try await client.footageGapsEstimate(storyboardID: storyboardID, clips: clips, shots: shots)
+                guard self.storyboardID == storyboardID else { return }
+                guard estimate.connected else {
+                    gapStep = .failed("Connect an AI model on the AI settings page to look for gaps.")
+                    return
+                }
+                gapStep = .confirm("Stanley will compare the plan with \(clips.count == 1 ? "1 clip" : "\(clips.count) clips") and list what still needs filming: "
+                    + costText(microdollars: estimate.estimateMicrodollars ?? 0)
+                    + (estimate.modelLabel.map { " with \($0)" } ?? "") + ", on your own key.")
+            } catch {
+                gapStep = .failed((error as? LocalizedError)?.errorDescription ?? "Couldn't work out the cost. Try again.")
+            }
+        }
+    }
+
+    /// Asks the person's own model what is missing. Nothing is written yet.
+    func findGaps(client: FilmColabClient, storyboardID: Int) {
+        let clips = Array(storyClips.prefix(60))
+        guard self.storyboardID == storyboardID, !clips.isEmpty else { return }
+        gapStep = .finding
+        let shots = sort.map(shotClips(of:)) ?? []
+        Task {
+            do {
+                let reply = try await client.footageGaps(storyboardID: storyboardID, clips: clips, shots: shots)
+                guard self.storyboardID == storyboardID else { return }
+                gaps = reply.gaps
+                keptGaps = Set(reply.gaps.map(\.id))
+                gapStep = reply.gaps.isEmpty ? .added("Stanley found nothing missing. Your footage covers the plan.") : .review
+            } catch {
+                gapStep = .failed((error as? LocalizedError)?.errorDescription ?? "Stanley couldn't check the footage. Try again.")
+            }
+        }
+    }
+
+    /// Adds the ticked gaps as pickup shots, then has the outline loaded again.
+    func addPickups(client: FilmColabClient, storyboardID: Int, reload: @escaping () -> Void) {
+        let kept = gaps.filter { keptGaps.contains($0.id) }
+        guard self.storyboardID == storyboardID, !kept.isEmpty else { return }
+        gapStep = .adding
+        Task {
+            do {
+                try await client.addPickups(storyboardID: storyboardID, gaps: kept)
+                guard self.storyboardID == storyboardID else { return }
+                gaps = []
+                keptGaps = []
+                gapStep = .added("\(kept.count == 1 ? "1 pickup shot" : "\(kept.count) pickup shots") added. They are on the Shoot page, each with why it's needed.")
+                reload()
+            } catch {
+                gapStep = .failed((error as? LocalizedError)?.errorDescription ?? "Couldn't add the pickup shots. Try again.")
+            }
+        }
+    }
+
+    func resetGaps() {
+        gapStep = .idle
+        gaps = []
+        keptGaps = []
     }
 
     /// Back to the start: the draft is dropped.

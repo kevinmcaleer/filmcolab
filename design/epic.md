@@ -4190,3 +4190,12 @@ For a video filmed without a script, Stanley drafts the story from what the pane
 - **Shapes in two places.** The 12 story shapes live in `story_beats.js` for the web; `footage_story.SHAPES` repeats them for the prompt, and a test reads the JS file so the two can't drift.
 - **Checked, not trusted.** Clip numbers out of range are dropped, times are kept inside the clip, selects under half a second and scenes left empty are dropped, and titles lose anything a script line would read as markup.
 
+## Gaps in the footage, as pickup shots (issue #705, epic #674)
+
+None of the editing tools we looked at can say what footage is missing, because none of them holds the plan. FilmColab does.
+
+- **What the model sees.** The plan with each scene's beats and, for every shot, the names of the clips the panel filed under it ("Footage: none" when there are none), then every clip's summary and timed words, as for the story draft. Shot numbers in the prompt; ids in the answer, anything out of range dropped.
+- **Four kinds of gap.** Said but not shown, a missing story piece (hook, establishing shot, ending, an empty beat), a jump cut that needs a cutaway, and a planned shot with nothing filmed. Kinds are fixed in the schema so the panel can label them.
+- **Pickups are ordinary shots.** A kept gap becomes a shot card after the shot it names (or first in its scene), with `shot_status` `pickup` and the reason as `shoot_note`, so the Shoot page shows it with no new screen. Its text is a `// Pickup:` note, so it takes no time in the script. Cards are added directly and merged into the script once (`merge_card_changes`), as a card added on the storyboard would be. Gaps after the same shot keep their order. The project's card limit applies.
+- **Nothing written before the editor chooses.** The list comes back to the panel with every gap ticked; only the ticked ones are sent.
+

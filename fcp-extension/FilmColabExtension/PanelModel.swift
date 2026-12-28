@@ -284,6 +284,23 @@ final class PanelModel: ObservableObject {
         }
     }
 
+    func costGaps(in storyboard: StoryboardSummary) {
+        guard let client else { return }
+        footage.costGaps(client: client, storyboardID: storyboard.id)
+    }
+
+    func findGaps(in storyboard: StoryboardSummary) {
+        guard let client else { return }
+        footage.findGaps(client: client, storyboardID: storyboard.id)
+    }
+
+    func addPickups(in storyboard: StoryboardSummary) {
+        guard let client else { return }
+        footage.addPickups(client: client, storyboardID: storyboard.id) { [weak self] in
+            self?.refresh()
+        }
+    }
+
     /// Sends the clips and pictures whose cost the person has just seen (issue #678).
     func sendPendingStanleyAsk() {
         guard let client else { return }
