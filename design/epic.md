@@ -4179,3 +4179,14 @@ Kev asked (2026-12-27) how AI could tell a story from his clips, spot gaps and c
 - **The server checks pictures.** Each must be base64 JPEG (starts FF D8 FF), at most 200 KB; at most 4 a clip and 32 a call. The panel batches by clips (20) and pictures (32).
 - **No key, still something.** The estimate answers `connected: false` instead of failing, and the Mac's own image labels are matched to shot titles, directions and text. A label match is a guess like Stanley's (`ClipGuessSource.pictures`, `ClipBrief.onDevice`), and a brief from Stanley is never replaced by labels.
 
+## A story drafted from the footage (issue #680, epic #674)
+
+For a video filmed without a script, Stanley drafts the story from what the panel heard and saw: scenes, beats, and the parts of clips that tell them.
+
+- **The script is where the story lives.** A kept draft becomes ordinary script sections, not a new kind of record, so everything that reads the script (outline, beats strip, Shoot page, teleprompter, rough cut) follows it. A talking select's words are the shot's words: the Footage tab finds the take by its words like any scripted shot. A B-roll select is a `! B-ROLL` shot.
+- **`// Clip:` lines link a shot to its footage.** `// Clip: NAME m:ss(.s)-m:ss(.s)`, the name with spaces as underscores. It is a note, so it takes no time and the teleprompter skips it, and it survives editing in the web script. The panel files silent clips named there (only once, when the outline comes back after writing, and only clips not already filed) and the rough cut cuts a filed clip to the part named, instead of the shot's planned length.
+- **Look before writing.** The draft comes back to the panel and nothing is stored on the server; the editor renames scenes and takes out selects or scenes, then adds the story after the script or replaces it. Replacing keeps the old script as a version (a script never saved since #295 is saved first so there is a version to go back to). The script's `// Title:` line is kept.
+- **Deep tier, cost first.** A draft reads every clip at once (at most 60, 3,000 characters of timed words each), so it uses the deep model and always shows the estimate first. Silent clips with no summary are pointed out, since Stanley only knows what is in them from #678's pictures.
+- **Shapes in two places.** The 12 story shapes live in `story_beats.js` for the web; `footage_story.SHAPES` repeats them for the prompt, and a test reads the JS file so the two can't drift.
+- **Checked, not trusted.** Clip numbers out of range are dropped, times are kept inside the clip, selects under half a second and scenes left empty are dropped, and titles lose anything a script line would read as markup.
+

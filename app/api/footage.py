@@ -15,7 +15,7 @@ from app.api.coach import ai_http_error
 from app.api.dependencies import get_current_user
 from app.api.storyboards import get_user_storyboard
 from app.models import User, get_db
-from app.services import ai_gateway, ai_keys, footage_brief, footage_summary
+from app.services import ai_gateway, ai_keys, footage_brief, footage_story, footage_summary
 
 router = APIRouter(tags=["footage"])
 
@@ -150,3 +150,101 @@ async def get_summary(storyboard_id: int, current_user: User = Depends(get_curre
     """The project's footage coverage scene by scene, or has_summary false when the panel has sent none."""
     await get_user_storyboard(storyboard_id, current_user, db)
     return footage_summary.as_response(db, storyboard_id)
+
+
+# --- A story drafted from the footage (issue #680) ---------------------------
+
+AI_ERRORS = (ai_gateway.AiNotConnected, ai_gateway.OverMonthlyLimit, ai_gateway.TooManyCalls,
+             ai_gateway.ProviderError, ai_keys.KeyUnreadable)
+
+
+class StoryClip(BaseModel):
+    """One clip as the panel knows it: its summary and its words with times, never the video."""
+    key: str = Field(min_length=1, max_length=2000)
+    name: str = Field("", max_length=1000)
+    seconds: float = Field(0, ge=0, le=86400)
+    summary: str = Field("", max_length=footage_story.MAX_SUMMARY + 100)
+    transcript: str = Field("", max_length=footage_story.MAX_TRANSCRIPT + 100)
+
+
+class StoryRequest(BaseModel):
+    clips: List[StoryClip] = Field(min_length=1, max_length=footage_story.MAX_CLIPS)
+    shape: Optional[str] = Field(None, max_length=40)
+
+
+class StorySelect(BaseModel):
+    name: str = Field("", max_length=1000)
+    start: float = Field(0, ge=0, le=86400)
+    end: float = Field(0, ge=0, le=86400)
+    title: str = Field("", max_length=footage_story.MAX_TITLE + 100)
+    words: str = Field("", max_length=footage_story.MAX_TEXT + 100)
+    why: str = Field("", max_length=400)
+
+
+class StoryScene(BaseModel):
+    title: str = Field("", max_length=footage_story.MAX_TITLE + 100)
+    beat: str = Field("", max_length=100)
+    purpose: str = Field("", max_length=400)
+    selects: List[StorySelect] = Field(min_length=1, max_length=footage_story.MAX_SELECTS)
+
+
+class StoryApply(BaseModel):
+    scenes: List[StoryScene] = Field(min_length=1, max_length=footage_story.MAX_SCENES)
+    mode: Literal["append", "replace"] = "append"
+
+
+def _story_clips(body: StoryRequest) -> List[dict]:
+    clips = [clip.model_dump() for clip in body.clips]
+    if len({clip["key"] for clip in clips}) != len(clips):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Each clip must be sent once.")
+    return clips
+
+
+@router.get("/footage/story-shapes")
+async def story_shapes(current_user: User = Depends(get_current_user)):
+    """The story shapes a draft can follow, as the script's Story panel offers them."""
+    return {"shapes": footage_story.SHAPES}
+
+
+@router.post("/storyboards/{storyboard_id}/footage/story/estimate")
+async def story_estimate(storyboard_id: int, body: StoryRequest, current_user: User = Depends(get_current_user),
+                         db: Session = Depends(get_db)):
+    """What drafting a story from these clips is likely to cost. Nothing is spent."""
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    clips = _story_clips(body)
+    try:
+        return {"connected": True, **footage_story.estimate(db, storyboard, current_user, clips, body.shape)}
+    except ai_gateway.AiNotConnected:
+        return {"connected": False}
+    except ValueError as error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
+
+
+@router.post("/storyboards/{storyboard_id}/footage/story")
+async def story_draft(storyboard_id: int, body: StoryRequest, current_user: User = Depends(get_current_user),
+                      db: Session = Depends(get_db)):
+    """Scenes, beats and selects drafted from the clips on the caller's key. Nothing is written."""
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    clips = _story_clips(body)
+    try:
+        done = await footage_story.draft(db, storyboard, current_user, clips, body.shape)
+    except ValueError as error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
+    except AI_ERRORS as error:
+        raise ai_http_error(error) from error
+    return {"shape": done.shape, "scenes": [scene.as_dict() for scene in done.scenes], "unused": done.unused,
+            "model_label": done.model_label, "cost_microdollars": done.cost_microdollars}
+
+
+@router.post("/storyboards/{storyboard_id}/footage/story/apply")
+async def story_apply(storyboard_id: int, body: StoryApply, current_user: User = Depends(get_current_user),
+                      db: Session = Depends(get_db)):
+    """Writes the scenes the editor kept into the script, keeping the old script as a version."""
+    storyboard = await get_user_storyboard(storyboard_id, current_user, db, require_editor=True)
+    scenes = [scene.model_dump() for scene in body.scenes]
+    try:
+        result = await footage_story.apply(db, storyboard, current_user, scenes, body.mode)
+    except ValueError as error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error)) from error
+    return {"scenes": result["scenes"], "shots": result["shots"]}
+

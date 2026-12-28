@@ -99,7 +99,8 @@ public struct RoughCut: Equatable, Sendable {
 /// - a shot's keepers follow its lines; keepers that run on from each other
 ///   in one clip stay one piece;
 /// - a shot with no keeper takes the clips filed under it by hand, each cut
-///   to the shot's planned length, or a gap of that length when there are none;
+///   to the part its `// Clip:` line names, else to the shot's planned
+///   length, or a gap of that length when there are none;
 /// - a clip filed under a shot that has keepers is B-roll: it rides over them;
 /// - a keeper that says less than `complete` of its line is flagged to check.
 public func roughCut(outline: StoryboardOutline, plan: TrimPlan, records: [Transcript],
@@ -150,11 +151,18 @@ public func roughCut(outline: StoryboardOutline, plan: TrimPlan, records: [Trans
                 continue
             }
             if said.isEmpty {
+                // A shot from a story draft names the part of the clip to use (issue #680)
+                let refs = clipRefs(in: shot.markdownContent)
                 for path in extra {
-                    let length = min(byPath[path]?.duration ?? planned, planned)
-                    guard length > 0 else { continue }
+                    let duration = byPath[path]?.duration ?? planned
+                    var span = TimeSpan(start: 0, end: min(duration, planned))
+                    if let name = byPath[path].map({ clipRefName($0.clipName) }),
+                       let ref = refs.first(where: { $0.name == name }) {
+                        span = TimeSpan(start: min(ref.span.start, duration), end: min(ref.span.end, duration))
+                    }
+                    guard span.length > 0 else { continue }
                     pieces.append(RoughCutPiece(kind: .filed, sceneID: scene.id, shotID: shot.id, label: label,
-                                                path: path, span: TimeSpan(start: 0, end: length), chapter: chapter))
+                                                path: path, span: span, chapter: chapter))
                     chapter = nil
                 }
                 continue

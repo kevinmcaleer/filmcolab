@@ -260,6 +260,30 @@ final class PanelModel: ObservableObject {
         footage.askStanley(client: client, storyboardID: storyboard.id)
     }
 
+    // MARK: A story from the footage (issue #680)
+
+    func loadStoryShapes() {
+        guard let client else { return }
+        footage.loadStoryShapes(client: client)
+    }
+
+    func costStory(in storyboard: StoryboardSummary) {
+        guard let client else { return }
+        footage.costStory(client: client, storyboardID: storyboard.id)
+    }
+
+    func draftStory(in storyboard: StoryboardSummary) {
+        guard let client else { return }
+        footage.draftStory(client: client, storyboardID: storyboard.id)
+    }
+
+    func writeStory(in storyboard: StoryboardSummary, placement: StoryPlacement) {
+        guard let client else { return }
+        footage.writeStory(client: client, storyboardID: storyboard.id, placement: placement) { [weak self] in
+            self?.refresh()
+        }
+    }
+
     /// Sends the clips and pictures whose cost the person has just seen (issue #678).
     func sendPendingStanleyAsk() {
         guard let client else { return }

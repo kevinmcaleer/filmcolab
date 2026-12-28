@@ -185,6 +185,48 @@ public struct FilmColabClient: Sendable {
         }
     }
 
+    // MARK: A story from the footage (issue #680)
+
+    /// The story shapes a draft can follow.
+    public func storyShapes() async throws -> [StoryShape] {
+        let reply: StoryShapes = try await get("api/footage/story-shapes")
+        return reply.shapes
+    }
+
+    private struct StoryRequest: Encodable {
+        let clips: [StoryClip]
+        let shape: String?
+    }
+
+    private func decoded<T: Decodable>(_ data: Data) throws -> T {
+        do {
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch {
+            throw FilmColabError.unreadable
+        }
+    }
+
+    /// What drafting a story from these clips would cost. Nothing is spent.
+    public func footageStoryEstimate(storyboardID: Int, clips: [StoryClip], shape: String?) async throws -> StoryEstimate {
+        let body = try JSONEncoder().encode(StoryRequest(clips: clips, shape: shape))
+        return try decoded(try await fetch("api/storyboards/\(storyboardID)/footage/story/estimate", method: "POST",
+                                           body: body, timeout: 60, saying: [400]))
+    }
+
+    /// Scenes, beats and selects drafted from the clips on the person's own key. Nothing is written.
+    public func footageStory(storyboardID: Int, clips: [StoryClip], shape: String?) async throws -> StoryDraft {
+        let body = try JSONEncoder().encode(StoryRequest(clips: clips, shape: shape))
+        return try decoded(try await fetch("api/storyboards/\(storyboardID)/footage/story", method: "POST", body: body,
+                                           timeout: 240, saying: [400, 402, 409, 429, 502]))
+    }
+
+    /// Writes the kept scenes into the project's script.
+    public func applyStory(storyboardID: Int, _ apply: StoryApply) async throws {
+        let body = try JSONEncoder().encode(apply)
+        _ = try await fetch("api/storyboards/\(storyboardID)/footage/story/apply", method: "POST", body: body,
+                            timeout: 60, saying: [400])
+    }
+
     /// A fresh phone pairing code for the project's teleprompter.
     public func pairing(for storyboardID: Int) async throws -> Pairing {
         try await get("api/storyboards/\(storyboardID)/teleprompter/pairing", method: "POST")

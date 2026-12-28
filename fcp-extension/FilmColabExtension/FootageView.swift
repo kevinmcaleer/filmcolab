@@ -14,6 +14,8 @@ struct FootageTab: View {
     @State private var isTargeted = false
     /// Scenes opened or folded by hand; the first three start open
     @State private var toggled: Set<Int> = []
+    /// The story draft sheet is open (issue #680)
+    @State private var showsStory = false
 
     var body: some View {
         dropZone
@@ -43,6 +45,14 @@ struct FootageTab: View {
             }
             .onChange(of: model.outline) { outline in
                 footage.update(transcripts: takes.transcripts, outline: outline)
+            }
+            .sheet(isPresented: $showsStory) {
+                StoryDraftSheet(footage: footage,
+                                onCost: { model.costStory(in: storyboard) },
+                                onDraft: { model.draftStory(in: storyboard) },
+                                onWrite: { model.writeStory(in: storyboard, placement: $0) },
+                                onClose: { showsStory = false })
+                    .onAppear { model.loadStoryShapes() }
             }
     }
 
@@ -157,6 +167,10 @@ struct FootageTab: View {
                     StanleyBar(footage: footage, guessCount: stanleyGuessCount,
                                onAsk: { model.askStanleyAboutFootage(in: storyboard) },
                                onSend: { model.sendPendingStanleyAsk() })
+                    Divider()
+                }
+                if takes.working == nil, sort.clipCount > 0 {
+                    StoryBar { showsStory = true }
                     Divider()
                 }
                 let beats = footage.beats
@@ -708,6 +722,27 @@ private struct StanleyBar: View {
             return "Stanley has read every clip. Ask again after you change the script's scenes."
         }
         return "Stanley can sum up \(countOf(count, "clip")) and file each under the scene it's about. He reads the words, and looks at a few small pictures of silent clips once you've seen the cost. All on your own AI key."
+    }
+}
+
+/// Opens the story draft (issue #680).
+private struct StoryBar: View {
+    let onOpen: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "text.book.closed")
+                .foregroundStyle(Color.accentColor)
+                .accessibilityHidden(true)
+            Text("Filmed without a script? Stanley can draft the story from these clips: scenes, beats and the best parts of each clip, in order.")
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button("Draft the story…", action: onOpen)
+                .controlSize(.small)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
     }
 }
 

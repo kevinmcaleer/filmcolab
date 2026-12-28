@@ -151,6 +151,21 @@ Sorting footage (epic #618):
   and notes. With no AI model connected, the estimate says so and the Mac's
   own image labels (``VNClassifyImageRequest``) are matched to the shots
   instead (``pictureLabelBrief``), marked *guessed from its pictures*.
+- **Draft the story…** (#680) is for footage filmed without a script. The
+  panel sends every clip in filming order (at most 60) with Stanley's summary
+  and its words as timed lines (``[0:12] so the left leg``) to
+  ``POST /api/storyboards/{id}/footage/story`` (deep tier, task
+  ``footage_story``), after showing the cost from ``…/story/estimate``. The
+  draft follows a story shape (``GET /api/footage/story-shapes``, the same 12
+  as the script's Story panel, or Stanley's choice): scenes with a beat and a
+  purpose, each with *selects*, parts of clips in playing order. The editor
+  renames scenes and takes out selects or scenes, then **Add after the
+  script** or **Replace the script** (``…/story/apply``; the old script is
+  kept as a version). Each select becomes a shot: ``! TALKING HEAD`` with the
+  words said (so the matcher finds the take) or ``! B-ROLL``, a ``## title``
+  and a ``// Clip: C0002_walk 0:10-0:22.5`` line. When the outline reloads,
+  silent clips named on those lines are filed under their shot
+  (``storyFiling``), and the rough cut uses only the part named.
 - ``Trimmer`` marks each clip up from its words and silences (#609). The
   keeper of a line is its last complete take (85% of the line's words) in the
   whole event, clips taken in the order filmed; earlier complete takes are
