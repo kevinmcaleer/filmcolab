@@ -196,6 +196,12 @@ fills the window, such as the project page, sets ``class="app-workspace"`` on
 ``<body>`` through the ``body_attrs`` block; the footer is hidden there and
 **What's new** is in the account menu.
 
+The grid button before the brand is the app switcher (``app_switcher.js``): a
+menu of Kev's other Power Tools, signed in or not. It reads the shared list at
+``https://kevspowertools.com/apps.json`` when it is opened and shows the copy in
+the script until that arrives, or when it can't be read. Only ``https``
+addresses on Kev's own sites become links (``APP_SWITCHER_SITES``).
+
 The product is **FilmColab**. One piece of work is a **project** in every
 label, message and page title. **Storyboard** is the name of the pane that
 shows a project's shots. Code, routes and tables keep ``storyboard``. Labels
