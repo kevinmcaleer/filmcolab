@@ -2840,6 +2840,23 @@ projects opened last (`quick_switcher.js`, loaded from `base.html`).
 Not here yet: commands (#410) and searching inside scripts (#411) are meant
 to share this panel.
 
+## App switcher (Kev's Power Tools)
+
+The grid button before the brand, on every page with the top bar, opens the
+list of Kev's other tools (`app_switcher.js`), as Puddle, Mermaid Factory,
+Wellyboot BI, Markdown Studio and Redworks do.
+
+- **One shared list.** `apps.json` in the kevspowertools.com repository. It is
+  fetched each time the menu opens, never on page load, so a page costs no
+  request to another site. The copy in the script shows at once and stays when
+  the list can't be read.
+- **Checked, not trusted.** An entry needs an id, a name and an `https` address
+  on one of Kev's sites, and is drawn as text. FilmColab's own entry needs no
+  address: it is marked as the current app and is not a link.
+- Tools on kevspowertools.com open in the same tab, others in a new one.
+- Speed budget raised on purpose for the one new script: 27 requests and 273 KB
+  on the projects page, 64 requests on a project.
+
 ## Speed check in CI (issue #477, epic #484)
 
 `npm run speed` (`tests/speed/budget.js`) opens the projects page and a

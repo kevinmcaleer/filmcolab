@@ -30,6 +30,18 @@
     <!-- Top bar -->
     <header class="navbar navbar-expand app-bar">
         <div class="container-fluid">
+            <!-- Kev's other Power Tools; app_switcher.js fills the list -->
+            <div class="dropdown app-switcher" id="app-switcher">
+                <button type="button" class="app-switcher-button" id="app-switcher-button" data-bs-toggle="dropdown" aria-expanded="false" title="Switch app" aria-label="Switch app">
+                    <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i>
+                </button>
+                <div class="dropdown-menu app-switcher-menu" aria-labelledby="app-switcher-button">
+                    <h2 class="dropdown-header">Kev's Power Tools</h2>
+                    <div id="app-switcher-list"></div>
+                    <hr class="dropdown-divider">
+                    <a class="dropdown-item" href="https://kevspowertools.com/">All tools</a>
+                </div>
+            </div>
             <a class="navbar-brand" href="/" aria-label="FilmColab">
                 <img class="app-bar-logo" src="/static/img/logo.svg?v={{ app_version }}" alt="" width="24" height="24"> <span class="app-bar-brand-name">FilmColab</span>
             </a>
@@ -131,6 +143,7 @@
     <!-- This page is inside the settings dialog; app.js fetches the dialog itself on other pages -->
     <script src="{{ url_for('static', path='/js/settings_dialog.js') }}?v={{ app_version }}"></script>
     {% else %}
+    <script src="{{ url_for('static', path='/js/app_switcher.js') }}?v={{ app_version }}"></script>
     <script src="{{ url_for('static', path='/js/quick_switcher.js') }}?v={{ app_version }}"></script>
     <script src="{{ url_for('static', path='/js/quick_idea.js') }}?v={{ app_version }}"></script>
     {% endif %}

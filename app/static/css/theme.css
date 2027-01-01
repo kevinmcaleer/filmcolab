@@ -209,6 +209,7 @@ body {
 /* --- Top bar: one style for its icon buttons (issue 693) -------------------
    Every icon button in the bar is a borderless 30px square that fills on
    hover; the account menu is a round initial. */
+.app-switcher-button,
 .app-bar .bar-more,
 .app-bar .stage-bar-note,
 .app-bar .app-bar-account .nav-link {
@@ -224,12 +225,47 @@ body {
     color: var(--fc-color-muted);
 }
 
+.app-switcher-button:hover,
+.app-switcher-button[aria-expanded="true"],
 .app-bar .bar-more:hover,
 .app-bar .stage-bar-note:hover,
 .app-bar .app-bar-account .nav-link:hover,
 .app-bar .app-bar-account .nav-link[aria-expanded="true"] {
     background: var(--fc-color-hover);
     color: var(--fc-color-ink);
+}
+
+/* App switcher: the way to Kev's other tools, before the brand */
+.app-switcher {
+    flex: none;
+    margin-right: var(--fc-space-3);
+}
+
+.app-switcher-menu {
+    width: min(18rem, 90vw);
+    max-height: calc(100vh - var(--fc-bar-height));
+    overflow-y: auto;
+}
+
+.app-switcher-tool {
+    display: block;
+    white-space: normal;
+}
+
+.app-switcher-name {
+    display: block;
+    font-weight: var(--fc-type-ui-strong-weight);
+}
+
+.app-switcher-note {
+    display: block;
+    color: var(--fc-color-muted);
+    font-size: var(--fc-type-small-size);
+}
+
+.app-switcher-tool[aria-current="true"] {
+    border-radius: var(--fc-radius-sm);
+    background: var(--fc-color-accent-soft);
 }
 
 .app-bar .app-bar-account #navbarDropdown {
@@ -512,6 +548,8 @@ body {
     --bs-dropdown-link-active-color: var(--fc-color-accent);
     --bs-dropdown-link-active-bg: var(--fc-color-accent-soft);
     --bs-dropdown-link-disabled-color: var(--fc-color-muted);
+    --bs-dropdown-header-color: var(--fc-color-muted);
+    --bs-dropdown-header-padding-x: var(--fc-space-4);
     box-shadow: var(--fc-shadow-pop);
 }
 
@@ -1177,6 +1215,7 @@ body {
 
     .app-bar > .container-fluid {
         flex-wrap: wrap;
+        justify-content: flex-start;
     }
 
     .stage-bar {
